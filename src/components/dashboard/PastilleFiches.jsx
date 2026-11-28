@@ -1,6 +1,5 @@
 import React from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Building2, FileText, User } from "lucide-react";
 import { CadreEpingle } from "@/components/dashboard/CadreEpingle";
 import { base44 } from "@/api/base44Client";
 import { dateJournal, ouvrirFiche } from "@/lib/fiche-dossier";
@@ -10,14 +9,21 @@ import { dateJournal, ouvrirFiche } from "@/lib/fiche-dossier";
 // récentes, on clique et ça ouvre la fiche ») : les dix fiches qu'on a ouvertes le plus récemment, les siennes (la fiche
 // est la même pour tous) ; un clic l'ouvre à droite.
 
-const ICONE = { bien: Building2, agence: Building2, agent: User, client: User };
-// Sa tête quand on l'a (28 nov. 2026, Jules : « dès qu'on a les photos, il faut les mettre ») ; un dossier garde son
-// bâtiment, une personne sans photo sa petite figure.
-const Tete = ({ f }) => {
-  if (f.photo && f.genre !== "bien") return <img src={f.photo} alt="" loading="lazy" className="h-7 w-7 flex-none rounded-full bg-relief object-cover object-[50%_25%]" />;
-  const I = ICONE[f.genre] || FileText;
-  return <span className="grid h-7 w-7 flex-none place-items-center"><I className="h-4 w-4 text-ardoise" strokeWidth={1.7} /></span>;
-};
+// Une pastille de couleur par genre (28 nov. 2026, Jules, sur sa maquette : « les couleurs système, c'est les clients ;
+// les autres, c'est les agences ») : l'accent du compte pour un client, le jaune pour un agent, le gris pour une agence
+// ou un dossier ; le genre écrit sous le nom. Sa tête quand on l'a, à la place de la pastille (même jour, Jules : « dès
+// qu'on a les photos, il faut les mettre »).
+const TEINTE = { client: "bg-menthe", agent: "bg-jaune", agence: "bg-ardoise", bien: "bg-ardoise" };
+const GENRE = { client: "Client", agent: "Agent", agence: "Agence", bien: "Dossier" };
+const Tete = ({ f }) => (
+  <span className="grid h-7 w-7 flex-none place-items-center">
+    {f.photo && f.genre !== "bien"
+      ? <img src={f.photo} alt="" loading="lazy" className="h-7 w-7 rounded-full bg-relief object-cover object-[50%_25%]" />
+      : <span aria-hidden className={`h-2.5 w-2.5 rounded-full ${TEINTE[f.genre] || "bg-ardoise"}`} />}
+  </span>
+);
+// Le genre sous le nom, puis ce que la liste en dit (« Lorient », « Analyse »), sans répéter le genre.
+const sousDe = (f) => [GENRE[f.genre] || null, ...String(f.sous || "").split(" · ").filter((x) => x && x !== GENRE[f.genre])].filter(Boolean).join(" · ");
 
 // Depuis le 28 nov. 2026 (Jules : « Brouillon, Fiches et À faire marchent pareil ») : un panneau épinglé à droite du chat
 // (voir CadreEpingle.jsx), plus un survol ; les fiches à relire, puis les dix dernières ouvertes.
@@ -39,9 +45,12 @@ export default function ListeFiches() {
             {aRelire.slice(0, 5).map((f) => {
               return (
                 <li key={f.cle}>
-                  <button type="button" onClick={() => ouvrir(f.cle)} className="flex w-full items-center gap-3 px-6 py-2 text-left transition-colors hover:bg-relief" style={{ background: "transparent" }}>
+                  <button type="button" onClick={() => ouvrir(f.cle)} className="flex w-full items-center gap-3 px-6 py-2.5 text-left transition-colors hover:bg-relief" style={{ background: "transparent" }}>
                     <Tete f={f} />
-                    <span className="min-w-0 flex-1 truncate text-[14px] text-encre">{f.nom}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[16px] leading-[1.3] text-encre">{f.nom}</span>
+                      <span className="block truncate text-[13.5px] text-ardoise">{sousDe(f)}</span>
+                    </span>
                     <span className="flex-none text-[12px] tabular-nums text-brume">{f.lignes} ligne{f.lignes > 1 ? "s" : ""}{f.a_moi ? "" : " · équipe"}</span>
                   </button>
                 </li>
@@ -58,11 +67,11 @@ export default function ListeFiches() {
               {fiches.map((f) => {
                 return (
                   <li key={f.cle}>
-                    <button type="button" onClick={() => ouvrir(f.cle)} className="flex w-full items-center gap-3 px-6 py-2 text-left transition-colors hover:bg-relief" style={{ background: "transparent" }}>
+                    <button type="button" onClick={() => ouvrir(f.cle)} className="flex w-full items-center gap-3 px-6 py-2.5 text-left transition-colors hover:bg-relief" style={{ background: "transparent" }}>
                       <Tete f={f} />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[14px] text-encre">{f.nom}</span>
-                        {f.sous && <span className="block truncate text-[12.5px] text-ardoise">{f.sous}</span>}
+                        <span className="block truncate text-[16px] leading-[1.3] text-encre">{f.nom}</span>
+                        <span className="block truncate text-[13.5px] text-ardoise">{sousDe(f)}</span>
                       </span>
                       <span className="flex-none text-[12px] tabular-nums text-brume">{dateJournal(f.le)}</span>
                     </button>

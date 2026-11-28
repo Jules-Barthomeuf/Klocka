@@ -89,13 +89,13 @@ export default function ListeFiches() {
 
   const entete = ({ fermer }) => (
     <div className="flex flex-col gap-4 px-5 pb-3 pt-2 max-md:pt-3">
-      {/* La croix à droite du titre, fine (même jour, Jules : « mets la croix à droite et modifie-la un peu ») : un trait
-          léger, rien autour au repos, un rond discret au survol. */}
+      {/* La croix à droite du titre, dans un rond gris plein (même jour, Jules, sur son image : « mets derrière la croix une
+          card comme ça ») ; la même dans tous les panneaux de la colonne (CadreEpingle.jsx). */}
       <div className="flex items-center justify-between gap-3">
         <h2 className="m-0 min-w-0 truncate text-[24px] font-normal leading-[1.15] tracking-[-0.02em] text-encre">Fiches</h2>
         <button type="button" onClick={fermer} aria-label="Fermer la colonne" title="Fermer"
-          className="-mr-1.5 grid h-8 w-8 flex-none place-items-center rounded-full text-craie transition-colors duration-200 hover:bg-relief hover:text-encre">
-          <X className="h-[18px] w-[18px]" strokeWidth={1.6} />
+          className="grid h-9 w-9 flex-none place-items-center rounded-full bg-barre-relief text-craie transition-colors duration-200 hover:bg-rail-actif hover:text-encre">
+          <X className="h-4 w-4" strokeWidth={1.8} />
         </button>
       </div>
     </div>

@@ -148,7 +148,7 @@ export function CadreEpingle({ titre, children, pied = null, entete = null }) {
   return (
     <motion.div className="flex min-h-0 flex-1 flex-col" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.22, ease: "easeOut" }}>
       {entete ? entete({ fermer: () => choisir(null) }) : (
-      <div className="flex items-center justify-between gap-2 pb-1 pl-6 pr-3 pt-2 max-md:pt-3">
+      <div className="flex items-center justify-between gap-2 pb-1 pl-6 pr-4 pt-2 max-md:pt-3 md:pt-0">
         <h2 className="m-0 min-w-0 truncate text-[19px] font-normal leading-[1.15] tracking-[-0.02em] text-encre">{titre}</h2>
         <button type="button" onClick={() => choisir(null)} aria-label="Fermer la colonne" title="Fermer"
           className="grid h-9 w-9 flex-none place-items-center rounded-full bg-barre-relief text-craie transition-colors duration-200 hover:bg-rail-actif hover:text-encre">

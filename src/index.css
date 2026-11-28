@@ -1579,6 +1579,13 @@ html.k-sans-barre body { --k-barre-rgb: var(--k-barre-ecart-rgb); }
 .k-fiche-fond .k-entree { animation: k-entree-doux .4s cubic-bezier(.22, 1, .36, 1) both; animation-delay: var(--k-delai, 0s); }
 /* Le fil du chat rouvert depuis « À faire », du même fondu (28 nov. 2026). */
 .k-fil-doux { animation: k-entree-doux .8s cubic-bezier(.22, 1, .36, 1) both; }
+/* La colonne épinglée de l'accueil ouverte (CadreEpingle.jsx) : le coin du haut (sélecteur, photo de profil) passe à sa
+   gauche, du même mouvement qu'elle (28 nov. 2026, Jules : « à gauche de la colonne plutôt que dedans »). */
+@media (min-width: 768px) {
+  .k-flottant-haut { transition: transform .32s cubic-bezier(.22, 1, .36, 1); }
+  html[data-k-colonne] .k-flottant-haut { transform: translateX(calc(-1 * var(--k-colonne-ouverte, 0px))); }
+  html[data-k-tire] .k-flottant-haut { transition: none; }
+}
 /* Une tâche cochée dans « À faire » (28 nov. 2026, Jules : « ça disparaît, avec un trait ») : barrée un instant, puis la
    ligne s'efface et la liste se resserre. */
 @keyframes k-tache-part { 0%, 50% { opacity: 1; max-height: 160px; } 100% { opacity: 0; max-height: 0; padding-top: 0; padding-bottom: 0; } }

@@ -89,12 +89,13 @@ export default function ListeFiches() {
 
   const entete = ({ fermer }) => (
     <div className="flex flex-col gap-4 px-5 pb-3 pt-2 max-md:pt-3">
-      {/* La croix ronde à droite du titre (même jour, Jules : « enlève la barre de recherche, mets la croix à droite de Fiches »). */}
-      <div className="flex items-center justify-between gap-3">
+      {/* Une croix simple, sans rien autour, juste à droite du titre (même jour, Jules : « je n'aime pas la croix, mets une
+          croix simple sans truc autour juste à droite de Fiches »). */}
+      <div className="flex items-center gap-2">
         <h2 className="m-0 min-w-0 truncate text-[24px] font-normal leading-[1.15] tracking-[-0.02em] text-encre">Fiches</h2>
         <button type="button" onClick={fermer} aria-label="Fermer la colonne" title="Fermer"
-          className="grid h-9 w-9 flex-none place-items-center rounded-full border border-bord-doux bg-surface-pleine text-ardoise transition-colors hover:border-bord-vif hover:text-encre">
-          <X className="h-4 w-4" strokeWidth={1.8} />
+          className="grid h-7 w-7 flex-none place-items-center text-ardoise transition-colors hover:text-encre" style={{ background: "transparent" }}>
+          <X className="h-[18px] w-[18px]" strokeWidth={1.8} />
         </button>
       </div>
     </div>

@@ -129,10 +129,12 @@ export default function ListeAFaire() {
         </div>
       )}>
       {!parties.length ? <p className="m-0 px-6 py-3 text-[14px] leading-[1.5] text-ardoise">Rien à faire : les actions de tes notes viendront ici.</p> : (
-        <div className="px-6 pb-4">
+        // Une carte grise arrondie par partie, comme les Fiches (28 nov. 2026, Jules : « dans À faire, une card autour de
+        // chaque, avec À venir, etc. »).
+        <div className="flex flex-col gap-3 px-4 pb-4 pt-1">
           {parties.map(([titre, liste]) => (
-            <section key={titre} className="pt-3">
-              <h3 className="m-0 pb-1 pt-2 text-[12px] font-medium uppercase tracking-[0.08em] text-brume">{titre}</h3>
+            <section key={titre} className="rounded-[16px] bg-surface-pleine px-4 pb-2 pt-3">
+              <h3 className="m-0 pb-1 text-[12px] font-medium uppercase tracking-[0.08em] text-brume">{titre}</h3>
               <ul className="m-0 list-none p-0">
                 {liste.map((a) => {
                   const part = partantes.has(a.id);

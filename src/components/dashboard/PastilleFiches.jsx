@@ -11,15 +11,15 @@ import { dateJournal, ouvrirFiche } from "@/lib/fiche-dossier";
 // est la même pour tous) ; un clic l'ouvre à droite. Depuis le 28 nov. 2026, un panneau épinglé à droite du chat.
 //
 // « Cartes groupées » (28 nov. 2026, Jules) : le grand titre « Fiches » et la croix ronde à sa droite (la recherche en
-// pastille retirée le même jour), les filtres Tout / Clients / Agents / Agences (le filtre actif en blanc) ; les fiches rangées
+// pastille et les filtres Tout / Clients / Agents / Agences retirés le même jour) ; les fiches rangées
 // dans des blocs gris arrondis, « À relire · n » puis Aujourd'hui, Hier, Plus tôt. Chaque ligne : les initiales dans un
 // rond teinté selon le type (sa tête quand on l'a), le nom en gras, le type dessous ; à droite le nombre de lignes en
 // gros, ou l'heure, ou la date.
 
 const GENRE = { client: "Client", agent: "Agent", agence: "Agence", bien: "Dossier" };
-// Le rond teinté : l'accent du compte pour un client, le jaune pour un agent, le gris pour une agence ou un dossier.
-const TEINTE = { client: "bg-menthe/15 text-menthe", agent: "bg-jaune/15 text-jaune", agence: "bg-ardoise/15 text-craie", bien: "bg-ardoise/15 text-craie" };
-const FILTRES = [["tout", "Tout"], ["client", "Clients"], ["agent", "Agents"], ["agence", "Agences"]];
+// Le rond teinté : l'accent du compte pour un client, le turquoise pour un agent (le jaune, olive sur fond sombre, retiré
+// le même jour : « j'aime pas la couleur de l'icône des agents »), le gris pour une agence ou un dossier.
+const TEINTE = { client: "bg-menthe/15 text-menthe", agent: "bg-statut-turquoise-fond text-statut-turquoise", agence: "bg-ardoise/15 text-craie", bien: "bg-ardoise/15 text-craie" };
 
 const initiales = (nom) => String(nom || "").split(/[\s-]+/).filter((m) => /\p{L}/u.test(m)).slice(0, 2).map((m) => m[0].toUpperCase()).join("") || "?";
 // Le genre sous le nom, puis ce que la liste en dit (« Lorient », « Analyse »), sans répéter le genre.
@@ -82,11 +82,9 @@ export default function ListeFiches() {
   // dossiers ») : les siennes d'abord, en tête de la liste.
   const relire = useQuery({ queryKey: ["fiche-dossier-a-relire"], queryFn: () => base44.request("GET", "/api/fiche-dossier/a-relire"), staleTime: 60_000, retry: false });
   const aRelire = relire.data?.fiches || [];
-  const [filtre, setFiltre] = useState("tout");
   const [toutRelire, setToutRelire] = useState(false);
-  const garde = (f) => filtre === "tout" || f.genre === filtre;
-  const relireVus = aRelire.filter(garde);
-  const recentes = fiches.filter(garde);
+  const relireVus = aRelire;
+  const recentes = fiches;
   const periodes = ["Aujourd'hui", "Hier", "Plus tôt"].map((p) => [p, recentes.filter((f) => periodeDe(f.le) === p)]).filter(([, l]) => l.length);
 
   const entete = ({ fermer }) => (
@@ -98,13 +96,6 @@ export default function ListeFiches() {
           className="grid h-9 w-9 flex-none place-items-center rounded-full border border-bord-doux bg-surface-pleine text-ardoise transition-colors hover:border-bord-vif hover:text-encre">
           <X className="h-4 w-4" strokeWidth={1.8} />
         </button>
-      </div>
-      <div role="tablist" aria-label="Filtrer les fiches" className="flex flex-wrap gap-1.5">
-        {FILTRES.map(([k, mot]) => (
-          <button key={k} type="button" role="tab" aria-selected={filtre === k} onClick={() => setFiltre(k)}
-            className={`h-8 rounded-full px-3.5 text-[13.5px] transition-colors ${filtre === k ? "bg-encre text-fond" : "border border-bord-doux text-craie hover:text-encre"}`}
-            style={filtre === k ? undefined : { background: "transparent" }}>{mot}</button>
-        ))}
       </div>
     </div>
   );
@@ -128,7 +119,7 @@ export default function ListeFiches() {
               </Bloc>
             )}
             {isLoading ? <p className="m-0 px-2 py-2 text-[13px] text-brume">Chargement…</p>
-              : !periodes.length ? <p className="m-0 px-2 py-2 text-[13px] leading-[1.5] text-ardoise">{fiches.length ? "Aucune fiche de ce type parmi les dernières ouvertes." : "Aucune fiche ouverte pour l'instant : elles viendront ici dès que tu en ouvres une."}</p>
+              : !periodes.length ? <p className="m-0 px-2 py-2 text-[13px] leading-[1.5] text-ardoise">{fiches.length ? "Aucune fiche parmi les dernières ouvertes." : "Aucune fiche ouverte pour l'instant : elles viendront ici dès que tu en ouvres une."}</p>
                 : periodes.map(([p, l]) => (
                   <Bloc key={p} titre={p}>
                     {l.map((f) => <Ligne key={f.cle} f={f} droite={<Date_ texte={p === "Aujourd'hui" ? heure(f.le) : dateJournal(f.le)} />} />)}

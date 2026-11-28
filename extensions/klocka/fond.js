@@ -64,6 +64,9 @@ async function poserBrouillon(tabId, cle, texte, message, suites) {
 
 const SUITES_BROUILLON = ["Plus court", "Plus chaleureux"];
 
+// Le canal vu par Klocka : un mail (Gmail), un message WhatsApp, ou un message Google Chat entre collègues.
+const canalDe = (site) => (site === "gmail" ? "mail" : site === "gchat" ? "chat" : "whatsapp");
+
 /** Une pilule « Répondre à Paul » : le brouillon, sans passer par le choix du geste. */
 async function repondre(tabId, lieu, libelle) {
   const cle = cleChat(tabId, lieu);
@@ -71,7 +74,7 @@ async function repondre(tabId, lieu, libelle) {
   await travail(cle, "J'écris la réponse…");
   try {
     const { ou, lu } = await lireSiPermis(tabId);
-    const r = await klocka("/api/extension/repondre", { methode: "POST", corps: { canal: ou.site === "gmail" ? "mail" : "whatsapp", titre: lu.titre || ou.libelle, fil: lu.fil, participants: lu.participants } });
+    const r = await klocka("/api/extension/repondre", { methode: "POST", corps: { canal: canalDe(ou.site), titre: lu.titre || ou.libelle, fil: lu.fil, participants: lu.participants } });
     // « Ranger dans Klocka » ne se propose plus en pilule (28 nov. 2026, Jules : « je ne pense pas qu'ils le fassent ») ;
     // l'assistant sait encore le faire quand on le lui demande avec ses mots.
     await poserBrouillon(tabId, cle, r.texte, "", SUITES_BROUILLON);
@@ -133,17 +136,20 @@ async function klockaFlux(chemin, corps, surLigne) {
 // Le markdown est retiré à l'affichage, comme dans le chat de la plateforme : gras, italique, titres.
 const sansMarkdown = (t) => String(t || "").replace(/\*\*(.+?)\*\*/g, "$1").replace(/__(.+?)__/g, "$1").replace(/^#{1,6}\s+/gm, "").replace(/`([^`]+)`/g, "$1");
 
-/** Les conversations WhatsApp activées : leur nom, tel que dans l'en-tête de WhatsApp. */
-const conversationsActivees = (lieux) => Object.keys(lieux || {}).filter((k) => k.startsWith("whatsapp:")).map((k) => k.slice(9));
+/** Les conversations activées du même site (WhatsApp ou Google Chat) : leur nom, tel que dans l'en-tête. */
+const conversationsActivees = (lieux, site) => {
+  const debut = site === "gchat" ? "gchat:" : site === "whatsapp" ? "whatsapp:" : null;
+  return debut ? Object.keys(lieux || {}).filter((k) => k.startsWith(debut)).map((k) => k.slice(debut.length)) : [];
+};
 
 /** Un outil que l'assistant demande au navigateur : lire une autre conversation, poser un brouillon, ranger. */
 async function outilNavigateur(tabId, lieu, ou, { nom, input = {} }, { surBrouillon = null } = {}) {
   const cle = cleChat(tabId, lieu);
   if (nom === "lire_conversation_whatsapp") {
-    if (ou.site !== "whatsapp") return { ok: false, error: "On n'est pas dans WhatsApp Web." };
+    if (ou.site !== "whatsapp" && ou.site !== "gchat") return { ok: false, error: "On n'est ni dans WhatsApp Web ni dans Google Chat." };
     const { lieux } = await reglages();
     const voulu = String(input.nom || "").trim().toLowerCase();
-    const activees = conversationsActivees(lieux);
+    const activees = conversationsActivees(lieux, ou.site);
     const titre = activees.find((t) => t.toLowerCase() === voulu) || activees.find((t) => t.toLowerCase().includes(voulu) || voulu.includes(t.toLowerCase()));
     if (!titre) return { ok: false, error: `« ${input.nom} » n'est pas activée dans l'extension : il faut l'ouvrir et allumer son interrupteur.` };
     return page(tabId, { quoi: "lireAutre", nom: titre }).catch(() => ({ ok: false, error: "Je n'ai pas pu ouvrir la conversation." }));
@@ -188,7 +194,7 @@ async function dire(tabId, lieu, texte) {
     let fin = null;
     await klockaFlux("/api/extension/assistant", {
       texte, historique,
-      contexte: { canal: ou.site === "gmail" ? "mail" : "whatsapp", titre: lu.titre || ou.libelle, fil: lu.fil, conversations: conversationsActivees(lieux) },
+      contexte: { canal: canalDe(ou.site), titre: lu.titre || ou.libelle, fil: lu.fil, conversations: conversationsActivees(lieux, ou.site) },
     }, async (l) => {
       if (l.etape) await etape(cle, l.etape);
       else if (l.outil_navigateur) {

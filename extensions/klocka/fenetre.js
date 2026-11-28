@@ -168,7 +168,7 @@ function vueMessage(m, dernier, occupe) {
   if (m.brouillon) {
     // D'abord ce qui est fait (le brouillon posé), puis ce qu'il en dit. Posé dans la case, le texte se lit là où il
     // partira : le chat ne le répète pas. Seulement si la case manque.
-    const ici = m.brouillon.site === "gmail" ? "Gmail" : "WhatsApp";
+    const ici = m.brouillon.site === "gmail" ? "Gmail" : m.brouillon.site === "gchat" ? "Google Chat" : "WhatsApp";
     if (m.brouillon.pose) corps.push(el("div", { classe: "fait" }, icone(COCHE), `Écrit dans ${ici}, pas envoyé.`));
     else {
       const b = el("button", { classe: "lien-action", type: "button", onclick: (e) => copier(m.brouillon.texte, e.target, "Copier") }, "Copier");
@@ -183,16 +183,53 @@ function vueMessage(m, dernier, occupe) {
   return l;
 }
 
+// Les sites que l'extension lit. Firefox n'accorde pas seul l'accès à un site du manifeste (28 nov. 2026, Jules, après
+// l'ajout de Google Chat : « j'ai fait ça et ça ne fonctionne pas ») : sans cet accès, le script de la page ne se charge
+// pas, et la fenêtre ne recevait aucune réponse.
+const SITES = [
+  { nom: "WhatsApp", origine: "https://web.whatsapp.com/*", hote: "web.whatsapp.com" },
+  { nom: "Gmail", origine: "https://mail.google.com/*", hote: "mail.google.com" },
+  { nom: "Google Chat", origine: "https://chat.google.com/*", hote: "chat.google.com" },
+];
+const recharger = async () => {
+  await api.tabs.reload(onglet.id);
+  // La page se recharge ; le script s'y pose une fois chargée.
+  setTimeout(dessiner, 4000);
+};
+
+/** Aucun script ne répond dans l'onglet : un accès refusé, une page ouverte avant l'extension, ou un autre site. */
+async function sansReponse() {
+  const manquants = [];
+  for (const x of SITES) if (!(await api.permissions.contains({ origins: [x.origine] }).catch(() => true))) manquants.push(x);
+  if (manquants.length) {
+    const noms = manquants.map((x) => x.nom).join(", ").replace(/, ([^,]*)$/, " et $1");
+    return ligne(
+      message(`Le navigateur ne m'a pas encore donné accès à ${noms}. Autorise-le, puis recharge la page de la conversation.`),
+      // La demande part tout de suite, dans le clic : le navigateur la refuse après une attente.
+      pilules([pilule(`Autoriser ${noms}`, () => api.permissions.request({ origins: manquants.map((x) => x.origine) }).then((ok) => (ok ? recharger() : dessiner())).catch(() => dessiner()), { principale: true })]),
+    );
+  }
+  const url = (await api.tabs.get(onglet.id).catch(() => null))?.url || "";
+  const site = SITES.find((x) => { try { return new URL(url).hostname === x.hote; } catch { return false; } });
+  if (site) {
+    return ligne(
+      message(`Cette page ${site.nom} était ouverte avant que je sois chargé : recharge-la, et je la lis.`),
+      pilules([pilule("Recharger la page", recharger, { principale: true })]),
+    );
+  }
+  return ligne(message("Ouvre une conversation dans WhatsApp Web ou Google Chat, ou un mail dans Gmail, puis clique de nouveau sur moi."));
+}
+
 /** La question d'ouverture : ce que l'assistant propose, en pilules empilées. */
 function ouverture(occupe) {
   // Le prénom de l'auteur du dernier message reçu, jamais le nom d'un groupe.
   const qui = prenom(ou.dernier);
   const repondre = qui ? `Répondre à ${qui}` : "Écrire la réponse";
   return ligne(
-    message(qui && ou.site === "whatsapp" && ou.aToi ? `${qui} t'a écrit en dernier. Que veux-tu que je fasse ?` : "Que veux-tu que je fasse ?"),
+    message(qui && ou.site !== "gmail" && ou.aToi ? `${qui} t'a écrit en dernier. Que veux-tu que je fasse ?` : "Que veux-tu que je fasse ?"),
     pilules([
       pilule(repondre, () => envoyer("repondre", { libelle: repondre }), { desactivee: occupe }),
-      ou.site === "whatsapp" ? pilule("Copier la conversation", async (e) => { const lu = await api.tabs.sendMessage(onglet.id, { quoi: "lire" }); await copier(lu?.fil || "", e.target, "Copier la conversation"); }) : null,
+      ou.site !== "gmail" ? pilule("Copier la conversation", async (e) => { const lu = await api.tabs.sendMessage(onglet.id, { quoi: "lire" }); await copier(lu?.fil || "", e.target, "Copier la conversation"); }) : null,
     ]),
   );
 }
@@ -226,20 +263,22 @@ async function construire(m, lieu) {
     return ferme;
   }
   ou = onglet ? await lieuOuvert() : null;
-  if (!ou) { m.push(ligne(message("Ouvre une conversation dans WhatsApp Web ou un mail dans Gmail, puis clique de nouveau sur moi."))); return ferme; }
-  if (!ou.cle) { m.push(ligne(message(ou.site === "whatsapp" ? "Ouvre une conversation." : "Ouvre un mail."))); return ferme; }
+  if (!ou) { m.push(onglet ? await sansReponse() : ligne(message("Ouvre une conversation dans WhatsApp Web ou Google Chat, ou un mail dans Gmail, puis clique de nouveau sur moi."))); return ferme; }
+  if (!ou.cle) { m.push(ligne(message(ou.site === "gmail" ? "Ouvre un mail." : "Ouvre une conversation."))); return ferme; }
   const actif = !!r.lieux[ou.cle];
   const activer = async (v) => {
     const lieux = { ...r.lieux };
     if (v) lieux[ou.cle] = true; else delete lieux[ou.cle];
     await api.storage.local.set({ lieux });
   };
-  const whatsapp = ou.site === "whatsapp";
+  // WhatsApp et Google Chat : une conversation, activée une à une ; Gmail : la boîte.
+  const whatsapp = ou.site !== "gmail";
+  const appli = ou.site === "gchat" ? "Google Chat" : "WhatsApp";
   lieu.push(
     el("div", { classe: "quoi" },
       el("div", { classe: "nom" }, whatsapp ? ou.libelle : ou.sujet || ou.libelle),
       el("div", { classe: "etat" }, el("span", { classe: `point${actif ? " lue" : ""}` }),
-        whatsapp ? (actif ? "Conversation WhatsApp lue" : "Conversation WhatsApp non lue") : (actif ? "Mail lu" : "Boîte non lue"))),
+        whatsapp ? (actif ? `Conversation ${appli} lue` : `Conversation ${appli} non lue`) : (actif ? "Mail lu" : "Boîte non lue"))),
     interrupteur(actif, activer, whatsapp ? "Lire cette conversation" : "Lire cette boîte"),
   );
   if (!actif) {
@@ -331,7 +370,7 @@ if (seule) {
     if (t !== place) { place = t; api.storage.local.set({ fenetre_place: p }); }
   }, 1000);
 }
-// On change de conversation dans WhatsApp : la fenêtre suit (la fenêtre à part reste ouverte longtemps).
+// On change de conversation dans WhatsApp ou Google Chat : la fenêtre suit (la fenêtre à part reste ouverte longtemps).
 setInterval(async () => {
   const n = await lieuOuvert();
   if ((n?.cle || null) !== (ou?.cle || null) || n?.dernier !== ou?.dernier || n?.aToi !== ou?.aToi) dessiner();

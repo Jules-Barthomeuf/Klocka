@@ -41,3 +41,10 @@ test("extension : la personne qui parle est « Vous », jamais un autre nom du f
   assert.match(c, /avec Jules Barthomeuf/);
   assert.match(c, /« Vous » : la personne qui te parle \(Jules Barthomeuf\) ; tous les autres noms sont d'autres personnes/);
 });
+
+test("extension : dans Google Chat, la consigne parle de Google Chat et des seules conversations Google Chat activées", () => {
+  const c = cadreExtension({ canal: 'chat', titre: 'Maxime PAMA', fil: '[15:28, 24/11/2026] Maxime PAMA: Oui tqt', conversations: ['Maxime PAMA', 'Nora LORINQUER'] });
+  assert.match(c, /conversation Google Chat entre collègues : « Maxime PAMA »/);
+  assert.match(c, /Conversations Google Chat activées que tu peux lire : « Nora LORINQUER »/);
+  assert.doesNotMatch(c, /WhatsApp/);
+});

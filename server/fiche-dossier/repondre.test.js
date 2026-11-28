@@ -63,3 +63,13 @@ test("extension : la consigne reprend ses retouches, avant et après", async () 
   const l = lignesDeStyle({ envoyes: [{ texte: 'Salut' }], retouches: [{ initial: 'Bonjour Monsieur', texte: 'Salut Marc' }] }).join('\n');
   assert.match(l, /Brouillon : Bonjour Monsieur\n {2}Envoyé : Salut Marc/);
 });
+
+test("extension : Google Chat est un canal à part, entre collègues, lu comme WhatsApp (28 nov. 2026, Jules)", async () => {
+  const fil = '[15:25, 24/11/2026] Maxime PAMA: Si chimni on a qqun\n[15:26, 24/11/2026] Vous: tu verras avec alexis';
+  const c = consigneReponse({ canal: 'chat', titre: 'Maxime PAMA', fil });
+  assert.match(c, /cette conversation Google Chat/);
+  assert.match(c, /collègues de l'équipe Klocka/);
+  assert.match(c, /tutoie-la/);
+  const r = await brouillonDeReponse({ canal: 'chat', titre: 'Maxime PAMA', fil }, user, { lire: async () => ({ texte: 'Je regarde et je te dis.' }) });
+  assert.equal(r.ok, true);
+});

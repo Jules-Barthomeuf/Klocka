@@ -2,8 +2,8 @@
 
 Deux extensions, un même code pour Firefox, Chrome (et Arc, Brave, Edge) et Safari :
 
-- `klocka` : écrire la réponse au message ouvert dans Gmail ou WhatsApp Web, et ranger une conversation WhatsApp sur
-  les fiches de Klocka. Rien ne part sans vous : le brouillon est posé dans la case, vous l'envoyez.
+- `klocka` : écrire la réponse au message ouvert dans Gmail, WhatsApp Web ou Google Chat (chat.google.com), et ranger
+  une conversation WhatsApp ou Google Chat sur les fiches de Klocka. Rien ne part sans vous : le brouillon est posé dans la case, vous l'envoyez.
 - `bloqueur-productivite` : ferme les sites choisis dans la page Productivité pendant les temps de travail.
 
 Il faut être connecté à Klocka dans le même navigateur, avec un compte de l'équipe.
@@ -22,7 +22,7 @@ L'icône Klocka est dans la barre (Firefox l'y pose ; dans Chrome, l'épingler d
   rien (« non listée ») : un compte sur addons.mozilla.org, ses clés d'API, puis `web-ext sign` donne un fichier
   `.xpi` que chacun installe d'un double-clic.
 - Firefox demande l'accès aux sites à part : dans `about:addons`, l'extension, onglet « Permissions », autoriser
-  l'accès à WhatsApp, Gmail et Klocka (pour le bloqueur : à tous les sites, sinon il ne peut pas fermer YouTube).
+  l'accès à WhatsApp, Gmail, Google Chat et Klocka (pour le bloqueur : à tous les sites, sinon il ne peut pas fermer YouTube).
 
 ## Chrome, Arc, Brave, Edge
 

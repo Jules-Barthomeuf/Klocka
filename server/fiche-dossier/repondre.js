@@ -9,7 +9,8 @@ import { mesurer } from '../llm-couts.js';
 import { contexteDe, styleDe } from './modele.js';
 import { fichesDevinees } from './ranger.js';
 
-export const CANAUX_REPONSE = ['whatsapp', 'mail'];
+// « chat » : Google Chat, entre collègues de l'équipe (28 nov. 2026) ; ses lignes ont la forme de celles de WhatsApp.
+export const CANAUX_REPONSE = ['whatsapp', 'mail', 'chat'];
 // Ce qu'on lit du fil : la fin, la plus récente.
 const LIMITE_FIL = 12000;
 
@@ -66,12 +67,15 @@ export function lignesDeStyle(style) {
 /** La consigne du modèle : le fil, ce que Klocka sait des personnes et des biens nommés, la façon d'écrire de l'auteur. */
 export function consigneReponse({ canal, titre, fil, demande, fiches = [], style = null, auteur = '' }) {
   const mail = canal === 'mail';
+  const chat = canal === 'chat';
   const lignes = [
-    `Tu écris, pour ${auteur || "un membre de l'équipe Klocka"} (Klocka : investissement en murs de commerce), la réponse au dernier message de ${mail ? 'ce fil de mails' : 'cette conversation WhatsApp'}${titre ? ` (« ${titre} »)` : ''}.`,
+    `Tu écris, pour ${auteur || "un membre de l'équipe Klocka"} (Klocka : investissement en murs de commerce), la réponse au dernier message de ${mail ? 'ce fil de mails' : chat ? 'cette conversation Google Chat' : 'cette conversation WhatsApp'}${titre ? ` (« ${titre} »)` : ''}.`,
     "Tu écris à sa place, à la première personne, comme lui : c'est un brouillon qu'il relira et enverra lui-même.",
     mail
       ? 'Un mail : une formule d\'appel, le corps, une formule de fin courte. Pas de signature (sa messagerie l\'ajoute), pas d\'objet.'
-      : 'Un message WhatsApp : court, direct, sans formule de politesse de lettre.',
+      : chat
+        ? "Un message Google Chat à un ou des collègues de l'équipe Klocka : court, direct, sans formule de politesse de lettre."
+        : 'Un message WhatsApp : court, direct, sans formule de politesse de lettre.',
     consigneRegistre(fil),
     'Le français, sauf si le fil est dans une autre langue.',
     "N'invente rien : ni chiffre, ni date, ni rendez-vous, ni document. Ce que tu ne sais pas, tu le demandes ou tu dis que tu reviens vers lui.",

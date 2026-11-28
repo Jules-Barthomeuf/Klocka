@@ -92,7 +92,7 @@ export function monterFicheDossier(app) {
       throw e;
     }
   }));
-  // L'extension Klocka (28 nov. 2026) : un brouillon de réponse au fil ouvert dans Gmail ou WhatsApp Web, rien n'est envoyé.
+  // L'extension Klocka (28 nov. 2026) : un brouillon de réponse au fil ouvert dans Gmail, WhatsApp Web ou Google Chat, rien n'est envoyé.
   app.post('/api/extension/repondre', wrap(async (req, res) => {
     const user = equipe(req, res); if (!user) return;
     const { canal, titre, fil, demande, participants } = req.body || {};
@@ -107,7 +107,7 @@ export function monterFicheDossier(app) {
     const texte = String(req.body?.texte || '').trim().slice(0, 4000);
     if (!texte) return refus(res, { error: 'Le message est vide.' });
     const c = req.body?.contexte && typeof req.body.contexte === 'object' ? req.body.contexte : {};
-    const contexte = { page: 'extension', moi: String(user.full_name || user.email || ''), canal: c.canal === 'mail' ? 'mail' : 'whatsapp', titre: String(c.titre || '').slice(0, 200), fil: String(c.fil || '').slice(0, 60000), conversations: Array.isArray(c.conversations) ? c.conversations.slice(0, 60).map(String) : [] };
+    const contexte = { page: 'extension', moi: String(user.full_name || user.email || ''), canal: ['mail', 'chat'].includes(c.canal) ? c.canal : 'whatsapp', titre: String(c.titre || '').slice(0, 200), fil: String(c.fil || '').slice(0, 60000), conversations: Array.isArray(c.conversations) ? c.conversations.slice(0, 60).map(String) : [] };
     // Sa façon d'écrire (ses messages envoyés et ses retouches), pour les messages que l'assistant pose dans la case.
     try { contexte.style = (await import('../fiche-dossier/modele.js')).styleDe(user.email); } catch { contexte.style = null; }
     const { ouvrirFlux } = await import('../flux.js');

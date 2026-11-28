@@ -11,7 +11,7 @@ import { consigneRegistre, lignesDeStyle } from '../fiche-dossier/repondre.js';
 export const OUTILS_NAVIGATEUR = [
   {
     name: 'lire_conversation_whatsapp',
-    description: "Lit une autre conversation WhatsApp Web, parmi celles que la personne a activées dans l'extension (liste dans la consigne). L'extension ouvre la conversation, lit les messages chargés à l'écran, puis revient sur celle d'où l'on parle. Pas pour la conversation ouverte : elle est déjà dans la consigne.",
+    description: "Lit une autre conversation de la même application (WhatsApp Web ou Google Chat), parmi celles que la personne a activées dans l'extension (liste dans la consigne). L'extension ouvre la conversation, lit les messages chargés à l'écran, puis revient sur celle d'où l'on parle. Pas pour la conversation ouverte : elle est déjà dans la consigne.",
     input_schema: {
       type: 'object',
       properties: { nom: { type: 'string', description: 'le nom de la conversation, tel que dans la liste des conversations activées' } },
@@ -20,7 +20,7 @@ export const OUTILS_NAVIGATEUR = [
   },
   {
     name: 'poser_brouillon',
-    description: "Écrit un message dans la case de réponse de la conversation ouverte (WhatsApp Web) ou du mail ouvert (Gmail). Rien ne part : la personne relit et envoie elle-même. Le texte complet, prêt à envoyer, à sa place et à la première personne ; aucun avis ni jugement qu'elle n'a pas donné ; tutoyer ou vouvoyer comme la personne le fait dans SES messages (la consigne le dit), jamais d'après l'autre ; pour un mail, sans objet ni signature. Après, ne recopie pas le texte dans ta réponse : dis en une ligne que c'est posé.",
+    description: "Écrit un message dans la case de réponse de la conversation ouverte (WhatsApp Web, Google Chat) ou du mail ouvert (Gmail). Rien ne part : la personne relit et envoie elle-même. Le texte complet, prêt à envoyer, à sa place et à la première personne ; aucun avis ni jugement qu'elle n'a pas donné ; tutoyer ou vouvoyer comme la personne le fait dans SES messages (la consigne le dit), jamais d'après l'autre ; pour un mail, sans objet ni signature. Après, ne recopie pas le texte dans ta réponse : dis en une ligne que c'est posé.",
     input_schema: {
       type: 'object',
       properties: { texte: { type: 'string', description: 'le message, prêt à envoyer' } },
@@ -29,7 +29,7 @@ export const OUTILS_NAVIGATEUR = [
   },
   {
     name: 'ranger_conversation',
-    description: "Range dans Klocka ce que dit la conversation WhatsApp ouverte : mises à jour des fiches (agents, clients, biens), choses à faire, rappels. L'extension montre la proposition à la personne, qui coche puis valide : rien n'est rangé avant. À utiliser quand on te demande de garder, noter, ranger, mettre à jour une fiche ou ajouter à la liste à faire à partir de cette conversation.",
+    description: "Range dans Klocka ce que dit la conversation ouverte (WhatsApp ou Google Chat) : mises à jour des fiches (agents, clients, biens), choses à faire, rappels. L'extension montre la proposition à la personne, qui coche puis valide : rien n'est rangé avant. À utiliser quand on te demande de garder, noter, ranger, mettre à jour une fiche ou ajouter à la liste à faire à partir de cette conversation.",
     input_schema: {
       type: 'object',
       properties: { demande: { type: 'string', description: 'ce que la personne a demandé de ranger, avec ses mots (facultatif)' } },
@@ -51,20 +51,22 @@ const propre = (t, n) => String(t ?? '').replace(/\r/g, '').trim().slice(0, n);
 /** La consigne propre à l'extension : où l'on est, la conversation ouverte, celles qu'on peut lire. */
 export function cadreExtension(contexte = {}) {
   const mail = contexte.canal === 'mail';
+  // Google Chat (28 nov. 2026) : les conversations de l'équipe entre elle, lues et écrites comme celles de WhatsApp.
+  const appli = contexte.canal === 'chat' ? 'Google Chat' : 'WhatsApp';
   const titre = propre(contexte.titre, 160);
   const fil = propre(contexte.fil, 12000);
   const autres = (Array.isArray(contexte.conversations) ? contexte.conversations : []).map((c) => propre(c, 120)).filter((c) => c && c !== titre).slice(0, 60);
   return [
     '',
     '',
-    `TU ES DANS L'EXTENSION KLOCKA DU NAVIGATEUR, avec ${propre(contexte.moi, 80) || 'un membre de l\'équipe'}, un petit chat ouvert à côté ${mail ? "d'un mail ouvert dans Gmail" : "d'une conversation WhatsApp Web"}${titre ? ` : « ${titre} »` : ''}. Tu as tous tes outils de la plateforme (dossiers, projets, fiches, rappels, notes…) et trois de plus, que le navigateur exécute :`,
+    `TU ES DANS L'EXTENSION KLOCKA DU NAVIGATEUR, avec ${propre(contexte.moi, 80) || 'un membre de l\'équipe'}, un petit chat ouvert à côté ${mail ? "d'un mail ouvert dans Gmail" : contexte.canal === 'chat' ? "d'une conversation Google Chat entre collègues" : "d'une conversation WhatsApp Web"}${titre ? ` : « ${titre} »` : ''}. Tu as tous tes outils de la plateforme (dossiers, projets, fiches, rappels, notes…) et trois de plus, que le navigateur exécute :`,
     mail
       ? '- poser_brouillon : écrire la réponse dans le mail ouvert ; rien ne part.'
-      : "- poser_brouillon : écrire un message dans la case de cette conversation ; rien ne part.\n- lire_conversation_whatsapp : lire une autre conversation activée (« la question de Christophe » : lis la conversation de Christophe avant d'écrire).\n- ranger_conversation : garder dans Klocka ce que dit cette conversation, avec le OK de la personne.",
+      : `- poser_brouillon : écrire un message dans la case de cette conversation ; rien ne part.\n- lire_conversation_whatsapp : lire une autre conversation ${appli} activée (« la question de Christophe » : lis la conversation de Christophe avant d'écrire).\n- ranger_conversation : garder dans Klocka ce que dit cette conversation, avec le OK de la personne.`,
     "Réponds court : une ou deux phrases, en tutoyant, sans markdown. Un message à écrire passe par poser_brouillon ; ensuite ta réponse tient en une phrase (« C'est dans la case, à relire. »), sans recopier ni résumer le message : la personne le lit dans la case. Ajoute une phrase seulement si tu as un doute à signaler (un nom, un dossier, un chiffre incertain). Une question sur un dossier, un projet ou une personne : cherche dans la plateforme avec tes outils, comme dans le chat de Klocka.",
     mail ? 'Une fiche reçue par mail ne se range pas ici : elle se transfère à sourcing@, comme à un collègue.' : '',
-    !mail && autres.length ? `Conversations WhatsApp activées que tu peux lire : ${autres.map((c) => `« ${c} »`).join(', ')}. Les autres, tu ne les vois pas : si on t'en demande une, dis qu'il faut l'activer dans l'extension.` : '',
-    !mail && !autres.length ? "Aucune autre conversation WhatsApp n'est activée : tu ne lis que celle-ci." : '',
+    !mail && autres.length ? `Conversations ${appli} activées que tu peux lire : ${autres.map((c) => `« ${c} »`).join(', ')}. Les autres, tu ne les vois pas : si on t'en demande une, dis qu'il faut l'activer dans l'extension.` : '',
+    !mail && !autres.length ? `Aucune autre conversation ${appli} n'est activée : tu ne lis que celle-ci.` : '',
     '',
     `Pour un message à poser dans ce fil : ${consigneRegistre(fil)}`,
     ...lignesDeStyle(contexte.style),

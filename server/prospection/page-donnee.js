@@ -246,6 +246,10 @@ export function fenetre(texte, nom = null, max = 30000) {
 
 const EN_COURS = new Map();
 
+// La ligne du tableau Agences de Twenty suit tout de suite (29 nov. 2026) ; une erreur de Twenty ne fait pas échouer la
+// lecture, l'entretien des 30 minutes la rattrape.
+const pousser = (id) => import('../crm/agences-twenty.js').then((m) => m.pousserLaLigne(id)).catch((e) => { console.warn('[page donnée] Twenty', e?.message || e); return { ok: false }; });
+
 /**
  * Lit la page donnée et range ce qu'elle dit sur l'agence. `nom` : la personne dont c'est la page ; sans nom, c'est la
  * page équipe de l'agence. Rend { ok, personne } ou { ok, personnes }, ou { ok: false, error }.
@@ -285,13 +289,13 @@ export function lirePageDonnee(agenceId, { url, nom = null, lire = fetch, lireMo
     if (nom) {
       const personne = { ...profilDeLaPage(r, ecrit, { nom, url: finale, standard: a.telephone }), page_lue_le: le };
       Records.update(AGENCE, agenceId, { agents: rangerDansLesAgents(frais.agents, personne, { source: 'page du conseiller', nomDonne: nom }) });
-      return { ok: true, personne };
+      return { ok: true, personne, crm: await pousser(agenceId) };
     }
     const personnes = equipeDeLaPage(r, ecrit, { url: finale, standard: a.telephone });
     let agents = frais.agents || [];
     for (const x of personnes) agents = rangerDansLesAgents(agents, x, { source: 'page équipe du site' });
     Records.update(AGENCE, agenceId, { agents, page_equipe_donnee: { url: finale, le, personnes: personnes.length }, pages_lues: [...new Set([...(frais.pages_lues || []), finale])] });
-    return { ok: true, personnes };
+    return { ok: true, personnes, crm: await pousser(agenceId) };
   })().finally(() => EN_COURS.delete(cle));
   EN_COURS.set(cle, p);
   return p;

@@ -71,14 +71,28 @@ export function interlocuteurs(a) {
     const nom = String(p?.nom || '').trim();
     if (!nom || vus.has(nom.toLowerCase())) continue;
     vus.add(nom.toLowerCase());
-    out.push([nom, p.fonction, p.telephone].filter(Boolean).join(' · '));
+    out.push([nom, p.fonction, p.telephone, p.email].filter(Boolean).join(' · '));
   }
   return out.join('\n');
 }
 
+const nomSimple = (n) => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]+/g, ' ').trim();
+
+/**
+ * Pure : la personne d'une ligne de mandataire (29 nov. 2026, Jules : « ça marque lu, avec le mail ; sur la ligne du
+ * CRM, rien ne change ») : celle de sa page lue, rangée parmi les gens de la ligne ; null pour une agence.
+ */
+export function personneDuMandataire(a) {
+  if (a?.genre !== 'mandataire') return null;
+  const gens = (a.agents || []).filter((x) => x?.nom);
+  return gens.find((x) => nomSimple(x.nom) === nomSimple(a.nom)) || gens.find((x) => x.source === 'page du conseiller') || null;
+}
+
 /** Pure : la ligne Twenty d'une agence (`l` : sa ligne du tableau Prospection, server/crm/prospection.js). */
 export function versTwenty(a, l) {
-  const tel = telephone(a.telephone || (a.agents || []).find((x) => x.telephone)?.telephone || '');
+  // Un mandataire : son portable et son mail lus sur sa page passent devant ceux de la ligne (sa page fait foi).
+  const lui = personneDuMandataire(a);
+  const tel = telephone(lui?.telephone || a.telephone || (a.agents || []).find((x) => x.telephone)?.telephone || '');
   const site = url(a.site);
   const etat = a.statut?.etat;
   return {
@@ -93,7 +107,7 @@ export function versTwenty(a, l) {
     appelePar: l.appelePar || '',
     issue: l.issue || '',
     relance: l.relance ? String(l.relance).slice(0, 10) : null,
-    email: { primaryEmail: String(a.email || '').trim().toLowerCase(), additionalEmails: [] },
+    email: { primaryEmail: String(lui?.email || a.email || '').trim().toLowerCase(), additionalEmails: [] },
     siteWeb: { primaryLinkUrl: site || '', primaryLinkLabel: '', secondaryLinks: [] },
     adresse: [a.adresse, a.code_postal].filter(Boolean).join(' ').trim(),
     reseau: a.reseau_nom || '',
@@ -175,6 +189,28 @@ const modifierLigne = async (T, id, diff, res, journal) => {
     if (diff.telephone) { delete diff.telephone; await T.modifier(PLURIEL, id, diff).catch((e2) => { res.erreurs++; journal(`  ${id} : ${e2?.message || e2}`); }); } else { res.erreurs++; journal(`  ${id} : ${e?.message || e}`); }
   }
 };
+
+/**
+ * La ligne d'une agence dans Twenty, tout de suite après une page lue (29 nov. 2026) : son téléphone, son mail et ses
+ * interlocuteurs, sans attendre l'entretien des 30 minutes. Rend { ok, champs } ; rien sans ligne posée ou sans Twenty.
+ */
+export async function pousserLaLigne(agenceId, { T = null } = {}) {
+  const a = Records.get(AGENCE, agenceId);
+  if (!a?.twenty_agence_id) return { ok: false, raison: 'sans ligne' };
+  T = T || (await import('../twenty.js'));
+  if (T.twentyConfigure && !T.twentyConfigure()) return { ok: false, raison: 'sans Twenty' };
+  const avant = await T.lire(PLURIEL, a.twenty_agence_id);
+  if (!avant || avant.deletedAt) return { ok: false, raison: 'ligne jetée' };
+  const v = versTwenty(a, {});
+  const diff = difference(avant, { telephone: v.telephone, email: v.email, interlocuteurs: v.interlocuteurs });
+  // Un numéro vide n'efface pas celui que la ligne a déjà.
+  if (diff.telephone && !diff.telephone.primaryPhoneNumber) delete diff.telephone;
+  if (diff.email && !diff.email.primaryEmail) delete diff.email;
+  if (!Object.keys(diff).length) return { ok: true, champs: [] };
+  const res = { erreurs: 0 };
+  await modifierLigne(T, a.twenty_agence_id, diff, res, () => {});
+  return { ok: !res.erreurs, champs: Object.keys(diff) };
+}
 
 /**
  * Pose les agences dans Twenty. `go` faux : compte seulement. Rend { nouvelles, majs, inchangees, corbeille, retrouvees,

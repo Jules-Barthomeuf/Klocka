@@ -145,3 +145,26 @@ test("un lot refusé parmi les agences des agents ne fait pas recréer les lots 
   assert.equal(nees.length, 5);
   assert.equal(new Set(nees.map((x) => x.klockaId)).size, 5, 'aucun doublon');
 });
+
+test('un mandataire : sa page lue donne le téléphone et le mail de sa ligne, poussés tout de suite (29 nov. 2026)', async () => {
+  const { Records: R } = await import('../db.js');
+  const A = await import('./agences-twenty.js');
+  const m = R.create('AgenceProspect', { nom: 'Loic Borges', genre: 'mandataire', telephone: '06 27 57 37 99', twenty_agence_id: 'tw-m', agents: [{ nom: 'Loïc Borges', telephone: '06 11 22 33 44', email: 'Loic.Borges@efficity.com', source: 'page du conseiller' }] });
+  assert.equal(A.personneDuMandataire(m).nom, 'Loïc Borges');
+  assert.equal(A.personneDuMandataire({ ...m, genre: 'agence' }), null);
+  const v = A.versTwenty(m, {});
+  assert.equal(v.telephone.primaryPhoneNumber, '611223344');
+  assert.equal(v.email.primaryEmail, 'loic.borges@efficity.com');
+  assert.match(v.interlocuteurs, /Loïc Borges · 06 11 22 33 44 · Loic\.Borges@efficity\.com/);
+  const envoye = [];
+  const T = { lire: async () => ({ id: 'tw-m', telephone: { primaryPhoneNumber: '627573799' }, email: { primaryEmail: '' }, interlocuteurs: '' }), modifier: async (_p, id, d) => envoye.push([id, d]) };
+  const r = await A.pousserLaLigne(m.id, { T });
+  assert.deepEqual(r.champs.sort(), ['email', 'interlocuteurs', 'telephone']);
+  assert.equal(envoye[0][0], 'tw-m');
+  assert.equal(envoye[0][1].telephone.primaryPhoneNumber, '611223344');
+  // Rien de neuf : rien n'est envoyé ; une agence sans ligne posée : rien non plus.
+  const r2 = await A.pousserLaLigne(m.id, { T: { lire: async () => ({ id: 'tw-m', ...A.versTwenty(m, {}) }), modifier: async () => { throw new Error('ne doit pas partir'); } } });
+  assert.deepEqual(r2.champs, []);
+  const sans = R.create('AgenceProspect', { nom: 'Sans ligne' });
+  assert.equal((await A.pousserLaLigne(sans.id, { T })).ok, false);
+});

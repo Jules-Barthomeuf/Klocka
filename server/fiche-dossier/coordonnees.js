@@ -127,7 +127,7 @@ export async function coordonnees(cle, { twenty = lireTwenty } = {}) {
     let lu = null;
     if (mandataire && a) {
       const gens = await gensDe(a);
-      lu = gens.find((x) => slugNom(x.nom) === slugNom(a.nom)) || (gens.length === 1 ? gens[0] : null);
+      lu = gens.find((x) => slugNom(x.nom) === slugNom(a.nom)) || gens.find((x) => x.source === 'page du conseiller') || null;
     }
     const tels = [...new Set([lu?.telephone, a?.telephone, tw.telephone].filter(Boolean))];
     if (lu) return propre({

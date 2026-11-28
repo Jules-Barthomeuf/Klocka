@@ -637,7 +637,16 @@ export async function transcrireAudio({ buffer, mimetype = 'audio/wav', rapide =
  */
 const CONSIGNE_PONCTUATION = "On te donne une dictée vocale en français, sans ponctuation. Rends EXACTEMENT les mêmes mots, dans le même ordre : ajoute seulement la ponctuation, les majuscules et les apostrophes, et écris les nombres en chiffres. Un numéro de téléphone garde exactement les chiffres dits, ni plus ni moins, par paires (06 64 97 18 81). Ne corrige rien d'autre, ne reformule pas, ne commente pas.";
 
-export async function ponctuerDictee(texte) {
+// Les noms connus proches de ce qui a été dit (28 nov. 2026, Jules : « Christophe Lepas est devenu Microsoft Lepas ») : la
+// relecture peut rendre à un nom mal entendu son orthographe, et seulement à lui.
+const consignePonctuation = (noms = []) => (noms.length ? `${CONSIGNE_PONCTUATION}
+
+Seule exception, les noms propres. La reconnaissance vocale écorche les noms des personnes et des lieux que l'équipe cite ; voici ceux que le texte semble citer : ${noms.join(' ; ')}.
+- Quand le nom de famille d'une de ces personnes est dit, précédé d'un mot qui n'est pas son prénom mais qui lui ressemble à l'oreille (« Microsoft Lepas » pour Christophe Lepas, « Cristal Lepas »), écris son prénom et son nom tels qu'ils sont dans la liste.
+- Quand un lieu de la liste est déformé (« L'Orient » pour Lorient), écris-le comme dans la liste.
+- Ne remplace jamais un mot qui ne ressemble pas à un nom de la liste, et n'en ajoute aucun qui n'a pas été dit.` : CONSIGNE_PONCTUATION);
+
+export async function ponctuerDictee(texte, { noms = [] } = {}) {
   const brut = String(texte || '').trim();
   if (brut.length < 20) return brut;
   // Mistral (la même clé que Voxtral), un seul essai : au pire, le brut revient tout de suite.
@@ -646,7 +655,7 @@ export async function ponctuerDictee(texte) {
       const r = await fetch('https://api.mistral.ai/v1/chat/completions', {
         method: 'POST',
         headers: { Authorization: `Bearer ${MISTRAL_KEY}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: 'mistral-small-latest', temperature: 0, messages: [{ role: 'system', content: CONSIGNE_PONCTUATION }, { role: 'user', content: brut }] }),
+        body: JSON.stringify({ model: 'mistral-small-latest', temperature: 0, messages: [{ role: 'system', content: consignePonctuation(noms) }, { role: 'user', content: brut }] }),
         signal: AbortSignal.timeout(8000),
       });
       const data = await r.json().catch(() => ({}));
@@ -659,7 +668,7 @@ export async function ponctuerDictee(texte) {
   if (!GEMINI_KEY) return brut;
   try {
     const data = await geminiGenerate({
-      systemInstruction: CONSIGNE_PONCTUATION,
+      systemInstruction: consignePonctuation(noms),
       contents: [{ role: 'user', parts: [{ text: brut }] }],
       tentatives: 1,
     });

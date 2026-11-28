@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { recollerTelephones } from "@/lib/telephone-dicte";
+import { ouvrirTranscriptionDirecte, prechauffer } from "@/lib/transcription-directe";
 
 // Dicter au lieu de taper : on appuie, on parle, chaque mot s'écrit.
 //
@@ -96,6 +97,30 @@ async function ponctuer(texte) {
   return String(j?.texte || "").trim();
 }
 
+// Envoyée pendant qu'on parle (28 nov. 2026, Jules : « Lorient est devenu L'Orient ») : les noms propres du lexique
+// seuls, sans le modèle ; au-delà d'une seconde, le texte part tel quel.
+async function corrigerNoms(texte) {
+  const j = await Promise.race([
+    base44.request("POST", "/api/dictee", { body: { texte, rapide: true } }),
+    new Promise((resolve) => { setTimeout(() => resolve(null), 1000); }),
+  ]);
+  return String(j?.texte || "").trim();
+}
+
+// Le temps réel (Voxtral, par le relais du serveur) refusé à cette session (hors équipe) : on ne le retente plus.
+let directRefuse = false;
+
+/** Prépare la dictée en temps réel avant le clic (la souris s'approche du micro) : rien pour qui n'y a pas droit. */
+// Le contexte audio de la dictée, créé à l'approche du micro (sa création prend une demi-seconde) et gardé d'une dictée à
+// l'autre ; le clic le relance.
+let ctxPartage = null;
+
+export function prechaufferDictee() {
+  if (directRefuse || !microDisponible() || !Audio) return;
+  prechauffer();
+  if (!ctxPartage || ctxPartage.state === "closed") { try { ctxPartage = new Audio(); } catch { ctxPartage = null; } }
+}
+
 const joindre = (...morceaux) => morceaux.map((m) => String(m || "").trim()).filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
 
 /**
@@ -158,6 +183,10 @@ export function useDictee({ onTexte, onFin } = {}) {
   // Le niveau de la voix (0 à 1), pour l'onde du chat (25 oct. 2026) : mesuré sur le flux continu ; avec la
   // reconnaissance du navigateur, une impulsion à chaque mot reçu (aucun second accès au micro).
   const niveau = useRef(0);
+  // La dictée en temps réel (28 nov. 2026, Jules : « dès qu'on dit un mot, que le temps soit réduit au maximum ; là on
+  // attend 5 à 10 secondes ») : le son part en continu à Voxtral temps réel, les mots reviennent environ une seconde
+  // après avoir été dits, ponctués. { d: la transcription ouverte, media, dernier: le texte reçu }.
+  const direct = useRef(null);
 
   const fermerFlux = useCallback(() => {
     const f = flux.current;
@@ -186,6 +215,9 @@ export function useDictee({ onTexte, onFin } = {}) {
     clearTimeout(garde.current);
     rec.current?.abort?.();
     fermerFlux();
+    const d = direct.current;
+    direct.current = null;
+    if (d) { d.d?.fermer?.(); d.media?.getTracks().forEach((t) => t.stop()); }
   }, [fermerFlux]);
 
   // --- Le flux continu : Web Audio, des tranches envoyées au fil de l'eau ----
@@ -323,11 +355,59 @@ export function useDictee({ onTexte, onFin } = {}) {
           .catch(() => finir(texte));
         return;
       }
+      // Courte, ou envoyée pendant qu'on parle : les noms propres seulement.
+      if (texte.length >= 3) {
+        corrigerNoms(texte)
+          .then((propre) => finir(propre && propre.length >= texte.length * 0.7 ? propre : texte))
+          .catch(() => finir(texte));
+        return;
+      }
       finir();
     };
     rec.current = r;
     r.start();
   }, [demarrerFlux, finir]);
+
+  // --- Le temps réel : Voxtral, les mots au fil de la parole ------------------
+  const demarrerDirect = useCallback(async (ctxOuvert = null, { partage = false } = {}) => {
+    let media;
+    try {
+      media = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    } catch {
+      setErreur("Le micro est refusé : autorisez-le dans le navigateur.");
+      if (!partage) ctxOuvert?.close?.().catch?.(() => {});
+      finir();
+      return;
+    }
+    if (!voulue.current) { media.getTracks().forEach((t) => t.stop()); if (!partage) ctxOuvert?.close?.().catch?.(() => {}); finir(); return; }
+    const etat = { d: null, media, dernier: "", recu: false, replie: false };
+    direct.current = etat;
+    // Rien de reçu et la connexion tombe (hors équipe, Mistral indisponible) : la reconnaissance du navigateur prend le
+    // relais, sans que la personne ait à recliquer.
+    const replier = (message) => {
+      if (etat.replie || etat.recu) return;
+      etat.replie = true;
+      if (/401|refus/i.test(String(message || ""))) directRefuse = true;
+      etat.d?.fermer?.();
+      media.getTracks().forEach((t) => t.stop());
+      if (direct.current === etat) direct.current = null;
+      if (!voulue.current) { finir(); return; }
+      if (Reconnaissance) { try { ecouterNavigateur(); return; } catch { /* les tranches ci-dessous */ } }
+      demarrerFlux();
+    };
+    etat.d = ouvrirTranscriptionDirecte(media, {
+      ctx: ctxOuvert,
+      garderCtx: partage,
+      onNiveau: (v) => { niveau.current = v; },
+      onTexte: (t) => {
+        etat.recu = true;
+        etat.dernier = t;
+        if (!fini.current && direct.current === etat) rappels.current.onTexte?.(t.trim(), false);
+      },
+      onEtat: (quoi, message) => { if (quoi === "erreur") replier(message); },
+    });
+    if (!etat.d) replier("indisponible");
+  }, [ecouterNavigateur, demarrerFlux, finir]);
 
   const demarrer = useCallback(() => {
     if (voulue.current) return;
@@ -338,6 +418,20 @@ export function useDictee({ onTexte, onFin } = {}) {
     setErreur(null);
     setEcoute(true);
     const fluxPossible = microDisponible() && Audio;
+    // Le temps réel d'abord, partout où le micro se lit (ordinateur et téléphone) ; la reconnaissance du navigateur et
+    // les tranches restent en secours.
+    if (fluxPossible && !directRefuse && typeof WebSocket !== "undefined") {
+      // Le contexte préparé à l'approche, relancé au clic ; sinon un neuf (une demi-seconde de plus).
+      if (ctxPartage && ctxPartage.state !== "closed") {
+        ctxPartage.resume?.().catch?.(() => {});
+        demarrerDirect(ctxPartage, { partage: true });
+        return;
+      }
+      let ctx = null;
+      try { ctx = new Audio(); ctx.resume?.().catch?.(() => {}); } catch { ctx = null; }
+      demarrerDirect(ctx);
+      return;
+    }
     if (Reconnaissance && !(surTelephone() && fluxPossible)) {
       try { ecouterNavigateur(); return; } catch { /* repli ci-dessous */ }
     }
@@ -358,6 +452,23 @@ export function useDictee({ onTexte, onFin } = {}) {
       // Un service qui ne répond jamais ne doit pas laisser tourner l'attente.
       clearTimeout(garde.current);
       garde.current = setTimeout(() => setFinalisation(false), 45000);
+    }
+    // Le temps réel : envoyé pendant qu'on parle, le texte reçu part tout de suite ; arrêté, les derniers mots arrivent
+    // (une seconde ou deux au plus). Puis les noms propres du lexique (quelques millisecondes).
+    const d = direct.current;
+    if (d) {
+      direct.current = null;
+      const terminer = (t) => {
+        d.media.getTracks().forEach((x) => x.stop());
+        const texte = String(t || "").trim();
+        if (!texte) { finir(""); return; }
+        corrigerNoms(texte).then((propre) => finir(propre && propre.length >= texte.length * 0.7 ? propre : texte)).catch(() => finir(texte));
+      };
+      const fin = d.d?.arreter?.() || Promise.resolve(d.dernier);
+      // Envoyé pendant qu'on parle : les derniers mots ont 0,7 s pour arriver, pas plus.
+      const attente = rapide.current ? Promise.race([fin, new Promise((ok) => { setTimeout(() => ok(d.dernier), 700); })]) : fin;
+      attente.then((t) => terminer(t || d.dernier)).catch(() => terminer(d.dernier));
+      return;
     }
     rec.current?.stop?.();
     flux.current?.arreter?.();

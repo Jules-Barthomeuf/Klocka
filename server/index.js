@@ -253,13 +253,18 @@ app.post('/api/dictee', wrap(async (req, res) => {
   if (!user) return res.status(401).json({ error: 'Connexion requise' });
   // Les noms propres du secteur (communes, propriétaires, commerces)
   // reprennent leur orthographe après coup : le modèle ne les connaît pas.
-  const { corrigerDictee, lexiqueDe } = await import('./dictee-lexique.js');
+  const { corrigerDictee, lexiqueDe, nomsProches } = await import('./dictee-lexique.js');
   const lexique = lexiqueDe(user);
   const audio = String(req.body?.audio || '');
-  // Sans audio, un texte : la dictée du navigateur, à reponctuer tel quel.
+  const { corrigerKlocka } = await import('./klocka-nom.js');
+  // Sans audio, un texte : la dictée du navigateur. `rapide` (envoyée pendant qu'on parle, 28 nov. 2026) : les noms
+  // seuls, sans appel au modèle, en quelques millisecondes ; sinon reponctuée, les noms proches donnés à la relecture.
   if (!audio && req.body?.texte) {
+    const t = String(req.body.texte);
+    if (req.body.rapide) return ok(res, { texte: corrigerKlocka(corrigerDictee(t, lexique)) });
     const { ponctuerDictee } = await import('./llm.js');
-    return ok(res, { texte: (await import('./klocka-nom.js')).corrigerKlocka(corrigerDictee(await ponctuerDictee(String(req.body.texte)), lexique)) });
+    const avant = corrigerDictee(t, lexique);
+    return ok(res, { texte: corrigerKlocka(corrigerDictee(await ponctuerDictee(avant, { noms: nomsProches(t, lexique) }), lexique)) });
   }
   if (!audio) return res.status(400).json({ error: 'Aucun son reçu.' });
   const { transcrireAudio } = await import('./llm.js');

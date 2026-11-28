@@ -254,8 +254,9 @@ async function envoye({ cle, canal, pour, texte, initial }) {
   await klocka("/api/extension/envoye", { methode: "POST", corps: { canal, pour, texte, initial } }).catch(() => {});
 }
 
-api.runtime.onMessage.addListener((msg) => {
+api.runtime.onMessage.addListener((msg, de) => {
   const { tabId, lieu } = msg || {};
+  if (msg?.quoi === "ouvrir") { ouvrir(de?.tab).catch(() => {}); return undefined; }
   if (msg?.quoi === "envoye") { envoye(msg); return undefined; }
   if (msg?.quoi === "repondre") repondre(tabId, lieu, msg.libelle);
   else if (msg?.quoi === "ranger") ranger(tabId, lieu);
@@ -265,9 +266,27 @@ api.runtime.onMessage.addListener((msg) => {
   return undefined;
 });
 
+// Cmd + K, entendu par la page (raccourci.js) : la fenêtre de la barre là où le navigateur la laisse ouvrir sans clic
+// (Chrome) ; sinon, et toujours dans Firefox qui la refuse, la fenêtre à part, posée sur l'onglet, à sa place gardée.
+// Déjà ouverte pour cet onglet : elle revient devant.
+async function ouvrir(onglet) {
+  if (!onglet?.id) return;
+  if (!globalThis.browser?.runtime?.getBrowserInfo && api.action?.openPopup) {
+    try { await api.action.openPopup(); return; } catch { /* la fenêtre à part */ }
+  }
+  const cle = `seule:${onglet.id}`;
+  const { [cle]: id } = await etats.get(cle);
+  if (id) {
+    try { await api.windows.update(id, { focused: true }); return; } catch { /* fermée entre-temps */ }
+  }
+  const { fenetre_place: p } = await api.storage.local.get("fenetre_place");
+  const w = await api.windows.create({ url: api.runtime.getURL(`fenetre.html?onglet=${onglet.id}&seule=1`), type: "popup", width: p?.w || 440, height: p?.h || 680, ...(p ? { left: p.x, top: p.y } : {}) });
+  await etats.set({ [cle]: w.id });
+}
+
 // Un onglet fermé : ses chats partent avec lui.
 api.tabs.onRemoved.addListener(async (tabId) => {
   const tout = await etats.get(null);
-  const cles = Object.keys(tout || {}).filter((k) => k.startsWith(`chat:${tabId}:`));
+  const cles = Object.keys(tout || {}).filter((k) => k.startsWith(`chat:${tabId}:`) || k === `seule:${tabId}`);
   if (cles.length) await etats.remove(cles);
 });

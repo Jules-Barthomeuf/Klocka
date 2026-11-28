@@ -827,6 +827,9 @@ export async function executerOutil({ name, input }, user) {
       dernier_evenement: (deal.suivi || []).slice(-1)[0]?.detail || null,
       // Ce que l'équipe a raconté sur ce bien (noter_bien, 15 nov. 2026) : l'agent, l'historique de la vente.
       notes_equipe: (await import('./deal/notes-equipe.js')).notesPourAssistant({ deal, projet: deal.projet_id ? Records.get('Project', deal.projet_id) : null }),
+      // Ce que notre analyse des pièces a lu (28 nov. 2026, Jules : « ça va lire notre analyse et lui faire un retour ») :
+      // les tableaux Bail, Quittances, PV d'AG, Règlement, Diagnostics, ligne par ligne, avec la pièce et la page.
+      analyse_des_pieces: (await import('./deal/analyse-en-clair.js')).analyseEnClair(deal.deal_id) || null,
     };
   }
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, CheckCheck, CheckSquare, Copy, ExternalLink, Hourglass, Mail, MessageCircle, Paperclip, Pencil, Phone, Search, Smile, Video, X } from "lucide-react";
 import jetons from "@/design/jetons.json";
@@ -19,22 +19,34 @@ const heure = () => new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", mi
 /** Le texte qui s'écrit, quelques caractères à la fois, la première fois qu'on l'ouvre. */
 function useFrappe(texte, cle) {
   const [n, setN] = useState(0);
+  // Finie une fois, la frappe le reste : un texte qu'on allonge à la main n'est pas « en train d'écrire » (28 nov. 2026).
+  const [finie, setFinie] = useState(false);
   useEffect(() => {
     setN(0);
+    setFinie(false);
     const pas = Math.max(2, Math.ceil(texte.length / 70));
-    const t = setInterval(() => setN((x) => { if (x >= texte.length) { clearInterval(t); return x; } return x + pas; }), 22);
+    const t = setInterval(() => setN((x) => { if (x >= texte.length) { clearInterval(t); setFinie(true); return x; } return x + pas; }), 22);
     return () => clearInterval(t);
   }, [cle]); // Une seule frappe par action : retaper le texte ne la relance pas.
-  return n >= texte.length ? texte : texte.slice(0, n);
+  return finie || n >= texte.length ? texte : texte.slice(0, n);
 }
 
 function ConversationWhatsApp({ a, texte, onTexte, cle, onFermer, copier, copie, faite = null, onFaite = null }) {
   // Dessiné comme WhatsApp aujourd'hui (20 nov. 2026, capture de Jules) : fond gris neutre, en-tête avec la tête, le nom
   // en gras et les icônes, la bulle vert foncé avec sa pointe, l'heure et les coches bleues dedans, puis la barre de
   // saisie en pilule. Les gestes restent les nôtres : modifier, ouvrir WhatsApp, c'est envoyé, copier (le rond vert).
+  // Le message se modifie dans la bulle même (28 nov. 2026, Jules : « on doit pouvoir éditer directement dans le
+  // message ») : un clic dans le texte y pose le curseur, à la même largeur ; un clic ailleurs le rend.
   const [edition, setEdition] = useState(false);
+  const [largeur, setLargeur] = useState(null);
+  const lu = useRef(null);
+  const champ = useRef(null);
   const tape = useFrappe(texte, cle);
   const fini = tape.length >= texte.length;
+  const modifiable = !!onTexte && fini;
+  const editer = () => { if (!modifiable || edition) return; setLargeur(Math.max(260, lu.current?.offsetWidth || 0)); setEdition(true); };
+  // La zone suit la hauteur du texte, sans barre de défilement.
+  useLayoutEffect(() => { const el = champ.current; if (el) { el.style.height = "auto"; el.style.height = `${el.scrollHeight}px`; } }, [edition, texte]);
   const h = useMemo(heure, [cle]);
   const nom = a.pour || a.brouillon?.a || "Contact";
   const icone = "h-5 w-5 flex-none";
@@ -59,9 +71,15 @@ function ConversationWhatsApp({ a, texte, onTexte, cle, onFermer, copier, copie,
           {/* La pointe de la bulle, en haut à droite. */}
           <svg aria-hidden viewBox="0 0 8 13" className="absolute -right-2 top-0 h-[13px] w-2" style={{ color: W.bulle_envoyee }}><path d="M0 0h8L0 13z" fill="currentColor" /></svg>
           {edition ? (
-            <textarea autoFocus value={texte} onChange={(e) => onTexte?.(e.target.value)} rows={Math.min(14, Math.max(4, Math.ceil(texte.length / 48)))} aria-label="Texte du message"
-              className="block w-[min(560px,70vw)] resize-y border-0 bg-transparent p-0 px-0.5 text-[15px] leading-[1.45] outline-none max-md:text-[16px]" style={{ color: W.texte }} />
-          ) : <p className="m-0 whitespace-pre-line px-0.5 text-[15px] leading-[1.45]" style={{ color: W.texte }}>{tape}{!fini && <span className="ml-0.5 inline-block h-[1em] w-[2px] translate-y-[2px] animate-pulse" style={{ background: W.texte }} />}</p>}
+            <textarea ref={champ} autoFocus value={texte} onChange={(e) => onTexte?.(e.target.value)} onBlur={() => setEdition(false)} aria-label="Texte du message"
+              onFocus={(e) => { const n = e.target.value.length; e.target.setSelectionRange(n, n); }}
+              className="block max-w-[min(560px,70vw)] resize-none overflow-hidden border-0 bg-transparent p-0 px-0.5 text-[15px] leading-[1.45] outline-none max-md:text-[16px]" style={{ color: W.texte, width: largeur || undefined }} />
+          ) : (
+            <p ref={lu} onClick={editer} title={modifiable ? "Cliquer pour modifier le message" : undefined}
+              className={`m-0 whitespace-pre-line px-0.5 text-[15px] leading-[1.45] ${modifiable ? "cursor-text" : ""}`} style={{ color: W.texte }}>
+              {tape}{!fini && <span className="ml-0.5 inline-block h-[1em] w-[2px] translate-y-[2px] animate-pulse" style={{ background: W.texte }} />}
+            </p>
+          )}
           <p className="m-0 mt-0.5 flex items-center justify-end gap-1 text-[11.5px]" style={{ color: W.texte_doux }}>{h}<CheckCheck className="h-4 w-4" style={{ color: W.coche }} /></p>
         </div>
       </div>
@@ -71,9 +89,7 @@ function ConversationWhatsApp({ a, texte, onTexte, cle, onFermer, copier, copie,
             <Paperclip aria-hidden className="h-5 w-5 flex-none" strokeWidth={1.8} />
             <Smile aria-hidden className="ml-3 h-5 w-5 flex-none" strokeWidth={1.8} />
             {onTexte ? (
-              <button type="button" onClick={() => setEdition((e) => !e)} className="ml-3 min-w-0 flex-1 truncate text-left text-[15px]" style={{ background: "transparent", color: edition ? W.texte : W.texte_doux }}>
-                {edition ? "Terminer la modification" : "Modifier le message"}
-              </button>
+              <span className="ml-3 min-w-0 flex-1 truncate text-[15px]" style={{ color: W.texte_doux }}>{edition ? "Tu modifies le message" : "Clique dans le message pour le modifier"}</span>
             ) : <span className="flex-1" />}
             {onFaite && (
               <button type="button" onClick={onFaite} className="inline-flex h-9 flex-none items-center gap-1.5 rounded-full px-3 text-[13.5px]" style={{ background: "transparent", color: faite ? W.vert : W.texte }}>

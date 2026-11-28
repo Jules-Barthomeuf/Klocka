@@ -73,3 +73,10 @@ test("extension : Google Chat est un canal à part, entre collègues, lu comme W
   const r = await brouillonDeReponse({ canal: 'chat', titre: 'Maxime PAMA', fil }, user, { lire: async () => ({ texte: 'Je regarde et je te dis.' }) });
   assert.equal(r.ok, true);
 });
+
+test("extension : un message WhatsApp ou Google Chat est aéré, un mail garde sa forme (28 nov. 2026, Jules : « que ça formate bien le message »)", async () => {
+  const { CONSIGNE_AERER } = await import('./repondre.js');
+  assert.ok(consigneReponse({ canal: 'whatsapp', titre: 'Paul', fil: FIL }).includes(CONSIGNE_AERER));
+  assert.ok(consigneReponse({ canal: 'chat', titre: 'Maxime', fil: FIL }).includes(CONSIGNE_AERER));
+  assert.ok(!consigneReponse({ canal: 'mail', titre: 'Murs', fil: 'Bonjour' }).includes(CONSIGNE_AERER));
+});

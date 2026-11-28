@@ -48,3 +48,8 @@ test("extension : dans Google Chat, la consigne parle de Google Chat et des seul
   assert.match(c, /Conversations Google Chat activées que tu peux lire : « Nora LORINQUER »/);
   assert.doesNotMatch(c, /WhatsApp/);
 });
+
+test("extension : l'assistant aère les messages qu'il pose dans WhatsApp, pas les mails", () => {
+  assert.match(cadreExtension({ canal: 'whatsapp', titre: 'Paul', fil: 'x' }), /Sa mise en page : Aère le message/);
+  assert.doesNotMatch(cadreExtension({ canal: 'mail', titre: 'Murs', fil: 'x' }), /Aère le message/);
+});

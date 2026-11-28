@@ -7,7 +7,7 @@ import PiecesBrouillon, { brouillonDepuis, envoiDepuis } from "@/components/mail
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { useDictee } from "@/lib/dictee";
+import { useDictee, prechaufferDictee } from "@/lib/dictee";
 import { demanderNotifications } from "@/lib/notifications";
 import SkillsChat from "@/components/dashboard/SkillsChat";
 import ChoixDossier from "@/components/haka/ChoixDossier";
@@ -1117,6 +1117,8 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
   // Le mode Enregistrement (20 nov. 2026, Jules : « mode normal et mode enregistrement ») : un rendez-vous, un appel ;
   // les fiches se mettent à jour à droite pendant la conversation, le chat dit seulement « Enregistrement en cours ».
   const [modeRdv, setModeRdv] = useState("normal");
+  // La note qui attend qu'on choisisse sa suite (« choix ») : ce qu'on choisit ou tape ensuite repart avec elle.
+  const choixEnAttente = useRef(null);
   // Le récap de la semaine en cours d'écriture : le récit cumulé et le dernier récap proposé ; null hors du mode Récap.
   const [recap, setRecap] = useState(null);
   const recapRef = useRef(null);
@@ -1284,6 +1286,8 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
 
   useEffect(() => { onConversationId?.(conversationId); }, [conversationId, onConversationId]);
   // Rouvrir une conversation, ou en commencer une neuve : le fil change de peau.
+  // Le fil qui revient depuis « À faire » se fond (28 nov. 2026) : un compteur, qui ne bouge qu'à ce geste.
+  const [fonduFil, setFonduFil] = useState(0);
   const ouvrirConversation = (c) => {
     // La réponse en cours appartient à l'ancien fil : elle ne doit pas atterrir ici.
     controleur.current?.abort();
@@ -1359,6 +1363,9 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
     const surAction = async (e) => {
       const a = e?.detail?.action;
       if (!a) return;
+      // Le fil revient en fondu lent, comme une fiche qui s'ouvre (28 nov. 2026, Jules : « ce type d'effet lorsqu'on
+      // clique sur un truc dans À faire ») ; l'action arrive à droite juste après.
+      setFonduFil((n) => n + 1);
       // Une relance d'appel (20 nov. 2026, Jules : « on arrive dans la conversation, on voit juste le chat, et en dessous
       // la fiche d'appel ; on l'appelle, on enregistre ou on note, on envoie, ça met sa fiche à jour ») : la conversation
       // revient, la fiche d'appel s'y ajoute, la saisie est liée à la personne et à ses dossiers ; rien à droite.
@@ -1385,7 +1392,7 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
           if (c?.messages) ouvrirConversation(c);
         }
       } catch { /* sans sa conversation, l'action s'ouvre seule */ }
-      setTimeout(() => ouvrirPanneau(vue), 150);
+      setTimeout(() => ouvrirPanneau(vue), 260);
     };
     window.addEventListener("klocka:reprendre-action", surAction);
     return () => window.removeEventListener("klocka:reprendre-action", surAction);
@@ -1408,6 +1415,7 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
     setTitreSauve(null); setTitreEdite(null);
     setSuites([]); setBrouillon(null); setFiche(null);
     setRecap(null);
+    choixEnAttente.current = null;
     setHistoriqueOuvert(false);
     onHistorique?.(false);
     setTimeout(() => champRef.current?.focus(), 30);
@@ -2072,6 +2080,9 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
     },
     onSuccess: (r, { t, conversation, ouvrir = null }) => {
       if (r.nature === "demande" && !conversation) { annoncer("defaut"); setEnCoursTexte("Je m'en occupe…"); envoiEnVol.current = true; boite.mutate({ t, type: null }); return; }
+      // Une demande rapportée sans consigne (28 nov. 2026, Jules : « l'assistant demande avant de faire les choses ») : les
+      // suites possibles ; la choisie (ou celle qu'on tape) repart avec la note.
+      if (r.nature === "choix") { choixEnAttente.current = { texte: t, liens: r.liens || [] }; pousser({ role: "bloc", type: "choix_suite", donnees: { texte: t, suites: r.suites || [] } }); return; }
       pousser({ role: "bloc", type: "note_dossier", donnees: { ...r, texte: t }, etapes: vivesRef.current.length ? vivesRef.current : etapesRef.current });
       // Ce qui manque (une question, puis la date de chaque action gardée) se demande dans la carte elle-même (19 nov.
       // 2026, Jules : « dans le même message ») ; on répond dans la saisie, sans bulle : la carte se met à jour.
@@ -2238,7 +2249,8 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
   // Un début de fil posé par la page (les actions d'après l'appel, 15 nov. 2026) ouvre aussi la conversation.
   // Une conversation rouverte qui n'a que des blocs (un enregistrement, 20 nov. 2026, Jules : « je vois encore Bonjour
   // Jules, ce n'est pas une vraie conversation ») est une conversation, pas l'accueil.
-  const conversation = (!!onConversation && fil.some((m) => m.role === "user" || m.reprise || m.role === "bloc")) || !!filVide || !!debutFil;
+  // `ouvre` (28 nov. 2026, Jules) : le message d'ouverture du récap fait passer tout de suite en conversation.
+  const conversation = (!!onConversation && fil.some((m) => m.role === "user" || m.reprise || m.ouvre || m.role === "bloc")) || !!filVide || !!debutFil;
   // Ce que la dernière carte du fil attend (une question, une date) : la saisie le dit (20 nov. 2026, Jules : « je ne
   // peux pas répondre là »).
   const noteDuFil = useNote([...fil].reverse().find((m) => m.role === "bloc" && m.type === "note_dossier" && m.donnees?.note_id)?.donnees?.note_id || null);
@@ -2371,6 +2383,11 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
       return;
     }
     if (ecoute || finalisation) { envoiFait.current = true; if (ecoute) arreter(); }
+    // La suite choisie en mots, après les suites proposées : elle repart avec la note d'origine.
+    if (choixEnAttente.current && t && !jointes.length && !recapRef.current) {
+      suivreChoix(t);
+      return;
+    }
     // Le mode Récap : le récit (ou sa correction) part à la mise en forme, pas au chat.
     if (recapRef.current && t && !jointes.length) {
       pousser({ role: "user", contenu: t });
@@ -2501,7 +2518,10 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
     // que ce qui en parle et demande quand il ne sait pas ; une vraie demande (une question, « fais la LOI ») repart au chat.
     const lignes = t.split(/\n/).filter((l) => l.trim()).length;
     const ecrire = /^\s*(r[ée]ponds?\b|fais(-lui)? (le|un) (mail|message|whatsapp)|[ée]cris(-lui)? (à|a|un)\b|pr[ée]pare (le|un) (mail|message))/i.test(t);
-    if (lienNote && !mode && !enPassation && !jointes.length && !mandataire && (t.length >= 220 || lignes >= 3 || ecrire)) {
+    // Une réponse à faire sur un dossier, dite au milieu de la phrase (28 nov. 2026, Jules : « ce client a des questions sur
+    // le bail, peux-tu l'éclaircir ? ») : le message s'écrit avec notre analyse des pièces ; une vraie question repart au chat.
+    const repondreA = /(fais[- ](lui|leur) un retour|r[ée]ponds[- ](lui|leur)|l['’][ée]clairci|[ée]clairci[rs]?[- ](le|la|les)|explique[- ](lui|leur)|rassure[- ](le|la|les)|(un|le) (whatsapp|message|mail) (à|a|pour)\b|\b(me|nous) demande\b|\bveu(t|lent) savoir|\bvoudrai(t|ent) savoir|\baimerai(t|ent) savoir|\b(a|ont) des questions\b)/i.test(t);
+    if (lienNote && !mode && !enPassation && !jointes.length && !mandataire && (t.length >= 220 || lignes >= 3 || ecrire || repondreA)) {
       pousser({ role: "user", contenu: t });
       setTexte("");
       setSuites([]);
@@ -2611,18 +2631,50 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
     avantDictee.current = texte.trim();
     demarrer();
   };
+  // La souris s'approche du micro (à 100 px) : la connexion de la dictée en temps réel s'ouvre d'avance, pour que le premier
+  // mot s'écrive dès qu'on parle (28 nov. 2026, Jules : « le temps que la souris s'approche du micro et qu'on clique »).
+  const micRef = useRef(null);
+  useEffect(() => {
+    if (!supporte) return undefined;
+    let dernier = 0;
+    const bouger = (e) => {
+      const el = micRef.current;
+      if (!el || Date.now() - dernier < 2000) return;
+      const r = el.getBoundingClientRect();
+      if (!r.width) return;
+      const dx = Math.max(r.left - e.clientX, 0, e.clientX - r.right);
+      const dy = Math.max(r.top - e.clientY, 0, e.clientY - r.bottom);
+      if (dx * dx + dy * dy <= 100 * 100) { dernier = Date.now(); prechaufferDictee(); }
+    };
+    window.addEventListener("mousemove", bouger, { passive: true });
+    return () => window.removeEventListener("mousemove", bouger);
+  }, [supporte]);
   // La page demande la dictée (26 oct. 2026, la Pré-visite : « Raconter la visite » ouvre Haka micro allumé).
   const ecouteRef = useRef(ecoute);
   ecouteRef.current = ecoute;
   const dicterRef = useRef(dicter);
   dicterRef.current = dicter;
+  // La suite choisie (un bouton, ou ce qu'on tape) : la note d'origine repart avec la consigne, rangée comme une note libre.
+  const suivreChoix = (consigne, libelle = null) => {
+    const c = choixEnAttente.current;
+    if (!c || rangerNote.isPending) return;
+    choixEnAttente.current = null;
+    setFil((f) => f.map((m) => (m.role === "bloc" && m.type === "choix_suite" && !m.donnees?.choisi ? { ...m, donnees: { ...m.donnees, choisi: libelle || consigne } } : m)));
+    pousser({ role: "user", contenu: libelle || consigne });
+    setTexte("");
+    setSuites([]);
+    setEnCoursTexte("Je m'en occupe…");
+    annoncer("ranger");
+    envoiEnVol.current = true;
+    rangerNote.mutate({ t: `${c.texte}\n\n${consigne}`, liens: (c.liens || []).map((l) => ({ cle: l.cle, genre: l.genre, nom: l.nom })), libre: !(c.liens || []).length });
+  };
   // Entrer dans le mode Récap (27 nov. 2026, Jules) : une conversation neuve, la question, et le micro qui s'ouvre.
   const commencerRecap = () => {
     if (recapRef.current) { setRecap(null); return; }
     if (fil.length) nouvelleConversation();
     setRecap({ texte: "", recap: null });
     setTimeout(() => {
-      pousser({ role: "assistant", contenu: "Faites-moi un vocal pour me raconter un peu votre semaine : ce qui a avancé, ce qui bloque, ce qui vient. Je le mets en forme, vous relisez, puis je l'envoie à qui vous le souhaitez ; ils le verront en ouvrant Klocka lundi prochain." });
+      pousser({ role: "assistant", ouvre: true, contenu: "Faites-moi un vocal pour me raconter un peu votre semaine : ce qui a avancé, ce qui bloque, ce qui vient. Je le mets en forme, vous relisez, puis je l'envoie à qui vous le souhaitez ; ils le verront en ouvrant Klocka lundi prochain." });
       // Le micro s'ouvre de lui-même là où la dictée existe ; ailleurs, on écrit, sans message d'erreur.
       if (supporte && !ecouteRef.current) dicterRef.current?.();
     }, 60);
@@ -2655,7 +2707,7 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
           // Écrire se voit (26 oct. 2026, Jules : « on clique, on a rien ») : un clic n'importe où dans le cadre (hors boutons)
           // met le curseur dans le champ, et le cadre s'éclaire tant qu'on écrit.
           onMouseDown={(e) => { if (!e.target.closest("button, a, input, select, textarea, [role=menu], [role=listbox]")) { e.preventDefault(); champRef.current?.focus(); } }}
-          className={`${aura ? "k-aura-filet relative " : ""}k-saisie-chat cursor-text rounded-[20px] border ${contour || "border-trait"} ${E.saisieTransparente ? "bg-transparent" : "bg-barre"} px-5 pb-3 pt-4 max-md:px-4 max-md:pt-4 ${(choixDossier || lierProjet) && !conversation ? "shadow-[0_18px_40px_rgb(0_0_0/0.18)]" : "shadow-[0_12px_32px_rgb(0_0_0/0.07)]"}`}
+          className={`${aura ? "k-aura-filet relative " : ""}k-saisie-chat ${lienNote ? "k-saisie-calme " : ""}cursor-text rounded-[20px] border ${contour || "border-trait"} ${E.saisieTransparente ? "bg-transparent" : "bg-barre"} px-5 pb-3 pt-4 max-md:px-4 max-md:pt-4 ${(choixDossier || lierProjet) && !conversation ? "shadow-[0_18px_40px_rgb(0_0_0/0.18)]" : "shadow-[0_12px_32px_rgb(0_0_0/0.07)]"}`}
           style={glisse ? { boxShadow: `0 0 0 1px ${J["menthe"]}` } : undefined}
         >
           <textarea
@@ -2847,6 +2899,7 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
               )}
 
               {!(lienNote && modeRdv === "enregistrement") && <button
+                ref={micRef}
                 type="button"
                 aria-pressed={ecoute}
                 aria-busy={finalisation}
@@ -2966,7 +3019,7 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
             <p className="m-0 max-w-[30ch] text-[19px] font-medium tracking-[-0.01em] text-encre">{filVide}</p>
           </div>
         )}
-        <div className={`mx-auto w-full max-w-[760px] ${compact ? "space-y-6 py-6" : "space-y-8 py-8"} ${filVide && !fil.length && !travaille ? "hidden" : ""}`}>
+        <div key={`fil-${fonduFil}`} className={`mx-auto w-full max-w-[760px] ${compact ? "space-y-6 py-6" : "space-y-8 py-8"} ${filVide && !fil.length && !travaille ? "hidden" : ""} ${fonduFil ? "k-fil-doux" : ""}`}>
           {/* `debutFil` (15 nov. 2026, Jules : les actions proposées dans le chat de l'assistant) : en tête du fil, il défile avec lui. */}
           {debutFil}
           {fil.map((m, i) => [
@@ -2993,6 +3046,26 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
               <motion.div key={i} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className={compact ? "" : "pl-[3.25rem]"}>
                 <FicheAppelChat action={m.donnees.action} fait={m.donnees.fait || null} enregistre={!!m.donnees.enregistre && rdv.etat !== "repos"}
                   onEnregistrer={() => { if (rdv.etat !== "repos") return; lierA(m.donnees.action); setModeRdv("enregistrement"); demarrerRdv(); }} />
+              </motion.div>
+            ) : m.role === "bloc" && m.type === "choix_suite" ? (
+              <motion.div key={i} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="flex gap-4">
+                {!compact && <AvatarAK />}
+                <div className={`min-w-0 flex-1 ${compact ? "" : "pt-1.5"}`}>
+                  <p className="m-0 text-[15px] leading-[1.6] text-encre">{m.donnees?.choisi ? "Suite choisie :" : "Que veux-tu que je fasse ?"}</p>
+                  <div className="mt-3 flex flex-col items-start gap-2">
+                    {(m.donnees?.suites || []).map((x) => {
+                      const elle = m.donnees?.choisi === x.libelle;
+                      return (
+                        <button key={x.libelle} type="button" disabled={!!m.donnees?.choisi || enCours} onClick={() => suivreChoix(x.consigne, x.libelle)}
+                          className={`inline-flex min-h-9 items-center rounded-full border px-4 py-1.5 text-left text-[14px] transition-colors disabled:cursor-default ${elle ? "border-menthe/60 text-menthe" : m.donnees?.choisi ? "border-trait text-brume" : "border-bord-doux text-encre hover:border-bord-vif"}`}
+                          style={{ background: elle ? alpha("menthe", 0.1) : "transparent" }}>
+                          {x.libelle}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {!m.donnees?.choisi && <p className="m-0 mt-2.5 text-[12.5px] text-brume">Ou dis-le avec tes mots dans la saisie.</p>}
+                </div>
               </motion.div>
             ) : m.role === "bloc" && m.type === "recap" ? (
               <motion.div key={i} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="flex gap-4">

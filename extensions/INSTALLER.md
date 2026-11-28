@@ -11,7 +11,10 @@ Il faut être connecté à Klocka dans le même navigateur, avec un compte de l'
 ## Ouvrir l'assistant
 
 L'icône Klocka est dans la barre (Firefox l'y pose ; dans Chrome, l'épingler depuis la pièce de puzzle), et
-**Option + K** (Alt + K sur PC) ouvre l'assistant depuis n'importe quelle page. Le raccourci se change dans Firefox :
+**Option + K** (Alt + K sur PC) ouvre l'assistant depuis n'importe quelle page. Dans WhatsApp Web, Gmail et Google
+Chat, **Cmd + K** (Ctrl + K sur PC) l'ouvre aussi : c'est la page qui l'écoute (raccourci.js), Firefox ne laissant pas
+Cmd + K à une extension ; dans Firefox, il ouvre la fenêtre à part. Dans un mail en cours d'écriture, Gmail garde
+Cmd + K pour « insérer un lien ». Option + K se change dans Firefox :
 `about:addons`, la roue, « Gérer les raccourcis des extensions ».
 
 ## Firefox

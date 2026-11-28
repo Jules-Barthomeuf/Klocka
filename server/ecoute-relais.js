@@ -52,7 +52,7 @@ export function relayer(client, qui) {
       octets += data.length;
       const m = JSON.stringify({ type: 'input_audio.append', audio: Buffer.from(data).toString('base64') });
       if (pret && amont.readyState === WebSocket.OPEN) amont.send(m);
-      else if (enAttente.length < 100) enAttente.push(m);
+      else if (enAttente.length < 500) enAttente.push(m); // 15 s de paquets de 30 ms (28 nov. 2026)
       return;
     }
     let m;

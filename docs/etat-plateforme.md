@@ -1,17 +1,17 @@
 # État de la plateforme
 
-Écrit le 27/11/2026 par `npm run etat`, sur les 30 derniers jours. Ne le modifiez pas à la main : il est réécrit.
+Écrit le 28/11/2026 par `npm run etat`, sur les 30 derniers jours. Ne le modifiez pas à la main : il est réécrit.
 
 Ce fichier existe pour qu'une session de travail connaisse l'usage réel avant de proposer quoi que ce soit. Les écrans Suivi et Coûts IA disent la même chose, en plus détaillé.
 
 ## Qui travaille
 
-6 personnes, 5 144 pages ouvertes, 0 demandes à l'assistant, 32 actions exécutées.
+6 personnes, 5 171 pages ouvertes, 0 demandes à l'assistant, 25 actions exécutées.
 
 | Personne | Pages | IA | Actions | Vu le |
 | --- | ---: | ---: | ---: | --- |
-| jules.b@klocka.immo (équipe) | 3 848 | 0 | 29 | 27/11/2026 |
-| admin.stress@test.local (équipe) | 1 002 | 0 | 2 | 27/11/2026 |
+| jules.b@klocka.immo (équipe) | 3 869 | 0 | 22 | 28/11/2026 |
+| admin.stress@test.local (équipe) | 1 008 | 0 | 2 | 28/11/2026 |
 | admin@klocka.local (équipe) | 156 | 0 | 0 | 27/11/2026 |
 | test.mandataire@kpartners.fr | 133 | 0 | 0 | 14/11/2026 |
 | jules.btmf@gmail.com (équipe) | 5 | 0 | 0 | 08/11/2026 |
@@ -21,38 +21,38 @@ Ce fichier existe pour qu'une session de travail connaisse l'usage réel avant d
 
 L'ordre est celui de l'usage, pas celui du menu. Une page en tête mérite le soin qu'on donne à ce qui sert tous les jours ; une page absente de cette liste n'est pas ouverte.
 
-- **Analyse** — 1 180 (23 %)
-- **MandataireBiens** — 707 (14 %)
-- **Dashboard** — 575 (11 %)
-- **CrmTwenty** — 485 (9 %)
-- **AdminProjets** — 418 (8 %)
-- **Prospection** — 376 (7 %)
+- **Analyse** — 1 126 (22 %)
+- **MandataireBiens** — 664 (13 %)
+- **Dashboard** — 633 (12 %)
+- **CrmTwenty** — 542 (10 %)
+- **AdminProjets** — 404 (8 %)
+- **Prospection** — 375 (7 %)
 - **ProjetDetail** — 177 (3 %)
-- **Personnalisation** — 139 (3 %)
-- **MandataireProspection** — 113 (2 %)
-- **Home** — 90 (2 %)
+- **Personnalisation** — 136 (3 %)
+- **Home** — 111 (2 %)
+- **MandataireProspection** — 107 (2 %)
 - **Statistiques** — 73 (1 %)
-- **SimulateurRentabilite** — 67 (1 %)
-- Le reste, sous 1 % : Monitoring, MandatsMandataires, Outils, KVacance, PlancheAnalyse, MandataireTableauDeBord, AdminUtilisateurs, KData, MandataireClients, KPatrimoine, PlancheDossiers, AdminSuggestions, AdminModeles, Jeux, MandataireDocuments, SuiviAppels, Emailing, PlancheVerre, AdminPresentations, Cerveau, Offres, SuiviActivite, KTransactions, PlancheJeux, KZoning, public, PlancheVacance, MemoireKlocka, PlancheChronologie, KExpertise, SimulateurPublic, AdminBanque, KProspective, Tokimo, KFoncier, MandataireProjets, AccesPages, PlancheMarche, KEstimation, Nouveautes, PlancheAttente, MandataireDossier, AdminClients, AdminMandataires, AdminAccesCrm, tokimo, Semaine, MandataireMarche, MandataireEstimation, PlancheLocataire, ValeurLocative, SuiviAudience, PlancheApresAppel, MandataireMandat, PlancheProjets, Agents, Automatismes, ALX, SuiviReunion, PlancheCarte, MandataireOffMarket, SuiviCorrections, SignerBon, klocka.immo, SuiviMandataires, MesProjets, AdminEquipe, Feedback, NotreOffre
+- **SimulateurRentabilite** — 66 (1 %)
+- Le reste, sous 1 % : Monitoring, MandatsMandataires, Outils, KVacance, PlancheAnalyse, MandataireTableauDeBord, AdminUtilisateurs, KData, MandataireClients, KPatrimoine, PlancheDossiers, AdminSuggestions, AdminModeles, Jeux, MandataireDocuments, SuiviAppels, Emailing, PlancheVerre, AdminPresentations, Cerveau, SuiviActivite, Productivite, Offres, KTransactions, PlancheJeux, KZoning, public, PlancheVacance, MemoireKlocka, PlancheChronologie, KExpertise, SimulateurPublic, AdminBanque, KProspective, Tokimo, KFoncier, AccesPages, PlancheMarche, KEstimation, Nouveautes, PlancheAttente, MandataireDossier, AdminClients, AdminMandataires, AdminAccesCrm, tokimo, PlancheFiche, Semaine, MandataireMarche, MandataireEstimation, PlancheLocataire, ValeurLocative, SuiviAudience, Productivit%C3%A9, Producitivt%C3%A9, PlancheApresAppel, MandataireProjets, MandataireMandat, PlancheProjets, Agents, Automatismes, Assistant, ALX, SuiviReunion, PlancheCarte, MandataireOffMarket, SuiviCorrections, SignerBon, klocka.immo, SuiviMandataires, MesProjets, AdminEquipe, Feedback, NotreOffre
 
 ## Ce que l'IA coûte
 
-466,22 € sur la période, 5 570 appels, 231 731 k jetons. 94 % part en tâche de fond, sans que personne clique. 4 % des jetons d'entrée sont servis par le cache, à un dixième du prix.
+466,18 € sur la période, 5 612 appels, 231 918 k jetons. 94 % part en tâche de fond, sans que personne clique. 5 % des jetons d'entrée sont servis par le cache, à un dixième du prix.
 
 | Geste | Prix courant | Volume | Total | Durée |
 | --- | ---: | ---: | ---: | ---: |
 | Non attribué (fond) | 0,09 € par appel | 2 447 | 429,47 € | — |
-| Demander quelque chose à l'assistant (mandataire) | 0,03 € par demande | 332 | 11,85 € | 17 s |
+| Demander quelque chose à l'assistant (mandataire) | 0,03 € par demande | 331 | 11,81 € | 17 s |
 | Lire le site d'une agence (et le trouver s'il manque) | 0,0061 € par agence | 894 | 6,23 € | 4 s |
-| Trier ce qu’on colle dans la boîte | 0,12 € par dépôt | 34 | 3,30 € | 17 s |
-| Ranger une note sur les fiches | 0,02 € par note | 140 | 2,94 € | 5 s |
-| Lire une pièce rangée | 0,04 € par pièce | 19 | 1,08 € | 30 s |
-| Extraire un document déposé | 0,02 € par document | 6 | 0,23 € | 17 s |
-| Proposer le nom d'une pièce | 0,01 € par pièce | 7 | 0,22 € | 6 s |
+| Ranger une note sur les fiches | 0,02 € par note | 159 | 3,46 € | 5 s |
+| Trier ce qu’on colle dans la boîte | 0,12 € par dépôt | 31 | 2,72 € | 12 s |
+| Demander quelque chose à l'assistant de l'extension | 0,03 € par demande | 18 | 1,10 € | 7 s |
+| Lire une pièce rangée | 0,03 € par pièce | 6 | 0,41 € | 29 s |
 | Lire un enregistrement (rendez-vous, appel) | 0,02 € par lecture | 10 | 0,21 € | 5 s |
-| Résumer une agence avant l'appel | 0,0012 € par agence | 168 | 0,20 € | 2 s |
+| Résumer une agence avant l'appel | 0,0012 € par agence | 169 | 0,20 € | 2 s |
 | Faire le point de marché (fond) | 0,09 € par ville | 2 | 0,17 € | 1 min |
-| Analyser une fiche commerciale | 0,0092 € par fiche | 16 | 0,16 € | 15 s |
+| Parler à l'assistant après un appel | 0,0076 € par demande | 19 | 0,15 € | 2 s |
+| Lire une fiche pour la Mémoire (fond) | 0,01 € par fiche | 5 | 0,14 € | 13 s |
 
 Le prix courant est la médiane : un dossier hors norme ne doit pas fausser ce qu'on paie d'habitude.
 
@@ -69,18 +69,18 @@ Déjà en place, à ne pas défaire : le cache des pièces · le texte du pdf pl
 
 ## AK, l'assistant dans le chat
 
-34 demandes, 3.59 € en tout soit 0.106 € la demande.
+31 demandes, 2.96 € en tout soit 0.095 € la demande.
 
-32 actions : 21 réussies, 0 questions posées (il manquait une information), 0 doublons évités, 11 vraiment ratées.
-Les ratées, à corriger : noter_appel ×5 · chercher_photos_projet ×2 · data_b ×1 · prix_murs_equimmox ×1 · loyers_equimmox ×1 · analyser_fiche ×1.
-Repris par l'équipe : 2 corrections (« non, pas ça »), 0 compliment, soit 5.9 % des demandes corrigées. C'est le chiffre à faire baisser.
+25 actions : 18 réussies, 0 questions posées (il manquait une information), 0 doublons évités, 7 vraiment ratées.
+Les ratées, à corriger : noter_appel ×5 · chercher_photos_projet ×2.
+Repris par l'équipe : 2 corrections (« non, pas ça »), 0 compliment, soit 6.5 % des demandes corrigées. C'est le chiffre à faire baisser.
 
-Ce qu'il a fait : noter_appel ×9 · chercher_photos_projet ×4 · corriger_transfert ×3 · preparer_passation ×2 · noter_bien ×2 · donnees_commune ×2 · modifier_projet ×2 · rediger_loi ×1.
-Pour qui : Jules 29 · Admin 2 · Nora 1.
+Ce qu'il a fait : noter_appel ×9 · chercher_photos_projet ×4 · corriger_transfert ×3 · preparer_passation ×2 · noter_bien ×2 · rediger_loi ×1 · ajouter_prospect ×1 · mail_libre ×1.
+Pour qui : Jules 22 · Admin 2 · Nora 1.
 
 ## Ce qu'il faut en retenir
 
-- L'écran de travail, c'est **Analyse** : 23 % des pages ouvertes. Une régression y coûte plus cher qu'ailleurs.
+- L'écran de travail, c'est **Analyse** : 22 % des pages ouvertes. Une régression y coûte plus cher qu'ailleurs.
 - Le geste le plus cher est « demander quelque chose à l'assistant (mandataire) » à 0,03 € par demande : tout ce qui évite de le refaire vaut mieux qu'une optimisation de jetons.
 - 94 % de la dépense part sans personne devant l'écran : la veille et les tâches de fond se règlent, elles ne se surveillent pas.
 

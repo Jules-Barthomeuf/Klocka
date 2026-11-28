@@ -39,6 +39,13 @@ export function registreDe(fil) {
   return tu >= vous ? 'tutoie' : 'vouvoie';
 }
 
+/**
+ * La mise en page d'un message WhatsApp ou Google Chat (28 nov. 2026, Jules : « je veux que ça formate bien le message » ;
+ * le brouillon arrivait en pavé) : des lignes courtes, une idée par paragraphe. Les retours à la ligne passent tels quels
+ * dans la case (extensions/klocka/ecrire.js).
+ */
+export const CONSIGNE_AERER = "Aère le message : la salutation seule sur la première ligne si tu en mets une ; au-delà de deux phrases, une idée par paragraphe d'une ou deux phrases, les paragraphes séparés par une ligne vide ; plusieurs points ou questions, un par ligne. Jamais un pavé. Un message d'une phrase reste sur une ligne.";
+
 /** La phrase de la consigne sur le registre : celui de l'auteur, jamais celui de l'autre. */
 export function consigneRegistre(fil) {
   const r = registreDe(fil);
@@ -76,6 +83,7 @@ export function consigneReponse({ canal, titre, fil, demande, fiches = [], style
       : chat
         ? "Un message Google Chat à un ou des collègues de l'équipe Klocka : court, direct, sans formule de politesse de lettre."
         : 'Un message WhatsApp : court, direct, sans formule de politesse de lettre.',
+    ...(mail ? [] : [CONSIGNE_AERER]),
     consigneRegistre(fil),
     'Le français, sauf si le fil est dans une autre langue.',
     "N'invente rien : ni chiffre, ni date, ni rendez-vous, ni document. Ce que tu ne sais pas, tu le demandes ou tu dis que tu reviens vers lui.",

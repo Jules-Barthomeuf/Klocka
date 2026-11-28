@@ -20,20 +20,50 @@ globalThis.klockaPoser = async function poser(champ, texte, { remplacer = true }
   };
   const fin = lettres(texte).slice(-20);
   const pose = () => lettres(champ.innerText).includes(fin);
+  // Les retours à la ligne comptent (28 nov. 2026, Jules : « dans WhatsApp, je veux que ça formate bien le message » :
+  // le texte arrivait en un bloc) : autant de lignes écrites dans la case que dans le brouillon.
+  const nLignes = (t) => String(t || "").split("\n").filter((l) => l.trim()).length;
+  const lignesGardees = () => !remplacer || nLignes(champ.innerText) >= nLignes(texte);
   const avant = lettres(champ.innerText);
   selectionner();
+  await deuxImages();
   const donnees = new DataTransfer();
   donnees.setData("text/plain", texte);
   champ.dispatchEvent(new ClipboardEvent("paste", { clipboardData: donnees, bubbles: true, cancelable: true }));
   await deuxImages();
-  // Le site n'a pas pris le collage (la case n'a pas bougé) : on tape le texte à la place de la sélection.
-  if (!pose() && lettres(champ.innerText) === avant) {
+  if (pose() && lignesGardees()) return true;
+  // Le site n'a pas pris le collage, ou l'a pris en perdant les lignes : on écrit ligne par ligne, à la place de ce qui
+  // est dans la case (WhatsApp, Google Chat) ou en tête (Gmail, si rien n'y est encore).
+  if (lettres(champ.innerText) !== avant) {
+    if (!remplacer) return pose();
     selectionner();
-    document.execCommand("insertText", false, texte);
+    document.execCommand("delete", false, null);
     await deuxImages();
   }
+  selectionner();
+  await deuxImages();
+  await ecrireLignes(champ, texte);
   return pose();
 };
+
+// Ligne par ligne, chaque retour par un « saut de ligne » demandé à l'éditeur, jamais par la touche Entrée (qui
+// enverrait le message dans WhatsApp et Google Chat). Un « insertText » d'un texte à plusieurs lignes les perd : les
+// éditeurs de ces sites (Lexical pour WhatsApp) n'y voient qu'une ligne. Une image entre deux gestes : l'éditeur suit.
+async function ecrireLignes(champ, texte) {
+  const lignes = String(texte).replace(/\r/g, "").split("\n");
+  for (const [i, ligne] of lignes.entries()) {
+    if (i) {
+      const saut = new InputEvent("beforeinput", { inputType: "insertLineBreak", bubbles: true, cancelable: true });
+      // Un éditeur qui gère le saut lui-même l'annule ; sinon, le navigateur le pose.
+      if (champ.dispatchEvent(saut)) document.execCommand("insertLineBreak", false, null) || document.execCommand("insertParagraph", false, null);
+      await deuxImages();
+    }
+    if (ligne) {
+      document.execCommand("insertText", false, ligne);
+      await deuxImages();
+    }
+  }
+}
 
 // Apprendre de ce qu'on envoie vraiment (28 nov. 2026, Jules) : après un brouillon posé, on guette le message que la
 // personne envoie elle-même dans la même conversation. S'il vient de ce brouillon (retouché ou non), sa version envoyée

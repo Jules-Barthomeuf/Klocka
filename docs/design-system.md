@@ -727,6 +727,24 @@ ses collègues ou, pour une agence, ses agents, qui s'ouvrent à la suite
 (« Retour ») ; l'Intelligence ; les coordonnées en dernier. Rien ne se
 modifie ici : la grille reste l'endroit où l'on corrige une fiche.
 
+**Une seule fiche pour toutes les agences et tous les agents** (Jules, 28 nov.
+2026 : « toutes les agences et agents ont la même carte ») : au CRM, une ligne
+du tableau Agences, de Mes agents ou de Clients ouvre la fiche commune
+(`FicheDossier`), au centre de l'écran. Sous le nom, un bandeau
+**Coordonnées** (libellé 13,5 px `ardoise` sur 104 px, valeur 14,5 px `encre`,
+entre deux filets) : téléphone (un clic appelle), mail, agence (un clic ouvre
+sa fiche), poste, statut, réseau, site, adresse, note, sa page, puis
+« Ajouter le lien de sa page ». Une agence a l'onglet **Collaborateurs**
+(une ligne par personne : photo, nom, poste, portable) ; chaque collaborateur
+ouvre sa propre fiche. La fiche ouverte est une carte « Rail » (Jules,
+28 nov. 2026, planche de la fiche, variante F, choisie parmi six) : la teinte
+de la pastille des onglets (`surface-pleine`, même jour, Jules : « tout le
+fond de la fiche de la même couleur que derrière Résumé, Dossiers »), un bord `bord` (11 %) et une ombre
+`0 24px 60px -18px` (60 % en sombre, 18 % en clair) ; dedans, filets, contour
+des onglets et séparations des listes en `bord` au lieu de `trait`
+(`.k-fiche-fond`). Refusés : la carte sur le même noir que l'écran, et la page
+floutée et voilée derrière une carte noire.
+
 **L'Agenda sur le Dashboard** (16 oct. 2026, Jules : « une pill comme les deux
 boîtes, avec Agenda : on clique et on voit la page »). En haut à gauche du
 Dashboard de l'équipe, une pilule au dessin de celle des boîtes mail
@@ -2190,6 +2208,20 @@ La rue n'est jamais rangée dans la même liste que les repères nationaux : on 
 **Le Brouillon et le mode Récap de l'assistant** (27 nov. 2026, Jules) :
 - **Brouillon** (en test) : une pastille « Brouillon » à gauche de « Fiches » et « À faire », avec un point `menthe` quand il n'est pas vide. Un clic ouvre un panneau `k-verre-plein` de 600 px (plein écran au téléphone) : en-tête de 40 px (« Brouillon », l'état en 12,5 `brume`), une zone de texte libre en 14,5 px gardée par personne et privée, puis une barre : « Remettre ce qui a été rangé » à gauche, « Copier » (contour) et « Ranger » (`encre`) à droite. Copier fait apparaître « Copié. Une fois envoyé, il va dans l'historique de sa fiche. » avec « Pas encore » et « Envoyé » (`menthe`). Ranger envoie le passage sélectionné (sinon tout) au chat, rangé comme une note libre avec son OK ; le message dit envoyé se lit « Déjà envoyé · va dans l'historique de sa fiche » et ne demande pas de date.
 - **Mode Récap** : le raccourci « Préparer mon récap » (icône calendrier), à la place de « Préparer ma passation » sous la saisie (le bouton dans la saisie, posé le même jour, est retiré). Il ouvre une conversation neuve, pose « Faites-moi un vocal pour me raconter un peu votre semaine… » et ouvre le micro. Le récit devient une carte `k-verre-plein` : le titre en 16 px, les parties en capitales 12,5 `ardoise`, les points en 14,5 `craie` ; « C'est bon pour vous ? » et « C'est bon » (`menthe`) ; une phrase de plus dans la saisie corrige le récap. Puis les personnes de l'équipe en pastilles à cocher (`menthe` cochée), « Envoyer à N ». Chacun le voit à l'ouverture de Klocka à partir du lundi suivant, dans une fenêtre centrée (`k-verre-plein`, rayon 20) : de qui, envoyé quand, le récap, « J'ai lu » ; la croix le remet à la prochaine ouverture.
+- **28 nov. 2026, la saisie de l'assistant** (Jules : « quand on clique dans le chat, je ne veux pas que le bord devienne gris ») : au clic, son bord et son ombre restent ceux du repos (classe `k-saisie-calme`) ; les autres saisies de chat gardent leur bord au focus.
+- **28 nov. 2026, l'assistant propose avant d'agir** (Jules : « l'assistant demande avant de faire les choses ») : une demande rapportée sans consigne (« Christophe me demande s'il y a des problèmes de copropriété ») donne « Que veux-tu que je fasse ? » et deux à quatre suites en pastilles bordées (15 px `encre`, la choisie en `menthe`, les autres en `brume`), puis « Ou dis-le avec tes mots dans la saisie. » en 12,5 `brume`. Le message WhatsApp du panneau se modifie dans la bulle même (un clic y pose le curseur ; la barre dit « Clique dans le message pour le modifier »), et s'écrit aéré : salutation seule, paragraphes courts séparés d'une ligne vide. « Préparer mon récap » ouvre directement la vue conversation, le message de l'assistant en tête.
+
+### Productivité (28 nov. 2026, Jules : « un onglet juste pour moi », le compte à rebours avant la pause)
+
+Page de Jules seul (raccourci de son menu, icône Timer). À gauche, le compteur dans une carte `k-verre` : l'étiquette en
+capitales (« Avant la pause de 16:00 »), le temps qui reste en très grand, seule exception aux sept tailles
+(`clamp(56px, 9vw, 112px)`, `font-light`, `tabular-nums`), en `encre`, en `menthe` pendant une pause, en `brume` la
+journée finie ; dessous la phrase en mots (« Il te reste 40 minutes avant la pause. ») et une barre de progression
+menthe de 6 px. Puis « Ta journée » : trois `Cases` (travail prévu, pause, travail restant), la frise du jour (travail en
+`relief`, pauses en `menthe`, l'heure qu'il est en trait `encre`) et les pauses en lignes. À droite, « Préparer la
+journée » (début, fin, chaque pause : heure, durée libre en minutes, durées courantes en pilules) et « Bloquer pendant le
+travail » (interrupteur, sites en pastilles, état de l'extension). Le compte à rebours s'écrit aussi dans le titre de
+l'onglet. Tutoiement : la page parle à Jules.
 
 **La colonne épinglée du coin : Note (ex-Brouillon), Fiches, À faire** (28 nov. 2026, Jules, planche C « Liste épinglée », puis ses retours du jour) :
 - **Le sélecteur** remplace les trois pastilles en haut à droite de l'Assistant. Il a le dessin d'Apparence de la carte du profil, en plus carré : conteneur `rounded-[10px]` de 36 px, `border-trait` (`bord-vif` au survol) sur `surface-pleine`, comme les pilules sous le chat. Les trois places sont en `rounded-[7px]`, et la place choisie est une petite carte `bg-pervenche/30` (« plutôt que du gris »). Le nombre d'actions reste à l'accent, et le point du Brouillon aussi quand il n'est pas vide.
@@ -2206,3 +2238,14 @@ La rue n'est jamais rangée dans la même liste que les repères nationaux : on 
 - **Fiches** : les fiches à relire, puis les récentes, avec les mêmes titres de parties.
 - **Le titre et la croix** restent en haut de la colonne pendant que le contenu défile dessous. Le titre a la police du salut « Bonjour Jules… » (`font-normal`, `tracking-[-0.02em]`), en 19 px et sans son balayage gris. Jules se demande si le titre sert, puisque le sélecteur dit déjà où l'on est : on le garde pour l'instant.
 - **Le mouvement** : la colonne glisse de la droite à l'ouverture (0,32 s) et y repart à la fermeture. Changer d'onglet ne la referme pas : seul le contenu passe en fondu (0,22 s). La marge de la page suit en 0,3 s, sauf pendant qu'on tire le filet.
+
+### La fenêtre de l'extension Klocka (28 nov. 2026, maquette de Jules)
+
+`extensions/klocka/fenetre.*`, 400 × 580 px. Les éléments de la maquette de Jules, aux tailles compactes de la première
+version (même jour, Jules : « tout est beaucoup trop gros, remets les tailles d'avant »). Fond noir `profond` ; en tête la roue
+des réglages à gauche, « Klocka » centré (15 px, 500) et la croix (16 px, `brume`) ; dessous, le nom de la conversation (14 px),
+« Conversation WhatsApp lue » (12,5 px) avec un point `whatsapp.vert` de 6 px, l'interrupteur `pervenche` de 36 × 20.
+Le fil en 14 px : l'assistant avec son portrait de 28 px (le personnage choisi dans Personnalisation), bulle envoyée en
+`barre` (rayon 18 px), pilules de 30 px en 13 px, en ligne. Saisie `barre`, rayon 22 px, l'envoi dans un rond `barre-relief` de 32 px en bas à droite,
+sous le texte. La roue ouvre un menu (`barre`, rayon 14 px) : la taille du texte (80 à 150 %) et « Ouvrir dans une
+fenêtre à part », qui se déplace et se redimensionne (la fenêtre de la barre ne le peut pas) et garde sa place. Retirés le même jour (Jules) : « Lier », l'historique, le crayon et les réglages.

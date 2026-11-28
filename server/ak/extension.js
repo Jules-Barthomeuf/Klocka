@@ -6,7 +6,7 @@
 // outils que le NAVIGATEUR exécute : le serveur les demande à l'extension par le flux et attend sa réponse.
 
 import { randomBytes } from 'crypto';
-import { consigneRegistre, lignesDeStyle } from '../fiche-dossier/repondre.js';
+import { CONSIGNE_AERER, consigneRegistre, lignesDeStyle } from '../fiche-dossier/repondre.js';
 
 export const OUTILS_NAVIGATEUR = [
   {
@@ -69,6 +69,7 @@ export function cadreExtension(contexte = {}) {
     !mail && !autres.length ? `Aucune autre conversation ${appli} n'est activée : tu ne lis que celle-ci.` : '',
     '',
     `Pour un message à poser dans ce fil : ${consigneRegistre(fil)}`,
+    mail ? '' : `Sa mise en page : ${CONSIGNE_AERER} Les retours à la ligne de ton texte passent tels quels dans la case.`,
     ...lignesDeStyle(contexte.style),
     '',
     mail ? 'LE FIL OUVERT, du plus ancien au plus récent (« De : Vous » : ses mails) :' : `LA CONVERSATION OUVERTE, du plus ancien au plus récent. « Vous » : la personne qui te parle${contexte.moi ? ` (${propre(contexte.moi, 80)})` : ''} ; tous les autres noms sont d'autres personnes, jamais elle. Sans ligne « Vous », elle n'a rien écrit dans ce qui est à l'écran : ne la confonds avec personne.`,

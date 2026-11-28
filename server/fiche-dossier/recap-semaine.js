@@ -42,7 +42,7 @@ const SCHEMA = {
 };
 
 /** Pure : la consigne de mise en forme. `avant` : le récap déjà proposé, quand le vocal le corrige. */
-export function consigneRecap(texte, { auteur = 'la personne', avant = null, maintenant = new Date() } = {}) {
+export function consigneRecap(texte, { auteur = 'la personne', avant = null, maintenant = new Date(), noms = [] } = {}) {
   const jour = new Date(maintenant).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' });
   return `${auteur}, de l'équipe Klocka (investissement en murs commerciaux), raconte sa semaine à voix haute pour un ou plusieurs collègues. Nous sommes le ${jour}. Mets son récit en forme : un récap qu'un collègue lit en une minute lundi matin.
 
@@ -50,7 +50,7 @@ Règles :
 - Des parties courtes, dans l'ordre qui sert le lecteur ; reprends celles qui conviennent : « Ce qui a avancé », « Ce qui bloque », « À suivre la semaine prochaine », « À savoir » (une information utile à l'équipe), « Besoin d'aide ». Pas de partie vide.
 - Un point par chose, une phrase qui se comprend seule : le dossier ou la personne nommés, les chiffres exacts tels que dits. Pas de formule creuse, pas de « il a été », pas de gras.
 - N'invente rien, ne complète rien : ce qui n'est pas dit n'est pas écrit. Une hésitation reste une hésitation (« peut-être », « à confirmer »).
-- La voix est transcrite : corrige les mots mal entendus quand le sens est sûr, enlève les répétitions et les « euh ».
+- La voix est transcrite : corrige les mots mal entendus quand le sens est sûr, enlève les répétitions et les « euh ».${noms.length ? ` Un nom propre mal entendu s'écrit comme le nom connu qu'il rappelle à l'oreille (« L'Orient » pour Lorient, « Microsoft Lepas » pour Christophe Lepas) ; noms connus : ${noms.join(' ; ')}.` : ''}
 - Écris à la première personne de ${auteur} (« J'ai relancé… »), comme s'il l'avait écrit lui-même.
 - titre : « Semaine du … » (le lundi de cette semaine), sauf si le récit dit autre chose.
 ${avant ? `\nLe récap proposé avant (garde-le, change seulement ce que ${auteur} demande) :\n${JSON.stringify(avant)}\n\nCe que ${auteur} veut changer :` : '\nLe récit :'}
@@ -70,7 +70,9 @@ export function recapPropre(r) {
 export async function structurer({ texte, avant = null }, user, { maintenant = new Date(), lire = null } = {}) {
   const t = String(texte || '').trim();
   if (!t) return { ok: false, error: 'Rien à mettre en forme.' };
-  const prompt = consigneRecap(t, { auteur: prenomDe(user?.email) || 'la personne', avant: avant ? recapPropre(avant) : null, maintenant });
+  let noms = [];
+  try { const L = await import('../dictee-lexique.js'); noms = L.nomsProches(t, L.lexiqueDe(user)); } catch { noms = []; }
+  const prompt = consigneRecap(t, { auteur: prenomDe(user?.email) || 'la personne', avant: avant ? recapPropre(avant) : null, maintenant, noms });
   const appeler = lire || (() => invokeLLM({ prompt, response_json_schema: SCHEMA, effort: 'low', max_tokens: 3000 }));
   const { resultat } = await mesurer({ operation: 'mettre en forme un récap de semaine', par: user?.email || null }, appeler);
   const recap = recapPropre(resultat);

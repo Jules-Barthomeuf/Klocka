@@ -121,10 +121,13 @@ export function Colonne({ children }) {
 
 /** Ce que chaque onglet pose dans la colonne : son titre et la croix (fixes, le contenu défile dessous), son contenu,
  * son pied. Le titre a la police du salut de l'Assistant (« Bonjour Jules… »), en plus petit et sans son balayage. */
-export function CadreEpingle({ titre, children, pied = null }) {
+// `entete` : un haut propre à l'onglet, à la place du titre et de la croix (les Fiches, « cartes groupées », 28 nov. 2026) ;
+// il reçoit `fermer`.
+export function CadreEpingle({ titre, children, pied = null, entete = null }) {
   const [, choisir] = usePanneauEpingle();
   return (
     <motion.div className="flex min-h-0 flex-1 flex-col" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.22, ease: "easeOut" }}>
+      {entete ? entete({ fermer: () => choisir(null) }) : (
       <div className="flex items-center justify-between gap-2 pb-1 pl-6 pr-3 pt-2 max-md:pt-3">
         <h2 className="m-0 min-w-0 truncate text-[19px] font-normal leading-[1.15] tracking-[-0.02em] text-encre">{titre}</h2>
         <button type="button" onClick={() => choisir(null)} aria-label="Fermer la colonne" title="Fermer"
@@ -132,6 +135,7 @@ export function CadreEpingle({ titre, children, pied = null }) {
           <X className="h-4 w-4" strokeWidth={1.8} />
         </button>
       </div>
+      )}
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-width:thin]">{children}</div>
       {pied}
     </motion.div>

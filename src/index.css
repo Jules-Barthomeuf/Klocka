@@ -1585,6 +1585,7 @@ html.k-sans-barre body { --k-barre-rgb: var(--k-barre-ecart-rgb); }
   .k-flottant-haut { transition: transform .32s cubic-bezier(.22, 1, .36, 1); }
   html[data-k-colonne] .k-flottant-haut { transform: translateX(calc(-1 * var(--k-colonne-ouverte, 0px))); }
   html[data-k-tire] .k-flottant-haut { transition: none; }
+  html[data-k-glisse] .k-flottant-haut { pointer-events: none; }
 }
 /* Une tâche cochée dans « À faire » (28 nov. 2026, Jules : « ça disparaît, avec un trait ») : barrée un instant, puis la
    ligne s'efface et la liste se resserre. */

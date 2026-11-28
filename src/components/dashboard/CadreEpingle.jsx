@@ -74,17 +74,28 @@ export function Colonne({ children }) {
   // Un clic hors de la colonne la referme (28 nov. 2026, Jules : « on clique n'importe où dans le chat, ça ferme la
   // colonne de droite ; à droite de "À relire", dans la colonne, ça ne ferme pas »). Pas un clic sur le sélecteur (il
   // change de panneau), ni dans une fiche ouverte depuis la colonne, une fenêtre ou un menu.
-  const [, choisir] = usePanneauEpingle();
+  const [choisi, choisir] = usePanneauEpingle();
   const cadre = useRef(null);
   // Le sélecteur (Note, Fiches, À faire) et la photo de profil passent à gauche de la colonne, hors d'elle (28 nov. 2026,
   // Jules : « mets ça à gauche de la colonne plutôt que dedans, idem avec la photo de profil ») : la largeur de la colonne
   // ouverte, posée sur <html>, décale le coin du haut (index.css, html[data-k-colonne]).
+  // Même jour, Jules : « la souris passe sur la photo de profil et ça l'ouvre ; quand on ferme, les menus et la carte de
+  // profil ont du lag pour revenir ». Le coin repart dès le clic de fermeture (pas après la sortie de la colonne), et ne
+  // répond pas à la souris le temps qu'il glisse (html[data-k-glisse], 0,4 s).
+  const ouverte = !!choisi;
   useEffect(() => {
     const r = document.documentElement;
-    r.dataset.kColonne = "1";
-    r.style.setProperty("--k-colonne-ouverte", `${largeur}px`);
-  }, [largeur]);
-  useEffect(() => () => { const r = document.documentElement; delete r.dataset.kColonne; r.style.removeProperty("--k-colonne-ouverte"); }, []);
+    r.dataset.kGlisse = "1";
+    const t = setTimeout(() => { delete r.dataset.kGlisse; }, 400);
+    if (ouverte) { r.dataset.kColonne = "1"; r.style.setProperty("--k-colonne-ouverte", `${largeur}px`); } else delete r.dataset.kColonne;
+    return () => clearTimeout(t);
+  }, [ouverte, largeur]);
+  useEffect(() => () => {
+    const r = document.documentElement;
+    delete r.dataset.kColonne;
+    r.dataset.kGlisse = "1";
+    setTimeout(() => { delete r.dataset.kGlisse; r.style.removeProperty("--k-colonne-ouverte"); }, 400);
+  }, []);
   useEffect(() => {
     const dehors = (e) => {
       const t = e.target;
@@ -116,7 +127,7 @@ export function Colonne({ children }) {
   return (
     <motion.aside ref={cadre} aria-label="Colonne de droite" style={{ "--k-largeur-colonne": `${largeur}px` }}
       initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 40 }} transition={{ duration: 0.32, ease: ENTREE }}
-      className={`fixed bottom-0 right-0 top-0 z-30 flex flex-col border-l border-bord-vif bg-fond pt-[60px] md:w-[var(--k-largeur-colonne)] md:pt-4 md:bg-transparent max-md:left-0 max-md:top-[56px] max-md:z-50 max-md:border-l-0 max-md:pt-0 ${tire ? "select-none" : ""}`}>
+      className={`fixed bottom-0 right-0 top-0 z-30 flex flex-col bg-fond pt-[60px] md:w-[var(--k-largeur-colonne)] md:pt-4 md:bg-transparent max-md:left-0 max-md:top-[56px] max-md:z-50 max-md:pt-0 ${tire ? "select-none" : ""}`}>
       {/* La poignée : le filet lui-même, plus large à attraper, à l'accent au survol et pendant qu'on tire. */}
       <div role="separator" aria-orientation="vertical" aria-label="Élargir la colonne" title="Tirer pour élargir ; double-clic pour revenir"
         onPointerDown={tirer} onDoubleClick={() => changerLargeur(LARGEUR_PANNEAU)}

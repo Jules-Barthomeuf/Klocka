@@ -1586,6 +1586,11 @@ html.k-sans-barre body { --k-barre-rgb: var(--k-barre-ecart-rgb); }
   html[data-k-colonne] .k-flottant-haut { transform: translateX(calc(-1 * var(--k-colonne-ouverte, 0px))); }
   html[data-k-tire] .k-flottant-haut { transition: none; }
   html[data-k-glisse] .k-flottant-haut { pointer-events: none; }
+  /* Colonne ouverte, la photo de profil s'efface (même jour, Jules : « on ne doit pas voir la photo de profil ; on la voit
+     seulement quand c'est fermé ») : seul le sélecteur reste, recalé contre la colonne (il gardait 60 px pour la photo). */
+  .k-flottant-haut { transition: transform .32s cubic-bezier(.22, 1, .36, 1), opacity .2s ease; }
+  html[data-k-colonne] .k-flottant-haut:not(#k-haut-droite) { opacity: 0; pointer-events: none; }
+  html[data-k-colonne] #k-haut-droite { transform: translateX(calc(60px - var(--k-colonne-ouverte, 0px))); }
 }
 /* Une tâche cochée dans « À faire » (28 nov. 2026, Jules : « ça disparaît, avec un trait ») : barrée un instant, puis la
    ligne s'efface et la liste se resserre. */

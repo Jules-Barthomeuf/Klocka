@@ -1,6 +1,5 @@
 import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { X } from "lucide-react";
 import { CadreEpingle } from "@/components/dashboard/CadreEpingle";
 import { base44 } from "@/api/base44Client";
 import { dateJournal, ouvrirFiche } from "@/lib/fiche-dossier";
@@ -10,8 +9,8 @@ import { dateJournal, ouvrirFiche } from "@/lib/fiche-dossier";
 // récentes, on clique et ça ouvre la fiche ») : les dix fiches qu'on a ouvertes le plus récemment, les siennes (la fiche
 // est la même pour tous) ; un clic l'ouvre à droite. Depuis le 28 nov. 2026, un panneau épinglé à droite du chat.
 //
-// « Cartes groupées » (28 nov. 2026, Jules) : le grand titre « Fiches » et la croix ronde à sa droite (la recherche en
-// pastille et les filtres Tout / Clients / Agents / Agences retirés le même jour) ; les fiches rangées
+// « Cartes groupées » (28 nov. 2026, Jules) : le titre et la croix des autres panneaux (même jour : « la police de la
+// partie Fiches comme les deux autres » ; la recherche en pastille et les filtres retirés) ; les fiches rangées
 // dans des blocs gris arrondis, « À relire · n » puis Aujourd'hui, Hier, Plus tôt. Chaque ligne : les initiales dans un
 // rond teinté selon le type (sa tête quand on l'a), le nom en gras, le type dessous ; à droite le nombre de lignes en
 // gros, ou l'heure, ou la date.
@@ -87,22 +86,8 @@ export default function ListeFiches() {
   const recentes = fiches;
   const periodes = ["Aujourd'hui", "Hier", "Plus tôt"].map((p) => [p, recentes.filter((f) => periodeDe(f.le) === p)]).filter(([, l]) => l.length);
 
-  const entete = ({ fermer }) => (
-    <div className="flex flex-col gap-4 px-5 pb-3 pt-2 max-md:pt-3">
-      {/* La croix à droite du titre, dans un rond gris plein (même jour, Jules, sur son image : « mets derrière la croix une
-          card comme ça ») ; la même dans tous les panneaux de la colonne (CadreEpingle.jsx). */}
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="m-0 min-w-0 truncate text-[24px] font-normal leading-[1.15] tracking-[-0.02em] text-encre">Fiches</h2>
-        <button type="button" onClick={fermer} aria-label="Fermer la colonne" title="Fermer"
-          className="grid h-9 w-9 flex-none place-items-center rounded-full bg-barre-relief text-craie transition-colors duration-200 hover:bg-rail-actif hover:text-encre">
-          <X className="h-4 w-4" strokeWidth={1.8} />
-        </button>
-      </div>
-    </div>
-  );
-
   return (
-    <CadreEpingle titre="Fiches" entete={entete}>
+    <CadreEpingle titre="Fiches">
       <div className="flex flex-col gap-3 px-4 pb-4">
         <>
             {relireVus.length > 0 && (

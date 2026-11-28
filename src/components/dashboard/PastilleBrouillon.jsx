@@ -104,10 +104,14 @@ export default function ListeBrouillon() {
           </div>
         </>
       )}>
-      <textarea ref={champ} value={texte} onChange={(e) => setTexte(e.target.value)} disabled={!charge}
-        placeholder={"Un message qu'on écrit petit à petit, des notes en vrac après un appel…\n\nCopier un message, puis « Envoyé » : il entre dans l'historique de sa fiche."}
-        aria-label="La note"
-        className="block min-h-0 w-full flex-1 resize-none border-0 bg-transparent px-6 py-4 text-[14.5px] leading-[1.6] text-encre outline-none placeholder:text-brume disabled:opacity-50 max-md:text-[16px]" style={{ background: "transparent" }} />
+      {/* La note dans une carte grise arrondie, comme les blocs des Fiches et de À faire (28 nov. 2026, Jules : « mets une
+          card derrière Notes »). */}
+      <div className="mx-4 mb-4 mt-1 flex min-h-0 flex-1 flex-col rounded-[16px] bg-surface-pleine">
+        <textarea ref={champ} value={texte} onChange={(e) => setTexte(e.target.value)} disabled={!charge}
+          placeholder={"Un message qu'on écrit petit à petit, des notes en vrac après un appel…\n\nCopier un message, puis « Envoyé » : il entre dans l'historique de sa fiche."}
+          aria-label="La note"
+          className="block min-h-0 w-full flex-1 resize-none rounded-[16px] border-0 bg-transparent px-5 py-4 text-[14.5px] leading-[1.6] text-encre outline-none placeholder:text-brume disabled:opacity-50 max-md:text-[16px]" style={{ background: "transparent" }} />
+      </div>
     </CadreEpingle>
   );
 }

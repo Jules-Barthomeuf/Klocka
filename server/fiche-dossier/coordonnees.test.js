@@ -43,6 +43,18 @@ test('les coordonnées : celles de l\'agence, du mandataire, du collaborateur (e
   assert.equal(m.email, 'l.borges@efficity.com');
   assert.equal(m.statut, 'En contact');
   assert.equal(m.lien_page.agence_id, mandataire.id);
+  // Sa page lue (29 nov. 2026, Loïc Borges en ligne) : son portable, son mail, sa page et sa note passent devant.
+  Records.update('AgenceProspect', mandataire.id, { agents: [{ nom: 'Loïc Borges', fonction: 'Conseiller immobilier', telephone: '06 11 22 33 44', email: 'loic.borges@efficity.com', page: 'https://www.efficity.com/lborges', note: 4.9, nb_avis: 31, source: 'page du conseiller' }] });
+  const lu = await C.coordonnees('twenty:agence:tw-mand-1', { twenty: async () => ({ contact: 'EN_CONTACT' }) });
+  assert.equal(lu.telephone, '06 11 22 33 44');
+  assert.deepEqual(lu.autres_telephones, ['06 27 57 37 99']);
+  assert.equal(lu.email, 'loic.borges@efficity.com');
+  assert.equal(lu.page, 'https://www.efficity.com/lborges');
+  assert.equal(lu.note, 4.9);
+  assert.equal(lu.poste, 'Conseiller immobilier');
+  assert.equal(lu.statut, 'En contact');
+  assert.equal(lu.lien_page.agence_id, mandataire.id);
+  Records.update('AgenceProspect', mandataire.id, { agents: [] });
   const p = await C.coordonnees(`personne:${agence.id}:paul-champagne`);
   assert.equal(p.telephone, '06 12 34 56 78');
   assert.equal(p.page, 'https://c21.fr/paul');

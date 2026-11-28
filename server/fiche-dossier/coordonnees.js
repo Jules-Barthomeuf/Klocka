@@ -122,6 +122,21 @@ export async function coordonnees(cle, { twenty = lireTwenty } = {}) {
     const a = agenceDeLaLigne(id) || (t?.klockaId ? Records.get(AGENCE, t.klockaId) : null);
     const tw = contactsTwenty(t);
     const mandataire = a?.genre === 'mandataire' || t?.genre === 'MANDATAIRE';
+    // Un mandataire est une personne (29 nov. 2026, Jules : « j'avais fait Loïc Borges hier, en ligne ça a rien gardé ») :
+    // ce que sa page a donné (portable, mail, page, note) est rangé parmi les gens de sa ligne, et se lit ici d'abord.
+    let lu = null;
+    if (mandataire && a) {
+      const gens = await gensDe(a);
+      lu = gens.find((x) => slugNom(x.nom) === slugNom(a.nom)) || (gens.length === 1 ? gens[0] : null);
+    }
+    const tels = [...new Set([lu?.telephone, a?.telephone, tw.telephone].filter(Boolean))];
+    if (lu) return propre({
+      telephone: tels[0] || null, autres_telephones: tels.slice(1, 3), email: lu.email || a?.email || tw.email || null,
+      email_deduit: lu.email || a?.email || tw.email ? null : lu.email_deduit || null,
+      poste: lu.fonction || null, page: lu.page || null, note: lu.note || null, nb_avis: lu.nb_avis || null,
+      site: a?.site || tw.site || null, ville: a?.ville || null, statut: STATUTS[t?.contact] || null,
+      reseau: a?.reseau_nom || t?.reseau || null, lien_page: { agence_id: a.id, nom: a.nom },
+    });
     return propre({
       telephone: a?.telephone || tw.telephone || null, email: a?.email || tw.email || null,
       site: a?.site || tw.site || null, adresse: [a?.adresse, a?.code_postal].filter(Boolean).join(' ') || t?.adresse || null,

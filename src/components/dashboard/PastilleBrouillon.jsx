@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy } from "lucide-react";
+
 import { CadreEpingle } from "@/components/dashboard/CadreEpingle";
 import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/avis";
@@ -84,11 +84,19 @@ export default function ListeBrouillon() {
 
   const plein = texte.trim().length > 0;
   return (
+    // « Copier » en haut, à gauche de la croix ; plus de ligne ni de bouton en bas (28 nov. 2026, Jules). Le mot qui suit une
+    // copie (« Pas encore » / « Envoyé ») reste sous la carte.
     <CadreEpingle titre="Note"
+      actions={(
+        <button type="button" onClick={copier} disabled={!plein}
+          className="inline-flex h-9 items-center rounded-full bg-barre-relief px-4 text-[13px] text-craie transition-colors duration-200 hover:bg-rail-actif hover:text-encre disabled:opacity-40">
+          Copier
+        </button>
+      )}
       pied={(
         <>
           {copie && (
-            <div className="border-t border-trait px-6 py-3">
+            <div className="px-6 pb-4">
               <p className="m-0 text-[13px] leading-[1.45] text-craie">Copié. Une fois envoyé, il va dans l'historique de sa fiche.</p>
               <div className="mt-2 flex justify-end gap-2">
                 <button type="button" onClick={() => setCopie(null)} className="h-8 rounded-full px-3 text-[13px] text-ardoise hover:text-encre" style={{ background: "transparent" }}>Pas encore</button>
@@ -96,12 +104,6 @@ export default function ListeBrouillon() {
               </div>
             </div>
           )}
-          <div className="flex items-center justify-end gap-2 border-t border-trait px-6 py-3">
-            <button type="button" onClick={copier} disabled={!plein}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-bord-doux px-3.5 text-[13px] text-encre hover:border-bord-vif disabled:opacity-40" style={{ background: "transparent" }}>
-              <Copy className="h-3.5 w-3.5 text-ardoise" />Copier
-            </button>
-          </div>
         </>
       )}>
       {/* La note dans une carte grise arrondie, comme les blocs des Fiches et de À faire (28 nov. 2026, Jules : « mets une

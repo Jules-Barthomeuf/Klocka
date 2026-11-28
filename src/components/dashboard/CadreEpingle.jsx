@@ -143,17 +143,21 @@ export function Colonne({ children }) {
  * son pied. Le titre a la police du salut de l'Assistant (« Bonjour Jules… »), en plus petit et sans son balayage. */
 // `entete` : un haut propre à l'onglet, à la place du titre et de la croix (les Fiches, « cartes groupées », 28 nov. 2026) ;
 // il reçoit `fermer`.
-export function CadreEpingle({ titre, children, pied = null, entete = null }) {
+// `actions` : des boutons posés à gauche de la croix (Copier, pour la Note, 28 nov. 2026).
+export function CadreEpingle({ titre, children, pied = null, entete = null, actions = null }) {
   const [, choisir] = usePanneauEpingle();
   return (
     <motion.div className="flex min-h-0 flex-1 flex-col" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.22, ease: "easeOut" }}>
       {entete ? entete({ fermer: () => choisir(null) }) : (
       <div className="flex items-center justify-between gap-2 pb-4 pl-6 pr-4 pt-2 max-md:pt-3 md:pt-0">
         <h2 className="m-0 min-w-0 truncate text-[19px] font-normal leading-[1.15] tracking-[-0.02em] text-encre">{titre}</h2>
-        <button type="button" onClick={() => choisir(null)} aria-label="Fermer la colonne" title="Fermer"
-          className="grid h-9 w-9 flex-none place-items-center rounded-full bg-barre-relief text-craie transition-colors duration-200 hover:bg-rail-actif hover:text-encre">
-          <X className="h-4 w-4" strokeWidth={1.8} />
-        </button>
+        <span className="flex flex-none items-center gap-2">
+          {actions}
+          <button type="button" onClick={() => choisir(null)} aria-label="Fermer la colonne" title="Fermer"
+            className="grid h-9 w-9 flex-none place-items-center rounded-full bg-barre-relief text-craie transition-colors duration-200 hover:bg-rail-actif hover:text-encre">
+            <X className="h-4 w-4" strokeWidth={1.8} />
+          </button>
+        </span>
       </div>
       )}
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-width:thin]">{children}</div>

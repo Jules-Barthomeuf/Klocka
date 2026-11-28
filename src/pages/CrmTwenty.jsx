@@ -1,4 +1,4 @@
-import React, { Suspense, createContext, lazy, useContext, useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, createContext, lazy, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router-dom";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -163,7 +163,7 @@ function Tete({ nom, className = "", taille = "h-7 w-7 text-[11px]" }) {
 }
 
 /** Le contenu d'une fenêtre de saisie, selon le type du champ ; `onFini(valeur)` enregistre, `onFini()` annule. */
-function Saisie({ c, valeur, onFini }) {
+function Saisie({ c, valeur, onFini, large = false }) {
   const [texte, setTexte] = useState(brut(c, valeur));
   const membres = useContext(Membres);
   const spoc = useContext(Spoc);
@@ -220,11 +220,12 @@ function Saisie({ c, valeur, onFini }) {
     return [true, false].map((v) => <button key={String(v)} type="button" onClick={() => onFini(v)} className={ligneMenu} style={{ background: "transparent" }}>{v ? "Oui" : "Non"}</button>);
   }
   const long = c.type === "TEXT" && String(texte).length > 60;
-  const Tag = long ? "textarea" : "input";
+  // Un texte court mais coupé dans sa case (`large`) s'écrit sur plusieurs lignes pour se lire en entier ; Entrée enregistre.
+  const Tag = long || (large && c.type === "TEXT") ? "textarea" : "input";
   return (
     <div className="p-0.5">
-      <Tag autoFocus value={texte} onChange={(e) => setTexte(e.target.value)} rows={long ? 6 : undefined} aria-label={c.libelle}
-        type={long ? undefined : c.type === "DATE" ? "date" : c.type === "DATE_TIME" ? "datetime-local" : "text"}
+      <Tag autoFocus value={texte} onChange={(e) => setTexte(e.target.value)} rows={long ? 6 : Tag === "textarea" ? 3 : undefined} aria-label={c.libelle}
+        type={Tag === "textarea" ? undefined : c.type === "DATE" ? "date" : c.type === "DATE_TIME" ? "datetime-local" : "text"}
         inputMode={c.type === "NUMBER" || c.type === "CURRENCY" ? "decimal" : undefined}
         onKeyDown={(e) => { if (e.key === "Enter" && (!long || e.metaKey || e.ctrlKey)) { e.preventDefault(); onFini(texte); } if (e.key === "Escape") onFini(); }}
         className="block w-full resize-none rounded-[10px] border border-bord-doux bg-surface px-3 py-2 text-[14px] text-encre outline-none max-md:text-[16px]" />
@@ -256,6 +257,48 @@ function SaisieEnPlace({ c, valeur, onFini, className = "" }) {
   );
 }
 
+// Le texte entier d'une case coupée, dans une bulle sous elle au survol de la souris (28 nov. 2026, Jules : « une pop-up
+// pour afficher tout le texte, en entier ») ; rien si tout se lit déjà dans la case.
+const coupe = (el) => !!el && [el, ...el.querySelectorAll("*")].some((x) => x.scrollWidth > x.clientWidth + 1);
+
+function BulleTexte({ ancre, texte }) {
+  const r = ancre.getBoundingClientRect();
+  const largeur = Math.min(420, window.innerWidth - 16);
+  const gauche = Math.max(8, Math.min(r.left, window.innerWidth - largeur - 8));
+  const pos = window.innerHeight - r.bottom > 220 ? { top: r.bottom + 4 } : { bottom: window.innerHeight - r.top + 4 };
+  return createPortal(
+    <div role="tooltip" style={{ ...pos, left: gauche, maxWidth: largeur }}
+      className="pointer-events-none fixed z-[95] max-h-[50vh] overflow-hidden whitespace-pre-wrap break-words rounded-[10px] border border-trait bg-surface-pleine px-3 py-2 text-[13px] leading-[1.45] text-encre shadow-[0_18px_40px_rgb(0_0_0/0.28)]">{texte}</div>,
+    document.body,
+  );
+}
+
+function useTexteEntier(texte) {
+  const ancre = useRef(null);
+  const minuterie = useRef(null);
+  const [vu, setVu] = useState(false);
+  const sortir = useCallback(() => { clearTimeout(minuterie.current); setVu(false); }, []);
+  useEffect(() => () => clearTimeout(minuterie.current), []);
+  useEffect(() => {
+    if (!vu) return undefined;
+    window.addEventListener("scroll", sortir, true);
+    return () => window.removeEventListener("scroll", sortir, true);
+  }, [vu, sortir]);
+  const entrer = (e) => {
+    if (e.pointerType !== "mouse" || !texte) return;
+    clearTimeout(minuterie.current);
+    minuterie.current = setTimeout(() => { if (coupe(ancre.current) || String(texte).includes("\n")) setVu(true); }, 350);
+  };
+  const bulle = vu && ancre.current ? <BulleTexte ancre={ancre.current} texte={texte} /> : null;
+  return { ancre, entrer, sortir, bulle };
+}
+
+/** Un bloc qui montre `texte` en entier au survol quand il est coupé (la colonne du nom). */
+function AvecTexteEntier({ texte, className = "", children }) {
+  const { ancre, entrer, sortir, bulle } = useTexteEntier(texte);
+  return <div ref={ancre} onPointerEnter={entrer} onPointerLeave={sortir} onPointerDown={sortir} className={className}>{children}{bulle}</div>;
+}
+
 /** Le crayon d'une case, au survol (toujours là sur un écran tactile). */
 function Crayon({ onClick, libelle }) {
   return (
@@ -269,23 +312,29 @@ function Crayon({ onClick, libelle }) {
 /** Une valeur qui se corrige d'un clic : dans la case pour un texte, un nombre, un mail ; sinon la fenêtre dessous. */
 function Corrigeable({ c, valeur, liens, onEnregistrer, onMail, className = "", children }) {
   const [ouvert, setOuvert] = useState(false);
-  const ancre = useRef(null);
+  const [large, setLarge] = useState(false);
   const fini = (v) => { setOuvert(false); if (v !== undefined) onEnregistrer(c.nom, v); };
   const vu = affiche(c, valeur, liens);
+  const { ancre, entrer, sortir, bulle } = useTexteEntier(c.personnes ? "" : vu);
   const lien = vu && (c.type === "EMAILS" ? { onClick: (e) => { e.stopPropagation(); onMail?.(vu); } }
     : c.type === "PHONES" ? { href: `tel:${vu.replace(/\s/g, "")}` } : c.type === "LINKS" ? { href: valeur.primaryLinkUrl, target: "_blank", rel: "noreferrer" } : null);
   const ici = enPlace(c, valeur);
-  if (ouvert && ici) return <SaisieEnPlace c={c} valeur={valeur} onFini={fini} />;
+  // Une valeur coupée par la largeur de la colonne ne se corrige pas dans la case, où l'on n'en verrait pas plus : elle
+  // s'ouvre dans la fenêtre dessous, assez large pour la lire en entier (28 nov. 2026, Jules).
+  const ouvrir = () => { sortir(); setLarge(ici && coupe(ancre.current)); setOuvert(true); };
+  if (ouvert && ici && !large) return <SaisieEnPlace c={c} valeur={valeur} onFini={fini} />;
   return (
     <>
       <div ref={ancre} role={c.modifiable ? "button" : undefined} tabIndex={c.modifiable ? 0 : undefined}
-        onClick={(e) => { if (!c.modifiable) return; e.stopPropagation(); setOuvert(true); }}
-        onKeyDown={(e) => { if (e.key === "Enter" && c.modifiable) setOuvert(true); }}
+        onPointerEnter={entrer} onPointerLeave={sortir} onPointerDown={sortir}
+        onClick={(e) => { if (!c.modifiable) return; e.stopPropagation(); ouvrir(); }}
+        onKeyDown={(e) => { if (e.key === "Enter" && c.modifiable) ouvrir(); }}
         className={`${c.modifiable ? "group/case relative cursor-pointer hover:bg-relief/50 hover:pr-8" : ""} ${className}`}>
         {children ? children(vu, lien) : vu}
-        {c.modifiable && <Crayon onClick={() => setOuvert(true)} libelle={`Modifier ${c.libelle || "la case"}`} />}
+        {c.modifiable && <Crayon onClick={ouvrir} libelle={`Modifier ${c.libelle || "la case"}`} />}
       </div>
-      {ouvert && !ici && <Flottant ancre={ancre.current} onFermer={() => setOuvert(false)} largeur={c.type === "TEXT" ? 360 : 280}><Saisie c={c} valeur={valeur} onFini={fini} /></Flottant>}
+      {!ouvert && bulle}
+      {ouvert && (!ici || large) && <Flottant ancre={ancre.current} onFermer={() => setOuvert(false)} largeur={c.type === "TEXT" || large ? 360 : 280}><Saisie c={c} valeur={valeur} onFini={fini} large={large} /></Flottant>}
     </>
   );
 }
@@ -1388,7 +1437,7 @@ export default function CrmTwenty() {
                   {i === 0 && nomEnCours === f.id ? (
                     <SaisieEnPlace c={c} valeur={f[c.nom]} onFini={(v) => { setNomEnCours(null); if (v !== undefined) changerCase.mutate({ id: f.id, champ: c.nom, valeur: v }); }} className="px-4" />
                   ) : i === 0 ? (
-                    <div className="group/case relative">
+                    <AvecTexteEntier texte={affiche(c, f[c.nom], liensT)} className="group/case relative">
                     <button type="button" onPointerDown={() => {
                       if (objet.local) return;
                       // La fiche de Klocka d'une personne ou d'une agence se cherche dès l'appui, pas au relâchement (28 nov. 2026,
@@ -1403,7 +1452,7 @@ export default function CrmTwenty() {
                     </button>
                     {/* Le nom se corrige à son crayon : le clic sur le nom ouvre la fiche (24 nov. 2026, Jules). */}
                     {c.modifiable && enPlace(c, f[c.nom]) && <Crayon onClick={() => setNomEnCours(f.id)} libelle="Modifier le nom" />}
-                    </div>
+                    </AvecTexteEntier>
                   ) : (
                     <Corrigeable c={c} valeur={f[c.nom]} liens={liensT} onEnregistrer={(champ, valeur) => changerCase.mutate({ id: f.id, champ, valeur })} onMail={(a) => setEnvoi({ a, objet: objet.singulier, id: f.id, nom: nomDeFiche(f) })}
                       className={`flex min-h-[36px] items-center truncate px-2.5 py-1 ${CLASSES_ALIGNEMENT[reglageDe(c).align || alignementDefaut(i)]}`}>

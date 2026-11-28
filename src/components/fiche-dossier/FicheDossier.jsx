@@ -1033,9 +1033,9 @@ export function usePanneau() {
  * de celle d'à côté du chat ; un clic ailleurs la referme (20 nov. 2026, Jules). Au téléphone, plein écran sur `barre`.
  */
 // Les mouvements de la fiche, doux (28 nov. 2026, Jules : « les transitions, trop dur, dès qu'on ouvre, dès qu'on
-// ferme ; plus élégant », puis « beaucoup plus douce ») : l'écran se fond en 0,8 s, la fiche arrive après (0,15 s) en
-// 1 s, de 4 px et presque sans changer de taille, sur une courbe qui ralentit longuement ; à la fermeture, la fiche
-// s'efface d'abord (0,5 s), puis l'écran (0,7 s). Un simple fondu si l'appareil demande moins de mouvement.
+// ferme ; plus élégant », puis « beaucoup plus douce », puis « que ça aille plus vite ») : les mêmes courbes douces, plus
+// courtes : l'écran se fond en 0,35 s, la fiche arrive presque avec lui (30 ms) en 0,45 s, de 4 px ; à la fermeture, la
+// fiche s'efface (0,22 s), puis l'écran (0,3 s). Un simple fondu si l'appareil demande moins de mouvement.
 const DOUX = [0.22, 1, 0.36, 1];
 const SORTIE = [0.45, 0, 0.55, 1];
 function mouvements(reduit) {
@@ -1044,9 +1044,9 @@ function mouvements(reduit) {
     return { ecran: fondu, carte: fondu, droite: fondu };
   }
   return {
-    ecran: { initial: { opacity: 0 }, animate: { opacity: 1, transition: { duration: 0.8, ease: [0.33, 0, 0.2, 1] } }, exit: { opacity: 0, transition: { duration: 0.7, ease: SORTIE, delay: 0.15 } } },
-    carte: { initial: { opacity: 0, y: 4, scale: 0.996 }, animate: { opacity: 1, y: 0, scale: 1, transition: { duration: 1, ease: DOUX, delay: 0.15 } }, exit: { opacity: 0, y: 2, scale: 0.998, transition: { duration: 0.5, ease: SORTIE } } },
-    droite: { initial: { opacity: 0, x: 8 }, animate: { opacity: 1, x: 0, transition: { duration: 0.9, ease: DOUX, delay: 0.1 } }, exit: { opacity: 0, x: 4, transition: { duration: 0.5, ease: SORTIE } } },
+    ecran: { initial: { opacity: 0 }, animate: { opacity: 1, transition: { duration: 0.35, ease: [0.33, 0, 0.2, 1] } }, exit: { opacity: 0, transition: { duration: 0.3, ease: SORTIE, delay: 0.05 } } },
+    carte: { initial: { opacity: 0, y: 4, scale: 0.996 }, animate: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.45, ease: DOUX, delay: 0.03 } }, exit: { opacity: 0, y: 2, scale: 0.998, transition: { duration: 0.22, ease: SORTIE } } },
+    droite: { initial: { opacity: 0, x: 8 }, animate: { opacity: 1, x: 0, transition: { duration: 0.42, ease: DOUX, delay: 0.03 } }, exit: { opacity: 0, x: 4, transition: { duration: 0.22, ease: SORTIE } } },
   };
 }
 

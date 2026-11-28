@@ -333,29 +333,32 @@ export function monterFicheDossier(app) {
     // ce qu'il s'est passé ») : ceux d'aujourd'hui compris, sans attendre un import.
     if (cle.startsWith('agent:')) (await import('../fiche-dossier/import.js')).historiqueDesAppels({ agentId: cle.slice(6) });
     // L'activité d'un client sur la plateforme (27 nov. 2026, Jules) : ses connexions dans l'historique, avant la lecture.
-    let activite = null;
     const fc = Records.findBy('FicheDossier', 'cle', cle);
-    let transactions = null;
-    if (fc?.genre === 'client') {
+    const client = fc?.genre === 'client';
+    const log = (quoi) => (e) => { console.error(`[fiche] ${quoi}`, e?.message || e); return null; };
+    // Ce qui se lit dans Twenty part en même temps, plus l'un après l'autre (28 nov. 2026, Jules : « lorsqu'on clique sur
+    // une fiche, que ça aille plus vite ») : la date d'entrée d'un client (dans l'historique), son activité, ses
+    // transactions, les coordonnées de la fiche et les collaborateurs d'une agence.
+    const C = await import('../fiche-dossier/coordonnees.js');
+    const [, activite, transactions, coordonnees, collaborateurs] = await Promise.all([
       // Quand il est entré (27 nov. 2026, Jules) : la date de Monday gardée dans Twenty, dans l'historique.
-      try { await (await import('../fiche-dossier/clients-twenty.js')).entreeALOuverture(fc); } catch (e) { console.error('[fiche] entrée', e?.message || e); }
-      try { activite = await (await import('../fiche-dossier/activite-client.js')).activiteDuClient(fc); } catch (e) { console.error('[fiche] activité', e?.message || e); }
+      client ? import('../fiche-dossier/clients-twenty.js').then((x) => x.entreeALOuverture(fc)).catch(log('entrée')) : null,
+      client ? import('../fiche-dossier/activite-client.js').then((x) => x.activiteDuClient(fc)).catch(log('activité')) : null,
       // Ses transactions de Twenty (27 nov. 2026, Jules : « est-ce qu'il négocie, finance, signe le compromis »).
-      try { transactions = await (await import('../fiche-dossier/transactions-client.js')).transactionsDuClient(fc); } catch (e) { console.error('[fiche] transactions', e?.message || e); }
-    }
+      client ? import('../fiche-dossier/transactions-client.js').then((x) => x.transactionsDuClient(fc)).catch(log('transactions')) : null,
+      // Les coordonnées en haut de chaque fiche, et les collaborateurs d'une agence (28 nov. 2026, Jules : « la même carte
+      // pour toutes les agences et tous les agents »).
+      /^(deal|projet):/.test(cle) ? null : C.coordonnees(cle).catch(log('coordonnées')),
+      /^twenty:agence:/.test(cle) ? C.collaborateurs(cle).catch(log('collaborateurs')) : null,
+    ]);
     let v = m.ficheVue(cle);
     if (!v) return res.status(404).json({ error: 'Fiche introuvable.' });
     if (activite) v.activite = activite;
     const entre = Records.findBy('FicheDossier', 'cle', v.cle)?.entre_le;
     if (entre) v.entre_le = entre;
     if (transactions) v.transactions = transactions;
-    // Les coordonnées en haut de chaque fiche, et les collaborateurs d'une agence (28 nov. 2026, Jules : « la même carte
-    // pour toutes les agences et tous les agents »).
-    if (v.genre !== 'bien') {
-      const C = await import('../fiche-dossier/coordonnees.js');
-      try { const c = await C.coordonnees(v.cle); if (c && Object.keys(c).length) v.coordonnees = c; } catch (e) { console.error('[fiche] coordonnées', e?.message || e); }
-      if (v.genre === 'agence') { try { v.collaborateurs = (await C.collaborateurs(v.cle)) || []; } catch (e) { console.error('[fiche] collaborateurs', e?.message || e); } }
-    }
+    if (v.genre !== 'bien' && coordonnees && Object.keys(coordonnees).length) v.coordonnees = coordonnees;
+    if (v.genre === 'agence') v.collaborateurs = collaborateurs || [];
     // À qui le bien a été présenté (27 nov. 2026, Jules) : les clients assignés à ses projets, et s'ils l'ont ouvert.
     if (v.genre === 'bien') { try { const p = (await import('../fiche-dossier/activite-client.js')).presenteA(v.cle); if (p.length) v.presente_a = p; } catch (e) { console.error('[fiche] présenté à', e?.message || e); } }
     // Les fiches qu'il nous a envoyées, une ligne par mail dans l'historique (27 nov. 2026, Jules) ; rien d'autre ne bouge.

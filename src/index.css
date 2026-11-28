@@ -1576,7 +1576,7 @@ html.k-sans-barre body { --k-barre-rgb: var(--k-barre-ecart-rgb); }
 /* Dans une fiche ouverte, le contenu (et chaque onglet) entre plus doucement : la carte bouge déjà, deux montées de
    10 px s'additionnaient (28 nov. 2026, Jules : « les transitions, trop dur ») ; un fondu et 4 px. */
 @keyframes k-entree-doux { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
-.k-fiche-fond .k-entree { animation: k-entree-doux .7s cubic-bezier(.22, 1, .36, 1) both; animation-delay: var(--k-delai, 0s); }
+.k-fiche-fond .k-entree { animation: k-entree-doux .4s cubic-bezier(.22, 1, .36, 1) both; animation-delay: var(--k-delai, 0s); }
 /* Le fil du chat rouvert depuis « À faire », du même fondu (28 nov. 2026). */
 .k-fil-doux { animation: k-entree-doux .8s cubic-bezier(.22, 1, .36, 1) both; }
 /* Une tâche cochée dans « À faire » (28 nov. 2026, Jules : « ça disparaît, avec un trait ») : barrée un instant, puis la

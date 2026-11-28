@@ -1389,7 +1389,13 @@ export default function CrmTwenty() {
                     <SaisieEnPlace c={c} valeur={f[c.nom]} onFini={(v) => { setNomEnCours(null); if (v !== undefined) changerCase.mutate({ id: f.id, champ: c.nom, valeur: v }); }} className="px-4" />
                   ) : i === 0 ? (
                     <div className="group/case relative">
-                    <button type="button" onPointerDown={() => { if (!objet.local) queryClient.prefetchQuery({ queryKey: ["crm-fiche", objet.singulier, f.id], queryFn: () => req("GET", `${API}/${objet.singulier}/${f.id}`), staleTime: 30_000 }); }} onClick={() => ouvrirLigne(objet.singulier, f.id, nomDeFiche(f), f)} className={`block w-full truncate px-4 py-1.5 text-encre hover:text-menthe ${CLASSES_ALIGNEMENT[reglageDe(c).align || "gauche"].split(" ")[1]}`} style={{ background: "transparent" }}>
+                    <button type="button" onPointerDown={() => {
+                      if (objet.local) return;
+                      // La fiche de Klocka d'une personne ou d'une agence se cherche dès l'appui, pas au relâchement (28 nov. 2026,
+                      // Jules : « que ça aille plus vite ») ; les autres tableaux préchargent leur fiche du CRM.
+                      if (equipe && (AVEC_FICHE_KLOCKA.has(objet.singulier) || objet.singulier === "agence")) queryClient.prefetchQuery({ queryKey: ["crm-klocka", objet.singulier, f.id], queryFn: () => req("GET", `/api/crm/klocka/${objet.singulier}/${f.id}`), staleTime: 5 * 60_000 });
+                      else queryClient.prefetchQuery({ queryKey: ["crm-fiche", objet.singulier, f.id], queryFn: () => req("GET", `${API}/${objet.singulier}/${f.id}`), staleTime: 30_000 });
+                    }} onClick={() => ouvrirLigne(objet.singulier, f.id, nomDeFiche(f), f)} className={`block w-full truncate px-4 py-1.5 text-encre hover:text-menthe ${CLASSES_ALIGNEMENT[reglageDe(c).align || "gauche"].split(" ")[1]}`} style={{ background: "transparent" }}>
                       {/* L'étoile d'un agent préféré de l'équipe, devant son nom (20 nov. 2026, Jules). */}
                       {objet.singulier === "agentImmobilier" && etoilesAgents?.length ? (
                         <span className="inline-flex max-w-full items-center gap-1.5 align-middle"><EtoileCrm nom={[f.prenom, affiche(c, f[c.nom], liensT)].filter(Boolean).join(" ")} etoiles={etoilesAgents} /><span className="truncate">{affiche(c, f[c.nom], liensT) || <span className="text-brume">Sans nom</span>}</span></span>

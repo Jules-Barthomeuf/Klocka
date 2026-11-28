@@ -34,7 +34,9 @@ const PagesCrm = lazy(() => import("@/components/compte/PagesCrm"));
 const FicheClient = lazy(() => import("@/pages/AdminClients").then((m) => ({ default: m.FicheClient })));
 const AppelClient = lazy(() => import("@/components/clients/AppelClient"));
 // Les tableaux de Twenty dont une ligne ouvre la fiche de Klocka (Relations), quand elle en a une.
-const AVEC_FICHE_KLOCKA = new Set(["agentImmobilier", "clients"]);
+// Les prospects aussi, et ceux de K Partners (28 nov. 2026, Jules : « depuis le CRM, une personne ouvre la fiche comme
+// dans l'assistant, au milieu de la page »).
+const AVEC_FICHE_KLOCKA = new Set(["agentImmobilier", "clients", "prospects", "kpProspects", "kpClients"]);
 // Les colonnes que le tableau ne montre pas, quelles que soient ses vues dans Twenty (11 nov. 2026, Jules : « cache la
 // colonne entreprise dans clients ») ; le champ reste dans la fiche.
 const COLONNES_CACHEES = { clients: ["entreprise"] };

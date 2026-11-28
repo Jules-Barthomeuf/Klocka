@@ -320,9 +320,9 @@ export function monterFicheDossier(app) {
     const nom = String(req.query.nom || '').trim().slice(0, 120);
     // Une ligne du tableau Agences (twenty:agence:, 28 nov. 2026) : une agence, ou un mandataire nommé comme un agent ;
     // sans l'agence dans Klocka, le genre que l'écran a lu sur la ligne (`genre`).
-    if (nom && /^twenty:(agentImmobilier|clients|agence):/.test(cle)) {
+    if (nom && /^twenty:(agentImmobilier|clients|agence|prospects|kpProspects|kpClients):/.test(cle)) {
       const ligne = cle.startsWith('twenty:agence:') ? (await import('../fiche-dossier/coordonnees.js')).agenceDeLaLigne(cle.split(':').slice(2).join(':')) : null;
-      const genre = cle.startsWith('twenty:clients:') ? 'client'
+      const genre = /^twenty:(clients|prospects|kpProspects|kpClients):/.test(cle) ? 'client'
         : !cle.startsWith('twenty:agence:') ? 'agent'
           : ligne ? (ligne.genre === 'mandataire' ? 'agent' : 'agence') : req.query.genre === 'agent' ? 'agent' : 'agence';
       const propre = genre === 'agent' ? (await import('../nom-agent.js')).nomAgent(nom) || nom : nom;

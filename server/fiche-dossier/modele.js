@@ -132,7 +132,9 @@ export function objetDe(cle) {
     const d = objet === 'clients' && crm.id ? Records.findBy('DemandeClient', 'twenty_id', crm.id) : null;
     if (d) return { cle, genre: 'client', nom: d.nom_crm || f?.nom || d.client_nom || 'Client', nom_crm: !!d.nom_crm, detail: d.profil || null, crm };
     // Un mandataire du tableau Agences (twenty:agence:<id>, 28 nov. 2026) est un agent, comme ceux d'Agent immobilier.
-    return { cle, genre: objet === 'agentImmobilier' ? 'agent' : 'client', nom: f?.nom || 'Fiche du CRM', crm };
+    // Un prospect du CRM (28 nov. 2026) : une personne, sur la fiche d'un client, que sa ligne dit prospect.
+    const prospect = /^(prospects|kpProspects)$/.test(objet);
+    return { cle, genre: objet === 'agentImmobilier' ? 'agent' : 'client', nom: f?.nom || 'Fiche du CRM', ...(prospect ? { detail: 'Prospect' } : {}), crm };
   }
   return null;
 }

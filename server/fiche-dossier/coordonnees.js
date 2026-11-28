@@ -131,7 +131,8 @@ export async function coordonnees(cle, { twenty = lireTwenty } = {}) {
     });
   }
   if (type === 'twenty') {
-    const objet = reste[0] === 'agentImmobilier' ? 'agentImmobilierListe' : reste[0] === 'clients' ? 'clientsListe' : null;
+    // Les tableaux de personnes du CRM, par leur nom chez Twenty (les prospects et ceux de K Partners, 28 nov. 2026).
+    const objet = { agentImmobilier: 'agentImmobilierListe', clients: 'clientsListe', prospects: 'prospectsListe', kpProspects: 'kpProspectsListe', kpClients: 'kpClientsListe' }[reste[0]] || null;
     if (!objet) return null;
     const tw = contactsTwenty(await twenty(objet, reste.slice(1).join(':')));
     return propre(tw);

@@ -147,3 +147,9 @@ et le mail cité restent. Pareil dans une fenêtre « Nouveau message ».
 - La fenêtre posée dans la page (la flèche du panneau) marche dans Firefox : sans accès aux onglets ni à la mémoire de
   session dans un cadre, elle demande les onglets au fond (`onglet:*`, réservé aux pages de l'extension) et les chats
   sont rangés dans la mémoire locale, vidée au démarrage du navigateur.
+
+## L'icône (29 nov. 2026, Jules)
+
+L'icône de l'extension est le portrait de l'assistant, en rond sur un carré noir (`images/icone-haka-<n>-<taille>.png`,
+faites à partir de `haka-<n>.png`). Le manifeste porte le premier portrait ; le fond pose ensuite celui que la personne a
+choisi dans Klocka (clé `portrait`, lue par la fenêtre). Le K de Klocka n'est plus utilisé.

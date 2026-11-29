@@ -483,3 +483,13 @@ api.runtime.onStartup?.addListener(async () => {
   const cles = Object.keys(tout || {}).filter((k) => /^(chat|mode|notes|seule):/.test(k));
   if (cles.length) await etats.remove(cles);
 });
+
+// L'icône de l'extension (29 nov. 2026, Jules : « l'icône à gauche de l'assistant, sur fond noir ») : le portrait que la
+// personne a choisi dans Klocka (gardé par la fenêtre sous la clé `portrait`), en rond sur un carré noir.
+async function poserIcone(portrait) {
+  const n = /^haka-([1-6])$/.exec(portrait || "")?.[1] || "1";
+  const chemin = (t) => `images/icone-haka-${n}-${t}.png`;
+  try { await api.action.setIcon({ path: { 16: chemin(16), 32: chemin(32), 48: chemin(48) } }); } catch { /* l'icône du manifeste reste */ }
+}
+api.storage.local.get("portrait").then((x) => poserIcone(x.portrait)).catch(() => {});
+api.storage.onChanged.addListener((c, zone) => { if (zone === "local" && c.portrait) poserIcone(c.portrait.newValue); });

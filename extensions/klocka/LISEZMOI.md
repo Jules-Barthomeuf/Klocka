@@ -150,5 +150,7 @@ et le mail cité restent. Pareil dans une fenêtre « Nouveau message ».
 
 ## L'icône (29 nov. 2026, Jules)
 
-L'icône reste le K de Klocka (`images/icone-<taille>.png`). Le portrait de l'assistant puis l'étincelle de l'Assistant ont
+L'icône reste le K de Klocka (`images/icone-<taille>.png`), recadré pour remplir la case : le navigateur l'affiche
+toujours en 16 px (32 pixels sur un écran Retina), une taille qu'une extension ne peut pas changer ; le K va donc presque au
+bord, et sa diagonale s'épaissit un peu aux petites tailles. Le portrait de l'assistant puis l'étincelle de l'Assistant ont
 été essayés le même jour ; Jules a gardé Klocka.

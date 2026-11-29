@@ -7,10 +7,22 @@
 import { reglages } from "./reglages.js";
 // Firefox et Safari parlent `browser`, Chrome `chrome` : le même code pour les trois.
 const api = globalThis.browser ?? globalThis.chrome;
-// Les chats : la mémoire de session, ou la mémoire locale là où elle manque.
-const etats = api.storage.session ?? api.storage.local;
+// Les chats, le mode choisi, la fenêtre à part : la mémoire locale (29 nov. 2026 : la fenêtre posée dans une page n'a pas
+// la mémoire de session dans Firefox, elle ne voyait pas les réponses du fond). Vidée au démarrage du navigateur (fond.js).
+const etats = api.storage.local;
 
 const $ = (id) => document.getElementById(id);
+
+// Les onglets (29 nov. 2026) : posée dans la page à la place du panneau visio, la fenêtre n'a pas accès aux onglets dans
+// Firefox (« api.tabs is undefined » : elle plantait vide) ; elle les demande alors au fond de l'extension.
+const viaFond = (quoi, plus) => api.runtime.sendMessage({ quoi: `onglet:${quoi}`, ...plus }).then((r) => { if (r?.erreur) throw new Error(r.erreur); return r?.valeur; });
+const onglets = api.tabs || {
+  get: (id) => viaFond("get", { id }),
+  query: (q) => viaFond("query", { q }),
+  sendMessage: (id, m) => viaFond("message", { id, m }),
+  create: (o) => viaFond("creer", { o }),
+  reload: (id) => viaFond("recharger", { id }),
+};
 const fil = $("fil");
 
 /** Un élément, sans jamais passer de texte lu à l'écran en HTML. */
@@ -46,7 +58,7 @@ const cleChat = () => `chat:${onglet?.id}:${ou?.cle}`;
 const envoyer = (quoi, plus = {}) => api.runtime.sendMessage({ quoi, tabId: onglet.id, lieu: ou?.cle, ...plus });
 
 async function lieuOuvert() {
-  try { return await api.tabs.sendMessage(onglet.id, { quoi: "ou" }); } catch { return null; }
+  try { return await onglets.sendMessage(onglet.id, { quoi: "ou" }); } catch { return null; }
 }
 
 // « Paul Dz » : « Paul » ; un numéro reste entier.
@@ -207,14 +219,14 @@ const VISIOS_TARDIVES = [
   { nom: "Webex", re: /(^|\.)webex\.com$/ },
 ];
 const recharger = async () => {
-  await api.tabs.reload(onglet.id);
+  await onglets.reload(onglet.id);
   // La page se recharge ; le script s'y pose une fois chargée.
   setTimeout(dessiner, 4000);
 };
 
 /** Le site de l'onglet, s'il est de ceux que l'extension connaît. */
 async function siteDeLOnglet() {
-  const url = (await api.tabs.get(onglet.id).catch(() => null))?.url || "";
+  const url = (await onglets.get(onglet.id).catch(() => null))?.url || "";
   let hote = "";
   try { hote = new URL(url).hostname; } catch { return null; }
   const tardive = VISIOS_TARDIVES.find((x) => x.re.test(hote));
@@ -224,7 +236,7 @@ async function siteDeLOnglet() {
 /** Une messagerie dont le script ne répond pas : un accès refusé, ou une page ouverte avant l'extension. */
 async function sansReponse() {
   const manquants = [];
-  for (const x of SITES.filter((y) => y.messagerie)) if (!(await api.permissions.contains({ origins: [x.origine] }).catch(() => true))) manquants.push(x);
+  for (const x of SITES.filter((y) => y.messagerie)) if (api.permissions && !(await api.permissions.contains({ origins: [x.origine] }).catch(() => true))) manquants.push(x);
   if (manquants.length) {
     const noms = manquants.map((x) => x.nom).join(", ").replace(/, ([^,]*)$/, " et $1");
     return ligne(
@@ -263,7 +275,7 @@ function ouverture(occupe) {
     message(qui && ou.site !== "gmail" && ou.aToi ? `${qui} t'a écrit en dernier. Que veux-tu que je fasse ?` : "Que veux-tu que je fasse ?"),
     pilules([
       pilule(repondre, () => envoyer("repondre", { libelle: repondre }), { desactivee: occupe }),
-      ou.site !== "gmail" ? pilule("Copier la conversation", async (e) => { const lu = await api.tabs.sendMessage(onglet.id, { quoi: "lire" }); await copier(lu?.fil || "", e.target, "Copier la conversation"); }) : null,
+      ou.site !== "gmail" ? pilule("Copier la conversation", async (e) => { const lu = await onglets.sendMessage(onglet.id, { quoi: "lire" }); await copier(lu?.fil || "", e.target, "Copier la conversation"); }) : null,
     ]),
   );
 }
@@ -296,6 +308,12 @@ async function choisirMode(k, site) {
 }
 const retourAccueil = async () => { await etats.set({ [cleMode()]: "accueil" }); liens = []; $("lier").hidden = true; dessiner(); };
 $("retour").addEventListener("click", retourAccueil);
+// « Un problème ? », tout en bas de chaque écran de l'extension (29 nov. 2026, Jules) : la page Feedback de Klocka.
+$("feedback").addEventListener("click", async () => {
+  const { base } = await reglages();
+  await onglets.create({ url: `${base.replace(/\/+$/, "")}/Feedback` });
+  if (!dansPage) window.close();
+});
 $("nouveau").addEventListener("click", () => envoyer("effacer"));
 
 /** L'accueil : les quatre modes, celui de la page en couleur d'accent (sans case « Ouvrir directement » : Jules, 29 nov.). */
@@ -306,13 +324,7 @@ function accueil(genre, site) {
     el("span", { classe: "textes-mode" }, el("span", { classe: "nom-mode" }, nom), el("span", { classe: "aide-mode" }, aide)),
     k === "visio" && !site?.tardif && genre === "visio" ? el("kbd", {}, raccourci()) : el("span", { classe: "fleche" }, icone(CHEVRON_DROITE, 14, 2))));
   return el("div", { classe: "accueil" },
-    el("div", { classe: "accueil-milieu" }, el("h1", { classe: "accueil-titre balayage" }, "Que veux-tu faire\u00a0?"), el("div", { classe: "liste-modes" }, lignes)),
-    // Un souci, une idée (29 nov. 2026, Jules) : la page Feedback de Klocka, dans un onglet.
-    el("button", { type: "button", classe: "lien-feedback", title: "Signaler un problème ou proposer une idée", onclick: async () => {
-      const { base } = await reglages();
-      await api.tabs.create({ url: `${base.replace(/\/+$/, "")}/Feedback` });
-      window.close();
-    } }, "Un problème\u00a0?"));
+    el("div", { classe: "accueil-milieu" }, el("h1", { classe: "accueil-titre balayage" }, "Que veux-tu faire\u00a0?"), el("div", { classe: "liste-modes" }, lignes)));
 }
 const CHEVRON_DROITE = "m9 18 6-6-6-6";
 
@@ -413,14 +425,14 @@ $("bouton-lier").addEventListener("click", () => basculerLier());
 async function ouvrirVisio(site, { auto = false } = {}) {
   // Firefox n'accorde pas seul l'accès à Meet ou Teams : la demande part dans le clic, avant toute attente. Ouvert
   // d'office (« Ouvrir directement »), pas de clic : l'accès doit déjà être là.
-  const demande = site?.origine && !auto ? api.permissions.request({ origins: [site.origine] }).catch(() => false) : Promise.resolve(true);
+  const demande = site?.origine && !auto && api.permissions ? api.permissions.request({ origins: [site.origine] }).catch(() => false) : Promise.resolve(true);
   try {
     if (ouBrut?.site !== "visio") {
       await demande;
       await api.scripting.executeScript({ target: { tabId: onglet.id }, files: ["visio-page.js"], world: "MAIN" });
       await api.scripting.executeScript({ target: { tabId: onglet.id }, files: ["apparence.js", "visio.js"] });
     }
-    await api.tabs.sendMessage(onglet.id, { quoi: "visio:ouvrir" });
+    await onglets.sendMessage(onglet.id, { quoi: "visio:ouvrir" });
     // Le panneau latéral reste ouvert, sur l'accueil ; la fenêtre surgissante ou à part se ferme.
     // Dans la page, le panneau reprend sa place tout seul ; sinon la fenêtre se ferme.
     if (!dansPage) window.close();
@@ -618,6 +630,13 @@ for (const b of $("adresses").querySelectorAll("button")) {
   });
 }
 majAdresse();
+// La sorte de visio sur laquelle le panneau s'ouvre (29 nov. 2026, Jules) : Découverte, ou Présentation.
+async function majVisioDefaut() {
+  const { visio_type_defaut: t } = await api.storage.local.get("visio_type_defaut");
+  for (const b of $("visio-defaut").querySelectorAll("button")) b.setAttribute("aria-selected", String(b.dataset.type === (t === "presentation" ? "presentation" : "decouverte")));
+}
+for (const b of $("visio-defaut").querySelectorAll("button")) b.addEventListener("click", async () => { await api.storage.local.set({ visio_type_defaut: b.dataset.type }); majVisioDefaut(); });
+majVisioDefaut();
 // Le choix ne se montre que sur une extension chargée en développement (celle de Jules) : installée normalement, elle
 // parle toujours à Klocka en ligne.
 api.management?.getSelf?.().then((moi) => { $("ligne-adresse").hidden = moi?.installType !== "development"; }).catch(() => {});
@@ -633,7 +652,7 @@ async function majAgenda() {
 }
 $("agenda").addEventListener("click", async () => {
   const { base } = await reglages();
-  await api.tabs.create({ url: `${base.replace(/\/+$/, "")}/api/auth/google/agenda` });
+  await onglets.create({ url: `${base.replace(/\/+$/, "")}/api/auth/google/agenda` });
 });
 $("roue").addEventListener("click", () => setTimeout(() => { if (!$("menu").hidden) majAgenda(); }, 0));
 
@@ -667,7 +686,7 @@ setInterval(async () => {
 
 // `?onglet=` : la fenêtre posée sur un onglet donné (la fenêtre à part, et les essais hors de la barre).
 const voulu = Number(new URLSearchParams(location.search).get("onglet"));
-onglet = voulu ? await api.tabs.get(voulu) : (await api.tabs.query({ active: true, currentWindow: true }))[0];
+onglet = voulu ? await onglets.get(voulu) : (await onglets.query({ active: true, currentWindow: true }))[0];
 zoom = ZOOMS.includes((await api.storage.local.get("zoom")).zoom) ? (await api.storage.local.get("zoom")).zoom : 1;
 appliquerZoom();
 if (seule || dansPage) document.body.classList.add("seule");

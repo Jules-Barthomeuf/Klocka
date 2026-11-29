@@ -53,6 +53,9 @@
   // quand ils présentent des projets à un client ») : « decouverte » (le questionnaire suivi en direct) ou « presentation »
   // (la transcription seule ; après, l'avis du client sur chaque projet). Gardée d'une visio à l'autre.
   let typeVisio = "decouverte";
+  // La sorte de visio de départ, réglée dans la roue de l'extension (« Visio de départ ») ; Découverte sinon.
+  let typeDefaut = "decouverte";
+  let menuType = false;
   const presentation = () => (seance?.type || typeVisio) === "presentation";
   const voixDuSon = () => (son === "casque" ? ["paul", "client"] : ["salle"]);
   const etatVoix = { paul: null, client: null, ressenti: null };
@@ -449,7 +452,7 @@
 
   function nouvelle() {
     seance = null; phase = "pret"; erreur = null; cumulMs = 0; enregistreDepuis = null; saisies = {};
-    clientNom = ""; clientId = null; clientEmail = null; agenda = null; aEnvoyer = []; deplies.clear(); recents.clear(); toutVoir = false;
+    clientNom = ""; clientId = null; clientEmail = null; agenda = null; aEnvoyer = []; typeVisio = typeDefaut; menuType = false; deplies.clear(); recents.clear(); toutVoir = false;
     vu.length = 0; aLire = 0; apres = apresVide();
     for (const q of VOIX) { tampons[q] = ""; etatVoix[q] = null; }
     api.storage.local.remove(CLE);
@@ -477,7 +480,10 @@
   // Sombre ou clair, et l'accent choisi dans les réglages de l'extension (apparence.js, posé avant ce script).
   const poserApparence = (a) => { for (const n of [panneau, pastille]) globalThis.klockaApparence?.poser(n, a); };
   api.storage.local.get("apparence").then((x) => poserApparence(x.apparence)).catch(() => {});
-  api.storage.onChanged.addListener((c) => { if (c.apparence) poserApparence(c.apparence.newValue); });
+  api.storage.onChanged.addListener((c) => {
+    if (c.apparence) poserApparence(c.apparence.newValue);
+    if (c.visio_type_defaut) { typeDefaut = c.visio_type_defaut.newValue === "presentation" ? "presentation" : "decouverte"; if (phase === "pret" && !seance) { typeVisio = typeDefaut; dessiner(); } }
+  });
 
   function el(tag, attrs = {}, ...enfants) {
     const n = document.createElement(tag);
@@ -507,6 +513,7 @@
   const OEIL = ["M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0", "M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"];
   const FLECHE_HAUT = ["M12 19V5", "m5 12 7-7 7 7"];
   const RETOUR = "m15 18-6-6 6-6";
+  const MENU = ["M4 6h16", "M4 12h16", "M4 18h16"];
   const CALENDRIER = ["M8 2v4", "M16 2v4", "M3 10h18", "M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"];
   /** Avant l'appel : la visio de l'heure dans l'agenda, et son client. Rien si l'agenda n'est pas connecté. */
   async function lireAgenda() {
@@ -768,12 +775,6 @@
       el("p", { classe: "aide" }, "Sur la fiche du client : chaque projet avec son avis, la transcription avec l'appel."),
     ];
   }
-  /** Avant l'appel : la sorte de visio. */
-  function choixType() {
-    const bouton = (cle, libelle) => el("button", { type: "button", role: "tab", "aria-selected": String(typeVisio === cle), classe: typeVisio === cle ? "choisi" : "", onclick: () => { typeVisio = cle; api.storage.local.set({ visio_type: cle }); dessiner(); } }, libelle);
-    return el("div", { classe: "segments type", role: "tablist", "aria-label": "Sorte de visio" }, bouton("decouverte", "Découverte"), bouton("presentation", "Présentation"));
-  }
-
   function vueApres() {
     const pret = seance?.etat === "a_valider";
     const premier = [];
@@ -969,11 +970,14 @@
     // La flèche (29 nov. 2026, Jules : « partout, une petite flèche en haut à gauche pour revenir et choisir le mode ») :
     // le panneau se range (l'enregistrement continue), l'accueil de l'extension s'ouvre sur ses quatre modes.
     const retour = el("button", { type: "button", classe: "outil", title: "Revenir aux modes de l'extension", "aria-label": "Revenir aux modes", onclick: revenirAuxModes }, icone(RETOUR, 18, 1.8));
+    // « Klocka » toujours au milieu ; avant l'appel, le menu des sortes de visio (29 nov. 2026, Jules : « pas de bascule
+    // Découverte / Présentation : un petit menu hamburger »).
+    const hamburger = !avecSeance && phase === "pret" ? el("button", { type: "button", classe: `outil${menuType ? " actif" : ""}`, title: "Sorte de visio", "aria-label": "Sorte de visio", "aria-expanded": String(menuType), onclick: () => { menuType = !menuType; dessiner(); } }, icone(MENU, 18, 1.8)) : null;
     const tete = el("header", { classe: "tete" },
       el("div", { classe: "gauche" }, retour, avecSeance
         ? (phase !== "recu" ? el("button", { type: "button", classe: "outil", title: "Recommencer : clore cette visio sans rien envoyer", "aria-label": "Recommencer", onclick: recommencer }, icone(RECOMMENCER, 18, 1.8)) : null)
-        : el("span", { classe: "marque" }, "Klocka")),
-      el("div", { classe: "centre" }, avecSeance ? el("span", { classe: "marque" }, "Klocka") : null),
+        : hamburger),
+      el("div", { classe: "centre" }, el("span", { classe: "marque" }, "Klocka")),
       el("div", { classe: "outils" },
         el("button", { type: "button", classe: "outil", title: "Réduire", "aria-label": "Réduire", onclick: () => { reduit = true; dessiner(); } }, icone(MOINS, 18, 1.6)),
         el("button", { type: "button", classe: "outil", title: "Fermer le panneau (l'enregistrement continue)", "aria-label": "Fermer", onclick: () => { visible = false; dessiner(); } }, icone(CROIX, 18, 1.6))));
@@ -994,7 +998,6 @@
     if (phase === "pret") {
       enfants = [tete, el("div", { classe: "corps avant-appel" }, el("div", { classe: "milieu" },
         ...alertes,
-        choixType(),
         el("h1", { classe: "grand-titre balayage" }, presentation() ? "Présentation client" : "Questionnaire de découverte"),
         choixSon(), champClient(), el("div", { classe: `transcription courte${presentation() ? " moyenne" : ""}`, "aria-live": "polite" }),
         ...(presentation() ? [el("p", { classe: "aide centre" }, "Pas de questionnaire : je transcris, puis je note son avis sur chaque projet présenté.")] : questionsAvant()))), el("footer", { classe: "pied" }, pied())];
@@ -1019,6 +1022,11 @@
         apres.ouverte ? vueDetail() : null];
     } else {
       enfants = [tete, el("div", { classe: "corps recu" }, vueRecu())];
+    }
+    if (menuType && phase === "pret" && !seance) {
+      const choix = (cle, libelle) => el("button", { type: "button", classe: "choix-menu", role: "menuitemradio", "aria-checked": String(typeVisio === cle), onclick: () => { typeVisio = cle; menuType = false; dessiner(); } },
+        el("span", {}, libelle), typeVisio === cle ? icone(COCHE, 16, 2) : null);
+      enfants.push(el("div", { classe: "menu-type", role: "menu" }, choix("decouverte", "Questionnaire de découverte"), choix("presentation", "Présentation client")));
     }
     panneau.replaceChildren(...enfants.filter(Boolean));
     afficherTranscription();
@@ -1130,8 +1138,8 @@
   }, true);
 
   (async () => {
-    const lu = await api.storage.local.get(["visio_place", "visio_son", "visio_type", "portrait", CLE]);
-    if (lu.visio_type === "presentation") typeVisio = "presentation";
+    const lu = await api.storage.local.get(["visio_place", "visio_son", "visio_type_defaut", "portrait", CLE]);
+    if (lu.visio_type_defaut === "presentation") { typeDefaut = "presentation"; typeVisio = "presentation"; }
     place = lu.visio_place || null;
     if (lu.visio_son === "casque") son = "casque";
     if (/^haka-\d$/.test(lu.portrait || "")) portrait = lu.portrait;
@@ -1226,7 +1234,11 @@
     .transcription.courte.moyenne { height: 160px; }
     .corps.pendant.plein { display: flex; }
     .transcription.grande { flex: 1; height: auto; min-height: 160px; }
-    .segments.type { margin-bottom: 0; }
+    .outil.actif { background: var(--relief); color: var(--encre); }
+    .menu-type { position: absolute; top: 56px; left: 12px; z-index: 3; min-width: 250px; padding: 6px; border-radius: 14px; border: 1px solid var(--bord-doux); background: var(--barre); box-shadow: 0 18px 40px var(--ombre); animation: monte .15s ease-out both; }
+    .choix-menu { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 9px 10px; border-radius: 10px; font-size: 15px; color: var(--encre); text-align: left; }
+    .choix-menu:hover { background: var(--relief); }
+    .choix-menu svg { color: var(--pervenche); }
     .aide.centre { text-align: center; margin: 4px 12px 0; }
     .ligne-projet { display: flex; flex-direction: column; gap: 2px; }
     .val-projet { min-width: 0; color: var(--encre); }

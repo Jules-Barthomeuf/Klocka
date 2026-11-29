@@ -137,3 +137,13 @@ Dans Gmail, « Plus chaleureux », « Plus court » ou toute demande sur le ton 
 les retouches faites à la main : l'extension le lit (ce qui est avant la signature et le mail cité) et l'envoie à
 l'assistant (`contexte.brouillon`), qui le réécrit en entier ; le nouveau texte prend la place de l'ancien, la signature
 et le mail cité restent. Pareil dans une fenêtre « Nouveau message ».
+
+## Suite du 29 nov. 2026 (Jules)
+
+- « Un problème ? » tout en bas de chaque écran de la fenêtre (pas dans le panneau visio) : la page Feedback de Klocka.
+- Panneau visio : plus de bascule Découverte / Présentation ; « Klocka » au milieu de l'en-tête et, avant l'appel, un
+  menu hamburger pour choisir la sorte de visio. Elle s'ouvre sur « Visio de départ », réglée dans la roue (Découverte
+  par défaut).
+- La fenêtre posée dans la page (la flèche du panneau) marche dans Firefox : sans accès aux onglets ni à la mémoire de
+  session dans un cadre, elle demande les onglets au fond (`onglet:*`, réservé aux pages de l'extension) et les chats
+  sont rangés dans la mémoire locale, vidée au démarrage du navigateur.

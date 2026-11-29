@@ -227,5 +227,7 @@ body.dans-un-mode .menu { left: 42px; }
 .lien-mode:hover { color: var(--encre); }
 
 /* Sous les modes : « Un problème ? », vers la page Feedback de Klocka ; la police et le gris des aides des cartes. */
-.lien-feedback { align-self: center; margin: 14px 0 30px; font-size: 13.5px; line-height: 1.35; color: var(--ardoise); }
+.lien-feedback { flex: none; align-self: center; margin: 4px 0 18px; font-size: 13.5px; line-height: 1.35; color: var(--ardoise); }
+/* Sur l'accueil, l'écart d'une carte sous Message, comme avant. */
+body.compact .lien-feedback { margin-top: 10px; }
 .lien-feedback:hover { color: var(--encre); }

@@ -6,8 +6,9 @@
 import { reglages } from "./reglages.js";
 // Firefox et Safari parlent `browser`, Chrome `chrome` : le même code pour les trois.
 const api = globalThis.browser ?? globalThis.chrome;
-// Les chats : la mémoire de session, ou la mémoire locale là où elle manque.
-const etats = api.storage.session ?? api.storage.local;
+// Les chats, le mode choisi, la fenêtre à part : la mémoire locale (29 nov. 2026 : la fenêtre posée dans une page n'a pas
+// la mémoire de session dans Firefox, elle ne voyait pas les réponses du fond). Vidée au démarrage du navigateur (fond.js).
+const etats = api.storage.local;
 
 export const cleChat = (tabId, lieu) => `chat:${tabId}:${lieu}`;
 const nouvelId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -386,8 +387,26 @@ api.runtime.onConnect.addListener((port) => {
   port.onDisconnect.addListener(() => { ouvert = false; for (const q of [...voix.keys()]) fermerVoix(q); });
 });
 
+// Les onglets pour la fenêtre posée dans une page (Firefox ne lui donne pas l'API des onglets) : lire un onglet, lui
+// parler, en ouvrir un. Seules les pages de l'extension parlent ici (le fond n'écoute que l'extension elle-même).
+async function ongletPour(msg) {
+  const q = msg.quoi.slice("onglet:".length);
+  if (q === "get") return api.tabs.get(msg.id);
+  if (q === "query") return api.tabs.query(msg.q || {});
+  if (q === "message") return api.tabs.sendMessage(msg.id, msg.m);
+  if (q === "creer") return api.tabs.create({ url: String(msg.o?.url || "") });
+  if (q === "recharger") return api.tabs.reload(msg.id);
+  throw new Error("Demande inconnue.");
+}
+
 api.runtime.onMessage.addListener((msg, de, rendre) => {
   if (msg?.quoi === "visio:api") { visioApi(msg).then(rendre); return true; }
+  if (typeof msg?.quoi === "string" && msg.quoi.startsWith("onglet:")) {
+    // Seulement depuis une page de l'extension (la fenêtre dans son cadre), jamais depuis un script posé dans une page.
+    if (de?.url && !de.url.startsWith(api.runtime.getURL(""))) { rendre({ erreur: "Refusé." }); return false; }
+    ongletPour(msg).then((valeur) => rendre({ valeur }), (e) => rendre({ erreur: e?.message || String(e) }));
+    return true;
+  }
   const { tabId, lieu } = msg || {};
   if (msg?.quoi === "ouvrir") { ouvrir(de?.tab).catch(() => {}); return undefined; }
   // La flèche du panneau visio : la fenêtre s'ouvre sur l'accueil et ses quatre modes (29 nov. 2026).
@@ -439,4 +458,11 @@ api.runtime.onInstalled.addListener(async ({ reason }) => {
   if (adresse_remise) return;
   await api.storage.local.remove("base");
   await api.storage.local.set({ adresse_remise: true });
+});
+
+// Au démarrage du navigateur, les chats et les modes des onglets d'avant s'oublient (comme la mémoire de session le faisait).
+api.runtime.onStartup?.addListener(async () => {
+  const tout = await etats.get(null);
+  const cles = Object.keys(tout || {}).filter((k) => /^(chat|mode|notes|seule):/.test(k));
+  if (cles.length) await etats.remove(cles);
 });

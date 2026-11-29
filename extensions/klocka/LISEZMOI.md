@@ -150,8 +150,8 @@ et le mail cité restent. Pareil dans une fenêtre « Nouveau message ».
 
 ## L'icône (29 nov. 2026, Jules)
 
-L'icône est le K de Klocka tout en noir sur fond pervenche (`images/icone-kp-<taille>.png`, 29 nov. 2026, Jules ; un K
-blanc sur la pervenche se lirait mal à 16 px). Chaque changement d'icône prend des noms de fichiers neufs : Firefox garde
+L'icône est le logo d'origine (`images/icone-ko-<taille>.png`, 29 nov. 2026, Jules) : fond noir, cadrage d'origine, fût et
+diagonale blancs, la jambe à la couleur Klocka des réglages (#96C0B8, au lieu de la menthe #71CCBA du logo). Chaque changement d'icône prend des noms de fichiers neufs : Firefox garde
 l'image d'un fichier déjà connu. Elle est recadré pour remplir la case : le navigateur l'affiche
 toujours en 16 px (32 pixels sur un écran Retina), une taille qu'une extension ne peut pas changer ; le K y prend environ 85 % de la case
 (un peu moins que plein cadre, jugé trop grand par Jules), et sa diagonale s'épaissit un peu aux petites tailles. Le portrait de l'assistant puis l'étincelle de l'Assistant ont

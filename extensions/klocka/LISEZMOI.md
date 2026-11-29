@@ -130,3 +130,10 @@ la réponse. Désormais `POST /terminer` rend tout de suite (séance « preparat
 message au fond qui tombe sur un fond endormi est retenté une fois. Une préparation coupée (serveur relancé) revient à
 son état d'avant au bout de trois minutes. Planche de tous les moments du panneau : https://claude.ai/artifact/Tj6AfiWM1fNoVL9zGZfMgm
 
+
+## Réécrire le brouillon à sa place (29 nov. 2026, Jules)
+
+Dans Gmail, « Plus chaleureux », « Plus court » ou toute demande sur le ton reprend le brouillon déjà dans la case, avec
+les retouches faites à la main : l'extension le lit (ce qui est avant la signature et le mail cité) et l'envoie à
+l'assistant (`contexte.brouillon`), qui le réécrit en entier ; le nouveau texte prend la place de l'ancien, la signature
+et le mail cité restent. Pareil dans une fenêtre « Nouveau message ».

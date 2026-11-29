@@ -69,3 +69,11 @@ test('Gmail sans mail ouvert : un mail écrit de zéro, posé dans « Nouveau me
   assert.doesNotMatch(c, /écrire la réponse dans le mail ouvert/);
   assert.match(cadreExtension({ canal: 'mail', titre: 'Murs Lorient', fil: 'Bonjour' }), /écrire la réponse dans le mail ouvert/);
 });
+
+test('le brouillon déjà dans la case : « plus chaleureux » le réécrit à sa place, retouches comprises', () => {
+  const c = cadreExtension({ canal: 'mail', titre: '', fil: '', brouillon: 'Bonjour Paul, des nouvelles du dossier MACSF ? (retouché)' });
+  assert.match(c, /LE BROUILLON DÉJÀ DANS LA CASE/);
+  assert.match(c, /\(retouché\)/);
+  assert.match(c, /n'en ajoute pas un second/);
+  assert.doesNotMatch(cadreExtension({ canal: 'mail', titre: 'X', fil: 'Bonjour' }), /BROUILLON DÉJÀ/);
+});

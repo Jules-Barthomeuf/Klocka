@@ -22,8 +22,31 @@ function lire() {
     const moi = de?.getAttribute("email") && de.getAttribute("email") === compte();
     morceaux.push(`De : ${moi ? "Vous" : nom}${de?.getAttribute("email") && !moi ? ` <${de.getAttribute("email")}>` : ""}${quand ? `, ${quand}` : ""}\n${copie.innerText.trim()}`);
   }
-  return { titre: objet(), fil: morceaux.join("\n\n---\n\n"), participants: [...noms], messages: morceaux.length };
+  return { titre: objet(), fil: morceaux.join("\n\n---\n\n"), participants: [...noms], messages: morceaux.length, brouillon: brouillonDe(caseOuverte()) };
 }
+
+// Le brouillon déjà dans la case (29 nov. 2026, Jules : « plus chaleureux doit reprendre le mail écrit, avec mes
+// retouches, l'enlever et le réécrire ; pas en ajouter un ») : ce qui est avant la signature et le mail cité.
+const FIN = '.gmail_quote, .gmail_signature, [data-smartmail="gmail_signature"], blockquote';
+function avantLaFin(racine, fin) {
+  const noeuds = [];
+  for (const n of [...racine.childNodes]) {
+    if (fin && n === fin) break;
+    if (fin && n.contains?.(fin)) { noeuds.push(...avantLaFin(n, fin)); break; }
+    noeuds.push(n);
+  }
+  return noeuds;
+}
+const texteDuNoeud = (n) => (n.nodeType === 1 ? n.innerText : n.textContent || "");
+const brouillonDe = (champ) => (champ ? avantLaFin(champ, champ.querySelector(FIN)).map(texteDuNoeud).join("\n").replace(/\n{3,}/g, "\n\n").trim() : "");
+function viderBrouillon(champ) {
+  const fin = champ.querySelector(FIN);
+  for (const n of avantLaFin(champ, fin)) n.remove();
+  // La ligne vide avant la signature et le mail cité : le nouveau texte s'écrit en tête, au-dessus d'elle.
+  if (fin) { const vide = document.createElement("div"); vide.append(document.createElement("br")); champ.prepend(vide); }
+  champ.dispatchEvent(new InputEvent("input", { bubbles: true }));
+}
+const caseOuverte = () => (objet() ? caseDeReponse() : caseNouveau());
 
 const attendre = (trouver, ms = 4000) => new Promise((ok) => {
   const debut = Date.now();
@@ -42,6 +65,7 @@ async function ecrireNouveau(texte) {
     bouton.click();
     champ = await attendre(caseNouveau);
   }
+  if (champ && brouillonDe(champ)) viderBrouillon(champ);
   return !!champ && globalThis.klockaPoser(champ, texte, { remplacer: false });
 }
 
@@ -55,6 +79,8 @@ async function ecrire(texte) {
     bouton.click();
     champ = await attendre(caseDeReponse);
   }
+  // Un brouillon déjà là (le précédent, retouché) : le nouveau prend sa place, la signature et le mail cité restent.
+  if (champ && brouillonDe(champ)) viderBrouillon(champ);
   const ok = !!champ && (await globalThis.klockaPoser(champ, texte, { remplacer: false }));
   // Posé : on guette le mail que la personne enverra dans ce fil, pour apprendre de sa version.
   const sujet = objet();

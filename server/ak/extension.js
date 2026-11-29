@@ -67,6 +67,7 @@ export function cadreExtension(contexte = {}) {
   const appli = contexte.canal === 'chat' ? 'Google Chat' : 'WhatsApp';
   const titre = propre(contexte.titre, 160);
   const fil = propre(contexte.fil, 12000);
+  const brouillon = propre(contexte.brouillon, 8000);
   const autres = (Array.isArray(contexte.conversations) ? contexte.conversations : []).map((c) => propre(c, 120)).filter((c) => c && c !== titre).slice(0, 60);
   return [
     '',
@@ -89,6 +90,9 @@ export function cadreExtension(contexte = {}) {
     '',
     mail ? 'LE FIL OUVERT, du plus ancien au plus récent (« De : Vous » : ses mails) :' : `LA CONVERSATION OUVERTE, du plus ancien au plus récent. « Vous » : la personne qui te parle${contexte.moi ? ` (${propre(contexte.moi, 80)})` : ''} ; tous les autres noms sont d'autres personnes, jamais elle. Sans ligne « Vous », elle n'a rien écrit dans ce qui est à l'écran : ne la confonds avec personne.`,
     fil || '(rien à lire à l\'écran)',
+    // Le brouillon déjà dans la case, retouché ou non (29 nov. 2026, Jules : « plus chaleureux doit reprendre le mail
+    // écrit, l'enlever et le réécrire ; pas en ajouter un »).
+    brouillon ? `\nLE BROUILLON DÉJÀ DANS LA CASE (peut-être retouché par la personne ; c'est lui qu'on retravaille) :\n${brouillon}\n\nUne demande sur le ton ou la longueur (« plus chaleureux », « plus court », « plus courtois », « plus ferme ») réécrit CE brouillon en entier : garde ce qu'il dit et les retouches de la personne, change seulement ce qui est demandé. poser_brouillon remplace le texte de la case : n'en ajoute pas un second.` : null,
   ].filter((l) => l !== null).join('\n');
 }
 

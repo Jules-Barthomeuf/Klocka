@@ -247,7 +247,7 @@ async function repondreAssistant(tabId, lieu, cle, avant, texte) {
     let fin = null;
     await klockaFlux("/api/extension/assistant", {
       texte, historique,
-      contexte: { canal: canalDe(ou.site), titre: lu.titre || ou.libelle, fil: lu.fil, brouillon: lu.brouillon || "", conversations: conversationsActivees(lieux, ou.site) },
+      contexte: { canal: canalDe(ou.site), titre: lu.titre || ou.libelle, fil: lu.fil, brouillon: lu.brouillon || "", participants: lu.participants || [], conversations: conversationsActivees(lieux, ou.site) },
     }, async (l) => {
       if (l.etape) await etape(cle, l.etape);
       else if (l.outil_navigateur) {

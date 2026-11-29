@@ -29,3 +29,13 @@ test('analyse en clair : la consigne du rangement la donne quand un bien en a un
   const sans = consigne('Le client a des questions sur le bail', [{ cle: 'deal:x', genre: 'bien', nom: 'KFC Lyon' }], { email: 'maxime.p@klocka.immo' });
   assert.doesNotMatch(sans, /Ce que notre analyse des pièces dit de/);
 });
+
+test('analyse en clair : une alerte { statut, motif } se lit par son motif, jamais « [object Object] »', () => {
+  const t = analyseEnLignes({ grilles: [{ id: 'bail', titre: 'Bail', lignes: [
+    { libelle: 'Échéance', valeur: '30/04/2014', statut: 'verifie', alerte: { statut: 'warning', motif: 'Bail échu, en tacite reconduction.' } },
+    { libelle: 'Indexation', valeur: 'ICC', statut: 'verifie', alerte: 'Indice ancien.' },
+  ] }] });
+  assert.doesNotMatch(t, /object Object/);
+  assert.match(t, /Point d'attention : Bail échu, en tacite reconduction\./);
+  assert.match(t, /Point d'attention : Indice ancien\./);
+});

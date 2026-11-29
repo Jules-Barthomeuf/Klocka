@@ -7,6 +7,7 @@
 
 import { randomBytes } from 'crypto';
 import { CONSIGNE_AERER, consigneRegistre, lignesDeStyle } from '../fiche-dossier/repondre.js';
+import { lignesDuDossier } from '../extension-dossier.js';
 
 export const OUTILS_NAVIGATEUR = [
   {
@@ -87,6 +88,8 @@ export function cadreExtension(contexte = {}) {
     `Pour un message à poser dans ce fil : ${consigneRegistre(fil)}`,
     mail ? '' : `Sa mise en page : ${CONSIGNE_AERER} Les retours à la ligne de ton texte passent tels quels dans la case.`,
     ...lignesDeStyle(contexte.style),
+    // Le client et le bien reconnus avant le modèle, avec leur dossier (29 nov. 2026, server/extension-dossier.js).
+    ...lignesDuDossier(contexte.dossier),
     '',
     mail ? 'LE FIL OUVERT, du plus ancien au plus récent (« De : Vous » : ses mails) :' : `LA CONVERSATION OUVERTE, du plus ancien au plus récent. « Vous » : la personne qui te parle${contexte.moi ? ` (${propre(contexte.moi, 80)})` : ''} ; tous les autres noms sont d'autres personnes, jamais elle. Sans ligne « Vous », elle n'a rien écrit dans ce qui est à l'écran : ne la confonds avec personne.`,
     fil || '(rien à lire à l\'écran)',

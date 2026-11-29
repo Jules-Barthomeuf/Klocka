@@ -21,7 +21,9 @@ export function analyseEnLignes(analyse, { max = 8000 } = {}) {
       const etat = l.statut === 'verifie' ? 'vérifié' : 'lu par l\'IA, à confirmer';
       const cite = s?.citation ? ` « ${court(s.citation, 220)} »` : '';
       const note = l.note ? ` Note de l'équipe : ${court(l.note, 200)}` : '';
-      const alerte = l.alerte ? ` Point d'attention : ${court(l.alerte, 160)}` : '';
+      // Une alerte est un objet { statut, motif } (warnings d'analyse-pieces.js) : son motif, pas « [object Object] ».
+      const motif = typeof l.alerte === 'string' ? l.alerte : l.alerte?.motif || l.alerte?.texte || '';
+      const alerte = motif ? ` Point d'attention : ${court(motif, 160)}` : '';
       out.push(`- ${l.libelle} : ${court(l.valeur, 260)}${ou} [${etat}]${cite}${alerte}${note}`);
     }
   }

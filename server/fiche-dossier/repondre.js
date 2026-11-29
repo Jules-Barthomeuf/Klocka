@@ -8,6 +8,7 @@ import { invokeLLM } from '../llm.js';
 import { mesurer } from '../llm-couts.js';
 import { contexteDe, styleDe } from './modele.js';
 import { fichesDevinees } from './ranger.js';
+import { dossierDuFil, lignesDuDossier } from '../extension-dossier.js';
 
 // « chat » : Google Chat, entre collègues de l'équipe (28 nov. 2026) ; ses lignes ont la forme de celles de WhatsApp.
 export const CANAUX_REPONSE = ['whatsapp', 'mail', 'chat'];
@@ -72,7 +73,7 @@ export function lignesDeStyle(style) {
 }
 
 /** La consigne du modèle : le fil, ce que Klocka sait des personnes et des biens nommés, la façon d'écrire de l'auteur. */
-export function consigneReponse({ canal, titre, fil, demande, fiches = [], style = null, auteur = '' }) {
+export function consigneReponse({ canal, titre, fil, demande, fiches = [], style = null, auteur = '', dossier = null }) {
   const mail = canal === 'mail';
   const chat = canal === 'chat';
   const lignes = [
@@ -101,6 +102,10 @@ export function consigneReponse({ canal, titre, fil, demande, fiches = [], style
       if (c.actions_ouvertes?.length) lignes.push(`  Prévu : ${c.actions_ouvertes.slice(0, 3).join(' ; ')}`);
     }
   }
+  // Le client et le bien reconnus, avec leur dossier (29 nov. 2026, server/extension-dossier.js) : une question de fait
+  // sur ce bien se répond d'après le dossier, même sans consigne ; un avis reste à lui.
+  const duDossier = lignesDuDossier(dossier);
+  if (duDossier.length) lignes.push(...duDossier, "Une question de fait sur ce bien (date, montant, clause, document) : réponds-y d'après ce dossier, même sans consigne de sa part. Un avis ou un engagement reste à lui.");
   lignes.push(...lignesDeStyle(style));
   lignes.push('', mail ? 'Le fil, du plus ancien au plus récent :' : 'La conversation (« Vous » : lui), du plus ancien au plus récent :', fil);
   lignes.push('', 'Rends seulement le texte du message, prêt à envoyer.');
@@ -123,7 +128,9 @@ export async function brouillonDeReponse({ canal, titre = '', fil, demande = '',
   } catch { fiches = []; }
   let style = null;
   try { style = styleDe(user?.email); } catch { style = null; }
-  const prompt = consigneReponse({ canal, titre: propre(titre, 160), fil: extrait, demande: propre(demande, 1500), fiches, style, auteur: user?.full_name || '' });
+  let dossier = null;
+  try { dossier = lire ? null : await dossierDuFil({ canal, titre, fil: extrait, participants }, user); } catch { dossier = null; }
+  const prompt = consigneReponse({ canal, titre: propre(titre, 160), fil: extrait, demande: propre(demande, 1500), fiches, style, auteur: user?.full_name || '', dossier });
   const appeler = lire || (() => invokeLLM({ prompt, response_json_schema: SCHEMA, effort: 'low', max_tokens: 1500 }));
   const { resultat } = await mesurer({ operation: "répondre depuis l'extension", par: user?.email || null }, appeler);
   const texte = String(resultat?.texte || '').replace(/—/g, ',').trim();

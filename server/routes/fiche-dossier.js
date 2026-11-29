@@ -119,12 +119,17 @@ export function monterFicheDossier(app) {
     const arret = new AbortController();
     res.on('close', () => { if (!res.writableEnded) { coupe = true; arret.abort(); } });
     try {
+      // Le client et le bien dont parle le fil (29 nov. 2026, Jules) : reconnus dans la plateforme, leur dossier lu
+      // avant que le modèle ne réponde (server/extension-dossier.js).
+      const participants = Array.isArray(c.participants) ? c.participants.slice(0, 8).map((p) => String(p).slice(0, 80)) : [];
+      try { contexte.dossier = await (await import('../extension-dossier.js')).dossierDuFil({ ...contexte, participants }, user, { surEtape: flux.etape }); } catch { contexte.dossier = null; }
       const { resultat } = await mesurer({ operation: "assistant de l'extension", par: user.email }, () => repondreApp({
         texte, historique: Array.isArray(req.body?.historique) ? req.body.historique : [], user, contexte, surEtape: flux.etape, estAnnule: () => coupe, signal: arret.signal,
         surOutilNavigateur: (appel) => demanderAuNavigateur(appel, user.email, flux.brut),
       }));
       // `memoire` : ce que ses outils ont lu, qui revient avec l'historique au message suivant (comme dans la plateforme).
-      flux.fin({ texte: resultat.texte, outils: resultat.outils, memoire: resultat.memoire || null });
+      const reconnu = contexte.dossier ? { client: contexte.dossier.client?.nom || null, biens: contexte.dossier.biens.map((b) => ({ nom: b.nom, projet_id: b.projet_id, deal_id: b.deal_id })) } : null;
+      flux.fin({ texte: resultat.texte, outils: resultat.outils, memoire: resultat.memoire || null, reconnu });
       // Pour le Suivi : une demande sur un brouillon déjà dans la case est une régénération ; un brouillon posé compte.
       try { (await import('../extension-adoption.js')).noterDemande(user, { canal: contexte.canal, regeneration: !!String(c.brouillon || '').trim(), brouillon_pose: (resultat.outils || []).includes('poser_brouillon') }); } catch { /* le suivi ne bloque rien */ }
     } catch (e) {

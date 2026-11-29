@@ -138,6 +138,15 @@ les retouches faites à la main : l'extension le lit (ce qui est avant la signat
 l'assistant (`contexte.brouillon`), qui le réécrit en entier ; le nouveau texte prend la place de l'ancien, la signature
 et le mail cité restent. Pareil dans une fenêtre « Nouveau message ».
 
+## Le client et le bien du fil (29 nov. 2026, Jules)
+
+« En mode Message, sur WhatsApp ou Gmail, l'assistant reconnaît le client et le bien dont il parle, puis répond à partir de l'analyse du dossier au lieu de répondre en général. » Avant que le modèle ne lise le fil, `server/extension-dossier.js` cherche, sans modèle :
+
+- **la personne en face** : le titre de la conversation WhatsApp, les noms du fil, et dans Gmail les adresses des expéditeurs (celles de l'équipe écartées) ;
+- **le bien** : celui du client que le fil évoque (son nom, sa ville, sa rue, son locataire : « le local de Lorient » est le sien à Lorient, pas les autres dossiers de Lorient) ; sinon un bien que le fil nomme ; sinon les deux biens que sa fiche lui lie, le plus avancé d'abord, et le modèle choisit d'après la question ou la demande.
+
+Le dossier lu est celui que lit l'assistant de la plateforme (`etat_projet`, `etat_dossier`) : notre analyse des pièces en premier (la clause, la pièce, la page), les chiffres et le simulateur, puis les notes de l'équipe en court. La consigne dit de répondre avec le chiffre ou la clause, de dire qu'on vérifie ce qui n'y est pas, et de ne pas recopier au client ce qui reste interne (notes, avis de l'agent, négociation, autres clients). Le raisonnement montre « Je reconnais Christophe LEPAS », « Je relis le dossier « MACSF » ». La pilule « Répondre à … » lit le même dossier. Google Chat (entre collègues) et le mode Message hors messagerie n'en font pas.
+
 ## Suite du 29 nov. 2026 (Jules)
 
 - « Un problème ? » tout en bas de chaque écran de la fenêtre (pas dans le panneau visio) : la page Feedback de Klocka.

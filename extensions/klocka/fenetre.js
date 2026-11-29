@@ -1,6 +1,6 @@
 // La fenêtre de l'extension, ouverte d'un clic sur l'icône en haut à droite, d'après la maquette de Jules (28 nov.
 // 2026) : la roue des réglages à gauche, « Klocka » au centre et la croix ; le nom de la conversation, « Conversation WhatsApp lue » et l'interrupteur
-// (une conversation non lue n'est jamais lue) ; le fil, avec le portrait de l'assistant choisi dans Klocka ; la saisie
+// (une conversation non lue n'est jamais lue) ; le fil, signé de l'étoile de Klocka ; la saisie
 // et l'envoi. Retirés le même jour (Jules) : « Lier » (l'assistant trouve seul le dossier ou la personne qu'on nomme),
 // l'historique et le crayon (« je ne sais pas à quoi il sert »), et avec eux les réglages. Le travail se fait dans le
 // fond : la fenêtre peut se fermer, elle retrouve le chat en se rouvrant.
@@ -76,26 +76,24 @@ async function copier(texte, bouton, mot) {
   setTimeout(() => { bouton.textContent = mot; }, 1500);
 }
 
-// Le portrait de l'assistant (28 nov. 2026, Jules : « l'assistant doit reprendre un des assistants de Klocka ») : le
-// personnage choisi dans Paramètres > Personnalisation (préférence `personnage_haka` du compte), comme dans le chat de la
-// plateforme ; le premier tant que le compte n'a pas répondu. Gardé dans le navigateur pour s'afficher tout de suite.
-const PORTRAITS = ["haka-1", "haka-2", "haka-3", "haka-4", "haka-5", "haka-6"];
-let portrait = "haka-1";
-async function lirePortrait() {
-  const { portrait: garde } = await api.storage.local.get("portrait");
-  if (PORTRAITS.includes(garde)) portrait = garde;
-  try {
-    const { base } = await reglages();
-    const rep = await fetch(`${base.replace(/\/+$/, "")}/api/auth/me`, { credentials: "include" });
-    if (!rep.ok) return;
-    const choisi = (await rep.json())?.preferences?.personnage_haka;
-    const nouveau = PORTRAITS.includes(choisi) ? choisi : "haka-1";
-    if (nouveau !== portrait) { portrait = nouveau; await api.storage.local.set({ portrait }); dessiner(); }
-  } catch { /* Klocka ne répond pas : le portrait gardé suffit */ }
+// L'assistant se signe de l'étoile de Klocka, sans fond, à la couleur du texte (29 nov. 2026, Jules : « ne mets pas
+// l'image de l'assistant, mets le logo sans fond à la place »). Le portrait choisi dans Klocka n'est plus montré.
+const ETOILE = "512.0,228.0 530.0,468.6 618.1,405.9 555.4,494.0 796.0,512.0 555.4,530.0 618.1,618.1 530.0,555.4 512.0,796.0 494.0,555.4 405.9,618.1 468.6,530.0 228.0,512.0 468.6,494.0 405.9,405.9 494.0,468.6";
+function etoile() {
+  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  s.setAttribute("viewBox", "226 226 572 572");
+  s.setAttribute("class", "rond etoile");
+  s.setAttribute("role", "img");
+  s.setAttribute("aria-label", "Assistant Klocka");
+  const p = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+  p.setAttribute("points", ETOILE);
+  p.setAttribute("fill", "currentColor");
+  s.append(p);
+  return s;
 }
 
-/** Une ligne de l'assistant : son portrait, puis ce qu'il dit. */
-const ligne = (...corps) => el("div", { classe: "ligne" }, el("img", { classe: "rond", src: `images/${portrait}.png`, alt: "Assistant Klocka", draggable: "false" }), el("div", { classe: "corps" }, ...corps));
+/** Une ligne de l'assistant : l'étoile, puis ce qu'il dit. */
+const ligne = (...corps) => el("div", { classe: "ligne" }, etoile(), el("div", { classe: "corps" }, ...corps));
 const message = (texte) => el("p", { classe: "message" }, texte);
 const pilules = (boutons, enLigne = false) => el("div", { classe: `pilules${enLigne ? " en-ligne" : ""}` }, boutons);
 const pilule = (libelle, faire, { desactivee = false, principale = false } = {}) => el("button", { classe: `pilule${principale ? " principale" : ""}`, type: "button", disabled: desactivee, onclick: faire }, libelle);
@@ -702,6 +700,5 @@ onglet = voulu ? await onglets.get(voulu) : (await onglets.query({ active: true,
 zoom = ZOOMS.includes((await api.storage.local.get("zoom")).zoom) ? (await api.storage.local.get("zoom")).zoom : 1;
 appliquerZoom();
 if (seule || dansPage) document.body.classList.add("seule");
-await lirePortrait().catch(() => {});
 await dessiner();
 zone.focus();

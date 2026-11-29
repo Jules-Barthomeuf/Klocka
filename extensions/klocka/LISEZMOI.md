@@ -154,3 +154,9 @@ L'étoile de Jules, blanche sur fond noir (`images/etoile-source.png`, 1024 px),
 pointes touchent presque les bords) pour rester lisible dans la case de 16 px de la barre (`images/icone-etoile2-<taille>.png`). Au démarrage, le fond remet l'icône du
 manifeste (`action.setIcon({})`) : quelques versions avaient posé une autre image, que Firefox gardait. Chaque
 changement d'icône prend des noms de fichiers neufs : Firefox garde l'image d'un fichier déjà connu.
+
+## L'assistant se signe de l'étoile (29 nov. 2026, Jules)
+
+Dans la fenêtre et dans le chat d'après la visio, les messages de l'assistant portent l'étoile de Klocka, sans fond, à la
+couleur du texte, à la place du portrait choisi dans Klocka. Les portraits (`images/haka-*.png`) sont retirés de
+l'extension.

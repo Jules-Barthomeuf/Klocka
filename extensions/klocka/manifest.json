@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Klocka",
-  "version": "1.6.20",
+  "version": "1.6.21",
   "description": "Écrire la réponse au message ouvert dans Gmail, WhatsApp Web ou Google Chat, ranger une conversation sur les fiches de Klocka, et suivre le questionnaire de découverte pendant une visio Google Meet ou Teams. Rien ne part sans vous.",
   "permissions": [
     "storage",
@@ -124,13 +124,7 @@
     {
       "resources": [
         "polices/instrument-sans.woff2",
-        "fenetre.html",
-        "images/haka-1.png",
-        "images/haka-2.png",
-        "images/haka-3.png",
-        "images/haka-4.png",
-        "images/haka-5.png",
-        "images/haka-6.png"
+        "fenetre.html"
       ],
       "matches": [
         "<all_urls>"

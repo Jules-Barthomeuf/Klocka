@@ -71,7 +71,6 @@
   let envoiEnCours = false;
   let reduit = false;
   let visible = false;
-  let portrait = "haka-1";
   // Après l'appel : les actions cochées, le mail et la relance tels qu'ils partiront, le fil du chat.
   const apresVide = () => ({ avis: {}, coches: new Set(), mail: null, relance: null, projets: [], fil: [], brouillon: "", ouverte: null, raisonnement: false, transcription: false, occupe: false, aEcrit: false, envoi: false, recu: null, debut: Date.now(), echec: null, defiler: false, erreurDetail: null });
   let apres = apresVide();
@@ -672,8 +671,17 @@
   }
 
   // --- Après l'appel : le chat, les actions, la fiche -------------------------------------------------------------
-  const imagePortrait = () => api.runtime.getURL(`images/${portrait}.png`);
-  const ligneAssistant = (...corps) => el("div", { classe: "msg" }, el("img", { classe: "rond", src: imagePortrait(), alt: "", draggable: "false" }), el("div", { classe: "msg-corps" }, ...corps));
+  // L'assistant se signe de l'étoile de Klocka, sans fond (29 nov. 2026, Jules), à la place du portrait.
+  const ETOILE = "512.0,228.0 530.0,468.6 618.1,405.9 555.4,494.0 796.0,512.0 555.4,530.0 618.1,618.1 530.0,555.4 512.0,796.0 494.0,555.4 405.9,618.1 468.6,530.0 228.0,512.0 468.6,494.0 405.9,405.9 494.0,468.6";
+  const etoile = () => {
+    const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    for (const [k, v] of Object.entries({ viewBox: "226 226 572 572", class: "rond etoile", role: "img", "aria-label": "Assistant Klocka" })) s.setAttribute(k, v);
+    const p = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+    p.setAttribute("points", ETOILE); p.setAttribute("fill", "currentColor");
+    s.append(p);
+    return s;
+  };
+  const ligneAssistant = (...corps) => el("div", { classe: "msg" }, etoile(), el("div", { classe: "msg-corps" }, ...corps));
   const dit = (texte, classe = "") => el("p", { classe: `dit ${classe}` }, texte);
 
   /** La frise de raisonnement : faite (coches blanches), en cours (balayée d'un reflet). */
@@ -1168,11 +1176,10 @@
   }, true);
 
   (async () => {
-    const lu = await api.storage.local.get(["visio_place", "visio_son", "visio_type_defaut", "portrait", CLE]);
+    const lu = await api.storage.local.get(["visio_place", "visio_son", "visio_type_defaut", CLE]);
     if (lu.visio_type_defaut === "presentation") { typeDefaut = "presentation"; typeVisio = "presentation"; }
     place = lu.visio_place || null;
     if (lu.visio_son === "casque") son = "casque";
-    if (/^haka-\d$/.test(lu.portrait || "")) portrait = lu.portrait;
     const garde = lu[CLE];
     if (!garde?.id) return;
     try {
@@ -1355,6 +1362,7 @@
     .fil { display: flex; flex-direction: column; gap: 18px; }
     .msg { display: flex; gap: 12px; align-items: flex-start; animation: monte .3s ease-out both; }
     .rond { flex: none; width: 30px; height: 30px; border-radius: 50%; object-fit: cover; user-select: none; }
+    .rond.etoile { padding: 4px; color: var(--encre); border-radius: 0; }
     .msg-corps { flex: 1; min-width: 0; padding-top: 4px; }
     .dit { font-size: 15px; line-height: 1.55; color: var(--encre); white-space: pre-wrap; }
     .dit + .trait, .dit + .frise { margin-top: 10px; }

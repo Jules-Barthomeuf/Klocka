@@ -525,6 +525,15 @@ function LayoutContent({ children, currentPageName }) {
             barre gardaient deux hauteurs, repliée et ouverte, et la souris tombait sur une autre page à l'ouverture. */}
         {/* « Nouveau chat » retiré de la barre le 17 oct. 2026 (Jules). */}
 
+        {/* L'étoile de Klocka en haut de la barre, au-dessus de l'Assistant, côté équipe (29 nov. 2026, Jules : « mets le
+            logo en haut, au-dessus de l'assistant, pour les admins »). Elle mène au Dashboard. */}
+        {sansBande && vue === "admin" && (
+          <Link to={createPageUrl("Dashboard")} onClick={isMobile ? closeMobile : undefined} title="Klocka"
+            className={`mt-4 flex flex-none ${empile || replie ? "justify-center" : "pl-4"}`}>
+            <img src="/icones/etoile.svg?v=3" alt="Klocka" className="h-9 w-9 select-none rounded-[10px]" draggable={false} />
+          </Link>
+        )}
+
         {/* Les pages. */}
         <div className={`${sansBande ? "mt-4" : "mt-7"} flex-1 overflow-y-auto pb-4 ${empile ? "px-1" : "px-3"}`}>
           <div className={`flex flex-col ${empile ? "gap-2.5" : "gap-0.5"}`}>

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="200 200 624 624">
+  <!-- L'étoile de Klocka (29 nov. 2026, Jules) : huit branches blanches sur le noir, d'après images/etoile-source.png de l'extension. -->
+  <rect width="1024" height="1024" fill="#0C0C0C"/>
+  <polygon points="512.0,228.0 530.0,468.6 618.1,405.9 555.4,494.0 796.0,512.0 555.4,530.0 618.1,618.1 530.0,555.4 512.0,796.0 494.0,555.4 405.9,618.1 468.6,530.0 228.0,512.0 468.6,494.0 405.9,405.9 494.0,468.6" fill="#FFFFFF"/>
+</svg>

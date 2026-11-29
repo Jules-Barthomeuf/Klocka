@@ -618,6 +618,9 @@ for (const b of $("adresses").querySelectorAll("button")) {
   });
 }
 majAdresse();
+// Le choix ne se montre que sur une extension chargée en développement (celle de Jules) : installée normalement, elle
+// parle toujours à Klocka en ligne.
+api.management?.getSelf?.().then((moi) => { $("ligne-adresse").hidden = moi?.installType !== "development"; }).catch(() => {});
 
 // L'agenda (29 nov. 2026, Jules : « Paul connecte son agenda ; sur Google Meet, à l'heure, le nom du client est déjà
 // marqué ») : la connexion de Klocka (lecture seule de ses événements, celle des absences), ouverte dans un onglet.

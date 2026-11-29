@@ -45,4 +45,5 @@ fois pour toute l'équipe.
 ## Où pointe l'extension
 
 L'extension parle à Klocka en ligne (`https://app.klocka.immo`), avec la session du navigateur : il faut y être connecté.
-Pour essayer contre le serveur local, poser `base: "http://localhost:5173"` dans son stockage (`extensions/klocka/reglages.js`).
+Rien à régler pour l'équipe. Sur une extension chargée en développement (celle de Jules), la roue montre en plus un
+choix « Klocka : En ligne / Local » (localhost:5173) ; installée normalement, ce choix n'apparaît pas (29 nov. 2026).

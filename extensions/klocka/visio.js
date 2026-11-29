@@ -38,7 +38,6 @@
   let seance = null; // la séance vue par Klocka
   let phase = "pret"; // pret | enregistre | pause | apres | recu
   let erreur = null;
-  let pasDeploye = false; // la Klocka visée ne connaît pas le mode visio
   let toutVoir = false;
   const deplies = new Set();
   const recents = new Map(); // code -> instant du changement (la ligne s'éclaire)
@@ -97,7 +96,6 @@
   const appel = async (chemin, methode = "GET", corps = null) => {
     const r = await auFond({ quoi: "visio:api", chemin, methode, corps });
     if (!r) throw new Error("L'extension ne répond pas : recharge la page.");
-    if (r.pas_deploye) pasDeploye = true;
     if (r.error) throw new Error(r.error);
     return r;
   };
@@ -989,14 +987,8 @@
           el("button", { type: "button", classe: "danger", onclick: abandonnerVraiment }, aConfirmer.oui))));
     }
     if (erreur && phase !== "apres") alertes.push(el("p", { classe: "erreur" }, erreur));
-    if (pasDeploye) {
-      alertes.push(el("button", { type: "button", classe: "secondaire bouton-local", onclick: async () => {
-        await api.storage.local.set({ base: "http://localhost:5173" });
-        pasDeploye = false; erreur = null; Q = null;
-        try { Q = await appel("/api/visio/questionnaire"); } catch (e) { erreur = e.message; }
-        dessiner();
-      } }, "Utiliser ma Klocka locale"), el("p", { classe: "aide" }, "Toute l'extension parle alors à localhost:5173, où il faut être connecté avec un compte de l'équipe."));
-    }
+    // Plus de bouton « Utiliser ma Klocka locale » (29 nov. 2026) : le mode visio est en ligne, et un utilisateur ne doit
+    // jamais être envoyé sur une adresse locale. En ligne ou local se règle dans la roue de l'extension, chez Jules.
 
     let enfants;
     if (phase === "pret") {
@@ -1189,7 +1181,7 @@
     .gauche { display: flex; align-items: center; gap: 2px; margin-left: -10px; }
     .gauche .marque { margin-left: 4px; }
     .centre { display: flex; justify-content: center; }
-    .marque { font-size: 24px; font-weight: 500; letter-spacing: -0.02em; }
+    .marque { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
     .outils { display: flex; justify-content: flex-end; gap: 4px; }
     .outil { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: var(--ardoise); }
     .outil:hover { background: var(--relief); color: var(--encre); }
@@ -1298,7 +1290,6 @@
     .secondaire:hover:not(:disabled) { background: var(--relief); }
     .principal { flex: 1; background: var(--pervenche); color: var(--pervenche-fonce); }
     .principal:hover:not(:disabled) { filter: brightness(1.05); }
-    .bouton-local { display: inline-flex; align-items: center; height: 36px; padding: 0 14px; border-radius: 999px; font-size: 14px; align-self: flex-start; }
 
     /* Après l'appel : le chat. */
     .bouton-transcription { flex: none; height: 32px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--bord-doux); font-size: 13.5px; color: var(--craie); }

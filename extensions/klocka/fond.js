@@ -430,3 +430,13 @@ api.tabs.onRemoved.addListener(async (tabId) => {
   if (cles.length) await etats.remove(cles);
 });
 
+
+// En ligne par défaut (29 nov. 2026, Jules : « mets de base en ligne ») : à la mise à jour 1.6.4, une adresse locale posée
+// avant (le bouton « Utiliser ma Klocka locale », retiré) est oubliée une fois ; ensuite, seule la roue la change.
+api.runtime.onInstalled.addListener(async ({ reason }) => {
+  if (reason !== "update") return;
+  const { adresse_remise } = await api.storage.local.get("adresse_remise");
+  if (adresse_remise) return;
+  await api.storage.local.remove("base");
+  await api.storage.local.set({ adresse_remise: true });
+});

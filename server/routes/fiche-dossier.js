@@ -125,9 +125,31 @@ export function monterFicheDossier(app) {
       }));
       // `memoire` : ce que ses outils ont lu, qui revient avec l'historique au message suivant (comme dans la plateforme).
       flux.fin({ texte: resultat.texte, outils: resultat.outils, memoire: resultat.memoire || null });
+      // Pour le Suivi : une demande sur un brouillon déjà dans la case est une régénération ; un brouillon posé compte.
+      try { (await import('../extension-adoption.js')).noterDemande(user, { canal: contexte.canal, regeneration: !!String(c.brouillon || '').trim(), brouillon_pose: (resultat.outils || []).includes('poser_brouillon') }); } catch { /* le suivi ne bloque rien */ }
     } catch (e) {
       flux.erreur(e);
     }
+  }));
+  // Les pouces de l'extension (29 nov. 2026) : un avis sur une réponse de l'assistant, et leur bilan pour le Suivi.
+  app.post('/api/extension/avis', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const r = (await import('../extension-avis.js')).noter(user, req.body || {});
+    if (!r.ok) return refus(res, r);
+    ok(res, r);
+  }));
+  // Le Suivi de l'extension : adoption, qualité, impact (server/extension-adoption.js).
+  app.get('/api/suivi/extension', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const jours = Math.min(365, Math.max(1, Number(req.query.jours) || 30));
+    ok(res, await (await import('../extension-adoption.js')).suivi({ jours }));
+  }));
+  // Le temps d'un mail sans et avec l'extension, chronométré par Jules : la base des heures gagnées.
+  app.put('/api/suivi/extension/temps', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const r = (await import('../extension-adoption.js')).poserTempsMail(user, req.body || {});
+    if (!r.ok) return refus(res, r);
+    ok(res, r);
   }));
   // Un message envoyé après un brouillon de l'extension : appris pour le style, rien d'autre.
   app.post('/api/extension/envoye', wrap(async (req, res) => {

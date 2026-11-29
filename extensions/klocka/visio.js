@@ -73,7 +73,7 @@
   let visible = false;
   let portrait = "haka-1";
   // Après l'appel : les actions cochées, le mail et la relance tels qu'ils partiront, le fil du chat.
-  const apresVide = () => ({ coches: new Set(), mail: null, relance: null, projets: [], fil: [], brouillon: "", ouverte: null, raisonnement: false, transcription: false, occupe: false, aEcrit: false, envoi: false, recu: null, debut: Date.now(), echec: null, defiler: false, erreurDetail: null });
+  const apresVide = () => ({ avis: {}, coches: new Set(), mail: null, relance: null, projets: [], fil: [], brouillon: "", ouverte: null, raisonnement: false, transcription: false, occupe: false, aEcrit: false, envoi: false, recu: null, debut: Date.now(), echec: null, defiler: false, erreurDetail: null });
   let apres = apresVide();
 
   const tampons = { paul: "", client: "", salle: "" };
@@ -775,6 +775,20 @@
       el("p", { classe: "aide" }, "Sur la fiche du client : chaque projet avec son avis, la transcription avec l'appel."),
     ];
   }
+  // Les pouces (29 nov. 2026, Jules : le ratio bon / mauvais dans le Suivi > Extension) ; un second clic retire l'avis.
+  const POUCE_HAUT = ["M7 10v12", "M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"];
+  const POUCE_BAS = ["M17 14V2", "M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"];
+  function pouces(cle, demande, reponse) {
+    const actuel = apres.avis[cle] || null;
+    const bouton = (avis, chemins, mot) => el("button", { type: "button", classe: `pouce${actuel === avis ? " choisi" : ""}`, "aria-pressed": String(actuel === avis), "aria-label": mot, title: mot, onclick: () => {
+      const nouveau = actuel === avis ? null : avis;
+      apres.avis[cle] = nouveau;
+      dessiner();
+      appel("/api/visio/avis", "POST", { message_id: `visio:${seance?.id}:${cle}`, avis: nouveau, demande, reponse }).catch(() => {});
+    } }, icone(chemins, 14, 1.8));
+    return el("div", { classe: "pouces" }, bouton("bon", POUCE_HAUT, "Bonne réponse"), bouton("mauvais", POUCE_BAS, "Mauvaise réponse"));
+  }
+
   function vueApres() {
     const pret = seance?.etat === "a_valider";
     const premier = [];
@@ -793,12 +807,15 @@
         ...sequence(),
         presentation() ? carteProjets() : carteFiche(),
         el("div", { classe: "ligne-valider" }, boutonValider()),
+        pouces("propositions", "La proposition d'après la visio", seance.resume || ""),
         dit(`Une précision ? Ton ressenti sur ${prenomClient()} complète la fiche.`, "ouverture"));
     }
     const fil = [ligneAssistant(...premier)];
-    for (const x of apres.fil) {
-      fil.push(x.qui === "moi" ? el("div", { classe: "envoye" }, el("div", { classe: "bulle" }, x.texte)) : ligneAssistant(dit(x.texte, x.erreur ? "erreur" : "")));
-    }
+    apres.fil.forEach((x, i) => {
+      const demande = apres.fil[i - 1]?.qui === "moi" ? apres.fil[i - 1].texte : null;
+      fil.push(x.qui === "moi" ? el("div", { classe: "envoye" }, el("div", { classe: "bulle" }, x.texte))
+        : ligneAssistant(dit(x.texte, x.erreur ? "erreur" : ""), x.erreur ? null : pouces(`r${i}`, demande, x.texte)));
+    });
     if (apres.occupe) fil.push(ligneAssistant(el("p", { classe: "dit pense" }, "Je regarde…")));
     return el("div", { classe: "fil" }, fil);
   }
@@ -1316,6 +1333,10 @@
     .dit.ouverture { margin-top: 22px; }
     .dit.erreur { color: var(--alerte); }
     .dit.pense { color: transparent; background-image: linear-gradient(100deg, var(--brume) 35%, var(--encre) 50%, var(--brume) 65%); background-size: 260% 100%; -webkit-background-clip: text; background-clip: text; animation: raisonne 2s linear infinite; }
+    .pouces { display: flex; gap: 2px; margin: 8px 0 0 -6px; }
+    .pouce { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: var(--brume); transition: background .15s, color .15s; }
+    .pouce:hover { background: var(--relief); color: var(--encre); }
+    .pouce.choisi { color: var(--pervenche); }
     .envoye { display: flex; justify-content: flex-end; animation: monte .25s ease-out both; }
     .bulle { max-width: 85%; white-space: pre-wrap; border-radius: 18px; background: var(--barre); padding: 8px 14px; font-size: 15px; color: var(--encre); }
     @keyframes monte { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }

@@ -84,6 +84,13 @@ export function monterVisio(app) {
     if (!r.ok) return refus(res, r);
     ok(res, { decision: r.decision, seance: (await S()).vue(r.seance) });
   }));
+  // Un pouce sur une réponse du chat d'après la visio (le panneau ne parle qu'à /api/visio/).
+  app.post('/api/visio/avis', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const r = (await import('../extension-avis.js')).noter(user, { ...(req.body || {}), mode: 'visio', canal: 'visio' });
+    if (!r.ok) return refus(res, r);
+    ok(res, r);
+  }));
   app.post('/api/visio/seances/:id/valider', wrap(async (req, res) => {
     const user = equipe(req, res); if (!user) return;
     const s = await seance(req, res, user); if (!s) return;

@@ -12,6 +12,8 @@ import { prechargerAuSurvol } from "@/lib/precharger";
 const PAGES = [
   { to: "/Suivi", page: "Monitoring", mot: "Usage" },
   { to: "/SuiviAppels", page: "SuiviAppels", mot: "Appels" },
+  // L'extension (29 nov. 2026, Jules) : adoption, qualité (les pouces), impact.
+  { to: "/SuiviExtension", page: "SuiviExtension", mot: "Extension" },
   // Réunion et Corrections retirées le 25 nov. 2026 (Jules : « dans Suivi, enlève Corrections ; Réunion, je veux qu'elle
   // soit dans le mode Enregistrement de l'assistant ») : la Réunion s'ouvre depuis « Mode » dans le chat de l'Assistant ;
   // les deux pages restent à leur adresse.

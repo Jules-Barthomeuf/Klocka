@@ -150,7 +150,7 @@ et le mail cité restent. Pareil dans une fenêtre « Nouveau message ».
 
 ## L'icône (29 nov. 2026, Jules)
 
-Dans la barre, le K de Klocka seul, sur fond transparent : blanc sur une barre sombre, noir sur une barre claire, la jambe
-à la couleur Klocka (#96C0B8 ; plus foncée, #3F7466, sur une barre claire). Firefox choisit selon son thème (`theme_icons`) ;
-Chrome n'a qu'une icône et prend le K noir. La page des extensions garde le logo d'origine sur son carré noir
-(`icone-ko-*`). Chaque changement d'icône prend des noms de fichiers neufs : Firefox garde l'image d'un fichier déjà connu.
+L'étoile de Jules, blanche sur fond noir (`images/etoile-source.png`, 1024 px), recadrée autour de l'étoile pour rester
+lisible dans la case de 16 px de la barre (`images/icone-etoile-<taille>.png`). Au démarrage, le fond remet l'icône du
+manifeste (`action.setIcon({})`) : quelques versions avaient posé une autre image, que Firefox gardait. Chaque
+changement d'icône prend des noms de fichiers neufs : Firefox garde l'image d'un fichier déjà connu.

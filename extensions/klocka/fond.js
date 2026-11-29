@@ -485,6 +485,6 @@ api.runtime.onStartup?.addListener(async () => {
 });
 
 // L'icône, remise à celle du manifeste à chaque démarrage (29 nov. 2026) : quelques versions ont posé une autre image par
-// action.setIcon, et Firefox la gardait même après le rechargement. Sans chemin, Firefox revient au manifeste, et donc au K
-// transparent qui suit le thème (theme_icons) ; Chrome refuse un appel sans chemin, sans conséquence.
+// action.setIcon, et Firefox la gardait même après le rechargement. Sans chemin, Firefox revient au manifeste, et donc à
+// l'étoile ; Chrome refuse un appel sans chemin, sans conséquence.
 try { api.action?.setIcon?.({})?.catch?.(() => {}); } catch { /* Chrome */ }

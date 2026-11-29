@@ -53,3 +53,19 @@ test("extension : l'assistant aère les messages qu'il pose dans WhatsApp, pas l
   assert.match(cadreExtension({ canal: 'whatsapp', titre: 'Paul', fil: 'x' }), /Sa mise en page : Aère le message/);
   assert.doesNotMatch(cadreExtension({ canal: 'mail', titre: 'Murs', fil: 'x' }), /Aère le message/);
 });
+
+test('le mode message hors d’une messagerie : rien de la page, le message à copier', () => {
+  const c = cadreExtension({ canal: 'libre', moi: 'Paul de Zulueta', fil: 'ne doit pas paraître' });
+  assert.match(c, /mode message/);
+  assert.match(c, /ne lis aucune conversation/);
+  assert.doesNotMatch(c, /ne doit pas paraître/);
+  assert.doesNotMatch(c, /lire_conversation_whatsapp/);
+});
+
+test('Gmail sans mail ouvert : un mail écrit de zéro, posé dans « Nouveau message »', () => {
+  const c = cadreExtension({ canal: 'mail', titre: '', fil: '' });
+  assert.match(c, /sans mail ouvert/);
+  assert.match(c, /Nouveau message/);
+  assert.doesNotMatch(c, /écrire la réponse dans le mail ouvert/);
+  assert.match(cadreExtension({ canal: 'mail', titre: 'Murs Lorient', fil: 'Bonjour' }), /écrire la réponse dans le mail ouvert/);
+});

@@ -29,3 +29,4 @@ export function ecrire(user, { texte = '', dernier_range } = {}, { maintenant = 
   const r = b ? Records.update(ENTITE, b.id, patch) : Records.create(ENTITE, { par: norm(user.email), ...patch });
   return { ok: true, texte: r.texte, maj_le: r.maj_le, dernier_range: r.dernier_range || null };
 }
+

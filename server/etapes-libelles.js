@@ -84,6 +84,9 @@ const LIBELLES = {
   lancer_alx: (i) => `Lancement de la prospection ALX${entre(i.ville)}`,
   ajouter_document: () => 'Ajout du document au dossier',
   creer_client_monday: (i) => `Création du client dans Twenty CRM${entre(i.nom)}`,
+  lire_fiche_crm: (i) => `Lecture de la fiche dans Twenty CRM${entre(i.nom || i.email)}`,
+  lire_fiche_monday: (i) => `Lecture de la fiche dans Twenty CRM${entre(i.nom || i.email)}`,
+  lister_fiches_crm: (i) => `Lecture du tableau ${court(i.tableau || 'clients', 30)} dans Twenty CRM${entre([i.statut, i.ville, i.texte].filter(Boolean).join(', '))}`,
   modifier_dossier: (i) => {
     const champs = Object.keys(i || {}).filter((k) => k !== 'deal_id' && k !== 'lot_index');
     return `Modification du dossier${champs.length ? ` (${champs.join(', ')})` : ''}`;

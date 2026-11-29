@@ -107,7 +107,7 @@ export function monterFicheDossier(app) {
     const texte = String(req.body?.texte || '').trim().slice(0, 4000);
     if (!texte) return refus(res, { error: 'Le message est vide.' });
     const c = req.body?.contexte && typeof req.body.contexte === 'object' ? req.body.contexte : {};
-    const contexte = { page: 'extension', moi: String(user.full_name || user.email || ''), canal: ['mail', 'chat'].includes(c.canal) ? c.canal : 'whatsapp', titre: String(c.titre || '').slice(0, 200), fil: String(c.fil || '').slice(0, 60000), conversations: Array.isArray(c.conversations) ? c.conversations.slice(0, 60).map(String) : [] };
+    const contexte = { page: 'extension', moi: String(user.full_name || user.email || ''), canal: ['mail', 'chat', 'libre'].includes(c.canal) ? c.canal : 'whatsapp', titre: String(c.titre || '').slice(0, 200), fil: String(c.fil || '').slice(0, 60000), conversations: Array.isArray(c.conversations) ? c.conversations.slice(0, 60).map(String) : [] };
     // Sa façon d'écrire (ses messages envoyés et ses retouches), pour les messages que l'assistant pose dans la case.
     try { contexte.style = (await import('../fiche-dossier/modele.js')).styleDe(user.email); } catch { contexte.style = null; }
     const { ouvrirFlux } = await import('../flux.js');

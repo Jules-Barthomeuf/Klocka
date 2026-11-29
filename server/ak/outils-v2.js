@@ -41,9 +41,12 @@ export const GROUPES = [
   { nom: 'boite', actions: { liste: 'boite_recue', lire: 'lire_mail', du_dossier: 'mails_du_dossier', deposer: 'deposer_mail', preanalyser: 'preanalyser_mail' },
     tete: "Les boîtes mail de l'équipe connectées à Klocka : liste (les mails reçus, une ligne chacun), lire (un mail entier), du_dossier (les mails d'un dossier, à résumer), deposer (un mail de compléments sur le dossier de son bien, sans doublon), preanalyser (la fiche d'un mail reçu). Pour tout faire d'un mail (dossier, préanalyse, Twenty CRM), faire_tout. Rend les mails ou ce qui a été fait." },
   { nom: 'faire_tout', seul: 'faire_tout' },
-  { nom: 'monday_lire', seul: 'lire_fiche_monday' },
-  { nom: 'monday_ecrire', actions: { dossier: 'pousser_dossier_monday', projet: 'pousser_projet_monday', agent: 'creer_agent_monday', client: 'creer_client_monday' },
-    tete: "Écrire dans Twenty CRM (un tiers) : dossier ou projet dans le tableau Propriétés, agent dans Agent immobilier, client dans Clients. Seulement quand on le demande, et tu dis ce qui a été posé. Pour lire Twenty CRM, monday_lire." },
+  // Twenty CRM, le seul CRM depuis l'arrêt de Monday (6 nov. 2026) : crm_lire et crm_ecrire (29 nov. 2026, avant monday_lire
+  // et monday_ecrire, encore traduits par versAncien). La liste filtrée (« qui est en prospect ? ») vient d'arriver.
+  { nom: 'crm_lire', actions: { liste: 'lister_fiches_crm', fiche: 'lire_fiche_crm' },
+    tete: "Lire Twenty CRM, le CRM de Klocka (clients, prospects, agents, propriétés). liste : les fiches d'un tableau avec des filtres (« qui est en prospect ? », « mes clients à Nice », « les clients au statut Recherche ») : le total, 20 fiches, suite pour les suivantes ; fiche : une personne ou un bien en détail (« qu'est-ce qu'on a sur Raphaël ? »), par nom, mail ou crm_id. Jamais une fiche après l'autre pour faire une liste." },
+  { nom: 'crm_ecrire', actions: { dossier: 'pousser_dossier_monday', projet: 'pousser_projet_monday', agent: 'creer_agent_monday', client: 'creer_client_monday' },
+    tete: "Écrire dans Twenty CRM (un tiers) : dossier ou projet dans le tableau Propriétés, agent dans Agent immobilier, client dans Clients. Seulement quand on le demande, et tu dis ce qui a été posé. Pour lire Twenty CRM, crm_lire." },
   { nom: 'rediger_loi', seul: 'rediger_loi' },
   { nom: 'prospection', actions: { note_d_appel: 'note_d_appel', appels_du_jour: 'appels_du_jour', noter_appel: 'noter_appel', ajouter_prospect: 'ajouter_prospect', agents: 'chercher_agents', fiche_client: 'fiche_client_decouverte' },
     tete: "La prospection des agents et les clients : note_d_appel (une note dictée ou collée, la fiche Twenty CRM de l'agent se met à jour), appels_du_jour, noter_appel (ce qu'un agent a dit, raconté : un appel eu, un rappel, ou un échange sans téléphone ; ses actions s'affichent dans le chat, à valider ; pas de preparer_mail pour cet échange), ajouter_prospect, agents (les agents que la plateforme connaît), fiche_client (le compte rendu d'un appel de découverte avec un futur client). Rien ne part vers un agent : tout se valide sur la page Prospection." },
@@ -109,8 +112,13 @@ export function outilsV2(anciens, { listeProcedures = '' } = {}) {
   return defs;
 }
 
+// Les anciens noms de groupes, pour un appel d'une conversation déjà enregistrée.
+const ANCIENS_GROUPES = { monday_lire: { nom: 'crm_lire', action: 'fiche' }, monday_ecrire: { nom: 'crm_ecrire' } };
+
 /** Pure : l'appel v2 traduit en appel de l'ancien outil, ou null s'il n'est pas un outil v2. */
 export function versAncien({ name, input = {} } = {}) {
+  const ancien = ANCIENS_GROUPES[name];
+  if (ancien) return versAncien({ name: ancien.nom, input: ancien.action ? { action: ancien.action, ...input } : input });
   const g = GROUPES.find((x) => x.nom === name);
   if (!g) return null;
   if (g.seul) { const c = cible(g.seul); return { name: c.outil, input: { ...input, ...c.fixe } }; }

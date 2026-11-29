@@ -8,14 +8,15 @@
   color-scheme: dark;
   --fond: #000000; --barre: #1c1e1d; --barre-relief: #2a2c2b; --encre: #f2f2f0; --craie: #c9cbc7; --ardoise: #9a9c99;
   --brume: #808280; --trait: rgba(242, 243, 245, 0.08); --bord-doux: rgba(242, 243, 245, 0.16); --bord-vif: rgba(242, 243, 245, 0.24);
-  --relief: rgba(242, 243, 245, 0.07); --pervenche: #a6abf2; --pervenche-fonce: #1d1f3d; --vert: #21c063; --alerte: #e8746a;
+  --relief: rgba(242, 243, 245, 0.07); --pervenche: #a6abf2; --pervenche-fonce: #10166f; --vert: #21c063; --alerte: #e8746a;
+  --encre-rgb: 242 242 240; --accent-voile: rgb(166 171 242 / 0.2);
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; }
 body {
   width: 400px; height: 580px; display: flex; flex-direction: column; overflow: hidden;
   background: var(--fond); color: var(--encre);
-  font: 14px/1.55 "Instrument Sans", Inter, system-ui, -apple-system, sans-serif;
+  font: 15px/1.55 "Instrument Sans", Inter, system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 button { font: inherit; cursor: pointer; color: inherit; background: transparent; border: 0; padding: 0; }
@@ -24,7 +25,7 @@ button { font: inherit; cursor: pointer; color: inherit; background: transparent
 /* L'en-tête : la barre, puis la conversation. */
 .entete { flex: none; border-bottom: 1px solid var(--trait); }
 .barre { position: relative; display: flex; align-items: center; justify-content: flex-end; height: 44px; padding: 0 8px; }
-.marque { position: absolute; left: 50%; transform: translateX(-50%); font-size: 15px; font-weight: 500; }
+.marque { position: absolute; left: 50%; transform: translateX(-50%); font-size: 24px; font-weight: 500; letter-spacing: -0.02em; }
 .outils { display: flex; gap: 2px; }
 .roue { position: absolute; left: 8px; top: 7px; }
 /* Le menu de la roue : la taille du texte, la fenêtre à part. */
@@ -45,7 +46,7 @@ body.seule { width: auto; height: auto; }
 .lieu { display: flex; align-items: center; gap: 10px; padding: 0 14px 10px; }
 .lieu:empty { display: none; }
 .lieu .quoi { flex: 1; min-width: 0; }
-.lieu .nom { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lieu .nom { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lieu .etat { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ardoise); }
 .lieu .point { width: 6px; height: 6px; border-radius: 50%; background: var(--brume); flex: none; }
 .lieu .point.lue { background: var(--vert); }
@@ -63,16 +64,97 @@ body.seule { width: auto; height: auto; }
 .fil { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px; display: flex; flex-direction: column; gap: 14px; }
 .ligne { display: flex; gap: 10px; align-items: flex-start; animation: monte .25s ease-out both; }
 .ligne .corps { flex: 1; min-width: 0; padding-top: 3px; }
-.rond { width: 28px; height: 28px; border-radius: 50%; flex: none; object-fit: cover; user-select: none; }
+.rond { width: 30px; height: 30px; border-radius: 50%; flex: none; object-fit: cover; user-select: none; }
 .message { margin: 0; white-space: pre-wrap; color: var(--encre); }
 .erreur .message { color: var(--alerte); }
 .envoye { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; animation: monte .25s ease-out both; }
-.bulle { max-width: 85%; white-space: pre-wrap; border-radius: 18px; background: var(--barre); padding: 8px 14px; color: var(--encre); }
+.bulle { max-width: 85%; white-space: pre-wrap; border-radius: 18px; background: var(--barre); padding: 8px 14px; font-size: 15px; color: var(--encre); }
 @keyframes monte { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* Les modes (29 nov. 2026, Jules : « épuré au maximum ») : l'accueil liste les quatre modes, celui de la page en
+   pervenche ; dans un mode, une flèche à gauche de la roue y ramène. Pas d'onglets sous la barre. */
+.fil.plein { padding: 0; }
+.accueil { flex: 1; min-height: 100%; display: flex; flex-direction: column; animation: monte .25s ease-out both; }
+/* En haut, près de « Klocka » ; la fenêtre prend la hauteur de l'accueil, son bord à un écart de carte sous Message
+   (29 nov. 2026, Jules : « exactement ce layout, très peu d'écart »). */
+.accueil-milieu { margin: 0; padding: 44px 16px 8px; display: flex; flex-direction: column; gap: 18px; }
+body.compact { height: auto !important; }
+body.compact .fil { flex: none; overflow: visible; }
+body.compact .accueil { min-height: 0; }
+.accueil-titre { margin: 0; font-size: 24px; font-weight: 500; line-height: 1.2; letter-spacing: -0.02em; text-align: center; color: var(--encre); }
+.liste-modes { display: flex; flex-direction: column; gap: 8px; }
+
+.mode-accueil { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 10px 16px; border-radius: 16px; background: var(--barre); text-align: left; }
+.icone-mode { flex: none; display: grid; place-items: center; width: 24px; color: var(--craie); }
+.textes-mode { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.nom-mode { font-size: 15.5px; font-weight: 500; color: var(--encre); }
+.aide-mode { font-size: 13.5px; line-height: 1.35; color: var(--ardoise); }
+.mode-accueil .fleche { flex: none; display: grid; color: var(--brume); }
+.mode-accueil kbd { flex: none; font: inherit; font-size: 12.5px; font-weight: 500; padding: 2px 8px; border-radius: 7px; background: color-mix(in srgb, var(--pervenche-fonce) 14%, transparent); }
+/* La carte de la page en couleur d'accent ; au survol, c'est la carte survolée qui la prend (29 nov. 2026, Jules).
+   Fluide (Jules : « ça revient trop vite ») : tant que la souris est dans la liste, même entre deux cartes, la carte de
+   la page reste grise ; sortie de la liste, elle reprend sa couleur après une demi-seconde. Une carte quittée garde la
+   sienne un instant, le temps d'arriver sur la voisine. Le délai passe aux textes par la variable --delai. */
+.mode-accueil { --delai: .12s; transition: background-color .22s ease var(--delai); }
+.mode-accueil .icone-mode, .mode-accueil .nom-mode, .mode-accueil .aide-mode, .mode-accueil .fleche, .mode-accueil kbd { transition: color .22s ease var(--delai), background-color .22s ease var(--delai); }
+.mode-accueil:hover { --delai: 0s; }
+.mode-accueil.conseille { --delai: .5s; }
+.mode-accueil.conseille, .mode-accueil:hover { background: var(--pervenche); }
+.mode-accueil.conseille .icone-mode, .mode-accueil:hover .icone-mode { color: var(--pervenche-fonce); }
+.mode-accueil.conseille .nom-mode, .mode-accueil.conseille .fleche, .mode-accueil.conseille kbd,
+.mode-accueil:hover .nom-mode, .mode-accueil:hover .fleche, .mode-accueil:hover kbd { color: var(--pervenche-fonce); }
+.mode-accueil.conseille .aide-mode, .mode-accueil:hover .aide-mode { color: color-mix(in srgb, var(--pervenche-fonce) 78%, transparent); }
+.liste-modes:hover .mode-accueil.conseille:not(:hover) { --delai: 0s; background: var(--barre); }
+.liste-modes:hover .mode-accueil.conseille:not(:hover) .icone-mode { color: var(--craie); }
+.liste-modes:hover .mode-accueil.conseille:not(:hover) .nom-mode { color: var(--encre); }
+.liste-modes:hover .mode-accueil.conseille:not(:hover) .aide-mode { color: var(--ardoise); }
+.liste-modes:hover .mode-accueil.conseille:not(:hover) .fleche { color: var(--brume); }
+.liste-modes:hover .mode-accueil.conseille:not(:hover) kbd { color: var(--craie); background: var(--barre-relief); }
+.case-direct { flex: none; display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0 16px; padding: 14px 4px; border-top: 1px solid var(--trait); font-size: 13.5px; color: var(--craie); cursor: pointer; }
+.case-direct input { width: 18px; height: 18px; margin: 0; accent-color: var(--pervenche); }
+/* Le balayage gris du Dashboard (.k-balayage de la plateforme) : une bande pâle traverse le titre toutes les dix secondes. */
+.balayage { background-image: linear-gradient(100deg, var(--encre) 0%, var(--encre) 42%, rgb(var(--encre-rgb) / 0.35) 50%, var(--encre) 58%, var(--encre) 100%); background-size: 250% 100%; background-position: 100% 0; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: balayage 10s cubic-bezier(0.45, 0, 0.25, 1) .6s infinite; }
+@keyframes balayage { 0% { background-position: 100% 0; } 40% { background-position: 0% 0; } 100% { background-position: 0% 0; } }
+.retour { position: absolute; left: 8px; top: 7px; }
+body.dans-un-mode .roue { left: 42px; }
+body.dans-un-mode .menu { left: 42px; }
+
+/* Notes : la même Note que dans l'Assistant, en texte libre, dans sa carte grise. */
+.note-libre { flex: 1; min-height: 100%; display: flex; flex-direction: column; padding: 12px 14px 14px; }
+.tete-note { flex: none; display: flex; align-items: center; gap: 10px; padding: 0 2px 10px; }
+.titre-note { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+.etat-note { flex: 1; min-width: 0; font-size: 12.5px; color: var(--brume); }
+.etat-note.rate { color: var(--alerte); }
+.copier-note { flex: none; height: 32px; padding: 0 14px; border-radius: 999px; background: var(--barre-relief); font-size: 13.5px; color: var(--craie); }
+.copier-note:hover { color: var(--encre); }
+.carte-note { flex: 1; min-height: 0; display: flex; border-radius: 16px; background: var(--barre); }
+.champ-note { flex: 1; min-height: 240px; resize: none; border: 0; outline: none; background: transparent; color: var(--encre); font: inherit; font-size: 15px; line-height: 1.6; padding: 14px 16px; }
+.champ-note::placeholder { color: var(--brume); }
+
+/* « Lier » dans l'assistant : la recherche au-dessus de la saisie, les fiches liées en pastilles. */
+.saisie { position: relative; }
+.lier { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); z-index: 4; max-height: 300px; display: flex; flex-direction: column; border-radius: 14px; border: 1px solid var(--bord-doux); background: var(--barre); box-shadow: 0 18px 40px rgb(0 0 0 / 0.35); overflow: hidden; }
+.lier input { flex: none; border: 0; border-bottom: 1px solid var(--trait); background: transparent; color: var(--encre); font: inherit; padding: 10px 12px; outline: none; }
+.trouves { overflow-y: auto; padding: 6px; }
+.trouves .note { padding: 6px; }
+.groupe { padding: 6px 8px 2px; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--brume); }
+.trouve { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; border-radius: 8px; text-align: left; }
+.trouve:hover { background: var(--relief); }
+.trouve .nom-trouve { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; color: var(--encre); }
+.trouve .detail { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; color: var(--brume); }
+.trouve svg { flex: none; color: var(--pervenche); }
+.liens { display: flex; flex-wrap: wrap; gap: 4px; }
+.liens:not(:empty) { margin-bottom: 6px; }
+.lien-pastille { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 4px 0 10px; border-radius: 999px; background: var(--accent-voile); color: var(--encre); font-size: 12.5px; }
+.lien-pastille button { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; color: var(--craie); font-size: 14px; line-height: 1; }
+/* Le « Lier » du chat de la plateforme (LienNote.jsx) : ni contour ni pilule, l'icône et le mot ; un fond au survol. */
+.bouton-lier { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border-radius: 999px; font-size: 13.5px; color: var(--craie); transition: background .15s, color .15s; }
+.bouton-lier:hover, .bouton-lier[aria-expanded="true"] { background: var(--barre-relief); color: var(--encre); }
+.bouton-lier.lie svg { color: var(--pervenche); }
 
 /* Les pilules : en ligne, bordées, sans fond. */
 .pilules { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
-.pilule { height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--bord-doux); font-size: 13px; color: var(--craie); transition: border-color .15s, color .15s; }
+.pilule { height: 32px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--bord-doux); font-size: 13.5px; color: var(--craie); transition: border-color .15s, color .15s; }
 .pilule:hover { border-color: var(--ardoise); color: var(--encre); }
 .pilule:disabled { cursor: default; opacity: .45; }
 .pilule.principale { background: var(--pervenche); border-color: var(--pervenche); color: var(--pervenche-fonce); font-weight: 500; }
@@ -96,12 +178,12 @@ body.seule { width: auto; height: auto; }
 .fait .detail { color: var(--brume); }
 .fait + .message, .brouillon + .message { margin-top: 6px; }
 .lien-action { color: var(--pervenche); }
-.note { margin: 0; font-size: 12.5px; color: var(--brume); }
+.note { margin: 0; font-size: 13.5px; color: var(--brume); }
 .brouillon { margin-top: 6px; border-radius: 14px; border: 1px solid var(--trait); padding: 10px 12px; white-space: pre-wrap; color: var(--craie); background: var(--barre); }
 .carte { margin-top: 8px; border: 1px solid var(--trait); border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; background: var(--barre); }
 .carte.fermee { opacity: .6; }
 .carte .section { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--brume); margin-top: 2px; }
-.case { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; color: var(--craie); }
+.case { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; color: var(--craie); }
 .case input { margin-top: 4px; accent-color: var(--pervenche); }
 .case .detail { font-size: 12.5px; color: var(--brume); }
 .carte input[type="text"] { width: 100%; border: 1px solid var(--bord-doux); border-radius: 10px; background: var(--relief); color: var(--encre); padding: 6px 10px; font: inherit; font-size: 13px; outline: none; }
@@ -117,7 +199,33 @@ body.seule { width: auto; height: auto; }
 .saisie textarea:disabled { opacity: .5; }
 .envoyer { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--barre-relief); color: var(--encre); transition: opacity .15s; }
 .envoyer:disabled { opacity: .4; cursor: default; }
-.ligne-saisie { display: flex; justify-content: flex-end; margin-top: 4px; }
+.ligne-saisie { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.ligne-saisie .envoyer { margin-left: auto; }
 .saisie.cachee { display: none; }
 
 @media (prefers-reduced-motion: reduce) { .ligne, .envoye { animation: none; } .etape.ici .libelle { animation: none; color: var(--brume); background-image: none; } }
+
+/* Les réglages de la roue (29 nov. 2026, Jules) : le thème, l'une des quatre couleurs, l'agenda pour la visio. */
+.menu { width: 290px; }
+.segments-menu { display: inline-flex; gap: 2px; padding: 2px; border-radius: 999px; background: var(--barre-relief); }
+.segments-menu button { height: 26px; padding: 0 10px; border-radius: 999px; font-size: 13px; color: var(--ardoise); }
+.segments-menu button[aria-selected="true"] { background: var(--fond); color: var(--encre); }
+.pastilles-accent { display: inline-flex; gap: 8px; }
+.pastille-accent { width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(var(--encre-rgb) / 0.12); }
+.pastille-accent[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--barre), 0 0 0 4px var(--encre); }
+.menu-ligne.agenda { align-items: flex-start; }
+.textes-agenda { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.textes-agenda .note { padding: 0; }
+.bouton-menu { flex: none; height: 28px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--bord-doux); font-size: 13px; color: var(--encre); }
+.bouton-menu:hover { border-color: var(--pervenche); }
+
+/* Le mode Message hors d'une messagerie : au milieu, le titre de l'accueil, une phrase, le retour. */
+/* Remonté au milieu de la carte (29 nov. 2026, Jules) : le bloc est centré dans la hauteur de la fenêtre, en-tête compris. */
+.accueil-milieu.centre { margin: auto 0; padding-bottom: 96px; align-items: center; text-align: center; gap: 14px; }
+.oups-texte { margin: 0; max-width: 300px; font-size: 15px; line-height: 1.5; color: var(--ardoise); }
+.lien-mode { display: inline-flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 14px; color: var(--craie); }
+.lien-mode:hover { color: var(--encre); }
+
+/* Sous les modes : « Un problème ? », vers la page Feedback de Klocka ; la police et le gris des aides des cartes. */
+.lien-feedback { align-self: center; margin: 14px 0 30px; font-size: 13.5px; line-height: 1.35; color: var(--ardoise); }
+.lien-feedback:hover { color: var(--encre); }

@@ -51,8 +51,9 @@ async function lireSiPermis(tabId) {
   const ou = await page(tabId, { quoi: "ou" });
   if (!ou?.cle || !lieux[ou.cle]) throw new Error("Active d'abord l'extension pour cette conversation.");
   const lu = await page(tabId, { quoi: "lire" });
-  if (!lu?.fil) throw new Error("Je ne vois aucun message à l'écran.");
-  return { ou, lu };
+  // Gmail sans mail ouvert : un mail à écrire de zéro, rien à lire.
+  if (!lu?.fil && ou.site !== "gmail") throw new Error("Je ne vois aucun message à l'écran.");
+  return { ou, lu: lu || { fil: "", titre: "" } };
 }
 
 /** Le brouillon posé dans la case de réponse, et le message du chat qui le montre. */
@@ -65,7 +66,8 @@ async function poserBrouillon(tabId, cle, texte, message, suites) {
 const SUITES_BROUILLON = ["Plus court", "Plus chaleureux"];
 
 // Le canal vu par Klocka : un mail (Gmail), un message WhatsApp, ou un message Google Chat entre collègues.
-const canalDe = (site) => (site === "gmail" ? "mail" : site === "gchat" ? "chat" : "whatsapp");
+// « libre » : le mode message hors d'une messagerie (28 nov. 2026), sans rien lire de la page.
+const canalDe = (site) => (site === "gmail" ? "mail" : site === "gchat" ? "chat" : site === "libre" ? "libre" : "whatsapp");
 
 /** Une pilule « Répondre à Paul » : le brouillon, sans passer par le choix du geste. */
 async function repondre(tabId, lieu, libelle) {
@@ -157,6 +159,11 @@ async function outilNavigateur(tabId, lieu, ou, { nom, input = {} }, { surBrouil
   if (nom === "poser_brouillon") {
     const texte = String(input.texte || "").trim();
     if (!texte) return { ok: false, error: "Texte vide." };
+    if (ou.site === "libre") {
+      if (surBrouillon) surBrouillon({ texte, pose: false, site: "libre" });
+      else await ajouter(cle, { de: "assistant", texte: "", brouillon: { texte, pose: false, site: "libre" } });
+      return { ok: true, pose: false, a_dire: "Le message est montré dans le chat, à copier. Ne le recopie pas et ne le résume pas ; une phrase seulement si un doute est à signaler." };
+    }
     const pose = await page(tabId, { quoi: "ecrire", texte }).catch(() => ({ ok: false }));
     // Pendant une réponse de l'assistant, le brouillon rejoint sa réponse (un seul message, un seul portrait).
     if (surBrouillon) surBrouillon({ texte, pose: !!pose?.ok, site: ou.site });
@@ -178,15 +185,60 @@ async function outilNavigateur(tabId, lieu, ou, { nom, input = {} }, { surBrouil
  * Un message tapé : l'assistant de la plateforme (même moteur, mêmes outils : dossiers, projets, fiches, rappels), avec
  * la conversation ou le mail ouvert en contexte, et les trois outils du navigateur.
  */
-async function dire(tabId, lieu, texte) {
+async function dire(tabId, lieu, texte, liens = []) {
   const cle = cleChat(tabId, lieu);
   const avant = (await lireChat(cle)).messages;
-  await ajouter(cle, { de: "moi", texte });
+  await ajouter(cle, { de: "moi", texte, ...(liens.length ? { liens } : {}) });
   if (/^ranger dans klocka$/i.test(texte.trim())) return ranger(tabId, lieu, { dejaDit: true });
+  // L'assistant (lieu « libre ») : chaque échange rejoint l'Historique de la page Assistant (29 nov. 2026, Jules).
+  if (lieu === "libre") {
+    try {
+      // Une fiche liée : ce qu'on écrit s'y range, comme une note liée dans le chat de la plateforme (« Ce que j'en
+      // retiens », à cocher) ; une vraie demande repart à l'assistant.
+      if (liens.length && (await noteLiee(cle, texte, liens))) return;
+      await repondreAssistant(tabId, lieu, cle, avant, liens.length ? `${texte}\n\n(Lié à : ${liens.map((l) => l.nom).join(", ")})` : texte);
+    } finally { await garderHistorique(cle).catch(() => {}); }
+    return;
+  }
+  await repondreAssistant(tabId, lieu, cle, avant, texte);
+}
+
+/** Une note sur les fiches liées : rend vrai si elle est rangée en proposition, faux si c'est une demande. */
+async function noteLiee(cle, texte, liens) {
+  await travail(cle, "Je range la note…");
+  try {
+    const r = await klocka("/api/fiche-dossier/notes", { methode: "POST", corps: { texte, liens: liens.map(({ cle: c, genre, nom }) => ({ cle: c, genre, nom })) } });
+    if (r.nature !== "note") return false;
+    await ajouter(cle, { de: "assistant", texte: "Voilà ce que j'en retiens. Décoche ce que tu ne veux pas garder.", proposition: { note_id: r.note_id, contenu: r.proposition, etat: "ouverte" } });
+    return true;
+  } catch (e) {
+    await ajouter(cle, { de: "assistant", texte: e.message, erreur: true });
+    return true;
+  } finally {
+    await travail(cle, null);
+  }
+}
+
+/** Le fil de l'assistant de l'extension, enregistré comme une conversation de la page Assistant (son Historique). */
+async function garderHistorique(cle) {
+  const c = await lireChat(cle);
+  const messages = c.messages.filter((m) => !m.erreur).map((m) => {
+    const le = new Date(m.le || Date.now()).toISOString();
+    if (m.de === "moi") return { role: "user", contenu: m.texte, le };
+    const contenu = [m.fait, m.texte, m.brouillon?.texte ? `Le message, à copier :\n${m.brouillon.texte}` : null].filter(Boolean).join("\n\n");
+    return { role: "assistant", contenu, le, ...(m.memoire ? { memoire: m.memoire } : {}) };
+  }).filter((m) => m.contenu);
+  if (!messages.some((m) => m.role === "user")) return;
+  const r = await klocka("/api/assistant/conversations", { methode: "POST", corps: { id: c.conversation_id || null, messages } });
+  if (r?.id && r.id !== c.conversation_id) await ecrireChat(cle, (x) => ({ ...x, conversation_id: r.id }));
+}
+
+async function repondreAssistant(tabId, lieu, cle, avant, texte) {
   await travail(cle, "Je regarde…");
   let brouillon = null;
   try {
-    const { ou, lu } = await lireSiPermis(tabId);
+    // Le mode message (lieu « libre ») ne lit rien : ni page, ni conversation.
+    const { ou, lu } = lieu === "libre" ? { ou: { site: "libre" }, lu: { fil: "", titre: "" } } : await lireSiPermis(tabId);
     const { lieux } = await reglages();
     // Ce que ses outils avaient lu (une autre conversation, un dossier) revient avec chaque réponse : sans cela, il
     // croirait ne pas l'avoir fait.
@@ -254,13 +306,100 @@ async function envoye({ cle, canal, pour, texte, initial }) {
   await klocka("/api/extension/envoye", { methode: "POST", corps: { canal, pour, texte, initial } }).catch(() => {});
 }
 
-api.runtime.onMessage.addListener((msg, de) => {
+// --- Le mode visio (28 nov. 2026) ------------------------------------------------------------------------------
+// Le panneau (visio.js, dans Meet ou Teams) ne parle pas à Klocka lui-même : la page de la visio n'a ni la session de
+// Klocka ni le droit d'y écrire. Il passe par ici, pour ses requêtes (visio:api) et pour le son (une connexion par voix :
+// Paul, le client, puis le ressenti dicté), relayé au relais de transcription de Klocka avec un jeton.
+
+/** Une requête du panneau, rendue telle quelle ; une erreur devient { error }. */
+async function visioApi({ chemin, methode = "GET", corps = null }) {
+  if (!String(chemin || "").startsWith("/api/visio/")) return { error: "Chemin refusé." };
+  try { return await klocka(chemin, { methode, corps }); } catch (e) {
+    // Une Klocka qui ne connaît pas encore le mode visio (pas déployé là) : le dire, et proposer la Klocka locale.
+    if (/ 404\.?$/.test(e.message)) {
+      const { base } = await reglages();
+      return { error: `Le mode visio n'est pas encore sur ${base.replace(/^https?:\/\//, "")} : il n'existe que sur ta Klocka locale pour l'instant.`, pas_deploye: true, base };
+    }
+    return { error: e.message };
+  }
+}
+
+const versOctets = (b64) => { const s = atob(b64); const o = new Uint8Array(s.length); for (let i = 0; i < s.length; i += 1) o[i] = s.charCodeAt(i); return o; };
+
+api.runtime.onConnect.addListener((port) => {
+  if (port.name !== "visio") return;
+  const voix = new Map(); // qui -> { ws, voulu, attente: [] }
+  let ouvert = true;
+  const dire = (m) => { if (ouvert) try { port.postMessage(m); } catch { /* panneau fermé */ } };
+
+  async function ouvrirVoix(qui) {
+    const v = voix.get(qui) || { ws: null, voulu: true, attente: [] };
+    v.voulu = true;
+    voix.set(qui, v);
+    if (v.ws && v.ws.readyState <= WebSocket.OPEN) return;
+    let jeton;
+    try { jeton = (await klocka("/api/visio/jeton", { methode: "POST", corps: {} })).jeton; } catch (e) { dire({ quoi: "etat", qui, etat: "erreur", message: e.message }); return; }
+    const { base } = await reglages();
+    const ws = new WebSocket(`${base.replace(/\/+$/, "").replace(/^http/, "ws")}/api/prospection/ecoute?jeton=${encodeURIComponent(jeton)}`);
+    ws.binaryType = "arraybuffer";
+    v.ws = ws;
+    ws.onopen = () => { for (const b of v.attente.splice(0)) ws.send(b); };
+    ws.onmessage = (e) => {
+      let m;
+      try { m = JSON.parse(e.data); } catch { return; }
+      if (m.type === "pret") dire({ quoi: "etat", qui, etat: "pret" });
+      else if (m.type === "delta") dire({ quoi: "texte", qui, delta: m.texte || "" });
+      else if (m.type === "fin") dire({ quoi: "fin", qui, texte: m.texte || "" });
+      else if (m.type === "erreur") dire({ quoi: "etat", qui, etat: "erreur", message: m.message });
+    };
+    ws.onclose = () => {
+      if (v.ws !== ws) return;
+      v.ws = null;
+      dire({ quoi: "coupure", qui });
+      // Coupée pendant la visio (session de transcription finie, réseau) : on la rouvre, le texte continue.
+      if (v.voulu && ouvert) setTimeout(() => { if (v.voulu && ouvert) ouvrirVoix(qui); }, 800);
+    };
+  }
+
+  function fermerVoix(qui) {
+    const v = voix.get(qui);
+    if (!v) return;
+    v.voulu = false;
+    v.attente = [];
+    const ws = v.ws;
+    if (ws?.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ type: "fin" }));
+      setTimeout(() => { try { ws.close(); } catch { /* déjà fermée */ } }, 3000);
+    } else if (ws) try { ws.close(); } catch { /* déjà fermée */ }
+  }
+
+  port.onMessage.addListener((m) => {
+    if (m?.quoi === "son") {
+      const v = voix.get(m.qui);
+      if (!v?.voulu) return;
+      const octets = versOctets(m.b64);
+      if (v.ws?.readyState === WebSocket.OPEN) v.ws.send(octets);
+      else if (v.attente.length < 150) v.attente.push(octets); // 15 s de son, le temps d'ouvrir
+    } else if (m?.quoi === "ouvrir") for (const q of [].concat(m.voix || [])) ouvrirVoix(q);
+    else if (m?.quoi === "fermer") for (const q of [].concat(m.voix || [...voix.keys()])) fermerVoix(q);
+  });
+  port.onDisconnect.addListener(() => { ouvert = false; for (const q of [...voix.keys()]) fermerVoix(q); });
+});
+
+api.runtime.onMessage.addListener((msg, de, rendre) => {
+  if (msg?.quoi === "visio:api") { visioApi(msg).then(rendre); return true; }
   const { tabId, lieu } = msg || {};
   if (msg?.quoi === "ouvrir") { ouvrir(de?.tab).catch(() => {}); return undefined; }
+  // La flèche du panneau visio : la fenêtre s'ouvre sur l'accueil et ses quatre modes (29 nov. 2026).
+  // Le panneau la montre dans la page, à sa place (29 nov. 2026, Jules : « pas dans une fenêtre à part : dans la page même,
+  // comme si on avait cliqué sur l'extension ») ; il lui faut le numéro de son onglet.
+  if (msg?.quoi === "accueil") { const id = de?.tab?.id; if (!id) { rendre?.({ error: "Onglet inconnu." }); return false; } etats.set({ [`mode:${id}`]: "accueil" }).then(() => rendre({ tabId: id })).catch(() => rendre({ tabId: id })); return true; }
   if (msg?.quoi === "envoye") { envoye(msg); return undefined; }
   if (msg?.quoi === "repondre") repondre(tabId, lieu, msg.libelle);
   else if (msg?.quoi === "ranger") ranger(tabId, lieu);
-  else if (msg?.quoi === "dire") dire(tabId, lieu, String(msg.texte || "").slice(0, 2000));
+  else if (msg?.quoi === "dire") dire(tabId, lieu, String(msg.texte || "").slice(0, 2000), Array.isArray(msg.liens) ? msg.liens.filter((l) => l?.cle).slice(0, 8) : []);
+  // Une nouvelle conversation de l'assistant : l'ancienne reste dans l'Historique de la page Assistant.
+  else if (msg?.quoi === "effacer") etats.remove(cleChat(tabId, lieu));
   else if (msg?.quoi === "valider") valider(tabId, lieu, msg.id, msg.garde, msg.reponses);
   else if (msg?.quoi === "laisser") laisser(tabId, lieu, msg.id);
   return undefined;
@@ -290,3 +429,4 @@ api.tabs.onRemoved.addListener(async (tabId) => {
   const cles = Object.keys(tout || {}).filter((k) => k.startsWith(`chat:${tabId}:`) || k === `seule:${tabId}`);
   if (cles.length) await etats.remove(cles);
 });
+

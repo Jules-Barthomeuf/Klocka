@@ -8,6 +8,7 @@
 import { fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { currentUser } from './contexte.js';
+import { personneDuJeton } from './visio/jetons.js';
 
 const CHEMIN = '/api/prospection/ecoute';
 export { reglageSession } from './ecoute-relais.js';
@@ -25,7 +26,9 @@ export function brancherEcoute(serveur) {
   processusEcoute();
   serveur.on('upgrade', (req, socket, tete) => {
     if (!String(req.url || '').startsWith(CHEMIN)) return;
-    const user = currentUser(req);
+    // Depuis une visio (Meet, Teams), l'extension n'a pas le cookie de Klocka : elle passe un jeton (server/visio/jetons.js).
+    const jeton = new URL(req.url, 'http://x').searchParams.get('jeton');
+    const user = jeton ? personneDuJeton(jeton) : currentUser(req);
     if (user?.role !== 'admin') { socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n'); socket.destroy(); return; }
     const p = processusEcoute();
     p.send({ type: 'client', url: req.url, headers: req.headers, tete: Buffer.from(tete || []).toString('base64'), qui: user.email }, socket);

@@ -161,7 +161,8 @@ function carteProposition(m, occupe) {
 function vueMessage(m, dernier, occupe) {
   if (m.de === "moi") {
     return el("div", { classe: "envoye" },
-      el("div", { classe: "bulle" }, m.texte));
+      el("div", { classe: "bulle" }, m.texte),
+      m.liens?.length ? el("span", { classe: "etat-note" }, `Lié à ${m.liens.map((l) => l.nom).join(", ")}`) : null);
   }
   if (m.fait) return ligne(el("div", { classe: "fait" }, icone(COCHE), el("div", {}, m.fait, m.detail ? el("span", { classe: "detail" }, ` · ${m.detail}`) : null)));
   const corps = [frise(m.etapes, { id: m.id })];
@@ -169,7 +170,10 @@ function vueMessage(m, dernier, occupe) {
     // D'abord ce qui est fait (le brouillon posé), puis ce qu'il en dit. Posé dans la case, le texte se lit là où il
     // partira : le chat ne le répète pas. Seulement si la case manque.
     const ici = m.brouillon.site === "gmail" ? "Gmail" : m.brouillon.site === "gchat" ? "Google Chat" : "WhatsApp";
-    if (m.brouillon.pose) corps.push(el("div", { classe: "fait" }, icone(COCHE), `Écrit dans ${ici}, pas envoyé.`));
+    const copie = () => el("button", { classe: "lien-action", type: "button", onclick: (e) => copier(m.brouillon.texte, e.target, "Copier") }, "Copier");
+    // Le mode message (aucune case où écrire) : le texte se montre, à copier.
+    if (m.brouillon.site === "libre") corps.push(el("div", { classe: "fait" }, el("span", {}, "Le message, à copier. "), copie()), el("div", { classe: "brouillon" }, m.brouillon.texte));
+    else if (m.brouillon.pose) corps.push(el("div", { classe: "fait" }, icone(COCHE), `Écrit dans ${ici}, pas envoyé.`));
     else {
       const b = el("button", { classe: "lien-action", type: "button", onclick: (e) => copier(m.brouillon.texte, e.target, "Copier") }, "Copier");
       corps.push(el("div", { classe: "fait" }, el("span", {}, `Je n'ai pas pu écrire dans ${ici}. `), b), el("div", { classe: "brouillon" }, m.brouillon.texte));
@@ -187,9 +191,20 @@ function vueMessage(m, dernier, occupe) {
 // l'ajout de Google Chat : « j'ai fait ça et ça ne fonctionne pas ») : sans cet accès, le script de la page ne se charge
 // pas, et la fenêtre ne recevait aucune réponse.
 const SITES = [
-  { nom: "WhatsApp", origine: "https://web.whatsapp.com/*", hote: "web.whatsapp.com" },
-  { nom: "Gmail", origine: "https://mail.google.com/*", hote: "mail.google.com" },
-  { nom: "Google Chat", origine: "https://chat.google.com/*", hote: "chat.google.com" },
+  { nom: "WhatsApp", origine: "https://web.whatsapp.com/*", hote: "web.whatsapp.com", messagerie: true },
+  { nom: "Gmail", origine: "https://mail.google.com/*", hote: "mail.google.com", messagerie: true },
+  { nom: "Google Chat", origine: "https://chat.google.com/*", hote: "chat.google.com", messagerie: true },
+  { nom: "Google Meet", origine: "https://meet.google.com/*", hote: "meet.google.com", visio: true },
+  { nom: "Teams", origine: "https://teams.microsoft.com/*", hote: "teams.microsoft.com", visio: true },
+  { nom: "Teams", origine: "https://teams.live.com/*", hote: "teams.live.com", visio: true },
+];
+// Les autres visios dans le navigateur (29 nov. 2026, Jules : « Teams, Meet, Zoom ou autres trucs de visio ») : le
+// panneau s'y pose au clic, sans script chargé d'avance (l'accès à l'onglet vient de ce clic).
+const VISIOS_TARDIVES = [
+  { nom: "Zoom", re: /(^|\.)zoom\.us$/ },
+  { nom: "Jitsi", re: /^meet\.jit\.si$/ },
+  { nom: "Whereby", re: /(^|\.)whereby\.com$/ },
+  { nom: "Webex", re: /(^|\.)webex\.com$/ },
 ];
 const recharger = async () => {
   await api.tabs.reload(onglet.id);
@@ -197,10 +212,19 @@ const recharger = async () => {
   setTimeout(dessiner, 4000);
 };
 
-/** Aucun script ne répond dans l'onglet : un accès refusé, une page ouverte avant l'extension, ou un autre site. */
+/** Le site de l'onglet, s'il est de ceux que l'extension connaît. */
+async function siteDeLOnglet() {
+  const url = (await api.tabs.get(onglet.id).catch(() => null))?.url || "";
+  let hote = "";
+  try { hote = new URL(url).hostname; } catch { return null; }
+  const tardive = VISIOS_TARDIVES.find((x) => x.re.test(hote));
+  return SITES.find((x) => x.hote === hote) || (tardive ? { nom: tardive.nom, hote, visio: true, tardif: true } : null);
+}
+
+/** Une messagerie dont le script ne répond pas : un accès refusé, ou une page ouverte avant l'extension. */
 async function sansReponse() {
   const manquants = [];
-  for (const x of SITES) if (!(await api.permissions.contains({ origins: [x.origine] }).catch(() => true))) manquants.push(x);
+  for (const x of SITES.filter((y) => y.messagerie)) if (!(await api.permissions.contains({ origins: [x.origine] }).catch(() => true))) manquants.push(x);
   if (manquants.length) {
     const noms = manquants.map((x) => x.nom).join(", ").replace(/, ([^,]*)$/, " et $1");
     return ligne(
@@ -209,19 +233,29 @@ async function sansReponse() {
       pilules([pilule(`Autoriser ${noms}`, () => api.permissions.request({ origins: manquants.map((x) => x.origine) }).then((ok) => (ok ? recharger() : dessiner())).catch(() => dessiner()), { principale: true })]),
     );
   }
-  const url = (await api.tabs.get(onglet.id).catch(() => null))?.url || "";
-  const site = SITES.find((x) => { try { return new URL(url).hostname === x.hote; } catch { return false; } });
-  if (site) {
+  const site = await siteDeLOnglet();
+  if (site?.messagerie) {
     return ligne(
       message(`Cette page ${site.nom} était ouverte avant que je sois chargé : recharge-la, et je la lis.`),
       pilules([pilule("Recharger la page", recharger, { principale: true })]),
     );
   }
-  return ligne(message("Ouvre une conversation dans WhatsApp Web ou Google Chat, ou un mail dans Gmail, puis clique de nouveau sur moi."));
+  // Hors d'une messagerie (29 nov. 2026, Jules : « un petit truc sympa pour dire : non, retourne au message ; un peu
+  // drôle ») : au milieu, la police de l'accueil.
+  // Le nom de la page (29 nov. 2026, Jules : « t'es bête ou quoi, t'es encore dans Google Meet »).
+  const ici = site?.nom || (() => { try { return new URL(onglet?.url || "").hostname.replace(/^www\./, ""); } catch { return null; } })() || "cette page";
+  return el("div", { classe: "accueil oups" }, el("div", { classe: "accueil-milieu centre" },
+    el("h1", { classe: "accueil-titre balayage" }, `T'es bête ou quoi\u00a0? T'es encore dans ${ici}`),
+    el("button", { type: "button", classe: "lien-mode", onclick: retourAccueil }, icone("m15 18-6-6 6-6", 16, 1.8), "Choisir un autre mode")));
 }
 
 /** La question d'ouverture : ce que l'assistant propose, en pilules empilées. */
 function ouverture(occupe) {
+  // L'assistant (29 nov. 2026, Jules : « juste un chat ; on retrouve l'historique dans la page Assistant ; on peut lier
+  // des fiches, tout faire ») : le même moteur que le chat de la plateforme, sans lire la page.
+  // Gmail sans mail ouvert (29 nov. 2026, Jules : « on peut créer un truc from scratch ») : un mail de zéro.
+  if (ou.site === "gmail" && !ou.sujet) return ligne(message("Dis-moi ce que tu as en tête, et c'est parti."));
+  if (ou.site === "libre") return ligne(message("Que veux-tu que je fasse\u00a0? Un dossier, une fiche, un rappel, un message à écrire. « Lier » range ce que tu écris sur une fiche. Cette conversation se retrouve dans l'Historique de l'Assistant."));
   // Le prénom de l'auteur du dernier message reçu, jamais le nom d'un groupe.
   const qui = prenom(ou.dernier);
   const repondre = qui ? `Répondre à ${qui}` : "Écrire la réponse";
@@ -232,6 +266,167 @@ function ouverture(occupe) {
       ou.site !== "gmail" ? pilule("Copier la conversation", async (e) => { const lu = await api.tabs.sendMessage(onglet.id, { quoi: "lire" }); await copier(lu?.fil || "", e.target, "Copier la conversation"); }) : null,
     ]),
   );
+}
+
+// --- Les modes (29 nov. 2026, Jules) ------------------------------------------------------------------------------
+// « Quand on ouvre l'extension, il y a juste Assistant, Notes, Visio et Message ; une fois dans un mode, en haut, une
+// petite flèche à gauche de la roue pour revenir ; pas d'onglets sous Klocka : épuré au maximum. » L'accueil montre les
+// quatre modes, celui qui va avec la page en pervenche ; « Ouvrir directement » (messageries, visios) saute l'accueil.
+// `mode:<onglet>` vaut le mode choisi, ou « accueil » après la flèche (l'ouverture directe ne repasse pas par-dessus).
+const cleMode = () => `mode:${onglet?.id}`;
+let ouBrut = null;
+let modeCourant = null;
+
+const CAMERA = ["m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5", "M4 6h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"];
+const BULLE = "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z";
+const CRAYON = ["M12 20h9", "M16.38 3.62a1 1 0 0 1 3 3L7.37 18.64a2 2 0 0 1-.85.5l-2.87.84a.5.5 0 0 1-.62-.62l.84-2.87a2 2 0 0 1 .5-.85z"];
+const MODES = [
+  ["assistant", "Assistant", ETINCELLE, "Un chat avec Klocka : dossiers, fiches, rappels"],
+  ["notes", "Notes", CRAYON, "Ta Note, la même que dans l'Assistant"],
+  ["visio", "Visio", CAMERA, "Découverte ou présentation, transcrite pendant l'appel"],
+  ["message", "Message", BULLE, "Répondre dans WhatsApp, Gmail ou Google Chat"],
+];
+const raccourci = () => (/Mac/.test(navigator.platform) ? "⌘ K" : "Ctrl K");
+
+async function choisirMode(k, site) {
+  if (k === "visio") return ouvrirVisio(site);
+  await etats.set({ [cleMode()]: k });
+  liens = [];
+  return dessiner();
+}
+const retourAccueil = async () => { await etats.set({ [cleMode()]: "accueil" }); liens = []; $("lier").hidden = true; dessiner(); };
+$("retour").addEventListener("click", retourAccueil);
+$("nouveau").addEventListener("click", () => envoyer("effacer"));
+
+/** L'accueil : les quatre modes, celui de la page en couleur d'accent (sans case « Ouvrir directement » : Jules, 29 nov.). */
+function accueil(genre, site) {
+  const conseille = genre === "message" ? "message" : genre === "visio" ? "visio" : "assistant";
+  const lignes = MODES.map(([k, nom, chemins, aide]) => el("button", { type: "button", classe: `mode-accueil${k === conseille ? " conseille" : ""}`, onclick: () => choisirMode(k, site) },
+    el("span", { classe: "icone-mode" }, icone(chemins, 18, 1.8)),
+    el("span", { classe: "textes-mode" }, el("span", { classe: "nom-mode" }, nom), el("span", { classe: "aide-mode" }, aide)),
+    k === "visio" && !site?.tardif && genre === "visio" ? el("kbd", {}, raccourci()) : el("span", { classe: "fleche" }, icone(CHEVRON_DROITE, 14, 2))));
+  return el("div", { classe: "accueil" },
+    el("div", { classe: "accueil-milieu" }, el("h1", { classe: "accueil-titre balayage" }, "Que veux-tu faire\u00a0?"), el("div", { classe: "liste-modes" }, lignes)),
+    // Un souci, une idée (29 nov. 2026, Jules) : la page Feedback de Klocka, dans un onglet.
+    el("button", { type: "button", classe: "lien-feedback", title: "Signaler un problème ou proposer une idée", onclick: async () => {
+      const { base } = await reglages();
+      await api.tabs.create({ url: `${base.replace(/\/+$/, "")}/Feedback` });
+      window.close();
+    } }, "Un problème\u00a0?"));
+}
+const CHEVRON_DROITE = "m9 18 6-6-6-6";
+
+// --- Notes (29 nov. 2026, Jules : « juste du texte libre, on n'écrit pas dans un chat ; vraiment comme l'onglet Note de
+// l'Assistant ») : la même Note (BrouillonPerso), dans sa carte grise, enregistrée une seconde après la dernière frappe ;
+// « Copier » en haut. -------------------------------------------------------------------------------------------------
+let note = { charge: false, garde: "", texte: "", erreur: null };
+let attenteNote = null;
+async function chargerNote() {
+  try { const r = await klockaIci("/api/fiche-dossier/brouillon"); note = { charge: true, garde: r.texte || "", texte: r.texte || "", erreur: null }; } catch (e) { note = { ...note, erreur: e.message }; }
+}
+async function enregistrerNote() {
+  if (note.texte === note.garde) return;
+  const t = note.texte;
+  try { const r = await klockaIci("/api/fiche-dossier/brouillon", { methode: "PUT", corps: { texte: t } }); note.garde = r.texte; etatNote(note.texte === note.garde ? "Enregistrée" : ""); } catch (e) { etatNote(e.message, true); }
+}
+function etatNote(t, mal = false) { const x = document.querySelector(".etat-note"); if (x) { x.textContent = t; x.classList.toggle("rate", mal); } }
+async function vueNotes(m) {
+  if (!note.charge) await chargerNote();
+  const champ = el("textarea", { classe: "champ-note", placeholder: "À vous maintenant", "aria-label": "La note", disabled: !note.charge });
+  champ.value = note.texte;
+  champ.addEventListener("input", (e) => {
+    note.texte = e.target.value;
+    etatNote("");
+    clearTimeout(attenteNote);
+    attenteNote = setTimeout(enregistrerNote, 1000);
+  });
+  const boutonCopier = el("button", { type: "button", classe: "copier-note", onclick: async (e) => {
+    const z = champ;
+    const passage = z.selectionEnd > z.selectionStart ? z.value.slice(z.selectionStart, z.selectionEnd) : z.value;
+    if (!passage.trim()) return;
+    await copierTexte(passage.trim(), e.target, "Copier");
+  } }, "Copier");
+  m.push(el("div", { classe: "note-libre" },
+    el("div", { classe: "tete-note" }, el("span", { classe: "titre-note" }, "Note"), el("span", { classe: "etat-note" + (note.erreur ? " rate" : "") }, note.erreur || ""), boutonCopier),
+    el("div", { classe: "carte-note" }, champ)));
+  setTimeout(() => { champ.focus(); champ.setSelectionRange(champ.value.length, champ.value.length); }, 30);
+  return { ouverte: false, occupe: false };
+}
+// Fermer la fenêtre n'attend pas la seconde : ce qui est tapé part tout de suite.
+window.addEventListener("pagehide", () => { if (modeCourant === "notes" && note.texte !== note.garde) enregistrerNote(); });
+const copierTexte = (t, bouton, mot) => copier(t, bouton, mot);
+
+/** Klocka, appelé de la fenêtre même (la session du navigateur suffit). */
+async function klockaIci(chemin, { methode = "GET", corps = null } = {}) {
+  const { base } = await reglages();
+  let rep;
+  try {
+    rep = await fetch(`${base.replace(/\/+$/, "")}${chemin}`, { method: methode, credentials: "include", headers: corps ? { "Content-Type": "application/json" } : {}, body: corps ? JSON.stringify(corps) : undefined });
+  } catch { throw new Error(`Klocka ne répond pas à ${base}.`); }
+  if (rep.status === 401 || rep.status === 403) throw new Error("Connecte-toi à Klocka dans ce navigateur, avec un compte de l'équipe.");
+  const j = await rep.json().catch(() => ({}));
+  if (!rep.ok) throw new Error(j.error || `Klocka a répondu ${rep.status}.`);
+  return j;
+}
+
+// --- « Lier », dans l'assistant : comme le chat de la plateforme, ce qu'on écrit se range sur les fiches liées ---------
+let liens = [];
+const GROUPES = [["biens", "Biens"], ["agents", "Agents"], ["clients", "Clients"]];
+function dessinerLiens() {
+  $("bouton-lier").classList.toggle("lie", liens.length > 0);
+  $("liens").replaceChildren(...liens.map((l) => el("span", { classe: "lien-pastille" }, l.nom,
+    el("button", { type: "button", "aria-label": `Retirer ${l.nom}`, onclick: () => { liens = liens.filter((x) => x.cle !== l.cle); dessinerLiens(); chercherFiches(); } }, "×"))));
+  zone.placeholder = modeCourant === "assistant" ? (liens.length ? `Ce que tu veux noter sur ${liens.map((l) => l.nom).join(", ")}` : "Demande-moi, ou lie une fiche pour y noter") : zone.placeholder;
+}
+let tourCherche = 0;
+async function chercherFiches() {
+  const q = $("cherche").value.trim();
+  const moi = ++tourCherche;
+  if (q.length < 2) { $("trouves").replaceChildren(el("p", { classe: "note" }, "Tape au moins deux lettres.")); return; }
+  let r;
+  try { r = await klockaIci(`/api/fiche-dossier/chercher?q=${encodeURIComponent(q)}`); } catch (e) { if (moi === tourCherche) $("trouves").replaceChildren(el("p", { classe: "note" }, e.message)); return; }
+  if (moi !== tourCherche) return;
+  const parties = GROUPES.filter(([k]) => (r[k] || []).length).map(([k, titre]) => [el("div", { classe: "groupe" }, titre), ...r[k].map((x) => {
+    const lie = liens.some((l) => l.cle === x.cle);
+    return el("button", { type: "button", classe: `trouve${lie ? " lie" : ""}`, onclick: () => {
+      liens = lie ? liens.filter((l) => l.cle !== x.cle) : [...liens, { cle: x.cle, genre: x.genre, nom: x.nom }];
+      dessinerLiens(); chercherFiches();
+    } }, el("span", { classe: "nom-trouve" }, x.nom), x.detail ? el("span", { classe: "detail" }, x.detail) : null, lie ? icone(COCHE, 13, 2.4) : null);
+  })]);
+  $("trouves").replaceChildren(...(parties.length ? parties.flat() : [el("p", { classe: "note" }, "Rien trouvé.")]));
+}
+let attenteCherche = null;
+$("cherche").addEventListener("input", () => { clearTimeout(attenteCherche); attenteCherche = setTimeout(chercherFiches, 250); });
+$("cherche").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); basculerLier(false); } });
+function basculerLier(ouvrir = $("lier").hidden) {
+  $("lier").hidden = !ouvrir;
+  $("bouton-lier").setAttribute("aria-expanded", String(ouvrir));
+  if (ouvrir) { $("cherche").value = ""; chercherFiches(); setTimeout(() => $("cherche").focus(), 0); } else zone.focus();
+}
+$("bouton-lier").addEventListener("click", () => basculerLier());
+
+/**
+ * Le mode visio : le panneau sur la page. Sur Meet ou Teams, il y est déjà (chargé avec la page) ; ailleurs, ou sur une
+ * page ouverte avant l'extension, il s'y pose au clic (l'accès à l'onglet est donné par ce clic). Posé tard, il prend le
+ * son que la page joue et le micro de Paul.
+ */
+async function ouvrirVisio(site, { auto = false } = {}) {
+  // Firefox n'accorde pas seul l'accès à Meet ou Teams : la demande part dans le clic, avant toute attente. Ouvert
+  // d'office (« Ouvrir directement »), pas de clic : l'accès doit déjà être là.
+  const demande = site?.origine && !auto ? api.permissions.request({ origins: [site.origine] }).catch(() => false) : Promise.resolve(true);
+  try {
+    if (ouBrut?.site !== "visio") {
+      await demande;
+      await api.scripting.executeScript({ target: { tabId: onglet.id }, files: ["visio-page.js"], world: "MAIN" });
+      await api.scripting.executeScript({ target: { tabId: onglet.id }, files: ["apparence.js", "visio.js"] });
+    }
+    await api.tabs.sendMessage(onglet.id, { quoi: "visio:ouvrir" });
+    // Le panneau latéral reste ouvert, sur l'accueil ; la fenêtre surgissante ou à part se ferme.
+    // Dans la page, le panneau reprend sa place tout seul ; sinon la fenêtre se ferme.
+    if (!dansPage) window.close();
+  } catch (e) {
+    fil.replaceChildren(ligne(message(`Je ne peux pas me poser sur cette page (${String(e?.message || e).slice(0, 120)}). Les pages du navigateur et des boutiques d'extensions me sont fermées.`)));
+  }
 }
 
 // Deux dessins lancés coup sur coup (un réglage, puis son écho) : seul le dernier pose son contenu.
@@ -246,8 +441,14 @@ async function dessiner() {
       const enBas = fil.scrollHeight - fil.scrollTop - fil.clientHeight < 40;
       $("lieu").replaceChildren(...lieu.flat().filter(Boolean));
       fil.replaceChildren(...m.flat().filter(Boolean));
+      fil.classList.toggle("plein", modeCourant === "notes" || !modeCourant);
+      // L'accueil dans la fenêtre de la barre : elle se règle sur sa hauteur (ni vide dessous, ni barre de défilement).
+      const compact = !modeCourant && !seule && !dansPage && !!fil.querySelector(".accueil");
+      document.body.classList.toggle("compact", compact);
       $("saisie").classList.toggle("cachee", !saisie.ouverte);
       $("texte").disabled = saisie.occupe;
+      if (modeCourant === "assistant") dessinerLiens();
+      else zone.placeholder = "Dis-moi quoi faire, ex. plus court";
       majEnvoi();
       if (enBas || saisie.occupe) fil.scrollTop = fil.scrollHeight;
     }
@@ -259,11 +460,37 @@ async function construire(m, lieu) {
   r = await reglages();
   const ferme = { ouverte: false, occupe: false };
   if (!r.active) {
+    $("retour").hidden = true;
     m.push(ligne(message("Je suis éteint : je ne lis et n'écris rien, nulle part."), pilules([pilule("Rallumer l'extension", () => api.storage.local.set({ active: true }))])));
     return ferme;
   }
-  ou = onglet ? await lieuOuvert() : null;
-  if (!ou) { m.push(onglet ? await sansReponse() : ligne(message("Ouvre une conversation dans WhatsApp Web ou Google Chat, ou un mail dans Gmail, puis clique de nouveau sur moi."))); return ferme; }
+  const brut = onglet ? await lieuOuvert() : null;
+  ouBrut = brut;
+  if (!onglet) { m.push(ligne(message("Ouvre une page, puis clique de nouveau sur moi."))); return ferme; }
+  const site = await siteDeLOnglet();
+  const messagerie = brut && ["whatsapp", "gmail", "gchat"].includes(brut.site);
+  const genre = messagerie || site?.messagerie ? "message" : brut?.site === "visio" || site?.visio ? "visio" : "page";
+  let { [cleMode()]: mode } = await etats.get(cleMode());
+  if (mode === "visio") mode = null;
+  if (mode === "accueil") mode = null;
+  modeCourant = mode;
+  $("retour").hidden = !mode;
+  $("nouveau").hidden = true;
+  document.body.classList.toggle("dans-un-mode", !!mode);
+  $("bouton-lier").hidden = mode !== "assistant";
+  if (mode !== "assistant") { liens = []; $("lier").hidden = true; }
+  dessinerLiens();
+  if (!mode) { m.push(accueil(genre, site)); return ferme; }
+  if (mode === "notes") return vueNotes(m);
+  if (mode === "assistant") {
+    ou = { site: "libre", cle: "libre", libelle: "Assistant Klocka" };
+    const { [cleChat()]: chat } = await etats.get(cleChat());
+    // Une nouvelle conversation (l'ancienne reste dans l'Historique de l'Assistant) : le « + » de la barre.
+    $("nouveau").hidden = !chat?.messages?.length;
+    return remplirChat(m);
+  }
+  if (!messagerie) { ou = null; m.push(await sansReponse()); return ferme; }
+  ou = brut;
   if (!ou.cle) { m.push(ligne(message(ou.site === "gmail" ? "Ouvre un mail." : "Ouvre une conversation."))); return ferme; }
   const actif = !!r.lieux[ou.cle];
   const activer = async (v) => {
@@ -288,7 +515,11 @@ async function construire(m, lieu) {
     ));
     return ferme;
   }
-  if (!whatsapp && !ou.sujet) { m.push(ligne(message("Ouvre un mail, je t'aide à y répondre."))); return ferme; }
+  return remplirChat(m);
+}
+
+/** Le fil du chat de ce lieu (conversation, boîte, ou mode message) ; rend l'état de la saisie. */
+async function remplirChat(m) {
   const { [cleChat()]: chat } = await etats.get(cleChat());
   const messages = chat?.messages || [];
   const occupe = !!chat?.travail;
@@ -314,24 +545,33 @@ $("saisie").addEventListener("submit", (e) => {
   e.preventDefault();
   const texte = zone.value.trim();
   if (!texte || zone.disabled) return;
-  envoyer("dire", { texte });
+  envoyer("dire", { texte, ...(modeCourant === "assistant" && liens.length ? { liens } : {}) });
+  liens = [];
+  $("lier").hidden = true;
+  dessinerLiens();
   zone.value = "";
   ajuster();
   majEnvoi();
 });
-$("fermer").addEventListener("click", () => window.close());
-api.storage.onChanged.addListener((changes) => { if (Object.keys(changes).some((k) => k === cleChat() || k === "lieux" || k === "active")) dessiner(); });
+$("fermer").addEventListener("click", () => {
+  if (dansPage) window.parent.postMessage({ klocka: "fenetre", quoi: "fermer" }, "*");
+  else window.close();
+});
+api.storage.onChanged.addListener((changes) => { if (Object.keys(changes).some((k) => k === cleChat() || k === "lieux" || k === "active" || k === cleMode()) && modeCourant !== "notes") dessiner(); });
 
 // La roue (28 nov. 2026, Jules : « une petite roue de paramètres en haut à gauche, pour zoomer plus ou moins ; et on doit
 // pouvoir élargir, modifier les dimensions et déplacer l'extension comme on veut ») : la taille du texte, et « Ouvrir
 // dans une fenêtre à part ». La fenêtre de la barre, le navigateur ne la laisse ni déplacer ni agrandir (800 × 600 au
 // plus) ; la fenêtre à part se déplace et se redimensionne, et garde sa taille et sa place.
 const seule = new URLSearchParams(location.search).has("seule");
+// Le panneau latéral du navigateur (29 nov. 2026) : il reste ouvert et suit l'onglet actif de sa fenêtre.
+// Dans la page même, à la place du panneau visio (sa flèche « Revenir aux modes ») : l'onglet est celui du panneau.
+const dansPage = new URLSearchParams(location.search).has("dansPage");
 const ZOOMS = [0.8, 0.9, 1, 1.1, 1.2, 1.35, 1.5];
 let zoom = 1;
 function appliquerZoom() {
   document.documentElement.style.zoom = String(zoom);
-  if (seule) {
+  if (seule || dansPage) {
     document.body.style.width = `${window.innerWidth / zoom}px`;
     document.body.style.height = `${window.innerHeight / zoom}px`;
   } else {
@@ -349,17 +589,63 @@ async function changerZoom(sens) {
   appliquerZoom();
   await api.storage.local.set({ zoom });
 }
+// L'apparence (29 nov. 2026, Jules) : sombre ou clair, et l'une des quatre couleurs (apparence.js, commun au panneau).
+const A = globalThis.klockaApparence;
+let apparence = A.PAR_DEFAUT;
+function majApparence(a) {
+  apparence = A.propre(a);
+  A.poser(document.documentElement, apparence);
+  for (const b of $("themes").querySelectorAll("button")) b.setAttribute("aria-selected", String(b.dataset.theme === apparence.theme));
+  $("accents").replaceChildren(...Object.entries(A.ACCENTS).map(([k, x]) => el("button", { type: "button", classe: "pastille-accent", title: x.nom, "aria-label": x.nom, "aria-pressed": String(k === apparence.accent), style: `background: ${x.accent}`, onclick: () => api.storage.local.set({ apparence: { ...apparence, accent: k } }) })));
+}
+for (const b of $("themes").querySelectorAll("button")) b.addEventListener("click", () => api.storage.local.set({ apparence: { ...apparence, theme: b.dataset.theme } }));
+api.storage.onChanged.addListener((c) => { if (c.apparence) majApparence(c.apparence.newValue); });
+majApparence((await api.storage.local.get("apparence")).apparence);
+
+// En ligne ou local (29 nov. 2026, Jules) : la Klocka à laquelle toute l'extension parle (fenêtre, fond, panneau visio).
+async function majAdresse() {
+  const { base } = await reglages();
+  for (const b of $("adresses").querySelectorAll("button")) b.setAttribute("aria-selected", String(base.replace(/\/+$/, "") === b.dataset.base));
+}
+for (const b of $("adresses").querySelectorAll("button")) {
+  b.addEventListener("click", async () => {
+    await api.storage.local.set({ base: b.dataset.base });
+    // Une autre Klocka : la Note et l'agenda se relisent là-bas.
+    note.charge = false;
+    await majAdresse();
+    majAgenda();
+    dessiner();
+  });
+}
+majAdresse();
+
+// L'agenda (29 nov. 2026, Jules : « Paul connecte son agenda ; sur Google Meet, à l'heure, le nom du client est déjà
+// marqué ») : la connexion de Klocka (lecture seule de ses événements, celle des absences), ouverte dans un onglet.
+async function majAgenda() {
+  try {
+    const r = await klockaIci("/api/auth/agenda/etat");
+    $("etat-agenda").textContent = r.agenda ? `Connecté : ${r.agenda.email}` : "Pour la visio : le client de l'heure, déjà nommé";
+    $("agenda").textContent = r.agenda ? "Changer" : "Connecter";
+  } catch (e) { $("etat-agenda").textContent = e.message; }
+}
+$("agenda").addEventListener("click", async () => {
+  const { base } = await reglages();
+  await api.tabs.create({ url: `${base.replace(/\/+$/, "")}/api/auth/google/agenda` });
+});
+$("roue").addEventListener("click", () => setTimeout(() => { if (!$("menu").hidden) majAgenda(); }, 0));
+
 $("moins").addEventListener("click", () => changerZoom(-1));
 $("plus").addEventListener("click", () => changerZoom(1));
 $("roue").addEventListener("click", (e) => { e.stopPropagation(); const ouvert = $("menu").hidden; $("menu").hidden = !ouvert; $("roue").setAttribute("aria-expanded", String(ouvert)); });
 document.addEventListener("click", (e) => { if (!$("menu").hidden && !e.target.closest("#menu")) { $("menu").hidden = true; $("roue").setAttribute("aria-expanded", "false"); } });
-$("detacher").hidden = seule;
-$("aide-detacher").hidden = seule;
+$("detacher").hidden = seule || dansPage;
+$("aide-detacher").hidden = seule || dansPage;
 $("detacher").addEventListener("click", async () => {
   const { fenetre_place: p } = await api.storage.local.get("fenetre_place");
   await api.windows.create({ url: api.runtime.getURL(`fenetre.html?onglet=${onglet.id}&seule=1`), type: "popup", width: p?.w || 440, height: p?.h || 680, ...(p ? { left: p.x, top: p.y } : {}) });
   window.close();
 });
+if (dansPage) window.addEventListener("resize", appliquerZoom);
 if (seule) {
   window.addEventListener("resize", appliquerZoom);
   // La place et la taille de la fenêtre à part, gardées pour la prochaine fois.
@@ -373,7 +659,7 @@ if (seule) {
 // On change de conversation dans WhatsApp ou Google Chat : la fenêtre suit (la fenêtre à part reste ouverte longtemps).
 setInterval(async () => {
   const n = await lieuOuvert();
-  if ((n?.cle || null) !== (ou?.cle || null) || n?.dernier !== ou?.dernier || n?.aToi !== ou?.aToi) dessiner();
+  if ((n?.cle || null) !== (ouBrut?.cle || null) || n?.site !== ouBrut?.site || n?.dernier !== ouBrut?.dernier || n?.aToi !== ouBrut?.aToi) dessiner();
 }, 1500);
 
 // `?onglet=` : la fenêtre posée sur un onglet donné (la fenêtre à part, et les essais hors de la barre).
@@ -381,7 +667,7 @@ const voulu = Number(new URLSearchParams(location.search).get("onglet"));
 onglet = voulu ? await api.tabs.get(voulu) : (await api.tabs.query({ active: true, currentWindow: true }))[0];
 zoom = ZOOMS.includes((await api.storage.local.get("zoom")).zoom) ? (await api.storage.local.get("zoom")).zoom : 1;
 appliquerZoom();
-if (seule) document.body.classList.add("seule");
+if (seule || dansPage) document.body.classList.add("seule");
 await lirePortrait().catch(() => {});
 await dessiner();
 zone.focus();

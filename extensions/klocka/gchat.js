@@ -27,33 +27,39 @@ function messages() {
   if (!z) return [];
   const vus = new Set();
   const liste = [];
+  // Les messages qui suivent un message du même auteur n'ont pas d'en-tête (ni nom, ni « Vous ») : ils sont du même
+  // auteur que celui du dessus (29 nov. 2026, Jules : « pourquoi ça dit que ? a écrit » ; c'était le « ? » par défaut).
+  let precedent = null;
   for (const corps of z.querySelectorAll('[jsname="bgckF"]')) {
     const g = corps.closest('[role="group"][data-id]');
     const id = g?.getAttribute("data-id");
     if (!g || vus.has(id)) continue;
     vus.add(id);
     const tete = g.querySelector(`[role="heading"][data-message-id="${CSS.escape(id)}"]`) || g.querySelector('[role="heading"][data-name]');
-    const nom = net(tete?.getAttribute("data-name")) || "?";
+    const lu = net(tete?.getAttribute("data-name"));
     const affiche = net(tete?.querySelector('[translate="no"]')?.textContent);
-    const soi = !!affiche && affiche !== nom;
+    const nom = lu || precedent?.nom || null;
+    const soi = lu ? !!affiche && affiche !== lu : !!precedent?.soi;
     const texte = corps.innerText.trim();
     if (!texte) continue;
-    liste.push({ nom, soi, quand: quand(g.querySelector("[data-absolute-timestamp]")?.getAttribute("data-absolute-timestamp")), texte });
+    const m = { nom, soi, quand: quand(g.querySelector("[data-absolute-timestamp]")?.getAttribute("data-absolute-timestamp")), texte };
+    liste.push(m);
+    precedent = m;
   }
   return liste;
 }
 
 function lire() {
   const liste = messages();
-  const noms = new Set(liste.filter((m) => !m.soi).map((m) => m.nom));
-  const fil = liste.map((m) => `${m.quand} ${m.soi ? "Vous" : m.nom}: ${m.texte}`.trim()).join("\n");
+  const noms = new Set(liste.filter((m) => !m.soi && m.nom).map((m) => m.nom));
+  const fil = liste.map((m) => `${m.quand} ${m.soi ? "Vous" : m.nom || "Quelqu'un"}: ${m.texte}`.trim()).join("\n");
   return { titre: titre(), fil, participants: [...noms], messages: liste.length };
 }
 
 // Qui a écrit en dernier de l'autre côté (l'auteur, jamais le nom de l'espace), et si c'est le tout dernier message.
 function dernier() {
   const liste = messages();
-  const recus = liste.filter((m) => !m.soi);
+  const recus = liste.filter((m) => !m.soi && m.nom);
   const d = recus[recus.length - 1] || null;
   return { nom: d?.nom || null, aToi: !!d && liste[liste.length - 1] === d };
 }

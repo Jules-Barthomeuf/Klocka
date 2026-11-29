@@ -29,3 +29,104 @@ Le travail se fait dans le fond (`fond.js`) : la fenêtre peut se fermer, elle r
 
 Gmail, WhatsApp Web et Google Chat changent leur page de temps en temps : si la lecture ou l'écriture casse, c'est dans
 `gmail.js`, `whatsapp.js` ou `gchat.js` (les sélecteurs), rien d'autre.
+
+## Le mode visio (28 nov. 2026)
+
+Pendant une visio de découverte sur Google Meet ou Teams dans le navigateur (meet.google.com, teams.microsoft.com,
+teams.live.com ; l'appli Teams de bureau n'est pas visible d'une extension), un panneau posé à droite de la page suit
+le questionnaire de découverte de Paul (`server/visio/questionnaire.js`, un canevas à remplacer par sa version finale).
+Il s'ouvre par la fenêtre de l'extension ou Cmd + K sur la page ; il se déplace par son
+en-tête, change de taille par son coin, se réduit en pastille, et garde sa place.
+
+- « Démarrer l'enregistrement » : `visio-page.js`, chargé dans le monde de la page dès son ouverture, prend les deux
+  voix dans la visio même (la piste envoyée pour Paul, les pistes reçues pour le client). Ni partage d'écran ni capture
+  d'onglet : le même moyen pour Chrome, Firefox et Safari. Une page Meet ouverte avant l'installation de l'extension se
+  recharge AVANT de rejoindre l'appel.
+- Le fond (`fond.js`) relaie chaque voix au relais de transcription de Klocka (Voxtral temps réel), avec un jeton de
+  dix minutes (`POST /api/visio/jeton`) : la page de la visio n'a pas la session de Klocka.
+- Les répliques partent toutes les huit secondes (`/api/visio/seances/:id/repliques`) ; Klocka relit au plus toutes
+  les vingt secondes avec un modèle rapide et coche chaque question (réponse nette ou « à creuser »), avec la citation
+  exacte. Une ligne se déplie : la question, la relance, la réponse et sa citation. Après 25 minutes, les ★ qui
+  manquent se signalent.
+- « Terminer et valider » : le ressenti de Paul (bloc R), dicté ou écrit ; « Préparer la fiche » relit toute la visio
+  (modèle principal, une demi-minute) ; la fiche de sortie se corrige champ par champ ; « OK, ranger dans Klocka »
+  la range sur la fiche du client (nouvelle ou retrouvée par son nom) et dans Twenty, comme un appel enregistré, avec
+  la transcription. Rien ne part avant ce OK ; « Abandonner » ne range rien. Sur la fiche client de Klocka, la partie
+  « Découverte » montre chaque réponse avec sa citation.
+- Une page rechargée retrouve la visio en cours (en pause, à reprendre).
+
+## Les modes : Assistant, Notes, Visio, Message (29 nov. 2026, Jules)
+
+Un clic sur l'icône ouvre la fenêtre sous l'icône, comme avant (le panneau latéral, essayé le 29 nov. 2026, a été
+retiré : Jules préfère la fenêtre ; « Ouvrir dans une fenêtre à part », dans la roue, reste ouverte d'une conversation
+à l'autre). L'accueil (« Que veux-tu faire ? », titre balayé d'un gris comme le Dashboard)
+liste les quatre modes, celui de la page en couleur d'accent ; pas de rond autour des icônes, pas de case « Ouvrir
+directement » (retirées par Jules). Dans un mode, rien sous la barre : une flèche à gauche de la roue ramène à l'accueil.
+Le panneau visio a la même flèche, en haut à gauche : l'accueil s'affiche à sa place, dans la page (`fenetre.html?
+dansPage=1` dans un cadre) ; « Visio » ramène le panneau, la croix ferme tout ; l'enregistrement continue.
+- **Assistant** : le chat de la plateforme (`/api/extension/assistant`, canal « libre ») ; chaque échange rejoint
+  l'Historique de la page Assistant. « Lier » (le bouton du chat de la plateforme, sans contour) cherche une fiche ; ce
+  qu'on écrit avec une fiche liée passe par « Ce que j'en retiens ». Le « + » de la barre : une nouvelle conversation.
+- **Notes** : la même Note que l'onglet Note de l'Assistant, en texte libre, enregistrée une seconde après la frappe.
+- **Message** : le mode d'avant sur la conversation ouverte (Google Chat : un message sans en-tête est de l'auteur du
+  message du dessus ; il n'y a plus de « ? »).
+- **Visio** : le panneau sur la page.
+
+## Les réglages de la roue (29 nov. 2026, Jules)
+
+Taille du texte ; thème Sombre ou Clair ; couleur Pervenche, Sauge, Klocka (la menthe) ou Bleu (`apparence.js`, commun
+à la fenêtre et au panneau, clé `apparence`) ; Agenda : « Connecter » ouvre la connexion de l'agenda Google dans Klocka
+(lecture seule, celle des absences). Avec l'agenda, le panneau visio retrouve l'événement de la visio ouverte (par son
+lien Meet, Teams ou Zoom, sinon celui en cours) et nomme le client avant l'appel (`GET /api/visio/agenda`) ; l'adresse
+de l'invité sert au mail de suite.
+
+## Découverte ou Présentation (29 nov. 2026, Jules)
+
+Avant l'appel, le panneau demande la sorte de visio. Découverte : le questionnaire. Présentation (pour l'équipe qui
+présente des projets à un client) : pas de questionnaire, la transcription prend la place ; après, l'avis du client sur
+chaque projet (intéressé, à creuser, pas intéressé, son ressenti et ses mots), corrigeable dans l'œil ou le chat, puis
+la fiche client (« Présentation » sous la Découverte, la plus récente d'abord ; la transcription est avec l'appel dans
+« Ses appels »), Twenty, le mail et la relance.
+
+## Après la visio : comme le mode appel (29 nov. 2026, Jules)
+
+« Terminer et valider » ouvre le chat dans le panneau : l'assistant relit la visio (sa frise de raisonnement), puis
+« Voici ce que je propose » : Maintenant (Créer ou Compléter la fiche client, Contact Twenty CRM, Email au client), puis
+la relance à sa date ; chaque étape a son œil (le détail, modifiable : la fiche, ce qui part dans Twenty, le mail, la
+relance) et son interrupteur (la fiche ne se décoche pas). Dessous, la fiche du client. On précise en écrivant ou en
+dictant (« confiance 4 sur 5 », « pas de mail », « relance lundi ») : `POST /api/visio/seances/:id/assistant` change les
+actions et la fiche. Valider fait tout : la fiche client (et sa fiche dans les Fiches), Twenty, le mail depuis la boîte
+connectée, la relance dans « À faire ». Puis « Tout est complété », en blanc, une ligne cochée par chose faite.
+
+## Le son : haut-parleur ou écouteurs (28 nov. 2026, Jules)
+
+« Paul fera les calls avec le son, sans les écouteurs. » Avant de lancer, le panneau propose « Haut-parleur » (par
+défaut) ou « Écouteurs », choix gardé d'une visio à l'autre.
+- Haut-parleur : le micro est pris brut (sans annulation d'écho, qui effacerait la voix du client sortie des
+  haut-parleurs, ni réduction de bruit ni gain automatique). Il entend toute la pièce : une seule voix, « salle »,
+  envoyée sans nom (« — … » dans la transcription) ; la consigne de lecture fait démêler qui parle par le sens. Permet
+  aussi de tout essayer seul, en jouant Paul et le client.
+- Écouteurs : les deux voix prises séparément dans la visio (la piste envoyée, les pistes reçues), comme avant.
+
+## Recommencer, diagnostic, Firefox (28 nov. 2026)
+
+- L'icône « Recommencer » (flèche en arc) de l'en-tête du panneau clôt la visio à toute étape sans rien envoyer, après
+  une confirmation dans le panneau (pas de boîte du navigateur : peu sûre depuis une extension dans Firefox).
+- Pendant l'enregistrement, une ligne de diagnostic : « Son reçu » ou « Aucun son du micro », l'état de la
+  transcription (prête, connexion, reconnexion, erreur), « Lu par Klocka il y a n s » ; et les derniers mots entendus.
+- Firefox : la règle de sécurité par défaut des extensions MV3 y contient `upgrade-insecure-requests`, qui changeait
+  la connexion `ws://localhost` du relais en `wss://` (refusée) : la transcription restait en « reconnexion ». Le
+  manifeste pose donc sa propre règle (`content_security_policy.extension_pages`). Le son passe de la page au panneau
+  en texte (base64), Firefox filtrant les tampons binaires entre la page et l'extension.
+- Essayé dans Firefox 161 sans fenêtre (WebDriver BiDi, faux micro, page servie à meet.google.com, Klocka factice) :
+  panneau par Cmd + K, haut-parleur, transcription, lecture, Recommencer.
+
+## La fiche se prépare en arrière-plan (29 nov. 2026)
+
+« Préparer la fiche » répondait « Could not establish connection. Receiving end does not exist » : la demi-minute de
+lecture attendait dans un seul message entre le panneau et le fond de l'extension, que le navigateur endormait avant
+la réponse. Désormais `POST /terminer` rend tout de suite (séance « preparation », server/visio/seance.js
+`lancerPreparation`), le panneau relit la séance toutes les deux secondes jusqu'à « a_valider » ou l'erreur, et tout
+message au fond qui tombe sur un fond endormi est retenté une fois. Une préparation coupée (serveur relancé) revient à
+son état d'avant au bout de trois minutes. Planche de tous les moments du panneau : https://claude.ai/artifact/Tj6AfiWM1fNoVL9zGZfMgm
+

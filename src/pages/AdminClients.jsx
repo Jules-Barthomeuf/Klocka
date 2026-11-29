@@ -136,6 +136,55 @@ const Titre = ({ children }) => <p className="m-0 pb-1.5 text-[12px] tracking-[0
 const Puces = ({ items }) => <span className="flex flex-col gap-1">{items.map((x) => <span key={x}>{x}</span>)}</span>;
 
 /**
+ * La découverte suivie en visio (28 nov. 2026, mode visio de l'extension) : chaque question répondue avec la citation
+ * du client, les indispensables restés sans réponse, le ressenti de Paul.
+ */
+function Decouverte({ dec }) {
+  const [tout, setTout] = useState(false);
+  const lignes = tout ? dec.lignes : dec.lignes.filter((l) => l.indispensable);
+  return (
+    <div className="flex flex-col px-7 pb-5 max-md:px-5">
+      <div className="flex items-baseline justify-between gap-3">
+        <Titre>DÉCOUVERTE{dec.le ? ` · ${quand(dec.le, "long")}` : ""}</Titre>
+        {dec.lignes.some((l) => !l.indispensable) && <button type="button" onClick={() => setTout(!tout)} className="p-0 text-[13px] text-ardoise hover:text-encre" style={{ background: "transparent" }}>{tout ? "Indispensables seules" : `Toutes les réponses (${dec.lignes.length})`}</button>}
+      </div>
+      {lignes.map((l) => (
+        <Ligne key={l.code} mot={`${l.code}${l.indispensable ? " ★" : ""} · ${l.titre}`}>
+          <span className={l.etat === "a_creuser" ? "text-ambre" : ""}>{l.valeur}{l.etat === "a_creuser" ? " (à creuser)" : ""}</span>
+          {l.citation && <span className="mt-0.5 block text-[13px] italic text-ardoise">« {l.citation} »</span>}
+        </Ligne>
+      ))}
+      {dec.a_completer.length > 0 && <Ligne mot="À compléter"><Puces items={dec.a_completer.map((c) => `${c.code} ★ · ${c.titre}`)} /></Ligne>}
+      {dec.ressenti && <Ligne mot="Ressenti de Paul"><span className="whitespace-pre-line">{dec.ressenti}</span></Ligne>}
+    </div>
+  );
+}
+
+// Les présentations en visio (29 nov. 2026, Jules : « dans la fiche, le transcript, son ressenti sur chaque projet, les
+// prochaines actions et l'historique ») : chaque projet montré, son avis (intéressé en accent, à creuser en ambre) et ses
+// mots ; la transcription est avec l'appel, dans « Ses appels ».
+const COULEUR_AVIS = { "intéressé": "text-menthe", "à creuser": "text-ambre", "pas intéressé": "text-ardoise" };
+function Presentations({ liste }) {
+  return (
+    <div className="flex flex-col px-7 pb-5 max-md:px-5">
+      {liste.map((p) => (
+        <div key={p.le} className="flex flex-col">
+          <Titre>PRÉSENTATION{p.le ? ` · ${quand(p.le, "long")}` : ""}</Titre>
+          {p.projets.map((x) => (
+            <Ligne key={x.nom} mot={x.nom}>
+              <span className={COULEUR_AVIS[x.avis] || ""}>{x.avis.replace(/^./, (c) => c.toUpperCase())}</span>
+              {x.ressenti && <span className="block">{x.ressenti}</span>}
+              {x.citation && <span className="mt-0.5 block text-[13px] italic text-ardoise">« {x.citation} »</span>}
+            </Ligne>
+          ))}
+          {p.ressenti && <Ligne mot="Ressenti"><span className="whitespace-pre-line">{p.ressenti}</span></Ligne>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
  * La fiche en PDF (16 oct. 2026, Jules) : un document à part, invisible à l'écran, qui seul s'imprime
  * (.k-impression) ; « Télécharger le PDF » ouvre l'impression, avec « Enregistrer en PDF ».
  */
@@ -274,6 +323,9 @@ export function FicheClient({ id, onFermer, onAppel, onCrm = null }) {
             {f.questions_ouvertes?.length > 0 && <Ligne mot="À lui demander"><Puces items={f.questions_ouvertes} /></Ligne>}
             {!f.motivation && !f.situation && !f.preferences?.length && !f.exclusions?.length && <p className="m-0 py-2 text-[13.5px] text-brume">Rien encore : enregistrez le prochain appel, la fiche se remplit.</p>}
           </div>
+
+          {d.decouverte && <Decouverte dec={d.decouverte} />}
+          {d.presentations?.length > 0 && <Presentations liste={d.presentations} />}
 
           <div className="flex flex-col gap-2 px-7 pb-5 max-md:px-5">
             <Titre>CE QUE VOIENT LES MANDATAIRES</Titre>

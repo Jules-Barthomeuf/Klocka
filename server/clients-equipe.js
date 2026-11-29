@@ -313,6 +313,10 @@ export async function ficheClient(id) {
     fonction: d.fonction || null, localisation: d.localisation || null, patrimoine: d.patrimoine || null, revenu: d.revenu || null,
     // Ce que les mandataires en voient, tel quel.
     vu_des_mandataires: demandeAnonyme(d),
+    // La découverte suivie en visio (28 nov. 2026) : chaque réponse avec sa citation, les ★ à compléter.
+    decouverte: d.decouverte ? (await import('./visio/seance.js')).decouverteLisible(d.decouverte) : null,
+    // Les présentations en visio (29 nov. 2026) : son ressenti sur chaque projet montré, la plus récente d'abord.
+    presentations: (d.presentations || []).map((x) => ({ le: x.le, par: x.par, projets: x.projets || [], ressenti: x.ressenti || null, resume: x.resume || null })),
     historique: appels.map((a) => ({ id: a.id, le: a.le, par: a.par, source: a.source, duree_s: a.duree_s, resume: a.resume, annule_le: a.annule_le || null, monday: a.monday?.texte || null, contenu: a.transcription || a.resume_colle || null, changes: Object.keys(a.apres || {}) })),
   };
 }

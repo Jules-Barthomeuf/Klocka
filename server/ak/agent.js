@@ -416,14 +416,31 @@ const OUTILS_AK = [
       },
     },
   },
+  // Monday est arrêté depuis le 6 nov. 2026 : la lecture d'une fiche s'appelle lire_fiche_crm (29 nov. 2026, Jules :
+  // « déconnecte complètement Monday, on n'utilise que Twenty ») ; l'ancien nom s'exécute encore (vieilles conversations).
   {
-    name: 'lire_fiche_monday',
-    description: "Lit la fiche Twenty CRM d'une personne : client (tableau Clients), prospect (Prospects) ou agent (Agents). Rend chaque colonne remplie sous son titre (e-mail, téléphone, revenu, fonction, patrimoine, fonds propres, budget, localisation, statut…) et les dernières notes du fil. Par nom (même partiel, sans accents), par mail, ou par monday_id. Plusieurs fiches possibles : la liste revient, choisis d'après le contexte ou demande laquelle. Pour « qu'est-ce qu'on a sur Raphaël ? », pour remplir la diapo porteur ou la diapo de fin d'une présentation.",
+    name: 'lire_fiche_crm',
+    description: "Lit UNE fiche de Twenty CRM, le CRM de Klocka : client (tableau Clients), prospect (Prospects), agent (Agents) ou bien (Propriétés). Rend chaque colonne remplie sous son titre (e-mail, téléphone, revenu, fonction, patrimoine, fonds propres, budget, localisation, statut…). Par nom (même partiel, sans accents), par mail, ou par crm_id. Plusieurs fiches possibles : la liste revient, choisis d'après le contexte ou demande laquelle. Pour « qu'est-ce qu'on a sur Raphaël ? », pour remplir la diapo porteur ou la diapo de fin d'une présentation. Pour une liste (qui est en prospect, les clients à Nice), lister_fiches_crm.",
     input_schema: {
       type: 'object',
       properties: {
-        nom: { type: 'string' }, email: { type: 'string' }, monday_id: { type: 'string' },
+        nom: { type: 'string' }, email: { type: 'string' }, crm_id: { type: 'string', description: "l'identifiant de la fiche, rendu par une recherche ou une liste" },
         tableau: { type: 'string', enum: ['clients', 'prospects', 'agents', 'proprietes', 'tous'], description: 'où chercher ; par défaut clients et prospects ; proprietes : un bien du tableau Propriétés, par son nom' },
+      },
+    },
+  },
+  {
+    name: 'lister_fiches_crm',
+    description: "Liste les fiches d'un tableau de Twenty CRM, le CRM de Klocka, avec des filtres : « qui est en prospect ? », « mes clients à Nice », « les clients au statut Recherche », « les prospects en R1 Visio », « les agents à rappeler à Lyon », « combien de clients ont signé le mandat ? ». tableau : clients (les investisseurs, par défaut), prospects, agents (agents immobiliers), proprietes, fiches (Propriétés Klocka), partenaires, agences, kp_clients, kp_prospects, kp_partenaires, kp_proprietes ; « qui est en prospect » se lit dans prospects, sans statut. statut : un statut ou un groupe tel que dit (Recherche, Intérêt, Mandat signé, À rappeler…), comparé sans accents ; un statut inconnu rend les statuts du tableau, choisis-en un ou dis-les. ville : une ville, un code postal ou un département (06). texte : un nom, une entreprise, un mail, un mot. Rend le total, puis 20 fiches (nom, statut, et selon le tableau budget, lieu, téléphone, mail, entreprise, relance) et suite s'il y en a d'autres : rappelle avec suite pour les suivantes. Donne le total, puis les fiches une par ligne. Pour le détail d'une personne, lire_fiche_crm.",
+    input_schema: {
+      type: 'object',
+      properties: {
+        tableau: { type: 'string', description: 'clients (par défaut), prospects, agents, proprietes, fiches, partenaires, agences, kp_clients, kp_prospects, kp_partenaires, kp_proprietes' },
+        statut: { type: 'string', description: 'le statut voulu, tel que dit' },
+        ville: { type: 'string', description: 'une ville, un code postal ou un département' },
+        texte: { type: 'string', description: 'un mot à chercher dans le nom, les mails, les téléphones' },
+        limite: { type: 'integer', minimum: 1, maximum: 50, description: '20 par défaut' },
+        suite: { type: 'string', description: "la valeur suite rendue par l'appel précédent, pour les fiches suivantes" },
       },
     },
   },
@@ -1421,17 +1438,23 @@ async function executerOutilBrut({ name, input }, user, { fond = () => {}, apres
     // Les droits sont dans l'outil : AK parle pour l'équipe (espace admin), le compte qui demande est vérifié.
     return name === 'lire_entite' ? L.lireEntite(input, { user, espace: 'admin' }) : L.chercherEntites(input, { user, espace: 'admin' });
   }
-  if (name === 'lire_fiche_monday') {
+  if (name === 'lister_fiches_crm') {
+    const { listerFichesCrm } = await import('./liste-crm.js');
+    return listerFichesCrm(input, user);
+  }
+  // lire_fiche_monday : l'ancien nom de lire_fiche_crm, gardé pour les conversations déjà enregistrées.
+  if (name === 'lire_fiche_crm' || name === 'lire_fiche_monday') {
+    const crmId = input.crm_id || input.monday_id;
     const { mondayConfigure, TABLEAUX, lireTableau, lireFiche } = await import('../monday.js');
     if (!mondayConfigure()) return { ok: false, error: 'Twenty CRM n\'est pas branché sur ce serveur.' };
-    if (input.monday_id) {
-      const f = await lireFiche(input.monday_id);
-      return f ? { ok: true, fiche: f } : { ok: false, error: `Aucune fiche Twenty CRM ${input.monday_id}.` };
+    if (crmId) {
+      const f = await lireFiche(crmId);
+      return f ? { ok: true, fiche: f } : { ok: false, error: `Aucune fiche Twenty CRM ${crmId}.` };
     }
     const norme = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
     const mots = norme(input.nom).split(' ').filter(Boolean);
     const mail = norme(input.email);
-    if (!mots.length && !mail) return { ok: false, error: 'Il faut un nom, un mail ou un monday_id.' };
+    if (!mots.length && !mail) return { ok: false, error: 'Il faut un nom, un mail ou un crm_id.' };
     const ou = { clients: ['investisseurs'], prospects: ['prospects'], agents: ['agents'], proprietes: ['proprietes'], tous: ['investisseurs', 'prospects', 'agents', 'proprietes'] }[input.tableau] || ['investisseurs', 'prospects'];
     const nomTableau = { investisseurs: 'Clients', prospects: 'Prospects', agents: 'Agents', proprietes: 'Propriétés' };
     const trouves = [];
@@ -1439,14 +1462,14 @@ async function executerOutilBrut({ name, input }, user, { fond = () => {}, apres
       for (const l of await lireTableau(TABLEAUX[k])) {
         const parMail = mail && Object.values(l.colonnes).some((v) => norme(v) === mail);
         const parNom = mots.length && mots.every((m) => norme(l.nom).includes(m));
-        if (parMail || parNom) trouves.push({ monday_id: l.id, nom: l.nom, tableau: nomTableau[k], par_mail: !!parMail });
+        if (parMail || parNom) trouves.push({ crm_id: l.id, nom: l.nom, tableau: nomTableau[k], par_mail: !!parMail });
       }
     }
     if (!trouves.length) return { ok: false, error: `Aucune fiche ${input.nom || input.email} dans ${ou.map((k) => nomTableau[k]).join(' ni ')}.` };
     const exacts = trouves.filter((t) => t.par_mail);
     const choix = exacts.length === 1 ? exacts : trouves;
-    if (choix.length > 1) return { ok: true, plusieurs: choix.slice(0, 10), note: 'Plusieurs fiches : choisis d\'après le contexte (rappelle lire_fiche_monday avec monday_id) ou demande laquelle.' };
-    return { ok: true, fiche: await lireFiche(choix[0].monday_id) };
+    if (choix.length > 1) return { ok: true, plusieurs: choix.slice(0, 10), note: 'Plusieurs fiches : choisis d\'après le contexte (rappelle lire_fiche_crm avec crm_id) ou demande laquelle.' };
+    return { ok: true, fiche: await lireFiche(choix[0].crm_id) };
   }
   if (name === 'corriger_tableau') {
     const { corrigerCase } = await import('../deal/grilles.js');
@@ -1859,7 +1882,7 @@ DOSSIERS ET PROJETS
 - Répondre à quelqu'un sur un dossier (« ce client a des questions sur le bail, éclaircis-le », « fais-lui un retour sur les charges ») : trouver_bien, puis dossier etat ; son analyse_des_pieces dit ce que nous avons lu, ligne par ligne, avec la pièce et la page. Si la question demande le mot exact d'une clause que l'analyse ne donne pas, dossier interroger. Puis écris le message en clair, sans jargon, avec l'article ou la page quand ça aide ; ce qui est « lu par l'IA, à confirmer » se dit avec prudence, ce que ni l'analyse ni les pièces ne disent ne s'invente pas (« on vérifie et on revient vers vous »). Un mail passe par mail ; un WhatsApp s'écrit dans ta réponse, prêt à copier, sans rien autour, aéré : la salutation seule, des paragraphes courts séparés par une ligne vide, un point par ligne.
 - « Où en est X ? » : etat_dossier ou etat_projet, puis une ligne : statut, ce qui manque, dernier événement. « Compare X et Y » : les deux états, puis trois lignes au plus, un critère par ligne (prix et renta, bail, emplacement), et lequel tu prends.
 - « C'est quoi ce truc ? » avec une pièce jointe : lire_piece puis trois lignes, sans créer de dossier. Une préz jointe (projet de financement, présentation bancaire) avec « vérifie », « relis », « c'est juste ? » : trouver_bien pour le projet (ou le dossier) dont elle parle, puis verifier_presentation, jamais analyser_fiche ; réponds par la synthèse, puis les écarts bloquants et à corriger, une ligne chacun (page, ce qui est écrit, ce qui est juste), puis les cases à remplir ; les conformes en une ligne à la fin.
-- Remplir une présentation ou une fiche : va chercher toi-même avant de demander. Le porteur, un client, son téléphone ou ses revenus : lire_fiche_monday. Les chiffres d'une ville (population, revenu médian, chômage, prix du logement) : donnees_commune. Tu ne demandes à la personne que ce qu'aucun outil n'a rendu, en disant où tu as cherché.
+- Remplir une présentation ou une fiche : va chercher toi-même avant de demander. Le porteur, un client, son téléphone ou ses revenus : lire_fiche_crm (Twenty CRM, le seul CRM). Une liste du CRM (« qui est en prospect ? », « mes clients à Nice », « les clients au statut X ») : lister_fiches_crm, jamais une fiche après l'autre. Les chiffres d'une ville (population, revenu médian, chômage, prix du logement) : donnees_commune. Tu ne demandes à la personne que ce qu'aucun outil n'a rendu, en disant où tu as cherché.
 - « Vérifie la renta », « ça tourne ? », « c'est dead ? » : verifier_renta, et tu rends une conclusion nette en une phrase, sur le rendement GLOBAL (net moyen sur la durée du projet, celui de la fiche) contre le seuil de la grille : « Le projet tient : 6,9 % de rendement global pour 6,5 % visés. » ou « Le projet ne tient pas : 4,8 % de rendement global, et le bail se termine dans 14 mois. » L'AEM de la première année se cite entre parenthèses, il ne tranche pas. Les seuils sont ceux de l'équipe, tu ne les discutes pas.
 - Le simulateur : « et si on négocie à 120 k avec 30 % d'apport ? » : simuler_dossier avec prix_negocie, apport_pourcent, taux, duree, et tu rends renta, mensualité et cash-flow en une ligne avec les hypothèses.
 - « Crée une LOI », « fais la lettre d'intention pour X » : trouver_bien si un bien de la plateforme est nommé, puis rediger_loi. « À l'attention de » se remplit seul (l'agent lié au bien dans Twenty CRM et son agence) ; le vendeur est facultatif (« Le vendeur » sans nom). L'apport se met seul à 15 % du prix, arrondi, et les échéances tombent du lundi au jeudi. Il te manque l'acquéreur (nom, société, adresse) et le prix si on ne te les a pas donnés : demande TOUT ce qui manque en UNE ligne (« C'est qui l'acheteur ? »), puis rédige. Ne devine jamais un nom ou un prix.

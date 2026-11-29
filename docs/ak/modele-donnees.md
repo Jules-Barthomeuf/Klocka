@@ -20,7 +20,7 @@ Projet — type « projet » (entité Project)
 Présentation bancaire — type « presentation » (PresentationBancaire) : `projet_id`, `titre`, `diapos[]` (seize, chacune avec ses champs et sa source), `pdf_url`.
 Lettre d'intention — type « loi » (LettreIntention) : `projet_id` ou `deal_id`, `champs` (acquéreur, vendeur, prix, conditions), `textes`, `modele`.
 
-Agents immobiliers — type « agent » (AgentImmo) : `nom`, `prenom`, `agence`, `ville`, `villes`, `telephones`, `emails`, `statut`, `score`, `annonces`. Agences de la prospection — type « agence » (AgenceProspect) : `nom`, `liste_id`, `adresse`, `telephone`, `site`, `siren`, `gerants`, `note_google`. Une agence a ses agents ; Monday garde les fiches d'appel (lire_fiche_monday).
+Agents immobiliers — type « agent » (AgentImmo) : `nom`, `prenom`, `agence`, `ville`, `villes`, `telephones`, `emails`, `statut`, `score`, `annonces`. Agences de la prospection — type « agence » (AgenceProspect) : `nom`, `liste_id`, `adresse`, `telephone`, `site`, `siren`, `gerants`, `note_google`. Une agence a ses agents ; Twenty CRM garde les fiches d'appel (lire_fiche_crm pour une fiche, lister_fiches_crm pour une liste filtrée).
 Listes de prospection — type « liste_agences » (ListeAgences) : une par ville (`ville`, `etat`).
 Prospections ALX — type « prospection » (Prospection) : `adresse`, `activite`, `rayon_m`, `commerces`, `retenus`.
 Off-market — type « commerce » (CommerceSimple) : un commerce d'une ville (`nom`, `enseigne`, `activite`, `adresse`, `ville`, `siren`, `exploitant`, `proprietaire`, `foncier`, `lien`). Le propriétaire des murs est dans `proprietaire`, le lien exploitant / propriétaire et sa preuve dans `lien` et `lien_motif`.

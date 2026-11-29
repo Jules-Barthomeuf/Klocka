@@ -1,0 +1,104 @@
+// Le mode visio de l'extension (28 nov. 2026) : le questionnaire de découverte suivi en direct pendant une visio Meet ou
+// Teams, puis la fiche de sortie validée par Paul. Réservé à l'équipe ; server/visio/ fait le travail.
+
+import { ok, wrap, currentUser } from '../contexte.js';
+
+export function monterVisio(app) {
+  const equipe = (req, res) => {
+    const user = currentUser(req);
+    if (user?.role !== 'admin') { res.status(403).json({ error: 'Réservé à l\'équipe.' }); return null; }
+    return user;
+  };
+  const S = () => import('../visio/seance.js');
+  const refus = (res, r) => res.status(400).json({ error: r.error || 'Impossible.' });
+  const seance = async (req, res, user) => {
+    const s = (await S()).lire(req.params.id, user);
+    if (!s) { res.status(404).json({ error: 'Visio introuvable.' }); return null; }
+    return s;
+  };
+
+  app.get('/api/visio/questionnaire', wrap(async (req, res) => {
+    if (!equipe(req, res)) return;
+    ok(res, (await import('../visio/questionnaire.js')).questionnairePublic());
+  }));
+  // Le jeton du relais de transcription : la page de la visio n'a pas la session de Klocka.
+  app.post('/api/visio/jeton', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    ok(res, (await import('../visio/jetons.js')).donnerJeton(user));
+  }));
+  // La visio de l'heure dans l'agenda de la personne (29 nov. 2026) : le nom du client, déjà marqué avant l'appel.
+  app.get('/api/visio/agenda', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    ok(res, await (await import('../visio/agenda.js')).visioDuMoment(user, { url: String(req.query.url || '') }));
+  }));
+  app.get('/api/visio/clients', wrap(async (req, res) => {
+    if (!equipe(req, res)) return;
+    ok(res, { clients: (await S()).clientsProches(String(req.query.q || '')) });
+  }));
+  app.post('/api/visio/seances', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const M = await S();
+    ok(res, { seance: M.vue(M.creer(user, req.body || {})) });
+  }));
+  app.get('/api/visio/seances/:id', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const s = await seance(req, res, user); if (!s) return;
+    const M = await S();
+    ok(res, { seance: M.vue(M.preparationPerdue(s)) });
+  }));
+  app.post('/api/visio/seances/:id/client', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const s = await seance(req, res, user); if (!s) return;
+    const M = await S();
+    ok(res, { seance: M.vue(M.renommer(s, req.body || {})) });
+  }));
+  // Les répliques finies depuis le dernier envoi ; la lecture du questionnaire suit si c'est le moment.
+  app.post('/api/visio/seances/:id/repliques', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    let s = await seance(req, res, user); if (!s) return;
+    const M = await S();
+    if (s.etat !== 'en_cours') return ok(res, { seance: M.vue(s), changes: [] });
+    s = M.poserRepliques(s, req.body?.repliques);
+    const r = await M.suivre(s, user, { force: !!req.body?.relire });
+    ok(res, { seance: M.vue(r.seance), changes: r.changes });
+  }));
+  // La fiche de sortie se prépare en arrière-plan (29 nov. 2026, Jules : « Préparer la fiche : could not establish
+  // connection, receiving end does not exist ») : une demi-minute d'attente dans un seul message de l'extension, et le
+  // fond de l'extension s'endormait avant la réponse. La route rend tout de suite (état « preparation ») ; le panneau
+  // relit la séance jusqu'à « a_valider », ou l'erreur.
+  app.post('/api/visio/seances/:id/terminer', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    let s = await seance(req, res, user); if (!s) return;
+    const M = await S();
+    if (Array.isArray(req.body?.repliques)) s = M.poserRepliques(s, req.body.repliques);
+    const r = M.lancerPreparation(s, user, { ressenti: req.body?.ressenti });
+    if (!r.ok) return refus(res, r);
+    ok(res, { seance: M.vue(r.seance) });
+  }));
+  // Le chat d'après la visio (29 nov. 2026) : un message de Paul, une décision (cocher, corriger, réécrire) ; rien ne part.
+  app.post('/api/visio/seances/:id/assistant', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const s = await seance(req, res, user); if (!s) return;
+    const b = req.body || {};
+    const r = await (await import('../visio/apres.js')).repondre(s, user, { message: b.message, historique: Array.isArray(b.historique) ? b.historique : [], etat: b.etat || {} });
+    if (!r.ok) return refus(res, r);
+    ok(res, { decision: r.decision, seance: (await S()).vue(r.seance) });
+  }));
+  app.post('/api/visio/seances/:id/valider', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const s = await seance(req, res, user); if (!s) return;
+    const M = await S();
+    const b = req.body || {};
+    const r = await M.valider(s, user, { corrections: b.corrections || {}, actions: b.actions || null, ...(b.client_nom !== undefined ? { client_nom: b.client_nom } : {}), ...(b.client_id !== undefined ? { client_id: b.client_id } : {}) });
+    if (!r.ok) return refus(res, r);
+    ok(res, { seance: M.vue(r.seance), client: { id: r.client.id, nom: r.client.client_nom }, nouveau: r.nouveau, crm: r.appel?.monday?.texte || null, recu: r.recu });
+  }));
+  app.post('/api/visio/seances/:id/abandonner', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const s = await seance(req, res, user); if (!s) return;
+    const M = await S();
+    const r = M.abandonner(s);
+    if (!r.ok) return refus(res, r);
+    ok(res, { seance: M.vue(r.seance) });
+  }));
+}

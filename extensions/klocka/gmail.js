@@ -32,7 +32,21 @@ const attendre = (trouver, ms = 4000) => new Promise((ok) => {
 });
 const caseDeReponse = () => document.querySelector('div.adn ~ div div[contenteditable="true"][role="textbox"], div.M9 div[contenteditable="true"][role="textbox"], td.Bu div[contenteditable="true"][role="textbox"]');
 
+// Un mail nouveau (aucun mail ouvert) : le corps de la fenêtre « Nouveau message », ouverte au besoin.
+const caseNouveau = () => document.querySelector('div[role="dialog"] div[contenteditable="true"][role="textbox"], div.M9 div.Am[contenteditable="true"]');
+async function ecrireNouveau(texte) {
+  let champ = caseNouveau();
+  if (!champ) {
+    const bouton = [...document.querySelectorAll('div[role="button"]')].find((b) => /^(nouveau message|écrire|compose)$/i.test((b.innerText || "").trim()));
+    if (!bouton) return false;
+    bouton.click();
+    champ = await attendre(caseNouveau);
+  }
+  return !!champ && globalThis.klockaPoser(champ, texte, { remplacer: false });
+}
+
 async function ecrire(texte) {
+  if (!objet()) return ecrireNouveau(texte);
   let champ = caseDeReponse();
   if (!champ) {
     // Le bouton « Répondre » sous le dernier mail.

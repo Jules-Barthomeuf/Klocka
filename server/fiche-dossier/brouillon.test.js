@@ -53,3 +53,4 @@ test('Brouillon : un message dit envoyé entre dans l\'historique au OK, et en s
   assert.equal(Records.filter('EntreeDossier', { fiche_cle: 'deal:d-montauban' }).filter((e) => e.genre === 'message').length, 0);
   assert.equal(Records.filter('MessageEnvoye', { action_id: action.id }).length, 0);
 });
+

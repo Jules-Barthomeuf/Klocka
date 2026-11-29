@@ -2249,3 +2249,47 @@ Le fil en 14 px : l'assistant avec son portrait de 28 px (le personnage choisi d
 `barre` (rayon 18 px), pilules de 30 px en 13 px, en ligne. Saisie `barre`, rayon 22 px, l'envoi dans un rond `barre-relief` de 32 px en bas à droite,
 sous le texte. La roue ouvre un menu (`barre`, rayon 14 px) : la taille du texte (80 à 150 %) et « Ouvrir dans une
 fenêtre à part », qui se déplace et se redimensionne (la fenêtre de la barre ne le peut pas) et garde sa place. Retirés le même jour (Jules) : « Lier », l'historique, le crayon et les réglages.
+
+### Le panneau du mode visio (28 nov. 2026, maquette puis retours de Jules)
+
+`extensions/klocka/visio.js`, posé à droite de Google Meet ou Teams dans une racine fantôme, fond `profond`, rayon 16 px,
+déplaçable par l'en-tête, redimensionnable, réductible en pastille. Police Instrument Sans livrée avec l'extension
+(`polices/`), la page de la visio ne l'ayant pas. De haut en bas : le titre (17 px, `font-normal`) et le sous-titre
+(12,5 px `ardoise`) avec trois icônes (Recommencer, Réduire, Fermer) ; la jauge des indispensables (`pervenche`, 3 px) et
+« ★ n/13 indispensables » ; puis le champ de transcription (Jules : « un champ fixe qui ne s'étend pas, le dernier mot
+toujours en bas, sans scroller ») : fond `barre`, rayon 12 px, étiquette « TRANSCRIPTION » en petites capitales avec un
+point `alerte` qui bat avec la voix, l'état à droite seulement quand il y a un souci (`ambre`), 92 px de texte en 13,5 px
+`craie`, le bout de phrase en cours en `ardoise`, sans barre de défilement. Seules les questions défilent dessous :
+parties en petites capitales 11 px `brume` avec leur compte, lignes de 34 px (code en 12,5 px `brume`, étoile `pervenche`,
+titre 14 px `encre`, état 12,5 px à droite : « En attente » `brume`, « À creuser » `ambre`, la réponse en `craie` avec une
+coche `menthe`). Pas de ligne de diagnostic (retirée à la demande de Jules). Pied : bouton à contour et bouton plein
+`pervenche`, 40 px.
+
+
+### Le panneau du mode visio refait sur les maquettes de Jules (29 nov. 2026)
+
+Remplace la description du 28 nov. pour l'ordre des écrans. En-tête de 60 px : « Klocka » (17 px, 600) à gauche avant
+l'appel, au centre ensuite avec Recommencer à sa gauche ; Réduire et Fermer à droite. **Avant** : un bloc centré dans la
+hauteur, le titre « Questionnaire de découverte » (24 px, 500), le choix Haut-parleur / Écouteurs en pilule (`barre`,
+le choisi sur `barre-relief`), le nom du client (52 px, rayon 14, icône personne), le champ de transcription (76 px),
+« Questions » (17 px, 600) avec « Tout voir » en `pervenche`, puis la carte des questions (`barre`, rayon 20) : trois
+lignes, titre 15,5 px 500, la partie dessous en 13,5 px `ardoise`, l'état à droite. Pied : « Annuler » à contour et
+« Démarrer l'enregistrement › » en `pervenche` plein, 42 px. **Pendant** : le nom et le temps (point `alerte`), le champ
+de transcription (132 px, bordé, 15 px, « … » en tête quand il déborde, le bout en cours en `ardoise`), « Questions » et
+n/13, la carte : la réponse sous le titre, la coche `menthe` à droite, la dernière réponse sur `pervenche-fonce` quatre
+secondes ; seule la carte défile. **Après** : le chat du mode appel dans le panneau (portrait de l'assistant, frise de
+raisonnement repliable, « Voici ce que je propose », traits et moments à gauche, cartes d'étapes bordées rayon 18 avec
+l'œil et l'interrupteur `pervenche`, la fiche du client sur `barre`, « Valider · n étapes » en `pervenche`, épinglé
+au-dessus de la saisie une fois qu'on a parlé). L'œil ouvre le détail par-dessus le panneau, onglets Fiche, Twenty,
+Email, Relance. **Tout est complété** : le titre traversé d'un reflet blanc (30 px), une ligne par chose faite, le rond
+`encre` coché, « Terminer » en pilule blanche.
+
+### La fenêtre de l'extension : l'accueil et les modes (29 nov. 2026, Jules)
+
+Épurée : l'accueil « Que veux-tu faire ? » (24 px, 500, balayage gris du Dashboard), puis quatre lignes de 64 px au moins
+(`barre`, rayon 16 : l'icône seule, sans rond, nom 15,5 px 500, aide 13,5 px `ardoise`, chevron), celle de la page en
+accent plein ; pas de case « Ouvrir directement ». Thème sombre ou clair et quatre accents (Pervenche, Sauge, Klocka,
+Bleu), réglés à la roue. Le panneau visio a un contour `bord-doux`. Dans un mode, aucune ligne sous la barre : une
+flèche à gauche de la roue (et en haut à gauche du panneau visio) ramène à l'accueil. La Note : titre « Note » 17 px 600,
+« Copier » en pilule `barre-relief`, le texte en 15 px dans une carte `barre` rayon 16. Mêmes tailles que le panneau
+visio : texte 15 px, titres 24 et 17 px, secondaire 13,5 px, petit 12,5 px ; « Klocka » 17 px 600.

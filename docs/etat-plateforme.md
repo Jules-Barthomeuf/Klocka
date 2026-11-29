@@ -1,16 +1,16 @@
 # État de la plateforme
 
-Écrit le 28/11/2026 par `npm run etat`, sur les 30 derniers jours. Ne le modifiez pas à la main : il est réécrit.
+Écrit le 29/11/2026 par `npm run etat`, sur les 30 derniers jours. Ne le modifiez pas à la main : il est réécrit.
 
 Ce fichier existe pour qu'une session de travail connaisse l'usage réel avant de proposer quoi que ce soit. Les écrans Suivi et Coûts IA disent la même chose, en plus détaillé.
 
 ## Qui travaille
 
-6 personnes, 5 171 pages ouvertes, 0 demandes à l'assistant, 25 actions exécutées.
+6 personnes, 5 190 pages ouvertes, 0 demandes à l'assistant, 25 actions exécutées.
 
 | Personne | Pages | IA | Actions | Vu le |
 | --- | ---: | ---: | ---: | --- |
-| jules.b@klocka.immo (équipe) | 3 869 | 0 | 22 | 28/11/2026 |
+| jules.b@klocka.immo (équipe) | 3 888 | 0 | 22 | 29/11/2026 |
 | admin.stress@test.local (équipe) | 1 008 | 0 | 2 | 28/11/2026 |
 | admin@klocka.local (équipe) | 156 | 0 | 0 | 27/11/2026 |
 | test.mandataire@kpartners.fr | 133 | 0 | 0 | 14/11/2026 |
@@ -21,15 +21,15 @@ Ce fichier existe pour qu'une session de travail connaisse l'usage réel avant d
 
 L'ordre est celui de l'usage, pas celui du menu. Une page en tête mérite le soin qu'on donne à ce qui sert tous les jours ; une page absente de cette liste n'est pas ouverte.
 
-- **Analyse** — 1 126 (22 %)
+- **Analyse** — 1 119 (22 %)
 - **MandataireBiens** — 664 (13 %)
-- **Dashboard** — 633 (12 %)
+- **Dashboard** — 658 (13 %)
 - **CrmTwenty** — 542 (10 %)
-- **AdminProjets** — 404 (8 %)
+- **AdminProjets** — 403 (8 %)
 - **Prospection** — 375 (7 %)
 - **ProjetDetail** — 177 (3 %)
 - **Personnalisation** — 136 (3 %)
-- **Home** — 111 (2 %)
+- **Home** — 112 (2 %)
 - **MandataireProspection** — 107 (2 %)
 - **Statistiques** — 73 (1 %)
 - **SimulateurRentabilite** — 66 (1 %)
@@ -37,7 +37,7 @@ L'ordre est celui de l'usage, pas celui du menu. Une page en tête mérite le so
 
 ## Ce que l'IA coûte
 
-466,18 € sur la période, 5 612 appels, 231 918 k jetons. 94 % part en tâche de fond, sans que personne clique. 5 % des jetons d'entrée sont servis par le cache, à un dixième du prix.
+466,40 € sur la période, 5 671 appels, 232 085 k jetons. 94 % part en tâche de fond, sans que personne clique. 5 % des jetons d'entrée sont servis par le cache, à un dixième du prix.
 
 | Geste | Prix courant | Volume | Total | Durée |
 | --- | ---: | ---: | ---: | ---: |
@@ -51,8 +51,8 @@ L'ordre est celui de l'usage, pas celui du menu. Une page en tête mérite le so
 | Lire un enregistrement (rendez-vous, appel) | 0,02 € par lecture | 10 | 0,21 € | 5 s |
 | Résumer une agence avant l'appel | 0,0012 € par agence | 169 | 0,20 € | 2 s |
 | Faire le point de marché (fond) | 0,09 € par ville | 2 | 0,17 € | 1 min |
+| Suivre le questionnaire pendant une visio | 0,0028 € par relecture | 59 | 0,17 € | 1 s |
 | Parler à l'assistant après un appel | 0,0076 € par demande | 19 | 0,15 € | 2 s |
-| Lire une fiche pour la Mémoire (fond) | 0,01 € par fiche | 5 | 0,14 € | 13 s |
 
 Le prix courant est la médiane : un dossier hors norme ne doit pas fausser ce qu'on paie d'habitude.
 

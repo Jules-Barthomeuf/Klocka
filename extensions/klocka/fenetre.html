@@ -9,6 +9,9 @@
 <body>
   <header class="entete">
     <div class="barre">
+      <button id="retour" class="outil retour" type="button" title="Revenir aux modes" aria-label="Revenir aux modes" hidden>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+      </button>
       <button id="roue" class="outil roue" title="Réglages de la fenêtre" aria-label="Réglages de la fenêtre" aria-expanded="false">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
       </button>
@@ -21,11 +24,36 @@
             <button id="plus" type="button" aria-label="Plus grand">+</button>
           </span>
         </div>
+        <div class="menu-ligne">
+          <span>Thème</span>
+          <span class="segments-menu" id="themes" role="tablist" aria-label="Thème">
+            <button type="button" data-theme="sombre">Sombre</button>
+            <button type="button" data-theme="clair">Clair</button>
+          </span>
+        </div>
+        <div class="menu-ligne">
+          <span>Klocka</span>
+          <span class="segments-menu" id="adresses" role="tablist" aria-label="Quelle Klocka">
+            <button type="button" data-base="https://app.klocka.immo">En ligne</button>
+            <button type="button" data-base="http://localhost:5173">Local</button>
+          </span>
+        </div>
+        <div class="menu-ligne">
+          <span>Couleur</span>
+          <span class="pastilles-accent" id="accents"></span>
+        </div>
+        <div class="menu-ligne agenda">
+          <span class="textes-agenda"><span>Agenda</span><span class="note" id="etat-agenda">Pour la visio : le client de l'heure, déjà nommé</span></span>
+          <button id="agenda" type="button" class="bouton-menu">Connecter</button>
+        </div>
         <button id="detacher" type="button" class="menu-action">Ouvrir dans une fenêtre à part</button>
         <p class="note" id="aide-detacher">Une fenêtre que tu déplaces et agrandis comme tu veux ; elle garde sa taille et sa place.</p>
       </div>
       <span class="marque">Klocka</span>
       <div class="outils">
+        <button id="nouveau" class="outil" type="button" title="Nouvelle conversation (celle-ci reste dans l'Historique de l'Assistant)" aria-label="Nouvelle conversation" hidden>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+        </button>
         <button id="fermer" class="outil" title="Fermer" aria-label="Fermer">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
         </button>
@@ -35,13 +63,23 @@
   </header>
   <main id="fil" class="fil"></main>
   <form id="saisie" class="saisie">
+    <div id="lier" class="lier" hidden>
+      <input id="cherche" type="text" placeholder="Chercher un bien, un agent, un client" autocomplete="off">
+      <div id="trouves" class="trouves"></div>
+    </div>
+    <div id="liens" class="liens"></div>
     <textarea id="texte" rows="1" placeholder="Dis-moi quoi faire, ex. plus court"></textarea>
     <div class="ligne-saisie">
+      <button id="bouton-lier" type="button" class="bouton-lier" hidden aria-expanded="false" title="Lier une fiche : ce que tu écris s'y range">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+        Lier
+      </button>
       <button id="envoyer" type="submit" class="envoyer" aria-label="Envoyer" title="Envoyer">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
       </button>
     </div>
   </form>
+  <script src="apparence.js"></script>
   <script type="module" src="fenetre.js"></script>
 </body>
 </html>

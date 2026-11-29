@@ -559,17 +559,27 @@ export function parTranche(r, apres = null) {
   return { ...r, fiches, suite: de + PAR_PAGE < r.fiches.length ? String(de + PAR_PAGE) : null };
 }
 
-/** Une page de fiches : recherche, filtres, tri, 50 par page. */
-export async function page(email, singulier, { q: texte = '', tri = null, sens = 'asc', apres = null, filtres = [] } = {}) {
+/** Un tableau tel que la personne le voit (ses champs, ses vues), ou une erreur 404 s'il lui est fermé ou caché. */
+export async function tableauVu(qui, singulier) {
+  const { dossiers } = await contexte(qui);
+  return objetDe(dossiers, singulier);
+}
+
+/**
+ * Une page de fiches : recherche, filtres, tri, 50 par page.
+ * Pour l'assistant (29 nov. 2026, lister_fiches_crm) : `brut`, un filtre Twenty déjà écrit (un « ou » entre plusieurs
+ * champs) ajouté aux autres ; `limite`, la taille de la page ; `favoris: false`, sans les agents préférés en tête.
+ */
+export async function page(email, singulier, { q: texte = '', tri = null, sens = 'asc', apres = null, filtres = [], brut = null, limite = PAR_PAGE, favoris: avecFavoris = true } = {}) {
   if (TABLEAUX_KLOCKA[singulier]) return parTranche(await (await U(email, singulier)).page({ q: texte, tri, sens, filtres }), apres);
   const { dossiers, membreId, s } = await contexte(email);
   const o = objetDe(dossiers, singulier);
-  const params = new URLSearchParams({ limit: String(PAR_PAGE), depth: '0' });
+  const params = new URLSearchParams({ limit: String(Math.max(1, Math.min(200, Number(limite) || PAR_PAGE))), depth: '0' });
   const parNom = new Map(o.champs.map((c) => [c.nom, c]));
-  const morceaux = [rechercheTwenty(o.champs, texte), ...(Array.isArray(filtres) ? filtres : []).map((f) => filtreTwenty(parNom.get(f?.champ), f || {}, { membreId }))].filter(Boolean);
+  const morceaux = [rechercheTwenty(o.champs, texte), ...(Array.isArray(filtres) ? filtres : []).map((f) => filtreTwenty(parNom.get(f?.champ), f || {}, { membreId })), brut || null].filter(Boolean);
   // Les agents préférés en haut de la liste (23 nov. 2026, Jules), pour l'équipe : ils passent les filtres et la
   // recherche comme les autres, viennent en tête de la première page (les miens d'abord) et ne reviennent pas plus bas.
-  const favoris = singulier === 'agentImmobilier' ? await favorisDe(email) : [];
+  const favoris = singulier === 'agentImmobilier' && avecFavoris ? await favorisDe(email) : [];
   const avecFiltre = (liste) => (liste.length > 1 ? `and(${liste.join(',')})` : liste[0]);
   const horsFavoris = favoris.length ? [...morceaux, `not(id[in]:[${favoris.map(q).join(',')}])`] : morceaux;
   if (horsFavoris.length) params.set('filter', avecFiltre(horsFavoris));

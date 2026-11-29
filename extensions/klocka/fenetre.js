@@ -445,8 +445,9 @@ async function ouvrirVisio(site, { auto = false } = {}) {
     }
     await onglets.sendMessage(onglet.id, { quoi: "visio:ouvrir" });
     // Le panneau latéral reste ouvert, sur l'accueil ; la fenêtre surgissante ou à part se ferme.
-    // Dans la page, le panneau reprend sa place tout seul ; sinon la fenêtre se ferme.
-    if (!dansPage) window.close();
+    // Dans la page, le panneau reprend sa place tout seul ; sinon la fenêtre s'efface, puis se ferme, pendant que le
+    // panneau glisse dans la page (29 nov. 2026, Jules : « une transition smooth »).
+    if (!dansPage) { document.body.classList.add("sortie"); setTimeout(() => window.close(), 160); }
   } catch (e) {
     fil.replaceChildren(ligne(message(`Je ne peux pas me poser sur cette page (${String(e?.message || e).slice(0, 120)}). Les pages du navigateur et des boutiques d'extensions me sont fermées.`)));
   }

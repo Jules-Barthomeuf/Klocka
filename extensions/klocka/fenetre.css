@@ -237,3 +237,8 @@ body.compact .lien-feedback { margin-top: 10px; }
 .pouce { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: var(--brume); transition: background .15s, color .15s; }
 .pouce:hover { background: var(--relief); color: var(--encre); }
 .pouce.choisi { color: var(--pervenche); }
+
+/* Vers le mode visio : la fenêtre s'efface pendant que le panneau arrive dans la page. */
+body { transition: opacity .16s ease; }
+body.sortie { opacity: 0; transform: translateY(-4px); transition: opacity .16s ease, transform .16s ease; }
+@media (prefers-reduced-motion: reduce) { body.sortie { transition: none; } }

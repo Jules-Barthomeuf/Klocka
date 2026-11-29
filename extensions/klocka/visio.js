@@ -514,6 +514,8 @@
   const FLECHE_HAUT = ["M12 19V5", "m5 12 7-7 7 7"];
   const RETOUR = "m15 18-6-6 6-6";
   const MENU = ["M4 6h16", "M4 12h16", "M4 18h16"];
+  const QUESTIONNAIRE = ["M9 2h6a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z", "M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2", "M12 11h4", "M12 16h4", "M8 11h.01", "M8 16h.01"];
+  const PRESENTATION = ["M2 3h20", "M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3", "m7 21 5-5 5 5"];
   const CALENDRIER = ["M8 2v4", "M16 2v4", "M3 10h18", "M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"];
   /** Avant l'appel : la visio de l'heure dans l'agenda, et son client. Rien si l'agenda n'est pas connecté. */
   async function lireAgenda() {
@@ -1041,9 +1043,17 @@
       enfants = [tete, el("div", { classe: "corps recu" }, vueRecu())];
     }
     if (menuType && phase === "pret" && !seance) {
-      const choix = (cle, libelle) => el("button", { type: "button", classe: "choix-menu", role: "menuitemradio", "aria-checked": String(typeVisio === cle), onclick: () => { typeVisio = cle; menuType = false; dessiner(); } },
-        el("span", {}, libelle), typeVisio === cle ? icone(COCHE, 16, 2) : null);
-      enfants.push(el("div", { classe: "menu-type", role: "menu" }, choix("decouverte", "Questionnaire de découverte"), choix("presentation", "Présentation client")));
+      // Le menu (29 nov. 2026, Jules : « modifie la petite pop-up ») : les deux sortes en cartes, comme l'accueil de
+      // l'extension (icône, nom, ce que ça fait), la choisie en couleur d'accent ; un clic à côté la ferme.
+      const choix = (cle, chemins, libelle, aide) => el("button", { type: "button", classe: `choix-menu${typeVisio === cle ? " choisi" : ""}`, role: "menuitemradio", "aria-checked": String(typeVisio === cle), onclick: () => { typeVisio = cle; menuType = false; dessiner(); } },
+        el("span", { classe: "icone-choix" }, icone(chemins, 18, 1.8)),
+        el("span", { classe: "textes-choix" }, el("span", { classe: "nom-choix" }, libelle), el("span", { classe: "aide-choix" }, aide)),
+        typeVisio === cle ? el("span", { classe: "coche-choix" }, icone(COCHE, 16, 2.2)) : null);
+      enfants.push(el("div", { classe: "voile-menu", onclick: () => { menuType = false; dessiner(); } }),
+        el("div", { classe: "menu-type", role: "menu", "aria-label": "Sorte de visio" },
+          el("p", { classe: "titre-menu" }, "Sorte de visio"),
+          choix("decouverte", QUESTIONNAIRE, "Questionnaire de découverte", "Les questions de Paul, cochées pendant l'appel"),
+          choix("presentation", PRESENTATION, "Présentation client", "L'avis du client sur chaque projet montré")));
     }
     panneau.replaceChildren(...enfants.filter(Boolean));
     afficherTranscription();
@@ -1127,10 +1137,13 @@
 
   // --- Ouvrir, et retrouver une visio en cours après un rechargement --------------------------------------------
   async function ouvrir() {
+    const dejaLa = visible && !reduit && !accueilPage;
     accueilPage = null;
     poser();
     visible = true;
     reduit = false;
+    // L'arrivée du panneau (29 nov. 2026, Jules : « une petite transition smooth de l'extension vers la visio »).
+    if (!dejaLa) { panneau.classList.remove("entre"); void panneau.offsetWidth; panneau.classList.add("entre"); }
     if (!hote.isConnected) document.documentElement.append(hote);
     chargerPolice();
     dessiner();
@@ -1252,10 +1265,25 @@
     .corps.pendant.plein { display: flex; }
     .transcription.grande { flex: 1; height: auto; min-height: 160px; }
     .outil.actif { background: var(--relief); color: var(--encre); }
-    .menu-type { position: absolute; top: 56px; left: 12px; z-index: 3; min-width: 250px; padding: 6px; border-radius: 14px; border: 1px solid var(--bord-doux); background: var(--barre); box-shadow: 0 18px 40px var(--ombre); animation: monte .15s ease-out both; }
-    .choix-menu { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 9px 10px; border-radius: 10px; font-size: 15px; color: var(--encre); text-align: left; }
-    .choix-menu:hover { background: var(--relief); }
-    .choix-menu svg { color: var(--pervenche); }
+    .voile-menu { position: absolute; inset: 0; z-index: 2; }
+    .menu-type { position: absolute; top: 58px; left: 12px; right: 12px; z-index: 3; display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 18px; border: 1px solid var(--bord-doux); background: var(--fond); box-shadow: 0 18px 40px var(--ombre); transform-origin: top left; animation: deplie .18s cubic-bezier(.2, .8, .2, 1) both; }
+    @keyframes deplie { from { opacity: 0; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: none; } }
+    .titre-menu { margin: 2px 6px 4px; font-size: 12.5px; color: var(--ardoise); }
+    .choix-menu { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; padding: 10px 14px; border-radius: 14px; background: var(--barre); text-align: left; transition: background-color .2s ease; }
+    .choix-menu:hover { background: var(--barre-relief); }
+    .choix-menu.choisi { background: var(--pervenche); }
+    .icone-choix { flex: none; display: grid; place-items: center; width: 22px; color: var(--craie); }
+    .textes-choix { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+    .nom-choix { font-size: 15px; font-weight: 500; color: var(--encre); }
+    .aide-choix { font-size: 13px; line-height: 1.35; color: var(--ardoise); }
+    .coche-choix { flex: none; display: grid; }
+    .choix-menu.choisi .icone-choix, .choix-menu.choisi .nom-choix, .choix-menu.choisi .coche-choix { color: var(--pervenche-fonce); }
+    .choix-menu.choisi .aide-choix { color: color-mix(in srgb, var(--pervenche-fonce) 78%, transparent); }
+    /* L'arrivée du panneau : il glisse un peu de la droite en apparaissant. */
+    .panneau.entre { animation: entrer .32s cubic-bezier(.2, .8, .2, 1) both; }
+    @keyframes entrer { from { opacity: 0; transform: translateX(16px) scale(.985); } to { opacity: 1; transform: none; } }
+    .accueil-extension { animation: fondu .25s ease-out both; }
+    @keyframes fondu { from { opacity: 0; } to { opacity: 1; } }
     .aide.centre { text-align: center; margin: 4px 12px 0; }
     .ligne-projet { display: flex; flex-direction: column; gap: 2px; }
     .val-projet { min-width: 0; color: var(--encre); }
@@ -1459,7 +1487,7 @@
 
     .pastille { position: fixed; display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 16px; border-radius: 999px; background: var(--fond); border: 1px solid var(--bord-doux); box-shadow: 0 12px 30px rgb(0 0 0 / .45); font-size: 13.5px; color: var(--encre); }
     @media (prefers-reduced-motion: reduce) {
-      .msg, .envoye, .carte-etapes, .monte, .fenetre-detail { animation: none; opacity: 1; }
+      .msg, .envoye, .carte-etapes, .monte, .fenetre-detail, .panneau.entre, .menu-type, .accueil-extension { animation: none; opacity: 1; }
       .reflet, .balayage { animation: none; background-position: 0% 0; }
       .coche-recu, .coche { animation: none; opacity: 1; }
       .blanchit { animation: none; color: var(--encre); }

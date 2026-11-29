@@ -150,7 +150,7 @@ et le mail cité restent. Pareil dans une fenêtre « Nouveau message ».
 
 ## L'icône (29 nov. 2026, Jules)
 
-L'étoile de Jules, blanche sur fond noir (`images/etoile-source.png`, 1024 px), recadrée autour de l'étoile pour rester
-lisible dans la case de 16 px de la barre (`images/icone-etoile-<taille>.png`). Au démarrage, le fond remet l'icône du
+L'étoile de Jules, blanche sur fond noir (`images/etoile-source.png`, 1024 px), recadrée au plus près de l'étoile (ses
+pointes touchent presque les bords) pour rester lisible dans la case de 16 px de la barre (`images/icone-etoile2-<taille>.png`). Au démarrage, le fond remet l'icône du
 manifeste (`action.setIcon({})`) : quelques versions avaient posé une autre image, que Firefox gardait. Chaque
 changement d'icône prend des noms de fichiers neufs : Firefox garde l'image d'un fichier déjà connu.

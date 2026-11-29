@@ -150,5 +150,5 @@ et le mail cité restent. Pareil dans une fenêtre « Nouveau message ».
 
 ## L'icône (29 nov. 2026, Jules)
 
-L'icône de l'extension est l'étincelle de l'Assistant (les huit traits de l'accueil), en clair sur un carré noir
-(`images/icone-<taille>.png`, dessinées d'après le chemin ETINCELLE de fenetre.js). Le K de Klocka n'est plus utilisé.
+L'icône reste le K de Klocka (`images/icone-<taille>.png`). Le portrait de l'assistant puis l'étincelle de l'Assistant ont
+été essayés le même jour ; Jules a gardé Klocka.

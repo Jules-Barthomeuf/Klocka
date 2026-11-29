@@ -150,6 +150,5 @@ et le mail cité restent. Pareil dans une fenêtre « Nouveau message ».
 
 ## L'icône (29 nov. 2026, Jules)
 
-L'icône de l'extension est le portrait de l'assistant, en rond sur un carré noir (`images/icone-haka-<n>-<taille>.png`,
-faites à partir de `haka-<n>.png`). Le manifeste porte le premier portrait ; le fond pose ensuite celui que la personne a
-choisi dans Klocka (clé `portrait`, lue par la fenêtre). Le K de Klocka n'est plus utilisé.
+L'icône de l'extension est l'étincelle de l'Assistant (les huit traits de l'accueil), en clair sur un carré noir
+(`images/icone-<taille>.png`, dessinées d'après le chemin ETINCELLE de fenetre.js). Le K de Klocka n'est plus utilisé.

@@ -530,8 +530,8 @@ function LayoutContent({ children, currentPageName }) {
         {sansBande && vue === "admin" && (
           <Link to={createPageUrl("Dashboard")} onClick={isMobile ? closeMobile : undefined} title="Klocka"
             className={`mt-4 flex flex-none ${empile || replie ? "justify-center" : "pl-4"}`}>
-            {/* L'étoile seule, sans fond, au plus grand dans son carré, à la couleur du texte (blanche en sombre, foncée en clair). */}
-            <svg viewBox="226 226 572 572" className="h-10 w-10 select-none text-encre" role="img" aria-label="Klocka">
+            {/* L'étoile seule, sans fond, 28 px (moins grande, 29 nov. 2026, Jules), à la couleur du texte (blanche en sombre, foncée en clair). */}
+            <svg viewBox="226 226 572 572" className="h-7 w-7 select-none text-encre" role="img" aria-label="Klocka">
               <polygon points="512.0,228.0 530.0,468.6 618.1,405.9 555.4,494.0 796.0,512.0 555.4,530.0 618.1,618.1 530.0,555.4 512.0,796.0 494.0,555.4 405.9,618.1 468.6,530.0 228.0,512.0 468.6,494.0 405.9,405.9 494.0,468.6" fill="currentColor" />
             </svg>
           </Link>

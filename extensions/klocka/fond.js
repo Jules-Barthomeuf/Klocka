@@ -487,4 +487,5 @@ api.runtime.onStartup?.addListener(async () => {
 // L'icône du K, reposée à chaque démarrage (29 nov. 2026) : quelques versions ont posé le portrait de l'assistant par
 // action.setIcon, et Firefox garde une icône posée ainsi même après le rechargement ; elle passait devant celle du
 // manifeste.
-api.action?.setIcon?.({ path: { 16: "images/icone-16.png", 32: "images/icone-32.png", 48: "images/icone-48.png" } })?.catch?.(() => {});
+// Des noms de fichiers neufs (icone-k-*) : Firefox gardait l'image de l'ancien icone-16.png (l'étincelle, puis le portrait).
+api.action?.setIcon?.({ path: { 16: "images/icone-k-16.png", 32: "images/icone-k-32.png", 48: "images/icone-k-48.png" } })?.catch?.(() => {});

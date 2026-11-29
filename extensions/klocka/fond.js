@@ -484,8 +484,7 @@ api.runtime.onStartup?.addListener(async () => {
   if (cles.length) await etats.remove(cles);
 });
 
-// L'icône du K, reposée à chaque démarrage (29 nov. 2026) : quelques versions ont posé le portrait de l'assistant par
-// action.setIcon, et Firefox garde une icône posée ainsi même après le rechargement ; elle passait devant celle du
-// manifeste.
-// Des noms de fichiers neufs à chaque changement d'icône (icone-ko-* : le logo d'origine, la jambe à la couleur Klocka) : Firefox gardait l'image de l'ancien icone-16.png (l'étincelle, puis le portrait).
-api.action?.setIcon?.({ path: { 16: "images/icone-ko-16.png", 32: "images/icone-ko-32.png", 48: "images/icone-ko-48.png" } })?.catch?.(() => {});
+// L'icône, remise à celle du manifeste à chaque démarrage (29 nov. 2026) : quelques versions ont posé une autre image par
+// action.setIcon, et Firefox la gardait même après le rechargement. Sans chemin, Firefox revient au manifeste, et donc au K
+// transparent qui suit le thème (theme_icons) ; Chrome refuse un appel sans chemin, sans conséquence.
+try { api.action?.setIcon?.({})?.catch?.(() => {}); } catch { /* Chrome */ }

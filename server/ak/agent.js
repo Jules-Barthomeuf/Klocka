@@ -28,6 +28,7 @@ import { CLES_OUTILS, lancerAnalyses, ranger, lienDe } from '../kdata.js';
 import { COMPTE } from './chat.js';
 import { chercherAgents, verifierRenta, chercherBiens, lirePiece, chercherCibles, lancerAlx, boiteRecue, lireMail, mailsDuDossier, chercherSurLeDrive, rangerSurLeDrive, bloquerRendezVous, agendaDuJour, titreCourt, nommer, faireTout, deposerMail } from './outils.js';
 import { leconsPourConsigne, souvenirsPourConsigne, retenir, oublier, souvenirs, preferencesDe } from './lecons.js';
+import { reglesPourConsigne } from './regles.js';
 
 const AGENT = 'ak';
 // Seize messages de mémoire : au-delà, chaque demande relit un roman qu'elle
@@ -1951,10 +1952,11 @@ TU RÉPONDS DANS GOOGLE CHAT
  * que l'équipe lui a appris et ce qu'il a retenu. Les deux derniers blocs
  * changent rarement : ils restent en cache avec le reste.
  */
-export const consigne = () => consigneActuelle() + CADRE + CADRE_GOOGLE_CHAT + leconsPourConsigne() + souvenirsPourConsigne();
+// Les règles de conduite validées (regles.json, 30 nov. 2026) passent avant les leçons : elles valent pour tous les cas.
+export const consigne = () => consigneActuelle() + CADRE + CADRE_GOOGLE_CHAT + reglesPourConsigne() + leconsPourConsigne() + souvenirsPourConsigne();
 /** Les morceaux de la consigne, du plus stable au plus changeant, pour le cache (l'application les assemble). */
 export const consigneStable = () => consigneActuelle() + CADRE;
-export const consigneApprise = () => leconsPourConsigne() + souvenirsPourConsigne();
+export const consigneApprise = () => reglesPourConsigne() + leconsPourConsigne() + souvenirsPourConsigne();
 
 // Dans un groupe, une mémoire par personne : les demandes de l'une ne se
 // mélangent pas à celles de l'autre (« envoie-lui un mess » ne se raccroche

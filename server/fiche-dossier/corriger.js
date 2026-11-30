@@ -9,6 +9,7 @@ import { invokeLLM } from '../llm.js';
 import { mesurer } from '../llm-couts.js';
 import { annulerNote, lienPropre, prenomDe } from './modele.js';
 import { dossiersDuFil, texteDuFil } from './fil-du-chat.js';
+import { reglesPourConsigne } from '../ak/regles.js';
 import { fichesDevinees, proposer } from './ranger.js';
 
 const GENRE_LISIBLE = { bien: 'dossier', agent: 'agent', client: 'client', agence: 'agence' };
@@ -43,7 +44,7 @@ export function resumeDeLaCarte(note) {
 
 /** La consigne du modèle qui lit le message tapé sous la carte. */
 export function consigneCorrection({ auteur, note, liens, candidats, message, chat }) {
-  return `Tu es l'assistant de l'équipe Klocka. ${auteur} t'a donné une note ; tu as proposé ce que tu en ranges sur les fiches (${note.etat === 'rangee' ? 'il a déjà validé' : 'pas encore validé'}). Il t'écrit maintenant un message, juste sous ta proposition. Dis s'il la corrige ou la commente, s'il répond à une question que tu as posée, ou s'il parle d'autre chose.
+  return `Tu es l'assistant de l'équipe Klocka. ${auteur} t'a donné une note ; tu as proposé ce que tu en ranges sur les fiches (${note.etat === 'rangee' ? 'il a déjà validé' : 'pas encore validé'}). Il t'écrit maintenant un message, juste sous ta proposition. Dis s'il la corrige ou la commente, s'il répond à une question que tu as posée, ou s'il parle d'autre chose.${reglesPourConsigne()}
 
 Sa note :
 """

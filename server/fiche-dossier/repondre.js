@@ -7,6 +7,7 @@ import { Records } from '../db.js';
 import { invokeLLM } from '../llm.js';
 import { mesurer } from '../llm-couts.js';
 import { contexteDe, styleDe } from './modele.js';
+import { reglesPourConsigne } from '../ak/regles.js';
 import { fichesDevinees } from './ranger.js';
 import { dossierDuFil, lignesDuDossier } from '../extension-dossier.js';
 
@@ -109,7 +110,7 @@ export function consigneReponse({ canal, titre, fil, demande, fiches = [], style
   lignes.push(...lignesDeStyle(style));
   lignes.push('', mail ? 'Le fil, du plus ancien au plus récent :' : 'La conversation (« Vous » : lui), du plus ancien au plus récent :', fil);
   lignes.push('', 'Rends seulement le texte du message, prêt à envoyer.');
-  return lignes.join('\n');
+  return lignes.join('\n') + reglesPourConsigne();
 }
 
 /**

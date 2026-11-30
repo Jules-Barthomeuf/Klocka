@@ -11,6 +11,7 @@ import { analyseEnClair } from '../deal/analyse-en-clair.js';
 import { ETAPES, contexteDe, dateValide, equipe, lieesDe, lienPropre, membreDe, objetDe, prenomDe, prevuesDes, styleDe, telephoneDe } from './modele.js';
 import { conversationLisible, cotes, lireConversation } from './whatsapp.js';
 import { dossiersDuFil, nommeDans, texteDuFil } from './fil-du-chat.js';
+import { reglesPourConsigne } from '../ak/regles.js';
 
 const simple = (t) => String(t || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
 const propre = (t, n = 1200) => String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -175,7 +176,7 @@ Lire une conversation : ce que dit la personne en face est un fait sur elle ou s
   const suivie = suite ? prevues.find((a) => a.id === suite) : null;
   return `Tu es l'assistant de l'équipe Klocka (investissement en murs de commerce). ${entete}
 
-Aujourd'hui : ${JOURS[maintenant.getDay()]} ${iso(maintenant)}. Auteur : ${auteur}. Ses collègues : ${collegues.join(', ') || 'aucun'}.
+Aujourd'hui : ${JOURS[maintenant.getDay()]} ${iso(maintenant)}. Auteur : ${auteur}. Ses collègues : ${collegues.join(', ') || 'aucun'}.${reglesPourConsigne()}
 Étapes habituelles d'un dossier, des repères et pas une liste fermée : ${ETAPES.join(', ')}.
 
 ${libre ? 'Fiches que les noms de la note évoquent (devinées)' : 'Fiches liées'} :

@@ -284,7 +284,7 @@ function ouverture(occupe) {
     message(qui && ou.site !== "gmail" && ou.aToi ? `${qui} t'a écrit en dernier. Que veux-tu que je fasse ?` : "Que veux-tu que je fasse ?"),
     pilules([
       pilule(repondre, () => envoyer("repondre", { libelle: repondre }), { desactivee: occupe }),
-      ou.site !== "gmail" ? pilule("Copier la conversation", async (e) => { const lu = await onglets.sendMessage(onglet.id, { quoi: "lire" }); await copier(lu?.fil || "", e.target, "Copier la conversation"); }) : null,
+      // « Copier la conversation » retirée (30 nov. 2026, Jules : « pas utile »).
     ]),
   );
 }

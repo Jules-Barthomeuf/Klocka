@@ -98,6 +98,12 @@ dictant (« confiance 4 sur 5 », « pas de mail », « relance lundi ») : `POS
 actions et la fiche. Valider fait tout : la fiche client (et sa fiche dans les Fiches), Twenty, le mail depuis la boîte
 connectée, la relance dans « À faire ». Puis « Tout est complété », en blanc, une ligne cochée par chose faite.
 
+## La même barre partout, les ronds de la trame (30 nov. 2026, Jules)
+
+« Le truc Klocka en haut, il n'est pas à la même place partout ; je veux que la barre du dessus soit la même. » Le panneau visio prend la barre de la fenêtre de l'extension : 44 px, un filet dessous, la flèche à 8 px du bord, « Klocka » au milieu avec son balayage, des outils de 30 px gris pâle ; il garde seulement ses outils en plus (le menu ou Recommencer, Réduire, Fermer).
+
+Dans la trame et les questions, « En attente » devient un rond vide à la couleur d'accent, qui se remplit et se coche quand la question a sa réponse (« À creuser » et « Manque » restent en mots). Le test du micro écrit « Clique sur le micro pour tester », « Parle pour tester » et « Micro OK » en pervenche (la couleur d'accent), et ses barres sont devenues les trois ondes de la dictée de la plateforme.
+
 ## Un seul mode de son (30 nov. 2026, Jules)
 
 « En écouteurs ça marche, en haut-parleur non, alors que je n'ai pas d'écouteurs ; on met qu'un mode, qui marche pour les deux. » Le choix Haut-parleur / Écouteurs est retiré : les deux voix sont toujours prises séparément dans la visio (la sienne dans ce que la visio envoie, celle du client dans ce qu'elle reçoit), ce qui ne dépend pas de ce qui sort du son, la visio retirant déjà de son micro l'écho du client. L'ancien haut-parleur rouvrait le micro brut, que Firefox ne donnait pas pendant que Meet le tenait : la transcription ne recevait rien (« can't flush audio before sending any audio bytes »). Le test du micro et la dictée du ressenti ouvrent le micro depuis le panneau lui-même (`micDirect`), avec les réglages de la visio ; la page ne sert plus qu'à prendre les voix de la visio. La section qui suit reste pour l'histoire.

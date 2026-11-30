@@ -784,10 +784,12 @@
   // --- Les questions -------------------------------------------------------------------------------------------
   function statut(q) {
     const r = reponses()[q.code];
-    if (r?.etat === "repondu") return el("span", { classe: "statut net", "aria-label": "Répondu" }, icone(COCHE, 18, 2));
+    // Un rond vide qui se coche au fil de l'appel, à la couleur d'accent (30 nov. 2026, Jules : « à la place de En
+    // attente, des petits ronds sans fond, et ça va se cocher au fur et à mesure »).
+    if (r?.etat === "repondu") return el("span", { classe: "statut rond coche", role: "img", "aria-label": "Répondu" }, icone(COCHE, 12, 2.6));
     if (r?.etat === "a_creuser") return el("span", { classe: "statut flou" }, "À creuser");
     if (q.indispensable && phase === "enregistre" && duree() > FIN_PROCHE_MS) return el("span", { classe: "statut manque" }, "Manque");
-    return el("span", { classe: "statut" }, "En attente");
+    return el("span", { classe: "statut rond", role: "img", "aria-label": "En attente" });
   }
 
   function ligneQuestion(q) {
@@ -1279,7 +1281,7 @@
       el("div", { classe: "gauche" }, retour, avecSeance
         ? (phase !== "recu" ? el("button", { type: "button", classe: "outil", title: "Recommencer : clore cette visio sans rien envoyer", "aria-label": "Recommencer", onclick: recommencer }, icone(RECOMMENCER, 18, 1.8)) : null)
         : hamburger),
-      el("div", { classe: "centre" }, el("span", { classe: "marque" }, "Klocka")),
+      el("div", { classe: "centre" }, el("span", { classe: "marque balayage" }, "Klocka")),
       el("div", { classe: "outils" },
         el("button", { type: "button", classe: "outil", title: "Réduire", "aria-label": "Réduire", onclick: () => { reduit = true; dessiner(); } }, icone(MOINS, 18, 1.6)),
         el("button", { type: "button", classe: "outil", title: "Fermer le panneau (l'enregistrement continue)", "aria-label": "Fermer", onclick: () => { visible = false; dessiner(); } }, icone(CROIX, 18, 1.6))));
@@ -1500,14 +1502,17 @@
     }
 
     /* L'en-tête : « Klocka » à gauche avant l'appel, au centre ensuite (Recommencer à sa gauche) ; Réduire et Fermer. */
-    .tete { flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 60px; padding: 0 12px 0 20px; cursor: grab; user-select: none; }
+    /* La même barre que la fenêtre de l'extension (30 nov. 2026, Jules : « je veux que ce soit la même barre au-dessus,
+       partout ») : 44 px, un filet dessous, la flèche à 8 px du bord, « Klocka » au milieu avec son balayage, des
+       outils de 30 px gris pâle ; le panneau y ajoute seulement les siens (le menu, Recommencer, Réduire, Fermer). */
+    .tete { flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 44px; padding: 0 7px; border-bottom: 1px solid var(--trait); cursor: grab; user-select: none; }
     .tete:active { cursor: grabbing; }
-    .gauche { display: flex; align-items: center; gap: 2px; margin-left: -10px; }
+    .gauche { display: flex; align-items: center; gap: 4px; }
     .gauche .marque { margin-left: 4px; }
     .centre { display: flex; justify-content: center; }
     .marque { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
     .outils { display: flex; justify-content: flex-end; gap: 4px; }
-    .outil { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: var(--ardoise); }
+    .outil { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: var(--brume); transition: background .15s, color .15s; }
     .outil:hover { background: var(--relief); color: var(--encre); }
 
     .confirmer { margin: 0 0 12px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--bord-doux); background: var(--barre); font-size: 13.5px; color: var(--encre); }
@@ -1539,8 +1544,8 @@
     .rubans path:nth-child(1) { stroke: var(--pervenche); opacity: .9; }
     .rubans path:nth-child(2) { stroke: var(--pervenche); opacity: .5; }
     .rubans path:nth-child(3) { stroke: var(--encre); opacity: .35; }
-    .etat-test { display: inline-flex; align-items: center; gap: 5px; flex: none; font-size: 13px; color: var(--brume); white-space: nowrap; }
-    .etat-test.ok { color: var(--menthe); }
+    .etat-test { display: inline-flex; align-items: center; gap: 5px; flex: none; font-size: 13px; color: var(--pervenche); white-space: nowrap; }
+    .etat-test.ok { color: var(--pervenche); }
     .etat-test.refuse { color: var(--alerte); }
     .segments { align-self: center; display: inline-flex; gap: 2px; padding: 4px; margin-bottom: 4px; border-radius: 999px; background: var(--barre); }
     .segments button { height: 36px; padding: 0 16px; border-radius: 999px; font-size: 15px; color: var(--ardoise); transition: background .15s, color .15s; }
@@ -1616,7 +1621,8 @@
     .sous-ligne { font-size: 13.5px; color: var(--ardoise); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .sous-ligne.reponse { color: var(--craie); }
     .statut { flex: none; font-size: 14px; color: var(--ardoise); }
-    .statut.net { display: grid; color: var(--menthe); }
+    .statut.rond { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--pervenche); transition: background .2s ease; }
+    .statut.rond.coche { background: var(--pervenche); color: var(--pervenche-fonce); }
     .statut.flou { color: var(--ambre); }
     .statut.manque { color: var(--pervenche); }
     .detail { padding: 0 12px 12px; font-size: 13.5px; }

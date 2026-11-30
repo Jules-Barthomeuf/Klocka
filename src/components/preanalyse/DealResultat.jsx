@@ -35,8 +35,8 @@ const Poignee = ({ onPointerDown, cote }) => (
     className={`absolute inset-y-0 ${cote}-0 z-10 w-2 cursor-col-resize ${cote === "right" ? "translate-x-1/2" : "-translate-x-1/2"} hover:bg-menthe/30`} />
 );
 // Au dessin du tableau du simulateur (27 nov. 2026, Jules : « plus comme le simulateur du bas ») : un seul filet, après la
-// première colonne, et 16 px de marge comme ses lignes.
-const CELLULES_FICHE = "px-4 max-lg:gap-y-1.5 lg:px-0 lg:py-0 lg:[&>*]:px-4 lg:[&>*:first-child]:border-r lg:[&>*:first-child]:border-trait";
+// première colonne, et 16 px de marge comme ses lignes. Un second filet entre la Valeur et les Notes (30 nov. 2026, Jules).
+const CELLULES_FICHE = "px-4 max-lg:gap-y-1.5 lg:px-0 lg:py-0 lg:[&>*]:px-4 lg:[&>*:nth-child(-n+2)]:border-r lg:[&>*:nth-child(-n+2)]:border-trait";
 import React, { useEffect, useMemo, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import TexteEnPlace from "@/components/ui/texte-en-place";
@@ -50,7 +50,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
-  AlertTriangle, Archive, Calculator, Check, ChevronDown, ChevronUp, FileText, Loader2, MapPin, Pencil, Quote, Send, Trash2, X,
+  AlertTriangle, Archive, Check, ChevronDown, ChevronUp, Loader2, MapPin, Pencil, Quote, Send, Trash2, X,
 } from "lucide-react";
 import { createPortal } from "react-dom";
 import { prixFai as prixFaiCalcul, prixEtTva } from "../../../server/deal/prix.js";
@@ -174,7 +174,7 @@ function MarcheSaisi({ dealId, index = 0, cle, marche, suffixe = "", apercu = fa
         <input autoFocus inputMode="decimal" value={edition} onChange={(e) => setEdition(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") valider(); if (e.key === "Escape") setEdition(null); }}
           placeholder="€/m²" className="w-[110px] border-b border-bord-vif bg-transparent text-[13.5px] text-encre outline-none focus:border-encre max-md:text-[16px]" />
-        <span className="text-[12px] text-brume">€/m²{suffixe}</span>
+        <span className="text-[12.5px] text-brume">€/m²{suffixe}</span>
         <button type="button" onClick={valider} disabled={poser.isPending} className="inline-flex items-center gap-1 rounded-full bg-menthe px-2.5 py-1 text-[12.5px] text-sur-menthe disabled:opacity-60">
           {poser.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />} OK
         </button>
@@ -183,7 +183,7 @@ function MarcheSaisi({ dealId, index = 0, cle, marche, suffixe = "", apercu = fa
     );
   }
   return (
-    <span className="mt-1 flex flex-wrap items-baseline gap-x-2 text-[12px]" onClick={(e) => e.stopPropagation()}>
+    <span className="mt-1 flex flex-wrap items-baseline gap-x-2 text-[12.5px]" onClick={(e) => e.stopPropagation()}>
       {/* Plus de « Mettre mon chiffre » écrit (11 nov. 2026, Jules) : le crayon seul, le mot au survol. */}
       <button type="button" onClick={() => setEdition(marche?.median != null ? String(Math.round(marche.median)) : "")} title="Mettre mon chiffre" aria-label="Mettre mon chiffre" className="group inline-flex items-baseline gap-1.5 text-brume hover:text-encre" style={{ background: "transparent" }}>
         {marche?.manuel ? <>marché saisi <span className="text-encre">{eurosM2(marche.median, suffixe)}</span></> : <span className="opacity-0 transition-opacity group-hover/val:opacity-100 max-md:opacity-100">Mettre mon chiffre</span>}
@@ -197,7 +197,7 @@ function FaceAuMarche({ bien, marche, suffixe = "", libelleBien, libelleMarche, 
   const [detail, setDetail] = useState(false);
   // Plus de « Lecture du marché autour… » (18 oct. 2026, Jules : « on arrive, on voit direct le contenu ») : la dernière comparaison gardée s'affiche, la nouvelle la remplace sans bruit.
   if (chargement && !marche) return null;
-  if (!marche) return <p className="m-0 text-[12px] text-brume">{manque || "Pas de marché lisible autour."}</p>;
+  if (!marche) return <p className="m-0 text-[12.5px] text-brume">{manque || "Pas de marché lisible autour."}</p>;
   const j = marche.jugement;
   const repere = marche.median ?? null;
   const ecart = j?.ecart != null ? `${j.ecart > 0 ? "+" : ""}${j.ecart} %` : j?.mot || "—";
@@ -215,7 +215,7 @@ function FaceAuMarche({ bien, marche, suffixe = "", libelleBien, libelleMarche, 
       className="text-[13.5px] leading-[1.55] cursor-pointer"
     >
       {marche.kdata_en_cours && (
-        <p className="m-0 mb-1 inline-flex items-center gap-1.5 text-[11.5px] text-ardoise"><Loader2 className="w-3 h-3 animate-spin" /> Valeur locative (Outils) interroge Equimmox : quelques minutes.</p>
+        <p className="m-0 mb-1 inline-flex items-center gap-1.5 text-[12.5px] text-ardoise"><Loader2 className="w-3 h-3 animate-spin" /> Valeur locative (Outils) interroge Equimmox : quelques minutes.</p>
       )}
       <span className="flex items-center gap-1.5 font-medium text-encre" style={{ fontVariantNumeric: "tabular-nums" }}>
         {ecart}
@@ -229,8 +229,8 @@ function FaceAuMarche({ bien, marche, suffixe = "", libelleBien, libelleMarche, 
             {libelleMarche} <span className="text-encre">{eurosM2(repere, suffixe)}</span>
             {marche.bas != null && marche.haut != null && <span className="text-brume"> ({Math.round(marche.bas).toLocaleString("fr-FR")} à {Math.round(marche.haut).toLocaleString("fr-FR")})</span>}
           </p>
-          {zone && <p className="m-0 mt-1 text-[11.5px] text-brume">{zone}</p>}
-          <button type="button" onClick={(e) => { e.stopPropagation(); onSource(); }} className="mt-1.5 text-[11.5px] text-menthe-clair hover:text-encre" style={{ background: "transparent" }}>
+          {zone && <p className="m-0 mt-1 text-[12.5px] text-brume">{zone}</p>}
+          <button type="button" onClick={(e) => { e.stopPropagation(); onSource(); }} className="mt-1.5 text-[12.5px] text-menthe-clair hover:text-encre" style={{ background: "transparent" }}>
             {sourceOuverte ? "Masquer la source" : "Voir la source"}
           </button>
         </div>
@@ -244,17 +244,17 @@ function SourceMarche({ marche }) {
   if (!marche) return null;
   return (
     <div className="px-4 py-3">
-      <p className="m-0 text-[12px] text-craie">{marche.source}{marche.periode ? `, du ${new Date(marche.periode.du).toLocaleDateString("fr-FR")} au ${new Date(marche.periode.au).toLocaleDateString("fr-FR")}` : ""}.</p>
-      {marche.lien && <a href={marche.lien} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-[12px] text-menthe-clair hover:text-encre">Ouvrir la carte des ventes (DVF) ↗</a>}
-      {marche.kdata?.id && <a href={`/ValeurLocative?id=${encodeURIComponent(marche.kdata.id)}`} target="_blank" rel="noopener noreferrer" className="mt-1 mr-4 inline-block text-[12px] text-menthe-clair hover:text-encre">Ouvrir l'analyse Valeur locative ↗</a>}
+      <p className="m-0 text-[12.5px] text-craie">{marche.source}{marche.periode ? `, du ${new Date(marche.periode.du).toLocaleDateString("fr-FR")} au ${new Date(marche.periode.au).toLocaleDateString("fr-FR")}` : ""}.</p>
+      {marche.lien && <a href={marche.lien} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-[12.5px] text-menthe-clair hover:text-encre">Ouvrir la carte des ventes (DVF) ↗</a>}
+      {marche.kdata?.id && <a href={`/ValeurLocative?id=${encodeURIComponent(marche.kdata.id)}`} target="_blank" rel="noopener noreferrer" className="mt-1 mr-4 inline-block text-[12.5px] text-menthe-clair hover:text-encre">Ouvrir l'analyse Valeur locative ↗</a>}
       {marche.second_regard?.median != null && (
-        <p className="m-0 mt-1 text-[11.5px] text-ardoise" style={{ fontVariantNumeric: "tabular-nums" }}>
+        <p className="m-0 mt-1 text-[12.5px] text-ardoise" style={{ fontVariantNumeric: "tabular-nums" }}>
           Second regard, {marche.second_regard.source} : {Math.round(marche.second_regard.median).toLocaleString("fr-FR")} €/m²/an
           {marche.second_regard.bas != null ? ` (${Math.round(marche.second_regard.bas).toLocaleString("fr-FR")} à ${Math.round(marche.second_regard.haut).toLocaleString("fr-FR")})` : ""}.
         </p>
       )}
       {marche.ventes?.length > 0 && (
-        <table className="mt-2 w-full border-collapse text-[12px]" style={{ fontVariantNumeric: "tabular-nums" }}>
+        <table className="mt-2 w-full border-collapse text-[12.5px]" style={{ fontVariantNumeric: "tabular-nums" }}>
           <thead><tr className="text-brume"><th className="text-left font-normal py-1">Date</th><th className="text-left font-normal py-1">Adresse</th><th className="text-right font-normal py-1">Distance</th><th className="text-right font-normal py-1">Surface</th><th className="text-right font-normal py-1">Prix</th><th className="text-right font-normal py-1">€/m²</th></tr></thead>
           <tbody>
             {marche.ventes.map((v, i) => (
@@ -270,7 +270,7 @@ function SourceMarche({ marche }) {
           </tbody>
         </table>
       )}
-      {marche.constate === false && !marche.kdata_en_cours && <p className="m-0 mt-1 text-[11.5px] text-brume">Pas de loyers constatés : Equimmox n'a pas répondu à cette adresse.</p>}
+      {marche.constate === false && !marche.kdata_en_cours && <p className="m-0 mt-1 text-[12.5px] text-brume">Pas de loyers constatés : Equimmox n'a pas répondu à cette adresse.</p>}
     </div>
   );
 }
@@ -310,7 +310,7 @@ function NotesLigne({ textes, manuelle = null, onNoter = null, enCours = false }
         onEnregistrer={(t) => onNoter(t)}
         className="whitespace-pre-line text-[12.5px] leading-[1.5] text-craie placeholder:text-brume max-md:text-[16px]" />
       {manuelle && (
-        <span className="mt-1 flex flex-wrap items-center gap-x-2 text-[11px] text-ambre">
+        <span className="mt-1 flex flex-wrap items-center gap-x-2 text-[12.5px] text-ambre">
           écrite à la main{manuelle.par ? ` · ${manuelle.par.split("@")[0]}` : ""}
           {onNoter && <button type="button" onClick={() => onNoter("")} disabled={enCours} className="text-ardoise underline-offset-2 hover:text-encre hover:underline" style={{ background: "transparent" }}>revenir à la note calculée</button>}
         </span>
@@ -402,7 +402,7 @@ function TableauBien({ lot, emplacement = null, outils = null, dealId = null, ve
   const reel = ctx.rendement_net_moyen ?? lot.evaluation?.aem?.rendement_aem ?? null;
   const signature = SIGNATURES[ctx.signature] || (ctx.signature ? String(ctx.signature).replace(/_/g, " ") : null);
 
-  const champ = (c) => <ChampFiche champ={c} lot={lot} onSaisie={direct} enCours={enCours} apercu={apercu} sansNote aGauche crayonADroite taille="text-[13.5px]" />;
+  const champ = (c, taille = "text-[13.5px]") => <ChampFiche champ={c} lot={lot} onSaisie={direct} enCours={enCours} apercu={apercu} sansNote aGauche crayonADroite taille={taille} />;
   // Toute case du tableau s'enregistre tout de suite (11 nov. 2026, Jules) : plus de brouillon ni de barre « OK ».
   const enDirect = false;
   const direct = onSaisieDirecte || onSaisie;
@@ -419,8 +419,8 @@ function TableauBien({ lot, emplacement = null, outils = null, dealId = null, ve
               // tout se calcule, puis le HT de la fiche, qui se corrige ; « Pas hors taxe » si la lecture s'est trompée.
               <>
                 <span className="text-[13.5px] text-encre" style={{ fontVariantNumeric: "tabular-nums" }}>{euros(fai)} TTC</span>
-                <span className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 text-[11.5px] text-ambre">
-                  {hors ? <>net vendeur {champ("prix_fai")} HT + {champ("montant_honoraires")} d'honoraires</> : <>{champ("prix_fai")} HT sur la fiche</>}, + 20 % de TVA
+                <span className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 text-[12.5px] text-ambre">
+                  {hors ? <>net vendeur {champ("prix_fai", "text-[12.5px]")} HT + {champ("montant_honoraires", "text-[12.5px]")} d'honoraires</> : <>{champ("prix_fai", "text-[12.5px]")} HT sur la fiche</>}, + 20 % de TVA
                   {!apercu && direct && (
                     <button type="button" onClick={() => direct({ prix_ht: false })} className="text-brume underline-offset-2 hover:text-encre hover:underline" style={{ background: "transparent" }}>Pas hors taxe</button>
                   )}
@@ -429,7 +429,7 @@ function TableauBien({ lot, emplacement = null, outils = null, dealId = null, ve
             ) : hors ? (
               <>
                 <span className="text-[13.5px] text-encre" style={{ fontVariantNumeric: "tabular-nums" }}>{euros(fai)}</span>
-                <span className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 text-[11.5px] text-brume">net vendeur {champ("prix_fai")} + {champ("montant_honoraires")} d'honoraires</span>
+                <span className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 text-[12.5px] text-brume">net vendeur {champ("prix_fai", "text-[12.5px]")} + {champ("montant_honoraires", "text-[12.5px]")} d'honoraires</span>
               </>
             ) : champ("prix_fai")}
             <div className="mt-1.5">
@@ -441,8 +441,8 @@ function TableauBien({ lot, emplacement = null, outils = null, dealId = null, ve
       case "rendement":
         return (
           <span className="inline-flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[13.5px]" style={{ fontVariantNumeric: "tabular-nums" }}>
-            <span className="inline-flex items-baseline gap-1.5 text-craie">{champ("rendement_annonce")}{valChamp(lot.lot?.rendement_annonce) == null && annonce ? <span className="text-[11px] text-brume">({pourcent(annonce)} calculé)</span> : null} <span className="text-[11px] text-brume">annoncé</span></span>
-            <span className="text-encre" title="Rendement net moyen du simulateur, sur toute la durée du projet">{pourcent(reel) || "—"} <span className="text-[11px] text-brume">réel</span></span>
+            <span className="inline-flex items-baseline gap-1.5 text-craie">{champ("rendement_annonce")}{valChamp(lot.lot?.rendement_annonce) == null && annonce ? <span className="text-[12.5px] text-brume">({pourcent(annonce)} calculé)</span> : null} <span className="text-[12.5px] text-brume">annoncé</span></span>
+            <span className="text-encre" title="Rendement net moyen du simulateur, sur toute la durée du projet">{pourcent(reel) || "—"} <span className="text-[12.5px] text-brume">réel</span></span>
           </span>
         );
       case "loyer":
@@ -559,7 +559,7 @@ function TableauBien({ lot, emplacement = null, outils = null, dealId = null, ve
         </div>
       )}
       <div className="flex flex-col items-center gap-1 px-2 pb-4 text-center lg:hidden">
-        <p className="m-0 text-[14px] text-encre">{titre}</p>
+        <p className="m-0 text-[13.5px] text-encre">{titre}</p>
       </div>
       {/* L'emplacement à part, au-dessus du tableau (11 nov. 2026, Jules : « pas dans le tableau, séparé ») : sa propre carte. */}
       {emplacement ? (
@@ -645,24 +645,37 @@ function LigneVerdict({ dealId, initial = "", texteInitial = "", apercu = false 
       .then(() => queryClient.invalidateQueries({ queryKey: ["preanalyse-pipeline"] }))
       .catch((e) => { setChoisi(avant); toast.error(e?.message || "Verdict non enregistré"); });
   };
+  // Le commentaire reste affiché dès Entrée (30 nov. 2026, Jules : « ça disparaît ») : la case reprenait le texte du
+  // dossier chargé, pas encore relu ; il est gardé ici, et revient en arrière seulement si l'envoi échoue.
+  const [texte, setTexte] = useState(texteInitial || "");
+  useEffect(() => { setTexte(texteInitial || ""); }, [texteInitial]);
+  const commenter = (t) => {
+    const avant = texte;
+    setTexte(t);
+    envoyer({ texte: t })
+      .then(() => queryClient.invalidateQueries({ queryKey: ["preanalyse-pipeline"] }))
+      .catch((e) => { setTexte(avant); toast.error(e?.message || "Commentaire non enregistré"); });
+  };
   return (
     <div className={`grid ${COLONNES_FICHE} ${CELLULES_FICHE} border-t border-trait py-2.5 max-lg:grid-cols-1 max-lg:gap-y-1.5 lg:[&>*]:py-[7px]`}>
       <span className="text-[13.5px] leading-[1.4] text-encre">Verdict</span>
-      <div className="col-span-2 min-w-0 max-lg:col-span-1">
+      <div className="min-w-0">
+        {/* Le verdict retenu en pervenche pleine, texte foncé dessus (30 nov. 2026, Jules), quel qu'il soit : plus la teinte de chaque verdict. */}
         <div role="group" aria-label="Verdict du dossier" className="flex flex-wrap gap-1.5">
           {Object.entries(VERDICTS).map(([cle, v]) => (
             <button key={cle} type="button" disabled={apercu} aria-pressed={choisi === cle} onClick={() => choisir(cle)}
-              className={`rounded-full border px-3 py-0.5 text-[12.5px] transition-colors disabled:cursor-default ${choisi === cle ? v.classe : "border-trait text-ardoise hover:text-encre"}`}
+              className={`rounded-full border px-3 py-0.5 text-[12.5px] transition-colors disabled:cursor-default ${choisi === cle ? "border-pervenche bg-pervenche text-sur-pervenche" : "border-trait text-ardoise hover:text-encre"}`}
               style={choisi === cle ? undefined : { background: "transparent" }}>
               {v.libelle}
             </button>
           ))}
         </div>
-        {/* Un texte libre sous le verdict (10 nov. 2026, Jules : « mettre du texte à notre convenance dessous »). */}
-        <TexteEnPlace valeur={texteInitial || ""} disabled={apercu} placeholder="+ Ajouter un commentaire sur le verdict"
-          onEnregistrer={(t) => envoyer({ texte: t }).catch((e) => toast.error(e?.message || "Texte non enregistré"))}
-          classeCase="mt-2" className="whitespace-pre-line text-[13.5px] leading-[1.5] text-craie placeholder:text-brume max-md:text-[16px]" />
       </div>
+      {/* Le texte libre du verdict (10 nov. 2026, Jules) dans la colonne Notes, comme les autres lignes (30 nov. 2026, Jules :
+          « dans l'onglet notes à la place de sous les pills »). */}
+      <TexteEnPlace valeur={texte} disabled={apercu} placeholder="+ Ajouter un commentaire"
+        onEnregistrer={commenter}
+        className="whitespace-pre-line text-[12.5px] leading-[1.5] text-craie placeholder:text-brume max-md:text-[16px]" />
     </div>
   );
 }
@@ -1367,12 +1380,12 @@ export function CarteLot({ lot, dossier, onSaisie, onRefresh, enCours, apercu = 
                   {boutonFicheSource(dossier) && (
                     <button type="button" onClick={() => setFicheOuverte(true)} aria-expanded={ficheOuverte}
                       className="k-verre-plein inline-flex h-9 w-fit items-center gap-2 rounded-full px-4 text-[13.5px] text-encre hover:!border-bord-vif">
-                      <FileText className="h-4 w-4 text-ardoise" /> Voir la fiche
+                      Voir la fiche
                     </button>
                   )}
                   <button type="button" onClick={() => setCalculatrice((x) => !x)} aria-pressed={calculatrice}
                     className={`k-verre-plein inline-flex h-9 w-fit items-center gap-2 rounded-full px-4 text-[13.5px] transition-colors ${calculatrice ? "!border-menthe/60 text-menthe" : "text-encre hover:!border-bord-vif"}`}>
-                    <Calculator className={`h-4 w-4 ${calculatrice ? "" : "text-ardoise"}`} /> Calculatrice
+                    Calculatrice
                   </button>
                   {apresModes}
                 </>

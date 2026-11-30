@@ -98,6 +98,10 @@ dictant (« confiance 4 sur 5 », « pas de mail », « relance lundi ») : `POS
 actions et la fiche. Valider fait tout : la fiche client (et sa fiche dans les Fiches), Twenty, le mail depuis la boîte
 connectée, la relance dans « À faire ». Puis « Tout est complété », en blanc, une ligne cochée par chose faite.
 
+## Un seul mode de son (30 nov. 2026, Jules)
+
+« En écouteurs ça marche, en haut-parleur non, alors que je n'ai pas d'écouteurs ; on met qu'un mode, qui marche pour les deux. » Le choix Haut-parleur / Écouteurs est retiré : les deux voix sont toujours prises séparément dans la visio (la sienne dans ce que la visio envoie, celle du client dans ce qu'elle reçoit), ce qui ne dépend pas de ce qui sort du son, la visio retirant déjà de son micro l'écho du client. L'ancien haut-parleur rouvrait le micro brut, que Firefox ne donnait pas pendant que Meet le tenait : la transcription ne recevait rien (« can't flush audio before sending any audio bytes »). Le test du micro et la dictée du ressenti ouvrent le micro depuis le panneau lui-même (`micDirect`), avec les réglages de la visio ; la page ne sert plus qu'à prendre les voix de la visio. La section qui suit reste pour l'histoire.
+
 ## Le son : haut-parleur ou écouteurs (28 nov. 2026, Jules)
 
 « Paul fera les calls avec le son, sans les écouteurs. » Avant de lancer, le panneau propose « Haut-parleur » (par
@@ -149,9 +153,13 @@ Le dossier lu est celui que lit l'assistant de la plateforme (`etat_projet`, `et
 
 ## Avant l'appel : le nom, le son, le micro, la trame (30 nov. 2026, Jules)
 
-L'écran d'avant l'appel, de haut en bas : « Questionnaire de découverte », le nom du client, Haut-parleur / Écouteurs, le test du micro (seize barres à l'accent qui suivent le niveau, « Parle pour tester », puis « Micro OK » en menthe dès qu'une voix est entendue, « Micro refusé » sinon), puis « Votre trame » (les trois premières indispensables, « Tout voir »). La transcription n'y est plus : elle commence avec l'appel. Le test démarre au clic sur le micro (« Clique sur le micro pour tester » ; sans ce geste, le navigateur laisse le son de la page muet), un second clic l'arrête ; il ouvre le micro (`visio-page.js`, voix « test », brut en haut-parleur comme l'appel), rien n'est transcrit, et « Démarrer l'enregistrement » prend la suite. Le nom, le son et le micro sont à la même distance l'un de l'autre (12 px, l'écart de `.milieu`).
+L'écran d'avant l'appel, de haut en bas (Haut-parleur / Écouteurs retiré le même jour, voir « Un seul mode de son ») : « Questionnaire de découverte », le nom du client, Haut-parleur / Écouteurs, le test du micro (seize barres à l'accent qui suivent le niveau, « Parle pour tester », puis « Micro OK » en menthe dès qu'une voix est entendue, « Micro refusé » sinon), puis « Votre trame » (les trois premières indispensables, « Tout voir »). La transcription n'y est plus : elle commence avec l'appel. Le test démarre au clic sur le micro (« Clique sur le micro pour tester » ; sans ce geste, le navigateur laisse le son de la page muet), un second clic l'arrête ; il ouvre le micro (`visio-page.js`, voix « test », brut en haut-parleur comme l'appel), rien n'est transcrit, et « Démarrer l'enregistrement » prend la suite. Le nom, le son et le micro sont à la même distance l'un de l'autre (12 px, l'écart de `.milieu`).
 
 Une page de visio ouverte avant une mise à jour de l'extension garde l'ancien script de la page (`visio-page.js`, chargé dans la page même, qui ne part qu'avec elle) : il ne connaissait pas le test du micro, et rien ne bougeait. Le panneau et le script parlent désormais par un protocole numéroté (`PROTOCOLE`, à monter des deux côtés quand un ordre change) : le nouveau script s'installe à côté de l'ancien, qui se tait. Si rien ne revient trois secondes après le clic, le panneau dit « Je n'entends rien : recharge la page ». Le test dit aussi où il bloque : « Micro refusé : autorise-le (barre d'adresse) », « Autorise le micro (barre d'adresse) » (une demande restée sans réponse), « Aucun micro trouvé », « Micro occupé par une autre application », « Son bloqué : clique encore sur le micro », « Le micro ne donne aucun son » ; un clic sur un test bloqué le relance. Chaque étape s'écrit aussi dans la console de la page (« [Klocka visio] test du micro »).
+
+## Le mode du site d'office, l'ordre de l'accueil (30 nov. 2026, Jules)
+
+« Quand j'arrive dans Google Meet, ça doit directement ouvrir le questionnaire de découverte, dès que je clique sur l'extension, pas « Que veux-tu faire » ; si je vais dans Message, pareil ; et on peut toujours revenir en arrière. » Au clic sur l'extension : sur Meet ou Teams, le panneau visio s'ouvre sur la visio de départ choisie dans la roue (Découverte ou Présentation) ; dans Gmail, WhatsApp ou Google Chat, le mode Message. La flèche ramène à l'accueil, qui ne vaut que pour la fenêtre ouverte : au clic suivant, le mode du site revient. Un mode choisi dans l'onglet (Assistant, Notes) est gardé. L'accueil se lit dans l'ordre Message, Assistant, Visio, Notes.
 
 ## L'appel joué tout seul, et le panneau ouvert d'office (30 nov. 2026, Jules)
 

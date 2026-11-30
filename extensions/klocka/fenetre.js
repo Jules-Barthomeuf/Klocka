@@ -296,18 +296,20 @@ function ouverture(occupe) {
 // `mode:<onglet>` vaut le mode choisi, ou « accueil » après la flèche (l'ouverture directe ne repasse pas par-dessus).
 const cleMode = () => `mode:${onglet?.id}`;
 let ouBrut = null;
-// Le panneau visio ouvert d'office une fois par fenêtre ; s'il ne peut pas l'être, l'accueil s'affiche.
+// Le mode du site (le panneau visio, le mode Message) ouvert d'office au premier dessin de la fenêtre seulement : ensuite,
+// la flèche ramène à l'accueil et il y reste.
 let autoVisioFait = false;
 let modeCourant = null;
 
 const CAMERA = ["m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5", "M4 6h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"];
 const BULLE = "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z";
 const CRAYON = ["M12 20h9", "M16.38 3.62a1 1 0 0 1 3 3L7.37 18.64a2 2 0 0 1-.85.5l-2.87.84a.5.5 0 0 1-.62-.62l.84-2.87a2 2 0 0 1 .5-.85z"];
+// L'ordre de l'accueil (30 nov. 2026, Jules) : Message, Assistant, Visio, Notes.
 const MODES = [
-  ["assistant", "Assistant", ETINCELLE, "Un chat avec Klocka : dossiers, fiches, rappels"],
-  ["notes", "Notes", CRAYON, "Ta Note, la même que dans l'Assistant"],
-  ["visio", "Visio", CAMERA, "Découverte ou présentation, transcrite pendant l'appel"],
   ["message", "Message", BULLE, "Répondre dans WhatsApp, Gmail ou Google Chat"],
+  ["assistant", "Assistant", ETINCELLE, "Un chat avec Klocka : dossiers, fiches, rappels"],
+  ["visio", "Visio", CAMERA, "Découverte ou présentation, transcrite pendant l'appel"],
+  ["notes", "Notes", CRAYON, "Ta Note, la même que dans l'Assistant"],
 ];
 const raccourci = () => (/Mac/.test(navigator.platform) ? "⌘ K" : "Ctrl K");
 
@@ -501,10 +503,16 @@ async function construire(m, lieu) {
   // Sur un site de visio, un clic sur l'extension ouvre le panneau visio d'office (30 nov. 2026, Jules : « lorsqu'on va
   // dans un site de visio, ça doit automatiquement ouvrir le truc visio lorsqu'on clique sur notre extension »). Pas
   // quand on revient exprès à l'accueil (la flèche du panneau, ou « accueil » choisi), pour pouvoir changer de mode.
-  if (genre === "visio" && !dansPage && mode !== "accueil" && !autoVisioFait) {
-    autoVisioFait = true;
+  // L'accueil choisi exprès ne vaut que pour la fenêtre ouverte : au clic suivant sur l'extension, le mode du site revient.
+  const premier = !autoVisioFait;
+  autoVisioFait = true;
+  const libre = !mode || mode === "accueil" || mode === "visio";
+  if (genre === "visio" && !dansPage && premier && libre) {
     if (await ouvrirVisio(site, { auto: true })) return ferme;
   }
+  // Dans une messagerie, pareil (30 nov. 2026, Jules : « si je vais dans message, pareil ; un clic en moins ») : le mode
+  // Message d'office, la flèche ramène à l'accueil.
+  if (genre === "message" && !dansPage && premier && libre) { mode = "message"; await etats.set({ [cleMode()]: "message" }); }
   if (mode === "visio") mode = null;
   if (mode === "accueil") mode = null;
   modeCourant = mode;

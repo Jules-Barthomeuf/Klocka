@@ -64,10 +64,12 @@
   // Il démarre au clic sur le micro (30 nov. 2026, Jules : « il faut qu'on clique sur le micro, et ensuite on peut
   // tester ») : sans ce clic, le navigateur laisse le son de la page muet, et rien ne bougeait.
   const test = { voulu: false, actif: false, entendu: false, refuse: false, depuis: 0, signal: false, etape: null, raison: null, etat: null };
-  // Le son (28 nov. 2026, Jules : « Paul fera les calls avec le son, sans les écouteurs ») : « haut-parleur » par défaut,
-  // le micro brut entend toute la pièce, une seule voix que Klocka démêle par le sens ; « casque » : les deux voix prises
-  // séparément dans la visio. Gardé d'une visio à l'autre.
-  let son = "haut-parleur";
+  // Le son : un seul mode (30 nov. 2026, Jules : « en écouteurs ça marche, en haut-parleur non, alors que je n'ai pas
+  // d'écouteurs ; on met qu'un mode, qui marche pour les deux »). Les deux voix sont prises séparément dans la visio : la
+  // sienne dans ce que la visio envoie, celle du client dans ce qu'elle reçoit. Ça ne dépend pas de ce qui sort du son :
+  // la visio retire déjà de son micro l'écho du client. L'ancien « haut-parleur » rouvrait le micro brut, que Firefox
+  // ne donnait pas pendant que la visio le tenait : la transcription ne recevait rien.
+  const son = "casque";
   // La sorte de visio (29 nov. 2026, Jules : « pas forcément que le questionnaire de découverte ; ça doit servir aux autres
   // quand ils présentent des projets à un client ») : « decouverte » (le questionnaire suivi en direct) ou « presentation »
   // (la transcription seule ; après, l'avis du client sur chaque projet). Gardée d'une visio à l'autre.
@@ -138,11 +140,96 @@
   }
   // Le protocole de visio-page.js (le même numéro des deux côtés) : un ancien script resté dans la page ne répond pas.
   const PROTOCOLE = 3;
-  const ordre = (o, plus = {}) => window.postMessage({ klocka: `visio-ordre-${PROTOCOLE}`, ordre: o, ...plus }, location.origin);
+  const ordrePage = (o, plus = {}) => window.postMessage({ klocka: `visio-ordre-${PROTOCOLE}`, ordre: o, ...plus }, location.origin);
 
-  window.addEventListener("message", (e) => {
-    if (e.source !== window || e.data?.klocka !== "visio-page") return;
-    const m = e.data;
+  // --- Le micro pris par le panneau lui-même (30 nov. 2026, Jules : « je démarre l'enregistrement, ça fait j'écoute,
+  // mais ça ne fait rien » ; « Transcription : can't flush audio before sending any audio bytes ») : sur la vraie page de
+  // Meet, chez Jules, le script posé dans la page (visio-page.js) ne rendait aucun son, et la transcription ne recevait
+  // rien. Le haut-parleur, le test du micro et la dictée du ressenti n'ont besoin que du micro : le panneau l'ouvre
+  // lui-même, sans passer par la page. Seuls les écouteurs (la voix du client prise dans la visio) restent à la page.
+  const direct = { qui: null, flux: null, ctx: null, noeud: null };
+  function versPcm16(e, de, vers = 16000) {
+    const pas = de / vers;
+    const n = Math.floor(e.length / pas);
+    const out = new Int16Array(n);
+    for (let i = 0; i < n; i += 1) {
+      const a = Math.floor(i * pas);
+      const b = Math.min(e.length, Math.max(a + 1, Math.floor((i + 1) * pas)));
+      let somme = 0;
+      for (let k = a; k < b; k += 1) somme += e[k];
+      const v = Math.max(-1, Math.min(1, somme / (b - a)));
+      out[i] = v < 0 ? v * 0x8000 : v * 0x7fff;
+    }
+    return out;
+  }
+  function arreterDirect() {
+    try { direct.noeud?.disconnect(); } catch { /* déjà fait */ }
+    for (const t of direct.flux?.getTracks() || []) t.stop();
+    direct.ctx?.close().catch(() => {});
+    Object.assign(direct, { qui: null, flux: null, ctx: null, noeud: null });
+  }
+  async function micDirect(qui, { brut = false } = {}) {
+    arreterDirect();
+    ordrePage("arreter");
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!navigator.mediaDevices?.getUserMedia || !Ctx) throw new Error("indisponible");
+    if (qui === "test") recevoir({ quoi: "test-etape", etape: "micro" });
+    const reglage = brut ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false } : { echoCancellation: true, noiseSuppression: true };
+    let flux;
+    try { flux = await navigator.mediaDevices.getUserMedia({ audio: reglage }); } catch (x) {
+      const raison = x?.name || String(x);
+      if (qui === "test") { recevoir({ quoi: "test", ok: false, raison }); return; }
+      erreur = /NotAllowed|Security/i.test(raison) ? "Le micro est refusé à la page : autorise-le dans la barre d'adresse." : `Micro : ${raison}`;
+      dessiner();
+      return;
+    }
+    const ctx = new Ctx();
+    await ctx.resume().catch(() => {});
+    const source = ctx.createMediaStreamSource(flux);
+    const noeud = ctx.createScriptProcessor(4096, 1, 1);
+    const muet = ctx.createGain();
+    muet.gain.value = 0;
+    const taux = ctx.sampleRate;
+    let tampon = [];
+    let taille = 0;
+    let niveau = 0;
+    noeud.onaudioprocess = (e) => {
+      const d = e.inputBuffer.getChannelData(0);
+      let somme = 0;
+      for (let i = 0; i < d.length; i += 1) somme += d[i] * d[i];
+      niveau = Math.max(niveau * 0.6, Math.min(1, Math.sqrt(somme / d.length) * 7));
+      const pcm = versPcm16(d, taux);
+      tampon.push(pcm); taille += pcm.length;
+      if (taille < 1600) return;
+      const paquet = new Int16Array(taille);
+      let o = 0;
+      for (const p of tampon) { paquet.set(p, o); o += p.length; }
+      tampon = []; taille = 0;
+      const oct = new Uint8Array(paquet.buffer);
+      let b = "";
+      for (let i = 0; i < oct.length; i += 0x8000) b += String.fromCharCode.apply(null, oct.subarray(i, i + 0x8000));
+      recevoir({ quoi: "son", qui, niveau, b64: btoa(b) });
+    };
+    source.connect(noeud); noeud.connect(muet); muet.connect(ctx.destination);
+    Object.assign(direct, { qui, flux, ctx, noeud });
+    if (qui === "test") recevoir({ quoi: "test-etape", etape: "son", etat: ctx.state });
+    if (qui === "salle") recevoir({ quoi: "pistes", paul: 0, client: 0, salle: 1 });
+    console.info("[Klocka visio] micro pris par le panneau :", qui, ctx.state, flux.getAudioTracks().map((t) => t.label).join(", "));
+  }
+  /** Les ordres de son : le micro seul par le panneau ; les écouteurs (la visio elle-même) par la page. */
+  const ordre = (o, plus = {}) => {
+    const parLaPage = () => ordrePage(o, plus);
+    const essayer = (qui, opts) => micDirect(qui, opts).catch((x) => { console.info("[Klocka visio] micro du panneau impossible, je passe par la page :", x?.message || x); parLaPage(); });
+    if (o === "arreter") { arreterDirect(); parLaPage(); return; }
+    if (o === "tester") { essayer("test", { brut: !!plus.brut }); return; }
+    if (o === "dicter") { essayer("ressenti", {}); return; }
+    if (o === "demarrer" && (plus.voix || []).length === 1 && plus.voix[0] === "salle") { essayer("salle", { brut: true }); return; }
+    arreterDirect();
+    parLaPage();
+  };
+
+  /** Ce qui vient du son, de la page ou du micro du panneau. */
+  function recevoir(m) {
     if (m.quoi === "son") {
       niveaux[m.qui] = m.niveau || 0;
       if (m.qui === "test") test.signal = true;
@@ -153,6 +240,12 @@
     } else if (m.quoi === "test") { test.refuse = !m.ok; test.raison = m.raison || null; console.info("[Klocka visio] test du micro refusé :", m.raison || "?"); majTest(); }
     else if (m.quoi === "test-etape") { test.etape = m.etape; if (m.etat) test.etat = m.etat; console.info("[Klocka visio] test du micro :", m.etape, m.etat || "", m.pistes || ""); majTest(); }
     else if (m.quoi === "erreur") { erreur = m.message; dessiner(); }
+  }
+  window.addEventListener("message", (e) => {
+    if (e.source !== window || e.data?.klocka !== "visio-page") return;
+    // Le micro pris par le panneau fait foi : un son de la page pour la même voix ne compte pas en double.
+    if (e.data.quoi === "son" && direct.qui && e.data.qui === direct.qui) return;
+    recevoir(e.data);
   });
 
   function surFond(m) {
@@ -737,13 +830,6 @@
     ];
   }
 
-  /** Le choix du son, avant de lancer : haut-parleur ou écouteurs. */
-  function choixSon() {
-    const bouton = (cle, libelle) => el("button", { type: "button", role: "tab", "aria-selected": String(son === cle), classe: son === cle ? "choisi" : "", onclick: () => { son = cle; api.storage.local.set({ visio_son: cle }); if (test.actif) { test.actif = false; ordre("arreter"); } dessiner(); } }, libelle);
-    return el("div", { classe: "segments", role: "tablist", "aria-label": "Son", title: son === "casque" ? "Avec écouteurs : ta voix et celle du client, prises à part" : "Sans écouteurs : le micro entend toute la pièce, le son de l'ordinateur compris" },
-      bouton("haut-parleur", "Haut-parleur"), bouton("casque", "Écouteurs"));
-  }
-
   function champClient({ dansFiche = false } = {}) {
     const champ = el("input", { classe: "saisie-client", type: "text", placeholder: "Nom du client", value: clientNom, "aria-label": "Nom du client" });
     champ.addEventListener("input", async (e) => {
@@ -1086,7 +1172,7 @@
   /** Le test du micro suit l'écran d'avant l'appel : allumé quand il est à l'écran, éteint sinon. */
   function suivreTest() {
     const voulu = test.voulu && phase === "pret" && visible && !reduit && !essaiJoue && !menuType;
-    if (voulu && !test.actif) { Object.assign(test, { actif: true, entendu: false, refuse: false, signal: false, depuis: Date.now(), etape: null, raison: null, etat: null }); ordre("tester", { brut: son !== "casque" }); }
+    if (voulu && !test.actif) { Object.assign(test, { actif: true, entendu: false, refuse: false, signal: false, depuis: Date.now(), etape: null, raison: null, etat: null }); ordre("tester", {}); }
     else if (!voulu && test.actif) { test.actif = false; test.voulu = false; niveaux.test = 0; if (phase === "pret") ordre("arreter"); }
   }
   setInterval(majTest, 90);
@@ -1180,7 +1266,7 @@
       enfants = [tete, el("div", { classe: "corps avant-appel" }, el("div", { classe: "milieu" },
         ...alertes,
         el("h1", { classe: "grand-titre balayage" }, presentation() ? "Présentation client" : "Questionnaire de découverte"),
-        ...(essaiJoue ? [el("p", { classe: "aide centre" }, presentation() ? "Essai : un client inventé, deux projets de la plateforme, l'appel se joue tout seul. Au OK, rien ne part." : "Essai : un prospect inventé, l'appel se joue tout seul, sans micro. Au OK, rien ne part.")] : [champClient(), choixSon(), testMicro()]),
+        ...(essaiJoue ? [el("p", { classe: "aide centre" }, presentation() ? "Essai : un client inventé, deux projets de la plateforme, l'appel se joue tout seul. Au OK, rien ne part." : "Essai : un prospect inventé, l'appel se joue tout seul, sans micro. Au OK, rien ne part.")] : [champClient(), testMicro()]),
         ...(presentation() ? [el("p", { classe: "aide centre" }, "Pas de questionnaire : je transcris, puis je note son avis sur chaque projet présenté.")] : questionsAvant()))), el("footer", { classe: "pied" }, pied())];
     } else if (phase === "enregistre" || phase === "pause") {
       const etatSon = etatTranscription();
@@ -1338,7 +1424,6 @@
     const lu = await api.storage.local.get(["visio_place", "visio_son", "visio_type_defaut", CLE]);
     if (lu.visio_type_defaut === "presentation") { typeDefaut = "presentation"; typeVisio = "presentation"; }
     place = lu.visio_place || null;
-    if (lu.visio_son === "casque") son = "casque";
     const garde = lu[CLE];
     if (!garde?.id) return;
     try {

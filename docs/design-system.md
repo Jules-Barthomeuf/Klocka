@@ -2270,7 +2270,7 @@ coche `menthe`). Pas de ligne de diagnostic (retirée à la demande de Jules). P
 
 Remplace la description du 28 nov. pour l'ordre des écrans. En-tête de 60 px : « Klocka » (17 px, 600) à gauche avant
 l'appel, au centre ensuite avec Recommencer à sa gauche ; Réduire et Fermer à droite. **Avant** : un bloc centré dans la
-hauteur, le titre « Questionnaire de découverte » (24 px, 500), le choix Haut-parleur / Écouteurs en pilule (`barre`,
+hauteur, le titre « Questionnaire de découverte » (24 px, 500), le choix Haut-parleur / Écouteurs (retiré le 30 nov. 2026 : un seul mode de son ; avant l'appel, le nom du client, le test du micro, puis « Votre trame », à 12 px l'un de l'autre) en pilule (`barre`,
 le choisi sur `barre-relief`), le nom du client (52 px, rayon 14, icône personne), le champ de transcription (76 px),
 « Questions » (17 px, 600) avec « Tout voir » en `pervenche`, puis la carte des questions (`barre`, rayon 20) : trois
 lignes, titre 15,5 px 500, la partie dessous en 13,5 px `ardoise`, l'état à droite. Pied : « Annuler » à contour et

@@ -364,7 +364,7 @@ ASSETS DISPONIBLES :\n${resumeAssets()}`;
       ? [{ texte: v2.consigne, cache: true }, { texte: consigneApprise(), cache: true }, { texte: nomsV2(cadrePage, v2.groupes) + preferences }]
       : [{ texte: consigneStable() + CADRE_APP + MODELE_DONNEES, cache: true }, { texte: consigneApprise(), cache: true }, { texte: cadrePage + preferences }],
     messages,
-    tools: [...(v2 ? v2.outils : OUTILS), ...(N ? N.OUTILS_NAVIGATEUR : [])],
+    tools: [...(v2 ? v2.outils : OUTILS), ...(N ? [...N.OUTILS_NAVIGATEUR, ...N.OUTILS_PIECES] : [])],
     serveurs: v2 ? v2.serveurs : [OUTIL_CODE],
     model: MODELE,
     cache: true,
@@ -377,6 +377,16 @@ ASSETS DISPONIBLES :\n${resumeAssets()}`;
         surEtape?.(N.LIBELLES_NAVIGATEUR[appelRecu.name](appelRecu.input));
         const r = await surOutilNavigateur(appelRecu);
         souvenirs.push({ outil: appelRecu.name, args: appelRecu.input, resultat: r });
+        return r;
+      }
+      // Les pièces jointes du mail ouvert (30 nov. 2026) : le serveur les lit dans Gmail, pas le navigateur.
+      if (N?.estOutilPiece(appelRecu.name)) {
+        outils.push(appelRecu.name);
+        surEtape?.(N.LIBELLES_PIECES[appelRecu.name](appelRecu.input));
+        const r = await N.executerPiece(appelRecu, user, contexte, { surEtape: (e) => surEtape?.(e) });
+        // Le texte d'une pièce est long : l'historique n'en garde que la trace, la pièce se relit au besoin.
+        souvenirs.push({ outil: appelRecu.name, args: appelRecu.input, resultat: r?.texte ? { ...r, texte: `${String(r.texte).slice(0, 1500)}… (relire la pièce pour la suite)` } : r });
+        if (appelRecu.name === 'ranger_piece_jointe' && r?.ok) actions.push({ ...appelRecu, resultat: r });
         return r;
       }
       // En v2, une fiche métier se lit directement ; un outil regroupé redevient l'ancien outil, qui s'exécute tel quel.

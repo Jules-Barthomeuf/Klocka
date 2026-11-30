@@ -108,6 +108,14 @@ export function monterFicheDossier(app) {
     if (!texte) return refus(res, { error: 'Le message est vide.' });
     const c = req.body?.contexte && typeof req.body.contexte === 'object' ? req.body.contexte : {};
     const contexte = { page: 'extension', moi: String(user.full_name || user.email || ''), canal: ['mail', 'chat', 'libre'].includes(c.canal) ? c.canal : 'whatsapp', titre: String(c.titre || '').slice(0, 200), fil: String(c.fil || '').slice(0, 60000), brouillon: String(c.brouillon || '').slice(0, 8000), conversations: Array.isArray(c.conversations) ? c.conversations.slice(0, 60).map(String) : [] };
+    // Le mail ouvert dans Gmail (30 nov. 2026) : sa boîte, son fil et ses pièces jointes, pour lire une pièce.
+    if (contexte.canal === 'mail') {
+      const id = (v) => (/^[0-9a-zA-Z_-]{6,40}$/.test(String(v || '')) ? String(v) : null);
+      contexte.compte = /^[\w.+-]+@[\w-]+\.[\w.-]+$/.test(String(c.compte || '')) ? String(c.compte).toLowerCase() : null;
+      contexte.fil_id = id(c.fil_id);
+      contexte.messages_ids = Array.isArray(c.messages_ids) ? c.messages_ids.map(id).filter(Boolean).slice(-20) : [];
+      contexte.pieces = Array.isArray(c.pieces) ? c.pieces.map((n) => String(n).slice(0, 120)).slice(0, 20) : [];
+    }
     // Sa façon d'écrire (ses messages envoyés et ses retouches), pour les messages que l'assistant pose dans la case.
     try { contexte.style = (await import('../fiche-dossier/modele.js')).styleDe(user.email); } catch { contexte.style = null; }
     const { ouvrirFlux } = await import('../flux.js');

@@ -22,7 +22,24 @@ function lire() {
     const moi = de?.getAttribute("email") && de.getAttribute("email") === compte();
     morceaux.push(`De : ${moi ? "Vous" : nom}${de?.getAttribute("email") && !moi ? ` <${de.getAttribute("email")}>` : ""}${quand ? `, ${quand}` : ""}\n${copie.innerText.trim()}`);
   }
-  return { titre: objet(), fil: morceaux.join("\n\n---\n\n"), participants: [...noms], messages: morceaux.length, brouillon: brouillonDe(caseOuverte()) };
+  return { titre: objet(), fil: morceaux.join("\n\n---\n\n"), participants: [...noms], messages: morceaux.length, brouillon: brouillonDe(caseOuverte()), ...gmailIds() };
+}
+
+// Le fil et ses pièces jointes (30 nov. 2026, Jules : lire une pièce jointe depuis l'extension). Gmail garde dans la page
+// l'identifiant du fil et de chaque message que son API connaît (« legacy ») ; le serveur y lit les pièces avec l'accès de
+// lecture de la boîte connectée. Les noms des pièces à l'écran disent seulement à l'assistant qu'il y en a.
+function gmailIds() {
+  const fil_id = document.querySelector("h2.hP[data-legacy-thread-id]")?.getAttribute("data-legacy-thread-id")
+    || document.querySelector("[data-legacy-thread-id]")?.getAttribute("data-legacy-thread-id") || null;
+  const messages_ids = [...document.querySelectorAll("div.adn[data-legacy-message-id], [data-legacy-message-id]")]
+    .map((m) => m.getAttribute("data-legacy-message-id")).filter((v, i, a) => v && a.indexOf(v) === i);
+  const pieces = new Set();
+  // Le nom d'une pièce : le titre de sa vignette, ou l'attribut de téléchargement « type:nom:adresse ».
+  for (const el of document.querySelectorAll("div.adn span.aV3, div.adn [download_url]")) {
+    const n = el.getAttribute("download_url")?.split(":")[1] || el.innerText?.trim();
+    if (n && n.length < 160) pieces.add(n);
+  }
+  return { compte: compte(), fil_id, messages_ids, pieces: [...pieces] };
 }
 
 // Le brouillon déjà dans la case (29 nov. 2026, Jules : « plus chaleureux doit reprendre le mail écrit, avec mes

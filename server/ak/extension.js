@@ -8,6 +8,10 @@
 import { randomBytes } from 'crypto';
 import { CONSIGNE_AERER, consigneRegistre, lignesDeStyle } from '../fiche-dossier/repondre.js';
 import { lignesDuDossier } from '../extension-dossier.js';
+import { lignePieces } from '../extension-pieces.js';
+
+// Les pièces jointes du mail ouvert (30 nov. 2026) : deux outils que le serveur exécute (server/extension-pieces.js).
+export { OUTILS_PIECES, estOutilPiece, LIBELLES_PIECES, executerPiece } from '../extension-pieces.js';
 
 export const OUTILS_NAVIGATEUR = [
   {
@@ -81,7 +85,8 @@ export function cadreExtension(contexte = {}) {
       ? '- poser_brouillon : écrire la réponse dans le mail ouvert ; rien ne part.'
       : `- poser_brouillon : écrire un message dans la case de cette conversation ; rien ne part.\n- lire_conversation_whatsapp : lire une autre conversation ${appli} activée (« la question de Christophe » : lis la conversation de Christophe avant d'écrire).\n- ranger_conversation : garder dans Klocka ce que dit cette conversation, avec le OK de la personne.`,
     "Réponds court : une ou deux phrases, en tutoyant, sans markdown. Un message à écrire passe par poser_brouillon ; ensuite ta réponse tient en une phrase (« C'est dans la case, à relire. »), sans recopier ni résumer le message : la personne le lit dans la case. Ajoute une phrase seulement si tu as un doute à signaler (un nom, un dossier, un chiffre incertain). Une question sur un dossier, un projet ou une personne : cherche dans la plateforme avec tes outils, comme dans le chat de Klocka.",
-    mail ? 'Une fiche reçue par mail ne se range pas ici : elle se transfère à sourcing@, comme à un collègue.' : '',
+    mail ? "Une fiche reçue par mail (un bien à analyser) ne se range pas ici : elle se transfère à sourcing@, comme à un collègue. Une pièce d'un dossier qui existe déjà (compromis, acte, offre de prêt, bail, diagnostic) se lit et se range avec lire_piece_jointe et ranger_piece_jointe." : '',
+    mail ? lignePieces(contexte) : '',
     !mail && autres.length ? `Conversations ${appli} activées que tu peux lire : ${autres.map((c) => `« ${c} »`).join(', ')}. Les autres, tu ne les vois pas : si on t'en demande une, dis qu'il faut l'activer dans l'extension.` : '',
     !mail && !autres.length ? `Aucune autre conversation ${appli} n'est activée : tu ne lis que celle-ci.` : '',
     '',

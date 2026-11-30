@@ -147,6 +147,15 @@ et le mail cité restent. Pareil dans une fenêtre « Nouveau message ».
 
 Le dossier lu est celui que lit l'assistant de la plateforme (`etat_projet`, `etat_dossier`) : notre analyse des pièces en premier (la clause, la pièce, la page), les chiffres et le simulateur, puis les notes de l'équipe en court. La consigne dit de répondre avec le chiffre ou la clause, de dire qu'on vérifie ce qui n'y est pas, et de ne pas recopier au client ce qui reste interne (notes, avis de l'agent, négociation, autres clients). Le raisonnement montre « Je reconnais Christophe LEPAS », « Je relis le dossier « MACSF » ». La pilule « Répondre à … » lit le même dossier. Google Chat (entre collègues) et le mode Message hors messagerie n'en font pas.
 
+## Les pièces jointes du mail ouvert (30 nov. 2026, Jules)
+
+Dans Gmail, l'assistant lit les pièces jointes du fil ouvert : « relis le compromis et fais-moi les observations pour le client », « quel taux dans l'offre de prêt ? », « compare au dossier ». `gmail.js` donne la boîte ouverte, l'identifiant du fil et de ses messages (les `data-legacy-…` que Gmail garde dans la page) et les noms des pièces à l'écran ; `server/extension-pieces.js` lit les pièces dans Gmail avec l'accès de lecture de la boîte connectée (le fichier ne passe jamais par le navigateur).
+
+- `lire_piece_jointe` : le texte du PDF page par page (« --- page 3 --- »), 60 000 caractères d'un coup, la suite par `pages`. Un scan ou une photo est transcrit une fois par le modèle (geste « Lire une pièce jointe scannée », une minute pour huit pages), puis relu sans repayer.
+- `ranger_piece_jointe`, sur demande seulement : la pièce va dans la Data Room du dossier, par le même dépôt que l'écran, qui la classe et la fait lire par l'analyse des pièces.
+- Qui lit quoi : sa propre boîte, une boîte qu'on a connectée (sourcing@ est à Jules), ou un admin. Une boîte non connectée, ou connectée sans la lecture, se dit en clair.
+- Avec le client et le bien reconnus dans le fil, la pièce se compare à notre analyse et à la LOI.
+
 ## Suite du 29 nov. 2026 (Jules)
 
 - « Un problème ? » tout en bas de chaque écran de la fenêtre (pas dans le panneau visio) : la page Feedback de Klocka.

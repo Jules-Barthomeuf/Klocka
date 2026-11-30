@@ -145,6 +145,24 @@ export async function lireMessage(compteEmail, gmailMessageId) {
   return resumerMessage(await gmailGet(token, `/messages/${gmailMessageId}?format=full`), account.email);
 }
 
+/** Un fil lu en entier (29 nov. 2026, l'extension : les pièces jointes du mail ouvert), chaque message à la forme d'un MailRecu. */
+export async function lireFil(compteEmail, threadId) {
+  const account = compteLisible(compteEmail);
+  const token = await accessTokenFor(account);
+  const fil = await gmailGet(token, `/threads/${encodeURIComponent(threadId)}?format=full`);
+  return (fil.messages || []).map((m) => resumerMessage(m, account.email));
+}
+
+/** Les mails d'une recherche Gmail (`q`), lus en entier : de quoi retrouver un fil par son objet. */
+export async function chercherMessages(compteEmail, q, { max = 5 } = {}) {
+  const account = compteLisible(compteEmail);
+  const token = await accessTokenFor(account);
+  const liste = await gmailGet(token, `/messages?${new URLSearchParams({ q, maxResults: String(max) })}`);
+  const out = [];
+  for (const { id } of liste.messages || []) out.push(resumerMessage(await gmailGet(token, `/messages/${id}?format=full`), account.email));
+  return out;
+}
+
 /**
  * Relève les derniers messages de la boîte et crée les MailRecu inconnus.
  * @returns {{ nouveaux: number, total: number }}

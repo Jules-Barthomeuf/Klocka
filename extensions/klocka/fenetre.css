@@ -15,7 +15,7 @@
 html, body { margin: 0; }
 body {
   width: 400px; height: 580px; display: flex; flex-direction: column; overflow: hidden;
-  background: var(--fond); color: var(--encre);
+  background-color: var(--fond); background-image: var(--halo, none); background-repeat: no-repeat; color: var(--encre);
   font: 15px/1.55 "Instrument Sans", Inter, system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
 }

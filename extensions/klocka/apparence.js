@@ -25,7 +25,17 @@
     sauge: { nom: "Sauge", accent: "#a9c5a0", sur: "#212f1d", rgb: "169 197 160" },
     menthe: { nom: "Klocka", accent: "#96c0b8", sur: "#172624", rgb: "150 192 184" },
     bleu: { nom: "Bleu", accent: "#8fb6e8", sur: "#102b4e", rgb: "143 182 232" },
+    // Le rose des accents de la plateforme (jetons accents.rose), ajouté le 30 nov. 2026 (Jules).
+    rose: { nom: "Rose", accent: "#e85c8a", sur: "#260510", rgb: "232 92 138" },
   };
+  // Le halo des pages de la plateforme (FondHalo, 30 nov. 2026, Jules : « rajoute un halo dans l'extension ») : la nappe
+  // de gauche toujours rose (halo-rose, #eea0a0, à 22 % puis 8 %), le centre et la droite à l'accent ; il tombe du haut
+  // et s'éteint vers le bas, pour que la saisie et les cartes reposent sur le fond. En clair, pas de halo, comme ailleurs.
+  const halo = (rgb) => [
+    `radial-gradient(85% 50% at 58% 0%, rgb(${rgb} / 0.22) 0%, rgb(${rgb} / 0.10) 34%, rgb(${rgb} / 0.05) 60%, transparent 80%)`,
+    "radial-gradient(70% 42% at 12% 10%, rgb(238 160 160 / 0.22) 0%, rgb(238 160 160 / 0.08) 40%, transparent 76%)",
+    `radial-gradient(60% 40% at 92% 8%, rgb(${rgb} / 0.16) 0%, rgb(${rgb} / 0.06) 45%, transparent 78%)`,
+  ].join(", ");
   const PAR_DEFAUT = { theme: "sombre", accent: "pervenche" };
   const propre = (a) => ({ theme: a?.theme === "clair" ? "clair" : "sombre", accent: ACCENTS[a?.accent] ? a.accent : PAR_DEFAUT.accent });
 
@@ -40,6 +50,7 @@
     v["--pervenche-fonce"] = c.sur;
     // Un voile de l'accent, pour éclairer une ligne (la dernière réponse, une fiche liée), lisible sur les deux fonds.
     v["--accent-voile"] = `rgb(${c.rgb} / ${theme === "clair" ? 0.32 : 0.2})`;
+    v["--halo"] = theme === "clair" ? "none" : halo(c.rgb);
     return v;
   }
   /** Pose l'apparence sur un élément (la racine de la fenêtre, le panneau dans sa racine fantôme). */

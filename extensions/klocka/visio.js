@@ -1499,7 +1499,7 @@
     .accueil-extension { width: 100%; height: 100%; border: 0; border-radius: 16px; background: var(--fond); }
     .panneau {
       position: fixed; display: flex; flex-direction: column; overflow: hidden; resize: both; min-width: 300px; min-height: 360px;
-      background: var(--fond); border: 1px solid var(--bord-doux); border-radius: 16px; box-shadow: 0 24px 60px var(--ombre);
+      background-color: var(--fond); background-image: var(--halo, none); background-repeat: no-repeat; border: 1px solid var(--bord-doux); border-radius: 16px; box-shadow: 0 24px 60px var(--ombre);
     }
 
     /* L'en-tête : « Klocka » à gauche avant l'appel, au centre ensuite (Recommencer à sa gauche) ; Réduire et Fermer. */

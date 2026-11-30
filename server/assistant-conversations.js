@@ -100,6 +100,42 @@ export function listerConversations(user, { espace = null } = {}) {
   }));
 }
 
+// Les conversations de tout le monde, pour Jules (30 nov. 2026, Jules : « que j'aie accès à l'historique des conversations
+// de tout le monde ») : l'assistant de l'équipe et ceux des mandataires (dashboard, estimation, mandat, prospection, fil
+// d'un bien). La route vérifie que la personne gère les accès ; ici, rien ne se modifie.
+const LIEU = (agent) => (agent === AGENT ? 'Équipe'
+  : agent === 'dashboard-mandataire' ? 'Mandataire'
+  : agent === 'dashboard-mandataire-estimation' ? 'Estimation'
+  : agent === 'dashboard-mandataire-mandat' ? 'Mandat'
+  : agent === 'dashboard-mandataire-prospection' ? 'Prospection'
+  : agent.startsWith('dashboard-mandataire-fiche-') ? "Fil d'un bien"
+  : agent.startsWith('dashboard-mandataire') ? 'Mandataire' : null);
+const deQuelquUn = (c) => !!c && !!LIEU(c.agent_name) && !!c.metadata?.utilisateur;
+
+/** Toutes les conversations des autres, la plus récente en haut ; `nomDe(email)` donne le nom de la personne. */
+export function conversationsDeTous(user, { nomDe = (e) => e, limite = 400 } = {}) {
+  const moi = proprietaire(user);
+  return Conversations.list()
+    .filter((c) => deQuelquUn(c) && c.metadata.utilisateur !== moi && (c.messages || []).some((m) => m.role === 'user'))
+    .slice(0, limite)
+    .map((c) => ({
+      id: c.id,
+      titre: c.metadata?.titre || 'Conversation',
+      maj_le: c.updated_date,
+      nb: (c.messages || []).filter((m) => m.role !== 'bloc').length,
+      par: c.metadata.utilisateur,
+      par_nom: nomDe(c.metadata.utilisateur) || c.metadata.utilisateur,
+      lieu: LIEU(c.agent_name),
+    }));
+}
+
+/** Une conversation de quelqu'un d'autre, ouverte en lecture. */
+export function lireConversationDeQuelquUn(id, { nomDe = (e) => e } = {}) {
+  const c = Conversations.get(id);
+  if (!deQuelquUn(c)) return null;
+  return { id: c.id, titre: c.metadata?.titre || 'Conversation', messages: c.messages || [], par: c.metadata.utilisateur, par_nom: nomDe(c.metadata.utilisateur) || c.metadata.utilisateur, lieu: LIEU(c.agent_name) };
+}
+
 export function lireConversation(user, id, { espace = null } = {}) {
   const c = Conversations.get(id);
   if (!c || c.agent_name !== agentDe(espace) || c.metadata?.utilisateur !== proprietaire(user)) return null;

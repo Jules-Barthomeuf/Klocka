@@ -438,13 +438,25 @@ export function monterAssistant(app) {
     const { marquerVus } = await import('../haka/compte-rendu-transfert.js');
     ok(res, { vus: marquerVus(user.email, Array.isArray(req.body?.ids) ? req.body.ids : []) });
   }));
+  // L'historique de tout le monde (30 nov. 2026, Jules) : `?tous=1`, pour qui gère les accès seulement ; la liste dit
+  // `voir_tous` pour que l'écran montre le choix « Tout le monde ».
+  const nomsDesComptes = () => {
+    const noms = new Map(Records.list('User').map((u) => [String(u.email || '').toLowerCase(), u.full_name || null]));
+    return (e) => noms.get(String(e || '').toLowerCase()) || null;
+  };
   app.get('/api/assistant/conversations', wrap(async (req, res) => {
-    const { listerConversations } = await import('../assistant-conversations.js');
-    ok(res, { conversations: listerConversations(currentUser(req)) });
+    const user = currentUser(req);
+    const { listerConversations, conversationsDeTous } = await import('../assistant-conversations.js');
+    const { estSuperAdmin } = await import('../acces-pages.js');
+    const voirTous = estSuperAdmin(user);
+    if (voirTous && req.query?.tous === '1') return ok(res, { conversations: conversationsDeTous(user, { nomDe: nomsDesComptes() }), voir_tous: true, tous: true });
+    ok(res, { conversations: listerConversations(user), voir_tous: voirTous });
   }));
   app.get('/api/assistant/conversations/:id', wrap(async (req, res) => {
-    const { lireConversation } = await import('../assistant-conversations.js');
-    const c = lireConversation(currentUser(req), req.params.id);
+    const user = currentUser(req);
+    const { lireConversation, lireConversationDeQuelquUn } = await import('../assistant-conversations.js');
+    const { estSuperAdmin } = await import('../acces-pages.js');
+    const c = lireConversation(user, req.params.id) || (estSuperAdmin(user) ? lireConversationDeQuelquUn(req.params.id, { nomDe: nomsDesComptes() }) : null);
     if (!c) return res.status(404).json({ error: 'Conversation introuvable.' });
     ok(res, c);
   }));

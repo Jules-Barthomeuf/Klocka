@@ -8,7 +8,7 @@ import os from 'os';
 import path from 'path';
 
 process.env.KLOCKA_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'klocka-conv-'));
-const { enregistrerConversation, listerConversations, lireConversation, supprimerConversation, serialisables, titreDe } = await import('./assistant-conversations.js');
+const { enregistrerConversation, listerConversations, lireConversation, supprimerConversation, serialisables, titreDe, conversationsDeTous, lireConversationDeQuelquUn } = await import('./assistant-conversations.js');
 
 const jules = { email: 'jules.b@klocka.immo' };
 const nora = { email: 'nora.l@klocka.immo' };
@@ -93,4 +93,27 @@ test('Un enregistrement s\'intitule par les personnes liées, et le titre suit l
   assert.equal(r.titre, 'Enregistrement du 20 nov., 14 h 05');
   const r2 = enregistrerConversation(user, { id: r.id, messages: [bloc([{ cle: 'agent:z', genre: 'agent', nom: 'Alexandre Lourenço' }])] });
   assert.equal(r2.titre, 'Enregistrement avec Alexandre Lourenço');
+});
+
+// 30 nov. 2026, Jules : « que j'aie accès à l'historique des conversations de tout le monde ».
+test("tout le monde : les conversations des autres, équipe et mandataires, avec qui et où ; la sienne n'y est pas", () => {
+  const paul = { email: 'paul.m@kpartners.fr' };
+  const n = enregistrerConversation(nora, { messages: [{ role: 'user', contenu: 'relance Alexis pour Nazelles' }] });
+  const m = enregistrerConversation(paul, { espace: 'mandataire-estimation', messages: [{ role: 'user', contenu: 'estime les murs de Grasse' }] });
+  const j = enregistrerConversation(jules, { messages: [{ role: 'user', contenu: 'ma question à moi' }] });
+  const noms = { 'nora.l@klocka.immo': 'Nora L.' };
+  const tous = conversationsDeTous(jules, { nomDe: (e) => noms[e] || null });
+  const de = (id) => tous.find((c) => c.id === id);
+  assert.equal(de(n.id)?.par_nom, 'Nora L.');
+  assert.equal(de(n.id)?.lieu, 'Équipe');
+  assert.equal(de(m.id)?.par, 'paul.m@kpartners.fr', "sans nom connu, l'adresse");
+  assert.equal(de(m.id)?.lieu, 'Estimation');
+  assert.equal(de(j.id), undefined);
+  // Lue en entier, mais jamais à soi : rien ne se modifie ni ne s'efface pour un autre.
+  assert.equal(lireConversationDeQuelquUn(m.id).messages[0].contenu, 'estime les murs de Grasse');
+  assert.equal(lireConversation(jules, n.id), null);
+  assert.equal(supprimerConversation(jules, n.id).ok, false);
+  const copie = enregistrerConversation(jules, { id: n.id, messages: [{ role: 'user', contenu: 'relance Alexis pour Nazelles' }, { role: 'user', contenu: 'et moi ?' }] });
+  assert.notEqual(copie.id, n.id, 'écrire dans celle de Nora fait une copie à Jules');
+  assert.equal(lireConversationDeQuelquUn(n.id).messages.length, 1);
 });

@@ -289,6 +289,34 @@ export const ilYa = (iso) => {
 };
 
 /**
+ * « Les miennes » ou « Tout le monde » (30 nov. 2026, Jules : « que j'aie accès à l'historique des conversations de tout
+ * le monde ») : le choix n'apparaît que si le serveur le permet (`voir_tous`, qui gère les accès). Tout le monde : les
+ * conversations des autres, de l'équipe et des mandataires, en lecture, avec le nom de la personne et l'endroit.
+ */
+const urlConversations = (api, qs, tous) => `${api}/conversations${qs}${tous ? `${qs ? "&" : "?"}tous=1` : ""}`;
+function ChoixTous({ tous, onTous }) {
+  return (
+    <div className="inline-flex items-center gap-1.5">
+      {[[false, "Les miennes"], [true, "Tout le monde"]].map(([v, libelle]) => (
+        <button key={libelle} type="button" onClick={() => onTous(v)} aria-pressed={tous === v}
+          className={`h-7 rounded-full border px-3 text-[12.5px] transition-colors ${tous === v ? "border-menthe text-encre" : "border-trait text-craie hover:text-encre"}`} style={{ background: "transparent" }}>{libelle}</button>
+      ))}
+    </div>
+  );
+}
+const filtrer = (conversations, q) => {
+  const mots = String(q || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/\s+/).filter(Boolean);
+  if (!mots.length) return conversations;
+  return conversations.filter((c) => { const t = `${c.titre} ${c.par_nom || ""} ${c.lieu || ""}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); return mots.every((m) => t.includes(m)); });
+};
+function ChercherConversation({ q, onQ }) {
+  return (
+    <input value={q} onChange={(e) => onQ(e.target.value)} placeholder="Chercher une personne, un titre…" aria-label="Chercher dans les conversations de tout le monde"
+      className="mb-2 h-9 w-full rounded-full border border-trait bg-transparent px-4 text-[14px] text-encre outline-none placeholder:text-brume focus:border-bord-vif" />
+  );
+}
+
+/**
  * L'historique en grande colonne, à la place de « Ce qui vous attend » et
  * « Reprendre » : le titre, le temps écoulé, renommer, supprimer. Un clic
  * rouvre la conversation dans le chat (par un évènement : le chat est plus haut).
@@ -297,11 +325,13 @@ export function HistoriqueColonne({ espace = "admin" }) {
   const E = ESPACES[espace] || ESPACES.admin;
   const qs = E.qs || "";
   const queryClient = useQueryClient();
+  const [tous, setTous] = useState(false);
+  const [q, setQ] = useState("");
   const cle = ["assistant-conversations", E.api, qs];
-  const { data, isLoading } = useQuery({ queryKey: cle, queryFn: () => base44.request("GET", `${E.api}/conversations${qs}`) });
+  const { data, isLoading } = useQuery({ queryKey: [...cle, tous], queryFn: () => base44.request("GET", urlConversations(E.api, qs, tous)) });
   const [edition, setEdition] = useState(null);
   const [titre, setTitre] = useState("");
-  const conversations = data?.conversations || [];
+  const conversations = tous ? filtrer(data?.conversations || [], q) : data?.conversations || [];
   const rafraichir = () => queryClient.invalidateQueries({ queryKey: cle });
   const renommer = (id) => {
     const t = titre.trim();
@@ -317,11 +347,13 @@ export function HistoriqueColonne({ espace = "admin" }) {
 
   return (
     <motion.section initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="mx-auto max-w-[880px]">
-      <div className="mb-1 border-b border-bord pb-2.5">
+      <div className="mb-1 flex items-center justify-between gap-3 border-b border-bord pb-2.5">
         <p className="m-0 text-[13.5px] text-craie">Historique{conversations.length ? <span className="text-brume"> · {conversations.length}</span> : null}</p>
+        {(data?.voir_tous || tous) && <ChoixTous tous={tous} onTous={setTous} />}
       </div>
+      {tous && <div className="pt-2"><ChercherConversation q={q} onQ={setQ} /></div>}
       {isLoading && <Chargement taille="petit" />}
-      {!isLoading && !conversations.length && <p className="m-0 py-3 text-[13.5px] text-brume">Rien encore : chaque échange avec l'assistant se range ici, et se rouvre d'un clic.</p>}
+      {!isLoading && !conversations.length && <p className="m-0 py-3 text-[13.5px] text-brume">{tous ? "Aucune conversation d'un autre ne correspond." : "Rien encore : chaque échange avec l'assistant se range ici, et se rouvre d'un clic."}</p>}
       {conversations.map((c) => (
         <div key={c.id} className="group flex items-center gap-4 border-t border-trait py-3 first:border-t-0">
           {edition === c.id ? (
@@ -332,10 +364,11 @@ export function HistoriqueColonne({ espace = "admin" }) {
           ) : (
             <button type="button" onClick={() => ouvrir(c)} className="min-w-0 flex-1 text-left" style={{ background: "transparent" }}>
               <span className="block truncate text-[14.5px] leading-[1.45] text-encre">{c.titre}</span>
-              <span className="mt-0.5 block text-[13px] text-ardoise">{c.nb} message{c.nb > 1 ? "s" : ""}</span>
+              <span className="mt-0.5 block text-[13px] text-ardoise">{[c.par_nom, c.lieu, `${c.nb} message${c.nb > 1 ? "s" : ""}`].filter(Boolean).join(" · ")}</span>
             </button>
           )}
           <span className="flex-none text-[13px] tabular-nums text-brume">{ilYa(c.maj_le)}</span>
+          {!tous && <>
           <button type="button" onClick={() => { setEdition(c.id); setTitre(c.titre); }} aria-label={`Renommer « ${c.titre} »`} title="Renommer"
             className="inline-flex flex-none items-center gap-1.5 text-[12.5px] text-ardoise transition-colors hover:text-encre" style={{ background: "transparent" }}>
             <Pencil className="h-3.5 w-3.5" /> <span className="max-md:hidden">Renommer</span>
@@ -344,6 +377,7 @@ export function HistoriqueColonne({ espace = "admin" }) {
             className="flex-none text-brume opacity-0 transition-opacity hover:text-alerte group-hover:opacity-100 max-md:opacity-100" style={{ background: "transparent" }}>
             <Trash2 className="h-3.5 w-3.5" />
           </button>
+          </>}
         </div>
       ))}
     </motion.section>
@@ -362,9 +396,11 @@ const quandConversation = (iso) => {
 
 function HistoriqueConversations({ actuelle, onOuvrir, onNouvelle, api = "/api/assistant", qs = "" }) {
   const queryClient = useQueryClient();
+  const [tous, setTous] = useState(false);
+  const [q, setQ] = useState("");
   const cle = ["assistant-conversations", api, qs];
-  const { data, isLoading } = useQuery({ queryKey: cle, queryFn: () => base44.request("GET", `${api}/conversations${qs}`) });
-  const conversations = data?.conversations || [];
+  const { data, isLoading } = useQuery({ queryKey: [...cle, tous], queryFn: () => base44.request("GET", urlConversations(api, qs, tous)) });
+  const conversations = tous ? filtrer(data?.conversations || [], q) : data?.conversations || [];
   const ouvrir = (id) =>
     base44.request("GET", `${api}/conversations/${id}${qs}`)
       .then((c) => onOuvrir(c))
@@ -377,12 +413,14 @@ function HistoriqueConversations({ actuelle, onOuvrir, onNouvelle, api = "/api/a
     <div className="animate-in fade-in slide-in-from-top-1 duration-150 mt-4 rounded-[16px] border border-trait bg-surface-pleine p-4">
       <div className="mb-3 flex items-center justify-between gap-3">
         <p className="m-0 text-[11px] uppercase tracking-[.14em] text-brume">Conversations</p>
+        {(data?.voir_tous || tous) && <ChoixTous tous={tous} onTous={setTous} />}
         <button type="button" onClick={onNouvelle} className="inline-flex items-center gap-1.5 rounded-full border border-trait px-3 py-1 text-[12.5px] text-craie transition-colors hover:text-encre" style={{ background: "transparent" }}>
           <Plus className="h-3.5 w-3.5" /> Nouvelle conversation
         </button>
       </div>
+      {tous && <ChercherConversation q={q} onQ={setQ} />}
       {isLoading ? <Chargement taille="petit" />
-        : !conversations.length ? <p className="m-0 text-[14px] text-ardoise">Rien encore : chaque échange avec l'assistant se range ici, et se rouvre d'un clic.</p>
+        : !conversations.length ? <p className="m-0 text-[14px] text-ardoise">{tous ? "Aucune conversation d'un autre ne correspond." : "Rien encore : chaque échange avec l'assistant se range ici, et se rouvre d'un clic."}</p>
         : (
           <ul className="m-0 flex max-h-[320px] list-none flex-col gap-1 overflow-y-auto p-0">
             {conversations.map((c) => (
@@ -393,14 +431,14 @@ function HistoriqueConversations({ actuelle, onOuvrir, onNouvelle, api = "/api/a
                   className={`flex min-w-0 flex-1 items-baseline justify-between gap-3 rounded-[10px] px-3 py-2 text-left transition-colors hover:bg-relief ${c.id === actuelle ? "bg-relief" : ""}`}
                   style={{ background: c.id === actuelle ? undefined : "transparent" }}
                 >
-                  <span className="min-w-0 truncate text-[14px] text-encre">{c.titre}</span>
+                  <span className="min-w-0 truncate text-[14px] text-encre">{c.titre}{c.par_nom && <span className="text-ardoise"> · {c.par_nom}{c.lieu ? `, ${c.lieu}` : ""}</span>}</span>
                   <span className="flex-none text-[12px] text-brume" style={{ fontVariantNumeric: "tabular-nums" }}>{quandConversation(c.maj_le)}</span>
                 </button>
-                <button type="button" onClick={() => supprimer(c.id)} aria-label={`Supprimer « ${c.titre} »`} title="Supprimer"
+                {!tous && <button type="button" onClick={() => supprimer(c.id)} aria-label={`Supprimer « ${c.titre} »`} title="Supprimer"
                   className="grid h-7 w-7 flex-none place-items-center rounded-full border-0 p-0 text-brume opacity-0 transition-opacity hover:text-alerte group-hover:opacity-100"
                   style={{ background: "transparent" }}>
                   <Trash2 className="h-3.5 w-3.5" />
-                </button>
+                </button>}
               </li>
             ))}
           </ul>
@@ -1257,6 +1295,10 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
   // Le titre enregistré (renommable) ; sans lui, le premier message en tient lieu.
   const [titreSauve, setTitreSauve] = useState(null);
   const [titreEdite, setTitreEdite] = useState(null);
+  // La conversation d'un autre, ouverte depuis « Tout le monde » (30 nov. 2026, Jules) : lue telle quelle, rien ne
+  // s'enregistre tant qu'on n'écrit pas ; un message écrit part dans une copie à soi.
+  const [deQui, setDeQui] = useState(null);
+  const filLu = useRef(null);
   const sauvegarde = useRef(null);
   // Une LOI rédigée depuis un autre chat que celui d'Offres (24 nov. 2026, Jules : « on arrive directement dans la
   // conversation de l'offre, le chat à gauche et l'offre à droite ») : une fois la conversation enregistrée, la lettre s'y
@@ -1265,12 +1307,13 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
   useEffect(() => {
     // Un enregistrement se garde aussi sans rien tapé : il revient dans l'historique comme une conversation.
     if (repondre || !fil.some((m) => m.role === "user" || (m.role === "bloc" && m.type === "enregistrement"))) return undefined;
+    if (filLu.current && fil === filLu.current) return undefined;
     clearTimeout(sauvegarde.current);
     sauvegarde.current = setTimeout(() => {
       // Le mot d'ouverture d'une étape ne s'enregistre pas : il se repose à chaque arrivée, à jour.
       base44.request("POST", `${E.api}/conversations${qs}`, { body: { id: conversationId, messages: fil.filter((m) => !m.ouverture) } })
         .then((r) => {
-          if (r?.id && r.id !== conversationId) setConversationId(r.id);
+          if (r?.id && r.id !== conversationId) { setConversationId(r.id); setDeQui(null); filLu.current = null; }
           if (r?.titre) setTitreSauve(r.titre);
           const loi = loiAOuvrir.current;
           if (loi && r?.id) {
@@ -1294,6 +1337,8 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
     setFil(c.messages || []);
     setConversationId(c.id || null);
     setTitreSauve(c.titre || null); setTitreEdite(null);
+    setDeQui(c.par_nom ? { nom: c.par_nom, lieu: c.lieu || null } : null);
+    filLu.current = c.par_nom ? c.messages || [] : null;
     // Le dernier message attend un tap (« De ce que je sais… », 29 oct. 2026) : ses boutons reviennent avec le fil.
     const dernier = (c.messages || []).at(-1);
     setSuites(dernier?.role === "assistant" && Array.isArray(dernier.boutons) ? dernier.boutons.map((b) => ({ cle: b.libelle, libelle: b.libelle, texte: b.texte, href: b.href || null, principal: !!b.principal, ...(/^tel:/.test(b.href || "") ? { faire: () => { window.location.href = b.href; } } : {}) })) : []);
@@ -1411,6 +1456,7 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
   const nouvelleConversation = () => {
     controleur.current?.abort();
     setFil([]); setConversationId(null);
+    setDeQui(null); filLu.current = null;
     questionsNote.current = null;
     setTitreSauve(null); setTitreEdite(null);
     setSuites([]); setBrouillon(null); setFiche(null);
@@ -2301,7 +2347,7 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
   const renommerConversation = () => {
     const t = (titreEdite || "").replace(/\s+/g, " ").trim();
     setTitreEdite(null);
-    if (!t || t === titreConversation || !conversationId) return;
+    if (!t || t === titreConversation || !conversationId || deQui) return;
     const avant = titreSauve;
     setTitreSauve(t);
     base44.request("PATCH", `${E.api}/conversations/${conversationId}${qs}`, { body: { titre: t } })
@@ -3011,6 +3057,7 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
         </div>
         {/* Ce que la page veut garder sous la barre pendant l'échange (les temps du mandat, 2 nov. 2026). */}
         {enTeteFil && <div className="flex-none">{enTeteFil}</div>}
+        {deQui && <p className="mx-auto m-0 w-full max-w-[760px] flex-none pt-3 text-[13.5px] leading-[1.5] text-ardoise">Conversation de <span className="text-encre">{deQui.nom}</span>{deQui.lieu ? ` · ${deQui.lieu}` : ""}. Ce que tu écris ici part dans une copie à toi ; la sienne ne bouge pas.</p>}
         {historiqueOuvert && <div className="mx-auto w-full max-w-[760px] flex-none"><HistoriqueConversations api={E.api} qs={qs} actuelle={conversationId} onOuvrir={ouvrirAvecFiches} onNouvelle={nouvelleConversation} /></div>}
 
         <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain ${barreApercu ? "-mr-5 pr-5" : ""}`}>

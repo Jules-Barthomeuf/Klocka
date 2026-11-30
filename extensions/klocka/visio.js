@@ -1285,7 +1285,6 @@
       el("div", { classe: "outils" },
         // L'essai, à droite de la barre (30 nov. 2026, Jules : « le mode essai, un truc comme Sorte de visio mais à droite ;
         // on clique dessus et ça lance ») : un clic joue l'appel tout seul, sans micro, dans la sorte de visio choisie.
-        !avecSeance && phase === "pret" && !ESSAI ? el("button", { type: "button", classe: "outil", title: "Lancer un essai : l'appel se joue tout seul, sans micro ; rien ne part au OK", "aria-label": "Lancer un essai", onclick: () => { essaiJoue = true; menuType = false; demarrer(); } }, icone(ESSAI_ICONE, 17, 1.8)) : null,
         el("button", { type: "button", classe: "outil", title: "Réduire", "aria-label": "Réduire", onclick: () => { reduit = true; dessiner(); } }, icone(MOINS, 18, 1.6)),
         el("button", { type: "button", classe: "outil", title: "Fermer le panneau (l'enregistrement continue)", "aria-label": "Fermer", onclick: () => { visible = false; dessiner(); } }, icone(CROIX, 18, 1.6))));
 
@@ -1334,12 +1333,16 @@
       // Le menu (29 nov. 2026, Jules : « modifie la petite pop-up ») : les deux sortes en cartes, comme l'accueil de
       // l'extension (icône, nom, ce que ça fait), la choisie en couleur d'accent ; un clic à côté la ferme.
       // Sans icône à gauche (30 nov. 2026, Jules).
-      const choix = (cle, chemins, libelle, aide) => el("button", { type: "button", classe: `choix-menu${typeVisio === cle ? " choisi" : ""}`, role: "menuitemradio", "aria-checked": String(typeVisio === cle), onclick: () => { typeVisio = cle; menuType = false; dessiner(); } },
-        el("span", { classe: "textes-choix" }, el("span", { classe: "nom-choix" }, libelle), el("span", { classe: "aide-choix" }, aide)),
+      // Le nom seul ; ce que fait la sorte de visio, en infobulle (30 nov. 2026, Jules).
+      const choix = (cle, chemins, libelle, aide) => el("button", { type: "button", classe: `choix-menu${typeVisio === cle ? " choisi" : ""}`, role: "menuitemradio", "aria-checked": String(typeVisio === cle), title: aide, onclick: () => { typeVisio = cle; menuType = false; dessiner(); } },
+        el("span", { classe: "textes-choix" }, el("span", { classe: "nom-choix" }, libelle)),
         typeVisio === cle ? el("span", { classe: "coche-choix" }, icone(COCHE, 16, 2.2)) : null);
       enfants.push(el("div", { classe: "voile-menu", onclick: () => { menuType = false; dessiner(); } }),
         el("div", { classe: "menu-type", role: "menu", "aria-label": "Sorte de visio" },
-          el("p", { classe: "titre-menu" }, "Sorte de visio"),
+          // « Essai » à droite du titre (30 nov. 2026, Jules : « dans Sorte de visio, à droite, Essai, à la place de l'icône
+          // dans la barre du haut ») : un clic lance l'appel joué tout seul, dans la sorte de visio choisie.
+          el("div", { classe: "titre-menu" }, el("span", {}, "Sorte de visio"),
+            ESSAI ? null : el("button", { type: "button", classe: "essai-menu", title: "L'appel se joue tout seul, sans micro ; rien ne part au OK", onclick: () => { essaiJoue = true; menuType = false; demarrer(); } }, icone(ESSAI_ICONE, 14, 1.8), "Essai")),
           choix("decouverte", QUESTIONNAIRE, "Questionnaire de découverte", "Les questions de Paul, cochées pendant l'appel"),
           choix("presentation", PRESENTATION, "Présentation client", "L'avis du client sur chaque projet montré")));
     }
@@ -1571,8 +1574,10 @@
     .voile-menu { position: absolute; inset: 0; z-index: 2; }
     .menu-type { position: absolute; top: 58px; left: 12px; right: 12px; z-index: 3; display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 18px; border: 1px solid var(--bord-doux); background: var(--fond); box-shadow: 0 18px 40px var(--ombre); transform-origin: top left; animation: deplie .18s cubic-bezier(.2, .8, .2, 1) both; }
     @keyframes deplie { from { opacity: 0; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: none; } }
-    .titre-menu { margin: 2px 6px 4px; font-size: 12.5px; color: var(--ardoise); }
-    .choix-menu { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; padding: 10px 14px; border-radius: 14px; background: var(--barre); text-align: left; transition: background-color .2s ease; }
+    .titre-menu { display: flex; align-items: center; justify-content: space-between; margin: 0 2px 2px 6px; font-size: 12.5px; color: var(--ardoise); }
+    .essai-menu { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 999px; font-size: 13px; color: var(--craie); transition: background .15s, color .15s; }
+    .essai-menu:hover { background: var(--barre-relief); color: var(--encre); }
+    .choix-menu { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 48px; padding: 10px 14px; border-radius: 14px; background: var(--barre); text-align: left; transition: background-color .2s ease; }
     .choix-menu:hover { background: var(--barre-relief); }
     .choix-menu.choisi { background: var(--pervenche); }
     .icone-choix { flex: none; display: grid; place-items: center; width: 22px; color: var(--craie); }

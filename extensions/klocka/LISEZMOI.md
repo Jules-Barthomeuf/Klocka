@@ -110,6 +110,10 @@ Une conversation pas encore activée, une boîte Gmail pas activée, « Ouvre un
 
 En mode Message, à côté de « Répondre à … » : « Résumer la conversation » (WhatsApp, Google Chat) ou « Résumer le fil » (Gmail). L'assistant de l'extension, qui a le fil sous les yeux (et le client et le bien reconnus), répond en trois lignes : « En bref : », « Décidé : », « En suspens : » (ce qui reste à faire et qui le doit). Rien n'est posé dans la case. « Copier la conversation » est retirée.
 
+## L'essai dans le menu des sortes de visio (30 nov. 2026, Jules)
+
+« Dans Sorte de visio, à droite, Essai, à la place de l'icône dans la barre du haut ; enlève la petite phrase sous le nom du mode, mets une infobulle. » La fiole quitte la barre : « Essai » (la fiole et le mot) est à droite du titre « Sorte de visio » et lance d'un clic l'appel joué tout seul, dans la sorte choisie. Les deux sortes ne montrent que leur nom ; ce qu'elles font (« Les questions de Paul, cochées pendant l'appel », « L'avis du client sur chaque projet montré ») passe en infobulle au survol.
+
 ## L'essai à droite de la barre (30 nov. 2026, Jules)
 
 « Le mode essai, un truc comme Sorte de visio mais à droite : on clique dessus et ça lance. » L'essai n'est plus dans le menu : une fiole à droite de la barre (avant Réduire), visible avant l'appel, lance d'un clic l'appel joué tout seul, dans la sorte de visio choisie (Découverte ou Présentation). Le menu « Sorte de visio » garde ses deux choix, sans icône à gauche.

@@ -28,6 +28,11 @@
   const NOM = ESSAI ? "Essai" : PLATEFORME === "meet" ? "Google Meet" : PLATEFORME === "teams" ? "Teams" : location.hostname;
   let essaiId = null;
   let muetJusqua = 0;
+  // L'appel joué tout seul (30 nov. 2026, Jules : « je ne veux pas utiliser ma voix, je veux juste pouvoir faire comme un
+  // mode essai dans l'appel ») : choisi dans le menu, il ne prend aucun micro ; Paul et le client sont écrits par Klocka
+  // (server/visio/essai.js) par morceaux, et défilent dans la transcription comme un vrai appel. Au OK, rien ne part.
+  let essaiJoue = false;
+  const jeu = { file: [], joue: [], fin: false, charge: false, minuterie: null };
   let phaseDite = null;
   const aLaPage = (m) => { if (ESSAI) window.postMessage({ klocka: "visio-essai-panneau", ...m }, location.origin); };
   const CLE = `visio_seance:${location.host}${location.pathname}`;
@@ -190,7 +195,7 @@
     const boite = racine.querySelector(".transcription");
     if (!boite) return;
     // Essai : le client simulé est toujours nommé, la voix de la pièce est la tienne.
-    const nom = (q) => (son === "casque" ? (q === "paul" ? "Toi : " : q === "client" ? "Client : " : "") : ESSAI ? (q === "client" ? "Client : " : "Toi : ") : "");
+    const nom = (q) => (essaiJoue ? (q === "paul" ? "Paul : " : "Client : ") : son === "casque" ? (q === "paul" ? "Toi : " : q === "client" ? "Client : " : "") : ESSAI ? (q === "client" ? "Client : " : "Toi : ") : "");
     const morceaux = [];
     let qui = null;
     const ajouter = (q, t, classe = "") => {
@@ -233,11 +238,11 @@
     rendre(k);
   }
   // Essai : une réplique du client simulé, telle qu'il l'a dite, nommée « client ».
-  function repliqueDuClientSimule(t) {
+  function repliqueDuClientSimule(t, qui = "client") {
     const texte = String(t || "").trim();
     if (!texte || !["enregistre", "pause"].includes(phase)) return;
-    aEnvoyer.push({ n: nouveauN(), qui: "client", texte, le: Date.now(), t: new Date().toISOString(), envoi: false });
-    vu.push({ qui: "client", texte, le: Date.now() }); if (vu.length > 60) vu.shift();
+    aEnvoyer.push({ n: nouveauN(), qui, texte, le: Date.now(), t: new Date().toISOString(), envoi: false });
+    vu.push({ qui, texte, le: Date.now() }); if (vu.length > 60) vu.shift();
     afficherTranscription();
     setTimeout(() => envoyer(), 200);
   }
@@ -257,6 +262,28 @@
       for (const q of VOIX) tampons[q] = "";
     } else if (m.quoi === "client") repliqueDuClientSimule(m.texte);
   });
+  // L'appel joué : le morceau suivant est demandé quand il reste peu à jouer ; chaque réplique attend le temps de la dire.
+  async function chargerMorceau() {
+    if (jeu.charge || jeu.fin || !essaiId) return;
+    jeu.charge = true;
+    try {
+      const r = await appel(`/api/visio/essai/${essaiId}/dialogue`, "POST", { deja: jeu.joue.concat(jeu.file) });
+      jeu.file.push(...(r.repliques || []));
+      jeu.fin = !!r.fin;
+    } catch (e) { erreur = `Essai : ${e.message}`; dessiner(); } finally { jeu.charge = false; }
+  }
+  function jouerSuite() {
+    clearTimeout(jeu.minuterie);
+    if (!essaiJoue || phase !== "enregistre") return;
+    if (jeu.file.length < 5 && !jeu.fin) chargerMorceau();
+    const r = jeu.file.shift();
+    if (!r) { jeu.minuterie = setTimeout(jouerSuite, jeu.fin ? 4000 : 700); if (jeu.fin) dessiner(); return; }
+    jeu.joue.push(r);
+    repliqueDuClientSimule(r.texte, r.qui);
+    // Le temps de dire la réplique, à peu près : une seconde, plus un quart de seconde par mot, six secondes au plus.
+    const mots = r.texte.split(/\s+/).length;
+    jeu.minuterie = setTimeout(jouerSuite, Math.min(6000, 1000 + mots * 250));
+  }
   // Un silence : la phrase en cours compte comme finie.
   setInterval(() => {
     for (const q of VOIX) if (tampons[q].trim() && Date.now() - derniers[q] > SILENCE_MS) decouper(q, true);
@@ -293,9 +320,28 @@
   async function demarrer() {
     erreur = null;
     try {
+      if (essaiJoue && !seance) {
+        // Le personnage d'abord, puis le premier morceau de l'appel : une dizaine de secondes.
+        phase = "prepare"; dessiner();
+        const r = await appel("/api/visio/essai/joue", "POST", { type: typeVisio });
+        essaiId = r.essai.id;
+        clientNom = r.essai.nom;
+        Object.assign(jeu, { file: [], joue: [], fin: false, charge: false });
+        await chargerMorceau();
+        if (!jeu.file.length) throw new Error(erreur || "L'appel d'essai ne s'est pas écrit : réessaie.");
+      }
       if (!seance) {
-        const r = await appel("/api/visio/seances", "POST", { client_nom: clientNom || null, client_id: clientId, client_email: clientEmail, plateforme: PLATEFORME, titre: document.title, type: typeVisio, ...(ESSAI ? { essai: essaiId || "essai" } : {}) });
+        const r = await appel("/api/visio/seances", "POST", { client_nom: clientNom || null, client_id: clientId, client_email: clientEmail, plateforme: PLATEFORME, titre: document.title, type: typeVisio, ...(ESSAI || essaiJoue ? { essai: essaiId || "essai" } : {}) });
         seance = r.seance;
+      }
+      if (essaiJoue) {
+        // Aucun micro : l'appel se joue.
+        enregistreDepuis = Date.now();
+        phase = "enregistre";
+        await garder();
+        dessiner();
+        jouerSuite();
+        return;
       }
       voixOuvertes = voixDuSon();
       brancherPort().postMessage({ quoi: "ouvrir", voix: voixOuvertes });
@@ -303,11 +349,12 @@
       enregistreDepuis = Date.now();
       phase = "enregistre";
       await garder();
-    } catch (e) { erreur = e.message; }
+    } catch (e) { erreur = e.message; if (phase === "prepare") phase = "pret"; }
     dessiner();
   }
 
   function couperSon() {
+    clearTimeout(jeu.minuterie);
     ordre("arreter");
     if (port) port.postMessage({ quoi: "fermer", voix: voixOuvertes });
     voixOuvertes = [];
@@ -491,6 +538,7 @@
     seance = null; phase = "pret"; erreur = null; cumulMs = 0; enregistreDepuis = null; saisies = {};
     clientNom = ""; clientId = null; clientEmail = null; agenda = null; aEnvoyer = []; typeVisio = typeDefaut; menuType = false; deplies.clear(); recents.clear(); toutVoir = false;
     vu.length = 0; aLire = 0; apres = apresVide();
+    clearTimeout(jeu.minuterie); Object.assign(jeu, { file: [], joue: [], fin: false, charge: false }); essaiJoue = false; essaiId = null;
     for (const q of VOIX) { tampons[q] = ""; etatVoix[q] = null; }
     api.storage.local.remove(CLE);
     dessiner();
@@ -604,6 +652,7 @@
 
   /** Ce que l'étiquette du champ de transcription dit : rien quand tout va bien. */
   function etatTranscription() {
+    if (essaiJoue) return phase !== "enregistre" ? "" : jeu.fin && !jeu.file.length ? "L'appel d'essai est fini : termine et valide pour voir la suite. Rien ne part." : "Essai : l'appel se joue tout seul, sans micro.";
     if (phase !== "enregistre") return "";
     const etats = voixOuvertes.map((q) => etatVoix[q]);
     const err = etats.find((x) => x && !["prete", "coupee"].includes(x));
@@ -978,7 +1027,7 @@
     const lignes = apres.recu || seance?.recu || [];
     return el("div", { classe: "tout" },
       el("p", { classe: "reflet" }, "Tout est complété"),
-      el("p", { classe: "monte phrase", style: "animation-delay: 1.3s" }, `Rangé sur la fiche de ${clientNom || seance?.client_nom || "ce client"}.`),
+      el("p", { classe: "monte phrase", style: "animation-delay: 1.3s" }, seance?.essai ? `Essai : rangé sur la fiche de test « ${seance?.client_nom || clientNom} ». Rien n'est parti.` : `Rangé sur la fiche de ${clientNom || seance?.client_nom || "ce client"}.`),
       el("div", { classe: "monte lignes-recu", style: "animation-delay: 1.5s" }, lignes.map((l, i) => {
         const d = `${(1.8 + i * 0.3).toFixed(1)}s`;
         return el("div", { classe: "ligne-recu" },
@@ -995,7 +1044,8 @@
     const bouton = (libelle, faire, { principal = false, desactive = false, avant = null, apres: fin = null } = {}) =>
       el("button", { type: "button", classe: principal ? "principal" : "secondaire", disabled: desactive, onclick: faire }, avant, libelle, fin);
     const suite = icone(CHEVRON, 16, 2);
-    if (phase === "pret") return [bouton("Annuler", () => { visible = false; dessiner(); }), bouton("Démarrer l'enregistrement", demarrer, { principal: true, desactive: !Q, apres: suite })];
+    if (phase === "pret") return [bouton("Annuler", () => { visible = false; dessiner(); }), bouton(essaiJoue ? "Lancer l'essai" : "Démarrer l'enregistrement", demarrer, { principal: true, desactive: !Q, apres: suite })];
+    if (phase === "prepare") return [bouton("Je prépare l'appel d'essai…", () => {}, { principal: true, desactive: true })];
     if (phase === "enregistre") return [bouton("Pause", pause), bouton("Terminer et valider", terminer, { principal: true, apres: suite })];
     if (phase === "pause") return [bouton("Reprendre", demarrer), bouton("Terminer et valider", terminer, { principal: true, apres: suite })];
     return [];
@@ -1063,11 +1113,11 @@
     // jamais être envoyé sur une adresse locale. En ligne ou local se règle dans la roue de l'extension, chez Jules.
 
     let enfants;
-    if (phase === "pret") {
+    if (phase === "pret" || phase === "prepare") {
       enfants = [tete, el("div", { classe: "corps avant-appel" }, el("div", { classe: "milieu" },
         ...alertes,
         el("h1", { classe: "grand-titre balayage" }, presentation() ? "Présentation client" : "Questionnaire de découverte"),
-        choixSon(), champClient(), el("div", { classe: `transcription courte${presentation() ? " moyenne" : ""}`, "aria-live": "polite" }),
+        ...(essaiJoue ? [el("p", { classe: "aide centre" }, presentation() ? "Essai : un client inventé, deux projets de la plateforme, l'appel se joue tout seul. Au OK, rien ne part." : "Essai : un prospect inventé, l'appel se joue tout seul, sans micro. Au OK, rien ne part.")] : [choixSon(), champClient()]), el("div", { classe: `transcription courte${presentation() ? " moyenne" : ""}`, "aria-live": "polite" }),
         ...(presentation() ? [el("p", { classe: "aide centre" }, "Pas de questionnaire : je transcris, puis je note son avis sur chaque projet présenté.")] : questionsAvant()))), el("footer", { classe: "pied" }, pied())];
     } else if (phase === "enregistre" || phase === "pause") {
       const etatSon = etatTranscription();
@@ -1104,9 +1154,10 @@
           choix("decouverte", QUESTIONNAIRE, "Questionnaire de découverte", "Les questions de Paul, cochées pendant l'appel"),
           choix("presentation", PRESENTATION, "Présentation client", "L'avis du client sur chaque projet montré"),
           // Le mode essai (30 nov. 2026) : un appel joué contre un prospect ou un client simulé, dans un nouvel onglet.
-          ESSAI ? null : el("button", { type: "button", classe: "choix-menu essai-menu", role: "menuitem", onclick: () => { menuType = false; dessiner(); auFond({ quoi: "visio:essai" }).catch(() => {}); } },
+          ESSAI ? null : el("button", { type: "button", classe: `choix-menu essai-menu${essaiJoue ? " choisi" : ""}`, role: "menuitemcheckbox", "aria-checked": String(essaiJoue), onclick: () => { essaiJoue = !essaiJoue; menuType = false; dessiner(); } },
             el("span", { classe: "icone-choix" }, icone(ESSAI_ICONE, 18, 1.8)),
-            el("span", { classe: "textes-choix" }, el("span", { classe: "nom-choix" }, "Faire un essai"), el("span", { classe: "aide-choix" }, "Un faux appel avec un prospect ou un client simulé ; rien ne part")))));
+            el("span", { classe: "textes-choix" }, el("span", { classe: "nom-choix" }, "Essai"), el("span", { classe: "aide-choix" }, "L'appel se joue tout seul, sans micro ; rien ne part au OK")),
+            essaiJoue ? el("span", { classe: "coche-choix" }, icone(COCHE, 16, 2.2)) : null)));
     }
     panneau.replaceChildren(...enfants.filter(Boolean));
     afficherTranscription();

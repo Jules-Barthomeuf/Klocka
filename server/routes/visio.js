@@ -111,6 +111,20 @@ export function monterVisio(app) {
     const user = equipe(req, res); if (!user) return;
     ok(res, { essai: await (await E()).creerEssai(user, req.body || {}) });
   }));
+  // L'appel joué tout seul, depuis le panneau (30 nov. 2026) : le personnage, puis l'appel par morceaux.
+  app.post('/api/visio/essai/joue', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    ok(res, { essai: await (await E()).creerEssaiJoue(user, req.body || {}) });
+  }));
+  app.post('/api/visio/essai/:id/dialogue', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const M = await E();
+    const e = M.lireEssai(req.params.id, user);
+    if (!e) return res.status(404).json({ error: 'Essai introuvable : recommence-le.' });
+    const r = await M.dialogueEssai(e, { deja: req.body?.deja });
+    if (!r.ok) return refus(res, r);
+    ok(res, r);
+  }));
   app.post('/api/visio/essai/:id/replique', wrap(async (req, res) => {
     const user = equipe(req, res); if (!user) return;
     const M = await E();

@@ -1,3 +1,7 @@
+// L'appel joué tout seul (30 nov. 2026, Jules : « je ne veux pas utiliser ma voix, je veux juste pouvoir faire comme un
+// mode essai dans l'appel ») : depuis le menu du panneau, « Essai » joue l'appel entier, Paul et le client écrits par le
+// modèle par morceaux (dialogueEssai), qui défilent dans le panneau comme une vraie transcription. Sans micro.
+//
 // Le mode essai de la visio (30 nov. 2026, Jules : « il faut qu'on travaille vraiment sur la visio de Paul ; mets un
 // mode essai dans l'extension qui me permet de faire comme si je faisais un vrai call, avec soit un prospect, soit un
 // client, et qu'on fait la présentation »). Une page de Klocka (/VisioEssai) joue l'appel : en face, un prospect ou un
@@ -164,4 +168,64 @@ export function projetsPourEssai(q = '') {
     .sort((a, b) => String(b.updated_date || b.created_date || '').localeCompare(String(a.updated_date || a.created_date || '')))
     .slice(0, 12)
     .map((p) => ({ id: p.id, titre: p.titre, ville: p.ville_secteur_champ1 || null }));
+}
+
+// --- L'appel joué tout seul ------------------------------------------------------------------------------------------
+
+const SCHEMA_DIALOGUE = {
+  type: 'object',
+  properties: {
+    repliques: { type: 'array', items: { type: 'object', properties: { qui: { type: 'string', enum: ['paul', 'client'] }, texte: { type: 'string' } }, required: ['qui', 'texte'] } },
+    fin: { type: 'boolean' },
+  },
+  required: ['repliques'],
+};
+export const MORCEAU = 12;
+export const MAX_REPLIQUES = 60;
+
+/** Un essai joué tout seul : le personnage tiré au sort ; pour une présentation, des projets récents de la plateforme. */
+export async function creerEssaiJoue(user, { type = 'decouverte' } = {}, { hasard: r = Math.random } = {}) {
+  const t = type === 'presentation' ? 'presentation' : 'decouverte';
+  const caractere = hasard(Object.keys(CARACTERES), r);
+  const projets = t === 'presentation' ? projetsPourEssai('').filter((p) => p.ville).slice(0, 6).sort(() => r() - 0.5).slice(0, 2).map((p) => p.id) : [];
+  const e = await creerEssai(user, { type: t, caractere, projets }, { hasard: r });
+  Records.update(ENTITE, e.id, { joue: true });
+  return e;
+}
+
+/** Pure : la consigne d'un morceau de l'appel joué, Paul et le client. */
+export function consigneDialogue(e, { deja = [], questionnaire = '' } = {}) {
+  const presentation = e.type === 'presentation';
+  const l = [
+    "Tu écris un appel en visio, réaliste, entre Paul (de Klocka : Klocka accompagne des particuliers qui investissent dans des murs de commerce, de la recherche à l'acte chez le notaire) et l'investisseur décrit plus bas. Ce sera un essai du mode visio de Klocka : la transcription défile comme si l'appel avait lieu.",
+    `L'INVESTISSEUR : ${e.nom}. ${e.profil}`,
+    `Son caractère : ${CARACTERES[e.caractere] || CARACTERES.ouvert}`,
+    presentation
+      ? `C'est une PRÉSENTATION : Paul présente ${e.projets?.length ? `ces projets : ${e.projets.join(', ')}` : 'deux projets'}, un par un (adresse, prix, loyer, locataire, bail) ; le client réagit, pose des questions, donne un avis net sur chacun (intéressé, pas pour lui et pourquoi, à voir si…) ; à la fin, ils conviennent de la suite (visite, offre, réflexion, banque).`
+      : `C'est une DÉCOUVERTE : un premier rendez-vous. Paul déroule ce questionnaire, dans un ordre naturel, avec des relances ; le client répond selon son profil et son caractère, révèle ses chiffres au fil des questions. Laisse deux ou trois questions sans réponse nette (il ne sait pas, il élude), pour que l'essai montre ce qui reste à compléter.\nLE QUESTIONNAIRE :\n${questionnaire}`,
+    "Une réplique, c'est ce qu'une personne dit d'une traite : une à trois phrases à l'oral, en français, avec les hésitations d'un vrai appel. Paul vouvoie le client. L'appel entier tient en 40 à 55 répliques ; il commence par les salutations et finit par un au revoir.",
+  ];
+  if (deja.length) {
+    l.push('', "L'APPEL JUSQU'ICI :", deja.map((x) => `${x.qui === 'paul' ? 'Paul' : e.nom} : ${x.texte}`).join('\n'), '', `Écris la suite : les ${MORCEAU} répliques suivantes (moins si l'appel se termine). \`fin\` vaut vrai quand la dernière est l'au revoir.`);
+  } else {
+    l.push('', `Écris le début : les ${MORCEAU} premières répliques. \`fin\` vaut faux.`);
+  }
+  return l.join('\n');
+}
+
+/** Le morceau suivant de l'appel joué, d'après ce qui a déjà été joué. */
+export async function dialogueEssai(e, { deja = [] } = {}, { lire = null } = {}) {
+  const passe = (Array.isArray(deja) ? deja : []).slice(-MAX_REPLIQUES).map((x) => ({ qui: x?.qui === 'paul' ? 'paul' : 'client', texte: propre(x?.texte, 600) })).filter((x) => x.texte);
+  if (passe.length >= MAX_REPLIQUES) return { ok: true, repliques: [], fin: true };
+  let questionnaire = '';
+  try { questionnaire = (await import('./questionnaire.js')).enTexte(); } catch { questionnaire = ''; }
+  const prompt = consigneDialogue(e, { deja: passe, questionnaire });
+  const { mesurer } = await import('../llm-couts.js');
+  const appeler = lire || (async () => (await import('../llm.js')).invokeLLM({ prompt, response_json_schema: SCHEMA_DIALOGUE, effort: 'low', max_tokens: 2500 }));
+  const { resultat } = await mesurer({ operation: 'client simulé (essai visio)', par: e.par || null }, appeler);
+  const repliques = (Array.isArray(resultat?.repliques) ? resultat.repliques : [])
+    .map((x) => ({ qui: x?.qui === 'paul' ? 'paul' : 'client', texte: String(x?.texte || '').replace(/—/g, ',').trim() }))
+    .filter((x) => x.texte).slice(0, MORCEAU + 2);
+  if (!repliques.length) return { ok: false, error: "L'appel d'essai ne s'est pas écrit : réessaie." };
+  return { ok: true, repliques, fin: !!resultat?.fin || passe.length + repliques.length >= MAX_REPLIQUES };
 }

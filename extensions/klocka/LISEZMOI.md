@@ -147,6 +147,14 @@ et le mail cité restent. Pareil dans une fenêtre « Nouveau message ».
 
 Le dossier lu est celui que lit l'assistant de la plateforme (`etat_projet`, `etat_dossier`) : notre analyse des pièces en premier (la clause, la pièce, la page), les chiffres et le simulateur, puis les notes de l'équipe en court. La consigne dit de répondre avec le chiffre ou la clause, de dire qu'on vérifie ce qui n'y est pas, et de ne pas recopier au client ce qui reste interne (notes, avis de l'agent, négociation, autres clients). Le raisonnement montre « Je reconnais Christophe LEPAS », « Je relis le dossier « MACSF » ». La pilule « Répondre à … » lit le même dossier. Google Chat (entre collègues) et le mode Message hors messagerie n'en font pas.
 
+## L'appel joué tout seul, et le panneau ouvert d'office (30 nov. 2026, Jules)
+
+« Je ne veux pas utiliser ma voix, je veux juste pouvoir faire comme un mode essai dans l'appel. » Dans le menu du panneau (le hamburger, avant l'appel), « Essai » se coche ; « Lancer l'essai » tire un prospect au sort (ou, en Présentation, un client inventé et deux projets récents de la plateforme), puis l'appel se joue tout seul, sans micro : Paul et le client sont écrits par Klocka par morceaux de douze répliques (`dialogueEssai`, server/visio/essai.js ; la première arrive en une dizaine de secondes, la suite s'écrit pendant que le début défile) et défilent dans la transcription au rythme de la parole. Le questionnaire se coche comme dans un vrai appel ; Pause arrête le défilement ; « Terminer et valider » mène au chat, à la fiche et aux actions. Au OK, rien ne part (client de test « Essai · le nom », ni Twenty, ni mail, ni relance), et « Tout est complété » le dit.
+
+« Lorsqu'on va dans un site de visio, ça doit automatiquement ouvrir le truc visio lorsqu'on clique sur notre extension. » Sur Meet ou Teams, la fenêtre de l'extension pose le panneau et se ferme ; elle reste sur l'accueil quand on y revient exprès (la flèche du panneau), ou quand l'extension n'a pas encore l'accès à la page.
+
+La page `/VisioEssai` (le client simulé qui répond à ta voix) reste là, sans entrée dans le menu.
+
 ## L'essai de visio (30 nov. 2026, Jules)
 
 « Il faut qu'on travaille vraiment sur la visio de Paul : un mode essai qui me permet de faire comme si je faisais un vrai call, avec soit un prospect, soit un client, et qu'on fait la présentation. » Dans le menu du panneau (le hamburger, avant l'appel), « Faire un essai » ouvre la page `/VisioEssai` de Klocka. On y choisit la découverte avec un prospect (tiré parmi six profils d'investisseurs) ou la présentation à un client (inventé, ou un vrai client joué d'après sa fiche, avec les projets à présenter), et son caractère : ouvert, méfiant, pressé, bavard.

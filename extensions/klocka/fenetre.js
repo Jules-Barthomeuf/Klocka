@@ -296,6 +296,8 @@ function ouverture(occupe) {
 // `mode:<onglet>` vaut le mode choisi, ou « accueil » après la flèche (l'ouverture directe ne repasse pas par-dessus).
 const cleMode = () => `mode:${onglet?.id}`;
 let ouBrut = null;
+// Le panneau visio ouvert d'office une fois par fenêtre ; s'il ne peut pas l'être, l'accueil s'affiche.
+let autoVisioFait = false;
 let modeCourant = null;
 
 const CAMERA = ["m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5", "M4 6h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"];
@@ -446,7 +448,10 @@ async function ouvrirVisio(site, { auto = false } = {}) {
     // Dans la page, le panneau reprend sa place tout seul ; sinon la fenêtre s'efface, puis se ferme, pendant que le
     // panneau glisse dans la page (29 nov. 2026, Jules : « une transition smooth »).
     if (!dansPage) { document.body.classList.add("sortie"); setTimeout(() => window.close(), 160); }
+    return true;
   } catch (e) {
+    // Ouvert d'office sans l'accès à la page : l'accueil s'affiche, le clic sur Visio redemandera l'accès.
+    if (auto) return false;
     fil.replaceChildren(ligne(message(`Je ne peux pas me poser sur cette page (${String(e?.message || e).slice(0, 120)}). Les pages du navigateur et des boutiques d'extensions me sont fermées.`)));
   }
 }
@@ -493,6 +498,13 @@ async function construire(m, lieu) {
   const messagerie = brut && ["whatsapp", "gmail", "gchat"].includes(brut.site);
   const genre = messagerie || site?.messagerie ? "message" : brut?.site === "visio" || site?.visio ? "visio" : "page";
   let { [cleMode()]: mode } = await etats.get(cleMode());
+  // Sur un site de visio, un clic sur l'extension ouvre le panneau visio d'office (30 nov. 2026, Jules : « lorsqu'on va
+  // dans un site de visio, ça doit automatiquement ouvrir le truc visio lorsqu'on clique sur notre extension »). Pas
+  // quand on revient exprès à l'accueil (la flèche du panneau, ou « accueil » choisi), pour pouvoir changer de mode.
+  if (genre === "visio" && !dansPage && mode !== "accueil" && !autoVisioFait) {
+    autoVisioFait = true;
+    if (await ouvrirVisio(site, { auto: true })) return ferme;
+  }
   if (mode === "visio") mode = null;
   if (mode === "accueil") mode = null;
   modeCourant = mode;

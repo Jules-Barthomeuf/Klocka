@@ -71,3 +71,19 @@ test('essai : au OK, la fiche va sur un client de test, sans Twenty, ni mail, ni
   assert.ok(r.recu.some((x) => x.cle === 'relance' && /Essai : pas posée/.test(x.resultat)));
   assert.equal(Records.list('ActionDossier').length, 0);
 });
+
+test('appel joué : Paul et le client écrits par morceaux, le questionnaire dans la consigne d\'une découverte', async () => {
+  const e = E.lireEssai((await E.creerEssaiJoue(JULES, { type: 'decouverte' }, { hasard: () => 0.1 })).id, JULES);
+  assert.equal(e.joue, true);
+  const debut = E.consigneDialogue(e, { questionnaire: 'P2 ★ : SCI ?' });
+  assert.match(debut, /DÉCOUVERTE/);
+  assert.match(debut, /P2 ★ : SCI \?/);
+  assert.match(debut, /les 12 premières répliques/);
+  let vu = '';
+  const r = await E.dialogueEssai(e, { deja: [{ qui: 'paul', texte: 'Bonjour.' }, { qui: 'client', texte: 'Bonjour !' }] }, { lire: async () => { vu = 'oui'; return { repliques: [{ qui: 'paul', texte: 'Vous investiriez comment ?' }, { qui: 'client', texte: 'Via une SCI — à l\'IS.' }, { qui: 'x', texte: '' }], fin: false }; } });
+  assert.equal(vu, 'oui');
+  assert.deepEqual(r, { ok: true, repliques: [{ qui: 'paul', texte: 'Vous investiriez comment ?' }, { qui: 'client', texte: 'Via une SCI , à l\'IS.' }], fin: false });
+  const plein = Array.from({ length: E.MAX_REPLIQUES }, (_, i) => ({ qui: i % 2 ? 'client' : 'paul', texte: 'x' }));
+  assert.deepEqual(await E.dialogueEssai(e, { deja: plein }), { ok: true, repliques: [], fin: true });
+  assert.match(E.consigneDialogue({ ...e, type: 'presentation', projets: ['MACSF'] }, {}), /PRÉSENTATION : Paul présente ces projets : MACSF/);
+});

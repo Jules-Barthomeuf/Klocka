@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CACHEES_PAR_DEFAUT, cacheesDe, sansPagesCachees, avecAlias, parTranche, rangerPages, barrePour, choixSpoc, champMontre, depuisFiltreDeVue, filtreTwenty, ligneHistorique, membresDe, nomDe, rechercheTwenty, roleDe, roleParAcces, sansCaches, structurePour, texteCase, valeurPourTwenty, versFiltreDeVue } from './ecran.js';
+import { CACHEES_PAR_DEFAUT, cacheesDe, corpsDeCreation, sansPagesCachees, avecAlias, parTranche, rangerPages, barrePour, choixSpoc, champMontre, depuisFiltreDeVue, filtreTwenty, ligneHistorique, membresDe, nomDe, rechercheTwenty, roleDe, roleParAcces, sansCaches, structurePour, texteCase, valeurPourTwenty, versFiltreDeVue } from './ecran.js';
 
 const objets = [
   { id: 'o1', nameSingular: 'agentImmobilier', namePlural: 'agentImmobilierListe', labelSingular: 'Agent immobilier', labelPlural: 'Agents', fields: [
@@ -210,4 +210,10 @@ test('les pages du CRM de chacun : la liste du compte, sinon celles cachées à 
   assert.ok(CACHEES_PAR_DEFAUT.includes('task') && CACHEES_PAR_DEFAUT.includes('transactions2025'));
   const barre = [{ nom: 'Klocka', objets: [{ singulier: 'clients' }, { singulier: 'task' }] }, { nom: 'Autres', objets: [{ singulier: 'compte' }] }];
   assert.deepEqual(sansPagesCachees(barre, new Set(['task', 'compte'])), [{ nom: 'Klocka', objets: [{ singulier: 'clients' }] }]);
+});
+
+test('corpsDeCreation : une fiche neuve naît dans le groupe donné, une option inconnue ou un autre champ est écarté', () => {
+  const o = { principal: 'name', champs: [{ nom: 'name', type: 'TEXT' }, { nom: 'groupe', type: 'SELECT', options: [{ valeur: 'TRANSACTIONS_EN_COURS' }, { valeur: 'TRANSACTION_AVORTEE_2026' }] }, { nom: 'personne', type: 'TEXT' }] };
+  assert.deepEqual(corpsDeCreation(o, '', { groupe: 'TRANSACTIONS_EN_COURS' }), { name: '', groupe: 'TRANSACTIONS_EN_COURS' });
+  assert.deepEqual(corpsDeCreation(o, 'X', { groupe: 'INCONNU', personne: 'Paul', clientsFicheId: 'abc' }), { name: 'X', clientsFicheId: 'abc' });
 });

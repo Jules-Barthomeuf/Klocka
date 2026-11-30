@@ -1301,7 +1301,8 @@ export default function CrmTwenty() {
   const plein = objet?.niveau === "plein";
   const relire = () => queryClient.invalidateQueries({ queryKey: ["crm-page", objet?.singulier] });
   const ajouter = useMutation({
-    mutationFn: () => req("POST", `${API}/${objet.singulier}`, { body: { nom: "" } }),
+    // Groupé : la fiche naît dans le premier groupe, comme un élément neuf de Monday ; sans groupe, elle ne se verrait pas.
+    mutationFn: () => req("POST", `${API}/${objet.singulier}`, { body: { nom: "", valeurs: champGroupe?.options?.[0] ? { [champGroupe.nom]: champGroupe.options[0].valeur } : {} } }),
     onSuccess: (r) => { relire(); aller({ f: r.fiche.id, ft: null }); },
     onError: (e) => toast.error(e?.message || "Création refusée"),
   });

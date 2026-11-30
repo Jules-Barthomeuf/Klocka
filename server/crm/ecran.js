@@ -725,14 +725,26 @@ export async function chercherLien(email, singulier, texte) {
   return { fiches: (r?.data?.[o.pluriel] || []).map((x) => ({ id: x.id, nom: nomDe(x) || 'Sans nom' })) };
 }
 
+/** Pure : le corps d'une fiche neuve. Les liens (…Id) sont gardés ; une option d'une liste (le groupe) aussi, si elle
+ *  existe : une fiche créée dans un tableau groupé naît dans un groupe (30 nov. 2026, Jules : « on ne peut pas ajouter de
+ *  Transaction ») ; sans groupe, elle n'apparaissait nulle part, le bloc « Sans groupe » n'étant plus dessiné. */
+export function corpsDeCreation(o, nom, valeurs = {}) {
+  const champNom = o.champs.find((c) => c.nom === o.principal);
+  const corps = { [o.principal]: valeurPourTwenty(champNom?.type || 'TEXT', nom || '') };
+  for (const [k, v] of Object.entries(valeurs || {})) {
+    if (typeof v !== 'string') continue;
+    // Une fiche créée depuis la liste liée d'une autre (une Propriété depuis son Agent) y reste attachée.
+    if (/^[a-zA-Z0-9]+Id$/.test(k)) corps[k] = v;
+    else if (o.champs.some((c) => c.nom === k && c.type === 'SELECT' && (c.options || []).some((x) => x.valeur === v))) corps[k] = v;
+  }
+  return corps;
+}
+
 export async function ajouter(email, singulier, nom, valeurs = {}) {
   const { dossiers } = await contexte(email);
   const o = objetDe(dossiers, singulier);
   if (o.niveau !== 'plein') throw erreur(403, 'Ce tableau est en lecture.');
-  const champNom = o.champs.find((c) => c.nom === o.principal);
-  const corps = { [o.principal]: valeurPourTwenty(champNom?.type || 'TEXT', nom || '') };
-  // Une fiche créée depuis la liste liée d'une autre (une Propriété depuis son Agent) y reste attachée.
-  for (const [k, v] of Object.entries(valeurs || {})) if (/^[a-zA-Z0-9]+Id$/.test(k) && typeof v === 'string') corps[k] = v;
+  const corps = corpsDeCreation(o, nom, valeurs);
   const f = await creer(o.pluriel, corps);
   await versMonday(singulier, 'created', f).catch(() => {});
   return { fiche: sansCaches(f, o.champs) };

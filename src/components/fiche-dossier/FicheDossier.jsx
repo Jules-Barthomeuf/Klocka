@@ -100,8 +100,40 @@ const Propose = () => <span className="ml-2 inline-block rounded-full bg-menthe/
 const BOUTON_PLEIN = "inline-flex h-10 items-center gap-2 rounded-full bg-menthe px-4 text-[14px] text-sur-menthe transition-colors hover:bg-menthe-survol";
 const VOIR_ACTION = { whatsapp: "Voir le message", sms: "Voir le message", mail: "Voir le mail", appel: "Voir la relance" };
 
+/**
+ * Retirer une ligne de la fiche d'une croix (30 nov. 2026, Jules : « pouvoir cliquer sur une croix pour enlever ce qu'on
+ * veut, dans l'historique etc. ») : une note, une décision, une ligne de l'historique, un profil, un écart, une action.
+ * La ligne est marquée retirée au serveur, jamais effacée ; « Annuler » dans l'avis la remet.
+ */
+function useRetirer(cle) {
+  const queryClient = useQueryClient();
+  const rafraichir = () => { for (const k of [["fiche-dossier"], ["fiche-dossier-jour"], ["fiche-dossier-mes-actions"]]) queryClient.invalidateQueries({ queryKey: k }); };
+  const remettre = useMutation({
+    mutationFn: (avant) => base44.request("POST", "/api/fiche-dossier/fiche/remettre", { body: { avant } }),
+    onSuccess: rafraichir,
+    onError: (e) => toast.error(e?.message || "La ligne n'est pas revenue."),
+  });
+  const retirer = useMutation({
+    mutationFn: ({ id, sorte = "entree" }) => base44.request("POST", "/api/fiche-dossier/fiche/retirer", { body: { cle, id, sorte } }),
+    onSuccess: (r) => { rafraichir(); toast.success("Retiré de la fiche.", { action: { mot: "Annuler", faire: () => remettre.mutate(r?.avant || []) } }); },
+    onError: (e) => toast.error(e?.message || "Rien n'a été retiré."),
+  });
+  return (id, sorte = "entree") => ({ faire: () => retirer.mutate({ id, sorte }), enCours: retirer.isPending && retirer.variables?.id === id });
+}
+
+/** La croix d'une ligne : au survol de sa ligne (`group/ligne`), toujours au téléphone ; celle qui délie une fiche liée. */
+function Croix({ r, libelle = "Retirer de la fiche" }) {
+  if (!r) return null;
+  return (
+    <button type="button" onClick={(e) => { e.stopPropagation(); r.faire(); }} disabled={r.enCours} aria-label={libelle} title="Retirer de la fiche"
+      className="grid h-7 w-7 flex-none place-items-center rounded-full text-brume opacity-0 transition-opacity hover:text-encre focus-visible:opacity-100 group-hover/ligne:opacity-100 disabled:opacity-40 max-md:opacity-100" style={{ background: "transparent" }}>
+      {r.enCours ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <X className="h-3.5 w-3.5" />}
+    </button>
+  );
+}
+
 /** Une action enregistrée : la case pour la cocher, qui et quand ; un clic ouvre son aperçu (le message, la relance). */
-export function LigneAction({ a, avecFiche = false, onOuvrir = null }) {
+export function LigneAction({ a, avecFiche = false, onOuvrir = null, retrait = null }) {
   const queryClient = useQueryClient();
   const cocher = useMutation({
     mutationFn: () => base44.request("PATCH", `/api/fiche-dossier/actions/${a.id}`, { body: { statut: a.statut === "faite" ? "ouverte" : "faite" } }),
@@ -112,7 +144,7 @@ export function LigneAction({ a, avecFiche = false, onOuvrir = null }) {
   const Icone = ICONE_ACTION[a.genre] || null;
   const ouvrir = onOuvrir || (() => window.dispatchEvent(new CustomEvent("klocka:panneau-note", { detail: { vue: "action", action: a } })));
   return (
-    <li className="flex items-start gap-3 py-2.5">
+    <li className="group/ligne flex items-start gap-3 py-2.5">
       <Case rond coche={a.statut === "faite"} onClick={() => cocher.mutate()} libelle={a.statut === "faite" ? `Rouvrir : ${a.titre}` : `Fait : ${a.titre}`} enCours={cocher.isPending} />
       <button type="button" onClick={ouvrir} className="min-w-0 flex-1 text-left" style={{ background: "transparent" }}>
         <span className={`flex items-center gap-2 text-[14px] leading-[1.5] ${a.statut === "faite" ? "text-ardoise line-through decoration-trait" : "text-encre"}`}>
@@ -126,6 +158,7 @@ export function LigneAction({ a, avecFiche = false, onOuvrir = null }) {
             avecFiche && a.fiches?.length ? a.fiches.map((f) => f.nom).filter(Boolean).join(", ") : null].filter(Boolean).join(" · ")}
         </span>
       </button>
+      <Croix r={retrait} libelle={`Retirer l'action : ${a.titre}`} />
     </li>
   );
 }
@@ -173,6 +206,7 @@ export function FicheVue({ cle, noteId: noteDuChat = null, nomDefaut = null, crm
   // que les gestes rafraîchissent (25 nov. 2026, une seule fiche par chose).
   const queryClient = useQueryClient();
   const [cleLue, setCleLue] = useState(cle);
+  const retrait = useRetirer(cleLue);
   const { data: f, isLoading, isError, error } = useQuery({
     queryKey: ["fiche-dossier", cleLue],
     queryFn: () => base44.request("GET", `/api/fiche-dossier/fiche?cle=${encodeURIComponent(cleLue)}${nomDefaut ? `&nom=${encodeURIComponent(nomDefaut)}` : ""}${crm?.genre ? `&genre=${encodeURIComponent(crm.genre)}` : ""}`),
@@ -317,7 +351,7 @@ export function FicheVue({ cle, noteId: noteDuChat = null, nomDefaut = null, crm
                           {enProfil.length > 0 && <Proposees className="mt-3">{enProfil.map(ajout)}</Proposees>}
                           {f.profils?.length > 0 && (
                             <ul className="m-0 mt-3 list-none space-y-1.5 p-0">
-                              {f.profils.slice(0, 6).map((x) => <li key={x.id} className="text-[13.5px] leading-[1.5] text-craie">{x.texte}<span className="text-ardoise"> · {dateJournal(x.le)}{x.par ? `, ${x.par}` : ""}{x.importe ? " · importé" : ""}</span></li>)}
+                              {f.profils.slice(0, 6).map((x) => <li key={x.id} className="group/ligne flex items-start gap-1"><span className="min-w-0 flex-1 text-[13.5px] leading-[1.5] text-craie">{x.texte}<span className="text-ardoise"> · {dateJournal(x.le)}{x.par ? `, ${x.par}` : ""}{x.importe ? " · importé" : ""}</span></span><Croix r={retrait(x.id)} libelle={`Retirer : ${x.texte}`} /></li>)}
                             </ul>
                           )}
                         </section>
@@ -327,7 +361,7 @@ export function FicheVue({ cle, noteId: noteDuChat = null, nomDefaut = null, crm
                       {f.ecarts?.length > 0 && (
                         <section className="mt-6 border-t border-trait pt-4">
                           <Titre>À vérifier</Titre>
-                          <ul className="m-0 list-none space-y-1.5 p-0">{f.ecarts.slice(0, 5).map((x) => <li key={x.id} className="text-[14px] leading-[1.5] text-encre">{x.texte}<span className="text-ardoise"> · {dateJournal(x.le)}</span></li>)}</ul>
+                          <ul className="m-0 list-none space-y-1.5 p-0">{f.ecarts.slice(0, 5).map((x) => <li key={x.id} className="group/ligne flex items-start gap-1"><span className="min-w-0 flex-1 text-[14px] leading-[1.5] text-encre">{x.texte}<span className="text-ardoise"> · {dateJournal(x.le)}</span></span><Croix r={retrait(x.id)} libelle={`Retirer : ${x.texte}`} /></li>)}</ul>
                         </section>
                       )}
                       {/* L'avancement d'un client (20 nov. 2026, Jules) : où il en est (« En recherche »), puis chaque
@@ -399,7 +433,7 @@ export function FicheVue({ cle, noteId: noteDuChat = null, nomDefaut = null, crm
                       )}
                       {f.actions.length > 0 && (
                         <ul className="m-0 list-none divide-y divide-trait p-0">
-                          {f.actions.map((a) => <LigneAction key={a.id} a={a} onOuvrir={() => onVue?.({ vue: "action", action: a, note_id: noteId })} />)}
+                          {f.actions.map((a) => <LigneAction key={a.id} a={a} retrait={retrait(a.id, "action")} onOuvrir={() => onVue?.({ vue: "action", action: a, note_id: noteId })} />)}
                         </ul>
                       )}
                     </>
@@ -428,9 +462,12 @@ export function FicheVue({ cle, noteId: noteDuChat = null, nomDefaut = null, crm
                       {f.notes?.length ? (
                         <ul className="k-serie m-0 mt-3 list-none divide-y divide-trait p-0">
                           {f.notes.map((x) => (
-                            <li key={x.id} className="py-4">
-                              <p className="m-0 text-[15px] leading-[1.55] text-encre [text-wrap:pretty]">{x.texte}</p>
-                              <p className="m-0 mt-1.5 text-[13.5px] text-ardoise">{[dateJournal(x.le), x.par, x.rangee ? "rangée par l'assistant" : null].filter(Boolean).join(" · ")}</p>
+                            <li key={x.id} className="group/ligne flex items-start gap-2 py-4">
+                              <div className="min-w-0 flex-1">
+                                <p className="m-0 text-[15px] leading-[1.55] text-encre [text-wrap:pretty]">{x.texte}</p>
+                                <p className="m-0 mt-1.5 text-[13.5px] text-ardoise">{[dateJournal(x.le), x.par, x.rangee ? "rangée par l'assistant" : null].filter(Boolean).join(" · ")}</p>
+                              </div>
+                              <Croix r={retrait(x.id)} libelle="Retirer cette note" />
                             </li>
                           ))}
                         </ul>
@@ -446,16 +483,19 @@ export function FicheVue({ cle, noteId: noteDuChat = null, nomDefaut = null, crm
                           {enDecision.length > 0 && <Proposees className="mb-2">{enDecision.map(ajout)}</Proposees>}
                           <ul className="m-0 list-none divide-y divide-trait p-0">
                             {f.decisions.map((x) => (
-                              <li key={x.id} className="py-2.5">
-                                <p className="m-0 text-[14.5px] leading-[1.5] text-encre">{x.texte}</p>
-                                <p className="m-0 mt-0.5 text-[14px] leading-[1.5] text-ardoise">{x.raison ? raisonLisible(x.raison) : "Raison non notée."} · {dateJournal(x.le)}{x.par ? `, ${x.par}` : ""}</p>
+                              <li key={x.id} className="group/ligne flex items-start gap-2 py-2.5">
+                                <div className="min-w-0 flex-1">
+                                  <p className="m-0 text-[14.5px] leading-[1.5] text-encre">{x.texte}</p>
+                                  <p className="m-0 mt-0.5 text-[14px] leading-[1.5] text-ardoise">{x.raison ? raisonLisible(x.raison) : "Raison non notée."} · {dateJournal(x.le)}{x.par ? `, ${x.par}` : ""}</p>
+                                </div>
+                                <Croix r={retrait(x.id)} libelle={`Retirer la décision : ${x.texte}`} />
                               </li>
                             ))}
                           </ul>
                         </section>
                       )}
                       {enHistorique.length > 0 && <Proposees className="mb-4">{enHistorique.map(ajout)}</Proposees>}
-                      {f.journal.length ? <Chronologie journal={f.journal} /> : !enHistorique.length && vide("Lie une note à cette fiche depuis la page de l'assistant.")}
+                      {f.journal.length ? <Chronologie journal={f.journal} retrait={retrait} /> : !enHistorique.length && vide("Lie une note à cette fiche depuis la page de l'assistant.")}
                     </>
                   )}
 
@@ -847,16 +887,16 @@ function BandeauRelire({ cle, f }) {
   );
 }
 
-function Chronologie({ journal }) {
+function Chronologie({ journal, retrait }) {
   return (
     <ol className="k-serie relative m-0 list-none p-0">
       <span aria-hidden className="absolute bottom-3 top-3 left-1/2 w-px -translate-x-1/2 bg-bord-doux max-md:left-[10px]" />
-      {journal.map((j, i) => <EntreeJournal key={j.id} j={j} gauche={i % 2 === 0} recente={i === 0} />)}
+      {journal.map((j, i) => <EntreeJournal key={j.id} j={j} gauche={i % 2 === 0} recente={i === 0} r={retrait?.(j.id, "journal")} />)}
     </ol>
   );
 }
 
-function EntreeJournal({ j, gauche, recente }) {
+function EntreeJournal({ j, gauche, recente, r = null }) {
   const [ouvert, setOuvert] = useState(false);
   const [brut, setBrut] = useState(false);
   const annotation = j.titre || j.lignes[0]?.texte || "Note";
@@ -865,10 +905,14 @@ function EntreeJournal({ j, gauche, recente }) {
     <li className="relative grid grid-cols-[minmax(0,1fr)_20px_minmax(0,1fr)] gap-x-4 py-2.5 max-md:grid-cols-[20px_minmax(0,1fr)] max-md:gap-x-3">
       <span aria-hidden className={`col-start-2 row-start-1 mt-[5px] h-[9px] w-[9px] justify-self-center rounded-full ring-4 ring-barre max-md:col-start-1 ${recente ? "bg-menthe" : "bg-ardoise"}`} />
       <div className={`row-start-1 min-w-0 ${cote}`}>
-        <button type="button" onClick={() => setOuvert((o) => !o)} aria-expanded={ouvert} className={`group block w-full ${gauche ? "text-right max-md:text-left" : "text-left"}`} style={{ background: "transparent" }}>
+        {/* La croix du côté extérieur de la frise, loin de la ligne du milieu. */}
+        <div className={`group/ligne flex items-start gap-1 ${gauche ? "flex-row-reverse max-md:flex-row" : ""}`}>
+        <button type="button" onClick={() => setOuvert((o) => !o)} aria-expanded={ouvert} className={`group block min-w-0 flex-1 ${gauche ? "text-right max-md:text-left" : "text-left"}`} style={{ background: "transparent" }}>
           <span className="block text-[14px] tabular-nums text-ardoise">{dateJournal(j.le)}{j.origine ? ` · ${ORIGINE[j.origine.genre] || "import"}${j.origine.de ? `, ${j.origine.de.split(/\s+/)[0]}` : ""}` : j.par ? ` · ${j.par}` : ""}{j.importe && <span className="ml-1.5 rounded-full border border-trait px-1.5 py-px text-[11px] text-ardoise">importé</span>}</span>
           <span className={`mt-0.5 block text-[14.5px] leading-[1.45] text-encre transition-colors group-hover:text-menthe-texte ${ouvert ? "" : "line-clamp-2"}`}>{annotation}</span>
         </button>
+        <Croix r={r} libelle={`Retirer de l'historique : ${annotation}`} />
+        </div>
         <Depliant ouvert={ouvert}>
           <div className="pt-2 text-left">
             <ul className="m-0 list-none space-y-1.5 p-0">

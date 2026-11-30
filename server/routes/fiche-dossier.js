@@ -469,6 +469,21 @@ export function monterFicheDossier(app) {
     ok(res, (await M()).relier(avant));
   }));
 
+  // Retirer une ligne d'une fiche d'une croix (30 nov. 2026, Jules : « enlever ce qu'on veut, dans l'historique etc. ») :
+  // marquée retirée, jamais effacée ; « Annuler » la remet.
+  app.post('/api/fiche-dossier/fiche/retirer', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const sorte = ['entree', 'journal', 'action'].includes(req.body?.sorte) ? req.body.sorte : 'entree';
+    const r = (await M()).retirerDeLaFiche({ cle: req.body?.cle, id: req.body?.id, sorte }, user);
+    if (!r.ok) return refus(res, r);
+    ok(res, r);
+  }));
+  app.post('/api/fiche-dossier/fiche/remettre', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const avant = (Array.isArray(req.body?.avant) ? req.body.avant : []).filter((x) => x && typeof x.id === 'string' && ['entree', 'action'].includes(x.sorte)).slice(0, 200);
+    ok(res, (await M()).remettreSurLaFiche(avant));
+  }));
+
   // L'import des fiches (22 nov. 2026, Paramètres > Import des fiches) : Jules seul le lance.
   const I = () => import('../fiche-dossier/import.js');
   const gerant = async (req, res) => {

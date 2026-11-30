@@ -225,6 +225,57 @@ export function relier(avant = []) {
   return { ok: true };
 }
 
+/**
+ * Une ligne de la fiche est-elle encore montrée ? (30 nov. 2026, Jules : « pouvoir cliquer sur une croix pour enlever ce
+ * qu'on veut, dans l'historique etc. ») Une ligne retirée reste en base, marquée : Annuler la remet, et un import qui
+ * reconnaît ses lignes par leur clé (appel, envoi, jalon) ne la recrée pas.
+ */
+export const montree = (e) => !!e && !e.retiree_le;
+
+// Ce que l'historique groupe sous une ligne (la note), hors de ce qui vit dans un autre onglet (Notes, Comment lui parler).
+const AILLEURS = new Set(['ressenti', 'profil']);
+
+/**
+ * Retire de la fiche `cle` une ligne d'un onglet : `entree` (une note, une décision, un profil, un écart : son id),
+ * `journal` (une ligne de l'historique : la note entière vue de cette fiche, ou une action faite) ou `action` (une action
+ * ouverte). Rend `avant` pour Annuler.
+ */
+export function retirerDeLaFiche({ cle, id, sorte = 'entree' } = {}, user = null, { maintenant = new Date() } = {}) {
+  const c = cleUnique(cle);
+  const k = String(id || '');
+  if (!c || !k) return { ok: false, error: 'Rien à retirer.' };
+  const le = maintenant.toISOString();
+  const par = user?.email || null;
+  if (sorte === 'action') {
+    const a = Records.get('ActionDossier', k);
+    if (!a || !(a.fiches || []).includes(c)) return { ok: false, error: 'Action introuvable sur cette fiche.' };
+    if (a.statut === 'retiree') return { ok: true, avant: [] };
+    Records.update('ActionDossier', a.id, { statut: 'retiree', statut_avant: a.statut, retiree_le: le, retiree_par: par });
+    return { ok: true, avant: [{ sorte: 'action', id: a.id }] };
+  }
+  const entrees = Records.filter('EntreeDossier', { fiche_cle: c }).filter(montree);
+  const visees = sorte === 'journal'
+    ? entrees.filter((e) => (e.id === k) || ((e.note_id || e.id) === k && !AILLEURS.has(e.genre)))
+    : entrees.filter((e) => e.id === k);
+  if (!visees.length) return { ok: false, error: 'Cette ligne n\'est plus sur la fiche.' };
+  for (const e of visees) Records.update('EntreeDossier', e.id, { retiree_le: le, retiree_par: par });
+  return { ok: true, avant: visees.map((e) => ({ sorte: 'entree', id: e.id })) };
+}
+
+/** Défait un retrait : chaque ligne revient telle qu'elle était, une action dans son statut d'avant. */
+export function remettreSurLaFiche(avant = []) {
+  for (const { sorte, id } of avant) {
+    if (sorte === 'action') {
+      const a = Records.get('ActionDossier', String(id || ''));
+      if (a?.statut === 'retiree') Records.update('ActionDossier', a.id, { statut: a.statut_avant || 'ouverte', statut_avant: null, retiree_le: null, retiree_par: null });
+    } else {
+      const e = Records.get('EntreeDossier', String(id || ''));
+      if (e?.retiree_le) Records.update('EntreeDossier', e.id, { retiree_le: null, retiree_par: null });
+    }
+  }
+  return { ok: true };
+}
+
 // ---------------------------------------------------------------------------
 // Ranger une note : ce que la personne a gardé de la proposition, et rien d'autre.
 // ---------------------------------------------------------------------------
@@ -681,7 +732,7 @@ export function carteDuBien(cle, f) {
   const ecartees = new Set(f?.ecartees || []);
   for (const a of agentsDuDossier(o?.deal_id)) if (!ecartees.has(a.cle) && !agents.some((x) => x.cle === a.cle)) agents.push({ cle: a.cle, nom: a.nom, detail: agenceDe(a.cle), plateforme: true });
   // Sans position notée, une offre en négociation qui nomme le client vaut « offre » ; sinon il a été présenté.
-  const nego = Records.filter('EntreeDossier', { fiche_cle: cle, genre: 'negociation' }).map((e) => sansAccent(e.texte));
+  const nego = Records.filter('EntreeDossier', { fiche_cle: cle, genre: 'negociation' }).filter(montree).map((e) => sansAccent(e.texte));
   const clients = liees.filter((l) => l.genre === 'client').map((l) => {
     const famille = sansAccent(l.nom).split(/\s+/).filter((m) => m.length >= 3).pop();
     const deduite = famille && nego.some((t) => /offre|loi/.test(t) && t.includes(famille)) ? 'offre' : null;
@@ -747,7 +798,10 @@ export function ficheVue(cleRecue) {
   const o = objetDe(cle);
   if (!f && !o) return null;
   const photoPosee = photoDe(cle);
-  const entrees = Records.filter('EntreeDossier', { fiche_cle: cle }).sort((a, b) => String(b.le).localeCompare(String(a.le)));
+  const toutes = Records.filter('EntreeDossier', { fiche_cle: cle });
+  const entrees = toutes.filter(montree).sort((a, b) => String(b.le).localeCompare(String(a.le)));
+  // Les lignes d'historique retirées d'une croix : une note dont il ne reste qu'un ressenti (montré dans Notes) n'y revient pas vide.
+  const retirees = new Set(toutes.filter((e) => !montree(e)).map((e) => e.note_id || e.id));
   const actions = actionsDe(cle);
   const ouvertes = actions.filter((a) => a.statut === 'ouverte').sort(parEcheance);
   const faites = actions.filter((a) => a.statut === 'faite').sort((a, b) => String(b.faite_le).localeCompare(String(a.faite_le)));
@@ -763,6 +817,7 @@ export function ficheVue(cleRecue) {
     vues.add(k);
     const n = e.note_id ? notes.get(e.note_id) : null;
     const evenement = entrees.find((x) => (x.note_id || x.id) === k && x.genre === 'evenement');
+    if (retirees.has(k) && !evenement && !entrees.some((x) => (x.note_id || x.id) === k && !['action_faite', 'ressenti', 'evenement', 'profil'].includes(x.genre))) continue;
     journal.push({
       // La ligne de l'historique : ce qui s'est passé, vu de cette fiche (« Appel avec Sébastien Robic à propos de la
       // taxe foncière »), sinon le titre de la note (20 nov. 2026, Jules).
@@ -784,7 +839,7 @@ export function ficheVue(cleRecue) {
     const sa = Records.findBy('FicheDossier', 'cle', l.cle);
     // Un dossier dit son étape : celle des notes, sinon celle que la plateforme voit (« Projet »), pas « Dossier ».
     const etape = sa?.etape || (l.genre === 'bien' ? donneesDuBien(l.cle)?.avancement?.etapes?.find((e) => e.courante)?.nom || null : null);
-    const dernierRessenti = Records.filter('EntreeDossier', { fiche_cle: l.cle, genre: 'ressenti' }).sort((a, b) => String(b.le).localeCompare(String(a.le)))[0];
+    const dernierRessenti = Records.filter('EntreeDossier', { fiche_cle: l.cle, genre: 'ressenti' }).filter(montree).sort((a, b) => String(b.le).localeCompare(String(a.le)))[0];
     return { ...l, resume: sa?.resume || null, etape: etape && sa?.etat ? `${etape} · ${sa.etat}` : etape, maj_le: sa?.maj_le || null, ressenti: dernierRessenti?.texte || null, ressenti_le: dernierRessenti?.le || null };
   });
   return {
@@ -847,7 +902,7 @@ export function contexteDe(cle) {
   const f = Records.findBy('FicheDossier', 'cle', cle);
   if (!f) return null;
   const ouvertes = actionsDe(cle).filter((a) => a.statut === 'ouverte').sort(parEcheance).slice(0, 8);
-  const decisions = Records.filter('EntreeDossier', { fiche_cle: cle, genre: 'decision' }).sort((a, b) => String(b.le).localeCompare(String(a.le))).slice(0, 5);
+  const decisions = Records.filter('EntreeDossier', { fiche_cle: cle, genre: 'decision' }).filter(montree).sort((a, b) => String(b.le).localeCompare(String(a.le))).slice(0, 5);
   return {
     etape: f.etape || null, etat: f.etat || null, resume: f.resume || null, blocage: f.blocage || null,
     actions_ouvertes: ouvertes.map((a) => `${a.titre}${a.echeance ? ` (pour le ${a.echeance})` : ''}`),
@@ -889,7 +944,7 @@ export function noteEtRangement(id) {
   };
   for (const eid of n.creees?.entrees || []) {
     const e = Records.get('EntreeDossier', eid);
-    if (e && e.genre !== 'note') ajouter(e.fiche_cle, { genre: e.genre, texte: e.texte, raison: e.raison || null });
+    if (e && e.genre !== 'note' && montree(e)) ajouter(e.fiche_cle, { genre: e.genre, texte: e.texte, raison: e.raison || null });
   }
   const actions = (n.creees?.actions || []).map((aid) => Records.get('ActionDossier', aid)).filter(Boolean)
     .map((a) => ({ id: a.id, titre: a.titre, echeance: a.echeance || null, statut: a.statut, genre: a.genre }));
@@ -959,7 +1014,7 @@ export function fichesRecentesDe(user, { limite = 10 } = {}) {
       const genre = f?.genre || o?.genre;
       const nom = f?.nom || o?.nom;
       // Un dossier dit où il en est : l'étape notée, sinon celle que la plateforme voit (« Offre », « Projet »).
-      const etape = genre === 'bien' ? f?.etape || donneesDuBien(cle, { entrees: Records.filter('EntreeDossier', { fiche_cle: cle }) })?.avancement?.etapes?.find((e) => e.courante)?.nom || null : null;
+      const etape = genre === 'bien' ? f?.etape || donneesDuBien(cle, { entrees: Records.filter('EntreeDossier', { fiche_cle: cle }).filter(montree) })?.avancement?.etapes?.find((e) => e.courante)?.nom || null : null;
       return { cle, genre, nom, photo: teteDe(cle, genre, o), sous: [GENRE_COURT[genre], etape ? `${etape}${f?.etat ? ` · ${f.etat}` : ''}` : o?.detail || null].filter(Boolean).join(' · '), le };
     })
     .filter(Boolean)

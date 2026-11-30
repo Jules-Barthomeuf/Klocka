@@ -39,7 +39,7 @@ export function preparer(user, { jours = 21, maintenant = new Date() } = {}) {
 
   const fiches = [...cles.entries()].map(([cle, le]) => {
     const f = Records.findBy('FicheDossier', 'cle', cle);
-    const entrees = Records.filter('EntreeDossier', { fiche_cle: cle }).sort((a, b) => String(b.le).localeCompare(String(a.le)));
+    const entrees = Records.filter('EntreeDossier', { fiche_cle: cle }).filter((e) => !e.retiree_le).sort((a, b) => String(b.le).localeCompare(String(a.le)));
     const siennes = actionsDe(cle).filter((a) => a.statut === 'ouverte' && bas(a.responsable) === moi);
     return {
       cle, nom: nomDe(cle), genre: f?.genre || objetDe(cle)?.genre || null,
@@ -121,7 +121,7 @@ export function retour(user, { maintenant = new Date() } = {}) {
   const p = Records.filter(ENTITE, { par: moi }).sort((a, b) => String(b.le).localeCompare(String(a.le)))[0];
   if (!p) return { ok: false, error: "Aucune passation de ta part : je n'ai pas de date de départ." };
   const parFiche = p.fiches.map((cle) => {
-    const lignes = Records.filter('EntreeDossier', { fiche_cle: cle }).filter((e) => String(e.le) > p.le && bas(e.par) !== moi)
+    const lignes = Records.filter('EntreeDossier', { fiche_cle: cle }).filter((e) => !e.retiree_le && String(e.le) > p.le && bas(e.par) !== moi)
       .sort((a, b) => String(a.le).localeCompare(String(b.le))).map((e) => ({ le: jourIso(e.le), par: prenomDe(e.par), texte: propre(e.texte, 300) }));
     return { cle, nom: nomDe(cle), lignes };
   }).filter((f) => f.lignes.length);

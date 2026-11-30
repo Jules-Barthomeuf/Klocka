@@ -93,25 +93,17 @@ body.compact .accueil { min-height: 0; }
 .aide-mode { font-size: 13.5px; line-height: 1.35; color: var(--ardoise); }
 .mode-accueil .fleche { flex: none; display: grid; color: var(--brume); }
 .mode-accueil kbd { flex: none; font: inherit; font-size: 12.5px; font-weight: 500; padding: 2px 8px; border-radius: 7px; background: color-mix(in srgb, var(--pervenche-fonce) 14%, transparent); }
-/* La carte de la page en couleur d'accent ; au survol, c'est la carte survolée qui la prend (29 nov. 2026, Jules).
-   Fluide (Jules : « ça revient trop vite ») : tant que la souris est dans la liste, même entre deux cartes, la carte de
-   la page reste grise ; sortie de la liste, elle reprend sa couleur après une demi-seconde. Une carte quittée garde la
-   sienne un instant, le temps d'arriver sur la voisine. Le délai passe aux textes par la variable --delai. */
-.mode-accueil { --delai: .12s; transition: background-color .22s ease var(--delai); }
-.mode-accueil .icone-mode, .mode-accueil .nom-mode, .mode-accueil .aide-mode, .mode-accueil .fleche, .mode-accueil kbd { transition: color .22s ease var(--delai), background-color .22s ease var(--delai); }
-.mode-accueil:hover { --delai: 0s; }
-.mode-accueil.conseille { --delai: .5s; }
-.mode-accueil.conseille, .mode-accueil:hover { background: var(--pervenche); }
-.mode-accueil.conseille .icone-mode, .mode-accueil:hover .icone-mode { color: var(--pervenche-fonce); }
-.mode-accueil.conseille .nom-mode, .mode-accueil.conseille .fleche, .mode-accueil.conseille kbd,
-.mode-accueil:hover .nom-mode, .mode-accueil:hover .fleche, .mode-accueil:hover kbd { color: var(--pervenche-fonce); }
-.mode-accueil.conseille .aide-mode, .mode-accueil:hover .aide-mode { color: color-mix(in srgb, var(--pervenche-fonce) 78%, transparent); }
-.liste-modes:hover .mode-accueil.conseille:not(:hover) { --delai: 0s; background: var(--barre); }
-.liste-modes:hover .mode-accueil.conseille:not(:hover) .icone-mode { color: var(--craie); }
-.liste-modes:hover .mode-accueil.conseille:not(:hover) .nom-mode { color: var(--encre); }
-.liste-modes:hover .mode-accueil.conseille:not(:hover) .aide-mode { color: var(--ardoise); }
-.liste-modes:hover .mode-accueil.conseille:not(:hover) .fleche { color: var(--brume); }
-.liste-modes:hover .mode-accueil.conseille:not(:hover) kbd { color: var(--craie); background: var(--barre-relief); }
+/* Le survol « A · Net » (30 nov. 2026, Jules, planche « Survol des modes ») : la carte de la page reste pleine à l'accent,
+   quoi qu'on survole ; le survol d'une autre carte l'éclaire d'un gris et pousse sa flèche ; aucun délai (0,1 s). L'ancien
+   échange de couleur entre les cartes, retardé d'une demi-seconde, paraissait lent. */
+.mode-accueil { transition: background-color .1s ease; }
+.mode-accueil .fleche { transition: transform .12s ease, color .1s ease; }
+.mode-accueil:hover { background: var(--barre-relief); }
+.mode-accueil:hover .fleche { color: var(--encre); transform: translateX(2px); }
+.mode-accueil.conseille { background: var(--pervenche); }
+.mode-accueil.conseille:hover { background: color-mix(in srgb, var(--pervenche) 86%, white); }
+.mode-accueil.conseille .icone-mode, .mode-accueil.conseille .nom-mode, .mode-accueil.conseille .fleche, .mode-accueil.conseille kbd { color: var(--pervenche-fonce); }
+.mode-accueil.conseille .aide-mode { color: color-mix(in srgb, var(--pervenche-fonce) 78%, transparent); }
 .case-direct { flex: none; display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0 16px; padding: 14px 4px; border-top: 1px solid var(--trait); font-size: 13.5px; color: var(--craie); cursor: pointer; }
 .case-direct input { width: 18px; height: 18px; margin: 0; accent-color: var(--pervenche); }
 /* Le balayage gris du Dashboard (.k-balayage de la plateforme) : une bande pâle traverse le titre toutes les dix secondes. */

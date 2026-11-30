@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { creer, lire, lister, modifier, noter, objetsTwenty, requeteTwenty, supprimer, twentyConfigure } from '../twenty.js';
 import { champCache, gql, lireMenu, lireRoles, niveauDe } from './acces.js';
+import { valeurOption } from './correspondance.js';
 
 // Les champs qui ne servent qu'à la machine (synchro Monday, relais de déplacement, anciens liens Monday).
 const MACHINE = /^(monday|deplacerVers$|linkTo|position$|searchVector$|createdBy$|updatedBy$|deletedAt$)/;
@@ -139,6 +140,8 @@ export function depuisFiltreDeVue(c, f) {
 export function structurePour(role, { objets, menu, vues, champsDeVue, trisDeVue, filtresDeVue = [], relations = {}, personnes = {} }) {
   const parId = new Map(objets.map((o) => [o.id, o]));
   const parSingulier = new Map(objets.map((o) => [o.nameSingular, o]));
+  // Le tableau d'arrivée de chaque choix de « Déplacer vers » : une ligne se glisse sur sa page (30 nov. 2026, Jules).
+  const parOption = new Map(objets.map((o) => [valeurOption(o.labelPlural), o.nameSingular]));
   const ouvert = (singulier) => { const o = parSingulier.get(singulier); return !!o && niveauDe(role, o.id) !== 'ferme'; };
   const objetVu = (o) => {
     const niveau = niveauDe(role, o.id);
@@ -189,7 +192,7 @@ export function structurePour(role, { objets, menu, vues, champsDeVue, trisDeVue
       vues: sesVues.map(vueDe),
       tri: sesVues[0] ? vueDe(sesVues[0]).tri : null,
       liees,
-      deplacer: niveau === 'plein' && deplacerVers ? (deplacerVers.options || []).slice().sort((a, b) => a.position - b.position).map((x) => ({ valeur: x.value, libelle: x.label })) : [],
+      deplacer: niveau === 'plein' && deplacerVers ? (deplacerVers.options || []).slice().sort((a, b) => a.position - b.position).map((x) => ({ valeur: x.value, libelle: x.label, singulier: parOption.get(x.value) || null })) : [],
     };
   };
   const dossiers = menu.filter((x) => x.type === 'FOLDER' && !x.userWorkspaceId).sort((a, b) => a.position - b.position);

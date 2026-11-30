@@ -1091,7 +1091,7 @@ function Case({ cochee, onChange, label }) {
 
 /** Un groupe du tableau, comme ceux de Monday : ses fiches lues à part (50, puis « Voir plus »), son nom dans la couleur
  *  d'accent, un chevron qui le replie, un filet à gauche. Un groupe vide n'est pas dessiné. */
-function GroupeCrm({ objet, vue, q, tri, filtres, libelle, ferme, onBasculer, rendre }) {
+function GroupeCrm({ objet, vue, q, tri, filtres, libelle, ferme, onBasculer, rendre, depot = {}, surDepot = false, glisseEnCours = false }) {
   const liste = useInfiniteQuery({
     queryKey: ["crm-page", objet.singulier, vue?.id, q, tri?.champ, tri?.sens, JSON.stringify(filtres)],
     initialPageParam: null,
@@ -1106,14 +1106,16 @@ function GroupeCrm({ objet, vue, q, tri, filtres, libelle, ferme, onBasculer, re
     for (const p of liste.data?.pages || []) for (const [k, v] of Object.entries(p.liens || {})) out[k] = { ...(out[k] || {}), ...v };
     return out;
   }, [liste.data]);
-  if (liste.isLoading || liste.isError || !fiches.length) return null;
+  // Un groupe vide se dessine pendant qu'on glisse une ligne : on peut y lâcher la première.
+  if (liste.isLoading || liste.isError || (!fiches.length && !glisseEnCours)) return null;
   const total = liste.data.pages[0]?.total ?? fiches.length;
   return (
-    <section className="mt-6 first:mt-4">
+    <section {...depot} className={`mt-6 rounded-[12px] transition-shadow first:mt-4 ${surDepot ? "ring-2 ring-menthe ring-offset-4 ring-offset-fond" : ""}`}>
       <button type="button" onClick={onBasculer} className="mb-2.5 inline-flex items-center gap-2 text-[19px] text-menthe" style={{ background: "transparent" }}>
         {ferme ? <ChevronRight className="h-[18px] w-[18px]" /> : <ChevronDown className="h-[18px] w-[18px]" />}{libelle}<span className="text-[13px] tabular-nums text-ardoise">{total}</span>
       </button>
-      {!ferme && <div className="k-tableau-crm rounded-[12px] border border-trait border-l-[3px] border-l-menthe bg-crm-tableau">{rendre(fiches, liens)}</div>}
+      {!ferme && !fiches.length && <div className="grid h-[52px] place-items-center rounded-[12px] border border-dashed border-trait text-[13.5px] text-ardoise">Lâcher ici</div>}
+      {!ferme && fiches.length > 0 && <div className="k-tableau-crm rounded-[12px] border border-trait border-l-[3px] border-l-menthe bg-crm-tableau">{rendre(fiches, liens)}</div>}
       {!ferme && liste.hasNextPage && (
         <div className="flex justify-center pt-3">
           <button type="button" onClick={() => liste.fetchNextPage()} disabled={liste.isFetchingNextPage} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-trait px-4 text-[13.5px] text-craie hover:text-encre" style={{ background: "transparent" }}>
@@ -1182,6 +1184,10 @@ export default function CrmTwenty() {
   const [panneauReplie, setPanneauReplie] = useState(() => lireLocal("crm-panneau-replie", false));
   const [choixEspace, setChoixEspace] = useState(false);
   const [glisse, setGlisse] = useState(null);
+  // Une ligne glissée (30 nov. 2026, Jules : « déplacer une ligne en drag and drop vers un autre tableau ») : lâchée sur une
+  // page de la barre, elle change de tableau (« Déplacer vers ») ; sur un autre groupe, elle change de groupe.
+  const [ficheGlissee, setFicheGlissee] = useState(null);
+  const [surDepot, setSurDepot] = useState(null);
   const apresGlisse = useRef(false);
   // Le glisser se fait à la souris (pointeur), pas par le glisser-déposer du navigateur, qui ne prend pas un bouton
   // partout (Firefox) : au-delà de 4 px, la page suit ; relâchée sur une autre, elle se pose avant ou après elle.
@@ -1335,6 +1341,16 @@ export default function CrmTwenty() {
     },
     onError: (e) => toast.error(e?.message || "Action refusée"),
   });
+  const deposer = useMutation({
+    mutationFn: ({ ids, corps }) => req("POST", `${API}/${objet.singulier}/lot`, { body: { ...corps, ids } }),
+    onSuccess: (r, { ids, vers }) => {
+      queryClient.invalidateQueries({ queryKey: ["crm-page"] });
+      setChoisies((t) => t.filter((x) => !ids.includes(x)));
+      const n = r.faites;
+      toast.success(`${n} fiche${n > 1 ? "s" : ""} ${n > 1 ? "passées" : "passée"} dans ${vers}${r.erreurs?.length ? `, ${r.erreurs.length} en erreur` : ""}`);
+    },
+    onError: (e) => toast.error(e?.message || "Déplacement refusé"),
+  });
   const supprimer = useSupprimer(objet, () => setChoisies([]));
   const toutes = fiches.length > 0 && fiches.every((f) => choisies.includes(f.id));
   const nomDeFiche = (f) => affiche(objet.champs.find((x) => x.nom === objet.principal) || SANS_NOM, f[objet.principal]);
@@ -1379,6 +1395,28 @@ export default function CrmTwenty() {
   // Plus de bloc « Sans groupe » (9 nov. 2026, Jules) : une fiche sans groupe se voit par Grouper > Aucun groupe.
   const groupesDuTableau = !champGroupe ? []
     : champGroupe.options.map((o) => ({ cle: o.valeur, libelle: o.libelle, filtre: { champ: champGroupe.nom, op: "est", valeur: o.valeur } }));
+  // Glisser une ligne : vers une page de la barre (un autre tableau) ou vers un autre groupe. Les lignes cochées partent
+  // ensemble quand on glisse l'une d'elles. Rien ne se glisse depuis un champ en cours de saisie.
+  const peutGlisser = plein && !objet?.local && (objet.deplacer.some((x) => x.singulier) || !!champGroupe);
+  const commencerGlisseFiche = (e, f) => {
+    const ids = choisies.includes(f.id) ? choisies : [f.id];
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", nomDeFiche(f) || "Sans nom");
+    const fantome = document.createElement("div");
+    fantome.className = "k-verre fixed left-[-9999px] top-0 rounded-full px-3 py-1.5 text-[13.5px] text-encre";
+    fantome.textContent = ids.length > 1 ? `${ids.length} fiches` : nomDeFiche(f) || "Sans nom";
+    document.body.appendChild(fantome);
+    e.dataTransfer.setDragImage(fantome, 14, 14);
+    setTimeout(() => fantome.remove(), 0);
+    setFicheGlissee({ de: objet.singulier, ids, groupe: champGroupe ? f[champGroupe.nom] ?? null : undefined });
+  };
+  const finirGlisseFiche = () => { setFicheGlissee(null); setSurDepot(null); };
+  /** Les gestes d'une zone où l'on lâche une ligne ; rien quand rien n'est glissé ou que la zone refuse. */
+  const zoneDepot = (cle, accepte, deposerIci) => (ficheGlissee && accepte ? {
+    onDragOver: (e) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; if (surDepot !== cle) setSurDepot(cle); },
+    onDragLeave: (e) => { if (!e.currentTarget.contains(e.relatedTarget)) setSurDepot((x) => (x === cle ? null : x)); },
+    onDrop: (e) => { e.preventDefault(); const g = ficheGlissee; finirGlisseFiche(); deposerIci(g); },
+  } : {});
   const outil = "inline-flex h-8 items-center gap-1.5 rounded-[8px] px-2.5 text-[14px] text-craie hover:bg-relief hover:text-encre";
 
   /** Le tableau d'un groupe : cases à traits pleins, comme Monday ; la première colonne ouvre la fiche. */
@@ -1437,7 +1475,11 @@ export default function CrmTwenty() {
         {lignes.map((f) => {
           const cochee = choisies.includes(f.id);
           return (
-            <tr key={f.id} className={f.id === ficheId || cochee ? "bg-relief" : "hover:bg-relief/60"}>
+            <tr key={f.id} className={`${f.id === ficheId || cochee ? "bg-relief" : "hover:bg-relief/60"} ${ficheGlissee?.ids.includes(f.id) ? "opacity-40" : ""}`}
+              draggable={peutGlisser || undefined}
+              onPointerDown={peutGlisser ? (e) => { e.currentTarget.draggable = !e.target.closest("input, textarea, select, [contenteditable='true']"); } : undefined}
+              onDragStart={peutGlisser ? (e) => commencerGlisseFiche(e, f) : undefined}
+              onDragEnd={peutGlisser ? finirGlisseFiche : undefined}>
               <td className="border-b border-r border-trait p-0 align-middle">
                 <Case cochee={cochee} label="Cocher la fiche" onChange={() => setChoisies((t) => (cochee ? t.filter((x) => x !== f.id) : [...t, f.id]))} />
               </td>
@@ -1544,13 +1586,17 @@ export default function CrmTwenty() {
                 const ici = o.singulier === objet?.singulier && !o.ferme;
                 // Glisser une page pour la ranger : un filet dans la couleur d'accent montre où elle tombera.
                 const cible = glisse && glisse.de !== o.singulier && glisse.sur === o.singulier;
+                // Une ligne glissée se lâche sur une page qui l'accepte (un choix de « Déplacer vers ») ; les autres pâlissent.
+                const option = ficheGlissee?.de === objet?.singulier && !o.ferme ? objet.deplacer.find((x) => x.singulier === o.singulier) : null;
+                const depotIci = !!option && surDepot === `page:${o.singulier}`;
                 return (
                   <button key={o.singulier} type="button" onClick={() => (apresGlisse.current ? (apresGlisse.current = false) : o.ferme ? toast(o.raison || espace?.raison) : aller({ t: o.singulier, v: null, f: null, ft: null }))}
                     data-page={o.singulier} data-fixe={o.local ? "" : undefined}
                     onPointerDown={(e) => commencerGlisse(e, espace, o.singulier)}
+                    {...zoneDepot(`page:${o.singulier}`, !!option, (g) => deposer.mutate({ ids: g.ids, corps: { action: "deplacer", vers: option.valeur }, vers: o.nom }))}
                     title={o.ferme ? o.raison : o.niveau === "lecture" ? "En lecture" : undefined}
-                    className={`relative flex h-9 w-full items-center gap-2.5 rounded-[8px] px-2.5 text-left text-[14px] transition-colors max-md:w-auto max-md:flex-none max-md:whitespace-nowrap ${o.ferme ? "text-brume max-md:hidden" : ici ? "bg-rail-actif text-encre" : "text-craie hover:bg-relief hover:text-encre"} ${glisse?.de === o.singulier ? "opacity-40" : ""}`}
-                    style={ici ? undefined : { background: "transparent" }}>
+                    className={`relative flex h-9 w-full items-center gap-2.5 rounded-[8px] px-2.5 text-left text-[14px] transition-colors max-md:w-auto max-md:flex-none max-md:whitespace-nowrap ${o.ferme ? "text-brume max-md:hidden" : depotIci ? "bg-relief text-encre ring-1 ring-menthe" : ici ? "bg-rail-actif text-encre" : "text-craie hover:bg-relief hover:text-encre"} ${glisse?.de === o.singulier || (ficheGlissee && !option && !ici) ? "opacity-40" : ""}`}
+                    style={ici || depotIci ? undefined : { background: "transparent" }}>
                     {cible && <span className={`pointer-events-none absolute inset-x-1 h-0.5 rounded-full bg-menthe ${glisse.apres ? "-bottom-px" : "-top-px"}`} />}
                     {/* L'icône d'une page : un tableau ; un cadenas dessus quand elle est fermée ou en lecture. */}
                     <span className="relative flex-none max-md:hidden">
@@ -1683,6 +1729,8 @@ export default function CrmTwenty() {
                   // Groupé : chaque groupe lit ses fiches à part, 50 par 50, avec son « Voir plus » (8 nov. 2026, Jules).
                   : groupesDuTableau.map((g) => (
                     <GroupeCrm key={g.cle} objet={objet} vue={vue} q={q} tri={triVu} filtres={[...tousFiltres, g.filtre]} libelle={g.libelle}
+                      glisseEnCours={ficheGlissee?.de === objet.singulier} surDepot={surDepot === `groupe:${g.cle}`}
+                      depot={zoneDepot(`groupe:${g.cle}`, ficheGlissee?.de === objet.singulier && ficheGlissee.groupe !== g.cle, (x) => deposer.mutate({ ids: x.ids, corps: { action: "modifier", champ: champGroupe.nom, valeur: g.cle }, vers: g.libelle }))}
                       ferme={groupesFermes.includes(g.cle)} onBasculer={() => setGroupesFermes((t) => (t.includes(g.cle) ? t.filter((x) => x !== g.cle) : [...t, g.cle]))} rendre={tableau} />
                   ))}
                 {!kanban && !champGroupe && liste.hasNextPage && (

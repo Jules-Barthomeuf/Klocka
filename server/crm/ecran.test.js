@@ -23,6 +23,7 @@ const vues = [{ id: 'v1', objectMetadataId: 'o1', type: 'TABLE', key: 'INDEX', p
 const champsDeVue = [{ viewId: 'v1', fieldMetadataId: 'f2', isVisible: true, position: 2 }, { viewId: 'v1', fieldMetadataId: 'f5', isVisible: true, position: 1 }, { viewId: 'v1', fieldMetadataId: 'f3', isVisible: false, position: 3 }];
 const trisDeVue = [{ viewId: 'v1', fieldMetadataId: 'f2', direction: 'DESC' }];
 const schema = { objets, menu, vues, champsDeVue, trisDeVue };
+const TOUT = { canReadAllObjectRecords: true, canUpdateAllObjectRecords: true, objectPermissions: [], fieldPermissions: [] };
 
 test('la barre suit le rôle : un tableau fermé disparaît, la vue « All » donne colonnes et tri', () => {
   const role = { canReadAllObjectRecords: true, canUpdateAllObjectRecords: true, objectPermissions: [{ objectMetadataId: 'o2', canReadObjectRecords: false }], fieldPermissions: [] };
@@ -216,4 +217,10 @@ test('corpsDeCreation : une fiche neuve naît dans le groupe donné, une option 
   const o = { principal: 'name', champs: [{ nom: 'name', type: 'TEXT' }, { nom: 'groupe', type: 'SELECT', options: [{ valeur: 'TRANSACTIONS_EN_COURS' }, { valeur: 'TRANSACTION_AVORTEE_2026' }] }, { nom: 'personne', type: 'TEXT' }] };
   assert.deepEqual(corpsDeCreation(o, '', { groupe: 'TRANSACTIONS_EN_COURS' }), { name: '', groupe: 'TRANSACTIONS_EN_COURS' });
   assert.deepEqual(corpsDeCreation(o, 'X', { groupe: 'INCONNU', personne: 'Paul', clientsFicheId: 'abc' }), { name: 'X', clientsFicheId: 'abc' });
+});
+
+test('structurePour : chaque choix de « Déplacer vers » nomme la page d’arrivée, où une ligne se glisse', () => {
+  const avecDeplacer = objets.map((o) => (o.id !== 'o1' ? o : { ...o, fields: [...o.fields, { id: 'f9', name: 'deplacerVers', label: 'Déplacer vers', type: 'SELECT', options: [{ value: 'DEPLACEMENTS', label: 'Déplacements', position: 0 }, { value: 'INCONNU', label: 'Inconnu', position: 1 }] }] }));
+  const o = structurePour(TOUT, { ...schema, objets: avecDeplacer })[0].objets[0];
+  assert.deepEqual(o.deplacer.map((x) => [x.valeur, x.singulier]), [['DEPLACEMENTS', 'deplacement'], ['INCONNU', null]]);
 });

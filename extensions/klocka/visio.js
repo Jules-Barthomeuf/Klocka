@@ -61,7 +61,9 @@
   const niveaux = { paul: 0, client: 0, salle: 0, ressenti: 0, test: 0 };
   // Le test du micro avant l'appel (30 nov. 2026, Jules : « un truc pour tester son micro », sa capture) : le niveau en
   // barres, « Micro OK » dès qu'une voix a été entendue. Il tourne tant que l'écran d'avant l'appel est ouvert.
-  const test = { actif: false, entendu: false, refuse: false };
+  // Il démarre au clic sur le micro (30 nov. 2026, Jules : « il faut qu'on clique sur le micro, et ensuite on peut
+  // tester ») : sans ce clic, le navigateur laisse le son de la page muet, et rien ne bougeait.
+  const test = { voulu: false, actif: false, entendu: false, refuse: false };
   // Le son (28 nov. 2026, Jules : « Paul fera les calls avec le son, sans les écouteurs ») : « haut-parleur » par défaut,
   // le micro brut entend toute la pièce, une seule voix que Klocka démêle par le sens ; « casque » : les deux voix prises
   // séparément dans la visio. Gardé d'une visio à l'autre.
@@ -1079,9 +1081,9 @@
 
   /** Le test du micro suit l'écran d'avant l'appel : allumé quand il est à l'écran, éteint sinon. */
   function suivreTest() {
-    const voulu = phase === "pret" && visible && !reduit && !essaiJoue && !menuType;
+    const voulu = test.voulu && phase === "pret" && visible && !reduit && !essaiJoue && !menuType;
     if (voulu && !test.actif) { test.actif = true; test.entendu = false; test.refuse = false; ordre("tester", { brut: son !== "casque" }); }
-    else if (!voulu && test.actif) { test.actif = false; niveaux.test = 0; if (phase === "pret") ordre("arreter"); }
+    else if (!voulu && test.actif) { test.actif = false; test.voulu = false; niveaux.test = 0; if (phase === "pret") ordre("arreter"); }
   }
   setInterval(majTest, 90);
   function majTest() {
@@ -1092,7 +1094,8 @@
     const allumes = Math.round(n * 16);
     boite.querySelectorAll(".barre-vu").forEach((b, i) => b.classList.toggle("allumee", i < allumes));
     const etat = boite.querySelector(".etat-test");
-    const mot = test.refuse ? "Micro refusé" : test.entendu ? "Micro OK" : "Parle pour tester";
+    const mot = !test.actif ? "Clique sur le micro pour tester" : test.refuse ? "Micro refusé" : test.entendu ? "Micro OK" : "Parle pour tester";
+    boite.classList.toggle("actif", test.actif);
     if (etat && etat.dataset.mot !== mot) {
       etat.dataset.mot = mot;
       etat.className = `etat-test${test.refuse ? " refuse" : test.entendu ? " ok" : ""}`;
@@ -1100,10 +1103,12 @@
     }
   }
   function testMicro() {
-    return el("div", { classe: "test-micro", role: "meter", "aria-label": "Niveau du micro" },
-      icone(MICRO, 15, 1.8),
+    // Le clic lance le test (le geste qui autorise le son), un second clic l'arrête.
+    const basculer = () => { test.voulu = !test.actif; if (!test.voulu) { test.actif = false; niveaux.test = 0; ordre("arreter"); } suivreTest(); majTest(); };
+    return el("div", { classe: `test-micro${test.actif ? " actif" : ""}`, role: "meter", "aria-label": "Niveau du micro" },
+      el("button", { type: "button", classe: "bouton-micro", "aria-label": test.actif ? "Arrêter le test du micro" : "Tester le micro", title: test.actif ? "Arrêter le test" : "Tester le micro", onclick: basculer }, icone(MICRO, 16, 1.8)),
       el("span", { classe: "vu" }, ...Array.from({ length: 16 }, () => el("span", { classe: "barre-vu" }))),
-      el("span", { classe: "etat-test" }, "Parle pour tester"));
+      el("span", { classe: "etat-test" }, test.actif ? "Parle pour tester" : "Clique sur le micro pour tester"));
   }
 
   function dessiner() {
@@ -1380,7 +1385,12 @@
     .balayage { background-image: linear-gradient(100deg, var(--encre) 0%, var(--encre) 42%, rgb(var(--encre-rgb) / .35) 50%, var(--encre) 58%, var(--encre) 100%); background-size: 250% 100%; background-position: 100% 0; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: balayage 10s cubic-bezier(0.45, 0, 0.25, 1) .6s infinite; }
     @keyframes balayage { 0% { background-position: 100% 0; } 40% { background-position: 0% 0; } 100% { background-position: 0% 0; } }
     .grand-titre { font-size: 24px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.2; text-align: center; margin-bottom: 6px; }
-    .test-micro { align-self: stretch; display: flex; align-items: center; gap: 12px; margin: 6px 0 4px; padding: 12px 16px; border-radius: 14px; background: var(--barre); color: var(--ardoise); }
+    .test-micro { align-self: stretch; display: flex; align-items: center; gap: 12px; margin: 0; padding: 8px 16px 8px 8px; border-radius: 14px; background: var(--barre); color: var(--ardoise); }
+    .bouton-micro { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 999px; color: var(--ardoise); transition: background .15s, color .15s; }
+    .bouton-micro:hover { background: var(--barre-relief); color: var(--encre); }
+    .test-micro.actif .bouton-micro { background: var(--pervenche); color: var(--pervenche-fonce); }
+    /* Avant l'appel, le nom, le son et le micro à la même distance l'un de l'autre (30 nov. 2026, Jules) : l'écart de .milieu, sans marge en plus. */
+    .avant-appel .segments { margin: 0; }
     .test-micro .vu { flex: 1; display: flex; align-items: center; gap: 4px; min-width: 0; }
     .barre-vu { flex: 1; height: 4px; border-radius: 2px; background: repeating-linear-gradient(90deg, var(--bord-doux) 0 3px, transparent 3px 5px); }
     .barre-vu.allumee { height: 10px; background: var(--pervenche); }

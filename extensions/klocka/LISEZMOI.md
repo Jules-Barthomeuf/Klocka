@@ -149,7 +149,7 @@ Le dossier lu est celui que lit l'assistant de la plateforme (`etat_projet`, `et
 
 ## Avant l'appel : le nom, le son, le micro, la trame (30 nov. 2026, Jules)
 
-L'écran d'avant l'appel, de haut en bas : « Questionnaire de découverte », le nom du client, Haut-parleur / Écouteurs, le test du micro (seize barres à l'accent qui suivent le niveau, « Parle pour tester », puis « Micro OK » en menthe dès qu'une voix est entendue, « Micro refusé » sinon), puis « Votre trame » (les trois premières indispensables, « Tout voir »). La transcription n'y est plus : elle commence avec l'appel. Le test ouvre le micro (`visio-page.js`, voix « test », brut en haut-parleur comme l'appel) tant que l'écran est ouvert, rien n'est transcrit, et « Démarrer l'enregistrement » prend la suite.
+L'écran d'avant l'appel, de haut en bas : « Questionnaire de découverte », le nom du client, Haut-parleur / Écouteurs, le test du micro (seize barres à l'accent qui suivent le niveau, « Parle pour tester », puis « Micro OK » en menthe dès qu'une voix est entendue, « Micro refusé » sinon), puis « Votre trame » (les trois premières indispensables, « Tout voir »). La transcription n'y est plus : elle commence avec l'appel. Le test démarre au clic sur le micro (« Clique sur le micro pour tester » ; sans ce geste, le navigateur laisse le son de la page muet), un second clic l'arrête ; il ouvre le micro (`visio-page.js`, voix « test », brut en haut-parleur comme l'appel), rien n'est transcrit, et « Démarrer l'enregistrement » prend la suite. Le nom, le son et le micro sont à la même distance l'un de l'autre (12 px, l'écart de `.milieu`).
 
 ## L'appel joué tout seul, et le panneau ouvert d'office (30 nov. 2026, Jules)
 

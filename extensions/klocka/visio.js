@@ -1618,8 +1618,9 @@
     .sous-ligne { font-size: 13.5px; color: var(--ardoise); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .sous-ligne.reponse { color: var(--craie); }
     .statut { flex: none; font-size: 14px; color: var(--ardoise); }
-    .statut.rond { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--pervenche); transition: background .2s ease; }
-    .statut.rond.coche { background: var(--pervenche); color: var(--pervenche-fonce); }
+    .statut.rond { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--brume); transition: background .2s ease, border-color .2s ease; }
+    /* Le trait gris tant que la question attend (30 nov. 2026, Jules) ; plein, à l'accent, une fois cochée. */
+    .statut.rond.coche { border-color: var(--pervenche); background: var(--pervenche); color: var(--pervenche-fonce); }
     .statut.flou { color: var(--ambre); }
     .statut.manque { color: var(--pervenche); }
     .detail { padding: 0 12px 12px; font-size: 13.5px; }

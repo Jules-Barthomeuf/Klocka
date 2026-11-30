@@ -13,7 +13,7 @@
   // ouverte (il ne se décharge qu'avec la page) ; un ancien script ne connaît pas les nouveaux ordres (le test du micro).
   // Chaque version du protocole s'installe à part et n'écoute que les ordres de sa version : l'ancien se tait.
   // À monter, ici et dans visio.js, quand un ordre change.
-  const PROTOCOLE = 2;
+  const PROTOCOLE = 3;
   if (window[`__klockaVisio${PROTOCOLE}`]) return;
   window[`__klockaVisio${PROTOCOLE}`] = true;
 
@@ -190,10 +190,15 @@
     const natif = md?.__klockaNatif;
     if (!Ctx || !natif) { dire({ quoi: "erreur", message: "Micro indisponible." }); return; }
     const reglage = brut ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false } : { echoCancellation: true, noiseSuppression: true };
-    micPropre = await natif({ audio: reglage }).catch(() => null);
-    if (!micPropre) { dire(qui === "test" ? { quoi: "test", ok: false } : { quoi: "erreur", message: "Le micro est refusé à la page." }); return; }
+    // Le test du micro dit chaque étape au panneau (30 nov. 2026, Jules : « ça marche toujours pas ») : la demande du
+    // micro, son refus et pourquoi, un son de page resté bloqué ; le panneau en fait une phrase.
+    if (qui === "test") dire({ quoi: "test-etape", etape: "micro" });
+    let refus = null;
+    micPropre = await natif({ audio: reglage }).catch((x) => { refus = x?.name || String(x); return null; });
+    if (!micPropre) { dire(qui === "test" ? { quoi: "test", ok: false, raison: refus } : { quoi: "erreur", message: "Le micro est refusé à la page." }); return; }
     ctx = new Ctx();
     await ctx.resume().catch(() => {});
+    if (qui === "test") dire({ quoi: "test-etape", etape: "son", etat: ctx.state, pistes: micPropre.getAudioTracks().map((t) => `${t.label || "micro"}:${t.readyState}${t.muted ? ":muet" : ""}`).join(", ") });
     bus = { [qui]: nouveauBus(qui) };
     const t = micPropre.getAudioTracks()[0];
     const source = ctx.createMediaStreamSource(new MediaStream([t]));

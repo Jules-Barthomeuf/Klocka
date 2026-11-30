@@ -63,7 +63,7 @@
   // barres, « Micro OK » dès qu'une voix a été entendue. Il tourne tant que l'écran d'avant l'appel est ouvert.
   // Il démarre au clic sur le micro (30 nov. 2026, Jules : « il faut qu'on clique sur le micro, et ensuite on peut
   // tester ») : sans ce clic, le navigateur laisse le son de la page muet, et rien ne bougeait.
-  const test = { voulu: false, actif: false, entendu: false, refuse: false, depuis: 0, signal: false };
+  const test = { voulu: false, actif: false, entendu: false, refuse: false, depuis: 0, signal: false, etape: null, raison: null, etat: null };
   // Le son (28 nov. 2026, Jules : « Paul fera les calls avec le son, sans les écouteurs ») : « haut-parleur » par défaut,
   // le micro brut entend toute la pièce, une seule voix que Klocka démêle par le sens ; « casque » : les deux voix prises
   // séparément dans la visio. Gardé d'une visio à l'autre.
@@ -137,7 +137,7 @@
     return port;
   }
   // Le protocole de visio-page.js (le même numéro des deux côtés) : un ancien script resté dans la page ne répond pas.
-  const PROTOCOLE = 2;
+  const PROTOCOLE = 3;
   const ordre = (o, plus = {}) => window.postMessage({ klocka: `visio-ordre-${PROTOCOLE}`, ordre: o, ...plus }, location.origin);
 
   window.addEventListener("message", (e) => {
@@ -150,7 +150,8 @@
     } else if (m.quoi === "pistes") {
       pistes.paul = m.paul || 0; pistes.client = m.client || 0; pistes.salle = m.salle || 0;
       majVoix();
-    } else if (m.quoi === "test") { test.refuse = !m.ok; majTest(); }
+    } else if (m.quoi === "test") { test.refuse = !m.ok; test.raison = m.raison || null; console.info("[Klocka visio] test du micro refusé :", m.raison || "?"); majTest(); }
+    else if (m.quoi === "test-etape") { test.etape = m.etape; if (m.etat) test.etat = m.etat; console.info("[Klocka visio] test du micro :", m.etape, m.etat || "", m.pistes || ""); majTest(); }
     else if (m.quoi === "erreur") { erreur = m.message; dessiner(); }
   });
 
@@ -1085,7 +1086,7 @@
   /** Le test du micro suit l'écran d'avant l'appel : allumé quand il est à l'écran, éteint sinon. */
   function suivreTest() {
     const voulu = test.voulu && phase === "pret" && visible && !reduit && !essaiJoue && !menuType;
-    if (voulu && !test.actif) { Object.assign(test, { actif: true, entendu: false, refuse: false, signal: false, depuis: Date.now() }); ordre("tester", { brut: son !== "casque" }); }
+    if (voulu && !test.actif) { Object.assign(test, { actif: true, entendu: false, refuse: false, signal: false, depuis: Date.now(), etape: null, raison: null, etat: null }); ordre("tester", { brut: son !== "casque" }); }
     else if (!voulu && test.actif) { test.actif = false; test.voulu = false; niveaux.test = 0; if (phase === "pret") ordre("arreter"); }
   }
   setInterval(majTest, 90);
@@ -1099,8 +1100,18 @@
     const etat = boite.querySelector(".etat-test");
     // Rien ne revient de la page trois secondes après le clic : le script de la page n'a pas pris l'ordre (une page
     // ouverte avant la mise à jour de l'extension) ; la recharger le remet.
-    const muet = test.actif && !test.signal && !test.refuse && Date.now() - test.depuis > 3000;
-    const mot = !test.actif ? "Clique sur le micro pour tester" : test.refuse ? "Micro refusé" : muet ? "Je n'entends rien : recharge la page" : test.entendu ? "Micro OK" : "Parle pour tester";
+    // Ce qui bloque, dans l'ordre où ça arrive : le script de la page ne répond pas, le micro attend une autorisation ou
+    // est refusé, le son de la page reste bloqué, ou rien n'arrive du micro.
+    const attente = Date.now() - test.depuis > 3000;
+    const muet = test.actif && !test.signal && !test.refuse && attente;
+    const pourquoi = () => {
+      if (test.refuse) return /NotAllowed|Security/i.test(test.raison || "") ? "Micro refusé : autorise-le (barre d'adresse)" : /NotFound|Overconstrained/i.test(test.raison || "") ? "Aucun micro trouvé" : /NotReadable|Abort/i.test(test.raison || "") ? "Micro occupé par une autre application" : "Micro refusé";
+      if (!test.etape) return "Je n'entends rien : recharge la page";
+      if (test.etape === "micro") return "Autorise le micro (barre d'adresse)";
+      if (test.etat && test.etat !== "running") return "Son bloqué : clique encore sur le micro";
+      return "Le micro ne donne aucun son";
+    };
+    const mot = !test.actif ? "Clique sur le micro pour tester" : test.refuse || muet ? pourquoi() : test.entendu ? "Micro OK" : "Parle pour tester";
     boite.classList.toggle("actif", test.actif);
     if (etat && etat.dataset.mot !== mot) {
       etat.dataset.mot = mot;
@@ -1110,7 +1121,13 @@
   }
   function testMicro() {
     // Le clic lance le test (le geste qui autorise le son), un second clic l'arrête.
-    const basculer = () => { test.voulu = !test.actif; if (!test.voulu) { test.actif = false; niveaux.test = 0; ordre("arreter"); } suivreTest(); majTest(); };
+    // Un test qui bloque (refusé, muet) repart au clic au lieu de s'arrêter : ce clic est le geste qui débloque le son.
+    const basculer = () => {
+      const enPanne = test.actif && (test.refuse || (!test.signal && Date.now() - test.depuis > 3000));
+      if (test.actif) { test.actif = false; niveaux.test = 0; ordre("arreter"); }
+      test.voulu = enPanne || !test.voulu;
+      suivreTest(); majTest();
+    };
     return el("div", { classe: `test-micro${test.actif ? " actif" : ""}`, role: "meter", "aria-label": "Niveau du micro" },
       el("button", { type: "button", classe: "bouton-micro", "aria-label": test.actif ? "Arrêter le test du micro" : "Tester le micro", title: test.actif ? "Arrêter le test" : "Tester le micro", onclick: basculer }, icone(MICRO, 16, 1.8)),
       el("span", { classe: "vu" }, ...Array.from({ length: 16 }, () => el("span", { classe: "barre-vu" }))),

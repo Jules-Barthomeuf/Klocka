@@ -186,7 +186,7 @@
     if (!Ctx || !natif) { dire({ quoi: "erreur", message: "Micro indisponible." }); return; }
     const reglage = brut ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false } : { echoCancellation: true, noiseSuppression: true };
     micPropre = await natif({ audio: reglage }).catch(() => null);
-    if (!micPropre) { dire({ quoi: "erreur", message: "Le micro est refusé à la page." }); return; }
+    if (!micPropre) { dire(qui === "test" ? { quoi: "test", ok: false } : { quoi: "erreur", message: "Le micro est refusé à la page." }); return; }
     ctx = new Ctx();
     await ctx.resume().catch(() => {});
     bus = { [qui]: nouveauBus(qui) };
@@ -198,6 +198,8 @@
     dire({ quoi: "demarre" });
   }
   const dicter = () => micro("ressenti");
+  // Le test du micro avant l'appel (30 nov. 2026, Jules) : le niveau seul, montré dans le panneau ; rien n'est transcrit.
+  const tester = (brut) => micro("test", { brut });
 
   function arreter() {
     clearInterval(releve);
@@ -214,6 +216,7 @@
     const { ordre, voix } = e.data;
     if (ordre === "demarrer") demarrer(Array.isArray(voix) && voix.length ? voix : ["paul", "client"]).catch((x) => dire({ quoi: "erreur", message: String(x?.message || x) }));
     else if (ordre === "dicter") dicter().catch((x) => dire({ quoi: "erreur", message: String(x?.message || x) }));
+    else if (ordre === "tester") tester(!!e.data.brut).catch(() => dire({ quoi: "test", ok: false }));
     else if (ordre === "arreter") { arreter(); dire({ quoi: "arrete" }); }
   });
 })();

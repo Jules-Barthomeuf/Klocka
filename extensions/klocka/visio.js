@@ -58,7 +58,10 @@
   let enregistreDepuis = null;
   let cumulMs = 0;
   const pistes = { paul: 0, client: 0, salle: 0 };
-  const niveaux = { paul: 0, client: 0, salle: 0, ressenti: 0 };
+  const niveaux = { paul: 0, client: 0, salle: 0, ressenti: 0, test: 0 };
+  // Le test du micro avant l'appel (30 nov. 2026, Jules : « un truc pour tester son micro », sa capture) : le niveau en
+  // barres, « Micro OK » dès qu'une voix a été entendue. Il tourne tant que l'écran d'avant l'appel est ouvert.
+  const test = { actif: false, entendu: false, refuse: false };
   // Le son (28 nov. 2026, Jules : « Paul fera les calls avec le son, sans les écouteurs ») : « haut-parleur » par défaut,
   // le micro brut entend toute la pièce, une seule voix que Klocka démêle par le sens ; « casque » : les deux voix prises
   // séparément dans la visio. Gardé d'une visio à l'autre.
@@ -142,7 +145,8 @@
     } else if (m.quoi === "pistes") {
       pistes.paul = m.paul || 0; pistes.client = m.client || 0; pistes.salle = m.salle || 0;
       majVoix();
-    } else if (m.quoi === "erreur") { erreur = m.message; dessiner(); }
+    } else if (m.quoi === "test") { test.refuse = !m.ok; majTest(); }
+    else if (m.quoi === "erreur") { erreur = m.message; dessiner(); }
   });
 
   function surFond(m) {
@@ -343,6 +347,7 @@
         jouerSuite();
         return;
       }
+      test.actif = false; niveaux.test = 0;
       voixOuvertes = voixDuSon();
       brancherPort().postMessage({ quoi: "ouvrir", voix: voixOuvertes });
       ordre("demarrer", { voix: voixOuvertes });
@@ -710,7 +715,7 @@
     const toutes = toutesQuestions();
     const montrees = toutVoir ? toutes : toutes.filter((q) => q.indispensable).slice(0, 3);
     return [
-      el("div", { classe: "tete-questions" }, el("h2", {}, "Questions"),
+      el("div", { classe: "tete-questions" }, el("h2", {}, "Votre trame"),
         el("button", { type: "button", classe: "lien", onclick: () => { toutVoir = !toutVoir; dessiner(); } }, toutVoir ? "Réduire" : "Tout voir")),
       el("div", { classe: "carte-questions" }, Q ? montrees.map(ligneQuestion) : el("p", { classe: "aide" }, "Je charge le questionnaire…")),
     ];
@@ -728,7 +733,7 @@
 
   /** Le choix du son, avant de lancer : haut-parleur ou écouteurs. */
   function choixSon() {
-    const bouton = (cle, libelle) => el("button", { type: "button", role: "tab", "aria-selected": String(son === cle), classe: son === cle ? "choisi" : "", onclick: () => { son = cle; api.storage.local.set({ visio_son: cle }); dessiner(); } }, libelle);
+    const bouton = (cle, libelle) => el("button", { type: "button", role: "tab", "aria-selected": String(son === cle), classe: son === cle ? "choisi" : "", onclick: () => { son = cle; api.storage.local.set({ visio_son: cle }); if (test.actif) { test.actif = false; ordre("arreter"); } dessiner(); } }, libelle);
     return el("div", { classe: "segments", role: "tablist", "aria-label": "Son", title: son === "casque" ? "Avec écouteurs : ta voix et celle du client, prises à part" : "Sans écouteurs : le micro entend toute la pièce, le son de l'ordinateur compris" },
       bouton("haut-parleur", "Haut-parleur"), bouton("casque", "Écouteurs"));
   }
@@ -1072,7 +1077,37 @@
     if (b) b.disabled = !(seance?.etat === "a_valider") || apres.occupe || !apres.brouillon.trim();
   }
 
+  /** Le test du micro suit l'écran d'avant l'appel : allumé quand il est à l'écran, éteint sinon. */
+  function suivreTest() {
+    const voulu = phase === "pret" && visible && !reduit && !essaiJoue && !menuType;
+    if (voulu && !test.actif) { test.actif = true; test.entendu = false; test.refuse = false; ordre("tester", { brut: son !== "casque" }); }
+    else if (!voulu && test.actif) { test.actif = false; niveaux.test = 0; if (phase === "pret") ordre("arreter"); }
+  }
+  setInterval(majTest, 90);
+  function majTest() {
+    const boite = racine.querySelector(".test-micro");
+    if (!boite) return;
+    const n = Math.max(0, Math.min(1, niveaux.test || 0));
+    if (n > 0.18) test.entendu = true;
+    const allumes = Math.round(n * 16);
+    boite.querySelectorAll(".barre-vu").forEach((b, i) => b.classList.toggle("allumee", i < allumes));
+    const etat = boite.querySelector(".etat-test");
+    const mot = test.refuse ? "Micro refusé" : test.entendu ? "Micro OK" : "Parle pour tester";
+    if (etat && etat.dataset.mot !== mot) {
+      etat.dataset.mot = mot;
+      etat.className = `etat-test${test.refuse ? " refuse" : test.entendu ? " ok" : ""}`;
+      etat.replaceChildren(...(test.entendu && !test.refuse ? [icone(COCHE, 13, 2.4)] : []), mot);
+    }
+  }
+  function testMicro() {
+    return el("div", { classe: "test-micro", role: "meter", "aria-label": "Niveau du micro" },
+      icone(MICRO, 15, 1.8),
+      el("span", { classe: "vu" }, ...Array.from({ length: 16 }, () => el("span", { classe: "barre-vu" }))),
+      el("span", { classe: "etat-test" }, "Parle pour tester"));
+  }
+
   function dessiner() {
+    suivreTest();
     if (ESSAI && phase !== phaseDite) { phaseDite = phase; aLaPage({ quoi: "phase", phase }); }
     if (!visible) { panneau.hidden = true; pastille.hidden = true; return; }
     panneau.hidden = reduit;
@@ -1117,7 +1152,7 @@
       enfants = [tete, el("div", { classe: "corps avant-appel" }, el("div", { classe: "milieu" },
         ...alertes,
         el("h1", { classe: "grand-titre balayage" }, presentation() ? "Présentation client" : "Questionnaire de découverte"),
-        ...(essaiJoue ? [el("p", { classe: "aide centre" }, presentation() ? "Essai : un client inventé, deux projets de la plateforme, l'appel se joue tout seul. Au OK, rien ne part." : "Essai : un prospect inventé, l'appel se joue tout seul, sans micro. Au OK, rien ne part.")] : [choixSon(), champClient()]), el("div", { classe: `transcription courte${presentation() ? " moyenne" : ""}`, "aria-live": "polite" }),
+        ...(essaiJoue ? [el("p", { classe: "aide centre" }, presentation() ? "Essai : un client inventé, deux projets de la plateforme, l'appel se joue tout seul. Au OK, rien ne part." : "Essai : un prospect inventé, l'appel se joue tout seul, sans micro. Au OK, rien ne part.")] : [champClient(), choixSon(), testMicro()]),
         ...(presentation() ? [el("p", { classe: "aide centre" }, "Pas de questionnaire : je transcris, puis je note son avis sur chaque projet présenté.")] : questionsAvant()))), el("footer", { classe: "pied" }, pied())];
     } else if (phase === "enregistre" || phase === "pause") {
       const etatSon = etatTranscription();
@@ -1345,6 +1380,13 @@
     .balayage { background-image: linear-gradient(100deg, var(--encre) 0%, var(--encre) 42%, rgb(var(--encre-rgb) / .35) 50%, var(--encre) 58%, var(--encre) 100%); background-size: 250% 100%; background-position: 100% 0; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: balayage 10s cubic-bezier(0.45, 0, 0.25, 1) .6s infinite; }
     @keyframes balayage { 0% { background-position: 100% 0; } 40% { background-position: 0% 0; } 100% { background-position: 0% 0; } }
     .grand-titre { font-size: 24px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.2; text-align: center; margin-bottom: 6px; }
+    .test-micro { align-self: stretch; display: flex; align-items: center; gap: 12px; margin: 6px 0 4px; padding: 12px 16px; border-radius: 14px; background: var(--barre); color: var(--ardoise); }
+    .test-micro .vu { flex: 1; display: flex; align-items: center; gap: 4px; min-width: 0; }
+    .barre-vu { flex: 1; height: 4px; border-radius: 2px; background: repeating-linear-gradient(90deg, var(--bord-doux) 0 3px, transparent 3px 5px); }
+    .barre-vu.allumee { height: 10px; background: var(--pervenche); }
+    .etat-test { display: inline-flex; align-items: center; gap: 5px; flex: none; font-size: 13px; color: var(--brume); white-space: nowrap; }
+    .etat-test.ok { color: var(--menthe); }
+    .etat-test.refuse { color: var(--alerte); }
     .segments { align-self: center; display: inline-flex; gap: 2px; padding: 4px; margin-bottom: 4px; border-radius: 999px; background: var(--barre); }
     .segments button { height: 36px; padding: 0 16px; border-radius: 999px; font-size: 15px; color: var(--ardoise); transition: background .15s, color .15s; }
     .segments button.choisi { background: var(--barre-relief); color: var(--encre); }

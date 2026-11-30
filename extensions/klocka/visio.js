@@ -63,7 +63,7 @@
   // barres, « Micro OK » dès qu'une voix a été entendue. Il tourne tant que l'écran d'avant l'appel est ouvert.
   // Il démarre au clic sur le micro (30 nov. 2026, Jules : « il faut qu'on clique sur le micro, et ensuite on peut
   // tester ») : sans ce clic, le navigateur laisse le son de la page muet, et rien ne bougeait.
-  const test = { voulu: false, actif: false, entendu: false, refuse: false };
+  const test = { voulu: false, actif: false, entendu: false, refuse: false, depuis: 0, signal: false };
   // Le son (28 nov. 2026, Jules : « Paul fera les calls avec le son, sans les écouteurs ») : « haut-parleur » par défaut,
   // le micro brut entend toute la pièce, une seule voix que Klocka démêle par le sens ; « casque » : les deux voix prises
   // séparément dans la visio. Gardé d'une visio à l'autre.
@@ -136,13 +136,16 @@
     });
     return port;
   }
-  const ordre = (o, plus = {}) => window.postMessage({ klocka: "visio-panneau", ordre: o, ...plus }, location.origin);
+  // Le protocole de visio-page.js (le même numéro des deux côtés) : un ancien script resté dans la page ne répond pas.
+  const PROTOCOLE = 2;
+  const ordre = (o, plus = {}) => window.postMessage({ klocka: `visio-ordre-${PROTOCOLE}`, ordre: o, ...plus }, location.origin);
 
   window.addEventListener("message", (e) => {
     if (e.source !== window || e.data?.klocka !== "visio-page") return;
     const m = e.data;
     if (m.quoi === "son") {
       niveaux[m.qui] = m.niveau || 0;
+      if (m.qui === "test") test.signal = true;
       if (port && voixOuvertes.includes(String(m.qui)) && typeof m.b64 === "string") port.postMessage({ quoi: "son", qui: String(m.qui), b64: m.b64 });
     } else if (m.quoi === "pistes") {
       pistes.paul = m.paul || 0; pistes.client = m.client || 0; pistes.salle = m.salle || 0;
@@ -1082,7 +1085,7 @@
   /** Le test du micro suit l'écran d'avant l'appel : allumé quand il est à l'écran, éteint sinon. */
   function suivreTest() {
     const voulu = test.voulu && phase === "pret" && visible && !reduit && !essaiJoue && !menuType;
-    if (voulu && !test.actif) { test.actif = true; test.entendu = false; test.refuse = false; ordre("tester", { brut: son !== "casque" }); }
+    if (voulu && !test.actif) { Object.assign(test, { actif: true, entendu: false, refuse: false, signal: false, depuis: Date.now() }); ordre("tester", { brut: son !== "casque" }); }
     else if (!voulu && test.actif) { test.actif = false; test.voulu = false; niveaux.test = 0; if (phase === "pret") ordre("arreter"); }
   }
   setInterval(majTest, 90);
@@ -1094,11 +1097,14 @@
     const allumes = Math.round(n * 16);
     boite.querySelectorAll(".barre-vu").forEach((b, i) => b.classList.toggle("allumee", i < allumes));
     const etat = boite.querySelector(".etat-test");
-    const mot = !test.actif ? "Clique sur le micro pour tester" : test.refuse ? "Micro refusé" : test.entendu ? "Micro OK" : "Parle pour tester";
+    // Rien ne revient de la page trois secondes après le clic : le script de la page n'a pas pris l'ordre (une page
+    // ouverte avant la mise à jour de l'extension) ; la recharger le remet.
+    const muet = test.actif && !test.signal && !test.refuse && Date.now() - test.depuis > 3000;
+    const mot = !test.actif ? "Clique sur le micro pour tester" : test.refuse ? "Micro refusé" : muet ? "Je n'entends rien : recharge la page" : test.entendu ? "Micro OK" : "Parle pour tester";
     boite.classList.toggle("actif", test.actif);
     if (etat && etat.dataset.mot !== mot) {
       etat.dataset.mot = mot;
-      etat.className = `etat-test${test.refuse ? " refuse" : test.entendu ? " ok" : ""}`;
+      etat.className = `etat-test${test.refuse || muet ? " refuse" : test.entendu ? " ok" : ""}`;
       etat.replaceChildren(...(test.entendu && !test.refuse ? [icone(COCHE, 13, 2.4)] : []), mot);
     }
   }

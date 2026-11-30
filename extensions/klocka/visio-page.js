@@ -9,8 +9,13 @@
 // ce moyen-là marche aussi dans Firefox et Safari. Les pistes sont relues toutes les deux secondes (un participant
 // arrive, Paul change de micro).
 (() => {
-  if (window.__klockaVisio) return;
-  window.__klockaVisio = true;
+  // Le protocole avec le panneau (30 nov. 2026) : une extension rechargée laisse son ancien script dans une page déjà
+  // ouverte (il ne se décharge qu'avec la page) ; un ancien script ne connaît pas les nouveaux ordres (le test du micro).
+  // Chaque version du protocole s'installe à part et n'écoute que les ordres de sa version : l'ancien se tait.
+  // À monter, ici et dans visio.js, quand un ordre change.
+  const PROTOCOLE = 2;
+  if (window[`__klockaVisio${PROTOCOLE}`]) return;
+  window[`__klockaVisio${PROTOCOLE}`] = true;
 
   const connexions = new Set();
   const micros = new Set();
@@ -212,7 +217,7 @@
   }
 
   window.addEventListener("message", (e) => {
-    if (e.source !== window || e.data?.klocka !== "visio-panneau") return;
+    if (e.source !== window || e.data?.klocka !== `visio-ordre-${PROTOCOLE}`) return;
     const { ordre, voix } = e.data;
     if (ordre === "demarrer") demarrer(Array.isArray(voix) && voix.length ? voix : ["paul", "client"]).catch((x) => dire({ quoi: "erreur", message: String(x?.message || x) }));
     else if (ordre === "dicter") dicter().catch((x) => dire({ quoi: "erreur", message: String(x?.message || x) }));

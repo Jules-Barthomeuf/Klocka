@@ -339,6 +339,18 @@ export const sansPagesCachees = (barreVue, cachees) => barreVue
   .map((d) => ({ ...d, objets: d.objets.filter((o) => !cachees.has(o.singulier)) }))
   .filter((d) => d.objets.length);
 
+// Un admin de Klocka sans compte Twenty (30 nov. 2026, Jules : « Coralie n'a pas accès au CRM même quand je modifie son
+// accès ») : quand Jules lui a ouvert la page CRM dans Accès, il a les droits du rôle « Équipe Klocka », comme Nora et
+// Paul, sans compte Twenty à lui (comme un mandataire avec K Partners). Fermée dans Accès, la page ne donne rien.
+export const ROLE_EQUIPE = 'Équipe Klocka';
+/** Pure : le rôle prêté à un compte admin sans compte Twenty, ou null. */
+export const roleParAcces = (roles, compte, fermees) => (compte?.role === 'admin' && !fermees.includes('CRM') ? roles.find((r) => r.label === ROLE_EQUIPE) || null : null);
+async function roleSansCompte(roles, email) {
+  const compte = (await import('../db.js')).Records.findBy('User', 'email', norme(email));
+  const { pagesFermees } = await import('../acces-pages.js');
+  return roleParAcces(roles, compte, compte ? pagesFermees(compte) : ['CRM']);
+}
+
 async function contexte(qui, { toutes = false } = {}) {
   if (!twentyConfigure()) throw erreur(503, "Twenty CRM n'est pas branché ici.");
   const email = typeof qui === 'string' ? qui : qui?.email;
@@ -346,7 +358,8 @@ async function contexte(qui, { toutes = false } = {}) {
   const admin = typeof qui === 'object' && !!qui?.admin;
   const s = await schema();
   // Un administrateur dans l'espace mandataire : ses propres droits, KPartners en premier. Un mandataire : ceux de K Partners.
-  const role = mandataire && !admin ? s.roles.find((r) => r.label === ROLE_MANDATAIRE) : roleDe(s.roles, email) || (mandataire ? s.roles.find((r) => r.label === ROLE_MANDATAIRE) : null);
+  const role = mandataire && !admin ? s.roles.find((r) => r.label === ROLE_MANDATAIRE) : roleDe(s.roles, email) || (mandataire ? s.roles.find((r) => r.label === ROLE_MANDATAIRE) : null)
+    || (admin ? await roleSansCompte(s.roles, email) : null);
   if (!role) throw erreur(403, mandataire ? `Le rôle « ${ROLE_MANDATAIRE} » manque dans Twenty.` : "Vous n'avez pas encore d'accès à Twenty CRM : demandez-le à Jules.");
   const membreId = membresDe(s.roles).length ? (s.roles.flatMap((r) => r.workspaceMembers || []).find((m) => String(m.userEmail || '').toLowerCase() === String(email || '').toLowerCase())?.id || null) : null;
   const ouverts = structurePour(role, s);

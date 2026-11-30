@@ -322,14 +322,19 @@ function Corrigeable({ c, valeur, liens, onEnregistrer, onMail, className = "", 
   // Une valeur coupée par la largeur de la colonne ne se corrige pas dans la case, où l'on n'en verrait pas plus : elle
   // s'ouvre dans la fenêtre dessous, assez large pour la lire en entier (28 nov. 2026, Jules).
   const ouvrir = () => { sortir(); setLarge(ici && coupe(ancre.current)); setOuvert(true); };
+  // Un clic sur un mail ouvre la fenêtre d'envoi en bas à droite, ses modèles déjà dépliés ; le crayon à droite de la
+  // case corrige l'adresse (30 nov. 2026, Jules).
+  const ecrire = c.type === "EMAILS" && vu && onMail ? () => { sortir(); onMail(vu); } : null;
+  const actif = c.modifiable || !!ecrire;
+  const cliquer = ecrire || ouvrir;
   if (ouvert && ici && !large) return <SaisieEnPlace c={c} valeur={valeur} onFini={fini} />;
   return (
     <>
-      <div ref={ancre} role={c.modifiable ? "button" : undefined} tabIndex={c.modifiable ? 0 : undefined}
+      <div ref={ancre} role={actif ? "button" : undefined} tabIndex={actif ? 0 : undefined} title={ecrire ? "Écrire un mail" : undefined}
         onPointerEnter={entrer} onPointerLeave={sortir} onPointerDown={sortir}
-        onClick={(e) => { if (!c.modifiable) return; e.stopPropagation(); ouvrir(); }}
-        onKeyDown={(e) => { if (e.key === "Enter" && c.modifiable) ouvrir(); }}
-        className={`${c.modifiable ? "group/case relative cursor-pointer hover:bg-relief/50 hover:pr-8" : ""} ${className}`}>
+        onClick={(e) => { if (!actif) return; e.stopPropagation(); cliquer(); }}
+        onKeyDown={(e) => { if (e.key === "Enter" && actif) cliquer(); }}
+        className={`${actif ? "group/case relative cursor-pointer hover:bg-relief/50" : ""} ${c.modifiable ? "hover:pr-8" : ""} ${className}`}>
         {children ? children(vu, lien) : vu}
         {c.modifiable && <Crayon onClick={ouvrir} libelle={`Modifier ${c.libelle || "la case"}`} />}
       </div>
@@ -368,6 +373,9 @@ function EnvoiMail({ envoi, onFermer }) {
   const [choix, setChoix] = useState(false);
   const bouton = useRef(null);
   const { data } = useQuery({ queryKey: ["crm-modeles"], queryFn: () => req("GET", "/api/crm/ecran-modeles"), staleTime: 300_000 });
+  // Les modèles se déplient d'eux-mêmes à l'ouverture de la fenêtre (30 nov. 2026, Jules), une fois.
+  const deplie = useRef(false);
+  useEffect(() => { if (!deplie.current && data?.modeles?.length && bouton.current) { deplie.current = true; setChoix(true); } }, [data]);
   const nom = envoi.nom || "";
   const remplir = (t) => String(t || "").replaceAll("{prénom}", nom.split(/\s+/)[0] || "").replaceAll("{nom}", nom);
   const partir = useMutation({

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CACHEES_PAR_DEFAUT, cacheesDe, sansPagesCachees, avecAlias, parTranche, rangerPages, barrePour, choixSpoc, champMontre, depuisFiltreDeVue, filtreTwenty, ligneHistorique, membresDe, nomDe, rechercheTwenty, roleDe, sansCaches, structurePour, texteCase, valeurPourTwenty, versFiltreDeVue } from './ecran.js';
+import { CACHEES_PAR_DEFAUT, cacheesDe, sansPagesCachees, avecAlias, parTranche, rangerPages, barrePour, choixSpoc, champMontre, depuisFiltreDeVue, filtreTwenty, ligneHistorique, membresDe, nomDe, rechercheTwenty, roleDe, roleParAcces, sansCaches, structurePour, texteCase, valeurPourTwenty, versFiltreDeVue } from './ecran.js';
 
 const objets = [
   { id: 'o1', nameSingular: 'agentImmobilier', namePlural: 'agentImmobilierListe', labelSingular: 'Agent immobilier', labelPlural: 'Agents', fields: [
@@ -52,6 +52,15 @@ test('le rôle d’une personne se trouve par son adresse, sans casse ; sans rô
   assert.equal(roleDe(roles, 'nora.l@klocka.immo').label, 'Équipe Klocka');
   assert.equal(roleDe(roles, 'inconnu@x.fr'), null);
   assert.equal(roleDe(roles, ''), null);
+});
+
+test('un admin sans compte Twenty a le rôle Équipe Klocka si sa page CRM est ouverte, rien sinon', () => {
+  const roles = [{ label: 'Admin' }, { label: 'Équipe Klocka' }];
+  assert.equal(roleParAcces(roles, { role: 'admin' }, []).label, 'Équipe Klocka');
+  assert.equal(roleParAcces(roles, { role: 'admin' }, ['CRM']), null);
+  assert.equal(roleParAcces(roles, { role: 'mandataire' }, []), null);
+  assert.equal(roleParAcces(roles, null, []), null);
+  assert.equal(roleParAcces([{ label: 'Admin' }], { role: 'admin' }, []), null);
 });
 
 test('ce qui est saisi devient la valeur de Twenty', () => {

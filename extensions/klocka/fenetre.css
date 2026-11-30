@@ -153,6 +153,9 @@ body.dans-un-mode .menu { left: 42px; }
 .bouton-lier { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border-radius: 999px; font-size: 13.5px; color: var(--craie); transition: background .15s, color .15s; }
 .bouton-lier:hover, .bouton-lier[aria-expanded="true"] { background: var(--barre-relief); color: var(--encre); }
 .bouton-lier.lie svg { color: var(--pervenche); }
+/* L'icône de « Lier » sur le bord du texte (30 nov. 2026, Jules : « bien aligné à gauche avec le D de Demande-moi ») :
+   le rembourrage du bouton (10 px) passe à gauche, et le blanc de l'icône tombe sur celui du D ; le fond du survol déborde. */
+.ligne-saisie .bouton-lier { margin-left: -10px; }
 
 /* Les pilules : en ligne, bordées, sans fond. */
 .pilules { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }

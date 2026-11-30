@@ -335,7 +335,10 @@ async function visioApi({ chemin, methode = "GET", corps = null }) {
     // Une Klocka qui ne connaît pas encore le mode visio (pas déployé là) : le dire, et proposer la Klocka locale.
     if (/ 404\.?$/.test(e.message)) {
       const { base } = await reglages();
-      return { error: `Le mode visio n'est pas encore sur ${base.replace(/^https?:\/\//, "")} : il n'existe que sur ta Klocka locale pour l'instant.`, pas_deploye: true, base };
+      // Ce qui manque est souvent une fonction plus récente que le dernier déploiement (l'essai, 30 nov. 2026), pas tout le
+      // mode visio : le dire tel quel (Jules a lu « le mode visio n'est pas encore en ligne » alors qu'il l'était).
+      const quoi = /\/essai/.test(chemin) ? "L'essai" : /\/seances$/.test(chemin) && methode === "POST" ? "Le mode visio" : "Cette fonction du mode visio";
+      return { error: `${quoi} n'est pas encore en ligne sur ${base.replace(/^https?:\/\//, "")} : il faut d'abord la déployer.`, pas_deploye: true, base };
     }
     return { error: e.message };
   }

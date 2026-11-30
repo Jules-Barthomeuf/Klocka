@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Archive, Check, MoreHorizontal, Trash2 } from "lucide-react";
+import { Archive, Check, Copy, MoreHorizontal, Trash2 } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import FilDossier from "@/components/mandataire/FilDossier";
 import { useFermerAuClicAilleurs } from "@/components/preanalyse/GrilleCriteres";
@@ -176,8 +176,8 @@ export function VueOffre({ dossier, apercu = false }) {
   );
 }
 
-/** Le menu ⋯ du dossier : abandonner, supprimer. */
-export function MenuActionsDossier({ dossier, abandonne, onAbandonner, onSupprimer }) {
+/** Le menu ⋯ du dossier : dupliquer, abandonner, supprimer. */
+export function MenuActionsDossier({ dossier, abandonne, onAbandonner, onSupprimer, onDupliquer = null }) {
   const [ouvert, setOuvert] = useState(false);
   const zone = useFermerAuClicAilleurs(ouvert, () => setOuvert(false));
   const clos = dossier?.statut === "projet_cree";
@@ -189,6 +189,8 @@ export function MenuActionsDossier({ dossier, abandonne, onAbandonner, onSupprim
       </button>
       {ouvert && (
         <div role="menu" className="absolute right-0 top-[calc(100%+6px)] z-30 min-w-[220px] rounded-[14px] border border-trait bg-surface-pleine py-1.5 shadow-xl duration-200 animate-in fade-in-0 zoom-in-95">
+          {onDupliquer && <button role="menuitem" type="button" onClick={() => { setOuvert(false); onDupliquer(); }} title="Une copie du dossier, avec ses pièces et son analyse, sans projet ni Drive"
+            className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-[13px] text-craie hover:bg-encre/[0.06] hover:text-encre" style={{ background: "transparent" }}><Copy className="h-3.5 w-3.5" />Dupliquer</button>}
           <button role="menuitem" type="button" onClick={() => { setOuvert(false); onAbandonner(); }} disabled={abandonne || clos} title="Classer sans suite : le dossier reste consultable, il n'avance plus"
             className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-[13px] text-alerte hover:bg-alerte/[0.08] disabled:opacity-40" style={{ background: "transparent" }}><Archive className="h-3.5 w-3.5" />Abandonner</button>
           <button role="menuitem" type="button" onClick={() => { setOuvert(false); onSupprimer(); }} disabled={clos} title="Supprimer définitivement : le dossier disparaît et sa fiche ne compte plus comme importée"

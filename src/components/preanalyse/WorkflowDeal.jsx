@@ -70,12 +70,16 @@ const GRILLES_ANALYSE = [
   // La fiche du bien de la Pré-analyse, modifiable ici, avant le Marché qui la lit (13 nov. 2026, Jules).
   { id: "fiche", titre: "Bien/Contexte", grilles: null },
   { id: "marche", titre: "Marché", grilles: null },
+  // Ce que la presse dit du commerce (30 nov. 2026, Jules) : des liens, rien d'autre (analyse/PresseDossier.jsx).
+  { id: "presse", titre: "Presse", grilles: null },
   { id: "simulateur", titre: "Simulateur", grilles: null },
 ];
 import { Tiroir } from "@/components/preanalyse/MatriceDossier";
 import { Onglets } from "@/components/ui/kit";
 import MarcheAffine from "@/components/outils/MarcheAffine";
 import FicheAnalyse from "@/components/analyse/FicheAnalyse";
+import PresseDossier from "@/components/analyse/PresseDossier";
+import useDupliquerDossier from "@/components/preanalyse/useDupliquerDossier";
 import { useOutilsDossier, pastilleMarche, lireVu } from "@/components/analyse/ControlesHorsDocuments";
 import { MenuEtapesDroite } from "@/components/preanalyse/EtapesDossier";
 import { ColonneDroite, FriseDossier, MenuActionsDossier, PORTE, VueClients, VueOffre, VueReception, vueDeLaPorte } from "@/components/preanalyse/ArchitectureDossier";
@@ -353,6 +357,7 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
   }, [dossier?.deal_id, apercu, queryClient]);
   const abandonne = dossier?.statut === "abandonne";
   const supprimer = useSupprimerDossier(dossier);
+  const dupliquer = useDupliquerDossier();
   // En aperçu, tout est déverrouillé pour parcourir les écrans librement.
   const debloquee = apercu ? ETAPES.length : etapeDebloquee(dossier);
   // L'étape ouverte en arrivant (26 nov. 2026, Jules) : celle où en est le dossier (etapeAuto) ; dans la même session,
@@ -617,7 +622,7 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
           )}
           {(vue === "documents" || (vue === "analyse" && grilleAnalyse === "data_room")) && !apercu && <ActionsDataRoom dossier={dossier} onRefresh={onRefresh} onAnalyse={(onglet) => { allerA("analyse"); if (onglet || grilleAnalyse === "data_room") setGrilleAnalyse(onglet || "bail"); }} />}
           {actionsBarre}
-          {!apercu && <MenuActionsDossier dossier={dossier} abandonne={abandonne} onSupprimer={supprimer}
+          {!apercu && <MenuActionsDossier dossier={dossier} abandonne={abandonne} onSupprimer={supprimer} onDupliquer={dossier?.deal_id && !dupliquer.isPending ? () => dupliquer.mutate(dossier.deal_id) : null}
             onAbandonner={() => {
               if (!window.confirm("Abandonner ce dossier ? Il restera consultable.")) return;
               base44
@@ -775,6 +780,7 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
             {/* L'ancien Marché (adresse, verdict de prix, journal des lectures) cède la place aux outils (11 nov. 2026). */}
             {grilleAnalyse === "fiche" && <FicheAnalyse dossier={dossier} onSaisie={onSaisie} onRefresh={onRefresh} enCours={enCours} apercu={apercu} />}
             {grilleAnalyse === "marche" && dossier?.deal_id && <MarcheAffine dealId={dossier.deal_id} index={0} apercu={apercu} />}
+            {grilleAnalyse === "presse" && dossier?.deal_id && <PresseDossier dealId={dossier.deal_id} apercu={apercu} />}
             {/* L'onglet Historique retiré (29 oct. 2026, Jules). */}
             {grilleAnalyse === "simulateur" && (
               // Toujours là (29 oct. 2026, Jules) : les chiffres du dossier s'il en a, sinon vide ; ce qu'on tape s'enregistre seul.

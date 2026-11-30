@@ -5,8 +5,9 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
+import useDupliquerDossier from "@/components/preanalyse/useDupliquerDossier";
 import { createPortal } from "react-dom";
-import { ArrowLeft, Loader2, Plus, MoreHorizontal, Pencil, ImagePlus, ImageOff, Archive, RotateCcw, Trash2, X, UserRound, Folder, Search, SlidersHorizontal, ChevronDown, MessagesSquare, ArrowRight, PanelLeftClose, PanelLeftOpen, Library, FileSignature } from "lucide-react";
+import { ArrowLeft, Loader2, Plus, MoreHorizontal, Pencil, ImagePlus, ImageOff, Archive, RotateCcw, Trash2, X, UserRound, Folder, Search, SlidersHorizontal, ChevronDown, MessagesSquare, ArrowRight, PanelLeftClose, PanelLeftOpen, Library, FileSignature, Copy } from "lucide-react";
 import { toast } from "@/components/ui/avis";
 import WorkflowDeal from "@/components/preanalyse/WorkflowDeal";
 import { VERDICTS } from "@/components/preanalyse/DealResultat";
@@ -147,6 +148,8 @@ export default function Analyse() {
     onSuccess: (r) => { rafraichirListes(); setProprio(null); toast.success(`Responsable${r.responsables.length > 1 ? "s" : ""} : ${r.responsables.join(", ")}`); },
     onError: (e) => toast.error(e?.message || "Changement impossible"),
   });
+
+  const dupliquer = useDupliquerDossier();
 
   const abandonner = useMutation({
     mutationFn: (id) => base44.request("POST", `/api/preanalyse/dossiers/${id}/abandonner`),
@@ -296,6 +299,13 @@ export default function Analyse() {
           className="flex items-center gap-2.5 w-full px-3.5 py-2 text-[12.5px] text-craie hover:bg-encre/[0.06] transition-colors"
         >
           <ImagePlus className="w-3.5 h-3.5" /> Changer la photo
+        </button>
+        <button
+          onClick={() => { setMenuCarte(null); dupliquer.mutate(d.deal_id); }}
+          disabled={dupliquer.isPending}
+          className="flex items-center gap-2.5 w-full px-3.5 py-2 text-[12.5px] text-craie hover:bg-encre/[0.06] transition-colors disabled:opacity-40"
+        >
+          <Copy className="w-3.5 h-3.5" /> Dupliquer
         </button>
         {d.photo_choisie && (
           <button

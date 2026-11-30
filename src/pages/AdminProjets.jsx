@@ -501,22 +501,18 @@ export default function AdminProjets() {
     setShowCsvImport(false);
   };
 
-  const handleDuplicate = (project) => {
-    setEditingProject(null);
-    const travaux = [];
-    for (let i = 1; i <= 20; i++) {
-      if (project[`sim_travaux_montant${i}`]) {
-        travaux.push({ annee: i, montant: project[`sim_travaux_montant${i}`] });
-      }
+  // Dupliquer (30 nov. 2026, Jules : « ça ne marche pas lorsqu'on duplique ») : la copie s'enregistrait seulement au
+  // bouton d'un formulaire sans identifiant, que l'éditeur ne sait plus enregistrer. Le serveur la crée tout de suite
+  // (fichiers recopiés, sans journal ni vérification, server/duplication.js), puis elle s'ouvre comme tout projet.
+  const handleDuplicate = async (project) => {
+    try {
+      const r = await base44.request("POST", `/api/projets/${project.id}/dupliquer`);
+      queryClient.invalidateQueries({ queryKey: ["all-projects"] });
+      toast.success(`Projet dupliqué : ${r.projet.titre}`);
+      handleEdit(r.projet);
+    } catch (e) {
+      toast.error(e?.message || "Duplication impossible");
     }
-    setTravauxList(travaux);
-    const { id, created_date, updated_date, created_by, ...projectData } = project;
-    
-    const adminEmails = users.filter(u => u.role === "admin").map(u => u.email);
-    const updatedClientEmails = Array.from(new Set([...(projectData.client_emails || []), ...adminEmails]));
-    
-    setFormData({ ...projectData, client_emails: updatedClientEmails, titre: `${projectData.titre} (Copie)` });
-    setIsDialogOpen(true);
   };
 
   const handleEdit = (project) => {

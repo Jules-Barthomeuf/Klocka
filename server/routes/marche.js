@@ -250,6 +250,17 @@ export function monterMarche(app) {
   // tourne en arrière-plan et la page repasse tant que `en_cours` est vrai.
   // L'éditeur de projet enregistre chaque retouche seule, champ par champ (14 oct. 2026) :
   // il n'envoie que ce qu'il change, pour ne pas écraser ce qu'AK vient d'écrire.
+  // Dupliquer un projet (30 nov. 2026, Jules : « ça ne marche pas lorsqu'on duplique ») : la copie est enregistrée tout de
+  // suite, l'éditeur l'ouvre ensuite comme n'importe quel projet. Voir duplication.js.
+  app.post('/api/projets/:id/dupliquer', wrap(async (req, res) => {
+    const user = currentUser(req);
+    if (user?.role !== 'admin') return res.status(403).json({ error: 'Réservé à l\'équipe.' });
+    const { UPLOAD_DIR } = await import('../contexte.js');
+    const r = (await import('../duplication.js')).dupliquerProjet(req.params.id, { user, uploadDir: UPLOAD_DIR });
+    if (!r.ok) return res.status(r.statut || 400).json({ error: r.error });
+    ok(res, r);
+  }));
+
   app.patch('/api/projets/:id/champs', wrap(async (req, res) => {
     const user = currentUser(req);
     if (user?.role !== 'admin') return res.status(403).json({ error: 'Réservé à l\'équipe.' });

@@ -14,6 +14,28 @@ export function monterAnalysePieces(app) {
     ok(res, r);
   }));
 
+  // Dupliquer le dossier (30 nov. 2026, Jules) : voir duplication.js.
+  app.post('/api/preanalyse/dossiers/:dealId/dupliquer', wrap(async (req, res) => {
+    const { dupliquerDossier } = await import('../duplication.js');
+    const r = dupliquerDossier(req.params.dealId, { user: currentUser(req), uploadDir: UPLOAD_DIR });
+    if (!r.ok) return res.status(r.statut || 400).json({ error: r.error });
+    ok(res, r);
+  }));
+
+  // La presse du dossier (30 nov. 2026, Jules) : ce qui est gardé ; ?lancer=1 cherche si rien ne l'est. Voir deal/presse.js.
+  app.get('/api/preanalyse/dossiers/:dealId/presse', wrap(async (req, res) => {
+    const { presseDuDossier } = await import('../deal/presse.js');
+    const r = await presseDuDossier(req.params.dealId, { lancer: req.query.lancer === '1' });
+    if (r.statut) return res.status(r.statut).json({ error: r.error });
+    ok(res, r);
+  }));
+  app.post('/api/preanalyse/dossiers/:dealId/presse', wrap(async (req, res) => {
+    const { presseDuDossier } = await import('../deal/presse.js');
+    const r = await presseDuDossier(req.params.dealId, { relancer: true });
+    if (r.statut) return res.status(r.statut).json({ error: r.error });
+    ok(res, r);
+  }));
+
   app.get(`${base}/depots`, wrap((req, res) => {
     const r = A.lireDepots(req.params.dealId);
     if (!r) return res.status(404).json({ error: 'Dossier introuvable' });

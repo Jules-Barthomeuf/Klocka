@@ -31,7 +31,7 @@ const texte = (v, max = 2000) => (typeof v === 'string' && v.trim() ? v.trim().s
 
 // --- La séance -------------------------------------------------------------------
 
-export function creer(user, { client_nom = null, client_id = null, client_email = null, plateforme = null, titre = null, type = 'decouverte' } = {}, { maintenant = new Date() } = {}) {
+export function creer(user, { client_nom = null, client_id = null, client_email = null, plateforme = null, titre = null, type = 'decouverte', essai = null } = {}, { maintenant = new Date() } = {}) {
   // L'adresse vient de l'invitation de l'agenda (29 nov. 2026) : elle sert au mail de suite si la visio ne la dit pas.
   const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(client_email || '').trim()) ? String(client_email).trim().toLowerCase() : null;
   return Records.create(ENTITE, {
@@ -40,6 +40,8 @@ export function creer(user, { client_nom = null, client_id = null, client_email 
     client_nom: texte(client_nom, 120), client_id: texte(client_id, 80),
     repliques: [], lu_jusqua: 0, lu_le: null, reponses: {}, ressenti: null, fiche: null, resume: null, a_completer: [],
     ...(email ? { contact: { email, telephone: null } } : {}),
+    // Un appel d'essai (30 nov. 2026, server/visio/essai.js) : le vrai chemin, mais rien ne part au OK.
+    ...(essai ? { essai: true, essai_id: texte(String(essai), 80) } : {}),
   });
 }
 
@@ -58,7 +60,7 @@ export function vue(s) {
     ressenti: s.ressenti, fiche: s.fiche, resume: s.resume, preparation_erreur: s.preparation_erreur || null, a_completer: s.a_completer || [], pour_mandataires: s.pour_mandataires || null,
     client_cree: s.client_cree || null, appel_id: s.appel_id || null, crm: s.crm || null,
     raisonnement: s.raisonnement || [], propositions: s.propositions || null, contact: s.contact || null, recu: s.recu || null,
-    twenty_existant: !!(s.client_id && Records.get('DemandeClient', s.client_id)?.monday_id),
+    twenty_existant: !s.essai && !!(s.client_id && Records.get('DemandeClient', s.client_id)?.monday_id), essai: !!s.essai,
   };
 }
 
@@ -577,12 +579,23 @@ export function ligneTwenty(m, voulu = true) {
 export async function valider(s, user, { corrections = {}, client_nom = undefined, client_id = undefined, maintenant = new Date(), monday = undefined, actions = null, envoyerMail = null } = {}) {
   if (s.etat === 'validee') return { ok: false, error: 'Cette visio est déjà rangée sur la fiche du client.' };
   if (s.etat !== 'a_valider') return { ok: false, error: "Termine d'abord la visio." };
-  const nom = client_nom !== undefined ? texte(client_nom, 120) : s.client_nom;
-  const id = client_id !== undefined ? texte(client_id, 80) : s.client_id;
+  let nom = client_nom !== undefined ? texte(client_nom, 120) : s.client_nom;
+  let id = client_id !== undefined ? texte(client_id, 80) : s.client_id;
   if (!nom && !id) return { ok: false, error: 'Donne le nom du client avant de ranger la fiche.' };
   const voulu = actionsValidees(actions);
-  if (voulu.mail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(voulu.mail.a || '')) return { ok: false, error: "L'adresse du mail manque : ouvre l'email (l'œil) pour la donner, ou décoche-le." };
-  if (voulu.mail && (!voulu.mail.objet || !voulu.mail.corps)) return { ok: false, error: "Le mail n'a pas d'objet ou pas de texte." };
+  // Un appel d'essai : la fiche va sur un client de test (« Essai · le nom »), jamais sur un vrai client ; ni Twenty, ni
+  // mail, ni relance. Le reçu dit ce qui serait parti.
+  if (s.essai) {
+    const { creerClient } = await import('../clients-equipe.js');
+    const base = nom || (id ? Records.get('DemandeClient', id)?.client_nom : null) || 'Prospect';
+    const c = creerClient({ nom: /^Essai · /.test(base) ? base : `Essai · ${base}`, test: true }, user);
+    if (!c.ok) return c;
+    if (!c.client.test) Records.update('DemandeClient', c.client.id, { test: true });
+    nom = c.client.client_nom; id = c.client.id;
+    voulu.twenty = false;
+  }
+  if (!s.essai && voulu.mail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(voulu.mail.a || '')) return { ok: false, error: "L'adresse du mail manque : ouvre l'email (l'œil) pour la donner, ou décoche-le." };
+  if (!s.essai && voulu.mail && (!voulu.mail.objet || !voulu.mail.corps)) return { ok: false, error: "Le mail n'a pas d'objet ou pas de texte." };
   const presentation = s.type === 'presentation';
   const fiche = ficheCorrigee(s.fiche || {}, corrections);
   const contact = { ...(s.contact || {}), ...(voulu.mail?.a && !s.contact?.email ? { email: voulu.mail.a } : {}) };
@@ -614,6 +627,9 @@ export async function valider(s, user, { corrections = {}, client_nom = undefine
   const recu = [{ cle: 'fiche', nom: 'Fiche client', resultat: r.nouveau ? 'Créée dans Klocka' : 'Complétée dans Klocka' }];
   const lt = ligneTwenty(r.appel.monday, voulu.twenty);
   if (lt) recu.push(lt);
+  if (s.essai && voulu.mail) recu.push({ cle: 'mail', nom: 'Email', resultat: `Essai : pas envoyé${voulu.mail.a ? ` (il serait parti à ${voulu.mail.a})` : ''}`, neutre: true });
+  if (s.essai && voulu.relance) recu.push({ cle: 'relance', nom: 'Relance', resultat: `Essai : pas posée (elle serait au ${dateLongue(voulu.relance.echeance || troisJoursOuvres(maintenant))})`, neutre: true });
+  if (s.essai) { voulu.mail = null; voulu.relance = null; }
   if (voulu.mail) {
     const signature = user?.full_name || String(user?.email || '').split('@')[0] || 'Klocka';
     const corps = voulu.mail.corps.replace(/\{signature\}/g, signature);

@@ -2284,6 +2284,10 @@ au-dessus de la saisie une fois qu'on a parlé). L'œil ouvre le détail par-des
 Email, Relance. **Tout est complété** : le titre traversé d'un reflet blanc (30 px), une ligne par chose faite, le rond
 `encre` coché, « Terminer » en pilule blanche.
 
+### L'essai de visio (30 nov. 2026, Jules : « travailler vraiment sur la visio de Paul »)
+
+Page `/VisioEssai`, hors du menu (on y arrive par le menu du panneau visio, « Faire un essai »). Avant l'appel : deux `Filtres` (la sorte d'appel, le caractère d'en face), et pour une présentation la recherche d'un client et de projets en lignes, « Choisi » en menthe. Pendant : une seule carte `rounded-bloc bg-surface`, les initiales du personnage dans un rond `bg-relief` cerclé de menthe quand il parle, sa dernière phrase entre guillemets en 15 px `craie`, l'état en 12,5 px `brume` ; dessous, des boutons secondaires seulement (le bouton principal est dans le panneau). La page se cale à gauche du panneau (`lg:mr-[440px]`) pour ne pas passer dessous.
+
 ### La fenêtre de l'extension : l'accueil et les modes (29 nov. 2026, Jules)
 
 Épurée : l'accueil « Que veux-tu faire ? » (24 px, 500, balayage gris du Dashboard), puis quatre lignes de 64 px au moins

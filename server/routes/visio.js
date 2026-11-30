@@ -100,6 +100,26 @@ export function monterVisio(app) {
     if (!r.ok) return refus(res, r);
     ok(res, { seance: M.vue(r.seance), client: { id: r.client.id, nom: r.client.client_nom }, nouveau: r.nouveau, crm: r.appel?.monday?.texte || null, recu: r.recu });
   }));
+  // Le mode essai (30 nov. 2026, server/visio/essai.js) : la page /VisioEssai joue l'appel, un prospect ou un client simulé.
+  const E = () => import('../visio/essai.js');
+  app.get('/api/visio/essai/choix', wrap(async (req, res) => {
+    if (!equipe(req, res)) return;
+    const q = String(req.query.q || '');
+    ok(res, { clients: (await S()).clientsProches(q), projets: (await E()).projetsPourEssai(q) });
+  }));
+  app.post('/api/visio/essai', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    ok(res, { essai: await (await E()).creerEssai(user, req.body || {}) });
+  }));
+  app.post('/api/visio/essai/:id/replique', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const M = await E();
+    const e = M.lireEssai(req.params.id, user);
+    if (!e) return res.status(404).json({ error: 'Essai introuvable : recommence-le.' });
+    const r = await M.repliqueDuClient(e, { historique: req.body?.historique });
+    if (!r.ok) return refus(res, r);
+    ok(res, r);
+  }));
   app.post('/api/visio/seances/:id/abandonner', wrap(async (req, res) => {
     const user = equipe(req, res); if (!user) return;
     const s = await seance(req, res, user); if (!s) return;

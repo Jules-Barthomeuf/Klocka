@@ -20,7 +20,16 @@
   const api = globalThis.browser ?? globalThis.chrome;
   // Posé aussi, au clic sur « Mode visio », sur une autre page de visio que Meet ou Teams.
   const PLATEFORME = location.hostname === "meet.google.com" ? "meet" : /(^|\.)teams\.(microsoft|live)\.com$/.test(location.hostname) ? "teams" : null;
-  const NOM = PLATEFORME === "meet" ? "Google Meet" : PLATEFORME === "teams" ? "Teams" : location.hostname;
+  // Le mode essai (30 nov. 2026, Jules : « faire comme si je faisais un vrai call avec un prospect ou un client ») : la
+  // page /VisioEssai de Klocka joue l'appel. Le client simulé y parle ; ses répliques arrivent ici par la page, nommées
+  // « client », et ce qui s'entend pendant qu'il parle (sa voix dans les haut-parleurs) n'est pas transcrit. Le reste est
+  // le chemin d'une vraie visio ; au OK, rien ne part (server/visio/seance.js).
+  const ESSAI = /^\/VisioEssai/i.test(location.pathname) && /(^|\.)klocka\.immo$|^localhost$|^127\.0\.0\.1$/.test(location.hostname);
+  const NOM = ESSAI ? "Essai" : PLATEFORME === "meet" ? "Google Meet" : PLATEFORME === "teams" ? "Teams" : location.hostname;
+  let essaiId = null;
+  let muetJusqua = 0;
+  let phaseDite = null;
+  const aLaPage = (m) => { if (ESSAI) window.postMessage({ klocka: "visio-essai-panneau", ...m }, location.origin); };
   const CLE = `visio_seance:${location.host}${location.pathname}`;
   // Après vingt-cinq minutes d'enregistrement, les indispensables qui manquent se signalent : la fin approche.
   const FIN_PROCHE_MS = 25 * 60 * 1000;
@@ -134,6 +143,8 @@
   function surFond(m) {
     if (m.quoi === "texte") {
       if (m.qui === "ressenti") { ajouterDictee(m.delta); return; }
+      // Essai : la voix du client simulé, revenue par le micro, ne compte pas.
+      if (ESSAI && Date.now() < muetJusqua) return;
       tampons[m.qui] = (tampons[m.qui] || "") + m.delta;
       derniers[m.qui] = Date.now();
       decouper(m.qui, false);
@@ -165,6 +176,7 @@
       const dv = vu[vu.length - 1];
       if (dv && dv.qui === qui && Date.now() - dv.le < 6000 && dv.texte.length < 600) { dv.texte += ` ${p}`; dv.le = Date.now(); }
       else { vu.push({ qui, texte: p, le: Date.now() }); if (vu.length > 60) vu.shift(); }
+      if (qui !== "client" && phase === "enregistre") aLaPage({ quoi: "replique", qui, texte: p });
     }
     if (phrases.length) setTimeout(() => envoyer(), 200);
     afficherTranscription();
@@ -177,7 +189,8 @@
   function afficherTranscription() {
     const boite = racine.querySelector(".transcription");
     if (!boite) return;
-    const nom = (q) => (son === "casque" ? (q === "paul" ? "Toi : " : q === "client" ? "Client : " : "") : "");
+    // Essai : le client simulé est toujours nommé, la voix de la pièce est la tienne.
+    const nom = (q) => (son === "casque" ? (q === "paul" ? "Toi : " : q === "client" ? "Client : " : "") : ESSAI ? (q === "client" ? "Client : " : "Toi : ") : "");
     const morceaux = [];
     let qui = null;
     const ajouter = (q, t, classe = "") => {
@@ -219,6 +232,31 @@
     while (k < plat.length && k > 0 && !/\s/.test(plat[k - 1])) k += 1;
     rendre(k);
   }
+  // Essai : une réplique du client simulé, telle qu'il l'a dite, nommée « client ».
+  function repliqueDuClientSimule(t) {
+    const texte = String(t || "").trim();
+    if (!texte || !["enregistre", "pause"].includes(phase)) return;
+    aEnvoyer.push({ n: nouveauN(), qui: "client", texte, le: Date.now(), t: new Date().toISOString(), envoi: false });
+    vu.push({ qui: "client", texte, le: Date.now() }); if (vu.length > 60) vu.shift();
+    afficherTranscription();
+    setTimeout(() => envoyer(), 200);
+  }
+  window.addEventListener("message", (e) => {
+    if (!ESSAI || e.source !== window || e.data?.klocka !== "visio-essai") return;
+    const m = e.data;
+    if (m.quoi === "appel") {
+      // Un nouvel essai (ou la page rechargée) : la phase lui est redite.
+      phaseDite = null;
+      essaiId = m.id || null;
+      if (m.type === "presentation" || m.type === "decouverte") typeVisio = m.type;
+      if (m.client_nom && !clientNom) clientNom = String(m.client_nom);
+      ouvrir();
+    } else if (m.quoi === "parle") {
+      // Sa voix sort des haut-parleurs : rien de transcrit jusqu'à la fin, plus le temps que la transcription rattrape.
+      muetJusqua = Math.max(muetJusqua, Date.now() + Math.max(0, Number(m.ms) || 0) + 1500);
+      for (const q of VOIX) tampons[q] = "";
+    } else if (m.quoi === "client") repliqueDuClientSimule(m.texte);
+  });
   // Un silence : la phrase en cours compte comme finie.
   setInterval(() => {
     for (const q of VOIX) if (tampons[q].trim() && Date.now() - derniers[q] > SILENCE_MS) decouper(q, true);
@@ -256,7 +294,7 @@
     erreur = null;
     try {
       if (!seance) {
-        const r = await appel("/api/visio/seances", "POST", { client_nom: clientNom || null, client_id: clientId, client_email: clientEmail, plateforme: PLATEFORME, titre: document.title, type: typeVisio });
+        const r = await appel("/api/visio/seances", "POST", { client_nom: clientNom || null, client_id: clientId, client_email: clientEmail, plateforme: PLATEFORME, titre: document.title, type: typeVisio, ...(ESSAI ? { essai: essaiId || "essai" } : {}) });
         seance = r.seance;
       }
       voixOuvertes = voixDuSon();
@@ -513,6 +551,8 @@
   const FLECHE_HAUT = ["M12 19V5", "m5 12 7-7 7 7"];
   const RETOUR = "m15 18-6-6 6-6";
   const MENU = ["M4 6h16", "M4 12h16", "M4 18h16"];
+  // Lucide « flask-conical » : l'essai.
+  const ESSAI_ICONE = ["M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2", "M6.453 15h11.094", "M8.5 2h7"];
   const QUESTIONNAIRE = ["M9 2h6a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z", "M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2", "M12 11h4", "M12 16h4", "M8 11h.01", "M8 16h.01"];
   const PRESENTATION = ["M2 3h20", "M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3", "m7 21 5-5 5 5"];
   const CALENDRIER = ["M8 2v4", "M16 2v4", "M3 10h18", "M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"];
@@ -983,6 +1023,7 @@
   }
 
   function dessiner() {
+    if (ESSAI && phase !== phaseDite) { phaseDite = phase; aLaPage({ quoi: "phase", phase }); }
     if (!visible) { panneau.hidden = true; pastille.hidden = true; return; }
     panneau.hidden = reduit;
     pastille.hidden = !reduit;
@@ -1061,7 +1102,11 @@
         el("div", { classe: "menu-type", role: "menu", "aria-label": "Sorte de visio" },
           el("p", { classe: "titre-menu" }, "Sorte de visio"),
           choix("decouverte", QUESTIONNAIRE, "Questionnaire de découverte", "Les questions de Paul, cochées pendant l'appel"),
-          choix("presentation", PRESENTATION, "Présentation client", "L'avis du client sur chaque projet montré")));
+          choix("presentation", PRESENTATION, "Présentation client", "L'avis du client sur chaque projet montré"),
+          // Le mode essai (30 nov. 2026) : un appel joué contre un prospect ou un client simulé, dans un nouvel onglet.
+          ESSAI ? null : el("button", { type: "button", classe: "choix-menu essai-menu", role: "menuitem", onclick: () => { menuType = false; dessiner(); auFond({ quoi: "visio:essai" }).catch(() => {}); } },
+            el("span", { classe: "icone-choix" }, icone(ESSAI_ICONE, 18, 1.8)),
+            el("span", { classe: "textes-choix" }, el("span", { classe: "nom-choix" }, "Faire un essai"), el("span", { classe: "aide-choix" }, "Un faux appel avec un prospect ou un client simulé ; rien ne part")))));
     }
     panneau.replaceChildren(...enfants.filter(Boolean));
     afficherTranscription();
@@ -1276,6 +1321,7 @@
     .menu-type { position: absolute; top: 58px; left: 12px; right: 12px; z-index: 3; display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 18px; border: 1px solid var(--bord-doux); background: var(--fond); box-shadow: 0 18px 40px var(--ombre); transform-origin: top left; animation: deplie .18s cubic-bezier(.2, .8, .2, 1) both; }
     @keyframes deplie { from { opacity: 0; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: none; } }
     .titre-menu { margin: 2px 6px 4px; font-size: 12.5px; color: var(--ardoise); }
+    .essai-menu { margin-top: 6px; }
     .choix-menu { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; padding: 10px 14px; border-radius: 14px; background: var(--barre); text-align: left; transition: background-color .2s ease; }
     .choix-menu:hover { background: var(--barre-relief); }
     .choix-menu.choisi { background: var(--pervenche); }

@@ -417,6 +417,8 @@ async function ongletPour(msg) {
 
 api.runtime.onMessage.addListener((msg, de, rendre) => {
   if (msg?.quoi === "visio:api") { visioApi(msg).then(rendre); return true; }
+  // Le mode essai de la visio (30 nov. 2026) : la page d'essai de Klocka, dans un nouvel onglet.
+  if (msg?.quoi === "visio:essai") { reglages().then(({ base }) => api.tabs.create({ url: `${base.replace(/\/+$/, "")}/VisioEssai` })).then(() => rendre({ ok: true }), (e) => rendre({ error: e?.message || String(e) })); return true; }
   if (typeof msg?.quoi === "string" && msg.quoi.startsWith("onglet:")) {
     // Seulement depuis une page de l'extension (la fenêtre dans son cadre), jamais depuis un script posé dans une page.
     if (de?.url && !de.url.startsWith(api.runtime.getURL(""))) { rendre({ erreur: "Refusé." }); return false; }

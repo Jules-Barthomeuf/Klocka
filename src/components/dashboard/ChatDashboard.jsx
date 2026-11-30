@@ -21,7 +21,7 @@ import { useEnregistrementRdv } from "@/lib/enregistrement-rdv";
 import { estExport, lireExportWhatsApp } from "@/lib/import-whatsapp";
 // `repondre as repondreNote` : le chat reçoit aussi une option `repondre` (l'assistant d'un appel de prospection), qui
 // masquait la fonction ; une réponse tapée aux questions d'une note plantait sans rien dire (20 nov. 2026).
-import { lireNote, modifier, ouvrirPanneau, poserNote, prochaineEtape, repondre as repondreNote, signaler, useNote } from "@/lib/note-en-cours";
+import { fermerNote, lireNote, modifier, ouvrirPanneau, poserNote, prochaineEtape, repondre as repondreNote, signaler, useNote } from "@/lib/note-en-cours";
 import { dateDite } from "@/lib/date-dite";
 import { BasculeSortie, BoutonSources, Depliant } from "@/components/haka/ReglagesDemande";
 import { sourceDe } from "@/lib/sources";
@@ -1198,6 +1198,14 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
   const [suggestionsOuvertes, setSuggestionsOuvertes] = useState(false);
   const [skillsOuvert, setSkillsOuvert] = useState(false);
   const [fil, setFil] = useState([]); // { role, contenu } et blocs { role: "bloc", type, donnees }
+  // Le fil tel qu'au moment de l'envoi (30 nov. 2026) : une note part avec les derniers échanges et la mémoire des outils
+  // de l'assistant, pour que « ce bien » soit le dossier dont parlait le chat (le mail à Jordan Galy parti sur KOKOON).
+  const filRef = useRef(fil);
+  filRef.current = fil;
+  const filPourNote = () => filRef.current.filter((m) => m.role === "user" || m.role === "assistant").slice(-12)
+    .map((m) => ({ role: m.role, contenu: String(m.contenu ?? "").slice(0, 2000), ...(typeof m.memoire === "string" ? { memoire: m.memoire } : {}), ...(Array.isArray(m.liens) ? { liens: m.liens.map((l) => ({ cle: l.cle, nom: l.nom })) } : {}) }));
+  // Un message renvoyé au chat après que la correction de carte l'a lu sans y voir une correction : il ne repasse pas par elle.
+  const sansCorrection = useRef(false);
   // `ouverture` (30 oct. 2026, Jules) : un premier message de l'assistant, posé en arrivant (un projet qui vient d'être
   // rentré demande ce qui lui manque). Une seule fois ; `onOuverture` dit qu'il a été montré.
   const ouvertureMontree = useRef(false);
@@ -2119,8 +2127,8 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
   // Une note liée (19 nov. 2026) : lue par l'assistant, rendue en « Ce que j'en retiens » ; une demande repart au chat.
   const rangerNote = useMutation({
     // En flux (19 nov. 2026, Jules : « on ne voit pas le raisonnement ») : chaque étape s'affiche quand elle se fait.
-    mutationFn: async ({ t, liens, conversation = null, action_id: actionId = null, transcription = false, enregistrement_id: enrId = null, remplace = null, libre = false, envoye = false }) => {
-      const r = await base44.flux("/api/fiche-dossier/notes?flux=1", { body: { texte: t, liens, ...(libre ? { libre: true } : {}), ...(envoye ? { envoye: true } : {}), ...(conversation ? { conversation } : {}), ...(actionId ? { action_id: actionId } : {}), ...(transcription ? { transcription: true } : {}), ...(enrId ? { enregistrement_id: enrId } : {}), ...(remplace ? { remplace } : {}) }, surEtape });
+    mutationFn: async ({ t, liens, conversation = null, action_id: actionId = null, transcription = false, enregistrement_id: enrId = null, remplace = null, libre = false, envoye = false, devinees = null }) => {
+      const r = await base44.flux("/api/fiche-dossier/notes?flux=1", { body: { texte: t, liens, fil: filPourNote(), ...(devinees?.length ? { devinees } : {}), ...(libre ? { libre: true } : {}), ...(envoye ? { envoye: true } : {}), ...(conversation ? { conversation } : {}), ...(actionId ? { action_id: actionId } : {}), ...(transcription ? { transcription: true } : {}), ...(enrId ? { enregistrement_id: enrId } : {}), ...(remplace ? { remplace } : {}) }, surEtape });
       await vider();
       return r;
     },
@@ -2156,7 +2164,34 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
     },
     onError: (e) => pousser({ role: "assistant", contenu: e?.message || "Je n'ai pas pu mettre le récap en forme." }),
   });
-  const enCours = boite.isPending || analyser.isPending || rangerNote.isPending || structurerRecap.isPending;
+  // Le message tapé sous une carte (30 nov. 2026, Jules : « je veux qu'on puisse dire au chat enlève le dossier lié à … ou
+  // toute autre question sur les fiches, et que ça les update bien ») : lu avec la carte ; une correction la remplace
+  // par une proposition refaite (bons liens, mail repris) ; sinon le message repart comme avant, sans repasser ici.
+  const [aRelancer, setARelancer] = useState(null);
+  const corrigerCarte = useMutation({
+    mutationFn: async ({ t, noteId }) => {
+      const r = await base44.flux(`/api/fiche-dossier/notes/${noteId}/corriger?flux=1`, { body: { texte: t, fil: filPourNote() }, surEtape });
+      await vider();
+      return r;
+    },
+    onSuccess: (r, { t, noteId, envoi }) => {
+      if (r?.genre !== "correction" || !r.note_id) {
+        if (r?.genre === "correction" && r.reponse) { pousser({ role: "assistant", contenu: r.reponse }); return; }
+        setFil((f) => f.filter((m) => m.envoi !== envoi));
+        setARelancer(t);
+        return;
+      }
+      fermerNote(noteId);
+      setFil((f) => f.map((m) => (m.role === "bloc" && m.type === "note_dossier" && m.donnees?.note_id === noteId ? { ...m, donnees: { ...m.donnees, etat: "remplacee" } } : m)));
+      if (r.reponse) pousser({ role: "assistant", contenu: r.reponse });
+      pousser({ role: "bloc", type: "note_dossier", donnees: { ...r, texte: r.texte_note }, etapes: vivesRef.current.length ? vivesRef.current : etapesRef.current });
+      poserNote({ ...r, texte: r.texte_note });
+      questionsNote.current = prochaineEtape(lireNote(r.note_id)) ? { noteId: r.note_id } : null;
+      rafraichir();
+    },
+    onError: (e) => pousser({ role: "assistant", contenu: e?.message || "Je n'ai pas pu corriger la proposition." }),
+  });
+  const enCours = boite.isPending || analyser.isPending || rangerNote.isPending || structurerRecap.isPending || corrigerCarte.isPending;
   // Ce qu'on range depuis le Brouillon (27 nov. 2026, Jules) : une note libre, comme un texte collé dans la saisie ; un
   // message copié puis dit envoyé entre dans l'historique de sa fiche à l'accord.
   useEffect(() => {
@@ -2316,7 +2351,7 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
     let annule = false;
     const minuteur = setTimeout(async () => {
       try {
-        const r = await base44.request("POST", "/api/fiche-dossier/liens-auto", { body: { texte: t0, liens: liensMains.split("|").filter(Boolean) } });
+        const r = await base44.request("POST", "/api/fiche-dossier/liens-auto", { body: { texte: t0, liens: liensMains.split("|").filter(Boolean), fil: filPourNote() } });
         if (annule) return;
         let surs = (r?.surs || []).filter((x) => !retires.current.has(x.cle)).map((x) => ({ cle: x.cle, genre: x.genre, nom: x.nom, auto: true }));
         // Rien de nommé : la note d'avant, dans la même conversation, donne ses liens.
@@ -2399,7 +2434,15 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
   const ouvrirLienExterne = (brut) => { const lien = versCrm(brut); return /^(https?:|\/api\/)/.test(lien) ? window.open(lien, "_blank", "noopener") : navigate(lien); };
 
   const envoiEnVol = useRef(false);
-  useEffect(() => { if (!boite.isPending && !analyser.isPending && !rappeler.isPending && !rangerNote.isPending && !structurerRecap.isPending) envoiEnVol.current = false; }, [boite.isPending, analyser.isPending, rappeler.isPending, rangerNote.isPending, structurerRecap.isPending]);
+  useEffect(() => { if (!boite.isPending && !analyser.isPending && !rappeler.isPending && !rangerNote.isPending && !structurerRecap.isPending && !corrigerCarte.isPending) envoiEnVol.current = false; }, [boite.isPending, analyser.isPending, rappeler.isPending, rangerNote.isPending, structurerRecap.isPending, corrigerCarte.isPending]);
+  // Un message que la carte n'a pas pris pour une correction repart, une fois la lecture finie.
+  useEffect(() => {
+    if (aRelancer == null || enCours) return;
+    const t = aRelancer;
+    setARelancer(null);
+    sansCorrection.current = true;
+    lancerRef.current(t);
+  }, [aRelancer, enCours]);
   const lancer = (contenu, type = null) => {
     // Une compétence choisie se lance sans texte : sa phrase part, avec le dossier s'il y en a un.
     const parDefaut = reglagesRef.current?.competence ? `${reglagesRef.current.competence.nom}${dossierChoisi ? ` du dossier « ${dossierChoisi.titre} »` : ""}.` : "";
@@ -2503,6 +2546,31 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
       return;
     }
     if (!t) return;
+    // Le message tapé juste sous une carte (30 nov. 2026) : la carte le lit d'abord. Pas une date qu'elle attend, ni une
+    // réponse courte à sa question, ni une nouvelle note liée à la main.
+    const relance = sansCorrection.current;
+    sansCorrection.current = false;
+    let iCarte = -1;
+    for (let i = fil.length - 1; i >= 0; i--) { const m = fil[i]; if (m.role === "bloc" && m.type === "note_dossier" && m.donnees?.note_id) { iCarte = i; break; } }
+    const carteSous = iCarte >= 0 && fil[iCarte].donnees?.etat !== "remplacee" && !fil.slice(iCarte + 1).some((m) => m.role === "user") ? fil[iCarte] : null;
+    if (carteSous && !relance && !mode && !jointes.length && !recapRef.current && !(lienNote && liensNote.some((x) => !x.auto)) && reglagesRef.current?.competence?.cle !== "geste:passation") {
+      const attendue = lireNote(carteSous.donnees.note_id);
+      const et = attendue && attendue.donnees?.etat !== "rangee" ? prochaineEtape(attendue) : null;
+      const surLaCarte = /\b(li[ée]e?s?|liens?|lier|d[ée]li|enl[eè]v|retir|supprim|chang|remplac|modifi|corrig|pourquoi|bon (dossier|projet|bien)|mauvais|erreur|au lieu|plut[oô]t|pas (le|la|les|du|de|sur)\b|fiches?|dossiers?|projets?|mail|message|objet|tutoi|vouvoi|ajout|rajout|actions?)/i.test(t);
+      const reponseSimple = (et?.genre === "date" && dateDite(t)) || (et?.genre === "question" && !surLaCarte);
+      if (!reponseSimple) {
+        const envoi = `c${Date.now()}`;
+        pousser({ role: "user", contenu: t, envoi });
+        setTexte("");
+        setSuites([]);
+        setLiensNote((l) => l.filter((x) => !x.auto));
+        setEnCoursTexte("Je relis ma proposition…");
+        annoncer("ranger");
+        envoiEnVol.current = true;
+        corrigerCarte.mutate({ t, noteId: carteSous.donnees.note_id, envoi });
+        return;
+      }
+    }
     // La réponse à ce que la carte demande (une question, la date d'une action) : prise dans la saisie, sans bulle ; la
     // carte affiche la suite. Une phrase longue qui n'est pas une date part comme un message ordinaire.
     // La carte qui attend une réponse : la dernière note de CE fil, si elle demande encore quelque chose (20 nov. 2026,
@@ -2556,7 +2624,12 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
       const suivi = appelSuivi.current && liens.some((l) => l.cle === appelSuivi.current.cle) ? appelSuivi.current : null;
       appelSuivi.current = null;
       if (suivi) setFil((f) => f.map((m) => (m.role === "bloc" && m.type === "fiche_appel" && m.donnees?.action?.id === suivi.id && !m.donnees.fait ? { ...m, donnees: { ...m.donnees, fait: { mode: "notes" } } } : m)));
-      envoiEnVol.current = true; rangerNote.mutate({ t, liens, ...(suivi ? { action_id: suivi.id, ouvrir: suivi.cle } : {}) });
+      // Des liens posés d'office pendant la frappe, sans un seul choisi (30 nov. 2026) : devinés, pas choisis ; la note
+      // part libre, le dossier du chat passe devant et l'assistant ne garde que les fiches dont elle parle.
+      const toutesAuto = !suivi && liens.every((l) => l.auto);
+      envoiEnVol.current = true;
+      if (toutesAuto) rangerNote.mutate({ t, liens: [], libre: true, devinees: liens.map((l) => ({ cle: l.cle, genre: l.genre, nom: l.nom })) });
+      else rangerNote.mutate({ t, liens: liens.map((l) => ({ cle: l.cle, genre: l.genre, nom: l.nom })), ...(suivi ? { action_id: suivi.id, ouvrir: suivi.cle } : {}) });
       return;
     }
     // Une note collée sans « Lier » (22 nov. 2026, Jules : « Maxime ne cliquera pas sur Lier à chaque note ») : longue, en

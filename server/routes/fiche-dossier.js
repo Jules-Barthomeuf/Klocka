@@ -26,7 +26,12 @@ export function monterFicheDossier(app) {
     const { texte, liens } = req.body || {};
     const { suggererPourLier } = await import('../fiche-dossier/chercher.js');
     const { equipe: lEquipe } = await import('../fiche-dossier/modele.js');
-    ok(res, await suggererPourLier({ texte: String(texte || '').slice(0, 6000), liens: Array.isArray(liens) ? liens.slice(0, 8).map(String) : [] }, user, { equipe: lEquipe().map((p) => p.prenom) }));
+    // Le dossier dont parle le chat (30 nov. 2026) donne le contexte : un prénom se lit parmi les personnes de CE
+    // dossier. Il ne se lie pas d'office ici (chaque question du chat partirait en note) : le rangement le reprend.
+    let duChat = [];
+    try { const F = await import('../fiche-dossier/fil-du-chat.js'); duChat = F.dossiersDuFil(F.filPropre(req.body?.fil)); } catch { duChat = []; }
+    const mains = Array.isArray(liens) ? liens.slice(0, 8).map(String) : [];
+    ok(res, await suggererPourLier({ texte: String(texte || '').slice(0, 6000), liens: [...mains, ...duChat.map((d) => d.cle)].slice(0, 8) }, user, { equipe: lEquipe().map((p) => p.prenom) }));
   }));
   app.post('/api/fiche-dossier/suggestions', wrap(async (req, res) => {
     const user = equipe(req, res); if (!user) return;
@@ -43,6 +48,10 @@ export function monterFicheDossier(app) {
     // `libre` (22 nov. 2026) : une note collée sans « Lier » ; l'assistant devine les fiches et n'y range que ce qui en parle.
     // `envoye` (27 nov. 2026) : un message du Brouillon copié puis dit « envoyé » ; il entre dans l'historique au OK.
     const { remplace, conversation, action_id: actionId, enregistrement_id: enrId, libre, envoye } = req.body || {};
+    // `fil` (30 nov. 2026) : les derniers messages du chat, pour le dossier dont il parle ; `devinees` : les fiches
+    // liées d'office pendant la frappe, que personne n'a choisies.
+    const fil = Array.isArray(req.body?.fil) ? (await import('../fiche-dossier/fil-du-chat.js')).filPropre(req.body.fil) : null;
+    const devinees = Array.isArray(req.body?.devinees) ? req.body.devinees.slice(0, 8) : [];
     let { texte, transcription, liens } = req.body || {};
     // Le mode Enregistrement : ce qui a été dit (gardé ici, morceau par morceau), puis les notes tapées pendant.
     if (enrId) {
@@ -80,7 +89,7 @@ export function monterFicheDossier(app) {
     // En flux (?flux=1) : les étapes arrivent une à une, puis le résultat.
     const flux = req.query.flux ? (await import('../flux.js')).ouvrirFlux(res) : null;
     try {
-      const r = await (await import('../fiche-dossier/ranger.js')).proposer({ texte, liens, conversation, action_id: actionId ? String(actionId) : null, transcription: !!transcription, libre: !!libre, envoye: !!envoye }, user, { surEtape: (t) => flux?.etape(t) });
+      const r = await (await import('../fiche-dossier/ranger.js')).proposer({ texte, liens, conversation, action_id: actionId ? String(actionId) : null, transcription: !!transcription, libre: !!libre, envoye: !!envoye, fil, devinees }, user, { surEtape: (t) => flux?.etape(t) });
       if (!r.ok) return flux ? flux.erreur(new Error(r.error)) : refus(res, r);
       if (remplace) {
         const avant = Records.get('NoteDossier', String(remplace));
@@ -328,6 +337,23 @@ export function monterFicheDossier(app) {
     const r = (await M()).annulerNote(Records.get('NoteDossier', req.params.id), user);
     if (!r.ok) return refus(res, r);
     ok(res, r);
+  }));
+  // Le message tapé juste sous une carte (30 nov. 2026, Jules : « enlève le dossier lié à … ») : une correction refait
+  // la proposition (la carte d'avant est remplacée, ou défaite si elle était validée) ; sinon `genre` dit d'où repartir.
+  app.post('/api/fiche-dossier/notes/:id/corriger', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const n = Records.get('NoteDossier', req.params.id);
+    const texte = String(req.body?.texte || '').slice(0, 4000);
+    const fil = (await import('../fiche-dossier/fil-du-chat.js')).filPropre(req.body?.fil);
+    const flux = req.query.flux ? (await import('../flux.js')).ouvrirFlux(res) : null;
+    try {
+      const r = await (await import('../fiche-dossier/corriger.js')).corrigerNote(n, texte, user, { fil, surEtape: (t) => flux?.etape(t) });
+      if (!r.ok) return flux ? flux.erreur(new Error(r.error)) : refus(res, r);
+      return flux ? flux.fin(r) : ok(res, r);
+    } catch (e) {
+      if (flux) return flux.erreur(e);
+      throw e;
+    }
   }));
   // Une réponse d'un trait aux questions d'une note : répartie entre elles (20 nov. 2026, Jules).
   app.post('/api/fiche-dossier/notes/:id/reponses', wrap(async (req, res) => {

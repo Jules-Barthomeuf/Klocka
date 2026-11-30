@@ -38,17 +38,19 @@ export default function CarteNote({ donnees }) {
   const note = n.donnees;
   const p = note.proposition || { fiches: [], actions: [], questions: [], mentions: [] };
   const [onglet, setOnglet] = useState(null);
-  const [etat, setEtat] = useState(donnees.etat === "rangee" ? "rangee" : "proposee");
+  const [etat, setEtat] = useState(donnees.etat === "rangee" ? "rangee" : donnees.etat === "remplacee" ? "remplacee" : "proposee");
+  // Corrigée par un message du chat (30 nov. 2026) : la carte refaite est plus bas.
+  useEffect(() => { if (donnees.etat === "remplacee") setEtat("remplacee"); }, [donnees.etat]);
   const [recu, setRecu] = useState(null);
   // Une carte rouverte (l'historique, une conversation reprise) : l'état réel de sa note, pas celui gardé dans le fil
   // (20 nov. 2026) ; une note déjà rangée ou écartée ne demande plus rien.
   useEffect(() => {
-    if (donnees.etat === "rangee" || !noteId) return undefined;
+    if (donnees.etat === "rangee" || donnees.etat === "remplacee" || !noteId) return undefined;
     let vivant = true;
     base44.request("GET", `/api/fiche-dossier/notes/${noteId}`).then((r) => {
       if (!vivant || !r?.etat || r.etat === "proposee") return;
       fermerNote(noteId);
-      setEtat(r.etat === "rangee" ? "rangee" : r.etat === "annulee" ? "annulee" : "ecartee");
+      setEtat(r.etat === "rangee" ? "rangee" : r.etat === "annulee" ? "annulee" : r.etat === "remplacee" ? "remplacee" : "ecartee");
     }).catch(() => {});
     return () => { vivant = false; };
   }, [noteId]);
@@ -81,8 +83,8 @@ export default function CarteNote({ donnees }) {
     return ouvrirPanneau({ note_id: noteId, vue: "action", action_id: id });
   };
 
-  if (etat === "annulee" || etat === "ecartee") {
-    return <p className="m-0 text-[14.5px] text-ardoise">{etat === "annulee" ? "Annulé : rien n'est resté sur les fiches." : "Note écartée : rien n'a été rangé."}</p>;
+  if (etat === "annulee" || etat === "ecartee" || etat === "remplacee") {
+    return <p className="m-0 text-[14.5px] text-ardoise">{etat === "remplacee" ? "Proposition corrigée : la nouvelle est plus bas." : etat === "annulee" ? "Annulé : rien n'est resté sur les fiches." : "Note écartée : rien n'a été rangé."}</p>;
   }
 
   if (etat === "rangee") {

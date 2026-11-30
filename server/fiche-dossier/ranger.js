@@ -10,6 +10,7 @@ import { mesurer } from '../llm-couts.js';
 import { analyseEnClair } from '../deal/analyse-en-clair.js';
 import { ETAPES, contexteDe, dateValide, equipe, lieesDe, lienPropre, membreDe, objetDe, prenomDe, prevuesDes, styleDe, telephoneDe } from './modele.js';
 import { conversationLisible, cotes, lireConversation } from './whatsapp.js';
+import { dossiersDuFil, nommeDans, texteDuFil } from './fil-du-chat.js';
 
 const simple = (t) => String(t || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
 const propre = (t, n = 1200) => String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -122,10 +123,20 @@ export function dejaDit(liens) {
  * que ce qui en parle. `source` : une source passée importée en lot ({ genre, de, le, lieu }), rangée sans OK, datée
  * de son jour. `style` : les derniers messages envoyés par l'auteur, et ce qu'il a changé dans les brouillons.
  */
+/**
+ * Le chat juste avant la note (30 nov. 2026) : ses derniers échanges et le dossier dont il parlait. « Ce bien » le désigne.
+ * @param {{texte?:string, dossiers?:Array<{nom:string}>}} chat
+ */
+export function ligneDuChat(chat) {
+  const noms = (chat?.dossiers || []).map((d) => `« ${d.nom} »`);
+  if (!chat?.texte && !noms.length) return '';
+  return `${chat.texte ? `\nLe chat juste avant cette note (l'auteur parlait avec toi, l'assistant) :\n"""\n${chat.texte}\n"""\n` : ''}${noms.length ? `\nLe dossier dont parlait ce chat : ${noms.join(' et ')}. « Ce bien », « ce dossier », « ce local » ou un sujet sans nom désignent ce dossier. Une personne liée à plusieurs dossiers (un agent, un client) en parle à propos de ce dossier, sauf si la note en nomme un autre : ne range rien sur un autre dossier qu'elle ne nomme pas, et un message à écrire porte sur ce dossier (son adresse dans l'objet d'un mail).\n` : ''}`;
+}
+
 // La mention qui précède un message du Brouillon déjà envoyé (27 nov. 2026).
 export const DEJA_ENVOYE = '[Message déjà envoyé par moi]';
 
-export function consigne(texte, liens, user, { maintenant = new Date(), conversation = null, ajout = null, connus = [], prevues = [], suite = null, transcription = false, libre = false, source = null, style = null, deja: dejaLies = null, analyses = [], noms = [] } = {}) {
+export function consigne(texte, liens, user, { maintenant = new Date(), conversation = null, ajout = null, connus = [], prevues = [], suite = null, transcription = false, libre = false, source = null, style = null, deja: dejaLies = null, analyses = [], noms = [], chat = null } = {}) {
   const lies = dejaLies || (source || libre ? [] : rattaches(liens));
   const auteur = prenomDe(user?.email) || 'la personne';
   const collegues = equipe().map((p) => p.prenom).filter((p) => p !== auteur);
@@ -169,7 +180,7 @@ Aujourd'hui : ${JOURS[maintenant.getDay()]} ${iso(maintenant)}. Auteur : ${auteu
 
 ${libre ? 'Fiches que les noms de la note évoquent (devinées)' : 'Fiches liées'} :
 ${fiches || '(aucune)'}
-${noms.length ? `\nLa note vient souvent de la voix : un nom propre mal entendu (« L'Orient » pour Lorient, « Microsoft Lepas » pour Christophe Lepas) se lit comme le nom connu qu'il rappelle à l'oreille, et s'écrit ainsi partout. Noms connus proches de la note : ${noms.join(' ; ')}.\n` : ''}${libre ? '' : dejaDit(liens)}${analyses.length ? `\n${analyses.map((a) => `Ce que notre analyse des pièces dit de « ${a.nom} » (les tableaux du dossier, avec la pièce et la page) :\n${a.texte}`).join('\n\n')}\n` : ''}${prevues.length ? `\nActions déjà prévues, encore ouvertes :\n${prevues.map((a) => `${a.ref} : ${a.titre}${a.echeance ? ` (pour le ${a.echeance})` : ''}${a.contexte.length ? `\n${a.contexte.map((q) => `    - ${q}`).join('\n')}` : ''}`).join('\n')}\n` : ''}${suivie ? `\n${transcription ? 'Cet enregistrement' : 'Cette note'} est le compte rendu de l'action ${suivie.ref}, prise depuis sa fiche d'appel : mets-la dans faites, sauf si la note dit que personne n'a répondu.\n` : ''}${connus.length ? `\nPersonnes que la note nomme, connues de Klocka sans être liées (ne demande jamais qui elles sont ; si deux portent le même prénom, tu peux demander laquelle) :\n${connus.map((c) => `- ${c.nom} : ${GENRE_LISIBLE[c.genre] || c.genre}${c.detail && c.detail !== 'Twenty CRM' ? ` (${c.detail})` : ''}`).join('\n')}\n` : ''}
+${chat ? ligneDuChat(chat) : ''}${noms.length ? `\nLa note vient souvent de la voix : un nom propre mal entendu (« L'Orient » pour Lorient, « Microsoft Lepas » pour Christophe Lepas) se lit comme le nom connu qu'il rappelle à l'oreille, et s'écrit ainsi partout. Noms connus proches de la note : ${noms.join(' ; ')}.\n` : ''}${libre ? '' : dejaDit(liens)}${analyses.length ? `\n${analyses.map((a) => `Ce que notre analyse des pièces dit de « ${a.nom} » (les tableaux du dossier, avec la pièce et la page) :\n${a.texte}`).join('\n\n')}\n` : ''}${prevues.length ? `\nActions déjà prévues, encore ouvertes :\n${prevues.map((a) => `${a.ref} : ${a.titre}${a.echeance ? ` (pour le ${a.echeance})` : ''}${a.contexte.length ? `\n${a.contexte.map((q) => `    - ${q}`).join('\n')}` : ''}`).join('\n')}\n` : ''}${suivie ? `\n${transcription ? 'Cet enregistrement' : 'Cette note'} est le compte rendu de l'action ${suivie.ref}, prise depuis sa fiche d'appel : mets-la dans faites, sauf si la note dit que personne n'a répondu.\n` : ''}${connus.length ? `\nPersonnes que la note nomme, connues de Klocka sans être liées (ne demande jamais qui elles sont ; si deux portent le même prénom, tu peux demander laquelle) :\n${connus.map((c) => `- ${c.nom} : ${GENRE_LISIBLE[c.genre] || c.genre}${c.detail && c.detail !== 'Twenty CRM' ? ` (${c.detail})` : ''}`).join('\n')}\n` : ''}
 Règles :
 - nature : ${conv ? "« note », toujours : une conversation collée n'est jamais une demande, même si elle finit sur une question." : source ? "« note », toujours." : "« demande » seulement si le texte demande à l'assistant de faire ou de répondre quelque chose maintenant (une question, « fais la LOI », « fais l'analyse »). Une demande d'écrire à quelqu'un (« réponds à Étienne sur la fissure », « fais le mail à l'agent pour les PV d'AG ») est une « note » : tu écris le message (voir Les messages). Une note qui contient des choses à faire reste une « note ». « choix » (28 nov. 2026, Jules : « l'assistant demande avant de faire les choses ») quand la note rapporte ce qu'une personne demande, veut savoir ou attend (« Christophe Lepas me demande s'il y a des problèmes de copropriété sur le KFC », « l'agent veut savoir si on fait une offre ») sans dire ce qu'il faut en faire (ni « réponds », « écris », « relance », « rappelle », « note », « programme », « éclaircis », ni une suite évidente qu'elle donne elle-même) : alors ne prépare rien (fiches, actions, questions vides) et rends dans suites deux à quatre suites possibles, adaptées à la demande, de la plus utile à la moins utile : libelle = une phrase courte à l'infinitif (« Écrire un message de réponse à Christophe Lepas », « Programmer une relance à l'agent pour les PV d'AG », « Noter sa question sur les fiches », « Chercher la réponse dans les pièces du dossier ») ; consigne = la même chose dite comme une instruction (« Écris-lui un message de réponse »). Une note qui dit déjà quoi faire n'est jamais un « choix »."}
 - Une note peut tout mêler (22 nov. 2026, Jules : les notes de Maxime) : plusieurs dossiers, des choses à faire, des messages, des faits, des profils, sans date ni rattachement. Découpe-la en morceaux et range chacun là où il va.${libre ? `
@@ -417,7 +428,12 @@ export async function fichesDevinees(texte, user, { noms = [], limite = 12 } = {
   return toutes.map(lienPropre).filter(Boolean).filter((l, i, a) => a.findIndex((x) => x.cle === l.cle) === i).slice(0, limite);
 }
 
-export async function proposer({ texte, liens = [], conversation: importee = null, action_id: suite = null, transcription = false, libre = false, source = null, vous = null, envoye = false }, user, { maintenant = new Date(), lire = null, surEtape = () => {} } = {}) {
+/**
+ * `fil` (30 nov. 2026) : les derniers messages du chat, pour le dossier dont il parle ; `devinees` : les fiches liées
+ * d'office pendant la frappe, que personne n'a choisies (traitées comme une note libre) ; `exclure` : les fiches que
+ * l'auteur a retirées (une correction), jamais reliées ; `forcerNote` : une correction reste une note.
+ */
+export async function proposer({ texte, liens = [], conversation: importee = null, action_id: suite = null, transcription = false, libre = false, source = null, vous = null, envoye = false, fil = null, devinees = [], exclure = [], forcerNote = false }, user, { maintenant = new Date(), lire = null, surEtape = () => {} } = {}) {
   // Un message du Brouillon dit envoyé (27 nov. 2026) : le modèle le lit comme un message écrit par l'auteur, déjà parti.
   const t = envoye && String(texte || '').trim() ? `${DEJA_ENVOYE}\n${String(texte).trim()}` : String(texte || '').trim();
   const brute = String(importee || '').trim();
@@ -432,11 +448,22 @@ export async function proposer({ texte, liens = [], conversation: importee = nul
   // Sans lien (22 nov. 2026) : la note libre ; les fiches que ses noms évoquent, que le modèle garde ou non.
   const sansLien = !lies.length;
   if (sansLien && !libre && !src) return { ok: false, error: 'Liez la note à un bien, un agent ou un client.' };
+  // Le dossier dont parle le chat (30 nov. 2026) : sûr, il passe devant ce que les noms de la note évoquent.
+  const exclus = new Set((Array.isArray(exclure) ? exclure : []).map(String));
+  let duChat = [];
+  if (fil && !src && !brute) { try { duChat = dossiersDuFil(fil).filter((l) => !exclus.has(l.cle)); } catch { duChat = []; } }
   if (sansLien) {
     surEtape('Je cherche de quels dossiers et de quelles personnes parle la note');
-    try { lies = await fichesDevinees(brute ? `${t}\n${brute.slice(-8000)}` : t, user, { noms: conversation ? conversation.participants.map((p) => p.nom) : [] }); } catch { lies = []; }
+    let devines = [];
+    try { devines = await fichesDevinees(brute ? `${t}\n${brute.slice(-8000)}` : t, user, { noms: conversation ? conversation.participants.map((p) => p.nom) : [] }); } catch { devines = []; }
+    const aLaFrappe = (Array.isArray(devinees) ? devinees : []).map(lienPropre).filter(Boolean);
+    devines = [...aLaFrappe, ...devines];
+    // Un bien que la note ne nomme pas (le dossier d'un agent qu'elle cite) cède la place au dossier du chat.
+    if (duChat.length) devines = devines.filter((l) => l.genre !== 'bien' || duChat.some((d) => d.cle === l.cle) || nommeDans(t, l.nom));
+    lies = [...duChat, ...devines].filter((l, i, a) => !exclus.has(l.cle) && a.findIndex((x) => x.cle === l.cle) === i).slice(0, 12);
+    if (duChat.length) surEtape(`Le chat parlait de ${duChat.map((l) => `« ${l.nom} »`).join(' et ')}`);
     if (lies.length) surEtape(`J'y vois ${lies.slice(0, 4).map((l) => l.nom).join(', ')}${lies.length > 4 ? '…' : ''}`);
-  }
+  } else if (exclus.size) lies = lies.filter((l) => !exclus.has(l.cle));
   const devine = sansLien;
   // Le raisonnement montré pendant qu'il travaille (19 nov. 2026, Jules : « on ne voit pas le raisonnement ») : ce
   // qui est vraiment fait, dans l'ordre où c'est fait.
@@ -474,7 +501,8 @@ export async function proposer({ texte, liens = [], conversation: importee = nul
       if (texteAnalyse) { analyses.push({ nom: l.nom, texte: texteAnalyse }); surEtape(`Je relis notre analyse des pièces de « ${l.nom} »`); }
     }
   }
-  const prompt = consigne(t, lies, user, { maintenant, conversation, ajout: brute ? t || null : null, connus, prevues, suite, transcription: !!transcription && !conversation, libre: devine, source: src, style, deja, analyses, noms: nomsDits });
+  const chat = fil && !src && !brute ? { texte: texteDuFil(fil, { auteur: prenomDe(user?.email) || 'Moi' }), dossiers: sansLien ? duChat : [] } : null;
+  const prompt = consigne(t, lies, user, { maintenant, conversation, ajout: brute ? t || null : null, connus, prevues, suite, transcription: !!transcription && !conversation, libre: devine, source: src, style, deja, analyses, noms: nomsDits, chat });
   const appeler = lire || (() => invokeLLM({ prompt, response_json_schema: SCHEMA, effort: 'low', max_tokens: 6000 }));
   const { resultat } = await mesurer({ operation: transcription && !conversation ? 'ranger un enregistrement' : 'ranger une note', par: user?.email || null }, appeler);
   const proposition = normaliser(resultat, lies, { auteur: user?.email, connus, prevues, libre: devine, source: src, deja, maintenant });
@@ -483,11 +511,13 @@ export async function proposer({ texte, liens = [], conversation: importee = nul
   // La note libre ne garde liées que les fiches dont elle parle.
   if (devine) {
     const utiles = new Set(proposition.liens_utiles || []);
+    // Le dossier du chat reste lié quand rien d'autre ne l'est : la note en parle, même sans le nommer.
+    if (duChat.length && !lies.some((l) => l.genre === 'bien' && utiles.has(l.cle))) for (const d of duChat) utiles.add(d.cle);
     lies = lies.filter((l) => utiles.has(l.cle));
     delete proposition.liens_utiles;
   }
   for (const d of proposition.faites) surEtape(`${d.libelle} : je le ferme avec ton OK${d.restees.length ? `, ${d.restees.length} question${d.restees.length > 1 ? 's' : ''} sans réponse passent sur la prochaine relance` : ''}`);
-  if (conversation || transcription || src) proposition.nature = 'note';
+  if (conversation || transcription || src || forcerNote) proposition.nature = 'note';
   if (proposition.nature === 'demande') { surEtape("C'est une demande : je la passe à l'assistant"); return { ok: true, nature: 'demande', liens: lies }; }
   // Une demande rapportée sans consigne : on propose la suite, rien n'est rangé avant le choix (28 nov. 2026).
   if (proposition.nature === 'choix') { surEtape('Je te propose la suite'); return { ok: true, nature: 'choix', suites: proposition.suites, liens: lies }; }

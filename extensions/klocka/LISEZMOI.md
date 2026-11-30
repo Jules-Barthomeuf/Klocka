@@ -98,6 +98,10 @@ dictant (« confiance 4 sur 5 », « pas de mail », « relance lundi ») : `POS
 actions et la fiche. Valider fait tout : la fiche client (et sa fiche dans les Fiches), Twenty, le mail depuis la boîte
 connectée, la relance dans « À faire ». Puis « Tout est complété », en blanc, une ligne cochée par chose faite.
 
+## Les écrans d'attente, au milieu (30 nov. 2026, maquette de Jules)
+
+Une conversation pas encore activée, une boîte Gmail pas activée, « Ouvre un mail » ou « Ouvre une conversation », l'extension éteinte, un accès à autoriser, une page à recharger : le même écran (`ecranCentre`), au milieu de la fenêtre, la petite étoile, la phrase en blanc (16 px, 600), un seul bouton pervenche dessous (« Activer pour cette discussion », « Activer pour cette boîte »…), rien d'autre jusqu'à « Un problème ? ». Tant que la conversation n'est pas activée, ni la ligne d'état ni l'interrupteur ne s'affichent au-dessus.
+
 ## « Résumer » à la place de « Copier la conversation » (30 nov. 2026, Jules)
 
 En mode Message, à côté de « Répondre à … » : « Résumer la conversation » (WhatsApp, Google Chat) ou « Résumer le fil » (Gmail). L'assistant de l'extension, qui a le fil sous les yeux (et le client et le bien reconnus), répond en trois lignes : « En bref : », « Décidé : », « En suspens : » (ce qui reste à faire et qui le doit). Rien n'est posé dans la case. « Copier la conversation » est retirée.

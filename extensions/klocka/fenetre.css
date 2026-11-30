@@ -227,6 +227,12 @@ body.dans-un-mode .menu { left: 42px; }
 /* Le mode Message hors d'une messagerie : au milieu, le titre de l'accueil, une phrase, le retour. */
 /* Remonté au milieu de la carte (29 nov. 2026, Jules) : le bloc est centré dans la hauteur de la fenêtre, en-tête compris. */
 .accueil-milieu.centre { margin: auto 0; padding-bottom: 96px; align-items: center; text-align: center; gap: 14px; }
+/* L'écran d'attente (30 nov. 2026, maquette de Jules) : l'étoile, la phrase en blanc, le bouton pervenche. */
+.ecran-centre { gap: 16px; }
+.etoile-centre { width: 18px; height: 18px; color: var(--encre); }
+.texte-centre { margin: 0; max-width: 300px; font-size: 16px; font-weight: 600; line-height: 1.4; letter-spacing: -0.01em; color: var(--encre); text-wrap: balance; }
+.bouton-centre { height: 40px; padding: 0 22px; border-radius: 999px; background: var(--pervenche); color: var(--pervenche-fonce); font-size: 15px; font-weight: 500; transition: filter .15s; }
+.bouton-centre:hover { filter: brightness(1.06); }
 .oups-texte { margin: 0; max-width: 300px; font-size: 15px; line-height: 1.5; color: var(--ardoise); }
 .lien-mode { display: inline-flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 14px; color: var(--craie); }
 .lien-mode:hover { color: var(--encre); }

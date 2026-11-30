@@ -92,6 +92,21 @@ function etoile() {
   return s;
 }
 
+/**
+ * Un écran d'attente, au milieu de la fenêtre (30 nov. 2026, maquette de Jules, « quand on arrive sur une discussion
+ * qu'on n'a pas encore activée ; pareil dans les mails et les autres pages comme ça ») : la petite étoile, la phrase en
+ * blanc, un seul bouton pervenche dessous ; rien d'autre jusqu'à « Un problème ? ».
+ */
+function ecranCentre(texte, bouton = null) {
+  const e = etoile();
+  e.setAttribute("class", "etoile-centre");
+  e.setAttribute("aria-hidden", "true");
+  return el("div", { classe: "accueil oups" }, el("div", { classe: "accueil-milieu centre ecran-centre" },
+    e,
+    el("p", { classe: "texte-centre" }, texte),
+    bouton ? el("button", { type: "button", classe: "bouton-centre", onclick: bouton.faire }, bouton.libelle) : null));
+}
+
 /** Une ligne de l'assistant : l'étoile, puis ce qu'il dit. */
 const ligne = (...corps) => el("div", { classe: "ligne" }, etoile(), el("div", { classe: "corps" }, ...corps));
 const message = (texte) => el("p", { classe: "message" }, texte);
@@ -248,18 +263,13 @@ async function sansReponse() {
   for (const x of SITES.filter((y) => y.messagerie)) if (api.permissions && !(await api.permissions.contains({ origins: [x.origine] }).catch(() => true))) manquants.push(x);
   if (manquants.length) {
     const noms = manquants.map((x) => x.nom).join(", ").replace(/, ([^,]*)$/, " et $1");
-    return ligne(
-      message(`Le navigateur ne m'a pas encore donné accès à ${noms}. Autorise-le, puis recharge la page de la conversation.`),
-      // La demande part tout de suite, dans le clic : le navigateur la refuse après une attente.
-      pilules([pilule(`Autoriser ${noms}`, () => api.permissions.request({ origins: manquants.map((x) => x.origine) }).then((ok) => (ok ? recharger() : dessiner())).catch(() => dessiner()), { principale: true })]),
-    );
+    // La demande part tout de suite, dans le clic : le navigateur la refuse après une attente.
+    return ecranCentre(`Le navigateur ne m'a pas encore donné accès à ${noms}. Autorise-le, puis recharge la page de la conversation.`,
+      { libelle: `Autoriser ${noms}`, faire: () => api.permissions.request({ origins: manquants.map((x) => x.origine) }).then((ok) => (ok ? recharger() : dessiner())).catch(() => dessiner()) });
   }
   const site = await siteDeLOnglet();
   if (site?.messagerie) {
-    return ligne(
-      message(`Cette page ${site.nom} était ouverte avant que je sois chargé : recharge-la, et je la lis.`),
-      pilules([pilule("Recharger la page", recharger, { principale: true })]),
-    );
+    return ecranCentre(`Cette page ${site.nom} était ouverte avant que je sois chargé : recharge-la, et je la lis.`, { libelle: "Recharger la page", faire: recharger });
   }
   // Hors d'une messagerie (29 nov. 2026, Jules : « un petit truc sympa pour dire : non, retourne au message ; un peu
   // drôle ») : au milieu, la police de l'accueil.
@@ -492,12 +502,12 @@ async function construire(m, lieu) {
   const ferme = { ouverte: false, occupe: false };
   if (!r.active) {
     $("retour").hidden = true;
-    m.push(ligne(message("Je suis éteint : je ne lis et n'écris rien, nulle part."), pilules([pilule("Rallumer l'extension", () => api.storage.local.set({ active: true }))])));
+    m.push(ecranCentre("Je suis éteint : je ne lis et n'écris rien, nulle part.", { libelle: "Rallumer l'extension", faire: () => api.storage.local.set({ active: true }) }));
     return ferme;
   }
   const brut = onglet ? await lieuOuvert() : null;
   ouBrut = brut;
-  if (!onglet) { m.push(ligne(message("Ouvre une page, puis clique de nouveau sur moi."))); return ferme; }
+  if (!onglet) { m.push(ecranCentre("Ouvre une page, puis clique de nouveau sur moi.")); return ferme; }
   const site = await siteDeLOnglet();
   const messagerie = brut && ["whatsapp", "gmail", "gchat"].includes(brut.site);
   const genre = messagerie || site?.messagerie ? "message" : brut?.site === "visio" || site?.visio ? "visio" : "page";
@@ -535,7 +545,7 @@ async function construire(m, lieu) {
   }
   if (!messagerie) { ou = null; m.push(await sansReponse()); return ferme; }
   ou = brut;
-  if (!ou.cle) { m.push(ligne(message(ou.site === "gmail" ? "Ouvre un mail." : "Ouvre une conversation."))); return ferme; }
+  if (!ou.cle) { m.push(ecranCentre(ou.site === "gmail" ? "Ouvre un mail, et je t'aide à y répondre." : "Ouvre une conversation, et je t'aide à y répondre.")); return ferme; }
   const actif = !!r.lieux[ou.cle];
   const activer = async (v) => {
     const lieux = { ...r.lieux };
@@ -545,6 +555,12 @@ async function construire(m, lieu) {
   // WhatsApp et Google Chat : une conversation, activée une à une ; Gmail : la boîte.
   const whatsapp = ou.site !== "gmail";
   const appli = ou.site === "gchat" ? "Google Chat" : "WhatsApp";
+  // Pas encore activée : l'écran centré seul, sans la ligne d'état ni l'interrupteur (maquette de Jules, 30 nov. 2026).
+  if (!actif) {
+    m.push(ecranCentre(whatsapp ? `Je ne lis pas la conversation avec ${ou.libelle} tant que tu ne l'as pas activée.` : "Je ne lis pas cette boîte tant que tu ne l'as pas activée.",
+      { libelle: whatsapp ? "Activer pour cette discussion" : "Activer pour cette boîte", faire: () => activer(true) }));
+    return ferme;
+  }
   lieu.push(
     el("div", { classe: "quoi" },
       el("div", { classe: "nom" }, whatsapp ? ou.libelle : ou.sujet || ou.libelle),
@@ -552,13 +568,6 @@ async function construire(m, lieu) {
         whatsapp ? (actif ? `Conversation ${appli} lue` : `Conversation ${appli} non lue`) : (actif ? "Mail lu" : "Boîte non lue"))),
     interrupteur(actif, activer, whatsapp ? "Lire cette conversation" : "Lire cette boîte"),
   );
-  if (!actif) {
-    m.push(ligne(
-      message(whatsapp ? `Je ne lis pas la conversation avec ${ou.libelle} tant que tu ne l'as pas activée.` : "Je ne lis pas cette boîte tant que tu ne l'as pas activée."),
-      pilules([pilule(whatsapp ? `Activer pour ${ou.libelle}` : "Activer pour cette boîte", () => activer(true))]),
-    ));
-    return ferme;
-  }
   return remplirChat(m);
 }
 

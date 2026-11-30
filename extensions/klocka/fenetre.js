@@ -284,7 +284,9 @@ function ouverture(occupe) {
     message(qui && ou.site !== "gmail" && ou.aToi ? `${qui} t'a écrit en dernier. Que veux-tu que je fasse ?` : "Que veux-tu que je fasse ?"),
     pilules([
       pilule(repondre, () => envoyer("repondre", { libelle: repondre }), { desactivee: occupe }),
-      // « Copier la conversation » retirée (30 nov. 2026, Jules : « pas utile »).
+      // « Copier la conversation » retirée (30 nov. 2026, Jules : « pas utile ») ; « Résumer » à la place (Jules : « résumer
+      // cette conversation, oui, c'est bien ») : l'assistant, qui a le fil sous les yeux, en fait trois parties courtes.
+      pilule(ou.site === "gmail" ? "Résumer le fil" : "Résumer la conversation", () => envoyer("dire", { texte: ou.site === "gmail" ? "Résume ce fil de mails" : "Résume cette conversation" }), { desactivee: occupe }),
     ]),
   );
 }

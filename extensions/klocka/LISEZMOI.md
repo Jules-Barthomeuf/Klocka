@@ -98,6 +98,10 @@ dictant (« confiance 4 sur 5 », « pas de mail », « relance lundi ») : `POS
 actions et la fiche. Valider fait tout : la fiche client (et sa fiche dans les Fiches), Twenty, le mail depuis la boîte
 connectée, la relance dans « À faire ». Puis « Tout est complété », en blanc, une ligne cochée par chose faite.
 
+## « Résumer » à la place de « Copier la conversation » (30 nov. 2026, Jules)
+
+En mode Message, à côté de « Répondre à … » : « Résumer la conversation » (WhatsApp, Google Chat) ou « Résumer le fil » (Gmail). L'assistant de l'extension, qui a le fil sous les yeux (et le client et le bien reconnus), répond en trois lignes : « En bref : », « Décidé : », « En suspens : » (ce qui reste à faire et qui le doit). Rien n'est posé dans la case. « Copier la conversation » est retirée.
+
 ## L'essai à droite de la barre (30 nov. 2026, Jules)
 
 « Le mode essai, un truc comme Sorte de visio mais à droite : on clique dessus et ça lance. » L'essai n'est plus dans le menu : une fiole à droite de la barre (avant Réduire), visible avant l'appel, lance d'un clic l'appel joué tout seul, dans la sorte de visio choisie (Découverte ou Présentation). Le menu « Sorte de visio » garde ses deux choix, sans icône à gauche.

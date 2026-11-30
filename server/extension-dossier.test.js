@@ -73,3 +73,12 @@ test('dossier du fil : la pilule « Répondre » répond aux questions de fait d
   assert.match(avec, /question de fait sur ce bien/);
   assert.doesNotMatch(consigneReponse({ canal: 'whatsapp', fil: 'x' }), /question de fait sur ce bien/);
 });
+
+test('extension : « Résumer » a sa forme, en trois parties, dans WhatsApp comme dans Gmail', () => {
+  for (const canal of ['whatsapp', 'mail']) {
+    const c = cadreExtension({ canal, titre: 'Paul', fil: '[10:12] Paul Dz: on fait le point ?' });
+    assert.match(c, /« En bref : »/);
+    assert.match(c, /« Décidé : »/);
+    assert.match(c, /« En suspens : »/);
+  }
+});

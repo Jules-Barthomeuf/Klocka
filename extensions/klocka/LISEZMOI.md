@@ -98,6 +98,10 @@ dictant (« confiance 4 sur 5 », « pas de mail », « relance lundi ») : `POS
 actions et la fiche. Valider fait tout : la fiche client (et sa fiche dans les Fiches), Twenty, le mail depuis la boîte
 connectée, la relance dans « À faire ». Puis « Tout est complété », en blanc, une ligne cochée par chose faite.
 
+## L'essai à droite de la barre (30 nov. 2026, Jules)
+
+« Le mode essai, un truc comme Sorte de visio mais à droite : on clique dessus et ça lance. » L'essai n'est plus dans le menu : une fiole à droite de la barre (avant Réduire), visible avant l'appel, lance d'un clic l'appel joué tout seul, dans la sorte de visio choisie (Découverte ou Présentation). Le menu « Sorte de visio » garde ses deux choix, sans icône à gauche.
+
 ## La même barre partout, les ronds de la trame (30 nov. 2026, Jules)
 
 « Le truc Klocka en haut, il n'est pas à la même place partout ; je veux que la barre du dessus soit la même. » Le panneau visio prend la barre de la fenêtre de l'extension : 44 px, un filet dessous, la flèche à 8 px du bord, « Klocka » au milieu avec son balayage, des outils de 30 px gris pâle ; il garde seulement ses outils en plus (le menu ou Recommencer, Réduire, Fermer).

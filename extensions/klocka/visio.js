@@ -1181,8 +1181,6 @@
     if (!boite) return;
     const n = Math.max(0, Math.min(1, niveaux.test || 0));
     if (n > 0.18) test.entendu = true;
-    const allumes = Math.round(n * 16);
-    boite.querySelectorAll(".barre-vu").forEach((b, i) => b.classList.toggle("allumee", i < allumes));
     const etat = boite.querySelector(".etat-test");
     // Rien ne revient de la page trois secondes après le clic : le script de la page n'a pas pris l'ordre (une page
     // ouverte avant la mise à jour de l'extension) ; la recharger le remet.
@@ -1205,6 +1203,43 @@
       etat.replaceChildren(...(test.entendu && !test.refuse ? [icone(COCHE, 13, 2.4)] : []), mot);
     }
   }
+  // Les trois ondes de la dictée de la plateforme (30 nov. 2026, Jules : « au lieu des trucs qui montent et qui
+  // descendent, les trois ondes, comme quand on utilise le micro dans la plateforme ») : la même courbe que
+  // src/components/haka/BarreEcoute.jsx, qui s'atténue aux deux bouts et ondule plus fort avec la voix.
+  function courbe(amp, freq, phase) {
+    let d = "";
+    for (let k = 0; k <= 60; k += 1) {
+      const x = k / 60;
+      const env = Math.pow(Math.sin(Math.PI * x), 1.6);
+      const y = 20 + amp * env * Math.sin(x * freq * Math.PI * 2 + phase);
+      d += `${k ? "L" : "M"}${(x * 300).toFixed(1)} ${y.toFixed(2)}`;
+    }
+    return d;
+  }
+  const ondes = { amp: 0, phase: 0, avant: 0, image: 0 };
+  function rubansMicro() {
+    const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    for (const [k, v] of Object.entries({ viewBox: "0 0 300 40", preserveAspectRatio: "none", class: "rubans", "aria-hidden": "true" })) s.setAttribute(k, v);
+    for (let i = 0; i < 3; i += 1) { const p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("vector-effect", "non-scaling-stroke"); s.append(p); }
+    if (!ondes.image) ondes.image = requestAnimationFrame(animerOndes);
+    return s;
+  }
+  function animerOndes(t) {
+    const svg = racine.querySelector(".test-micro .rubans");
+    if (!svg) { ondes.image = 0; ondes.avant = 0; return; }
+    const dt = ondes.avant ? Math.min(0.05, (t - ondes.avant) / 1000) : 0.016;
+    ondes.avant = t;
+    const n = test.actif ? Math.max(0, Math.min(1, niveaux.test || 0)) : 0;
+    ondes.amp += (n - ondes.amp) * 0.1;
+    ondes.phase += dt * (1.6 + ondes.amp * 5);
+    const calme = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const A = calme ? 1 : 1 + ondes.amp * 14;
+    const [a, b, c] = svg.querySelectorAll("path");
+    a.setAttribute("d", courbe(A, 2.4, ondes.phase));
+    b.setAttribute("d", courbe(A * 0.75, 3.3, -ondes.phase * 1.3 + 1));
+    c.setAttribute("d", courbe(A * 0.5, 1.7, ondes.phase * 0.8 + 2));
+    ondes.image = requestAnimationFrame(animerOndes);
+  }
   function testMicro() {
     // Le clic lance le test (le geste qui autorise le son), un second clic l'arrête.
     // Un test qui bloque (refusé, muet) repart au clic au lieu de s'arrêter : ce clic est le geste qui débloque le son.
@@ -1216,7 +1251,7 @@
     };
     return el("div", { classe: `test-micro${test.actif ? " actif" : ""}`, role: "meter", "aria-label": "Niveau du micro" },
       el("button", { type: "button", classe: "bouton-micro", "aria-label": test.actif ? "Arrêter le test du micro" : "Tester le micro", title: test.actif ? "Arrêter le test" : "Tester le micro", onclick: basculer }, icone(MICRO, 16, 1.8)),
-      el("span", { classe: "vu" }, ...Array.from({ length: 16 }, () => el("span", { classe: "barre-vu" }))),
+      rubansMicro(),
       el("span", { classe: "etat-test" }, test.actif ? "Parle pour tester" : "Clique sur le micro pour tester"));
   }
 
@@ -1499,9 +1534,11 @@
     .test-micro.actif .bouton-micro { background: var(--pervenche); color: var(--pervenche-fonce); }
     /* Avant l'appel, le nom, le son et le micro à la même distance l'un de l'autre (30 nov. 2026, Jules) : l'écart de .milieu, sans marge en plus. */
     .avant-appel .segments { margin: 0; }
-    .test-micro .vu { flex: 1; display: flex; align-items: center; gap: 4px; min-width: 0; }
-    .barre-vu { flex: 1; height: 4px; border-radius: 2px; background: repeating-linear-gradient(90deg, var(--bord-doux) 0 3px, transparent 3px 5px); }
-    .barre-vu.allumee { height: 10px; background: var(--pervenche); }
+    .test-micro .rubans { flex: 1; min-width: 0; height: 32px; overflow: visible; }
+    .rubans path { fill: none; stroke-width: 1.5; stroke-linecap: round; }
+    .rubans path:nth-child(1) { stroke: var(--pervenche); opacity: .9; }
+    .rubans path:nth-child(2) { stroke: var(--pervenche); opacity: .5; }
+    .rubans path:nth-child(3) { stroke: var(--encre); opacity: .35; }
     .etat-test { display: inline-flex; align-items: center; gap: 5px; flex: none; font-size: 13px; color: var(--brume); white-space: nowrap; }
     .etat-test.ok { color: var(--menthe); }
     .etat-test.refuse { color: var(--alerte); }

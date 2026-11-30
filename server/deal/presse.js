@@ -95,7 +95,7 @@ export async function presseDuDossier(dealId, { lancer = false, relancer = false
   const sujet = sujetDuDossier(deal);
   const garde = Records.filter(GARDE, { deal_id: dealId })[0] || null;
   const aJour = !!garde && garde.cle === cleDe(sujet);
-  const vu = { ok: true, locataire: sujet.locataire, ville: sujet.ville, articles: aJour ? garde.articles || [] : [], le: aJour ? garde.le : null };
+  const vu = { ok: true, locataire: sujet.locataire, ville: sujet.ville, articles: aJour ? avecMasques(garde.articles, garde.masques) : [], le: aJour ? garde.le : null };
   if (!sujet.locataire || !sujet.ville) return { ...vu, articles: [], le: null, manque: !sujet.locataire ? 'le nom du locataire' : 'la ville' };
   if (enCours.has(dealId)) return attendre ? enCours.get(dealId) : { ...vu, en_cours: true };
   // L'échec de la dernière recherche, dit une fois.
@@ -109,7 +109,7 @@ export async function presseDuDossier(dealId, { lancer = false, relancer = false
       if (!r.ok) { erreurs.set(dealId, r.error); return { ...vu, ok: false, error: r.error }; }
       const donnees = { deal_id: dealId, cle: cleDe(sujet), articles: r.articles, le: new Date().toISOString() };
       if (garde) Records.update(GARDE, garde.id, donnees); else Records.create(GARDE, donnees);
-      return { ...vu, articles: r.articles, le: donnees.le };
+      return { ...vu, articles: avecMasques(r.articles, garde?.masques), le: donnees.le };
     } catch (e) {
       const error = `La recherche n'a pas abouti : ${e?.message || e}`;
       erreurs.set(dealId, error);
@@ -118,4 +118,28 @@ export async function presseDuDossier(dealId, { lancer = false, relancer = false
   })();
   enCours.set(dealId, travail);
   return attendre ? travail : { ...vu, en_cours: true };
+}
+
+/** Pure : les articles, chacun avec `masque` (masqué article par article par l'équipe, 30 nov. 2026, Jules). */
+export const avecMasques = (articles = [], masques = []) => {
+  const m = new Set(masques || []);
+  return (articles || []).map((a) => ({ ...a, masque: m.has(a.url) }));
+};
+
+/** Les articles gardés et montrés d'un dossier, sans rien lancer (le client, le lien public d'un projet). */
+export function presseGardee(dealId) {
+  if (!dealId) return [];
+  const g = Records.filter(GARDE, { deal_id: dealId })[0];
+  return avecMasques(g?.articles, g?.masques).filter((a) => !a.masque).map(({ masque, ...a }) => a);
+}
+
+/** Masque ou remontre un article du dossier (par son adresse). La liste survit aux relances de la recherche. */
+export function masquerArticle(dealId, url, masque = true) {
+  const g = Records.filter(GARDE, { deal_id: dealId })[0];
+  if (!g) return { ok: false, statut: 404, error: 'Aucune presse pour ce dossier.' };
+  if (!(g.articles || []).some((a) => a.url === url)) return { ok: false, statut: 404, error: 'Article introuvable.' };
+  const masques = new Set(g.masques || []);
+  if (masque) masques.add(url); else masques.delete(url);
+  Records.update(GARDE, g.id, { masques: [...masques] });
+  return { ok: true, articles: avecMasques(g.articles, [...masques]) };
 }

@@ -214,15 +214,17 @@ export function ApercuBodacc({ siren = null, nomDeRepli = null }) {
  * Géorisques : le rapport « Les risques près de chez moi » de l'adresse du bien (le serveur la situe), sinon l'accueil de
  * Géorisques. Dans les diagnostics (26 nov. 2026, Jules).
  */
-export function ApercuGeorisques({ adresse }) {
+// `url` : le lien déjà calculé (le lien public, sans compte : la route exige d'être connecté, son refus renvoyait le visiteur
+// à la page de connexion) ; alors rien n'est demandé.
+export function ApercuGeorisques({ adresse, url = undefined }) {
   const q = useQuery({
     queryKey: ["georisques", adresse || ""],
     queryFn: () => base44.request("GET", `/api/marche/georisques?adresse=${encodeURIComponent(adresse)}`),
-    enabled: !!String(adresse || "").trim(),
+    enabled: url === undefined && !!String(adresse || "").trim(),
     staleTime: 60 * 60_000,
     retry: false,
   });
-  return <ApercuSite visuel={<VisuelFiche nom="Géorisques" sousTitre="Les risques à cette adresse" risques />} libelle="Voir sur Géorisques" url={q.data?.url || "https://www.georisques.gouv.fr/"} aspect="h-[168px]" petit debordant />;
+  return <ApercuSite visuel={<VisuelFiche nom="Géorisques" sousTitre="Les risques à cette adresse" risques />} libelle="Voir sur Géorisques" url={url || q.data?.url || "https://www.georisques.gouv.fr/"} aspect="h-[168px]" petit debordant />;
 }
 
 

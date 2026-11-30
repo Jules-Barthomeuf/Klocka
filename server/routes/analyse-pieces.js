@@ -29,6 +29,14 @@ export function monterAnalysePieces(app) {
     if (r.statut) return res.status(r.statut).json({ error: r.error });
     ok(res, r);
   }));
+  // Masquer ou remontrer un article (30 nov. 2026, Jules : « masquer article par article ») : vaut pour l'Analyse et
+  // les Actualités du projet ; le client ne voit plus l'article.
+  app.post('/api/preanalyse/dossiers/:dealId/presse/masquer', wrap(async (req, res) => {
+    const { masquerArticle } = await import('../deal/presse.js');
+    const r = masquerArticle(req.params.dealId, String(req.body?.url || ''), req.body?.masque !== false);
+    if (!r.ok) return res.status(r.statut || 400).json({ error: r.error });
+    ok(res, r);
+  }));
   app.post('/api/preanalyse/dossiers/:dealId/presse', wrap(async (req, res) => {
     const { presseDuDossier } = await import('../deal/presse.js');
     const r = await presseDuDossier(req.params.dealId, { relancer: true });

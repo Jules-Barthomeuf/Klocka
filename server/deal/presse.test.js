@@ -6,7 +6,7 @@ import path from 'path';
 
 process.env.KLOCKA_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'klocka-presse-'));
 const { Records } = await import('../db.js');
-const { articlesDeLaReponse, consignePresse, presseDuDossier, sujetDuDossier } = await import('./presse.js');
+const { articlesDeLaReponse, consignePresse, masquerArticle, presseDuDossier, presseGardee, sujetDuDossier } = await import('./presse.js');
 
 test('la consigne nomme le commerce et la ville, et demande des lignes à colonnes', () => {
   const c = consignePresse({ locataire: 'K-Way', ville: 'Quimper', adresse: '12 rue Kéréon, 29000 Quimper' });
@@ -64,4 +64,22 @@ test('la recherche tourne en fond, puis se garde ; sans locataire, rien ne part'
   assert.equal(relance.en_cours, true);
   assert.equal(relance.articles.length, 1);
   assert.equal((await presseDuDossier('d-introuvable')).statut, 404);
+  // Le lien public d'un projet lit ce qui est gardé, sans rien lancer.
+  assert.equal(presseGardee('d-presse')[0].titre, 'Pillé');
+  assert.deepEqual([presseGardee('d-vide'), presseGardee(null)], [[], []]);
+});
+
+test('un article masqué disparaît pour le client, reste grisé pour l\'équipe, et survit à une relance', async () => {
+  Records.create('Deal', { deal_id: 'd-masque', lots: [{ lot: { locataire_nom: { valeur: 'K-Way' }, adresse: { valeur: { ville: 'Quimper' } } } }] });
+  const lignes = '2026-10-17 | Ouest-France | Pillé | https://www.ouest-france.fr/a | x\n2026-10-27 | Ouest-France | Rouvert | https://www.ouest-france.fr/b | y';
+  const chercher = async () => ({ final: lignes, sources: [{ url: 'https://www.ouest-france.fr/a' }, { url: 'https://www.ouest-france.fr/b' }] });
+  await presseDuDossier('d-masque', { lancer: true, attendre: true, chercher });
+  assert.equal(masquerArticle('d-masque', 'https://www.ouest-france.fr/a').ok, true);
+  assert.deepEqual(presseGardee('d-masque').map((a) => a.titre), ['Rouvert']);
+  assert.deepEqual((await presseDuDossier('d-masque')).articles.map((a) => [a.titre, a.masque]), [['Rouvert', false], ['Pillé', true]]);
+  await presseDuDossier('d-masque', { relancer: true, attendre: true, chercher });
+  assert.deepEqual(presseGardee('d-masque').map((a) => a.titre), ['Rouvert']);
+  masquerArticle('d-masque', 'https://www.ouest-france.fr/a', false);
+  assert.equal(presseGardee('d-masque').length, 2);
+  assert.equal(masquerArticle('d-masque', 'https://ailleurs.fr/z').statut, 404);
 });

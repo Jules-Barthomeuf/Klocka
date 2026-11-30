@@ -7,9 +7,10 @@ import PlanCadastral from "./PlanCadastral";
 import { nf } from "./SecteurChiffres";
 import { useEdition, ValeurEditable, Bloc } from "./EditionEnPlace";
 import { InfoDot } from "./SecteurChiffres";
-import { Carte } from "./Cartes";
+import { Carte, EnTeteOnglet } from "./Cartes";
 import ContexteVente from "./ContexteVente";
 import { ApercuGeorisques } from "./LocataireLiensSociaux";
+import CartesPresse from "@/components/analyse/CartesPresse";
 
 // L'onglet Bien : le contexte de la vente en tête, puis le local en cartes, une par
 // information (activité, détenu depuis, surface, dernière vente), au registre
@@ -70,6 +71,39 @@ function TeteCarte({ label, info = null, droite = null }) {
       <InfoDot texte={info} />
       {droite && <span className="ml-auto flex-none">{droite}</span>}
     </div>
+  );
+}
+
+/**
+ * Actualités, en bas de l'onglet Bien (30 nov. 2026, Jules : « une partie Actualités avec les documents de presse » ; puis
+ * « Actualités comme Bien, et dessous des trucs dessinés avec le titre, un peu comme Géorisques, au style de /Dossiers ») :
+ * le titre au pas de celui de l'onglet, puis une carte par article, en verre comme les cartes de dossiers (CarteDossier) :
+ * le titre de l'article en gras et le journal dessous, une page de journal dessinée, penchée, qui sort de la carte au
+ * survol ; en bas, la date et « Lire l'article ». Les articles viennent de l'onglet Presse de l'Analyse du dossier
+ * (server/deal/presse.js) : l'équipe lance la recherche si rien n'est gardé, le client et le lien public lisent ce qui
+ * l'est. Sans article, rien.
+ */
+function Actualites({ project, isPublic }) {
+  // En Éditeur, l'équipe voit aussi les articles masqués, grisés, avec de quoi les remontrer (30 nov. 2026, Jules :
+  // « masquer article par article ») ; en Lecture, comme le client, seulement ceux qui sont montrés.
+  const enEdition = !!useEdition()?.onChamp;
+  const q = useQuery({
+    queryKey: ["projet-presse", project.id],
+    queryFn: () => base44.request("GET", `/api/projets/${project.id}/presse`),
+    enabled: !isPublic && !!project.id && !!project.deal_id,
+    staleTime: 300_000,
+    refetchInterval: (r) => (r.state.data?.en_cours ? 5000 : false),
+  });
+  const tous = isPublic ? project.presse || [] : q.data?.articles || [];
+  const articles = enEdition ? tous : tous.filter((a) => !a.masque);
+  if (!articles.length) return null;
+  return (
+    <Bloc id="bien-actualites" titre="Actualités">
+      <section className="mt-6">
+        <EnTeteOnglet titre="Actualités" />
+        <CartesPresse articles={articles} dealId={enEdition && !isPublic ? project.deal_id : null} />
+      </section>
+    </Bloc>
   );
 }
 
@@ -198,7 +232,7 @@ export default function BienProjet({ project, isPublic = false }) {
   const gauche = montrerPlan || enEdition || !!String(project.contexte_vente || "").trim();
   // Géorisques en haut de la colonne de droite, au-dessus de l'activité (26 nov. 2026, Jules : « Géorisques, mets-le en
   // haut dans la colonne, au-dessus d'Activité » ; avant, sous Équipement) : le rapport des risques de l'adresse du bien.
-  const georisques = project.adresse_complete ? <Bloc id="bien-georisques" titre="Géorisques"><ApercuGeorisques adresse={project.adresse_complete} /></Bloc> : null;
+  const georisques = project.adresse_complete ? <Bloc id="bien-georisques" titre="Géorisques"><ApercuGeorisques adresse={project.adresse_complete} url={isPublic ? project.georisques_url || null : undefined} /></Bloc> : null;
 
   return (
     <div className="flex flex-col gap-5">
@@ -238,6 +272,7 @@ export default function BienProjet({ project, isPublic = false }) {
           {avecEquipements && <CarteEquipements project={project} />}
         </>
       )}
+      <Actualites project={project} isPublic={isPublic} />
     </div>
   );
 }

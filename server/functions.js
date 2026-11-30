@@ -173,7 +173,12 @@ export const functions = {
     const { ficheGardee, liensTrouvesGardes, avisGoogleGarde } = await import('./liens-locataire.js');
     const societe_locataire = await ficheGardee(cases?.siren_locataire).catch(() => null);
     const liens_trouves = liensTrouvesGardes(project)?.liens || [];
-    return { success: true, project: { ...projetPourLePublic(project), cases, secteur: secteurGarde(project.id), parcelle_cadastre: parcelleGardee(project), societe_locataire, liens_trouves, avis_google: avisGoogleGarde(project) } };
+    // Les actualités gardées du dossier (onglet Bien, 30 nov. 2026) : le visiteur ne lance pas la recherche.
+    const presse = (await import('./deal/presse.js')).presseGardee(project.deal_id);
+    // Le lien du rapport Géorisques de l'adresse (30 nov. 2026) : la route /api/marche/georisques exige un compte, et son
+    // refus renvoyait le visiteur à la connexion dès l'onglet Bien.
+    const georisques_url = project.adresse_complete ? await (await import('./parcelle-projet.js')).lienGeorisques(project.adresse_complete).catch(() => null) : null;
+    return { success: true, project: { ...projetPourLePublic(project), cases, secteur: secteurGarde(project.id), parcelle_cadastre: parcelleGardee(project), societe_locataire, liens_trouves, avis_google: avisGoogleGarde(project), presse, georisques_url } };
   },
 
   searchProjects({ searchTerm } = {}, { user }) {

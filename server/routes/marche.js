@@ -363,6 +363,23 @@ export function monterMarche(app) {
     ok(res, { liens: r.liens || [], siren: r.siren || null, erreur: r.ok ? null : r.error });
   }));
 
+  // Les actualités du bien, en bas de l'onglet Bien (30 nov. 2026, Jules) : la presse du dossier du projet
+  // (server/deal/presse.js). L'équipe lance la recherche si rien n'est gardé ; le client lit ce qui l'est.
+  app.get('/api/projets/:id/presse', wrap(async (req, res) => {
+    const user = currentUser(req);
+    if (!user) return res.status(401).json({ error: 'Not authenticated' });
+    const projet = Records.get('Project', req.params.id);
+    if (!projet) return res.status(404).json({ error: 'Projet introuvable' });
+    const { projetVisiblePar } = await import('../acces-entites.js');
+    if (user.role !== 'admin' && !projetVisiblePar(user)(projet)) return res.status(403).json({ error: 'Accès refusé' });
+    if (!projet.deal_id) return ok(res, { articles: [] });
+    const P = await import('../deal/presse.js');
+    // Le client ne voit pas les articles masqués ; l'équipe les voit, grisés, pour les remontrer.
+    if (user.role !== 'admin') return ok(res, { articles: P.presseGardee(projet.deal_id), en_cours: false });
+    const r = await P.presseDuDossier(projet.deal_id, { lancer: true });
+    ok(res, { articles: r.articles || [], en_cours: !!r.en_cours });
+  }));
+
   // Le résumé des avis Google du locataire (26 nov. 2026, Jules) : lu sur sa fiche Google Maps par l'équipe, gardé
   // sept jours ; le client lit ce qui est gardé (server/liens-locataire.js).
   app.get('/api/projets/:id/avis-google', wrap(async (req, res) => {

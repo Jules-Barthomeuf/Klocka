@@ -28,7 +28,14 @@ export const OUTILS_NAVIGATEUR = [
     description: "Écrit un message dans la case de réponse de la conversation ouverte (WhatsApp Web, Google Chat) ou du mail ouvert (Gmail). Rien ne part : la personne relit et envoie elle-même. Le texte complet, prêt à envoyer, à sa place et à la première personne ; aucun avis ni jugement qu'elle n'a pas donné ; tutoyer ou vouvoyer comme la personne le fait dans SES messages (la consigne le dit), jamais d'après l'autre ; pour un mail, sans objet ni signature. Après, ne recopie pas le texte dans ta réponse : dis en une ligne que c'est posé.",
     input_schema: {
       type: 'object',
-      properties: { texte: { type: 'string', description: 'le message, prêt à envoyer' } },
+      properties: {
+        texte: { type: 'string', description: 'le message, prêt à envoyer' },
+        // Un mail nouveau dans Gmail (30 nov. 2026, Jules : « je veux que ça écrive dans le mail ») : à quelqu'un d'autre
+        // que le fil ouvert, une fenêtre « Nouveau message » avec le destinataire et l'objet.
+        nouveau: { type: 'boolean', description: "Gmail seulement : vrai pour un mail nouveau (un autre destinataire ou un autre sujet que le fil ouvert) ; il s'ouvre dans une fenêtre « Nouveau message »" },
+        a: { type: 'string', description: "Gmail, mail nouveau : l'adresse du destinataire (cherchée dans la plateforme ou Twenty CRM, jamais devinée)" },
+        objet: { type: 'string', description: "Gmail, mail nouveau : l'objet" },
+      },
       required: ['texte'],
     },
   },
@@ -43,11 +50,16 @@ export const OUTILS_NAVIGATEUR = [
 ];
 
 const NOMS = new Set(OUTILS_NAVIGATEUR.map((o) => o.name));
+
+// Les outils de mail de la plateforme (30 nov. 2026, Jules : « pourquoi ça met ça ? je veux que ça écrive dans le mail ») :
+// dans l'extension, leur brouillon partait dans le chat de Klocka, que la petite fenêtre ne montre pas, avec « écris
+// envoie ». Ils sont retirés : un mail s'écrit dans Gmail (poser_brouillon), et la personne l'envoie elle-même.
+export const OUTILS_MAIL_PLATEFORME = new Set(['mail', 'mail_agent', 'mail_libre', 'preparer_mail', 'retoucher_brouillon', 'envoyer_mail']);
 export const estOutilNavigateur = (nom) => NOMS.has(nom);
 
 export const LIBELLES_NAVIGATEUR = {
   lire_conversation_whatsapp: (i) => `Je lis la conversation avec ${i?.nom || 'ce contact'}`,
-  poser_brouillon: () => "J'écris le message dans la case de réponse",
+  poser_brouillon: (i) => (i?.nouveau ? `J'ouvre un nouveau message${i?.a ? ` pour ${String(i.a).slice(0, 80)}` : ''} dans Gmail` : "J'écris le message dans la case de réponse"),
   ranger_conversation: () => 'Je regarde ce qui revient à chaque fiche',
 };
 
@@ -61,7 +73,7 @@ export function cadreExtension(contexte = {}) {
       '',
       '',
       `TU ES DANS L'EXTENSION KLOCKA DU NAVIGATEUR, avec ${propre(contexte.moi, 80) || 'un membre de l\'équipe'}, en mode message, sur une page qui n'est ni WhatsApp, ni Gmail, ni Google Chat : tu ne vois pas la page et ne lis aucune conversation. Tu as tous tes outils de la plateforme (dossiers, projets, fiches, rappels, notes…).`,
-      "- poser_brouillon : un message à écrire (WhatsApp, mail) ; il s'affiche dans le chat pour être copié, rien ne part. Ne lis aucune conversation et ne range rien : ici, il n'y en a pas.",
+      "- poser_brouillon : un message à écrire (WhatsApp, mail) ; il s'affiche dans le chat pour être copié, rien ne part. Ne lis aucune conversation et ne range rien : ici, il n'y en a pas. Pas d'autre moyen d'écrire un mail : rien ne s'envoie d'ici (ne dis jamais d'écrire « envoie »).",
       "Réponds court : une ou deux phrases, en tutoyant, sans markdown. Une question sur un dossier, un projet ou une personne : cherche dans la plateforme avec tes outils, comme dans le chat de Klocka.",
       `Pour un message à écrire : ${consigneRegistre('')} ${CONSIGNE_AERER}`,
       ...lignesDeStyle(contexte.style),
@@ -82,8 +94,9 @@ export function cadreExtension(contexte = {}) {
       // Gmail sans mail ouvert (29 nov. 2026, Jules : « on peut créer un truc from scratch ») : un mail nouveau.
       ? "- poser_brouillon : aucun mail n'est ouvert : c'est un mail nouveau, posé dans une fenêtre « Nouveau message » de Gmail (le corps seul ; dis l'objet et le destinataire dans ta réponse, en une ligne) ; rien ne part."
       : mail
-      ? '- poser_brouillon : écrire la réponse dans le mail ouvert ; rien ne part.'
+      ? "- poser_brouillon : écrire la réponse dans le mail ouvert ; rien ne part. Un mail à quelqu'un d'autre ou sur un autre sujet que ce fil (« mets un mail à Jean Bozec pour… ») : poser_brouillon avec nouveau, a (son adresse, trouvée dans la plateforme ou Twenty CRM) et objet ; il s'ouvre dans une fenêtre « Nouveau message »."
       : `- poser_brouillon : écrire un message dans la case de cette conversation ; rien ne part.\n- lire_conversation_whatsapp : lire une autre conversation ${appli} activée (« la question de Christophe » : lis la conversation de Christophe avant d'écrire).\n- ranger_conversation : garder dans Klocka ce que dit cette conversation, avec le OK de la personne.`,
+    "Tu n'as pas d'autre moyen d'écrire un mail ou un message que poser_brouillon : pas de brouillon dans le chat de la plateforme, et rien ne s'envoie d'ici, c'est la personne qui envoie depuis sa messagerie (ne lui dis jamais d'écrire « envoie »).",
     "Réponds court : une ou deux phrases, en tutoyant, sans markdown. Un message à écrire passe par poser_brouillon ; ensuite ta réponse tient en une phrase (« C'est dans la case, à relire. »), sans recopier ni résumer le message : la personne le lit dans la case. Ajoute une phrase seulement si tu as un doute à signaler (un nom, un dossier, un chiffre incertain). Une question sur un dossier, un projet ou une personne : cherche dans la plateforme avec tes outils, comme dans le chat de Klocka.",
     // « Résumer » (30 nov. 2026, Jules) : la seule réponse longue de l'extension, en trois parties fixes.
     "Une demande de résumé de cette conversation (« résume », « fais le point ») : ne pose rien dans la case ; réponds en trois parties, chacune sur sa ligne et en une ou deux phrases, sans markdown : « En bref : » ce dont il s'agit ; « Décidé : » ce qui est convenu (« Rien de décidé. » sinon) ; « En suspens : » ce qui reste à faire ou à répondre, et qui le doit (toi ou l'autre, par son prénom). Les faits du fil seulement, avec les dates et les chiffres tels qu'ils y sont.",

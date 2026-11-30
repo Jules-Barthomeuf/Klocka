@@ -74,8 +74,34 @@ const caseDeReponse = () => document.querySelector('div.adn ~ div div[contentedi
 
 // Un mail nouveau (aucun mail ouvert) : le corps de la fenêtre « Nouveau message », ouverte au besoin.
 const caseNouveau = () => document.querySelector('div[role="dialog"] div[contenteditable="true"][role="textbox"], div.M9 div.Am[contenteditable="true"]');
-async function ecrireNouveau(texte) {
-  let champ = caseNouveau();
+// Le destinataire et l'objet d'une fenêtre « Nouveau message » (30 nov. 2026) : le champ « À » est une liste de
+// personnes (on y tape l'adresse, puis Entrée en fait une étiquette), l'objet un champ simple.
+function remplirChamp(champ, valeur) {
+  if (!champ || !valeur) return false;
+  champ.focus();
+  const proto = Object.getPrototypeOf(champ);
+  const pose = Object.getOwnPropertyDescriptor(proto, "value")?.set;
+  if (pose) pose.call(champ, valeur); else champ.value = valeur;
+  champ.dispatchEvent(new Event("input", { bubbles: true }));
+  champ.dispatchEvent(new Event("change", { bubbles: true }));
+  return true;
+}
+function remplirEnTete(fenetre, { a = "", objet: sujet = "" } = {}) {
+  const r = { a: false, objet: false };
+  const champA = fenetre?.querySelector('input[aria-label^="À"], input[aria-label^="To"], input[name="to"], textarea[name="to"], div[name="to"] input, input[peoplekit-id]');
+  if (a && champA && remplirChamp(champA, a)) {
+    champA.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", keyCode: 13, bubbles: true }));
+    champA.blur();
+    r.a = true;
+  }
+  const champObjet = fenetre?.querySelector('input[name="subjectbox"]');
+  if (sujet && champObjet) r.objet = remplirChamp(champObjet, sujet);
+  return r;
+}
+
+async function ecrireNouveau(texte, { force = false, a = "", objet: sujet = "" } = {}) {
+  // Un mail nouveau alors qu'un autre est ouvert : une nouvelle fenêtre, jamais la réponse au fil ouvert.
+  let champ = force ? null : caseNouveau();
   if (!champ) {
     const bouton = [...document.querySelectorAll('div[role="button"]')].find((b) => /^(nouveau message|écrire|compose)$/i.test((b.innerText || "").trim()));
     if (!bouton) return false;
@@ -83,7 +109,10 @@ async function ecrireNouveau(texte) {
     champ = await attendre(caseNouveau);
   }
   if (champ && brouillonDe(champ)) viderBrouillon(champ);
-  return !!champ && globalThis.klockaPoser(champ, texte, { remplacer: false });
+  const fenetre = champ?.closest('div[role="dialog"], div.M9, table.iN') || null;
+  const entete = force ? remplirEnTete(fenetre, { a, objet: sujet }) : { a: false, objet: false };
+  const ok = !!champ && (await globalThis.klockaPoser(champ, texte, { remplacer: false }));
+  return force ? { ok, ...entete } : ok;
 }
 
 async function ecrire(texte) {
@@ -122,6 +151,7 @@ api.runtime.onMessage.addListener((msg, _de, repondre) => {
   } else if (msg?.quoi === "lire") {
     repondre(lire());
   } else if (msg?.quoi === "ecrire") {
+    if (msg.nouveau) { ecrireNouveau(msg.texte, { force: true, a: msg.a || "", objet: msg.objet || "" }).then((r) => repondre(r)); return true; }
     ecrire(msg.texte).then((ok) => repondre({ ok }));
     return true;
   }

@@ -82,3 +82,14 @@ test('extension : « Résumer » a sa forme, en trois parties, dans WhatsApp com
     assert.match(c, /« En suspens : »/);
   }
 });
+
+test('extension : un mail s\'écrit dans Gmail (nouveau message pour un autre destinataire), jamais dans le chat de la plateforme', async () => {
+  const N = await import('./ak/extension.js');
+  for (const nom of ['mail', 'mail_agent', 'mail_libre', 'preparer_mail', 'envoyer_mail']) assert.ok(N.OUTILS_MAIL_PLATEFORME.has(nom), nom);
+  const poser = N.OUTILS_NAVIGATEUR.find((o) => o.name === 'poser_brouillon');
+  assert.deepEqual(Object.keys(poser.input_schema.properties), ['texte', 'nouveau', 'a', 'objet']);
+  const c = cadreExtension({ canal: 'mail', titre: 'Facture Qonto', fil: 'De : Qonto\nVotre facture.' });
+  assert.match(c, /poser_brouillon avec nouveau, a .* et objet/);
+  assert.match(c, /ne lui dis jamais d'écrire « envoie »/);
+  assert.equal(N.LIBELLES_NAVIGATEUR.poser_brouillon({ nouveau: true, a: 'jean.bozec@sesam.immo' }), "J'ouvre un nouveau message pour jean.bozec@sesam.immo dans Gmail");
+});

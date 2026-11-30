@@ -165,13 +165,15 @@ async function outilNavigateur(tabId, lieu, ou, { nom, input = {} }, { surBrouil
       else await ajouter(cle, { de: "assistant", texte: "", brouillon: { texte, pose: false, site: "libre" } });
       return { ok: true, pose: false, a_dire: "Le message est montré dans le chat, à copier. Ne le recopie pas et ne le résume pas ; une phrase seulement si un doute est à signaler." };
     }
-    const pose = await page(tabId, { quoi: "ecrire", texte }).catch(() => ({ ok: false }));
+    // Un mail nouveau (30 nov. 2026) : une fenêtre « Nouveau message » avec le destinataire et l'objet, même si un autre mail est ouvert.
+    const nouveau = ou.site === "gmail" && !!input.nouveau;
+    const pose = await page(tabId, { quoi: "ecrire", texte, ...(nouveau ? { nouveau: true, a: String(input.a || "").trim(), objet: String(input.objet || "").trim() } : {}) }).catch(() => ({ ok: false }));
     // Pendant une réponse de l'assistant, le brouillon rejoint sa réponse (un seul message, un seul portrait).
     if (surBrouillon) surBrouillon({ texte, pose: !!pose?.ok, site: ou.site });
     else await ajouter(cle, { de: "assistant", texte: "", brouillon: { texte, pose: !!pose?.ok, site: ou.site } });
     // Le résultat dit au modèle quoi répondre : la personne lit le message dans la case, le chat ne le résume pas.
     return pose?.ok
-      ? { ok: true, pose: true, a_dire: "C'est écrit dans la case ; l'extension l'affiche déjà. Ne dis rien de plus, sauf un doute précis à signaler (un nom, un dossier, un chiffre), en une phrase." }
+      ? { ok: true, pose: true, ...(nouveau ? { nouveau_message: true, destinataire_pose: !!pose.a, objet_pose: !!pose.objet } : {}), a_dire: nouveau ? `C'est écrit dans une fenêtre « Nouveau message » de Gmail${pose.a ? "" : " (le destinataire n'a pas pu être rempli : dis-le, avec l'adresse)"}. Une phrase : à qui, et que c'est à relire avant d'envoyer.` : "C'est écrit dans la case ; l'extension l'affiche déjà. Ne dis rien de plus, sauf un doute précis à signaler (un nom, un dossier, un chiffre), en une phrase." }
       : { ok: false, error: "La case de réponse est introuvable ; le texte est montré dans le chat, à copier." };
   }
   if (nom === "ranger_conversation") {

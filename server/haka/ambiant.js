@@ -248,7 +248,8 @@ async function rangerPieces(charge, { user, uploadDir }) {
     const mail = Records.get('MailRecu', id);
     if (!mail) continue;
     Records.update('MailRecu', id, { haka_attente_rangement: false });
-    const r = await ingererPiecesJointes(Records.get('MailRecu', id), uploadDir || CHEMIN_UPLOADS, user || null, undefined, { ranger: !SIMULER });
+    // Le oui range les pièces dans la Data Room, sans l'ancien Drive à plat (30 nov. 2026, Jules).
+    const r = await ingererPiecesJointes(Records.get('MailRecu', id), uploadDir || CHEMIN_UPLOADS, user || null, undefined, { ranger: !SIMULER, dataRoom: true });
     deposes.push(...(r.deposes || []));
     erreurs.push(...(r.erreurs || []));
   }

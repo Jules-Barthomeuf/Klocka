@@ -61,8 +61,12 @@ export async function rattacherMailsOrphelins() {
     const parLaConversation = dossierDeLaConversation(mail, contexte);
     let deal = parLaConversation ? Records.findBy('Deal', 'deal_id', parLaConversation) : null;
     if (!deal && !porteUneFiche(mail)) {
+      // Par l'expéditeur seul, seulement s'il n'a qu'un dossier ouvert (30 nov. 2026, Jules : un agent qui envoyait les
+      // pièces de trois biens en trois mails les voyait toutes entrer dans le plus récent). Plusieurs : le mail reste
+      // sans dossier, l'équipe le range.
       const expediteur = String(mail.de_email).toLowerCase();
-      deal = ouverts.find((d) => String(d.contact_agent_email).toLowerCase() === expediteur) || null;
+      const siens = ouverts.filter((d) => String(d.contact_agent_email).toLowerCase() === expediteur);
+      deal = siens.length === 1 ? siens[0] : null;
     }
     if (!deal) continue;
 

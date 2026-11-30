@@ -117,6 +117,16 @@ test('le rattachement par l\'agent ne prend jamais une fiche : elle fait un nouv
   assert.equal(porteUneFiche(Records.get('MailRecu', fiche.id)), true);
 });
 
+// Le cas de Nora (30 nov. 2026, Jules) : trois fiches du même agent, trois dossiers, puis les pièces de chacun dans trois
+// mails à part. Sans fil ni sujet commun, le plus récent dossier les prenait toutes.
+test('un agent qui a plusieurs dossiers ouverts : ses mails hors fil ne se rattachent à aucun', async () => {
+  const agent = 'agent.trois@exemple.fr';
+  for (const id of ['brest-1', 'brest-2', 'brest-3']) Records.create('Deal', { deal_id: id, contact_agent_email: agent, statut: 'analyse', lots: [] });
+  const mails = ['Documents rue de Siam', 'Documents Kerinou', 'Docs Recouvrance'].map((objet) => Records.create('MailRecu', { de_email: agent, objet, date: new Date().toISOString(), pieces_jointes: [piece('BAIL.pdf')], deal_id: null }));
+  await rattacherMailsOrphelins();
+  for (const m of mails) assert.equal(Records.get('MailRecu', m.id).deal_id, null);
+});
+
 // La détection reprise (19 oct. 2026, Jules : « ça ne détecte pas bien ce qu'est une fiche commerciale »).
 test('un nom qui dit la fiche l\'emporte ; devis, CV, mandat, présentation d\'agence n\'en sont pas', () => {
   const noms = (m) => piecesFiche(m).map((p) => p.nom);

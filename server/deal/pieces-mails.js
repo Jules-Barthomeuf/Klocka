@@ -243,7 +243,9 @@ export async function ingererEnAttente(uploadDir, user = null) {
   const lignes = [];
   for (const mail of aTraiter) {
     try {
-      const r = await ingererPiecesJointes(mail, uploadDir, user);
+      // Dans la Data Room seulement (30 nov. 2026, Jules : « on ne lui a rien demandé et ça a créé un dossier Drive ») :
+      // ni Drive, ni ancienne lecture ; le Drive se fait par « Ranger dans le Drive » de la Data Room.
+      const r = await ingererPiecesJointes(mail, uploadDir, user, undefined, { dataRoom: true });
       documents += r.deposes.length;
       classes += r.drive?.classes || 0;
       if (r.monday) fiches += 1;

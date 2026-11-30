@@ -54,7 +54,6 @@ import { FField, FInput, FTextarea } from "../components/admin/FormField";
 import { travauxDuProjet, travauxParDefautListe } from "@/components/simulator/CalculFinancier";
 import { BoutonOutil, BoutonPrincipal, Filtres, Recherche, TitrePage, LigneTitre } from "@/components/mandataire/elements";
 import TitreDossiersProjets from "@/components/preanalyse/TitreDossiersProjets";
-import { Ecarts } from "@/components/preanalyse/EtapeProjet";
 import { MenuEtapesDroite } from "@/components/preanalyse/EtapesDossier";
 import { ETAPES_MENU } from "@/lib/dossiers-architecture";
 import { ETAPES_PROJET, statutLabels } from "@/components/projet/CarteProjet";
@@ -1543,13 +1542,7 @@ export default function AdminProjets() {
         {/* Sur la page du projet, les onglets passent sous « Simulateur complet » (30 oct. 2026, Jules) ; ailleurs
             (photos), ils restent ici. */}
         {!pageAvecOnglets && ongletsProjet("mt-5")}
-        {/* Ce qui a été changé pour le client et ne dit plus ce que dit l'analyse du dossier (26 nov. 2026) : l'éditeur est
-            l'étape Projet du dossier ; « Revenir à l'analyse » relit le projet. */}
-        {editingProject?.deal_id && (
-          <div className="mt-4">
-            <Ecarts dealId={editingProject.deal_id} onRevenu={() => base44.entities.Project.get(editingProject.id).then((p) => { if (p) handleEdit(p); }).catch(() => {})} />
-          </div>
-        )}
+        {/* Plus de bloc « Modifié pour le client, différent de l'analyse » (30 nov. 2026, Jules : « ne mets pas ce truc »). */}
       </div>
     );
     // Le panneau de l'élément cliqué en Éditeur : son design, gardé sur le projet (styles[nom du champ]).

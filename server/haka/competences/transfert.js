@@ -874,6 +874,9 @@ taches.enregistrer(COMPETENCE, {
       async run({ resultats, charge }) {
         const mail = Records.get('MailRecu', charge.mail_id);
         const membre = expediteurDuTransfert(mail.de_email);
+        // Rangé dans le Drive (1er déc. 2026, Jules : « on sait si ça marche puisqu'on reçoit un mail ; pas besoin de
+        // rajouter un truc dans la plateforme ») : ni notification, ni discussion du compte rendu ; le mail seul.
+        if (resultats.agir?.fait === 'drive') return { mail_seul: true };
         const n = compteRendu(resultats.agir, { objet: mail.objet });
         notifier({ pour: norm(membre.email), titre: n.titre, texte: n.texte, lien: n.lien, action: n.lien ? 'Ouvrir le dossier' : null, cle: `haka-transfert:${mail.id}` });
         // Le compte rendu dans son chat de l'assistant (23 nov. 2026, Jules) : les biens repérés, ce qui n'a pas été lu.

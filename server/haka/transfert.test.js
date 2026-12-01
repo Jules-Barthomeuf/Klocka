@@ -570,3 +570,13 @@ test("l'intention lue par le modèle : « Drive » cité n'est pas une demande d
   const non = await X.comprendreAvecIA(lu("voici des pièces, je ne veux pas le mettre dans le drive"), { pieces: [{ nom: 'bail.pdf' }], vises: [] }, { lire: async () => ({ intention: 'documents' }) });
   assert.notEqual(non.intention, 'drive', 'le modèle décide, pas le mot');
 });
+
+test("« dans le Drive » : le mail seul, ni notification ni discussion dans la plateforme", async () => {
+  const m = transfert({ objet: 'TR: Data room Mâcon', texte: 'Rentre cette data room dans le dossier Drive Mâcon\n\n---------- Forwarded message ---------\nDe: Marc <marc@agence.fr>\nObjet: Data room\n', pieces_jointes: [piece('bail-drive-2.pdf')] });
+  X.surTransfert(m, { lancer: false, uploadDir: dir });
+  await T.tourner();
+  assert.equal(Records.get('MailRecu', m.id).haka_transfert.intention, 'drive');
+  assert.equal(notif(m), undefined, 'pas de notification');
+  assert.equal(Records.get('MailRecu', m.id).compte_rendu, undefined, 'pas de discussion');
+  assert.ok(Records.list('EmailLog').some((e) => e.template_id === `drive-transfert:${m.id}`), 'le mail part');
+});

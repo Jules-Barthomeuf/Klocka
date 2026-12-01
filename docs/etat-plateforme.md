@@ -1,17 +1,17 @@
 # État de la plateforme
 
-Écrit le 30/11/2026 par `npm run etat`, sur les 30 derniers jours. Ne le modifiez pas à la main : il est réécrit.
+Écrit le 01/12/2026 par `npm run etat`, sur les 30 derniers jours. Ne le modifiez pas à la main : il est réécrit.
 
 Ce fichier existe pour qu'une session de travail connaisse l'usage réel avant de proposer quoi que ce soit. Les écrans Suivi et Coûts IA disent la même chose, en plus détaillé.
 
 ## Qui travaille
 
-6 personnes, 5 169 pages ouvertes, 0 demandes à l'assistant, 27 actions exécutées.
+6 personnes, 5 167 pages ouvertes, 0 demandes à l'assistant, 27 actions exécutées.
 
 | Personne | Pages | IA | Actions | Vu le |
 | --- | ---: | ---: | ---: | --- |
-| jules.b@klocka.immo (équipe) | 3 863 | 0 | 24 | 30/11/2026 |
-| admin.stress@test.local (équipe) | 1 012 | 0 | 2 | 30/11/2026 |
+| jules.b@klocka.immo (équipe) | 3 851 | 0 | 24 | 01/12/2026 |
+| admin.stress@test.local (équipe) | 1 022 | 0 | 2 | 30/11/2026 |
 | admin@klocka.local (équipe) | 156 | 0 | 0 | 27/11/2026 |
 | test.mandataire@kpartners.fr | 133 | 0 | 0 | 14/11/2026 |
 | jules.btmf@gmail.com (équipe) | 5 | 0 | 0 | 08/11/2026 |
@@ -22,34 +22,34 @@ Ce fichier existe pour qu'une session de travail connaisse l'usage réel avant d
 L'ordre est celui de l'usage, pas celui du menu. Une page en tête mérite le soin qu'on donne à ce qui sert tous les jours ; une page absente de cette liste n'est pas ouverte.
 
 - **Analyse** — 1 124 (22 %)
-- **Dashboard** — 665 (13 %)
-- **MandataireBiens** — 637 (12 %)
-- **CrmTwenty** — 545 (11 %)
+- **Dashboard** — 696 (13 %)
+- **MandataireBiens** — 595 (12 %)
+- **CrmTwenty** — 547 (11 %)
+- **Prospection** — 401 (8 %)
 - **AdminProjets** — 401 (8 %)
-- **Prospection** — 376 (7 %)
 - **ProjetDetail** — 177 (3 %)
-- **Personnalisation** — 137 (3 %)
-- **Home** — 112 (2 %)
-- **MandataireProspection** — 94 (2 %)
+- **Personnalisation** — 135 (3 %)
+- **Home** — 113 (2 %)
+- **MandataireProspection** — 78 (2 %)
 - **Statistiques** — 73 (1 %)
-- **SimulateurRentabilite** — 69 (1 %)
-- Le reste, sous 1 % : Monitoring, MandatsMandataires, Outils, KVacance, PlancheAnalyse, MandataireTableauDeBord, KData, AdminUtilisateurs, MandataireClients, KPatrimoine, PlancheDossiers, AdminModeles, Productivite, Jeux, MandataireDocuments, SuiviAppels, Emailing, AdminSuggestions, PlancheVerre, AdminPresentations, SuiviActivite, Offres, KTransactions, Cerveau, PlancheJeux, KZoning, public, MemoireKlocka, PlancheVacance, PlancheChronologie, KExpertise, SimulateurPublic, AdminBanque, KProspective, Tokimo, KFoncier, AccesPages, PlancheMarche, KEstimation, VisioEssai, Nouveautes, PlancheAttente, MandataireDossier, AdminClients, AdminMandataires, AdminAccesCrm, tokimo, PlancheFiche, Semaine, MandataireMarche, MandataireEstimation, PlancheLocataire, ValeurLocative, SuiviAudience, Productivit%C3%A9, Producitivt%C3%A9, PlancheApresAppel, MandataireProjets, MandataireMandat, PlancheProjets, Agents, Automatismes, Users, SuiviExtension, Assistant, ALX, SuiviReunion, PlancheCarte, MandataireOffMarket, SuiviCorrections, SignerBon, klocka.immo, SuiviMandataires, MesProjets, AdminEquipe
+- **SimulateurRentabilite** — 70 (1 %)
+- Le reste, sous 1 % : Monitoring, MandatsMandataires, Outils, KVacance, PlancheAnalyse, MandataireTableauDeBord, KData, AdminUtilisateurs, KPatrimoine, PlancheDossiers, Jeux, Productivite, MandataireDocuments, SuiviAppels, MandataireClients, Emailing, AdminSuggestions, AdminModeles, PlancheVerre, AdminPresentations, SuiviActivite, Offres, KTransactions, PlancheJeux, KZoning, public, PlancheAppel, MemoireKlocka, PlancheVacance, Cerveau, PlancheFiche, PlancheChronologie, KExpertise, SimulateurPublic, AdminBanque, KProspective, Tokimo, KFoncier, AccesPages, PlancheMarche, KEstimation, VisioEssai, Nouveautes, PlancheAttente, MandataireDossier, AdminClients, AdminMandataires, AdminAccesCrm, tokimo, Semaine, MandataireMarche, MandataireEstimation, PlancheLocataire, ValeurLocative, SuiviAudience, Productivit%C3%A9, Producitivt%C3%A9, PlancheApresAppel, MandataireProjets, MandataireMandat, PlancheProjets, Agents, Automatismes, PlancheCartes, Users, SuiviExtension, Assistant, ALX, SuiviReunion, PlancheCarte, MandataireOffMarket, SuiviCorrections, SignerBon, klocka.immo, SuiviMandataires, MesProjets, AdminEquipe
 
 ## Ce que l'IA coûte
 
-468,90 € sur la période, 5 762 appels, 232 928 k jetons. 94 % part en tâche de fond, sans que personne clique. 5 % des jetons d'entrée sont servis par le cache, à un dixième du prix.
+468,40 € sur la période, 5 762 appels, 232 842 k jetons. 94 % part en tâche de fond, sans que personne clique. 5 % des jetons d'entrée sont servis par le cache, à un dixième du prix.
 
 | Geste | Prix courant | Volume | Total | Durée |
 | --- | ---: | ---: | ---: | ---: |
 | Non attribué (fond) | 0,09 € par appel | 2 468 | 430,36 € | — |
-| Demander quelque chose à l'assistant (mandataire) | 0,03 € par demande | 310 | 11,40 € | 17 s |
-| Lire le site d'une agence (et le trouver s'il manque) | 0,0061 € par agence | 894 | 6,23 € | 4 s |
-| Ranger une note sur les fiches | 0,02 € par note | 159 | 3,46 € | 5 s |
+| Demander quelque chose à l'assistant (mandataire) | 0,03 € par demande | 292 | 10,65 € | 17 s |
+| Lire le site d'une agence (et le trouver s'il manque) | 0,0061 € par agence | 897 | 6,25 € | 4 s |
+| Ranger une note sur les fiches | 0,02 € par note | 170 | 3,65 € | 5 s |
 | Trier ce qu’on colle dans la boîte | 0,12 € par dépôt | 31 | 2,72 € | 12 s |
 | Demander quelque chose à l'assistant de l'extension | 0,03 € par demande | 30 | 1,79 € | 6 s |
 | Suivre le questionnaire pendant une visio | 0,0027 € par relecture | 117 | 0,31 € | 2 s |
+| Résumer une agence avant l'appel | 0,0012 € par agence | 188 | 0,23 € | 2 s |
 | Lire un enregistrement (rendez-vous, appel) | 0,02 € par lecture | 10 | 0,21 € | 5 s |
-| Résumer une agence avant l'appel | 0,0012 € par agence | 169 | 0,20 € | 2 s |
 | Faire le point de marché (fond) | 0,09 € par ville | 2 | 0,17 € | 1 min |
 | Lire une pièce rangée | 0,03 € par pièce | 5 | 0,16 € | 16 s |
 | Parler à l'assistant après un appel | 0,0076 € par demande | 19 | 0,15 € | 2 s |

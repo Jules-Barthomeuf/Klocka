@@ -108,7 +108,7 @@ export default function ListeBrouillon() {
       )}>
       {/* La note dans une carte grise arrondie, comme les blocs des Fiches et de À faire (28 nov. 2026, Jules : « mets une
           card derrière Notes »). */}
-      <div className="mx-4 mb-4 mt-1 flex min-h-0 flex-1 flex-col rounded-[16px] bg-surface-pleine">
+      <div className="mx-4 mb-4 mt-1 flex min-h-0 flex-1 flex-col rounded-[16px] bg-barre">
         <textarea ref={champ} value={texte} onChange={(e) => setTexte(e.target.value)} disabled={!charge}
           placeholder="À vous maintenant"
           aria-label="La note"

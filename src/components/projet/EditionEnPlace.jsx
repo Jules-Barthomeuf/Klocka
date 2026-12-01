@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { EyeOff } from "lucide-react";
 import { styleDesign } from "@/components/editeur/Editeur";
+import { nombreFrancais } from "../../../server/quote-part.js";
 
 // ---------------------------------------------------------------------------
 // Édition en place (éditeur admin) : un chiffre affiché devient un champ au
@@ -198,16 +199,23 @@ export function ValeurEditable({ champ, children, type = "number", titre = null 
   // (« 68 674 € » → 68674) — beaucoup de valeurs sont dérivées d'un autre champ.
   const valeurInitiale = () => {
     const brute = lireChemin(edition.valeurs, champ);
-    if (brute != null && brute !== "" && brute !== 0) return String(brute);
+    if (brute != null && brute !== "" && brute !== 0) return typeof brute === "number" ? String(brute).replace(".", ",") : String(brute);
     const affiche = typeof children === "string" ? children : "";
     if (type !== "number") return affiche;
     const nombre = affiche.replace(/[^\d.,-]/g, "").replace(/\.(?=\d{3}\b)/g, "").replace(",", ".");
     return nombre || "";
   };
 
+  // Un chiffre se range lu à la française (1er déc. 2026, Jules : « je veux écrire 9,7, je peux pas ») : l'enregistrement
+  // le lisait par parseFloat, qui s'arrête à la virgule (9,7 → 9) et à l'espace (68 674 → 68).
+  const rangee = () => {
+    if (type === "date") return dateIso(brouillon);
+    if (type === "number") { const n = nombreFrancais(brouillon); return n == null ? brouillon.trim() : String(n); }
+    return brouillon;
+  };
   const valider = () => {
     setOuvert(false);
-    edition.onChamp(champ, type === "date" ? dateIso(brouillon) : brouillon, true); // true : enregistrer
+    edition.onChamp(champ, rangee(), true); // true : enregistrer
   };
 
   // Le texte s'édite en entier, à sa place et sans cadre (10 nov. 2026, Jules : « on doit voir tout le texte sans bords

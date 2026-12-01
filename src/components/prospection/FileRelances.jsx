@@ -139,38 +139,53 @@ export function FileRelances({ onOuvrir, integre = false }) {
   );
 }
 
-/** Le Mode appel : sur la relance prise si `courante`, sinon la file des villes. Une seule entrée pour les deux. */
-export function ModeAppelUnique({ courante, setCourante, entete = null, listeInitiale = null, onApresAppel = null }) {
+/**
+ * Le Mode appel : sur la relance prise si `courante`, sinon la file des villes. Une seule entrée pour les deux.
+ * Depuis le 1er déc. 2026 (Jules : « un agent égale un analyste », « tout se fait depuis À faire »), les relances
+ * déroulées sont les miennes, celles du lot du jour (server/prospection/mes-relances.js) : `mesRelances` les ouvre en
+ * arrivant (depuis la carte Relances de « À faire »), `cleDepart` sur celle qu'on a cliquée. L'onglet partagé
+ * « À relancer » et la liste « Relances dues » sont retirés ; tout voir, c'est le CRM (Prospection, vue À relancer).
+ */
+export function ModeAppelUnique({ courante, setCourante, entete = null, listeInitiale = null, onApresAppel = null, mesRelances = false, cleDepart = null }) {
   const queryClient = useQueryClient();
-  const [liste, setListe] = useState(false);
-  const rafraichir = () => { queryClient.invalidateQueries({ queryKey: ["relances"] }); queryClient.invalidateQueries({ queryKey: ["relances-prises"] }); };
+  const rafraichir = () => { for (const k of [["relances"], ["relances-prises"], ["mes-relances"]]) queryClient.invalidateQueries({ queryKey: k }); };
   // En quittant le Mode appel avec une ligne prise, elle se libère.
   const ref = useRef(null);
   useEffect(() => { ref.current = courante; }, [courante]);
-  useEffect(() => () => { if (ref.current) { lacher(ref.current.cle); queryClient.invalidateQueries({ queryKey: ["relances"] }); } }, []);
+  useEffect(() => () => { if (ref.current) { lacher(ref.current.cle); queryClient.invalidateQueries({ queryKey: ["mes-relances"] }); } }, []);
 
-  const suivante = async () => {
+  // La suivante de mon lot : pas encore faite, après celle en cours ; `depart` d'abord si on l'a cliquée.
+  const suivante = async ({ depart = null } = {}) => {
     const c = courante;
-    const [frais, fp] = await Promise.all([queryClient.fetchQuery({ queryKey: ["relances"], queryFn: () => base44.request("GET", API), staleTime: 0 }), base44.request("GET", `${API}/prises`)]);
-    const ls = frais?.lignes || [];
-    const pr = fp?.prises || {};
-    const moi = frais?.moi || null;
+    const frais = await queryClient.fetchQuery({ queryKey: ["mes-relances"], queryFn: () => base44.request("GET", "/api/prospection/mes-relances"), staleTime: 0 });
+    const ls = (frais?.lot || []).filter((x) => !x.fait);
     const i = ls.findIndex((x) => x.cle === c?.cle);
-    const candidates = (i >= 0 ? [...ls.slice(i + 1), ...ls.slice(0, i)] : ls).filter((x) => x.cle !== c?.cle && (!pr[x.cle] || pr[x.cle].par === moi));
-    for (const x of candidates.slice(0, 8)) {
-      try { setCourante(await prendre(x)); return; } catch { /* prise entre-temps : la suivante */ }
+    const ordre = i >= 0 ? [...ls.slice(i + 1), ...ls.slice(0, i)] : ls;
+    const candidates = [...ordre.filter((x) => x.cle === depart), ...ordre.filter((x) => x.cle !== depart)].filter((x) => x.cle !== c?.cle);
+    for (const x of candidates) {
+      try { if (c) await lacher(c.cle); setCourante(await prendre(x)); return; } catch { /* ouverte ailleurs : la suivante */ }
     }
     if (c) await lacher(c.cle);
     setCourante(null); rafraichir();
-    toast.success("Plus de relance libre pour l'instant");
   };
+  const lance = useRef(false);
+  useEffect(() => { if (mesRelances && !lance.current) { lance.current = true; suivante({ depart: cleDepart }); } }, [mesRelances]);
   const retour = async ({ deja_lachee = false } = {}) => {
     if (courante && !deja_lachee) await lacher(courante.cle);
     setCourante(null); rafraichir();
   };
-  if (courante) return <ModeAppel key={courante.cle} relances relance={courante} onSuivante={suivante} onRetour={retour} onApresAppel={onApresAppel} />;
-  // « À relancer », un onglet à droite des villes (18 nov. 2026, Jules : « c'est là où on voit qui relancer ») : la liste
-  // partagée des relances dues ; un clic sur une ligne la prend et ouvre l'appel, puis la suivante s'enchaîne.
-  const aRelancer = { actif: liste, ouvrir: () => setListe(true), fermer: () => setListe(false), contenu: <FileRelances integre onOuvrir={(c) => { setListe(false); setCourante(c); }} /> };
-  return <ModeAppel entete={entete} listeInitiale={listeInitiale} onApresAppel={onApresAppel} relancesDues={suivante} aRelancer={aRelancer} />;
+  // « Supprimer » à la place de « Retour » (1er déc. 2026, Jules) : la relance sort des miennes, la suivante s'ouvre,
+  // sans notification ; le « Bravo » est dans la carte Relances de « À faire ».
+  const supprimerCourante = async () => {
+    const c = courante;
+    if (!c) return;
+    try {
+      await base44.request("POST", "/api/prospection/mes-relances/supprimer", { body: { cle: c.cle } });
+      await suivante();
+    } catch (e) {
+      toast.error(e?.message || "La relance n'a pas été supprimée.");
+    }
+  };
+  if (courante) return <ModeAppel key={courante.cle} relances relance={courante} onSuivante={() => suivante()} onRetour={retour} onSupprimerRelance={supprimerCourante} onApresAppel={onApresAppel} />;
+  return <ModeAppel entete={entete} listeInitiale={listeInitiale} onApresAppel={onApresAppel} />;
 }

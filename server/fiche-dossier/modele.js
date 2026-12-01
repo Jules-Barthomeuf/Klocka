@@ -215,6 +215,17 @@ export function delier(de, vers) {
 }
 
 /** Défait un retrait : chaque lien revient tel qu'il était, l'écart est levé. */
+/**
+ * Lie deux fiches, des deux côtés (1er déc. 2026, Jules : « Plus » de la fiche, « Lier à un dossier ou à un client » sans
+ * passer par une note). `a` et `b` : { cle, genre, nom }. Une fiche qui n'existe pas encore naît.
+ */
+export function lierDeuxFiches(a, b) {
+  if (!a?.cle || !b?.cle || a.cle === b.cle) return { ok: false, error: 'Deux fiches différentes à lier.' };
+  lier(a, b);
+  lier(b, a);
+  return { ok: true };
+}
+
 export function relier(avant = []) {
   for (const { de, vers, lien } of avant) {
     const f = Records.findBy('FicheDossier', 'cle', de);
@@ -1019,6 +1030,25 @@ export function fichesRecentesDe(user, { limite = 10 } = {}) {
     })
     .filter(Boolean)
     .slice(0, limite);
+}
+
+/**
+ * Toutes les fiches (1er déc. 2026, Jules : « Tout voir » sous les fiches récentes, « on voit toutes les fiches dans une
+ * liste, on peut chercher ») : une ligne par fiche, sans calcul lourd (ni avancement ni résumé) ; celles que la personne
+ * a ouvertes d'abord, de la plus récente, puis les plus récemment mises à jour, puis par nom.
+ */
+export function toutesLesFiches(user) {
+  const par = String(user?.email || '').toLowerCase();
+  const vue = new Map();
+  for (const o of Records.filter('FicheOuverte', { par })) if (o.cle && String(o.le || '') > String(vue.get(o.cle) || '')) vue.set(o.cle, String(o.le || ''));
+  return Records.list('FicheDossier')
+    .filter((f) => f.cle && f.nom)
+    .map((f) => {
+      const genre = f.genre || 'bien';
+      const etape = genre === 'bien' && f.etape ? `${f.etape}${f.etat ? ` · ${f.etat}` : ''}` : null;
+      return { cle: f.cle, genre, nom: f.nom, photo: genre === 'bien' ? null : teteDe(f.cle, genre), sous: [GENRE_COURT[genre], etape].filter(Boolean).join(' · '), vue_le: vue.get(f.cle) || null, maj_le: f.maj_le || null };
+    })
+    .sort((a, b) => String(b.vue_le || '').localeCompare(String(a.vue_le || '')) || String(b.maj_le || '').localeCompare(String(a.maj_le || '')) || a.nom.localeCompare(b.nom, 'fr'));
 }
 
 /**

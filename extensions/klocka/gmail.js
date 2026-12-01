@@ -6,6 +6,19 @@ const api = globalThis.browser ?? globalThis.chrome;
 const compte = () => (/[\w.+-]+@[\w-]+\.[\w.-]+/.exec(document.title) || [null])[0];
 const objet = () => document.querySelector("h2.hP")?.innerText.trim() || null;
 
+// Les adresses des personnes du fil ouvert (expéditeurs et destinataires), sauf la sienne : un message pour quelqu'un
+// d'autre ne va pas dans la réponse à ce fil.
+function adressesDuFil() {
+  if (!objet()) return [];
+  const moi = (compte() || "").toLowerCase();
+  const a = new Set();
+  for (const el of document.querySelectorAll("div.adn [email]")) {
+    const v = (el.getAttribute("email") || "").toLowerCase();
+    if (v.includes("@") && v !== moi) a.add(v);
+  }
+  return [...a];
+}
+
 function lire() {
   const morceaux = [];
   const noms = new Set();
@@ -99,31 +112,57 @@ function remplirEnTete(fenetre, { a = "", objet: sujet = "" } = {}) {
   return r;
 }
 
+// Les fenêtres « Nouveau message » ouvertes, et leurs destinataires (les étiquettes du champ « À » portent l'adresse).
+const fenetreDe = (champ) => champ?.closest('div[role="dialog"], div.M9, table.iN') || null;
+const casesNouveau = () => [...document.querySelectorAll('div[role="dialog"] div[contenteditable="true"][role="textbox"], div.M9 div.Am[contenteditable="true"]')];
+function destinatairesDe(fenetre) {
+  const a = new Set();
+  for (const el of fenetre?.querySelectorAll("[email], [data-hovercard-id]") || []) {
+    const v = (el.getAttribute("email") || el.getAttribute("data-hovercard-id") || "").toLowerCase();
+    if (v.includes("@")) a.add(v);
+  }
+  for (const i of fenetre?.querySelectorAll('input[name="to"], input[aria-label^="À"], input[aria-label^="To"]') || []) if (i.value?.includes("@")) a.add(i.value.trim().toLowerCase());
+  return a;
+}
+const boutonNouveau = () => document.querySelector('div[gh="cm"]')
+  || [...document.querySelectorAll('div[role="button"]')].find((b) => /^(nouveau message|écrire|compose)$/i.test((b.innerText || "").trim()));
+
 async function ecrireNouveau(texte, { force = false, a = "", objet: sujet = "" } = {}) {
-  // Un mail nouveau alors qu'un autre est ouvert : une nouvelle fenêtre, jamais la réponse au fil ouvert.
-  let champ = force ? null : caseNouveau();
+  // Un mail nouveau alors qu'un autre est ouvert : une nouvelle fenêtre, jamais la réponse au fil ouvert. Une fenêtre
+  // « Nouveau message » déjà ouverte pour le même destinataire est reprise (« plus chaleureux ») ; pour un autre, une
+  // fenêtre de plus, sans toucher au brouillon déjà écrit (1er déc. 2026 : le mail à Paul prenait la fenêtre du mail à
+  // Jules).
+  const voulu = String(a || "").trim().toLowerCase();
+  let champ = force
+    ? (voulu ? casesNouveau().find((c) => destinatairesDe(fenetreDe(c)).has(voulu)) : null) || null
+    : caseNouveau();
+  const reprise = !!champ;
   if (!champ) {
-    const bouton = [...document.querySelectorAll('div[role="button"]')].find((b) => /^(nouveau message|écrire|compose)$/i.test((b.innerText || "").trim()));
-    if (!bouton) return false;
+    const avant = new Set(casesNouveau());
+    const bouton = boutonNouveau();
+    if (!bouton) return force ? { ok: false, raison: "Le bouton « Nouveau message » de Gmail est introuvable." } : false;
     bouton.click();
-    champ = await attendre(caseNouveau);
+    champ = await attendre(() => casesNouveau().find((c) => !avant.has(c)), 5000);
+    if (!champ) return force ? { ok: false, raison: "La fenêtre « Nouveau message » ne s'est pas ouverte." } : false;
   }
   if (champ && brouillonDe(champ)) viderBrouillon(champ);
-  const fenetre = champ?.closest('div[role="dialog"], div.M9, table.iN') || null;
-  const entete = force ? remplirEnTete(fenetre, { a, objet: sujet }) : { a: false, objet: false };
+  const fenetre = fenetreDe(champ);
+  const entete = force && !reprise ? remplirEnTete(fenetre, { a, objet: sujet }) : { a: reprise, objet: reprise };
   const ok = !!champ && (await globalThis.klockaPoser(champ, texte, { remplacer: false }));
-  return force ? { ok, ...entete } : ok;
+  return force ? { ok, ...entete, ...(ok ? {} : { raison: "Le texte n'a pas pris dans la fenêtre « Nouveau message »." }) } : ok;
 }
 
 async function ecrire(texte) {
   if (!objet()) return ecrireNouveau(texte);
   let champ = caseDeReponse();
   if (!champ) {
-    // Le bouton « Répondre » sous le dernier mail.
-    const bouton = [...document.querySelectorAll('span.ams[role="link"], div[role="button"][data-tooltip]')].find((b) => /^(répondre|reply)$/i.test((b.innerText || b.getAttribute("data-tooltip") || "").trim()));
+    // Le bouton « Répondre » sous le dernier mail, ou celui de la barre du mail (son nom est dans l'infobulle).
+    const nomDe = (b) => (b.innerText || b.getAttribute("data-tooltip") || b.getAttribute("aria-label") || "").trim();
+    const boutons = [...document.querySelectorAll('span.ams.bkH, span.ams[role="link"], div[role="button"][data-tooltip], div[role="button"][aria-label], span[role="link"][aria-label]')];
+    const bouton = boutons.reverse().find((b) => /^(répondre|reply)$/i.test(nomDe(b)));
     if (!bouton) return false;
     bouton.click();
-    champ = await attendre(caseDeReponse);
+    champ = await attendre(caseDeReponse, 5000);
   }
   // Un brouillon déjà là (le précédent, retouché) : le nouveau prend sa place, la signature et le mail cité restent.
   if (champ && brouillonDe(champ)) viderBrouillon(champ);
@@ -147,7 +186,7 @@ api.runtime.onMessage.addListener((msg, _de, repondre) => {
     const c = compte();
     const o = objet();
     const noms = [...document.querySelectorAll("div.adn span.gD")].filter((x) => x.getAttribute("email") !== c).map((x) => x.getAttribute("name") || x.innerText);
-    repondre({ site: "gmail", cle: c ? `gmail:${c}` : null, libelle: c, sujet: o, dernier: noms[noms.length - 1] || null, peutRanger: false });
+    repondre({ site: "gmail", cle: c ? `gmail:${c}` : null, libelle: c, sujet: o, dernier: noms[noms.length - 1] || null, adresses: adressesDuFil(), peutRanger: false });
   } else if (msg?.quoi === "lire") {
     repondre(lire());
   } else if (msg?.quoi === "ecrire") {

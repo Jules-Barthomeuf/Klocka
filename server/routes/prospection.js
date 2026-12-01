@@ -86,6 +86,18 @@ export function monterProspection(app) {
 
   // --- Le mode appel : une ville, une file, une issue en un geste ------------
   const MA = () => import('../prospection/mode-appel.js');
+  // La journée de l'analyste, en haut du mode appel (1er déc. 2026, Jules) : appels sur l'objectif, intéressés, fiches
+  // promises, relances dues et relances faites aujourd'hui (sur cinq).
+  app.get('/api/prospection/mode-appel/aujourdhui', wrap(async (req, res) => {
+    const user = admin(req, res);
+    if (!user) return;
+    const moi = String(user.email || '').toLowerCase();
+    const R_ = await import('../prospection/regles.js');
+    const jour = R_.jourDe(new Date());
+    const j = (await MA()).journeeDe(Records.list('AppelAgent'), moi, jour);
+    const mr = await (await import('../prospection/mes-relances.js')).mesRelances(user);
+    ok(res, { ...j, relances_faites: mr.faites, relances_objectif: mr.par_jour, relances_dues: mr.lot.filter((x) => !x.fait).length + mr.restantes });
+  }));
   app.get('/api/prospection/mode-appel/file', wrap(async (req, res) => {
     const user = admin(req, res);
     if (!user) return;
@@ -300,6 +312,52 @@ export function monterProspection(app) {
     const user = admin(req, res);
     if (!user) return;
     reponse(res, (await RP()).abandonner(req.params.id, user));
+  }));
+
+  // --- Mes relances (1er déc. 2026, Jules) : un agent, un analyste ; cinq par jour dans « À faire » -------------
+  const MR = () => import('../prospection/mes-relances.js');
+  app.get('/api/prospection/mes-relances', wrap(async (req, res) => {
+    const user = admin(req, res);
+    if (!user) return;
+    ok(res, await (await MR()).mesRelances(user));
+  }));
+  app.post('/api/prospection/mes-relances/plus', wrap(async (req, res) => {
+    const user = admin(req, res);
+    if (!user) return;
+    ok(res, await (await MR()).cinqDePlus(user));
+  }));
+  // « Est-ce à toi ? » : oui, l'agent devient le sien ; non, on ne le lui redemande plus.
+  app.post('/api/prospection/mes-relances/a-moi', wrap(async (req, res) => {
+    const user = admin(req, res);
+    if (!user) return;
+    const b = req.body || {};
+    const r = (await MR()).repondreAMoi({ agent_id: b.agent_id ? String(b.agent_id) : null, agence_id: b.agence_id ? String(b.agence_id) : null, oui: b.oui === true }, user);
+    if (!r.ok) return res.status(400).json({ error: r.error });
+    ok(res, r);
+  }));
+  app.post('/api/prospection/mes-relances/a-moi/annuler', wrap(async (req, res) => {
+    if (!admin(req, res)) return;
+    ok(res, (await MR()).annulerReponse(req.body?.avant));
+  }));
+  // Supprimer une relance de la carte : elle sort des relances, sa place du jour se libère ; « Annuler » la remet.
+  app.post('/api/prospection/mes-relances/supprimer', wrap(async (req, res) => {
+    const user = admin(req, res);
+    if (!user) return;
+    const r = await (await MR()).supprimerRelance(String(req.body?.cle || ''), user);
+    if (!r.ok) return res.status(400).json({ error: r.error });
+    ok(res, r);
+  }));
+  app.post('/api/prospection/mes-relances/remettre', wrap(async (req, res) => {
+    const user = admin(req, res);
+    if (!user) return;
+    ok(res, (await MR()).remettreRelance(req.body?.avant, user));
+  }));
+  // Pour reprendre : le dernier échange résumé, le mail parti ou non, la façon d'ouvrir l'appel.
+  app.get('/api/prospection/mes-relances/reprise', wrap(async (req, res) => {
+    if (!admin(req, res)) return;
+    const r = await (await MR()).reprise(String(req.query.agence || ''), { motif: req.query.motif ? String(req.query.motif) : null });
+    if (!r.ok) return res.status(404).json({ error: r.error });
+    ok(res, r);
   }));
 
   // --- Les relances (page Relances, spec du 8 oct. 2026) ---------------------

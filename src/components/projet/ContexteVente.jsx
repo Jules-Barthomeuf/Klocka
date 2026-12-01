@@ -59,15 +59,28 @@ export function TexteContexte({ texte }) {
   );
 }
 
-// Plus de chat dans le projet (25 nov. 2026, Jules : « si dans contexte en analyse on n'a rien mis, au lieu de mettre un
-// chat dans le projet, mets le truc vide ; lorsqu'on écrit dans l'analyse, dans le projet on voit juste le texte ») : le
-// contexte s'écrit dans l'Analyse (onglet Bien/Contexte) et le projet montre son texte. Vide, la carte reste dans
-// l'éditeur, sans rien dedans ; le client ne la voit pas.
+// Plus de chat dans le projet (25 nov. 2026, Jules) : le client lit le texte, en parties titrées. Depuis le 30 nov. 2026
+// (Jules : « on peut le rentrer dans le projet aussi et ça va se mettre dans la partie de l'analyse »), l'éditeur du
+// projet montre la même zone que l'Analyse : ce qu'on y écrit va sur le dossier, donc dans l'onglet Bien/Contexte de
+// l'Analyse, et sur ses autres projets (server/contexte-vente.js, contexteDuProjet). Le client ne voit rien s'il est vide.
+// Le dernier texte enregistré depuis l'éditeur, par projet : l'éditeur garde le projet tel qu'il l'a ouvert, et sans ce
+// relais la Lecture ou un retour en Éditeur montreraient le texte d'avant.
+const ecritDansLEditeur = new Map();
+
 export default function ContexteVente({ project }) {
   const edition = useEdition();
   const enEdition = !!edition?.onChamp;
-  const texte = String(project.contexte_vente || "").trim();
+  const texte = String(ecritDansLEditeur.get(project.id) ?? project.contexte_vente ?? "").trim();
   if (!texte && !enEdition) return null;
+  if (enEdition && project.id && project.id !== "apercu") {
+    return (
+      <Bloc id="bien-contexte-vente" titre="Contexte de la vente">
+        <ZoneContexte key={project.id} url={`/api/projets/${encodeURIComponent(project.id)}/contexte-vente`} initial={texte}
+          onGarde={(t) => ecritDansLEditeur.set(project.id, t)}
+          note={project.deal_id ? "Le même texte que dans l'Analyse, onglet Bien/Contexte : il s'y met aussi." : null} />
+      </Bloc>
+    );
+  }
   return (
     <Bloc id="bien-contexte-vente" titre="Contexte de la vente">
       <Carte className="flex flex-col px-6 pb-6 pt-[22px] max-md:px-5">
@@ -88,9 +101,14 @@ export default function ContexteVente({ project }) {
  */
 export function ContexteVenteDossier({ dossier, apercu = false }) {
   const url = dossier?.deal_id ? `/api/preanalyse/dossiers/${encodeURIComponent(dossier.deal_id)}/contexte-vente` : null;
-  const [texte, setTexte] = useState(String(dossier?.contexte_vente || ""));
+  return <ZoneContexte url={url} initial={dossier?.contexte_vente} apercu={apercu} />;
+}
+
+/** La zone elle-même, partagée par l'Analyse et l'éditeur du projet : `url` reçoit { texte, reecrire } et rend { texte }. */
+function ZoneContexte({ url, initial, apercu = false, note = null, onGarde = null }) {
+  const [texte, setTexte] = useState(String(initial || ""));
   const [avant, setAvant] = useState(null);
-  const garde = useRef(String(dossier?.contexte_vente || "").trim());
+  const garde = useRef(String(initial || "").trim());
   const champ = useRef(null);
   const cadreAura = useRef(null);
   const avantDictee = useRef("");
@@ -102,12 +120,12 @@ export function ContexteVenteDossier({ dossier, apercu = false }) {
   useAuraPosee(cadreAura, dictee.ecoute);
   const enregistrer = useMutation({
     mutationFn: (t) => base44.request("POST", url, { body: { texte: t } }),
-    onSuccess: (r) => { garde.current = String(r?.texte ?? "").trim(); },
+    onSuccess: (r) => { garde.current = String(r?.texte ?? "").trim(); onGarde?.(garde.current); },
     onError: (e) => toast.error(e?.message || "Le contexte n'a pas été enregistré."),
   });
   const reecrire = useMutation({
     mutationFn: (t) => base44.request("POST", url, { body: { texte: t, reecrire: true } }),
-    onSuccess: (r, t) => { setAvant(t); garde.current = String(r.texte || "").trim(); setTexte(r.texte || ""); },
+    onSuccess: (r, t) => { setAvant(t); garde.current = String(r.texte || "").trim(); onGarde?.(garde.current); setTexte(r.texte || ""); },
     onError: (e) => toast.error(e?.message || "Le texte n'a pas été réécrit."),
   });
   // L'enregistrement tout seul : une seconde après la dernière frappe, jamais pendant la dictée ni la réécriture.
@@ -135,6 +153,7 @@ export function ContexteVenteDossier({ dossier, apercu = false }) {
   return (
     <section className="flex flex-col gap-3">
       <h2 className="m-0 text-[20px] font-normal text-encre">Contexte de la vente</h2>
+      {note && !apercu && <p className="-mt-1 m-0 text-[12.5px] text-brume">{note}</p>}
       {apercu ? (texte.trim() ? <TexteContexte texte={texte} /> : null) : (
         <div ref={cadreAura} className={dictee.ecoute ? "relative isolate" : "relative"}>
           {dictee.ecoute && <div className="k-aura-halo" aria-hidden />}

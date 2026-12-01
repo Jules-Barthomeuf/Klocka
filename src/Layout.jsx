@@ -803,9 +803,8 @@ function LayoutContent({ children, currentPageName }) {
           Son haut sur celui de « À faire » et des pilules du coin (16 px). */}
       {(vueAdmin || vue === "mandataire") && !hideNavbar && !modoKData && (
         <div className="k-flottant-haut fixed right-4 top-4 z-40 max-md:hidden">
-          {/* Le micro de la carte (25 nov. 2026, Jules : « que ça ouvre un truc comme quand on rappelle un agent, dans le
-              chat ») : l'équipe seule ; il ouvre l'assistant sur la carte « Appel enregistré » (?appel=<heure du clic>, ChatDashboard). */}
-          <MenuProfil user={user} vue={vue} onMicro={vueAdmin && !pagesFermees.includes("Dashboard") ? () => navigate(`${createPageUrl("Dashboard")}?appel=${Date.now()}`) : null} onDeconnexion={() => base44.auth.logout(window.location.origin + '/Connexion')} />
+          {/* Le micro a quitté la carte (1er déc. 2026, Jules) : il est à gauche de Note, sur la page de l'assistant (ChoixEpingle). */}
+          <MenuProfil user={user} vue={vue} onDeconnexion={() => base44.auth.logout(window.location.origin + '/Connexion')} />
         </div>
       )}
       {/* Au téléphone, le hamburger à droite de la cloche ouvre le menu (27 oct. 2026, Jules : plus d'onglets en bas). */}

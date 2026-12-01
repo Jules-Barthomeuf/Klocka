@@ -25,6 +25,7 @@ import { EnTeteOnglet, Carte } from "./Cartes";
 import { documentsParGroupe } from "@/lib/groupes-documents";
 import BienProjet from "./BienProjet";
 import LocataireProjet from "./LocataireProjet";
+import { quotePartAffichee } from "../../../server/quote-part.js";
 
 // Primitives partagées par les onglets, au registre de la maquette du 28
 // septembre (voir Cartes.jsx) : des cartes bordées, des titres à 16 px.
@@ -660,7 +661,7 @@ export default function ProjetContent({ project, isAdmin = false, showAsClient =
               <Bloc id="copro-chiffres" titre="Chiffres de la copropriété">
               <KpiStrip zone="copro-chiffres" project={project} items={[
                 // En édition, chaque case est là même vide, pour être remplie (14 oct. 2026, Jules : « chaque chiffre modifiable »).
-                (modeEdition || project.quote_part_lot > 0) && { value: project.quote_part_lot > 0 ? `${Number(project.quote_part_lot).toLocaleString('fr-FR')} %` : '—', label: 'Quote-part du lot', champ: 'quote_part_lot' },
+                (modeEdition || quotePartAffichee(project.quote_part_lot)) && { value: quotePartAffichee(project.quote_part_lot) || '—', label: 'Quote-part du lot', champ: 'quote_part_lot', typeChamp: 'text' },
                 (modeEdition || project.charges_copropriete > 0) && { value: project.charges_copropriete > 0 ? `${fmtNum(project.charges_copropriete)} €` : '—', label: 'Charges annuelles', champ: 'charges_copropriete' },
                 (modeEdition || project.provision_charges > 0) && { value: project.provision_charges > 0 ? `${fmtNum(project.provision_charges)} €` : '—', label: 'Provision pour charges', champ: 'provision_charges' },
                 (modeEdition || project.taxe_fonciere_an > 0) && { value: project.taxe_fonciere_an > 0 ? `${fmtNum(project.taxe_fonciere_an)} €` : '—', label: 'Taxe foncière /an', accent: 'text-menthe', champ: 'taxe_fonciere_an' },
@@ -731,7 +732,7 @@ export default function ProjetContent({ project, isAdmin = false, showAsClient =
               <Bloc id="copro-notes" titre="Notes de la copropriété"><NotesBlock notes={project.notes_libres} /></Bloc>
 
               {project.charges_copropriete <= 0 && !project.type_construction && project.taxe_fonciere_an <= 0
-                && project.provision_charges <= 0 && project.quote_part_lot <= 0
+                && project.provision_charges <= 0 && !quotePartAffichee(project.quote_part_lot)
                 && !project.activites_autorisees && !project.activites_interdites
                 && !project.synthese_assemblee_generale && !avecAssemblees && !modeEdition && <EmptyTab />}
               <ChampsPersonnalises zone="copropriete" project={project} />

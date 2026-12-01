@@ -130,9 +130,9 @@ export function statutDeLAgence(a, { fiche = null, appels = [], maintenantD = ne
   }[etat];
   const interessee = !morte && (INTERESSE.test(dernierStatut || '') || ['en_discussion', 'envoie_des_fiches'].includes(fiche?.statut));
   const aRappeler = !morte && (relanceDue || fiche?.statut === 'a_rappeler');
-  // À qui est l'agent : au premier de l'équipe qui l'a joint (le référent de
-  // la fiche), sinon au SPOC de sa ligne Monday.
-  const proprietaire = fiche?.referent || (mc?.confiance === 'sure' ? mc?.qui : null) || null;
+  // À qui est l'agent : au premier de l'équipe qui l'a appelé (le référent de
+  // la fiche, ou de l'agence sans fiche, 1er déc. 2026), sinon au SPOC de sa ligne Monday.
+  const proprietaire = fiche?.referent || a?.referent || (mc?.confiance === 'sure' ? mc?.qui : null) || null;
   return { etat, libelle, detail: morceaux.join(', ') || null, probable, qui, quand, dernier_statut: dernierStatut, relance_le: relanceLe, interessee, a_rappeler: aRappeler, appelee: !!dernier, derniere_issue: dernier?.issue || null, tentatives: fiche?.tentatives || 0, proprietaire };
 }
 
@@ -503,7 +503,55 @@ export function fileDAppel(listeId, user, { maintenantD = new Date() } = {}) {
   const ordre = ordreStable(lignes);
   const repriseDe = dernier ? agences.find((a) => a.id === dernier.agence_id) : null;
   const parRegle = regles.map((r) => ({ id: r.id, libelle: r.libelle, n: ecartees.filter((x) => x.regle_id === r.id).length })).filter((r) => r.n);
-  return { ok: true, ville: l.ville, chiffres, recherches, file: reprendreApres(file, ordre, dernier?.agence_id || null), reprise: repriseDe ? { apres: repriseDe.nom, le: dernier.le } : null, ecartees: { n: ecartees.length, regles: parRegle } };
+  const clients = clientsDeLaZone(demandes, communeDeListe(l), { departement: departementDe(agences) });
+  return { ok: true, ville: l.ville, chiffres, recherches, clients, file: reprendreApres(file, ordre, dernier?.agence_id || null), reprise: repriseDe ? { apres: repriseDe.nom, le: dernier.le } : null, ecartees: { n: ecartees.length, regles: parRegle } };
+}
+
+/**
+ * Pure : les clients qui cherchent dans la zone, pour le bas du mode appel (1er déc. 2026, Jules : « recherche client,
+ * avec la tête d'un client avec sa recherche ») : le nom, son profil, ce qu'il cherche ; d'abord ceux de la ville, puis
+ * ceux du département ou de la région, puis ceux qui cherchent partout (« mets plus de recherches clients », même jour),
+ * huit au plus. Jamais les demandes d'essai.
+ */
+export function clientsDeLaZone(demandes, ville, { departement = null, limite = 8 } = {}) {
+  const out = [];
+  for (const d of demandes || []) {
+    if (!d.active || d.visible === false || d.test || !d.client_nom) continue;
+    let portee = null;
+    let zone = null;
+    for (const z of [...(d.zones || []), d.zone_libre].filter(Boolean)) {
+      const p = zoneCouvre(z, { ville, departement });
+      if (p && (!portee || p === 'ville' || (p !== 'partout' && portee === 'partout'))) { portee = p; zone = z; }
+    }
+    if (!portee) continue;
+    const prix = d.budget_min && d.budget_max ? `${k(d.budget_min)} à ${k(d.budget_max)}` : d.budget_max ? `jusqu'à ${k(d.budget_max)}` : d.budget ? `${k(d.budget)}` : null;
+    // « Murs commerciaux » s'écrit tel quel, pas « Murs de Murs commerciaux » ; un nom en capitales se lit en minuscules.
+    const type = String(d.type_commerce || '').trim();
+    const quoi = !type ? 'Murs de commerce' : /^murs\b/i.test(type) ? type.charAt(0).toUpperCase() + type.slice(1) : `Murs de ${type}`;
+    const nom = String(d.client_nom).trim().replace(/\b(\p{Lu})(\p{Lu}+)\b/gu, (_, a, b) => a + b.toLowerCase());
+    out.push({ id: d.id, rang: portee === 'ville' ? 0 : portee === 'partout' ? 2 : 1, nom, profil: d.profil || null, recherche: [quoi, prix, R.norm(zone) === R.norm(ville) ? null : zone].filter(Boolean).join(', ') });
+  }
+  return out.sort((a, b) => a.rang - b.rang || a.nom.localeCompare(b.nom, 'fr')).slice(0, limite).map(({ rang, ...x }) => { void rang; return x; });
+}
+
+/** L'objectif d'appels d'une journée, sur la barre « Aujourd'hui » du mode appel (maquette de Jules, 1er déc. 2026). */
+export const OBJECTIF_APPELS_JOUR = 15;
+const INTERESSE_ISSUES = new Set(['a_des_murs', 'interesse', 'veut_mail']);
+
+/**
+ * Pure : la journée d'un analyste, en haut du mode appel (1er déc. 2026, Jules : « en haut, le résumé de la session ») :
+ * ses appels du jour (sur l'objectif), les agents intéressés, les fiches promises (« A un bien »). Les relances viennent
+ * à part (mes-relances.js).
+ */
+export function journeeDe(appels, moi, jour) {
+  const miens = (appels || []).filter((x) => x.etat === 'valide' && !x.essai && !x.essai_archive && String(x.par || '').toLowerCase() === moi && x.le && R.jourDe(new Date(x.le)) === jour);
+  const agentsOu = (f) => new Set(miens.filter(f).map((x) => x.agent_id || x.agence_id || x.id)).size;
+  return {
+    appels: miens.length,
+    objectif: OBJECTIF_APPELS_JOUR,
+    interesses: agentsOu((x) => INTERESSE_ISSUES.has(x.issue)),
+    fiches_promises: agentsOu((x) => x.issue === 'a_des_murs'),
+  };
 }
 
 /** « Supprimer », avec son pourquoi (24 nov. 2026, Jules) : la carte sort, et le pourquoi peut devenir une règle. */

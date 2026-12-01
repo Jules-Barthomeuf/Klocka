@@ -505,8 +505,9 @@ export async function validerAppel({ appel_id, choix = [], mail = null, sms = nu
     champs.statut = statut.statut;
     champs.tentatives = statut.tentatives;
     if (!['pas_de_reponse', 'repondeur'].includes(statut.issue)) champs.dernier_contact_le = iso;
-    // Le premier de l'équipe qui joint un agent en devient le référent.
-    if (!a.referent && !['pas_de_reponse', 'repondeur', 'invalide'].includes(statut.issue)) { champs.referent = par; faits.push('tu es son référent'); }
+    // Le premier de l'équipe qui appelle un agent en devient le référent, même sans réponse (1er déc. 2026, Jules : « une
+    // personne qui a appelé un agent garde sa relance ») ; un mauvais numéro ne donne l'agent à personne.
+    if (!a.referent && statut.issue !== 'invalide') { champs.referent = par; faits.push('tu es son référent'); }
   }
   const relance = props.find((p) => p.type === 'relance');
   champs.prochaine = relance ? relance.prochaine : statut ? null : a.prochaine;

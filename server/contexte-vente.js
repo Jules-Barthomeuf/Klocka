@@ -83,3 +83,29 @@ export async function contexteDuDossier(dealId, { texte = '', reecrire = false }
   garderSurLeDossier(Records, deal, r.texte);
   return { ok: true, texte: r.texte };
 }
+
+/**
+ * Le contexte écrit depuis l'éditeur d'un projet (30 nov. 2026, Jules : « on peut le rentrer dans le projet aussi et ça va
+ * se mettre dans la partie de l'analyse »). Un projet lié à un dossier écrit sur le dossier, donc dans l'Analyse (onglet
+ * Bien/Contexte), et sur tous ses projets : un seul texte, synchronisé dans les deux sens. Un projet sans dossier le
+ * garde pour lui. Mêmes règles que contexteDuDossier ; rend { ok, texte, dossier }.
+ */
+export async function contexteDuProjet(projetId, { texte = '', reecrire = false } = {}, { lire = null } = {}) {
+  const { Records } = await import('./db.js');
+  const projet = Records.get('Project', projetId);
+  if (!projet) return { ok: false, error: 'Projet introuvable.' };
+  if (projet.deal_id && Records.findBy('Deal', 'deal_id', projet.deal_id)) {
+    const r = await contexteDuDossier(projet.deal_id, { texte, reecrire }, { lire });
+    return r.ok ? { ...r, dossier: true } : r;
+  }
+  const brut = String(texte ?? '').replace(/\r/g, '').slice(0, 12000).trim();
+  if (!reecrire) {
+    Records.update('Project', projet.id, { contexte_vente: brut });
+    return { ok: true, texte: brut, dossier: false };
+  }
+  if (!brut) return { ok: false, error: 'Écrivez ou dictez le contexte d’abord.' };
+  const r = await redigerContexte({ projet, actuel: brut, demande: DEMANDE_REECRITURE }, { lire });
+  if (!r.ok) return r;
+  Records.update('Project', projet.id, { contexte_vente: r.texte });
+  return { ok: true, texte: r.texte, dossier: false };
+}

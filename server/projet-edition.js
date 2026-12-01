@@ -38,10 +38,10 @@ export function champModifiable(champ) {
 
 /** Pure : la valeur telle que le projet la range (nombre, booléen, texte). « 1 200,50 € » → 1200.5. */
 export function valeurRangee(champ, valeur) {
-  if (valeur == null || valeur === '') return valeur === '' && !TEXTES.test(champ) && !/^(surface_detail|activite_locataire|nom_locataire|profil_locataire|type_construction|statut_bail|description_|adresse_complete|echeance_bail|locataire_depuis|detenu_depuis)/.test(champ) ? null : valeur;
+  if (valeur == null || valeur === '') return valeur === '' && !TEXTES.test(champ) && !/^(surface_detail|activite_locataire|nom_locataire|profil_locataire|type_construction|quote_part_lot|statut_bail|description_|adresse_complete|echeance_bail|locataire_depuis|detenu_depuis)/.test(champ) ? null : valeur;
   if (BOOLEENS.test(champ)) return valeur === true || valeur === 'true' || valeur === 'oui' || valeur === 1;
   if (typeof valeur === 'object') return valeur;
-  if (TEXTES.test(champ) || /^(surface_detail|activite_locataire|nom_locataire|profil_locataire|type_construction|statut_bail|description_|adresse_complete|echeance_bail|locataire_depuis|detenu_depuis)/.test(champ)) return String(valeur);
+  if (TEXTES.test(champ) || /^(surface_detail|activite_locataire|nom_locataire|profil_locataire|type_construction|quote_part_lot|statut_bail|description_|adresse_complete|echeance_bail|locataire_depuis|detenu_depuis)/.test(champ)) return String(valeur);
   if (typeof valeur === 'number') return valeur;
   const n = Number(String(valeur).replace(/[\s\u00a0\u202f€%]/g, '').replace(',', '.'));
   return Number.isFinite(n) ? n : String(valeur);

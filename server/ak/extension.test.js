@@ -7,7 +7,7 @@ import os from 'os';
 import path from 'path';
 // Une base à part : ces tests créent des messages envoyés, jamais dans la base de travail.
 process.env.KLOCKA_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'klocka-extension-'));
-const { cadreExtension, demanderAuNavigateur, estOutilNavigateur, reponseDuNavigateur } = await import('./extension.js');
+const { cadreExtension, demanderAuNavigateur, estOutilNavigateur, reponseDuNavigateur, sansSignature } = await import('./extension.js');
 
 test("extension : la consigne porte la conversation ouverte et les seules autres conversations activées", () => {
   const c = cadreExtension({ canal: 'whatsapp', titre: 'Paul Dz', fil: '[10:51, 28/11/2026] Paul Dz: Salut', conversations: ['Paul Dz', 'Christophe Lepas'] });
@@ -76,4 +76,25 @@ test('le brouillon déjà dans la case : « plus chaleureux » le réécrit à s
   assert.match(c, /\(retouché\)/);
   assert.match(c, /n'en ajoute pas un second/);
   assert.doesNotMatch(cadreExtension({ canal: 'mail', titre: 'X', fil: 'Bonjour' }), /BROUILLON DÉJÀ/);
+});
+
+// 1er déc. 2026 (conversation de Maxime dans Gmail) : « Maxime » sous chaque message, « mets dans Google Chat » refusé,
+// un message à Jules posé dans la réponse au fil d'un autre.
+test("extension : le prénom en dernière ligne est retiré du message posé, pas un prénom dans le texte", async () => {
+  assert.equal(sansSignature('Salut Paul,\n\nJ\'ai fait la LOI.\n\nMaxime', 'Maxime Pama'), "Salut Paul,\n\nJ'ai fait la LOI.");
+  assert.equal(sansSignature('Salut Paul,\n\nMaxime Pama\n', 'Maxime Pama'), 'Salut Paul,');
+  assert.equal(sansSignature('Salut Maxime,\n\nÀ demain.', 'Maxime Pama'), 'Salut Maxime,\n\nÀ demain.');
+  assert.equal(sansSignature('Maxime', 'Maxime Pama'), 'Maxime');
+  let demande = null;
+  const attente = demanderAuNavigateur({ name: 'poser_brouillon', input: { texte: 'Salut Jules,\n\nLe point.\n\nMaxime' } }, 'maxime.p@klocka.immo', (l) => { demande = l.outil_navigateur; }, { nom: 'Maxime Pama', delai: 20 });
+  assert.equal(demande.input.texte, 'Salut Jules,\n\nLe point.');
+  await attente;
+});
+
+test("extension : Google Chat se joint de partout, et un message pour un autre que le fil part en mail nouveau", () => {
+  for (const c of [cadreExtension({ canal: 'mail', titre: 'Murs', fil: 'Bonjour' }), cadreExtension({ canal: 'libre' }), cadreExtension({ canal: 'whatsapp', titre: 'Paul', fil: 'x' })]) {
+    assert.match(c, /canal « gchat » et pour/);
+    assert.match(c, /Ne dis jamais que tu ne peux pas écrire dans Google Chat/);
+  }
+  assert.match(cadreExtension({ canal: 'mail', titre: 'Murs', fil: 'Bonjour' }), /quelqu'un qui n'écrit pas dans ce fil.*TOUJOURS poser_brouillon avec nouveau/);
 });

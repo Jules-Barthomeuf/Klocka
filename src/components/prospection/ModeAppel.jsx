@@ -2,14 +2,13 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import CeQueKlockaSait from "@/components/layer/CeQueKlockaSait";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Briefcase, Check, ChevronDown, ExternalLink, Link2, Loader2, Mail, Mic, Phone, PhoneOff, Sparkles, Square, X } from "lucide-react";
+import { ArrowRight, Briefcase, Check, ChevronDown, ExternalLink, Link2, Loader2, Mail, Mic, MoreHorizontal, Phone, PhoneOff, Sparkles, Square, Trash2, X } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/avis";
 import { useDictee, versWav } from "@/lib/dictee";
 import { garder, enAttente, retirer, erreurReseau } from "@/lib/file-hors-ligne";
 import SequenceActions from "@/components/prospection/SequenceActions";
 import BoutonPasDeReponse from "@/components/prospection/BoutonPasDeReponse";
-import ChampLien from "@/components/prospection/ChampLien";
 import ToutPrepare, { lignesDuRecu } from "@/components/prospection/ToutPrepare";
 import { ChaineEtapes, ChaineRepliee, useEtapesVives } from "@/components/prospection/ChaineEtapes";
 import { GROUPES_ESSAI, SCENARIOS_ESSAI, scenarioEssai } from "@/components/prospection/scenarios-essai";
@@ -29,6 +28,7 @@ import { ouvrirTranscriptionDirecte, enPhrases } from "@/lib/transcription-direc
 import { objectionEntendue } from "@/lib/objections";
 import TranscriptionParVoix from "@/components/prospection/TranscriptionParVoix";
 import MaSession from "@/components/prospection/MaSession";
+import { ClientsDeLaZone, Ensuite, RelancesFaites } from "@/components/prospection/JourneeAppel";
 
 // Ma session cachée du mode appel (27 nov. 2026, Jules : « pour l'instant on cache, juste la carte d'appel normale ;
 // je vais revoir ça ») : le composant et le serveur restent, il suffit de repasser à true.
@@ -146,6 +146,45 @@ const DUES = "relances-dues";
 const MINUTE = 60_000;
 const jourCourt = (iso) => (iso ? new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "");
 
+/**
+ * Pour reprendre une relance (1er déc. 2026, Jules) : ce qu'on s'est dit la dernière fois (résumé par l'IA), le mail
+ * parti ou non, et une phrase pour ouvrir l'appel (« je vous ai envoyé un mail, beaucoup partent dans les
+ * indésirables… », « vous m'aviez dit en septembre… »). Écrit une fois par état de l'agent, gardé ensuite.
+ */
+function PourReprendre({ a }) {
+  const r = a.relance;
+  const essai = String(r?.phrase || "").startsWith("Essai");
+  const q = useQuery({
+    queryKey: ["reprise-relance", a.id, r?.motif?.libelle],
+    queryFn: () => base44.request("GET", `/api/prospection/mes-relances/reprise?agence=${encodeURIComponent(a.id)}&motif=${encodeURIComponent(r?.motif?.libelle || "")}`),
+    enabled: !!a.id && !essai, staleTime: 10 * MINUTE, retry: false,
+  });
+  if (essai || q.isError) return null;
+  const etiq = "text-[12.5px] text-ardoise";
+  if (q.isLoading) return <span className="inline-flex items-center gap-1.5 text-[13px] text-ardoise"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Je prépare la reprise…</span>;
+  const d = q.data || {};
+  const m = d.mail;
+  return (
+    <div className="flex flex-col gap-3">
+      {d.angle && (
+        <div className="flex flex-col gap-1">
+          <span className={etiq}>Pour reprendre</span>
+          <span className="text-[15.5px] leading-[1.5] text-encre [text-wrap:pretty]">{d.angle}</span>
+        </div>
+      )}
+      {d.resume && (
+        <div className="flex flex-col gap-1">
+          <span className={etiq}>Ce qu'on s'est dit</span>
+          <span className="text-[14.5px] leading-[1.5] text-craie [text-wrap:pretty]">{d.resume}</span>
+        </div>
+      )}
+      <span className="text-[13.5px] text-craie">
+        {m ? <>Mail{m.objet ? ` « ${m.objet} »` : ""} envoyé le {jourCourt(m.le)}{m.sans_reponse ? <span className="text-ambre"> · sans réponse</span> : <span className="text-ardoise"> · il a répondu</span>}</> : <span className="text-ardoise">Aucun mail envoyé</span>}
+      </span>
+    </div>
+  );
+}
+
 /** Relances : pourquoi on rappelle, l'agent, le dernier échange, le bien en cours, l'historique replié. */
 function PourquoiRelance({ a }) {
   const [histo, setHisto] = useState(false);
@@ -159,6 +198,7 @@ function PourquoiRelance({ a }) {
         <span className="text-[12.5px] text-ambre">{r.motif.libelle}</span>
         <span className="text-[17px] leading-[1.45] text-encre [text-wrap:pretty]">{r.phrase}</span>
       </div>
+      <PourReprendre a={a} />
       <div className="flex flex-col gap-1">
         <span className={etiq}>L'agent</span>
         <span className="text-[15px] text-encre">{[r.agent, a.nom].filter(Boolean).join(" · ")}</span>
@@ -417,7 +457,7 @@ export function ligneRecherche(q) {
   return { gauche: gauche.charAt(0).toUpperCase() + gauche.slice(1), droite };
 }
 
-function FicheAppel({ a, relances, recherches, essai, choisi, onChoisir, onMicro, onSansNotes, onResume, resumeEnCours, passerOuvert, setPasserOuvert, raisons, onPasser, passerEnCours, onSupprimer = null, onRetour = null, enLigne = null, onSansConversation = null, siteLe = null }) {
+function FicheAppel({ a, relances, recherches, essai, choisi, onChoisir, onMicro, onSansNotes, onResume, resumeEnCours, passerOuvert, setPasserOuvert, raisons, onPasser, passerEnCours, onSupprimer = null, onRetour = null, onSupprimerRelance = null, enLigne = null, onSansConversation = null, siteLe = null }) {
   const contacts = (a.contacts || []).filter((x) => !x.standard);
   const standard = (a.contacts || []).find((x) => x.standard)?.telephone || a.telephone;
   const numero = choisi?.telephone || standard;
@@ -467,7 +507,7 @@ function FicheAppel({ a, relances, recherches, essai, choisi, onChoisir, onMicro
   const [deja, setDeja] = useState(false);
   const troisColonnes = enCours || deja || essai;
   // Avant l'appel, la carte de la maquette de Jules (15 nov. 2026) ; pendant l'appel, la carte à trois colonnes.
-  if (!enCours) return <CarteAvantAppel a={a} contacts={contacts} standard={standard} choisi={choisi} onChoisir={onChoisir} histo={histo} essai={essai} onMicro={onMicro} onPasser={onPasser} passerEnCours={passerEnCours} onSupprimer={onSupprimer} onRetour={onRetour} onSansConversation={onSansConversation} occupe={resumeEnCours} siteLe={siteLe} />;
+  if (!enCours) return <CarteAvantAppel a={a} contacts={contacts} standard={standard} choisi={choisi} onChoisir={onChoisir} histo={histo} essai={essai} onMicro={onMicro} onPasser={onPasser} passerEnCours={passerEnCours} onSupprimer={onSupprimer} onRetour={onRetour} onSupprimerRelance={onSupprimerRelance} onSansConversation={onSansConversation} occupe={resumeEnCours} siteLe={siteLe} />;
   return (
     <div className="overflow-hidden k-verre">
       <div className="relative flex flex-wrap items-center justify-between gap-4 px-4 py-3 max-md:px-4">
@@ -515,7 +555,10 @@ function FicheAppel({ a, relances, recherches, essai, choisi, onChoisir, onMicro
             className="inline-flex h-8 max-md:h-10 items-center gap-2 rounded-full bg-menthe px-5 text-[13.5px] text-sur-menthe transition-colors hover:bg-menthe-survol">
             <Phone className="h-4 w-4" strokeWidth={1.8} />Appeler
           </button>
-          {onRetour
+          {/* Une relance : « Supprimer » à la place de « Retour » (1er déc. 2026, Jules) ; elle sort des relances, la suivante s'ouvre. */}
+          {onSupprimerRelance
+            ? <button type="button" onClick={onSupprimerRelance} className="h-8 max-md:h-10 rounded-full border border-bord-doux px-5 text-[13.5px] text-craie transition-colors hover:border-alerte hover:text-alerte" style={{ background: "transparent" }}>Supprimer</button>
+            : onRetour
             ? <button type="button" onClick={onRetour} className="h-8 max-md:h-10 rounded-full border border-bord-doux px-5 text-[13.5px] text-craie transition-colors hover:border-bord-vif hover:text-encre" style={{ background: "transparent" }}>Retour</button>
             // Passer d'un clic (13 oct. 2026, Jules) : l'agence suivante, sans raison à donner ; celle-ci revient demain.
             : <button type="button" onClick={() => onPasser("plus_tard")} disabled={passerEnCours} className="h-8 max-md:h-10 rounded-full border border-bord-doux px-5 text-[13.5px] text-craie transition-colors hover:border-bord-vif hover:text-encre disabled:opacity-50" style={{ background: "transparent" }}>Passer</button>}
@@ -722,7 +765,7 @@ function LigneCollaborateur({ x, actif, ouvert, standard, agence, agenceId = nul
           {(x.note || x.specialite || x.secteur) && <span className="pt-1 text-[13.5px] text-encre">{[x.note ? `${String(x.note).replace(".", ",")} / ${x.note > 5 ? 10 : 5}${x.nb_avis ? ` · ${x.nb_avis} avis` : ""}` : null, x.specialite, x.secteur].filter(Boolean).join(" · ")}</span>}
           {x.page && <a href={x.page} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="inline-flex items-center gap-1.5 pt-0.5 text-[13px] text-menthe hover:underline"><ExternalLink className="h-3.5 w-3.5" strokeWidth={1.8} />Sa page</a>}
           {x.source && x.source !== "Apollo" && <span className="pt-0.5 text-[12px] text-brume">{x.source}</span>}
-          {agenceId && !x.standard && <span className="w-[min(360px,100%)] pt-2"><ChampLien agenceId={agenceId} nom={x.nom} libelle={x.page ? "Un autre lien pour sa page" : "Lien de sa page (site de l'agence, réseau)"} /></span>}
+          {/* Plus de champ « Lire la page » dans la page d'appel (1er déc. 2026, Jules) : le lien se donne depuis le CRM ou la fiche. */}
         </span>
         {(biens?.length > 0 || x.biens_page?.length > 0) && (
           <div className="flex min-w-0 flex-1 flex-col gap-3" onClick={(e) => e.stopPropagation()}>
@@ -752,7 +795,102 @@ function LigneCollaborateur({ x, actif, ouvert, standard, agence, agenceId = nul
  * et Liens (le site, le LinkedIn de l'agence) ; à droite, « Collaborateurs · n » en tableau (case, nom et poste, mail,
  * numéro, lien), puis « Pas de réponse » (son triangle ouvre « Message laissé »). Pendant et après l'appel, rien ne change.
  */
-function CarteAvantAppel({ a, contacts, standard = null, choisi, onChoisir, histo, essai, onMicro, onPasser, passerEnCours, onSupprimer = null, onRetour, onSansConversation = null, occupe = false, siteLe = null }) {
+/** Une action en rond, son mot dessous ; Appeler à l'accent (la nouvelle page Prospection, 1er déc. 2026). */
+function ActionRonde({ icone: I, mot, onClick, accent = false, disabled = false, titre = null, pressed = undefined }) {
+  return (
+    <button type="button" onClick={onClick} disabled={disabled} title={titre || undefined} aria-pressed={pressed}
+      className="group flex w-[80px] flex-col items-center gap-2 disabled:opacity-50" style={{ background: "transparent" }}>
+      <span className={`grid h-12 w-12 place-items-center rounded-full transition-colors ${accent ? "bg-menthe text-sur-menthe group-hover:bg-menthe-survol" : "bg-relief text-encre group-hover:bg-barre-relief"}`}>
+        <I className="h-[18px] w-[18px]" strokeWidth={1.8} />
+      </span>
+      <span className="text-center text-[12.5px] leading-[1.3] text-craie">{mot}</span>
+    </button>
+  );
+}
+
+/**
+ * L'agence avant l'appel, sur la nouvelle page Prospection (1er déc. 2026, planche de Jules) : l'en-tête au centre (le
+ * nom, ses liens à droite, ses pastilles : activité, ville, collaborateurs, état ; les actions en ronds : Appeler,
+ * Passer, Pas de réponse, Plus avec Message laissé et Supprimer), puis le corps de la carte (résumé IA, faits,
+ * collaborateurs), sans ses liens ni le bouton Pas de réponse, passés dans l'en-tête.
+ */
+function EnteteEtCorps({ a, contacts, standard, choisi, onChoisir, histo, essai, onMicro, onPasser, passerEnCours, onSupprimer, onSansConversation, occupe, siteLe, onSupprimerRelance = null, avant = null }) {
+  const [plus, setPlus] = useState(false);
+  useEffect(() => { setPlus(false); }, [a.id]);
+  const [nom, ...activite] = String(nomLisible(a.nom) || "").split(/\s+-\s+/);
+  const ville = a.ville || String(a.lieu || "").split(" · ")[0] || null;
+  const etat = a.statut?.libelle || a.badge || null;
+  const pastilles = [activite.join(" - ") || null, ville, contacts.length ? `${contacts.length} collaborateur${contacts.length > 1 ? "s" : ""}` : null, etat].filter(Boolean);
+  const choixPlus = [
+    onSansConversation ? ["Message laissé", () => onSansConversation("repondeur")] : null,
+    !essai && onSupprimer && !onSupprimerRelance ? ["Supprimer", onSupprimer, true] : null,
+  ].filter(Boolean);
+  return (
+    <div className="flex flex-col gap-4">
+      <section className="k-verre flex flex-col items-center gap-4 !rounded-[20px] px-6 pb-6 pt-8 max-md:px-4">
+        <div className="flex max-w-full items-center justify-center gap-2">
+          <h2 className="m-0 min-w-0 break-words text-center text-[34px] font-semibold leading-[1.1] tracking-[-0.02em] text-encre max-md:text-[28px]">{nom}</h2>
+          <LiensAgence a={a} />
+        </div>
+        {pastilles.length > 0 && (
+          <div className="flex flex-wrap justify-center gap-2">
+            {pastilles.map((p) => <span key={p} className="rounded-full bg-relief px-3 py-1 text-[12.5px] text-craie">{p}</span>)}
+          </div>
+        )}
+        <div className="relative flex flex-wrap justify-center gap-3 pt-2">
+          <ActionRonde icone={Phone} mot="Appeler" accent onClick={onMicro} titre={essai ? "Simuler l'appel" : "Composez le numéro sur votre téléphone : l'écoute démarre"} />
+          {onSupprimerRelance
+            ? <ActionRonde icone={Trash2} mot="Supprimer" onClick={onSupprimerRelance} titre="La relance sort de mes relances ; la suivante s'ouvre" />
+            : <ActionRonde icone={ArrowRight} mot="Passer" onClick={() => onPasser("plus_tard")} disabled={passerEnCours} titre="L'agence suivante ; celle-ci revient demain" />}
+          {onSansConversation && <ActionRonde icone={PhoneOff} mot="Pas de réponse" onClick={() => onSansConversation("pas_de_reponse")} disabled={occupe} />}
+          {choixPlus.length > 0 && (
+            <div className="relative">
+              <ActionRonde icone={MoreHorizontal} mot="Plus" onClick={() => setPlus((v) => !v)} pressed={plus} />
+              {plus && (
+                <div role="menu" className="absolute left-1/2 top-[64px] z-20 flex min-w-[180px] -translate-x-1/2 flex-col rounded-[14px] bg-barre p-1.5 shadow-[0_18px_40px_rgb(0_0_0/0.28)]">
+                  {choixPlus.map(([mot, faire, rouge]) => (
+                    <button key={mot} type="button" role="menuitem" onClick={() => { setPlus(false); faire(); }}
+                      className={`rounded-[10px] px-3 py-2 text-left text-[14px] transition-colors hover:bg-relief ${rouge ? "text-alerte" : "text-encre"}`} style={{ background: "transparent" }}>
+                      {mot}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </section>
+      {avant}
+      <section className="k-verre overflow-hidden !rounded-[20px]">
+        <CorpsAgence a={a} contacts={contacts} standard={standard} choisi={choisi} onChoisir={onChoisir} histo={histo} essai={essai} occupe={occupe} siteLe={siteLe} sansLiens />
+      </section>
+    </div>
+  );
+}
+
+/** Les liens d'une agence (son site, son LinkedIn) en petites icônes rondes, comme dans le corps de la carte. */
+export function LiensAgence({ a }) {
+  const liens = [[lienWeb(a?.site), "Site de l'agence", Link2], [lienWeb(a?.linkedin), "LinkedIn de l'agence", Briefcase]].filter(([u]) => u);
+  if (!liens.length) return null;
+  return (
+    <span className="flex flex-none items-center gap-1">
+      {liens.map(([u, titre, Icone]) => (
+        <a key={titre} href={u} target="_blank" rel="noreferrer" title={titre} aria-label={titre}
+          className="grid h-8 w-8 place-items-center rounded-full text-craie transition-colors hover:bg-relief hover:text-encre">
+          <Icone className="h-4 w-4" strokeWidth={1.8} />
+        </a>
+      ))}
+    </span>
+  );
+}
+
+/**
+ * Le corps de la carte d'une agence : à gauche le résumé IA, les faits et les liens ; à droite le tableau des
+ * collaborateurs, chacun ouvrable avec ses biens. Sorti de la carte d'avant l'appel le 1er déc. 2026 pour servir aussi
+ * à la planche de la nouvelle page Prospection (Jules : « résumé IA et collaborateurs dans la même carte, présentés
+ * comme dans la prospection actuellement »).
+ */
+export function CorpsAgence({ a, contacts, standard = null, choisi = null, onChoisir = () => {}, histo = [], essai = false, onSansConversation = null, occupe = false, siteLe = null, sansLiens = false }) {
   const resume = useQuery({
     // Relu quand le site de l'agence vient d'être lu : le résumé dit alors ses villes, sa taille, ses offres.
     ...requeteResume(a.id, siteLe),
@@ -780,7 +918,107 @@ function CarteAvantAppel({ a, contacts, standard = null, choisi, onChoisir, hist
     ["Création", a.creation],
     ["Effectif", effectifLisible(a.effectif)],
   ].filter(([, v]) => v);
+  return (
+    <>
+        {/* Un filet en fond, pas en bordure : la grille de points efface les bordures horizontales (index.css). */}
+        <div aria-hidden className="h-px bg-trait" />
+        {/* Toujours la même hauteur (17 nov. 2026, Jules) : 400 px sur ordinateur, chaque colonne défile si elle déborde. */}
+        <div className="grid min-h-[360px] md:h-[400px] md:min-h-0 md:grid-cols-[380px_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)]">
+          <div className="flex flex-col justify-between gap-6 px-5 py-5 max-md:px-4 md:overflow-y-auto md:border-r md:border-trait">
+            {!resume.isError ? (
+              <div className="flex flex-col gap-2">
+                <span className="inline-flex items-center gap-2 text-[13px] text-menthe"><Sparkles className="h-3.5 w-3.5" strokeWidth={1.8} />Résumé IA</span>
+                {resume.isLoading ? (
+                  <div aria-label="Résumé en cours" className="flex flex-col gap-2 pt-1">
+                    <span className="h-3 w-[92%] animate-pulse rounded-full bg-rail-actif" />
+                    <span className="h-3 w-[80%] animate-pulse rounded-full bg-rail-actif" />
+                    <span className="h-3 w-[60%] animate-pulse rounded-full bg-rail-actif" />
+                  </div>
+                ) : <p className="m-0 text-[15px] leading-[1.6] text-encre [text-wrap:pretty]">{resume.data?.texte}</p>}
+              </div>
+            ) : <span />}
+            <div className="flex flex-col gap-3">
+              {faits.map(([k, v]) => (
+                <div key={k} className="grid grid-cols-[118px_minmax(0,1fr)] items-baseline gap-3 text-[14px]">
+                  <span className="text-[13px] text-ardoise">{k}</span>
+                  <span className="min-w-0 text-encre">{v}</span>
+                </div>
+              ))}
+              {/* `sansLiens` : les liens sont posés à droite du nom (planche de la nouvelle page, 1er déc. 2026, Jules). */}
+            {!sansLiens && !!liens.length && (
+                <div className="grid grid-cols-[118px_minmax(0,1fr)] items-center gap-3">
+                  <span className="text-[13px] text-ardoise">Liens</span>
+                  <span className="flex items-center gap-1">
+                    {liens.map(([u, titre, Icone]) => (
+                      <a key={titre} href={u} target="_blank" rel="noreferrer" title={titre} aria-label={titre}
+                        className="grid h-8 w-8 place-items-center rounded-full text-craie transition-colors hover:bg-relief hover:text-encre">
+                        <Icone className="h-4 w-4" strokeWidth={1.8} />
+                      </a>
+                    ))}
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+          <div aria-hidden className="h-px bg-trait md:hidden" />
+          <div className="flex min-w-0 flex-col md:min-h-0">
+            <div className="flex-1 md:min-h-0 md:overflow-y-auto">
+              <p className="m-0 px-5 pb-3 pt-4 text-[13px] text-ardoise max-md:px-4">Collaborateurs · {contacts.length}</p>
+              {contacts.length ? (
+                <div role="table" aria-label="Collaborateurs">
+                  <div role="row" className={`${COLONNES} px-5 pb-2.5 text-[11.5px] uppercase tracking-[0.08em] text-ardoise max-md:px-4`}>
+                    <span>Nom</span>
+                    <span className="max-md:hidden">Emails</span>
+                    <span className="text-right">Contact</span>
+                    <span className="text-center max-md:hidden">Lien</span>
+                  </div>
+                  {contacts.map((x) => <LigneCollaborateur key={x.id} x={x} actif={choisi?.id === x.id} ouvert={ouvertId === x.id} standard={standard} agence={a.nom} agenceId={essai ? null : a.id} biens={biens.data?.par_contact?.[x.id] || null}
+                    onClic={() => { if (choisi?.id === x.id) setOuvertId((o) => (o === x.id ? null : x.id)); else { onChoisir(x.id); setOuvertId(x.id); } }} />)}
+                </div>
+              ) : null}
+              {/* Les biens de l'agence qui ne sont à personne de la liste (une annonce au standard, un agent pas encore connu). */}
+              {autresBiens.length > 0 && (
+                <div className="border-t border-trait">
+                  <button type="button" onClick={() => setAutresOuverts((o) => !o)} aria-expanded={autresOuverts}
+                    className="flex w-full items-center justify-between gap-3 px-5 py-3 text-left text-[13.5px] text-craie transition-colors hover:bg-relief/50 hover:text-encre max-md:px-4" style={{ background: "transparent" }}>
+                    <span>Autres biens de l'agence, sans agent connu · <span className="tabular-nums">{autresBiens.length}</span></span>
+                    <ChevronDown className={`h-4 w-4 flex-none transition-transform ${autresOuverts ? "rotate-180" : ""}`} strokeWidth={1.8} />
+                  </button>
+                  {autresOuverts && <div className="px-5 pb-3 max-md:px-4"><ListeBiens biens={autresBiens} /></div>}
+                </div>
+              )}
+              {!contacts.length && (
+                <p className="m-0 border-t border-trait px-5 py-4 text-[14px] text-ardoise max-md:px-4">
+                  Personne de connu : demandez le responsable commerce{standard && <> · <span className="select-all tabular-nums text-encre">{standard}</span></>}
+                </p>
+              )}
+            </div>
+            {/* Pas de réponse, aussi avant l'appel (16 nov. 2026, Jules) : on a composé sans lancer l'écoute, personne ou un répondeur. */}
+            {onSansConversation && (
+              <div className="flex flex-wrap items-center justify-end gap-2.5 px-5 py-3 max-md:px-4">
+                {/* Un seul bouton (24 nov. 2026, Jules) : « Pas de réponse », le triangle ouvre « Message laissé ». */}
+                <BoutonPasDeReponse onPasDeReponse={() => onSansConversation("pas_de_reponse")} onMessageLaisse={() => onSansConversation("repondeur")} disabled={occupe} />
+              </div>
+            )}
+          </div>
+        </div>
+    </>
+  );
+}
+
+function CarteAvantAppel({ a, contacts, standard = null, choisi, onChoisir, histo, essai, onMicro, onPasser, passerEnCours, onSupprimer = null, onRetour, onSupprimerRelance = null, onSansConversation = null, occupe = false, siteLe = null }) {
   const bouton = "h-9 max-md:h-10 rounded-full border border-bord-doux px-4 text-[13.5px] text-encre transition-colors hover:border-bord-vif disabled:opacity-50";
+  // La nouvelle page Prospection (1er déc. 2026, Jules : sa planche, depuis retirée, « mets ça en place dans la
+  // prospection ») : hors relances, l'agence en deux cartes, l'en-tête (le nom au centre, ses liens à droite, ses
+  // pastilles, les actions en ronds) puis le corps (résumé IA et collaborateurs). Les relances gardent la carte d'avant.
+  // Une relance aussi, depuis le 1er déc. 2026 (Jules : « pour les relances, il faut que ça prenne le nouveau design de
+  // la Prospection ») : « Supprimer » à la place de « Passer », et sous l'en-tête, pourquoi on rappelle.
+  if (!onRetour || onSupprimerRelance) {
+    return <EnteteEtCorps a={a} contacts={contacts} standard={standard} choisi={choisi} onChoisir={onChoisir} histo={histo} essai={essai}
+      onMicro={onMicro} onPasser={onPasser} passerEnCours={passerEnCours} onSupprimer={onSupprimer} onSansConversation={onSansConversation} occupe={occupe} siteLe={siteLe}
+      onSupprimerRelance={onSupprimerRelance}
+      avant={a.relance ? <section className="k-verre !rounded-[20px] px-6 py-5 max-md:px-4"><PourquoiRelance a={a} /></section> : null} />;
+  }
   return (
     <div className="overflow-hidden k-verre">
       <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 px-6 py-5 max-md:px-4">
@@ -791,100 +1029,17 @@ function CarteAvantAppel({ a, contacts, standard = null, choisi, onChoisir, hist
             className="inline-flex h-10 items-center gap-2 rounded-full bg-menthe px-5 text-[14.5px] text-sur-menthe transition-colors hover:bg-menthe-survol">
             <Phone className="h-4 w-4" strokeWidth={1.8} />Appeler
           </button>
-          {onRetour
+          {/* Une relance : « Supprimer » à la place de « Retour » (1er déc. 2026, Jules) ; elle sort des relances, la suivante s'ouvre. */}
+          {onSupprimerRelance
+            ? <button type="button" onClick={onSupprimerRelance} className="h-10 rounded-full border border-bord-doux px-5 text-[14.5px] text-craie transition-colors hover:border-alerte hover:text-alerte" style={{ background: "transparent" }}>Supprimer</button>
+            : onRetour
             ? <button type="button" onClick={onRetour} className="h-10 rounded-full border border-bord-doux px-5 text-[14.5px] text-craie transition-colors hover:border-bord-vif hover:text-encre" style={{ background: "transparent" }}>Retour</button>
             // Passer d'un clic (13 oct. 2026, Jules) : l'agence suivante, sans raison à donner ; celle-ci revient demain.
             : <button type="button" onClick={() => onPasser("plus_tard")} disabled={passerEnCours} className="h-10 rounded-full border border-bord-doux px-5 text-[14.5px] text-craie transition-colors hover:border-bord-vif hover:text-encre disabled:opacity-50" style={{ background: "transparent" }}>Passer</button>}
           {!onRetour && !essai && onSupprimer && <button type="button" onClick={onSupprimer} className="h-10 rounded-full border border-bord-doux px-5 text-[14.5px] text-craie transition-colors hover:border-alerte hover:text-alerte" style={{ background: "transparent" }}>Supprimer</button>}
         </div>
       </div>
-      {/* Un filet en fond, pas en bordure : la grille de points efface les bordures horizontales (index.css). */}
-      <div aria-hidden className="h-px bg-trait" />
-      {/* Toujours la même hauteur (17 nov. 2026, Jules) : 400 px sur ordinateur, chaque colonne défile si elle déborde. */}
-      <div className="grid min-h-[360px] md:h-[400px] md:min-h-0 md:grid-cols-[380px_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)]">
-        <div className="flex flex-col justify-between gap-6 px-5 py-5 max-md:px-4 md:overflow-y-auto md:border-r md:border-trait">
-          {!resume.isError ? (
-            <div className="flex flex-col gap-2">
-              <span className="inline-flex items-center gap-2 text-[13px] text-menthe"><Sparkles className="h-3.5 w-3.5" strokeWidth={1.8} />Résumé IA</span>
-              {resume.isLoading ? (
-                <div aria-label="Résumé en cours" className="flex flex-col gap-2 pt-1">
-                  <span className="h-3 w-[92%] animate-pulse rounded-full bg-rail-actif" />
-                  <span className="h-3 w-[80%] animate-pulse rounded-full bg-rail-actif" />
-                  <span className="h-3 w-[60%] animate-pulse rounded-full bg-rail-actif" />
-                </div>
-              ) : <p className="m-0 text-[15px] leading-[1.6] text-encre [text-wrap:pretty]">{resume.data?.texte}</p>}
-            </div>
-          ) : <span />}
-          <div className="flex flex-col gap-3">
-            {faits.map(([k, v]) => (
-              <div key={k} className="grid grid-cols-[118px_minmax(0,1fr)] items-baseline gap-3 text-[14px]">
-                <span className="text-[13px] text-ardoise">{k}</span>
-                <span className="min-w-0 text-encre">{v}</span>
-              </div>
-            ))}
-            {!!liens.length && (
-              <div className="grid grid-cols-[118px_minmax(0,1fr)] items-center gap-3">
-                <span className="text-[13px] text-ardoise">Liens</span>
-                <span className="flex items-center gap-1">
-                  {liens.map(([u, titre, Icone]) => (
-                    <a key={titre} href={u} target="_blank" rel="noreferrer" title={titre} aria-label={titre}
-                      className="grid h-8 w-8 place-items-center rounded-full text-craie transition-colors hover:bg-relief hover:text-encre">
-                      <Icone className="h-4 w-4" strokeWidth={1.8} />
-                    </a>
-                  ))}
-                </span>
-              </div>
-            )}
-          </div>
-        </div>
-        <div aria-hidden className="h-px bg-trait md:hidden" />
-        <div className="flex min-w-0 flex-col md:min-h-0">
-          <div className="flex-1 md:min-h-0 md:overflow-y-auto">
-            <p className="m-0 px-5 pb-3 pt-4 text-[13px] text-ardoise max-md:px-4">Collaborateurs · {contacts.length}</p>
-            {contacts.length ? (
-              <div role="table" aria-label="Collaborateurs">
-                <div role="row" className={`${COLONNES} px-5 pb-2.5 text-[11.5px] uppercase tracking-[0.08em] text-ardoise max-md:px-4`}>
-                  <span>Nom</span>
-                  <span className="max-md:hidden">Emails</span>
-                  <span className="text-right">Contact</span>
-                  <span className="text-center max-md:hidden">Lien</span>
-                </div>
-                {contacts.map((x) => <LigneCollaborateur key={x.id} x={x} actif={choisi?.id === x.id} ouvert={ouvertId === x.id} standard={standard} agence={a.nom} agenceId={essai ? null : a.id} biens={biens.data?.par_contact?.[x.id] || null}
-                  onClic={() => { if (choisi?.id === x.id) setOuvertId((o) => (o === x.id ? null : x.id)); else { onChoisir(x.id); setOuvertId(x.id); } }} />)}
-              </div>
-            ) : null}
-            {/* Les biens de l'agence qui ne sont à personne de la liste (une annonce au standard, un agent pas encore connu). */}
-            {autresBiens.length > 0 && (
-              <div className="border-t border-trait">
-                <button type="button" onClick={() => setAutresOuverts((o) => !o)} aria-expanded={autresOuverts}
-                  className="flex w-full items-center justify-between gap-3 px-5 py-3 text-left text-[13.5px] text-craie transition-colors hover:bg-relief/50 hover:text-encre max-md:px-4" style={{ background: "transparent" }}>
-                  <span>Autres biens de l'agence, sans agent connu · <span className="tabular-nums">{autresBiens.length}</span></span>
-                  <ChevronDown className={`h-4 w-4 flex-none transition-transform ${autresOuverts ? "rotate-180" : ""}`} strokeWidth={1.8} />
-                </button>
-                {autresOuverts && <div className="px-5 pb-3 max-md:px-4"><ListeBiens biens={autresBiens} /></div>}
-              </div>
-            )}
-            {/* La page équipe donnée par l'équipe (28 nov. 2026) : un lien, et toute l'équipe de la page rejoint la liste. */}
-            {!essai && (
-              <div className="border-t border-trait px-5 py-3 max-md:px-4">
-                <ChampLien agenceId={a.id} libelle="Lien de la page équipe de l'agence" />
-              </div>
-            )}
-            {!contacts.length && (
-              <p className="m-0 border-t border-trait px-5 py-4 text-[14px] text-ardoise max-md:px-4">
-                Personne de connu : demandez le responsable commerce{standard && <> · <span className="select-all tabular-nums text-encre">{standard}</span></>}
-              </p>
-            )}
-          </div>
-          {/* Pas de réponse, aussi avant l'appel (16 nov. 2026, Jules) : on a composé sans lancer l'écoute, personne ou un répondeur. */}
-          {onSansConversation && (
-            <div className="flex flex-wrap items-center justify-end gap-2.5 px-5 py-3 max-md:px-4">
-              {/* Un seul bouton (24 nov. 2026, Jules) : « Pas de réponse », le triangle ouvre « Message laissé ». */}
-              <BoutonPasDeReponse onPasDeReponse={() => onSansConversation("pas_de_reponse")} onMessageLaisse={() => onSansConversation("repondeur")} disabled={occupe} />
-            </div>
-          )}
-        </div>
-      </div>
+      <CorpsAgence a={a} contacts={contacts} standard={standard} choisi={choisi} onChoisir={onChoisir} histo={histo} essai={essai} onSansConversation={onSansConversation} occupe={occupe} siteLe={siteLe} />
     </div>
   );
 }
@@ -991,7 +1146,7 @@ function FenetreSupprimer({ nom, onFermer, onConfirmer }) {
   );
 }
 
-export default function ModeAppel({ relances = false, relance = null, onSuivante = null, onRetour = null, essaiSeul = false, entete = null, listeInitiale = null, relancesDues = null, onApresAppel = null, aRelancer = null }) {
+export default function ModeAppel({ relances = false, relance = null, onSuivante = null, onRetour = null, onSupprimerRelance = null, essaiSeul = false, entete = null, listeInitiale = null, relancesDues = null, onApresAppel = null, aRelancer = null }) {
   // `essaiSeul` (page Relances, 8 oct. 2026) : seulement le mode Essai, sans les villes, les relances d'abord.
   const [scenario, setScenario] = useState(null);
   // En essai, écrire pour de vrai dans Monday (8 oct. 2026) : oui par défaut, retenu dans le navigateur.
@@ -1887,7 +2042,8 @@ export default function ModeAppel({ relances = false, relance = null, onSuivante
   })();
   const enCoursSansIssue = enCours && ecran === "fiche" && !rappel && Date.now() - Date.parse(enCours.le) < 86400000 ? enCours : null;
   return (
-    <div className={`w-full ${apresAppel ? "" : "pb-16"}`}>
+    // La page Appels suit le halo (1er déc. 2026, Jules) : pleine sans halo, en verre avec (.k-page-appels, index.css).
+    <div className={`k-page-appels w-full ${apresAppel ? "" : "pb-16"}`}>
       {aSupprimer && <FenetreSupprimer nom={aSupprimer.nom} onFermer={() => setASupprimer(null)} onConfirmer={confirmerSuppression} />}
       {CARTES_OBJECTION && ecran === "appel" && carteObjection && <CarteObjection carte={carteObjection} onFermer={() => setCarteObjection(null)} />}
       {/* La ville dans un menu déroulant (15 nov. 2026, Jules) ; plus d'onglets de classeur. */}
@@ -1926,6 +2082,7 @@ export default function ModeAppel({ relances = false, relance = null, onSuivante
       {aRelancer?.actif && <div className="pt-3">{aRelancer.contenu}</div>}
       {/* La file de la ville reste montée sous la liste « À relancer » : on la retrouve telle quelle en revenant. */}
       <div data-zone="listes" className={`flex flex-col gap-3 pt-3 ${aRelancer?.actif ? "hidden" : ""}`}>
+        {/* La barre « Aujourd'hui » retirée (1er déc. 2026, Jules, sur la planche de la nouvelle page) : BarreDuJour reste. */}
         {(!relances && listes.isLoading) || ouvrir.isPending || (session && file.isLoading) ? <Chargement taille="grand" /> : null}
         {!relances && !listes.isLoading && !villes.length && onglet !== ESSAI && <p className="m-0 py-12 text-center text-[14px] text-brume">Aucune ville encore : lancez l'agent IA sur une ville, ou ouvrez l'onglet Essai.</p>}
         {relances && file.isError && <p className="m-0 py-12 text-center text-[14px] text-alerte">Cette relance n'a pas pu s'ouvrir : {file.error?.message || "erreur"}.</p>}
@@ -1963,23 +2120,36 @@ export default function ModeAppel({ relances = false, relance = null, onSuivante
             )}
             {/* La fiche et le panneau d'appel. */}
             {ecran === "fiche" && !a && !relances && !session.essai && <p className="m-0 py-12 text-center text-[14px] text-craie">Plus personne à appeler ici pour l'instant.</p>}
+            {/* La carte d'appel à gauche, « Ensuite » à droite (1er déc. 2026, maquette de Jules) ; dessous, les recherches
+                clients. Une relance (mes relances) : le même dessin, « Relances du jour » à droite. */}
             {ecran === "fiche" && a && (
-              <FicheAppel a={aCarte} siteLe={equipe.data?.site_le || null} relances={relances} recherches={recherches} essai={!!session.essai && scenario !== LIBRE}
-                choisi={contactChoisi} onChoisir={setChoisi}
-                onMicro={micro} onSansNotes={() => { setNotes(false); setEcran("issue"); }}
-                onResume={analyserResume} resumeEnCours={noter.isPending}
-                passerOuvert={passerOuvert} setPasserOuvert={setPasserOuvert} raisons={file.data?.raisons_passer} onPasser={(k) => (rappel ? suivante() : passer.mutate(k))} passerEnCours={passer.isPending}
-                onSupprimer={rappel || relances ? null : () => setASupprimer({ id: a.id, nom: a.nom })}
-                onRetour={relances ? () => onRetour?.() : null}
-                onSansConversation={session.essai && scenario !== LIBRE ? null : sansConversation} />
-            )}
-            {/* Le paquet de cartes (17 nov. 2026, Jules) : le bas des agences suivantes dépasse sous la carte, la file se voit. */}
-            {ecran === "fiche" && a && !relances && agences.length > 1 && (
-              <div aria-hidden className="-mt-4 flex flex-col items-center">
-                <div className="h-[9px] w-[96%] rounded-b-[16px] border border-t-0 border-bord-doux bg-surface/80" />
-                {agences.length > 2 && <div className="h-[8px] w-[92%] rounded-b-[16px] border border-t-0 border-bord-doux bg-surface/50" />}
+              <div className={!relances || onSupprimerRelance ? "grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]" : "contents"}>
+                <div className="flex min-w-0 flex-col gap-4">
+                  {ecran === "fiche" && a && (
+                    <FicheAppel a={aCarte} siteLe={equipe.data?.site_le || null} relances={relances} recherches={recherches} essai={!!session.essai && scenario !== LIBRE}
+                      choisi={contactChoisi} onChoisir={setChoisi}
+                      onMicro={micro} onSansNotes={() => { setNotes(false); setEcran("issue"); }}
+                      onResume={analyserResume} resumeEnCours={noter.isPending}
+                      passerOuvert={passerOuvert} setPasserOuvert={setPasserOuvert} raisons={file.data?.raisons_passer} onPasser={(k) => (rappel ? suivante() : passer.mutate(k))} passerEnCours={passer.isPending}
+                      onSupprimer={rappel || relances ? null : () => setASupprimer({ id: a.id, nom: a.nom })}
+                      onRetour={relances ? () => onRetour?.() : null}
+                      onSupprimerRelance={relances && onSupprimerRelance ? () => onSupprimerRelance() : null}
+                      onSansConversation={session.essai && scenario !== LIBRE ? null : sansConversation} />
+                  )}
+                  {/* Le paquet de cartes (17 nov. 2026) laisse la place à « Ensuite », à droite (1er déc. 2026). */}
+                </div>
+                {!relances && (
+                  <div className="flex flex-col gap-4">
+                    <Ensuite agences={agences} />
+                    <RelancesFaites />
+                  </div>
+                )}
+                {/* Une relance, au nouveau dessin de la Prospection (1er déc. 2026, Jules) : à droite, les relances du jour. */}
+                {relances && onSupprimerRelance && <RelancesFaites />}
               </div>
             )}
+            {/* Les recherches clients sur toute la largeur, sous les deux colonnes (1er déc. 2026, Jules). */}
+            {ecran === "fiche" && a && !relances && <ClientsDeLaZone clients={file.data?.clients || []} recherches={recherches} colonnes="sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" />}
             {/* Les chiffres d'une session en cours (17 nov. 2026, maquette de Jules) : sous la carte, qui reste à portée. */}
             {MA_SESSION_VISIBLE && ecran === "fiche" && !relances && !session.essai && (
               <MaSession partie="bas" session={session} ville={session.ville} progression={c ? { appelees: c.appelees, agences: c.agences - c.mortes } : null}

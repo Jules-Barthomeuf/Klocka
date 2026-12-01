@@ -25,7 +25,7 @@ export const OUTILS_NAVIGATEUR = [
   },
   {
     name: 'poser_brouillon',
-    description: "Écrit un message dans la case de réponse de la conversation ouverte (WhatsApp Web, Google Chat) ou du mail ouvert (Gmail). Rien ne part : la personne relit et envoie elle-même. Le texte complet, prêt à envoyer, à sa place et à la première personne ; aucun avis ni jugement qu'elle n'a pas donné ; tutoyer ou vouvoyer comme la personne le fait dans SES messages (la consigne le dit), jamais d'après l'autre ; pour un mail, sans objet ni signature. Après, ne recopie pas le texte dans ta réponse : dis en une ligne que c'est posé.",
+    description: "Écrit un message dans la case de réponse de la conversation ouverte (WhatsApp Web, Google Chat) ou du mail ouvert (Gmail). Rien ne part : la personne relit et envoie elle-même. Le texte complet, prêt à envoyer, à sa place et à la première personne ; aucun avis ni jugement qu'elle n'a pas donné ; tutoyer ou vouvoyer comme la personne le fait dans SES messages (la consigne le dit), jamais d'après l'autre ; pour un mail, sans objet ni signature (ni son prénom à la fin). Après, ne recopie pas le texte dans ta réponse, même si l'outil échoue : il est déjà montré dans le chat avec « Copier » ; dis en une ligne que c'est posé, ou ce qui a bloqué.",
     input_schema: {
       type: 'object',
       properties: {
@@ -35,6 +35,9 @@ export const OUTILS_NAVIGATEUR = [
         nouveau: { type: 'boolean', description: "Gmail seulement : vrai pour un mail nouveau (un autre destinataire ou un autre sujet que le fil ouvert) ; il s'ouvre dans une fenêtre « Nouveau message »" },
         a: { type: 'string', description: "Gmail, mail nouveau : l'adresse du destinataire (cherchée dans la plateforme ou Twenty CRM, jamais devinée)" },
         objet: { type: 'string', description: "Gmail, mail nouveau : l'objet" },
+        // Google Chat depuis n'importe quelle page (1er déc. 2026, Maxime dans Gmail : « mets dans Google Chat »).
+        canal: { type: 'string', enum: ['gchat'], description: "« gchat » : poster dans une conversation Google Chat nommée par pour, depuis n'importe quelle page (l'extension ouvre Google Chat sur cette conversation et y écrit)" },
+        pour: { type: 'string', description: "avec canal « gchat » : le nom de la personne ou de l'espace, comme dans la liste de Google Chat (« Jules », « Paul Dz »)" },
       },
       required: ['texte'],
     },
@@ -59,11 +62,14 @@ export const estOutilNavigateur = (nom) => NOMS.has(nom);
 
 export const LIBELLES_NAVIGATEUR = {
   lire_conversation_whatsapp: (i) => `Je lis la conversation avec ${i?.nom || 'ce contact'}`,
-  poser_brouillon: (i) => (i?.nouveau ? `J'ouvre un nouveau message${i?.a ? ` pour ${String(i.a).slice(0, 80)}` : ''} dans Gmail` : "J'écris le message dans la case de réponse"),
+  poser_brouillon: (i) => (i?.canal === 'gchat' && i?.pour ? `J'écris le message dans Google Chat, pour ${String(i.pour).slice(0, 80)}` : i?.nouveau ? `J'ouvre un nouveau message${i?.a ? ` pour ${String(i.a).slice(0, 80)}` : ''} dans Gmail` : "J'écris le message dans la case de réponse"),
   ranger_conversation: () => 'Je regarde ce qui revient à chaque fiche',
 };
 
 const propre = (t, n) => String(t ?? '').replace(/\r/g, '').trim().slice(0, n);
+
+// Google Chat depuis n'importe où (1er déc. 2026) : la même ligne dans toutes les consignes.
+const LIGNE_GCHAT = "- poser_brouillon avec canal « gchat » et pour (le nom de la personne ou de l'espace, comme dans Google Chat) : un message à mettre dans Google Chat (« mets-le dans Google Chat », « envoie-le à Paul sur Chat »), d'où que l'on parle ; l'extension ouvre la conversation et l'y écrit, rien ne part. Ne dis jamais que tu ne peux pas écrire dans Google Chat.";
 
 /** La consigne propre à l'extension : où l'on est, la conversation ouverte, celles qu'on peut lire. */
 export function cadreExtension(contexte = {}) {
@@ -74,6 +80,7 @@ export function cadreExtension(contexte = {}) {
       '',
       `TU ES DANS L'EXTENSION KLOCKA DU NAVIGATEUR, avec ${propre(contexte.moi, 80) || 'un membre de l\'équipe'}, en mode message, sur une page qui n'est ni WhatsApp, ni Gmail, ni Google Chat : tu ne vois pas la page et ne lis aucune conversation. Tu as tous tes outils de la plateforme (dossiers, projets, fiches, rappels, notes…).`,
       "- poser_brouillon : un message à écrire (WhatsApp, mail) ; il s'affiche dans le chat pour être copié, rien ne part. Ne lis aucune conversation et ne range rien : ici, il n'y en a pas. Pas d'autre moyen d'écrire un mail : rien ne s'envoie d'ici (ne dis jamais d'écrire « envoie »).",
+      LIGNE_GCHAT,
       "Réponds court : une ou deux phrases, en tutoyant, sans markdown. Une question sur un dossier, un projet ou une personne : cherche dans la plateforme avec tes outils, comme dans le chat de Klocka.",
       `Pour un message à écrire : ${consigneRegistre('')} ${CONSIGNE_AERER}`,
       ...lignesDeStyle(contexte.style),
@@ -94,8 +101,9 @@ export function cadreExtension(contexte = {}) {
       // Gmail sans mail ouvert (29 nov. 2026, Jules : « on peut créer un truc from scratch ») : un mail nouveau.
       ? "- poser_brouillon : aucun mail n'est ouvert : c'est un mail nouveau, posé dans une fenêtre « Nouveau message » de Gmail (le corps seul ; dis l'objet et le destinataire dans ta réponse, en une ligne) ; rien ne part."
       : mail
-      ? "- poser_brouillon : écrire la réponse dans le mail ouvert ; rien ne part. Un mail à quelqu'un d'autre ou sur un autre sujet que ce fil (« mets un mail à Jean Bozec pour… ») : poser_brouillon avec nouveau, a (son adresse, trouvée dans la plateforme ou Twenty CRM) et objet ; il s'ouvre dans une fenêtre « Nouveau message »."
+      ? "- poser_brouillon : écrire la réponse dans le mail ouvert ; rien ne part. Un message pour quelqu'un qui n'écrit pas dans ce fil (« résume le dossier à Jules », « un mail à Paul pour lui dire… »), ou sur un autre sujet : TOUJOURS poser_brouillon avec nouveau, a (son adresse, trouvée dans la plateforme ou Twenty CRM) et objet, jamais dans la réponse à ce fil ; il s'ouvre dans une fenêtre « Nouveau message », une par destinataire."
       : `- poser_brouillon : écrire un message dans la case de cette conversation ; rien ne part.\n- lire_conversation_whatsapp : lire une autre conversation ${appli} activée (« la question de Christophe » : lis la conversation de Christophe avant d'écrire).\n- ranger_conversation : garder dans Klocka ce que dit cette conversation, avec le OK de la personne.`,
+    LIGNE_GCHAT,
     "Tu n'as pas d'autre moyen d'écrire un mail ou un message que poser_brouillon : pas de brouillon dans le chat de la plateforme, et rien ne s'envoie d'ici, c'est la personne qui envoie depuis sa messagerie (ne lui dis jamais d'écrire « envoie »).",
     "Réponds court : une ou deux phrases, en tutoyant, sans markdown. Un message à écrire passe par poser_brouillon ; ensuite ta réponse tient en une phrase (« C'est dans la case, à relire. »), sans recopier ni résumer le message : la personne le lit dans la case. Ajoute une phrase seulement si tu as un doute à signaler (un nom, un dossier, un chiffre incertain). Une question sur un dossier, un projet ou une personne : cherche dans la plateforme avec tes outils, comme dans le chat de Klocka.",
     // « Résumer » (30 nov. 2026, Jules) : la seule réponse longue de l'extension, en trois parties fixes.
@@ -123,8 +131,23 @@ export function cadreExtension(contexte = {}) {
 const EN_ATTENTE = new Map();
 const DELAI = 90000;
 
+// Le prénom en dernière ligne (1er déc. 2026 : « Maxime » sous chaque message, malgré la consigne) : retiré du texte
+// posé ; la signature de la messagerie s'ajoute seule, et un message de chat ne se signe pas.
+const plat = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z\s-]/g, '').replace(/\s+/g, ' ').trim();
+export function sansSignature(texte, nom) {
+  const t = String(texte || '');
+  const complet = plat(nom);
+  if (!complet || complet.includes('@')) return t;
+  const formes = new Set([complet, complet.split(' ')[0]]);
+  const lignes = t.replace(/\s+$/, '').split('\n');
+  if (lignes.length < 2 || !formes.has(plat(lignes[lignes.length - 1]))) return t;
+  lignes.pop();
+  return lignes.join('\n').replace(/\s+$/, '');
+}
+
 /** Demande un outil au navigateur par le flux (`envoyer`), et attend la réponse que l'extension poste. */
-export function demanderAuNavigateur(appel, email, envoyer, { delai = DELAI } = {}) {
+export function demanderAuNavigateur(appel, email, envoyer, { delai = DELAI, nom = '' } = {}) {
+  if (appel?.name === 'poser_brouillon' && appel.input?.texte) appel = { ...appel, input: { ...appel.input, texte: sansSignature(appel.input.texte, nom) } };
   return new Promise((resoudre) => {
     const id = randomBytes(9).toString('hex');
     const minuterie = setTimeout(() => {

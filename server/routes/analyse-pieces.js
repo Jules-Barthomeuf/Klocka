@@ -69,6 +69,58 @@ export function monterAnalysePieces(app) {
     ok(res, { ok: true, documents: ajoutes });
   }));
 
+  // Importer depuis un Drive (1er déc. 2026, Jules) : choisir un dossier, cocher ses fichiers (ou tout le dossier), relire
+  // la case et le nom proposés pour chacun, valider. Voir deal/import-drive.js.
+  app.get(`${base}/import-drive`, wrap(async (req, res) => {
+    const { lireImport } = await import('../deal/import-drive.js');
+    const r = lireImport(req.params.dealId);
+    if (!r) return res.status(404).json({ error: 'Dossier introuvable' });
+    ok(res, r);
+  }));
+
+  app.get(`${base}/import-drive/dossiers`, wrap(async (req, res) => {
+    const { compteDuDrive } = await import('../deal/import-drive.js');
+    const { lireDepots } = A;
+    const depots = lireDepots(req.params.dealId);
+    if (!depots) return res.status(404).json({ error: 'Dossier introuvable' });
+    const compte = await compteDuDrive(currentUser(req));
+    if (!compte) return ok(res, { compte: null, dossiers: [] });
+    const { listerDossiers } = await import('../google-drive.js');
+    const dossiers = await listerDossiers(compte, { recherche: String(req.query?.recherche || '').trim() });
+    ok(res, { compte, dossiers, dossier_du_deal: depots.drive_folder_url || null });
+  }));
+
+  app.get(`${base}/import-drive/contenu`, wrap(async (req, res) => {
+    const { contenuPourImport } = await import('../deal/import-drive.js');
+    const r = await contenuPourImport(req.params.dealId, String(req.query?.dossier || ''), { user: currentUser(req) });
+    if (!r.ok) return res.status(r.statut || 400).json({ error: r.error });
+    ok(res, r);
+  }));
+
+  app.post(`${base}/import-drive`, wrap(async (req, res) => {
+    const { lancerImport } = await import('../deal/import-drive.js');
+    const choisis = Array.isArray(req.body?.fichiers) ? req.body.fichiers.map(String) : null;
+    const { travail: _t, ...r } = await lancerImport(req.params.dealId, String(req.body?.dossier || ''), { uploadDir: UPLOAD_DIR, user: currentUser(req), choisis });
+    if (!r.ok) return res.status(r.statut || 400).json({ error: r.error });
+    ok(res, r);
+  }));
+
+  app.post(`${base}/import-drive/valider`, wrap(async (req, res) => {
+    const { validerImport } = await import('../deal/import-drive.js');
+    const user = currentUser(req);
+    const r = await validerImport(req.params.dealId, req.body?.fichiers || [], { uploadDir: UPLOAD_DIR, user });
+    if (!r.ok) return res.status(r.statut || 400).json({ error: r.error });
+    if (r.importes) import('../deal/projet.js').then((m) => m.projetSuitLeDossier(req.params.dealId, user)).catch(() => {});
+    ok(res, r);
+  }));
+
+  app.post(`${base}/import-drive/annuler`, wrap(async (req, res) => {
+    const { annulerImport } = await import('../deal/import-drive.js');
+    const r = annulerImport(req.params.dealId, { uploadDir: UPLOAD_DIR });
+    if (!r.ok) return res.status(r.statut || 400).json({ error: r.error });
+    ok(res, r);
+  }));
+
   // Après le dépôt (29 oct. 2026, Jules) : des noms proposés, le rangement dans le Drive, puis la lecture. Voir deal/data-room.js.
   app.post(`${base}/depots/noms`, wrap(async (req, res) => {
     const { proposerNoms } = await import('../deal/data-room.js');

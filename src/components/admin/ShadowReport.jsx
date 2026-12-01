@@ -11,7 +11,7 @@ const COMPARE_FIELDS = [
   { label: "Loyer initial HT", key: "sim_loyer_initial_ht", type: "number", tab: "simulateur" },
   { label: "Charges copropriété", key: "sim_charges_copropriete", type: "number", tab: "simulateur" },
   { label: "Taxe foncière", key: "sim_taxe_fonciere", type: "number", tab: "simulateur" },
-  { label: "Quote-part lot", key: "quote_part_lot", type: "number", tab: "copropriete" },
+  { label: "Quote-part lot", key: "quote_part_lot", type: "text", tab: "copropriete" },
   { label: "Surface m²", key: "surface_m2", type: "number", tab: "informations" },
   { label: "Loyer annuel HT", key: "loyer_annuel_ht", type: "number", tab: "locataire" },
   { label: "Loyer €/m²/an", key: "loyer_m2_an", type: "number", tab: "locataire" },

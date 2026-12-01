@@ -8,6 +8,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Check, ExternalLink, Loader2, Plus, X } from "lucide-react";
 import MiniaturePiece from "@/components/preanalyse/MiniaturePiece";
 import TexteEnPlace from "@/components/ui/texte-en-place";
+import BoutonImportDrive from "@/components/preanalyse/ImportDepuisDrive";
 
 // La Data Room (29 oct. 2026, Jules : « on n'a pas une dropbox, on en a plusieurs, une par type de document ;
 // on met les documents, ça ne fait rien, on voit juste que c'est bien importé ») : une zone de dépôt par type,
@@ -141,9 +142,11 @@ export function ActionsDataRoom({ dossier, onRefresh = null, onAnalyse = null })
     },
     onError: (e) => toast.error(e?.message || "Lecture impossible"),
   });
-  if (!data) return null;
+  // Importer depuis un Drive (1er déc. 2026, Jules) : toujours là, surtout quand la Data Room est vide.
+  const importDrive = <BoutonImportDrive dossier={dossier} onFait={onFait} />;
+  if (!data) return importDrive;
   const pieces = data.emplacements.flatMap((e) => e.documents);
-  if (!pieces.length) return null;
+  if (!pieces.length) return importDrive;
   const aRanger = pieces.filter((d) => !d.drive_range_le).length;
   // « Ranger le document », « Ranger les 3 nouveaux documents »… : le verbe, le nombre, et « nouveaux » quand d'autres
   // ont déjà été rangés ou lus.
@@ -151,6 +154,7 @@ export function ActionsDataRoom({ dossier, onRefresh = null, onAnalyse = null })
 
   return (
     <>
+      {importDrive}
       {data.drive_folder_url && (
         <a href={data.drive_folder_url} target="_blank" rel="noopener noreferrer" className="grid h-9 w-9 flex-none place-items-center rounded-full text-ardoise hover:text-encre" aria-label="Ouvrir le Drive" title="Ouvrir le Drive du dossier">
           <ExternalLink className="h-4 w-4" />

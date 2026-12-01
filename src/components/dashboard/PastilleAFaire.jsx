@@ -7,6 +7,7 @@ import { base44 } from "@/api/base44Client";
 import { ICONE_ACTION } from "@/components/fiche-dossier/ActionApercu";
 import { useNavigate } from "react-router-dom";
 import { ouvrirCompteRendu } from "@/lib/compte-rendu-transfert";
+import RelancesDuJour, { useMesRelances } from "@/components/dashboard/RelancesDuJour";
 
 // « À faire », en haut à droite de l'accueil (20 nov. 2026, Jules). Depuis le 28 nov. 2026, un panneau épinglé à droite
 // du chat (voir CadreEpingle.jsx), au dessin de la capture de Jules (cases carrées, parties, la date à droite), avec
@@ -101,6 +102,9 @@ export default function ListeAFaire() {
     ["Sans date", taches.filter((a) => !a.echeance)],
   ].filter(([, l]) => l.length);
   const n = faites.length;
+  // Les relances du jour en tête (1er déc. 2026, Jules : « les relances vont se mettre dans À faire, cinq par jour »).
+  const relances = useMesRelances().data;
+  const avecRelances = !!relances?.ok && ((relances.lot || []).length > 0 || (relances.questions || []).length > 0);
 
   return (
     <CadreEpingle titre="À faire"
@@ -112,8 +116,8 @@ export default function ListeAFaire() {
               {faites.map((a) => (
                 <li key={a.id} className="flex items-start gap-3 py-[7px]">
                   <button type="button" role="checkbox" aria-checked onClick={() => basculer(a, false)} aria-label={`Rouvrir : ${a.titre}`}
-                    className="mt-px grid h-[22px] w-[22px] flex-none place-items-center rounded-[6px] border-[1.5px] border-menthe bg-menthe text-sur-menthe">
-                    <Check className="h-3.5 w-3.5" strokeWidth={3} />
+                    className="mt-[3px] grid h-[17px] w-[17px] flex-none place-items-center rounded-[5px] border-[1.5px] border-menthe bg-menthe text-sur-menthe">
+                    <Check className="h-3 w-3" strokeWidth={3} />
                   </button>
                   <span className="min-w-0 flex-1 break-words pt-px text-[15px] leading-[1.4] text-ardoise line-through decoration-ardoise">{a.titre}</span>
                 </li>
@@ -128,12 +132,13 @@ export default function ListeAFaire() {
           ) : <p className="m-0 px-6 py-4 text-[13.5px] text-ardoise">Aucune tâche faite aujourd'hui</p>}
         </div>
       )}>
-      {!parties.length ? <p className="m-0 px-6 py-3 text-[14px] leading-[1.5] text-ardoise">Rien à faire : les actions de tes notes viendront ici.</p> : (
+      {!parties.length && !avecRelances ? <p className="m-0 px-6 py-3 text-[14px] leading-[1.5] text-ardoise">Rien à faire : les actions de tes notes viendront ici.</p> : (
         // Une carte grise arrondie par partie, comme les Fiches (28 nov. 2026, Jules : « dans À faire, une card autour de
         // chaque, avec À venir, etc. »).
         <div className="flex flex-col gap-3 px-4 pb-4 pt-1">
+          <RelancesDuJour />
           {parties.map(([titre, liste]) => (
-            <section key={titre} className="rounded-[16px] bg-surface-pleine px-4 pb-2 pt-3">
+            <section key={titre} className="rounded-[16px] bg-barre px-4 pb-2 pt-3">
               <h3 className="m-0 pb-1 text-[12px] font-medium uppercase tracking-[0.08em] text-brume">{titre}</h3>
               <ul className="m-0 list-none p-0">
                 {liste.map((a) => {
@@ -145,17 +150,18 @@ export default function ListeAFaire() {
                   const fiches = (a.fiches || []).map((f) => f.nom).filter(Boolean).join(", ");
                   return (
                     <li key={a.id} className={`flex items-start gap-3 py-[7px] ${part ? "k-tache-part" : ""}`}>
-                      {lire ? <I className="mt-px h-[22px] w-[22px] flex-none p-0.5 text-ardoise" strokeWidth={1.7} /> : (
+                      {lire ? <I className="mt-[3px] h-[17px] w-[17px] flex-none text-ardoise" strokeWidth={1.7} /> : (
                         <button type="button" role="checkbox" aria-checked={fait} onClick={() => cocher(a)} aria-label={fait ? `Rouvrir : ${a.titre}` : `Fait : ${a.titre}`}
-                          className={`mt-px grid h-[22px] w-[22px] flex-none place-items-center rounded-[6px] border-[1.5px] transition-colors ${fait ? "border-menthe bg-menthe text-sur-menthe" : "border-bord-vif text-transparent hover:border-menthe"}`} style={fait ? undefined : { background: "transparent" }}>
-                          <Check className="h-3.5 w-3.5" strokeWidth={3} />
+                          className={`mt-[3px] grid h-[17px] w-[17px] flex-none place-items-center rounded-[5px] border-[1.5px] transition-colors ${fait ? "border-menthe bg-menthe text-sur-menthe" : "border-bord-vif text-transparent hover:border-menthe"}`} style={fait ? undefined : { background: "transparent" }}>
+                          <Check className="h-3 w-3" strokeWidth={3} />
                         </button>
                       )}
                       <button type="button" onClick={() => reprendre(a)} title={[a.resume, fiches].filter(Boolean).join(" · ") || undefined}
                         className={`min-w-0 flex-1 break-words pt-px text-left text-[15px] leading-[1.4] ${fait ? "text-ardoise line-through decoration-ardoise" : "text-encre hover:text-menthe"}`} style={{ background: "transparent" }}>
                         {a.titre}
                       </button>
-                      {date && <span className={`flex-none pt-[2px] text-[13.5px] tabular-nums ${!fait && a.echeance < auj ? "text-ambre" : "text-ardoise"}`}>{date}</span>}
+                      {/* La date d'une tâche en retard à l'accent, plus en ambre (1er déc. 2026, Jules : « en couleur système »). */}
+                      {date && <span className={`flex-none pt-[2px] text-[13.5px] tabular-nums ${!fait && a.echeance < auj ? "text-menthe" : "text-ardoise"}`}>{date}</span>}
                     </li>
                   );
                 })}

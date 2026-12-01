@@ -977,6 +977,9 @@ export default function Prospection() {
   const [courante, setCourante] = useState(null);
   // La ville ouverte en arrivant sur Appels (?liste=…).
   const [listeInitiale] = useState(() => depuisAdresse.get("liste") || null);
+  // Mes relances du jour, depuis la carte Relances de « À faire » (?relances=1, &cle=… pour celle qu'on a cliquée).
+  const [mesRelances] = useState(() => depuisAdresse.get("relances") === "1");
+  const [cleDepart] = useState(() => depuisAdresse.get("cle") || null);
   // Après un appel, l'écran n'est plus que le chat de l'assistant, titré du nom de l'appel (15 nov. 2026) : le titre de la page s'efface.
   const [apresAppel, setApresAppel] = useState(false);
   const [appel, setAppel] = useState(null);
@@ -1018,7 +1021,7 @@ export default function Prospection() {
       {/* Chaque partie entre en fondu (8 oct. 2026). */}
       <div key={partie} className="duration-300 ease-out animate-in fade-in-0">
         {partie === "appels" && (
-          <ModeAppelUnique key={listeInitiale || "appels"} courante={courante} setCourante={setCourante} listeInitiale={listeInitiale} onApresAppel={setApresAppel} />
+          <ModeAppelUnique key={listeInitiale || "appels"} courante={courante} setCourante={setCourante} listeInitiale={listeInitiale} onApresAppel={setApresAppel} mesRelances={mesRelances} cleDepart={cleDepart} />
         )}
       </div>
       {/* Le contenu de l'onglet entre en fondu à chaque changement. */}

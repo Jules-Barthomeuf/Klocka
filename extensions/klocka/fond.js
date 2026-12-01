@@ -57,6 +57,15 @@ async function lireSiPermis(tabId) {
   return { ou, lu: lu || { fil: "", titre: "" } };
 }
 
+/** Pour le mode Assistant : la messagerie ouverte si elle est activée et montre un fil, sinon rien de la page. */
+async function lirePageOuverte(tabId) {
+  const rien = { ou: { site: "libre" }, lu: { fil: "", titre: "" } };
+  try {
+    const { ou, lu } = await lireSiPermis(tabId);
+    return ["gmail", "whatsapp", "gchat"].includes(ou?.site) && lu?.fil ? { ou, lu } : rien;
+  } catch { return rien; }
+}
+
 /** Le brouillon posé dans la case de réponse, et le message du chat qui le montre. */
 async function poserBrouillon(tabId, cle, texte, message, suites) {
   const pose = await page(tabId, { quoi: "ecrire", texte }).catch(() => ({ ok: false }));
@@ -145,6 +154,41 @@ const conversationsActivees = (lieux, site) => {
   return debut ? Object.keys(lieux || {}).filter((k) => k.startsWith(debut)).map((k) => k.slice(debut.length)) : [];
 };
 
+/** Les scripts que le manifeste donne à un site, posés dans un onglet ouvert avant l'extension (Chrome ne le fait pas). */
+async function assurerScripts(tabId, hote) {
+  try { await page(tabId, { quoi: "ou" }); return true; } catch { /* aucun script */ }
+  const bloc = (api.runtime.getManifest().content_scripts || []).find((c) => c.matches.includes(`https://${hote}/*`));
+  if (!bloc || !api.scripting) return false;
+  try { await api.scripting.executeScript({ target: { tabId }, files: bloc.js }); return true; } catch { return false; }
+}
+const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
+/**
+ * Un message posé dans une conversation Google Chat nommée, depuis n'importe quel onglet : l'onglet Google Chat ouvert,
+ * sinon un nouveau, en arrière-plan ; rien ne part, la personne relit et envoie.
+ */
+async function ecrireDansGoogleChat(nom, texte) {
+  let [tab] = await api.tabs.query({ url: "https://chat.google.com/*" });
+  const ouvert = !tab;
+  if (!tab) tab = await api.tabs.create({ url: "https://chat.google.com/", active: false });
+  // La page se charge, puis la liste des conversations : on réessaie quelques secondes.
+  const fin = Date.now() + 25000;
+  let dernier = { ok: false, error: "Google Chat ne répond pas : l'accès au site est peut-être à autoriser dans l'extension." };
+  while (Date.now() < fin) {
+    const t = await api.tabs.get(tab.id).catch(() => null);
+    if (!t) return { ok: false, error: "L'onglet Google Chat s'est fermé." };
+    if (t.status === "complete" && (await assurerScripts(tab.id, "chat.google.com"))) {
+      const r = await page(tab.id, { quoi: "ecrireDans", nom, texte }).catch(() => null);
+      if (r?.ok) return { ...r, ouvert };
+      if (r) dernier = r;
+      // Plusieurs conversations possibles : inutile d'attendre.
+      if (r?.error && /Plusieurs/.test(r.error)) break;
+    }
+    await pause(800);
+  }
+  return { ...dernier, ouvert };
+}
+
 /** Un outil que l'assistant demande au navigateur : lire une autre conversation, poser un brouillon, ranger. */
 async function outilNavigateur(tabId, lieu, ou, { nom, input = {} }, { surBrouillon = null } = {}) {
   const cle = cleChat(tabId, lieu);
@@ -160,21 +204,40 @@ async function outilNavigateur(tabId, lieu, ou, { nom, input = {} }, { surBrouil
   if (nom === "poser_brouillon") {
     const texte = String(input.texte || "").trim();
     if (!texte) return { ok: false, error: "Texte vide." };
+    const noter = async (b) => {
+      // Pendant une réponse de l'assistant, le brouillon rejoint sa réponse (un seul message, un seul portrait).
+      if (surBrouillon) surBrouillon(b);
+      else await ajouter(cle, { de: "assistant", texte: "", brouillon: b });
+    };
+    // Rien n'a pu être écrit : le texte est dans le chat avec « Copier » ; l'assistant ne le recopie pas (1er déc. 2026 :
+    // il le redonnait en entier, retouché, sous le premier).
+    const echec = (pourquoi) => ({ ok: false, error: `${pourquoi} Le texte est déjà montré dans le chat avec « Copier »${input.a ? ", avec l'adresse et l'objet" : ""} : ne le recopie pas et ne le résume pas ; dis en une phrase ce qui a bloqué.` });
+    // Google Chat, depuis n'importe quelle page (1er déc. 2026, Maxime dans Gmail : « mets dans Google Chat »).
+    const pour = String(input.pour || "").trim();
+    if (input.canal === "gchat" && pour && !(ou.site === "gchat" && String(ou.libelle || "").toLowerCase() === pour.toLowerCase())) {
+      const r = await ecrireDansGoogleChat(pour, texte).catch((e) => ({ ok: false, error: e?.message || String(e) }));
+      await noter({ texte, pose: !!r.ok, site: "gchat", pour: r.conversation || pour });
+      return r.ok
+        ? { ok: true, pose: true, a_dire: `C'est écrit dans Google Chat, conversation « ${r.conversation} »${r.ouvert ? ", dans un onglet Google Chat ouvert pour l'occasion" : ", dans l'onglet Google Chat"} ; rien n'est parti. Une phrase pour le dire.` }
+        : echec(r.error || "Je n'ai pas pu écrire dans Google Chat.");
+    }
     if (ou.site === "libre") {
-      if (surBrouillon) surBrouillon({ texte, pose: false, site: "libre" });
-      else await ajouter(cle, { de: "assistant", texte: "", brouillon: { texte, pose: false, site: "libre" } });
+      await noter({ texte, pose: false, site: "libre" });
       return { ok: true, pose: false, a_dire: "Le message est montré dans le chat, à copier. Ne le recopie pas et ne le résume pas ; une phrase seulement si un doute est à signaler." };
     }
-    // Un mail nouveau (30 nov. 2026) : une fenêtre « Nouveau message » avec le destinataire et l'objet, même si un autre mail est ouvert.
-    const nouveau = ou.site === "gmail" && !!input.nouveau;
-    const pose = await page(tabId, { quoi: "ecrire", texte, ...(nouveau ? { nouveau: true, a: String(input.a || "").trim(), objet: String(input.objet || "").trim() } : {}) }).catch(() => ({ ok: false }));
-    // Pendant une réponse de l'assistant, le brouillon rejoint sa réponse (un seul message, un seul portrait).
-    if (surBrouillon) surBrouillon({ texte, pose: !!pose?.ok, site: ou.site });
-    else await ajouter(cle, { de: "assistant", texte: "", brouillon: { texte, pose: !!pose?.ok, site: ou.site } });
+    // Un mail nouveau (30 nov. 2026) : une fenêtre « Nouveau message » avec le destinataire et l'objet, même si un autre
+    // mail est ouvert. Aussi, d'office, pour une adresse qui n'est pas dans le fil ouvert (1er déc. 2026 : « résume le
+    // dossier à Jules » partait dans la réponse au fil d'un autre).
+    const a = String(input.a || "").trim();
+    const horsDuFil = !!a && (!ou.sujet || !(ou.adresses || []).includes(a.toLowerCase()));
+    const nouveau = ou.site === "gmail" && (!!input.nouveau || horsDuFil);
+    const pose = await page(tabId, { quoi: "ecrire", texte, ...(nouveau ? { nouveau: true, a, objet: String(input.objet || "").trim() } : {}) }).catch(() => ({ ok: false }));
+    await noter({ texte, pose: !!pose?.ok, site: ou.site, ...(nouveau ? { a, objet: String(input.objet || "").trim() } : {}) });
     // Le résultat dit au modèle quoi répondre : la personne lit le message dans la case, le chat ne le résume pas.
-    return pose?.ok
-      ? { ok: true, pose: true, ...(nouveau ? { nouveau_message: true, destinataire_pose: !!pose.a, objet_pose: !!pose.objet } : {}), a_dire: nouveau ? `C'est écrit dans une fenêtre « Nouveau message » de Gmail${pose.a ? "" : " (le destinataire n'a pas pu être rempli : dis-le, avec l'adresse)"}. Une phrase : à qui, et que c'est à relire avant d'envoyer.` : "C'est écrit dans la case ; l'extension l'affiche déjà. Ne dis rien de plus, sauf un doute précis à signaler (un nom, un dossier, un chiffre), en une phrase." }
-      : { ok: false, error: "La case de réponse est introuvable ; le texte est montré dans le chat, à copier." };
+    if (pose?.ok) {
+      return { ok: true, pose: true, ...(nouveau ? { nouveau_message: true, destinataire_pose: !!pose.a, objet_pose: !!pose.objet } : {}), a_dire: nouveau ? `C'est écrit dans une fenêtre « Nouveau message » de Gmail${pose.a ? "" : " (le destinataire n'a pas pu être rempli : dis-le, avec l'adresse)"}. Une phrase : à qui, et que c'est à relire avant d'envoyer.` : "C'est écrit dans la case ; l'extension l'affiche déjà. Ne dis rien de plus, sauf un doute précis à signaler (un nom, un dossier, un chiffre), en une phrase." };
+    }
+    return echec(pose?.raison || (nouveau ? "La fenêtre « Nouveau message » de Gmail est introuvable." : "La case de réponse est introuvable."));
   }
   if (nom === "ranger_conversation") {
     if (!ou.peutRanger) return { ok: false, error: "Un mail ne se range pas ici : il se transfère à sourcing@." };
@@ -240,8 +303,11 @@ async function repondreAssistant(tabId, lieu, cle, avant, texte) {
   await travail(cle, "Je regarde…");
   let brouillon = null;
   try {
-    // Le mode message (lieu « libre ») ne lit rien : ni page, ni conversation.
-    const { ou, lu } = lieu === "libre" ? { ou: { site: "libre" }, lu: { fil: "", titre: "" } } : await lireSiPermis(tabId);
+    // Le mode Assistant (lieu « libre ») ne lit rien hors d'une messagerie. Dans Gmail, WhatsApp ou Google Chat, avec la
+    // boîte ou la conversation activée, il lit ce qui est ouvert et écrit dans sa case, comme le mode Message (1er déc.
+    // 2026, Jules : « réponds au dernier mail de Pierre-Alexis » depuis l'Assistant, dans Gmail, donnait un texte à
+    // copier sans avoir lu le mail).
+    const { ou, lu } = lieu === "libre" ? await lirePageOuverte(tabId) : await lireSiPermis(tabId);
     const { lieux } = await reglages();
     // Ce que ses outils avaient lu (une autre conversation, un dossier) revient avec chaque réponse : sans cela, il
     // croirait ne pas l'avoir fait.

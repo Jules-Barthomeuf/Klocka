@@ -3,6 +3,7 @@ import { Copy, CheckCircle2, ChevronDown, ChevronUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/avis";
 import { useSecteurProjet } from "@/components/projet/SecteurChiffres";
+import { quotePartAffichee } from "../../../server/quote-part.js";
 
 const fmt = (v) => {
   if (!v) return null;
@@ -144,7 +145,7 @@ Faire une capture de la carte Google Maps centrée sur l'adresse, montrant le qu
   if (p.type_construction) localLines.push(`Type de construction : ${p.type_construction}`);
   if (p.dpe_note) localLines.push(`DPE : ${p.dpe_note}${p.dpe_consommation ? ` (${p.dpe_consommation} kWh/m²/an)` : ""}`);
   if (p.ges_note) localLines.push(`GES : ${p.ges_note}${p.ges_emission ? ` (${p.ges_emission} kg CO₂/m²/an)` : ""}`);
-  if (p.quote_part_lot) localLines.push(`\nQuote-part copropriété : ${p.quote_part_lot}/1000 ème`);
+  if (quotePartAffichee(p.quote_part_lot)) localLines.push(`\nQuote-part copropriété : ${quotePartAffichee(p.quote_part_lot)}`);
   if (p.charges_copropriete) localLines.push(`Charges de copropriété : ${fmt(p.charges_copropriete)}/an`);
 
   slides.push({

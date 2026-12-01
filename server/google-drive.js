@@ -365,6 +365,78 @@ export async function listerFichiers(compteEmail, { dossierId = null, recherche 
   }));
 }
 
+// --- L'import d'un dossier Drive dans la Data Room (1er déc. 2026, Jules : « on clique sur le Drive qu'on veut et hop
+// ça met les docs ») : le compte de la personne seul, en lecture ; rien n'est écrit dans le Drive. Voir deal/import-drive.js.
+const DOSSIER_MIME = 'application/vnd.google-apps.folder';
+
+/** L'identifiant d'un dossier Drive dans un lien collé (« …/folders/<id> », « …?id=<id> ») ou l'identifiant lui-même. */
+export function idDeDossier(texte) {
+  const t = String(texte || '').trim();
+  const m = t.match(/\/folders\/([\w-]{10,})/) || t.match(/[?&]id=([\w-]{10,})/);
+  if (m) return m[1];
+  return /^[\w-]{10,}$/.test(t) ? t : null;
+}
+
+/** Les dossiers du Drive, les plus récemment modifiés d'abord, filtrés par nom. Les Drive partagés compris. */
+export async function listerDossiers(compteEmail, { recherche = '', limite = 40 } = {}) {
+  const token = await accessTokenFor(compteDrive(compteEmail));
+  const clauses = ['trashed = false', `mimeType = '${DOSSIER_MIME}'`];
+  if (recherche) clauses.push(`name contains '${q(recherche)}'`);
+  const params = new URLSearchParams({
+    q: clauses.join(' and '),
+    fields: 'files(id,name,modifiedTime,webViewLink,driveId)',
+    orderBy: 'modifiedTime desc',
+    pageSize: String(Math.min(100, limite)),
+    supportsAllDrives: 'true',
+    includeItemsFromAllDrives: 'true',
+    corpora: 'allDrives',
+  });
+  const data = await driveFetch(token, `${DRIVE_API}/files?${params}`);
+  return (data.files || []).map((f) => ({ id: f.id, nom: f.name, modifie_le: f.modifiedTime || null, url: f.webViewLink || `https://drive.google.com/drive/folders/${f.id}` }));
+}
+
+/**
+ * Tout ce que contient un dossier, sous-dossiers compris (cinq niveaux, 300 fichiers au plus) : chaque fichier avec le
+ * chemin du sous-dossier où il est. Les dossiers ne comptent pas comme des fichiers.
+ * @returns {{ dossier: {id, nom, url}, fichiers: Array<{drive_id, nom, mime, taille, chemin}>, sous_dossiers: number, tronque: boolean }}
+ */
+export async function contenuDossier(compteEmail, dossierId, { maxFichiers = 300, profondeur = 5 } = {}) {
+  const token = await accessTokenFor(compteDrive(compteEmail));
+  const racine = await driveFetch(token, `${DRIVE_API}/files/${encodeURIComponent(dossierId)}?fields=id,name,mimeType,webViewLink,trashed&supportsAllDrives=true`);
+  if (racine.mimeType !== DOSSIER_MIME) throw new Error(`« ${racine.name} » n'est pas un dossier.`);
+  const fichiers = [];
+  let sousDossiers = 0;
+  let tronque = false;
+  const file = [{ id: racine.id, chemin: '', niveau: 0 }];
+  while (file.length && !tronque) {
+    const d = file.shift();
+    let pageToken = null;
+    do {
+      const params = new URLSearchParams({
+        q: `'${q(d.id)}' in parents and trashed = false`,
+        fields: 'nextPageToken,files(id,name,mimeType,size)',
+        orderBy: 'folder,name',
+        pageSize: '200',
+        supportsAllDrives: 'true',
+        includeItemsFromAllDrives: 'true',
+        ...(pageToken ? { pageToken } : {}),
+      });
+      const data = await driveFetch(token, `${DRIVE_API}/files?${params}`);
+      for (const f of data.files || []) {
+        if (f.mimeType === DOSSIER_MIME) {
+          sousDossiers += 1;
+          if (d.niveau + 1 <= profondeur) file.push({ id: f.id, chemin: d.chemin ? `${d.chemin}/${f.name}` : f.name, niveau: d.niveau + 1 });
+          continue;
+        }
+        if (fichiers.length >= maxFichiers) { tronque = true; break; }
+        fichiers.push({ drive_id: f.id, nom: f.name, mime: f.mimeType, taille: Number(f.size) || 0, chemin: d.chemin });
+      }
+      pageToken = tronque ? null : data.nextPageToken || null;
+    } while (pageToken);
+  }
+  return { dossier: { id: racine.id, nom: racine.name, url: racine.webViewLink || `https://drive.google.com/drive/folders/${racine.id}` }, fichiers, sous_dossiers: sousDossiers, tronque };
+}
+
 /**
  * Une page des PDF et des Word du Drive partagé (8 nov. 2026, la lecture du Drive par la Mémoire), du plus ancien au
  * plus récent : l'ordre ne bouge pas pendant une lecture qui dure.

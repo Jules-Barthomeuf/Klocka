@@ -58,7 +58,25 @@ const cleChat = () => `chat:${onglet?.id}:${ou?.cle}`;
 const envoyer = (quoi, plus = {}) => api.runtime.sendMessage({ quoi, tabId: onglet.id, lieu: ou?.cle, ...plus });
 
 async function lieuOuvert() {
+  try { return await onglets.sendMessage(onglet.id, { quoi: "ou" }); } catch { /* aucun script dans la page */ }
+  if (!(await poserLesScripts())) return null;
   try { return await onglets.sendMessage(onglet.id, { quoi: "ou" }); } catch { return null; }
+}
+
+// Chrome ne pose pas les scripts d'une extension dans les onglets ouverts avant qu'elle soit chargée ou rechargée
+// (Firefox, si) : un Gmail ouvert avant restait muet, et l'extension demandait de recharger la page (1er déc. 2026, Jules :
+// « ça n'a pas lu la conversation ouverte ; c'était dans Chrome »). Elle les pose elle-même, une fois par onglet, avec les
+// fichiers que le manifeste donne à ce site.
+const scriptsTentes = new Set();
+async function poserLesScripts() {
+  if (!api.scripting || !onglet?.id || scriptsTentes.has(onglet.id)) return false;
+  scriptsTentes.add(onglet.id);
+  let hote = "";
+  try { hote = new URL((await onglets.get(onglet.id).catch(() => null))?.url || "").hostname; } catch { return false; }
+  if (!SITES.some((x) => x.messagerie && x.hote === hote)) return false;
+  const bloc = (api.runtime.getManifest().content_scripts || []).find((c) => c.matches.some((m) => m === `https://${hote}/*`));
+  if (!bloc?.js?.length) return false;
+  try { await api.scripting.executeScript({ target: { tabId: onglet.id }, files: bloc.js }); return true; } catch { return false; }
 }
 
 // « Paul Dz » : « Paul » ; un numéro reste entier.
@@ -194,14 +212,18 @@ function vueMessage(m, dernier, occupe) {
   if (m.brouillon) {
     // D'abord ce qui est fait (le brouillon posé), puis ce qu'il en dit. Posé dans la case, le texte se lit là où il
     // partira : le chat ne le répète pas. Seulement si la case manque.
-    const ici = m.brouillon.site === "gmail" ? "Gmail" : m.brouillon.site === "gchat" ? "Google Chat" : "WhatsApp";
+    const ici = m.brouillon.site === "gmail" ? "Gmail" : m.brouillon.site === "gchat" ? `Google Chat${m.brouillon.pour ? ` (${m.brouillon.pour})` : ""}` : "WhatsApp";
+    // Un mail nouveau qui n'a pas pu s'écrire : l'adresse et l'objet à recopier avec lui.
+    const enTete = !m.brouillon.pose && (m.brouillon.a || m.brouillon.objet)
+      ? el("p", { classe: "note" }, [m.brouillon.a ? `À : ${m.brouillon.a}` : null, m.brouillon.objet ? `Objet : ${m.brouillon.objet}` : null].filter(Boolean).join(" · "))
+      : null;
     const copie = () => el("button", { classe: "lien-action", type: "button", onclick: (e) => copier(m.brouillon.texte, e.target, "Copier") }, "Copier");
     // Le mode message (aucune case où écrire) : le texte se montre, à copier.
     if (m.brouillon.site === "libre") corps.push(el("div", { classe: "fait" }, el("span", {}, "Le message, à copier. "), copie()), el("div", { classe: "brouillon" }, m.brouillon.texte));
     else if (m.brouillon.pose) corps.push(el("div", { classe: "fait" }, icone(COCHE), `Écrit dans ${ici}, pas envoyé.`));
     else {
       const b = el("button", { classe: "lien-action", type: "button", onclick: (e) => copier(m.brouillon.texte, e.target, "Copier") }, "Copier");
-      corps.push(el("div", { classe: "fait" }, el("span", {}, `Je n'ai pas pu écrire dans ${ici}. `), b), el("div", { classe: "brouillon" }, m.brouillon.texte));
+      corps.push(el("div", { classe: "fait" }, el("span", {}, `Je n'ai pas pu écrire dans ${ici}. `), b), enTete, el("div", { classe: "brouillon" }, m.brouillon.texte));
     }
   }
   if (m.texte) corps.push(message(m.texte));

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -15,6 +15,7 @@ import { Depliant } from "@/components/haka/ReglagesDemande";
 import CarteDossier from "@/components/fiche-dossier/CarteDossier";
 import MesNotes from "@/components/fiche-dossier/MesNotes";
 import { EtoileAgent } from "@/components/fiche-dossier/EtoileAgent";
+import { FicheNouvelle } from "@/components/fiche-dossier/FicheNouvelle";
 import { PhotosFiche } from "@/components/fiche-dossier/PhotoFiche";
 import { Coordonnees, CollaborateursAgence } from "@/components/fiche-dossier/Coordonnees";
 import FondHalo from "@/components/projet/FondHalo";
@@ -196,7 +197,17 @@ const Faits = ({ lignes }) => (
 );
 
 /** Une fiche, sur la maquette : `noteId` montre ce qu'une note en attente ajoute. */
-export function FicheVue({ cle, noteId: noteDuChat = null, nomDefaut = null, crm = null, onOuvrir, onAction, onVue, ongletDepart = null }) {
+/**
+ * `planche` (1er déc. 2026, Jules, planche de la fiche : « le contenu de Prochaine action, Dossiers, Historique, Notes,
+ * tu le mets dans la nouvelle ; ne change rien au contenu, juste le style ») : { onglet, onOnglets, classe, chat }. La fiche ne rend
+ * alors que le contenu de l'onglet demandé, sans son en-tête, ses coordonnées, sa barre d'onglets ni le paragraphe du
+ * résumé (la nouvelle fiche les dessine elle-même) ; `onOnglets` reçoit la liste de ses onglets ; `classe` habille le
+ * contenu (la carte de la nouvelle fiche) ; `chat` garde dessous la barre « Dire quelque chose sur … » ; `cacher` ne rend
+ * aucun contenu (l'onglet est dessiné par la nouvelle fiche, comme Action).
+ */
+export function FicheVue({ cle, noteId: noteDuChat = null, nomDefaut = null, crm = null, onOuvrir, onAction, onVue, ongletDepart = null, planche = null }) {
+  const ongletsVus = useRef(null);
+  useEffect(() => { if (planche?.onOnglets && ongletsVus.current) planche.onOnglets(ongletsVus.current); });
   // La note dite dans la barre de la fiche (ChatFiche) passe devant celle du chat : ses ajouts s'y proposent pareil.
   const [noteDeLaFiche, setNoteDeLaFiche] = useState(null);
   const noteId = noteDeLaFiche || noteDuChat;
@@ -278,13 +289,13 @@ export function FicheVue({ cle, noteId: noteDuChat = null, nomDefaut = null, crm
 
   return (
     <div className="flex min-h-0 flex-auto flex-col">
-      <div className="flex min-h-0 flex-auto flex-col overflow-y-auto">
-        <div className="k-entree mx-auto flex w-full max-w-[860px] flex-auto shrink-0 flex-col px-8 pb-10 pt-8 max-md:px-4">
+      <div className={planche ? "flex flex-col" : "flex min-h-0 flex-auto flex-col overflow-y-auto"}>
+        <div className={planche ? `flex w-full flex-col ${planche.classe || ""}` : "k-entree mx-auto flex w-full max-w-[860px] flex-auto shrink-0 flex-col px-8 pb-10 pt-8 max-md:px-4"}>
           {/* Sa photo quand on l'a (20 nov. 2026, Jules), sinon ses initiales ; un clic en importe une (22 nov. 2026, Jules :
               « chaque agent doit avoir une image ; tous les clients aussi »). Celle d'une page équipe est resserrée sur le visage. */}
           {/* Une personne : sa photo à gauche, plus grande, le nom et sa ligne à droite, sur la même ligne (27 nov. 2026, Jules :
               « leur tête plus grande, la tête à gauche et le titre à droite »). Un dossier garde son nom centré. */}
-          {bien ? (
+          {planche ? null : bien ? (
             <>
               <h2 className="m-0 text-center text-[22px] font-normal leading-[1.25] tracking-[-0.01em] text-encre">{nom}</h2>
               {sous && <p className="m-0 mt-1 text-center text-[14.5px] text-ardoise">{sous}</p>}
@@ -305,7 +316,7 @@ export function FicheVue({ cle, noteId: noteDuChat = null, nomDefaut = null, crm
           )}
           {/* Le lien « Fiche du CRM » sous le nom est retiré (25 nov. 2026, Jules : « enlève Fiche du CRM dans une fiche »). */}
           {/* Ses coordonnées, sous le nom, sur toute fiche d'agence, d'agent ou de client (28 nov. 2026, Jules). */}
-          {!bien && <Coordonnees c={f.coordonnees} onOuvrir={onOuvrir} />}
+          {!bien && !planche && <Coordonnees c={f.coordonnees} onOuvrir={onOuvrir} />}
 
           {(() => {
             const vide = (t) => <p className="m-0 text-[13.5px] text-brume">{t}</p>;
@@ -319,15 +330,19 @@ export function FicheVue({ cle, noteId: noteDuChat = null, nomDefaut = null, crm
               ["notes", "Notes", enNotes.length > 0],
               ...(bien ? [["personnes", "Personnes", !!ajouts?.vendeur || positionsNeuves.size > 0]] : []),
             ];
-            const ici = onglets.some(([o]) => o === onglet) ? onglet : "resume";
+            const voulu = planche ? planche.onglet : onglet;
+            const ici = onglets.some(([o]) => o === voulu) ? voulu : "resume";
+            ongletsVus.current = onglets;
+            // `planche.cacher` : la nouvelle fiche dessine cet onglet elle-même ; la fiche ne rend que sa barre de chat.
+            if (planche?.cacher) return null;
             return (
               <>
-                {f.a_relire && <BandeauRelire cle={cleVue} f={f} />}
-                <OngletsFiche onglets={onglets} actif={ici} onChoisir={setOnglet} />
-                <div key={ici} className={`k-entree pt-5 ${ici === "personnes" ? "flex flex-auto flex-col" : ""}`}>
+                {f.a_relire && !planche && <BandeauRelire cle={cleVue} f={f} />}
+                {!planche && <OngletsFiche onglets={onglets} actif={ici} onChoisir={setOnglet} />}
+                <div key={ici} className={`k-entree ${planche ? "" : "pt-5"} ${ici === "personnes" ? "flex flex-auto flex-col" : ""}`}>
                   {ici === "resume" && (
                     <>
-                      <div className="flex flex-col gap-1.5">
+                      <div className={`flex flex-col gap-1.5 ${planche ? "hidden" : ""}`}>
                         {/* Sans note, le résumé d'un agent dit ses fiches (24 nov. 2026, Jules) : des faits, pas de l'IA. */}
                         {!resumeNeuf && !f.resume && f.envois?.resume ? (
                           <>
@@ -455,7 +470,8 @@ export function FicheVue({ cle, noteId: noteDuChat = null, nomDefaut = null, crm
                     </>
                   )}
 
-                  {ici === "notes" && (
+                  {ici === "notes" && planche && enNotes.length > 0 && <Proposees>{enNotes.map(ajout)}</Proposees>}
+                  {ici === "notes" && !planche && (
                     <>
                       <NouvelleNote cle={cleVue} nom={nom} />
                       {enNotes.length > 0 && <Proposees className="mt-5">{enNotes.map(ajout)}</Proposees>}
@@ -507,7 +523,8 @@ export function FicheVue({ cle, noteId: noteDuChat = null, nomDefaut = null, crm
 
         </div>
       </div>
-      <ChatFiche cle={cleVue} genre={f.genre} nom={nom} noteId={noteDeLaFiche} onNote={setNoteDeLaFiche} />
+      {!planche ? <ChatFiche cle={cleVue} genre={f.genre} nom={nom} noteId={noteDeLaFiche} onNote={setNoteDeLaFiche} />
+        : planche.chat ? <div className="pt-4"><ChatFiche cle={cleVue} genre={f.genre} nom={nom} noteId={noteDeLaFiche} onNote={setNoteDeLaFiche} /></div> : null}
     </div>
   );
 }
@@ -778,7 +795,7 @@ function FichesEnvoyees({ envois }) {
  * Écrire une note sur la fiche, en tête de l'onglet Notes (20 nov. 2026, Jules, maquette « Ajouter une note sur Sébastien
  * ROBIC… ») : tapée ou dictée, gardée telle quelle, sans passer par l'assistant.
  */
-function NouvelleNote({ cle, nom }) {
+export function NouvelleNote({ cle, nom }) {
   const queryClient = useQueryClient();
   const [texte, setTexte] = useState("");
   const base = React.useRef("");
@@ -1009,40 +1026,16 @@ function PanneauFiche({ vue, onVue, onFermer }) {
 
   return (
     <div className="flex max-h-full min-h-0 flex-auto flex-col overflow-hidden">
-      {vue.vue === "fiche" && (
-      <div className="flex flex-none items-end justify-between gap-3 border-b border-trait px-6 max-md:px-4">
-        <div role="tablist" aria-label="Fiches" className="flex items-end gap-6">
-          {ONGLETS.map(([g, libelle]) => {
-            const nb = liens.filter((l) => l.genre === g).length;
-            if (g === "agence" && !nb) return null;
-            const actif = genreActif === g;
-            return (
-              <button key={g} type="button" role="tab" aria-selected={actif} disabled={!nb} onClick={() => ouvrirGenre(g)}
-                className={`relative h-11 px-0.5 text-[14px] transition-colors disabled:opacity-35 ${actif ? "text-encre" : "text-ardoise hover:text-encre"}`} style={{ background: "transparent" }}>
-                {libelle}{nb > 1 ? ` · ${nb}` : ""}
-                {/* Fondu en CSS, pas de `layoutId` : voir les onglets des parties. */}
-                <span aria-hidden className={`absolute inset-x-0 -bottom-px h-[2px] rounded-full bg-menthe transition-[opacity,transform] duration-200 ${actif ? "scale-x-100 opacity-100" : "scale-x-50 opacity-0"}`} />
-              </button>
-            );
-          })}
-        </div>
-        <button type="button" onClick={onFermer} aria-label="Fermer le panneau" className="mb-2 grid h-7 w-7 flex-none place-items-center rounded-full text-ardoise hover:text-encre" style={{ background: "transparent" }}><X className="h-4 w-4" /></button>
-      </div>
-      )}
-      {/* Plusieurs fiches dans un onglet (deux clients) : une pastille chacune. */}
-      {vue.vue === "fiche" && liens.filter((l) => l.genre === genreActif).length > 1 && (
-        <div className="flex flex-none flex-wrap justify-center gap-1.5 px-6 pt-3">
-          {liens.filter((l) => l.genre === genreActif).map((l) => (
-            <button key={l.cle} type="button" onClick={() => onVue({ ...vue, vue: "fiche", cle: l.cle })} aria-pressed={l.cle === active}
-              className={`h-7 rounded-full border px-3 text-[12.5px] ${l.cle === active ? "border-menthe text-encre" : "border-trait text-craie hover:text-encre"}`} style={{ background: "transparent" }}>{l.nom}</button>
-          ))}
-        </div>
-      )}
+      {/* L'en-tête des genres (Dossier, Client, Agent) et la croix sont dans la nouvelle fiche (1er déc. 2026). */}
       <div className="flex min-h-0 flex-auto flex-col">
+        {/* La nouvelle fiche (1er déc. 2026, Jules : « mets ça dans la vraie plateforme ») : ses genres et sa croix en tête,
+            la barre de chat en bas ; FicheNouvelle.jsx. */}
         {vue.vue === "fiche" && active && (
-          <FicheVue key={`${active}-${vue.onglet || ""}`} ongletDepart={vue.onglet || null} cle={active} noteId={vue.note_id || null} nomDefaut={liens.find((l) => l.cle === active)?.nom || (active === vue.cle ? vue.nom : null) || null} crm={active === vue.cle ? vue.crm || null : null}
-            onOuvrir={(c) => onVue({ vue: "fiche", cle: c, note_id: liens.some((l) => l.cle === c) ? vue.note_id : null })}
-            onAction={(id) => onVue({ ...vue, vue: "action", action_id: id, action: null })} onVue={onVue} onFermer={onFermer} />
+          <div className="min-h-0 flex-auto overflow-y-auto p-5 max-md:p-3">
+            <FicheNouvelle cadre={false} key={`${active}-${vue.onglet || ""}`} ongletDepart={vue.onglet === "action" || vue.onglet === "prochaine" ? "action" : vue.onglet || null} cle={active} noteId={vue.note_id || null}
+              nomDefaut={liens.find((l) => l.cle === active)?.nom || (active === vue.cle ? vue.nom : null) || null} crm={active === vue.cle ? vue.crm || null : null}
+              onOuvrir={(c) => onVue({ vue: "fiche", cle: c?.cle || c, note_id: liens.some((l) => l.cle === (c?.cle || c)) ? vue.note_id : null })} onFermer={onFermer} />
+          </div>
         )}
         {actionNote && (
           <div key={actionNote.id} className="k-entree flex min-h-0 flex-auto flex-col">
@@ -1108,7 +1101,11 @@ export function PanneauFlottant({ vue, setVue }) {
           <div aria-hidden className="k-points pointer-events-none absolute inset-0" data-zone="fond" style={{ "--k-grid-marge": "0px" }} />
           <motion.aside role="dialog" aria-label="Fiche" onClick={(e) => e.stopPropagation()}
             {...m.carte}
-            className="k-fiche-fond relative z-10 flex h-full w-full flex-col overflow-hidden max-md:!bg-barre max-md:pt-[env(safe-area-inset-top)] md:h-[calc(100dvh-48px)] md:w-[clamp(460px,42vw,640px)] md:rounded-[16px] md:border md:border-bord">
+            // Une fiche n'a plus de cadre gris autour (1er déc. 2026, Jules) : le panneau est la fiche, son fond uni et son
+            // fin contour (FicheNouvelle) ; une action garde le cadre d'avant.
+            className={vue.vue === "fiche"
+              ? "relative z-10 flex h-full w-full flex-col overflow-hidden bg-fond max-md:pt-[env(safe-area-inset-top)] md:h-[calc(100dvh-48px)] md:w-[min(600px,calc(100vw-48px))] md:rounded-[28px] md:border md:border-bord-doux"
+              : "k-fiche-fond relative z-10 flex h-full w-full flex-col overflow-hidden max-md:!bg-barre max-md:pt-[env(safe-area-inset-top)] md:h-[calc(100dvh-48px)] md:w-[clamp(460px,42vw,640px)] md:rounded-[16px] md:border md:border-bord"}>
             <PanneauNote vue={vue} onVue={setVue} onFermer={() => setVue(null)} />
           </motion.aside>
         </motion.div>
@@ -1130,7 +1127,9 @@ export function PanneauDroite({ vue, setVue }) {
         <motion.div key="droite" data-crm-dehors className="fixed inset-0 z-[84]" {...m.ecran}>
           <div aria-hidden className="absolute inset-0 bg-fond/40" onClick={() => setVue(null)} />
           <motion.aside role="dialog" aria-label="Fiche" {...m.droite}
-            className="k-fiche-fond absolute inset-y-0 right-0 flex w-full flex-col overflow-hidden border-l border-bord shadow-[0_0_40px_-12px_rgb(0_0_0/0.5)] max-md:!bg-barre max-md:pt-[env(safe-area-inset-top)] md:w-[clamp(440px,38vw,600px)]">
+            className={vue.vue === "fiche"
+              ? "absolute inset-y-0 right-0 flex w-full flex-col overflow-hidden border-l border-bord-doux bg-fond shadow-[0_0_40px_-12px_rgb(0_0_0/0.5)] max-md:pt-[env(safe-area-inset-top)] md:w-[min(600px,100vw)]"
+              : "k-fiche-fond absolute inset-y-0 right-0 flex w-full flex-col overflow-hidden border-l border-bord shadow-[0_0_40px_-12px_rgb(0_0_0/0.5)] max-md:!bg-barre max-md:pt-[env(safe-area-inset-top)] md:w-[clamp(440px,38vw,600px)]"}>
             <PanneauNote vue={vue} onVue={setVue} onFermer={() => setVue(null)} />
           </motion.aside>
         </motion.div>

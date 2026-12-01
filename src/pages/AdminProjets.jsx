@@ -787,7 +787,7 @@ export default function AdminProjets() {
             bien_champ1: { type: "string" }, bien_champ2: { type: "string" }, bien_champ3: { type: "string" },
             description_bien: { type: "string" }, nom_locataire: { type: "string" }, activite_locataire: { type: "string" },
             locataire_depuis: { type: "string" }, echeance_bail: { type: "string" }, analyse_bail: { type: "string" },
-            quote_part_lot: { type: "number" }, activites_autorisees: { type: "string" }, activites_interdites: { type: "string" },
+            quote_part_lot: { type: "string" }, activites_autorisees: { type: "string" }, activites_interdites: { type: "string" },
             type_construction: { type: "string" }, synthese_assemblee_generale: { type: "string" },
             sim_surface: { type: "number" }, sim_prix_bien_fai: { type: "number" }, sim_prix_bien_negocie: { type: "number" },
             sim_loyer_initial_ht: { type: "number" }, sim_charges_copropriete: { type: "number" }, sim_taxe_fonciere: { type: "number" },
@@ -859,7 +859,8 @@ export default function AdminProjets() {
         surface_m2: parseFloat(currentFormData.surface_m2) || 0,
         loyer_annuel_ht: parseFloat(currentFormData.loyer_annuel_ht) || 0,
         loyer_m2_an: parseFloat(currentFormData.loyer_m2_an) || 0,
-        quote_part_lot: parseFloat(currentFormData.quote_part_lot) || 0,
+        // Texte libre (1er déc. 2026, Jules) : « 97/1000 » se garde tel quel ; une valeur ancienne reste un nombre.
+        quote_part_lot: typeof currentFormData.quote_part_lot === 'number' ? currentFormData.quote_part_lot : String(currentFormData.quote_part_lot ?? '').trim(),
         charges_copropriete: parseFloat(currentFormData.charges_copropriete) || 0,
         taxe_fonciere_an: parseFloat(currentFormData.taxe_fonciere_an) || 0,
         provision_charges: parseFloat(currentFormData.provision_charges) || 0,

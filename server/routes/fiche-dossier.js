@@ -142,7 +142,7 @@ export function monterFicheDossier(app) {
       try { contexte.dossier = await (await import('../extension-dossier.js')).dossierDuFil({ ...contexte, participants }, user, { surEtape: flux.etape }); } catch { contexte.dossier = null; }
       const { resultat } = await mesurer({ operation: "assistant de l'extension", par: user.email }, () => repondreApp({
         texte, historique: Array.isArray(req.body?.historique) ? req.body.historique : [], user, contexte, surEtape: flux.etape, estAnnule: () => coupe, signal: arret.signal,
-        surOutilNavigateur: (appel) => demanderAuNavigateur(appel, user.email, flux.brut),
+        surOutilNavigateur: (appel) => demanderAuNavigateur(appel, user.email, flux.brut, { nom: user.full_name || '' }),
       }));
       // `memoire` : ce que ses outils ont lu, qui revient avec l'historique au message suivant (comme dans la plateforme).
       const reconnu = contexte.dossier ? { client: contexte.dossier.client?.nom || null, biens: contexte.dossier.biens.map((b) => ({ nom: b.nom, projet_id: b.projet_id, deal_id: b.deal_id })) } : null;
@@ -456,6 +456,23 @@ export function monterFicheDossier(app) {
     const user = equipe(req, res); if (!user) return;
     ok(res, { fiches: (await M()).fichesRecentesDe(user, { limite: 10 }) });
   }));
+  // La planche de la fiche (1er déc. 2026, Jules) : la fiche, son téléphone et son mail, les fiches envoyées par l'agent.
+  app.get('/api/fiche-dossier/planche', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const r = (await import('../fiche-dossier/planche.js')).plancheDeLaFiche(String(req.query.cle || ''));
+    if (!r.ok) return res.status(404).json({ error: r.error });
+    ok(res, r);
+  }));
+  // Le résumé en points de la planche de la fiche (1er déc. 2026, Jules : « plus court, plus de structure »).
+  app.get('/api/fiche-dossier/planche/points', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    ok(res, await (await import('../fiche-dossier/planche.js')).resumeEnPoints(String(req.query.cle || '')));
+  }));
+  // Toutes les fiches, pour « Tout voir » (1er déc. 2026, Jules) : la recherche se fait à l'écran.
+  app.get('/api/fiche-dossier/toutes', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    ok(res, { fiches: (await M()).toutesLesFiches(user) });
+  }));
   app.get('/api/fiche-dossier/aujourdhui', wrap(async (req, res) => {
     const user = equipe(req, res); if (!user) return;
     const m = await M();
@@ -486,6 +503,15 @@ export function monterFicheDossier(app) {
   app.post('/api/fiche-dossier/delier', wrap(async (req, res) => {
     const user = equipe(req, res); if (!user) return;
     const r = (await M()).delier(req.body?.de, req.body?.vers);
+    if (!r.ok) return refus(res, r);
+    ok(res, r);
+  }));
+  // Lier deux fiches depuis « Plus » de la fiche (1er déc. 2026, Jules) : { a, b } = { cle, genre, nom }.
+  app.post('/api/fiche-dossier/lier', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const { cleUnique } = await import('../fiche-dossier/une-cle.js');
+    const net = (x) => (x && typeof x.cle === 'string' ? { cle: cleUnique(x.cle), genre: ['bien', 'agent', 'client', 'agence'].includes(x.genre) ? x.genre : 'bien', nom: String(x.nom || '').slice(0, 200) || 'Sans nom' } : null);
+    const r = (await M()).lierDeuxFiches(net(req.body?.a), net(req.body?.b));
     if (!r.ok) return refus(res, r);
     ok(res, r);
   }));

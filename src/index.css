@@ -343,6 +343,33 @@ button.k-verre-photo:hover { background: rgb(0 0 0 / .4); }
 }
 .k-verre .k-verre { border-radius: 12px; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
+/* La page Appels seule suit le halo (1er déc. 2026, Jules : « le halo ne touche que la page Appels, le reste reste comme
+   on avait fait ») : sans halo (éteint, ou thème clair), ses cartes, carte d'appel comprise, sont pleines comme celles
+   de « À faire » ; avec le halo, le verre ci-dessus. Une carte posée dans une autre prend alors le relief. */
+:root:not([data-halo="1"]) .k-page-appels .k-verre,
+:root[data-theme="clair"] .k-page-appels .k-verre {
+    border-color: transparent;
+    background-color: rgb(var(--k-surface-pleine-rgb));
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+:root:not([data-halo="1"]) .k-page-appels .k-verre .k-verre,
+:root[data-theme="clair"] .k-page-appels .k-verre .k-verre { background-color: var(--k-relief); }
+/* La carte qui suit le fond, pour les parties de la page Appels (1er déc. 2026, Jules : « si on met un halo, je veux que
+   ce soit glass ; sinon c'est comme Revolut, des cartes pleines ») : pleine, sans bord, au gris des cartes (`surface-pleine`) ; avec le halo (allumé, en
+   sombre, le seul cas où il se voit), le verre de .k-verre. Le rayon reste à la classe utilitaire de chaque carte. */
+@layer components {
+.k-carte-fond { background-color: rgb(var(--k-surface-pleine-rgb)); }
+:root[data-halo="1"]:not([data-theme="clair"]) .k-carte-fond {
+    border: 1px solid var(--k-bord-doux);
+    background-color: var(--k-surface);
+    box-shadow: 0 10px 15px -3px rgb(0 0 0 / .1), 0 4px 6px -4px rgb(0 0 0 / .1);
+    -webkit-backdrop-filter: blur(24px);
+    backdrop-filter: blur(24px);
+}
+:root[data-halo="1"]:not([data-theme="clair"]) .k-carte-fond .k-carte-fond { box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
 /* Le verre rendu opaque (27 nov. 2026, Jules : « la calculatrice pas transparente, du même style que Chiffres clés ; le fond
    de la couleur du fond ») : la même teinte que .k-verre posée sur le fond de la page, mais pleine, sans rien derrière qui
    transparaisse. Pour ce qui flotte au-dessus de la page (la calculatrice) et ce qui doit avoir le fond exact des cartes
@@ -359,15 +386,19 @@ button.k-verre-photo:hover { background: rgb(0 0 0 / .4); }
    clair en haut fait l'arête du verre. */
 /* Puis le fond de la page, plein (26 nov. 2026, Jules : « la card du profil avec la couleur de fond système ») : plus de
    verre ; l'ombre et le liseré la détachent de la page. */
+/* Puis gris (1er déc. 2026, Jules : « la carte profil en gris, là c'est noir », puis « la même couleur de fond que le
+   chat de l'assistant ») : le fond de la saisie du chat (`barre`), comme Note, Fiches et À faire ; l'ombre et le liseré gardés. */
+/* Sans contour (1er déc. 2026, Jules : « pas d'outline pour la carte du profil ») : ni bord, ni liseré ; l'ombre seule. */
 .k-verre-menu {
-    background-color: rgb(var(--k-fond-rgb));
+    border: 0;
+    background-color: rgb(var(--k-barre-rgb));
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / .06), 0 24px 60px rgb(0 0 0 / .35);
+    box-shadow: 0 24px 60px rgb(0 0 0 / .35);
 }
 :root[data-theme="clair"] .k-verre-menu {
-    background-color: rgb(var(--k-fond-rgb));
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / .7), 0 1px 2px rgb(16 20 24 / .05), 0 16px 40px rgb(16 20 24 / .12);
+    background-color: rgb(var(--k-barre-rgb));
+    box-shadow: 0 1px 2px rgb(16 20 24 / .05), 0 16px 40px rgb(16 20 24 / .12);
 }
 
 /* Le simulateur tout en verre (13 nov. 2026, Jules : « dans le simulateur, je veux que tout soit en glassmorphism ») :

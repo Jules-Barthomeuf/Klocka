@@ -29,7 +29,11 @@ const HALO = [
 
 const FONDU = `linear-gradient(180deg, transparent 0%, transparent 40%, rgb(var(--k-fond-halo-rgb) / 0.75) 78%, ${FOND_BASE} 100%)`;
 
-export default function FondHalo() {
+/**
+ * `remonte` (px) : le halo monté d'autant et son fondu raccourci d'autant, pour une page où il doit prendre moins de
+ * place (la fiche, 1er déc. 2026, Jules : « ça prend trop de place, il faut le remonter »). 0 par défaut : inchangé.
+ */
+export default function FondHalo({ remonte = 0 }) {
   // Posé sur le viewport, pas dans la colonne de contenu : le halo doit passer
   // sous la barre latérale, sinon la nav translucide n'a rien à laisser voir et
   // le dégradé s'arrête net au bord du menu.
@@ -38,9 +42,9 @@ export default function FondHalo() {
       <div className="absolute inset-0" style={{ background: FOND_BASE }} />
       <div
         className="absolute left-1/2 -translate-x-1/2"
-        style={{ top: -520, width: 1700, height: 1180, background: HALO }}
+        style={{ top: -520 - remonte, width: 1700, height: 1180, background: HALO }}
       />
-      <div className="absolute inset-x-0 top-0" style={{ height: 720, background: FONDU }} />
+      <div className="absolute inset-x-0 top-0" style={{ height: Math.max(320, 720 - remonte), background: FONDU }} />
     </div>
   );
 }

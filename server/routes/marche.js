@@ -298,6 +298,12 @@ export function monterMarche(app) {
     if (user?.role !== 'admin') return res.status(403).json({ error: 'Réservé à l\'équipe.' });
     const projet = Records.get('Project', req.params.id);
     if (!projet) return res.status(404).json({ error: 'Projet introuvable.' });
+    // `texte` : la zone de l'éditeur, gardée sur le dossier du projet, donc aussi dans l'Analyse (30 nov. 2026, Jules).
+    if (typeof req.body?.texte === 'string') {
+      const t = await (await import('../contexte-vente.js')).contexteDuProjet(projet.id, { texte: req.body.texte, reecrire: req.body?.reecrire === true });
+      if (!t.ok) return res.status(400).json({ error: t.error });
+      return ok(res, t);
+    }
     const historique = Array.isArray(req.body?.historique) ? req.body.historique.slice(-10) : [];
     const r = await (await import('../contexte-vente.js')).redigerContexte({ projet, actuel: String(req.body?.actuel ?? projet.contexte_vente ?? ''), demande: req.body?.demande, historique });
     if (!r.ok) return res.status(400).json({ error: r.error });

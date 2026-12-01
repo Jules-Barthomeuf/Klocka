@@ -163,7 +163,7 @@ export const ETAT = {
 export const COLONNES = "grid-cols-[170px_minmax(0,1fr)_150px_190px]";
 // Le volet de la pièce ouvert, le tableau se range à sa gauche sans la colonne Notes (26 nov. 2026, Jules : « ça cache le
 // tableau ») : la case, sa valeur, ses sources ; les notes reviennent à la fermeture.
-const COLONNES_VOLET = "grid-cols-[150px_minmax(0,1fr)_120px]";
+export const COLONNES_VOLET = "grid-cols-[150px_minmax(0,1fr)_120px]";
 // La largeur du volet sur ordinateur (sm:w-[clamp(520px,44vw,760px)]) : 760 px sur un grand écran, 44 % en dessous, 520 au moins.
 const largeurVolet = (w) => Math.min(760, Math.max(520, w * 0.44));
 
@@ -342,7 +342,7 @@ export function GrillesPieces({ dossier, onglet, apercu = false }) {
           </div>
         </section>
         {/* Sous la grille des PV, un onglet par assemblée et ses résolutions (30 oct. 2026, Jules). */}
-        {g.id === "pv_ag" && <ResolutionsAG dealId={dealId} assemblees={data.assemblees || []}
+        {g.id === "pv_ag" && <ResolutionsAG dealId={dealId} assemblees={data.assemblees || []} serre={serre}
           onOuvrir={(s) => setOuverte({ seul: true, doc: { id: s.document_id, nom: s.document_nom, url: s.document_url, mime: s.mime }, page: s.page, citation: s.citation })} />}
         </React.Fragment>
       ))}

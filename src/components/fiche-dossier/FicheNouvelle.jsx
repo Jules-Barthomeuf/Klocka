@@ -1,0 +1,597 @@
+import React, { useCallback, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { useNavigate } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Check, ChevronDown, ChevronRight, Copy, Mail, MessageCircle, MoreHorizontal, Phone, X } from "lucide-react";
+import { base44 } from "@/api/base44Client";
+import { FicheVue, NouvelleNote } from "@/components/fiche-dossier/FicheDossier";
+import { toast } from "@/components/ui/avis";
+import { EtoileAgent } from "@/components/fiche-dossier/EtoileAgent";
+
+// La fiche d'un dossier, d'un agent, d'un client ou d'une agence, au nouveau dessin (1er déc. 2026, Jules : la planche
+// /PlancheFiche, puis « en termes de design c'est bon, mets ça dans la vraie plateforme »). C'est elle qui s'ouvre dès
+// qu'on clique sur une fiche (le panneau à droite du chat, FicheDossier.jsx). En haut les genres (Dossier · n, Client · n,
+// Agent) et la croix ; la tête, le nom en grand, « Agent · Lorient · téléphone », l'étoile d'un agent ; les actions en
+// ronds (Appeler, Mail, Message, Plus) ; les onglets de la fiche (Résumé, Action, Dossiers, Historique, Notes…), les
+// premiers dessinés ici, les autres rendus par la fiche d'avant en mode planche (FicheVue) ; en bas, la vraie barre
+// « Dire quelque chose sur … ». La fiche se lit à /api/fiche-dossier/fiche ; ses compléments (fiches envoyées, adresses
+// des dossiers, liens des notes) à /api/fiche-dossier/planche.
+
+const CARTE = "rounded-[20px] bg-surface-pleine";
+// Après un geste : la fiche et ses compléments se relisent.
+const rafraichirFiche = (queryClient) => { for (const k of [["planche-fiche"], ["fiche-dossier"], ["fiche-dossier-mes-actions"]]) queryClient.invalidateQueries({ queryKey: k }); };
+const GENRES = [["bien", "Dossier"], ["client", "Client"], ["agent", "Agent"], ["agence", "Agence"]];
+const SOUS = { agent: "Agent", client: "Client", agence: "Agence", bien: "Dossier" };
+
+const initiales = (nom) => String(nom || "").split(/[\s-]+/).filter((m) => /\p{L}/u.test(m)).slice(0, 2).map((m) => m[0].toUpperCase()).join("") || "?";
+const k = (n) => (n == null ? null : n >= 1_000_000 ? `${String(Math.round(n / 100_000) / 10).replace(".", ",")} M€` : `${Math.round(n / 1000)} k€`);
+const jourCourt = (iso) => (iso ? new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "");
+const pourcent = (n) => (n == null ? null : `${String(n).replace(".", ",")} %`);
+
+function Onglets({ items, choisi, onChoisir, plein = false }) {
+  return (
+    <div className={`flex items-center gap-1 rounded-full bg-surface-pleine p-1 ${plein ? "w-full" : ""}`} role="tablist">
+      {items.map(([v, mot, point]) => (
+        <button key={v} type="button" role="tab" aria-selected={choisi === v} onClick={() => onChoisir(v)}
+          className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-4 text-[15px] transition-colors ${plein ? "flex-1" : ""} ${choisi === v ? "bg-encre text-fond" : "text-craie hover:text-encre"}`}
+          style={choisi === v ? undefined : { background: "transparent" }}>
+          {mot}{point && <span className="h-1.5 w-1.5 rounded-full bg-menthe" aria-label="nouveau" />}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Action({ icone: I, mot, href = null, accent = false, onClick = null, pressed = undefined }) {
+  const rond = <span className={`grid h-12 w-12 place-items-center rounded-full transition-colors ${accent ? "bg-menthe text-sur-menthe group-hover:bg-menthe-survol" : "bg-surface-pleine text-encre group-hover:bg-relief"}`}><I className="h-[18px] w-[18px]" strokeWidth={1.8} /></span>;
+  const dedans = <>{rond}<span className="text-[13.5px] text-craie">{mot}</span></>;
+  const cls = "group flex w-[72px] flex-col items-center gap-2";
+  return href ? <a href={href} target={/^https?:/.test(href) ? "_blank" : undefined} rel="noreferrer" className={cls}>{dedans}</a> : <button type="button" onClick={onClick || undefined} aria-pressed={pressed} className={cls} style={{ background: "transparent" }}>{dedans}</button>;
+}
+
+// Sans icône à gauche (1er déc. 2026, Jules : « enlève l'icône à gauche de l'adresse »).
+function Ligne({ titre, sous, droite = null, bas = null, onClick = null }) {
+  const Tag = onClick ? "button" : "div";
+  return (
+    <Tag type={onClick ? "button" : undefined} onClick={onClick || undefined} className="flex w-full items-center gap-3 rounded-[14px] px-3 py-2.5 text-left transition-colors hover:bg-relief" style={{ background: "transparent" }}>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[15px] font-normal leading-[1.3] text-encre">{titre}</span>
+        {sous && <span className="block truncate text-[15px] text-ardoise">{sous}</span>}
+      </span>
+      {(droite || bas) && (
+        <span className="flex flex-none flex-col items-end gap-0.5">
+          {droite && <span className="text-[18px] font-normal tabular-nums text-menthe">{droite}</span>}
+          {bas && <span className="text-[12.5px] text-ardoise">{bas}</span>}
+        </span>
+      )}
+    </Tag>
+  );
+}
+
+const jourMois = (iso) => (iso ? new Date(iso).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" }) : "");
+
+/**
+ * Une fiche envoyée (1er déc. 2026, Jules : « juste l'adresse ; à droite la date, 29/10 ; à droite une petite flèche
+ * qui ouvre le détail, la renta, le loyer, le prix ») : l'adresse ouvre le dossier ; la flèche déplie le détail.
+ */
+function FicheEnvoyee({ f, onOuvrir }) {
+  const [ouvert, setOuvert] = useState(false);
+  const detail = [["Rendement brut", pourcent(f.rendement)], ["Loyer", f.loyer ? `${k(f.loyer)} par an` : null], ["Prix", k(f.prix)], ["Reçue par", f.par]].filter(([, x]) => x);
+  return (
+    <div className="rounded-[14px] transition-colors hover:bg-relief/60">
+      <div className="flex items-center gap-2 px-3 py-2.5">
+        <button type="button" onClick={onOuvrir} className="min-w-0 flex-1 truncate text-left text-[16px] font-normal text-encre hover:text-menthe" style={{ background: "transparent" }}>{f.titre}</button>
+        <span className="flex-none text-[13.5px] tabular-nums text-ardoise">{jourMois(f.le)}</span>
+        <button type="button" onClick={() => setOuvert((o) => !o)} aria-expanded={ouvert} aria-label={ouvert ? "Replier le détail" : "Voir le détail"}
+          className="grid h-7 w-7 flex-none place-items-center rounded-full text-craie transition-colors hover:bg-relief hover:text-encre" style={{ background: "transparent" }}>
+          <ChevronDown className={`h-4 w-4 transition-transform ${ouvert ? "rotate-180" : ""}`} strokeWidth={1.8} />
+        </button>
+      </div>
+      {ouvert && (
+        <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 px-3 pb-3">
+          {detail.map(([t, x]) => (
+            <React.Fragment key={t}>
+              <dt className="text-[13.5px] text-ardoise">{t}</dt>
+              <dd className={`m-0 text-[15px] tabular-nums ${t === "Rendement brut" ? "text-menthe" : "text-encre"}`}>{x}</dd>
+            </React.Fragment>
+          ))}
+        </dl>
+      )}
+    </div>
+  );
+}
+
+const isoJour = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+/** Une action, au dessin de « À faire » : la case, le titre, la date à droite, la flèche qui déplie ce qui est préparé. */
+function LigneActionFiche({ x, fait, onCocher }) {
+  const [ouvert, setOuvert] = useState(false);
+  const auj = isoJour();
+  const deplier = !!(x.brouillon?.texte || x.contexte?.length);
+  const date = fait ? jourMois(x.faite_le) : x.echeance ? jourMois(`${x.echeance}T12:00:00`) : "";
+  return (
+    <li className="py-[7px]">
+      <div className="flex items-start gap-3">
+        <button type="button" role="checkbox" aria-checked={fait} onClick={onCocher} aria-label={fait ? `Rouvrir : ${x.titre}` : `Fait : ${x.titre}`}
+          className={`mt-[3px] grid h-[17px] w-[17px] flex-none place-items-center rounded-[5px] border-[1.5px] transition-colors ${fait ? "border-menthe bg-menthe text-sur-menthe" : "border-bord-vif text-transparent hover:border-menthe"}`} style={fait ? undefined : { background: "transparent" }}>
+          <Check className="h-3 w-3" strokeWidth={3} />
+        </button>
+        <span className={`min-w-0 flex-1 break-words text-[16px] leading-[1.4] ${fait ? "text-ardoise line-through decoration-ardoise" : "text-encre"}`}>{x.titre}</span>
+        {/* La flèche avant la date : les dates restent alignées à droite, comme dans Actions précédentes (1er déc. 2026, Jules). */}
+        {deplier && !fait && (
+          <button type="button" onClick={() => setOuvert((o) => !o)} aria-expanded={ouvert} aria-label={ouvert ? "Replier" : "Voir ce qui est préparé"}
+            className="grid h-6 w-6 flex-none place-items-center rounded-full text-ardoise transition-colors hover:text-encre" style={{ background: "transparent" }}>
+            <ChevronDown className={`h-4 w-4 transition-transform ${ouvert ? "rotate-180" : ""}`} strokeWidth={1.8} />
+          </button>
+        )}
+        {date && <span className={`flex-none pt-[2px] text-[13.5px] tabular-nums ${!fait && x.echeance && x.echeance < auj ? "text-menthe" : "text-ardoise"}`}>{date}</span>}
+      </div>
+      {ouvert && (
+        <div className="ml-[29px] mt-2 flex flex-col gap-3 rounded-[14px] bg-relief px-4 py-3">
+          {x.brouillon?.texte && (
+            <div className="flex flex-col gap-2">
+              <span className="text-[12.5px] text-ardoise">Message proposé{x.brouillon.canal === "whatsapp" ? " · WhatsApp" : x.brouillon.canal === "mail" ? " · mail" : ""}</span>
+              <p className="m-0 whitespace-pre-line text-[15px] leading-[1.55] text-craie">{x.brouillon.texte}</p>
+              <button type="button" onClick={() => { navigator.clipboard?.writeText(x.brouillon.texte).then(() => toast.success("Message copié")).catch(() => {}); }}
+                className="inline-flex h-8 items-center gap-1.5 self-start rounded-full bg-barre-relief px-3.5 text-[13.5px] text-encre"><Copy className="h-3.5 w-3.5" strokeWidth={1.8} />Copier</button>
+            </div>
+          )}
+          {x.contexte?.length > 0 && (
+            <div className="flex flex-col gap-1">
+              <span className="text-[12.5px] text-ardoise">Ce qu'il faut obtenir</span>
+              {x.contexte.map((c) => <span key={c} className="text-[15px] leading-[1.5] text-craie">{c}</span>)}
+            </div>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}
+
+/**
+ * L'onglet Action de la nouvelle fiche, au dessin de « À faire » (1er déc. 2026, Jules, au choix entre trois dessins) :
+ * une carte par partie (En retard, Aujourd'hui, À venir, Sans date), une case par action, la date à droite (l'accent
+ * en retard), la flèche qui déplie le message proposé et ce qu'il faut obtenir ; puis « Actions précédentes », cochées,
+ * qu'un clic rouvre.
+ */
+function OngletAction({ v }) {
+  const queryClient = useQueryClient();
+  const [etat, setEtat] = useState({}); // id → "faite" | "ouverte", le temps que la fiche se relise
+  const [toutVoir, setToutVoir] = useState(false);
+  const auj = isoJour();
+  const toutes = [...(v.actions || []), ...(v.faites || [])].map((x) => ({ ...x, statut: etat[x.id] || x.statut }));
+  const ouvertes = toutes.filter((x) => x.statut !== "faite").sort((x, y) => String(x.echeance || "9").localeCompare(String(y.echeance || "9")));
+  const precedentes = toutes.filter((x) => x.statut === "faite").sort((x, y) => String(y.faite_le || "").localeCompare(String(x.faite_le || "")));
+  const basculer = async (x) => {
+    const vers = x.statut === "faite" ? "ouverte" : "faite";
+    setEtat((e) => ({ ...e, [x.id]: vers }));
+    try {
+      await base44.request("PATCH", `/api/fiche-dossier/actions/${x.id}`, { body: { statut: vers } });
+      rafraichirFiche(queryClient);
+      queryClient.invalidateQueries({ queryKey: ["fiche-dossier-mes-actions"] });
+    } catch (e) {
+      setEtat((s) => { const n = { ...s }; delete n[x.id]; return n; });
+      toast.error(e?.message || "L'action n'a pas changé.");
+    }
+  };
+  const parties = [
+    ["En retard", ouvertes.filter((x) => x.echeance && x.echeance < auj)],
+    ["Aujourd'hui", ouvertes.filter((x) => x.echeance === auj)],
+    ["À venir", ouvertes.filter((x) => x.echeance && x.echeance > auj)],
+    ["Sans date", ouvertes.filter((x) => !x.echeance)],
+    ["Actions précédentes", precedentes],
+  ].filter(([, l]) => l.length);
+  if (!parties.length) return <section className={`${CARTE} px-5 py-6 text-center text-[15px] text-ardoise`}>Rien à faire pour l'instant.</section>;
+  return (
+    <div className="flex flex-col gap-3">
+      {/* Les titres hors des cartes, en blanc, comme Résumé IA et Fiches envoyées (1er déc. 2026, Jules). */}
+      {parties.map(([titre, liste], i) => (
+        <React.Fragment key={titre}>
+          <h3 className={`m-0 -mb-1 px-1 text-[20px] font-normal text-encre ${i ? "mt-1" : ""}`}>{titre}</h3>
+          <section className="rounded-[16px] bg-surface-pleine px-4 py-2">
+            <ul className="m-0 list-none p-0">
+              {/* Les actions précédentes : les trois dernières, puis « Voir tout » (1er déc. 2026, Jules). */}
+              {(titre === "Actions précédentes" && !toutVoir ? liste.slice(0, 3) : liste).map((x) => <LigneActionFiche key={x.id} x={x} fait={x.statut === "faite"} onCocher={() => basculer(x)} />)}
+            </ul>
+            {titre === "Actions précédentes" && liste.length > 3 && (
+              <button type="button" onClick={() => setToutVoir((t) => !t)} className="w-full border-t border-trait py-2.5 text-center text-[13.5px] text-craie transition-colors hover:text-encre" style={{ background: "transparent" }}>
+                {toutVoir ? "Réduire" : `Voir tout · ${liste.length}`}
+              </button>
+            )}
+          </section>
+        </React.Fragment>
+      ))}
+    </div>
+  );
+}
+
+
+/** Une fiche liée (capture de Jules ; le rond des initiales retiré le même jour) : le nom, l'adresse ou la ville dessous, la
+ * flèche à droite ; un clic ouvre la fiche ; la croix au survol retire le lien, comme dans la fiche actuelle. */
+function LigneLiee({ l, lieu = null, onOuvrir, onRetirer }) {
+  const [nomCourt, ...reste] = String(l.nom || "").split(/\s+-\s+/);
+  const sous = [lieu || reste.join(" - ") || null, l.genre !== "bien" ? l.ressenti || null : null].filter(Boolean).join(" · ");
+  // À droite, le chevron ; au survol, la croix apparaît à sa gauche (1er déc. 2026, Jules).
+  return (
+    <li className="group/ligne relative">
+      <button type="button" onClick={() => onOuvrir(l.cle)} className="flex w-full min-w-0 items-center gap-4 rounded-[14px] py-2.5 pl-3 pr-16 text-left transition-colors hover:bg-relief/60" style={{ background: "transparent" }}>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[16px] font-normal leading-[1.3] text-encre">{nomCourt}</span>
+          {sous && <span className="block truncate text-[13.5px] text-ardoise">{sous}</span>}
+        </span>
+      </button>
+      <ChevronRight aria-hidden className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ardoise" strokeWidth={1.8} />
+      <button type="button" onClick={() => onRetirer(l)} aria-label={`Retirer ${l.nom} de cette fiche`} title="Retirer de cette fiche"
+        className="absolute right-8 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full text-brume opacity-0 transition-opacity duration-200 hover:text-encre focus-visible:opacity-100 group-hover/ligne:opacity-100 max-md:opacity-100" style={{ background: "transparent" }}>
+        <X className="h-3.5 w-3.5" strokeWidth={1.8} />
+      </button>
+    </li>
+  );
+}
+
+/**
+ * L'onglet Dossiers de la nouvelle fiche, structuré comme Action (1er déc. 2026, Jules) : un titre en blanc au-dessus de
+ * chaque carte (Dossiers, Clients, Agents, Agences), une ligne par fiche liée.
+ */
+function OngletDossiers({ v, lieux = {}, onOuvrir }) {
+  const queryClient = useQueryClient();
+  const [retires, setRetires] = useState(() => new Set());
+  const liees = (v.liees || []).filter((l) => !retires.has(l.cle));
+  const retirer = async (l) => {
+    setRetires((s) => new Set(s).add(l.cle));
+    try {
+      const r = await base44.request("POST", "/api/fiche-dossier/delier", { body: { de: v.cle, vers: l.cle } });
+      rafraichirFiche(queryClient);
+      toast.success(`${l.nom} retiré de la fiche.`, { action: { mot: "Annuler", faire: () => base44.request("POST", "/api/fiche-dossier/relier", { body: { avant: r.avant || [] } }).then(() => { setRetires((s) => { const n = new Set(s); n.delete(l.cle); return n; }); rafraichirFiche(queryClient); }) } });
+    } catch (e) {
+      setRetires((s) => { const n = new Set(s); n.delete(l.cle); return n; });
+      toast.error(e?.message || "Le lien n'a pas été retiré.");
+    }
+  };
+  // Les dossiers rangés par catégorie, leur étape (1er déc. 2026, Jules : « pas tous dans une card ») ; puis les personnes.
+  const ORDRE_ETAPES = ["Fiche reçue", "Pré-analyse", "Documents", "Analyse", "Projet", "Visios", "LOI", "Offre", "Compromis", "Acte"];
+  const etapes = [...new Set(liees.filter((l) => l.genre === "bien").map((l) => l.etape || "Dossier"))]
+    .sort((a, b) => (ORDRE_ETAPES.indexOf(a) + 1 || 99) - (ORDRE_ETAPES.indexOf(b) + 1 || 99));
+  const parties = [
+    ...etapes.map((e) => [e, liees.filter((l) => l.genre === "bien" && (l.etape || "Dossier") === e), true]),
+    ...[["client", "Clients"], ["agent", "Agents"], ["agence", "Agences"]].map(([g, titre]) => [titre, liees.filter((l) => l.genre === g)]),
+  ].filter(([, l]) => l.length);
+  if (!parties.length) return <section className={`${CARTE} px-5 py-6 text-center text-[15px] text-ardoise`}>Aucun dossier encore : lie une note à un bien et à cette fiche.</section>;
+  return (
+    <div className="flex flex-col gap-3">
+      {/* Le titre hors de la carte, avec le nombre, sans point de couleur (1er déc. 2026, Jules). */}
+      {parties.map(([titre, liste], i) => (
+        <React.Fragment key={titre}>
+          <h3 className={`m-0 -mb-1 flex items-center gap-2.5 px-1 text-[20px] font-normal text-encre ${i ? "mt-1" : ""}`}>
+            {titre}<span className="text-[15px] font-normal tabular-nums text-ardoise">{liste.length}</span>
+          </h3>
+          <section className="rounded-[20px] bg-surface-pleine px-3 py-2">
+            <ul className="m-0 list-none p-0">{liste.map((l) => <LigneLiee key={l.cle} l={l} lieu={lieux[l.cle] || null} onOuvrir={onOuvrir} onRetirer={retirer} />)}</ul>
+          </section>
+        </React.Fragment>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * L'onglet Historique de la nouvelle fiche (1er déc. 2026, Jules : « une card par truc ; les dates en dehors de la
+ * card », puis « garde la timeline avec la frise verticale, juste tu mets les cards ») : la frise de la fiche actuelle,
+ * chaque entrée dans sa carte (son titre, ce que la note a rangé, qui et à quelle heure), sa date au-dessus, la croix
+ * au survol qui la retire de la fiche.
+ */
+function OngletHistorique({ v }) {
+  const queryClient = useQueryClient();
+  const [retires, setRetires] = useState(() => new Set());
+  const journal = (v.journal || []).filter((j) => !retires.has(j.id));
+  const jourDe = (iso) => (iso ? new Date(iso).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }) : "Sans date");
+  const retirer = async (j) => {
+    setRetires((s) => new Set(s).add(j.id));
+    try {
+      const r = await base44.request("POST", "/api/fiche-dossier/fiche/retirer", { body: { cle: v.cle, id: j.id, sorte: "journal" } });
+      rafraichirFiche(queryClient);
+      toast.success("Retiré de l'historique", { action: { mot: "Annuler", faire: () => base44.request("POST", "/api/fiche-dossier/fiche/remettre", { body: { avant: r.avant || [] } }).then(() => { setRetires((s) => { const n = new Set(s); n.delete(j.id); return n; }); rafraichirFiche(queryClient); }) } });
+    } catch (e) {
+      setRetires((s) => { const n = new Set(s); n.delete(j.id); return n; });
+      toast.error(e?.message || "La ligne n'a pas été retirée.");
+    }
+  };
+  if (!journal.length) return <section className={`${CARTE} px-5 py-6 text-center text-[15px] text-ardoise`}>Rien encore dans l'historique.</section>;
+  // La frise verticale de la fiche actuelle (la ligne au milieu, un côté sur deux, le plus récent en haut ; d'un seul
+  // côté au téléphone), chaque entrée dans sa carte, sa date au-dessus, hors de la carte (1er déc. 2026, Jules) ; le
+  // contenu de chaque carte aligné à gauche, des deux côtés de la frise (même jour).
+  return (
+    <ol className="relative m-0 list-none p-0">
+      <span aria-hidden className="absolute bottom-3 top-3 left-1/2 w-px -translate-x-1/2 bg-bord-doux max-md:left-[10px]" />
+      {journal.map((j, i) => {
+        const gauche = i % 2 === 0;
+        const cote = gauche ? "col-start-1 items-end max-md:col-start-2 max-md:items-start" : "col-start-3 items-start max-md:col-start-2";
+        return (
+          <li key={j.id} className="relative grid grid-cols-[minmax(0,1fr)_20px_minmax(0,1fr)] gap-x-3 py-2 max-md:grid-cols-[20px_minmax(0,1fr)]">
+            <span aria-hidden className={`col-start-2 row-start-1 mt-[5px] h-[9px] w-[9px] justify-self-center rounded-full ring-4 ring-fond max-md:col-start-1 ${i === 0 ? "bg-menthe" : "bg-ardoise"}`} />
+            <div className={`row-start-1 flex min-w-0 flex-col gap-1.5 ${cote}`}>
+              <span className="px-1 text-[13.5px] font-normal text-encre">{jourDe(j.le)}</span>
+              <section className="group/ligne flex w-full items-start gap-2 rounded-[16px] bg-surface-pleine px-4 py-3 text-left">
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <span className="text-[16px] font-normal leading-[1.4] text-encre">{j.titre || j.lignes?.[0]?.texte || "Note"}</span>
+                  {(j.lignes || []).filter((l) => l.texte && l.texte !== j.titre).slice(0, 3).map((l, k) => <span key={k} className="text-[13.5px] leading-[1.5] text-craie">{l.texte}</span>)}
+                  <span className="text-[12.5px] text-ardoise">{[j.par, j.le ? new Date(j.le).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : null].filter(Boolean).join(" · ")}</span>
+                </div>
+                <button type="button" onClick={() => retirer(j)} aria-label={`Retirer de l'historique : ${j.titre || "cette ligne"}`} title="Retirer de l'historique"
+                  className="grid h-6 w-6 flex-none place-items-center rounded-full text-brume opacity-0 transition-opacity hover:text-encre focus-visible:opacity-100 group-hover/ligne:opacity-100 max-md:opacity-100" style={{ background: "transparent" }}>
+                  <X className="h-3.5 w-3.5" strokeWidth={1.8} />
+                </button>
+              </section>
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/**
+ * L'onglet Notes de la nouvelle fiche (1er déc. 2026, capture de Jules) : une carte par note, en tête les initiales de
+ * qui l'a écrite dans un rond pervenche, son prénom et la date à droite ; le texte ; en pied, ce à quoi la note est liée
+ * en pastilles (« MACSF », ou « 2 fiches » au-delà d'une), qui ouvrent la fiche ; la croix au survol la retire.
+ */
+function OngletNotes({ v, liens = {}, onOuvrir }) {
+  const queryClient = useQueryClient();
+  const [retirees, setRetirees] = useState(() => new Set());
+  const notes = (v.notes || []).filter((n) => !retirees.has(n.id)).sort((a, b) => String(b.le || "").localeCompare(String(a.le || "")));
+  const retirer = async (n) => {
+    setRetirees((s) => new Set(s).add(n.id));
+    try {
+      const r = await base44.request("POST", "/api/fiche-dossier/fiche/retirer", { body: { cle: v.cle, id: n.id } });
+      rafraichirFiche(queryClient);
+      toast.success("Note retirée", { action: { mot: "Annuler", faire: () => base44.request("POST", "/api/fiche-dossier/fiche/remettre", { body: { avant: r.avant || [] } }).then(() => { setRetirees((s) => { const x = new Set(s); x.delete(n.id); return x; }); rafraichirFiche(queryClient); }) } });
+    } catch (e) {
+      setRetirees((s) => { const x = new Set(s); x.delete(n.id); return x; });
+      toast.error(e?.message || "La note n'a pas été retirée.");
+    }
+  };
+  const pastille = "inline-flex h-7 items-center rounded-full bg-relief px-3 text-[12.5px] text-craie transition-colors hover:text-encre";
+  return (
+    <div className="flex flex-col gap-3">
+      {/* Écrire une note, comme dans la fiche actuelle. */}
+      <NouvelleNote cle={v.cle} nom={v.nom} />
+      {!notes.length && <section className={`${CARTE} px-5 py-6 text-center text-[15px] text-ardoise`}>Pas encore de note.</section>}
+      {notes.map((n) => {
+        const l = liens[n.id] || [];
+        return (
+          <section key={n.id} className="group/ligne flex flex-col gap-3 rounded-[20px] bg-surface-pleine px-5 py-4">
+            <div className="flex items-center gap-3">
+              <span aria-hidden className="grid h-8 w-8 flex-none place-items-center rounded-full bg-pervenche/15 text-[12.5px] font-normal text-pervenche">{String(n.par || "?").slice(0, 2).toUpperCase()}</span>
+              <span className="min-w-0 flex-1 truncate text-[16px] font-normal text-encre">{n.par || "L'équipe"}</span>
+              <span className="flex-none text-[13.5px] text-ardoise">{n.le ? new Date(n.le).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : ""}</span>
+              <button type="button" onClick={() => retirer(n)} aria-label="Retirer cette note" title="Retirer cette note"
+                className="grid h-6 w-6 flex-none place-items-center rounded-full text-brume opacity-0 transition-opacity hover:text-encre focus-visible:opacity-100 group-hover/ligne:opacity-100 max-md:opacity-100" style={{ background: "transparent" }}>
+                <X className="h-3.5 w-3.5" strokeWidth={1.8} />
+              </button>
+            </div>
+            <p className="m-0 text-[16px] leading-[1.55] text-encre [text-wrap:pretty]">{n.texte}</p>
+            {l.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {l.length > 1
+                  ? <span className={pastille}>{l.length} fiches</span>
+                  : <button type="button" onClick={() => onOuvrir(l[0].cle)} className={pastille} style={{ background: undefined }}>{l[0].nom}</button>}
+              </div>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * « Plus » de la nouvelle fiche (1er déc. 2026, Jules : « oui, vas-y ») : ouvrir la fiche dans le CRM ou la Prospection,
+ * la lier à un dossier ou à un client, changer la photo, copier le téléphone et le mail. Rien qui supprime : les croix
+ * des onglets le font.
+ */
+function MenuPlus({ v, d }) {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [ouvert, setOuvert] = useState(false);
+  const [lier, setLier] = useState(false);
+  const fichier = useRef(null);
+  const photoPossible = /^(agent|client|twenty):/.test(String(v.cle || ""));
+  const lien = v.lien || null;
+  const motLien = /^\/Prospection/.test(lien || "") ? "Ouvrir dans la Prospection" : /^\/CRM/i.test(lien || "") ? "Ouvrir dans le CRM" : "Ouvrir sa page";
+  const coordonnees = [d.telephone, d.email].filter(Boolean).join("\n");
+  const poserPhoto = async (f) => {
+    if (!f) return;
+    const form = new FormData();
+    form.append("cle", v.cle);
+    form.append("fichier", f);
+    try {
+      await base44.request("POST", "/api/fiche-dossier/photo", { body: form, isForm: true });
+      rafraichirFiche(queryClient);
+      toast.success("Photo posée.");
+    } catch (e) { toast.error(e?.message || "La photo n'a pas été posée."); }
+  };
+  const choix = [
+    lien ? [motLien, () => navigate(lien)] : null,
+    ["Lier à un dossier ou à un client", () => setLier(true)],
+    photoPossible ? ["Changer la photo", () => fichier.current?.click()] : null,
+    coordonnees ? ["Copier le téléphone et le mail", () => navigator.clipboard?.writeText(coordonnees).then(() => toast.success("Coordonnées copiées")).catch(() => {})] : null,
+  ].filter(Boolean);
+  return (
+    <div className="relative">
+      <Action icone={MoreHorizontal} mot="Plus" onClick={() => setOuvert((o) => !o)} pressed={ouvert} />
+      <input ref={fichier} type="file" accept="image/*" className="hidden" onChange={(e) => { poserPhoto(e.target.files?.[0]); e.target.value = ""; }} />
+      {ouvert && (
+        <div role="menu" className="absolute left-1/2 top-[76px] z-20 flex min-w-[250px] -translate-x-1/2 flex-col rounded-[14px] bg-barre p-1.5 text-left shadow-[0_18px_40px_rgb(0_0_0/0.28)]">
+          {choix.map(([mot, faire]) => (
+            <button key={mot} type="button" role="menuitem" onClick={() => { setOuvert(false); faire(); }}
+              className="rounded-[10px] px-3 py-2 text-left text-[15px] text-encre transition-colors hover:bg-relief" style={{ background: "transparent" }}>{mot}</button>
+          ))}
+        </div>
+      )}
+      {lier && <LierFiche v={v} onFermer={() => setLier(false)} />}
+    </div>
+  );
+}
+
+/** La recherche pour lier la fiche à un dossier, un client ou un agent : on tape, on choisit, c'est lié des deux côtés. */
+function LierFiche({ v, onFermer }) {
+  const queryClient = useQueryClient();
+  const [q, setQ] = useState("");
+  const deja = new Set([v.cle, ...(v.liees || []).map((l) => l.cle)]);
+  const r = useQuery({ queryKey: ["fiche-chercher", q], queryFn: () => base44.request("GET", `/api/fiche-dossier/chercher?q=${encodeURIComponent(q)}`), enabled: q.trim().length >= 2, staleTime: 30_000, retry: false });
+  const groupes = [["Dossiers", r.data?.biens], ["Clients", r.data?.clients], ["Agents", r.data?.agents]].map(([t, l]) => [t, (l || []).filter((x) => !deja.has(x.cle))]).filter(([, l]) => l.length);
+  const lierA = async (x) => {
+    try {
+      await base44.request("POST", "/api/fiche-dossier/lier", { body: { a: { cle: v.cle, genre: v.genre, nom: v.nom }, b: { cle: x.cle, genre: x.genre, nom: x.nom } } });
+      rafraichirFiche(queryClient);
+      queryClient.invalidateQueries({ queryKey: ["fiche-dossier"] });
+      toast.success(`${x.nom} lié à la fiche.`, { action: { mot: "Annuler", faire: () => base44.request("POST", "/api/fiche-dossier/delier", { body: { de: v.cle, vers: x.cle } }).then(() => rafraichirFiche(queryClient)) } });
+      onFermer();
+    } catch (e) { toast.error(e?.message || "Le lien n'a pas été posé."); }
+  };
+  return createPortal(
+    <div className="fixed inset-0 z-[90] grid place-items-start justify-center bg-black/40 px-4 pt-[12vh]" onClick={onFermer}>
+      <div className="flex w-full max-w-[480px] flex-col gap-3 rounded-[20px] bg-barre p-4 shadow-[0_18px_40px_rgb(0_0_0/0.28)]" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center gap-2">
+          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Un dossier, un client, un agent…" aria-label="Chercher la fiche à lier"
+            className="h-11 min-w-0 flex-1 rounded-[14px] bg-surface-pleine px-4 text-[15px] text-encre outline-none placeholder:text-brume max-md:text-[16px]" />
+          <button type="button" onClick={onFermer} aria-label="Fermer" className="grid h-9 w-9 place-items-center rounded-full text-craie hover:text-encre" style={{ background: "transparent" }}><X className="h-4 w-4" strokeWidth={1.8} /></button>
+        </div>
+        {q.trim().length < 2 ? <p className="m-0 px-1 text-[13.5px] text-ardoise">Tape au moins deux lettres.</p>
+          : r.isLoading ? <p className="m-0 px-1 text-[13.5px] text-brume">Recherche…</p>
+            : !groupes.length ? <p className="m-0 px-1 text-[13.5px] text-ardoise">Rien trouvé.</p>
+              : groupes.map(([titre, liste]) => (
+                <div key={titre} className="flex flex-col">
+                  <span className="px-1 pb-1 text-[12.5px] text-ardoise">{titre}</span>
+                  {liste.map((x) => (
+                    <button key={x.cle} type="button" onClick={() => lierA(x)} className="flex flex-col rounded-[12px] px-3 py-2 text-left transition-colors hover:bg-relief" style={{ background: "transparent" }}>
+                      <span className="text-[15px] text-encre">{x.nom}</span>
+                      {x.detail && <span className="text-[13.5px] text-ardoise">{x.detail}</span>}
+                    </button>
+                  ))}
+                </div>
+              ))}
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+export function NouvelleFiche({ d, onOuvrir, onFermer = null, noteId = null, ongletDepart = null }) {
+  const v = d.vue;
+  const [onglet, setOnglet] = useState(ongletDepart || "resume");
+  const [onglets, setOnglets] = useState([]);
+  // La liste vient de la fiche actuelle ; on ne la remplace que si elle change, pour ne pas boucler.
+  const recevoirOnglets = useCallback((l) => setOnglets((avant) => (JSON.stringify(avant) === JSON.stringify(l) ? avant : l)), []);
+  const [liste, setListe] = useState(null);
+  const liees = v.liees || [];
+  const par = (g) => liees.filter((l) => l.genre === g);
+  const genres = GENRES.filter(([g]) => g === v.genre || par(g).length).map(([g, mot]) => [g, g === v.genre ? mot : `${mot} · ${par(g).length}`]);
+  const tel = d.telephone ? `tel:${String(d.telephone).replace(/\s/g, "")}` : null;
+  const wa = d.telephone ? `https://wa.me/${String(d.telephone).replace(/\D/g, "").replace(/^0/, "33")}` : null;
+  const points = useQuery({ queryKey: ["planche-fiche-points", v.cle], queryFn: () => base44.request("GET", `/api/fiche-dossier/planche/points?cle=${encodeURIComponent(v.cle)}`), enabled: !!v.resume, staleTime: 10 * 60_000, retry: false });
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-3">
+        <Onglets items={genres} choisi={liste || v.genre} onChoisir={(g) => setListe(g === v.genre ? null : g)} />
+        {onFermer && <button type="button" onClick={onFermer} aria-label="Fermer la fiche" className="grid h-10 w-10 flex-none place-items-center rounded-full bg-surface-pleine text-craie hover:text-encre"><X className="h-4 w-4" strokeWidth={1.8} /></button>}
+      </div>
+
+      {liste ? (
+        <section className={`${CARTE} flex flex-col gap-1 p-3`}>
+          {par(liste).map((l) => <Ligne key={l.cle} titre={l.nom} sous={String(l.resume || "").slice(0, 120) || SOUS[l.genre]} onClick={() => onOuvrir(l.cle)} />)}
+        </section>
+      ) : (
+        <>
+          <div className="flex flex-col items-center gap-3 pt-2 text-center">
+            {v.photo ? <img src={v.photo} alt="" className="h-24 w-24 rounded-full bg-relief object-cover object-[50%_25%]" />
+              : <span className="grid h-24 w-24 place-items-center rounded-full bg-surface-pleine text-[28px] font-normal text-encre">{initiales(v.nom)}</span>}
+            {/* Mettre l'agent en favori (1er déc. 2026, Jules) : l'étoile de la fiche actuelle, à droite du nom. */}
+            <div className="flex items-center justify-center gap-1.5">
+              <h2 className="m-0 text-[30px] font-normal leading-[1.15] tracking-[-0.02em] text-encre">{v.nom}</h2>
+              {v.genre === "agent" && /^(agent:|twenty:agentImmobilier:)/.test(v.cle) && <EtoileAgent cle={v.cle} />}
+            </div>
+            <span className="text-[15px] text-ardoise">{[SOUS[v.genre], v.detail, d.telephone].filter(Boolean).join(" · ")}</span>
+            <div className="flex gap-4 pt-2">
+              <Action icone={Phone} mot="Appeler" href={tel} accent />
+              <Action icone={Mail} mot="Mail" href={d.email ? `mailto:${d.email}` : null} />
+              <Action icone={MessageCircle} mot="Message" href={wa} />
+              <MenuPlus v={v} d={d} />
+            </div>
+          </div>
+
+          {/* Les onglets et leur contenu sont ceux de la fiche actuelle (1er déc. 2026, Jules : « le contenu de Prochaine
+              action, Dossiers, Historique, Notes, tu le mets dans la nouvelle ; ne change rien au contenu, juste le
+              style ») : FicheVue en mode planche rend le contenu de l'onglet choisi, dans une carte pleine, et garde
+              dessous la vraie barre « Dire quelque chose sur … ». Le Résumé garde en tête le résumé en points et, pour
+              un agent, ses fiches envoyées. */}
+          {onglets.length > 0 && (
+            <div className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {/* « Action » au lieu de « Prochaine action » (1er déc. 2026, Jules). */}
+              <Onglets plein choisi={onglets.some(([o]) => o === onglet) ? onglet : "resume"} onChoisir={setOnglet} items={onglets.map(([o, mot, point]) => [o, o === "action" ? "Action" : mot, point])} />
+            </div>
+          )}
+
+          {onglet === "resume" && (
+            <>
+              {/* Le titre hors de la carte, sans icône (1er déc. 2026, Jules). Le résumé : un texte court, une
+                  idée par ligne, sans libellés (« juste un paragraphe, reviens à la ligne ») ; le paragraphe d'origine tant
+                  que les lignes se préparent. */}
+              {/* Le titre en blanc ; la carte teintée de pervenche au lieu du gris (1er déc. 2026, Jules). */}
+              <h3 className="m-0 -mb-1 px-1 text-[20px] font-normal text-encre">Résumé IA</h3>
+              <section className="flex flex-col gap-1.5 rounded-[20px] bg-pervenche/[0.14] px-5 py-4">
+                {points.data?.points?.length
+                  ? points.data.points.map((p) => <p key={p.titre} className="m-0 text-[15px] leading-[1.55] text-encre [text-wrap:pretty]">{p.texte}</p>)
+                  : points.isLoading ? <p className="m-0 text-[15px] text-brume">Le résumé se prépare…</p>
+                    : <p className="m-0 text-[15px] leading-[1.55] text-encre [text-wrap:pretty]">{v.resume || "Pas encore de résumé."}</p>}
+              </section>
+              {v.genre === "agent" && (d.envoyees || []).length > 0 && (
+                <>
+                  <h3 className="m-0 -mb-1 mt-1 px-1 text-[20px] font-normal text-encre">Fiches envoyées</h3>
+                  <section className={`${CARTE} flex flex-col gap-1 px-2 py-2`}>
+                    {d.envoyees.map((f) => <FicheEnvoyee key={f.deal_id} f={f} onOuvrir={() => onOuvrir(`deal:${f.deal_id}`)} />)}
+                  </section>
+                </>
+              )}
+            </>
+          )}
+
+          {onglet === "action" && <OngletAction v={v} />}
+          {onglet === "dossiers" && <OngletDossiers v={v} lieux={d.lieux || {}} onOuvrir={onOuvrir} />}
+          {onglet === "historique" && <OngletHistorique v={v} />}
+          {onglet === "notes" && <OngletNotes v={v} liens={d.liens_des_notes || {}} onOuvrir={onOuvrir} />}
+
+          <FicheVue key={v.cle} cle={v.cle} noteId={noteId} onOuvrir={(c) => onOuvrir(c?.cle || c)} onAction={() => {}} onVue={() => {}}
+            planche={{ onglet, onOnglets: recevoirOnglets, chat: true, cacher: ["action", "dossiers", "historique"].includes(onglet), classe: ["resume", "action", "dossiers", "historique", "notes"].includes(onglet) ? "" : `${CARTE} px-5 py-4` }} />
+        </>
+      )}
+    </div>
+  );
+}
+
+/**
+ * La fiche telle qu'elle s'ouvre dans la plateforme : lue comme avant (la même requête que la fiche d'avant, partagée),
+ * ses compléments ensuite, dans le cadre de la planche (600 px, fin contour, fond uni).
+ */
+export function FicheNouvelle({ cle, noteId = null, nomDefaut = null, crm = null, onOuvrir, onFermer = null, ongletDepart = null, cadre = true }) {
+  const q = useQuery({
+    queryKey: ["fiche-dossier", cle],
+    queryFn: () => base44.request("GET", `/api/fiche-dossier/fiche?cle=${encodeURIComponent(cle)}${nomDefaut ? `&nom=${encodeURIComponent(nomDefaut)}` : ""}${crm?.genre ? `&genre=${encodeURIComponent(crm.genre)}` : ""}`),
+    staleTime: 15_000,
+  });
+  const v = q.data || null;
+  const plus = useQuery({ queryKey: ["planche-fiche", v?.cle], queryFn: () => base44.request("GET", `/api/fiche-dossier/planche?cle=${encodeURIComponent(v.cle)}`), enabled: !!v?.cle, staleTime: 15_000, retry: false });
+  if (q.isLoading) return <p className="m-0 px-6 py-6 text-[13.5px] text-brume">Chargement de la fiche…</p>;
+  if (q.isError || !v) return <p className="m-0 px-6 py-6 text-[13.5px] text-alerte">{q.error?.message || "Cette fiche ne se charge pas."}</p>;
+  const e = plus.data || {};
+  const d = {
+    vue: v,
+    telephone: e.telephone || v.coordonnees?.telephone || null,
+    email: e.email || v.coordonnees?.email || null,
+    envoyees: e.envoyees || [], lieux: e.lieux || {}, liens_des_notes: e.liens_des_notes || {},
+  };
+  const fiche = <NouvelleFiche key={v.cle} d={d} onOuvrir={onOuvrir} onFermer={onFermer} noteId={noteId} ongletDepart={ongletDepart} />;
+  // `cadre={false}` : le panneau de la plateforme est déjà la fiche (son fond uni, son contour) ; la planche dessine le sien.
+  if (!cadre) return fiche;
+  return <div className="mx-auto w-full max-w-[600px] rounded-[28px] border border-bord-doux bg-fond p-5 max-md:rounded-none max-md:border-0 max-md:p-3">{fiche}</div>;
+}

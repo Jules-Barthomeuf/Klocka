@@ -75,7 +75,7 @@ function TeteCarte({ label, info = null, droite = null }) {
 }
 
 /**
- * Actualités, en bas de l'onglet Bien (30 nov. 2026, Jules : « une partie Actualités avec les documents de presse » ; puis
+ * Actualités, sous la parcelle de l'onglet Bien (30 nov. 2026, Jules : « une partie Actualités avec les documents de presse » ; puis
  * « Actualités comme Bien, et dessous des trucs dessinés avec le titre, un peu comme Géorisques, au style de /Dossiers ») :
  * le titre au pas de celui de l'onglet, puis une carte par article, en verre comme les cartes de dossiers (CarteDossier) :
  * le titre de l'article en gras et le journal dessous, une page de journal dessinée, penchée, qui sort de la carte au
@@ -248,6 +248,9 @@ export default function BienProjet({ project, isPublic = false }) {
           <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
             <ContexteVente project={project} />
             {montrerPlan && <CartePlan project={project} plans={plans} parcelle={parcelle} erreur={qParcelle.data?.erreur || null} enLecture={qParcelle.isFetching} enEdition={enEdition} onImporter={importer} onRetirer={retirer} envoi={envoi} />}
+            {/* Les Actualités sous la parcelle, dans la colonne de gauche (1er déc. 2026, Jules : « mettre Actualités juste
+                dessous le truc du haut ») : en bas de l'onglet, elles laissaient un grand vide sous la parcelle. */}
+            <Actualites project={project} isPublic={isPublic} />
           </div>
           {(infos.length > 0 || avecEquipements || georisques) && (
             <div className="flex min-w-0 flex-col gap-4">
@@ -270,9 +273,9 @@ export default function BienProjet({ project, isPublic = false }) {
             </div>
           )}
           {avecEquipements && <CarteEquipements project={project} />}
+          <Actualites project={project} isPublic={isPublic} />
         </>
       )}
-      <Actualites project={project} isPublic={isPublic} />
     </div>
   );
 }

@@ -7,6 +7,7 @@
 
 import { prixFai as prixFaiDuLot } from './prix.js';
 import { Records } from '../db.js';
+import { quotePartEnPourcent } from '../quote-part.js';
 import { changerStatut } from './lifecycle.js';
 import { lotOuVide } from './index.js';
 import { patchDepuisExtractions, dpeDepuis } from './donnees-projet.js';
@@ -540,9 +541,10 @@ export function champsCompletsDeLAnalyse(analyse, deal = null) {
   if (autorisees) sortie.activites_autorisees = enListe(autorisees);
   const interdites = lue('rcp', 'activites_interdites');
   if (interdites) sortie.activites_interdites = enListe(interdites);
-  // La case de la page attend un pourcentage ; des tantièmes seuls restent dans l'analyse de la copropriété.
-  const quotePart = lue('rcp', 'quote_part')?.texte.match(/(\d+(?:[.,]\d+)?)\s*%/);
-  if (quotePart) sortie.quote_part_lot = Number(quotePart[1].replace(',', '.'));
+  // La case de la page attend un pourcentage ; des tantièmes (97/1000) s'y ramènent (1er déc. 2026, Jules : « souvent
+  // c'est en nombre de tantièmes »).
+  const quotePart = quotePartEnPourcent(lue('rcp', 'quote_part')?.texte);
+  if (quotePart > 0 && quotePart <= 100) sortie.quote_part_lot = quotePart;
   // Les charges annuelles du lot : le dernier budget prévisionnel voté, à la quote-part du lot (26 nov. 2026, Jules :
   // « quote-part du lot, charges annuelles, provision pour charges » en tête de la Copropriété).
   const budget = (analyse?.assemblees || []).filter((ag) => ag.annee).sort((a, b) => b.annee - a.annee)

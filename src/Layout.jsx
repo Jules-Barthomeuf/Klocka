@@ -241,7 +241,8 @@ function LayoutContent({ children, currentPageName }) {
   const isChildPage = CHILD_PAGES.includes(currentPageName);
 
   // Alexis : la page secrète se visite sans barre latérale — rien ne doit y mener.
-  const pagesWithoutNavbar = ['Questionnaire', 'Home', 'Alexis'];
+  // PlancheDossier dessine sa propre barre, réduite aux icônes (1er déc. 2026, Jules).
+  const pagesWithoutNavbar = ['Questionnaire', 'Home', 'Alexis', 'PlancheDossier'];
 
   useEffect(() => { choisirApercu(apercu); }, [apercu]);
   // La vue mandataire est un aperçu : être mandataire se décide sur la page Équipe (10 oct. 2026), plus par ce menu.

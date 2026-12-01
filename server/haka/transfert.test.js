@@ -541,3 +541,32 @@ test('24 nov. 2026 : les portefeuilles lus : deux commerces loués au moins, dan
   assert.equal(X.portefeuillesDe([{ piece_id: 'zip#a.pdf', commerces: c }]).length, 0);
   assert.equal(X.portefeuillesDe([{ piece_id: 'local:b', commerces: [c[0], c[3]] }]).length, 0, 'un locataire et une vacante : pas un portefeuille');
 });
+
+test('« dans le Drive » : une data room pour le Drive du bien, rien dans la plateforme, réponse par mail depuis sourcing@', async () => {
+  const lu = (note) => ({ note, origine: null, objet_origine: 'Data room Mâcon' });
+  const v = X.dossiersVises(lu('rentre cette data room dans le dossier Drive Mâcon délices'), Records.list('Deal'));
+  assert.deepEqual(X.comprendre(lu('rentre cette data room dans le dossier Drive Mâcon délices'), { pieces: [{}], fiches: [{}], vises: v }), { intention: 'drive', dossier: 'deal-macon' });
+  assert.equal(X.comprendre(lu('mets ça dans le google drive'), { pieces: [{}] }).intention, 'drive');
+  const m = transfert({ objet: 'TR: Data room', texte: 'Rentre cette data room dans le dossier Drive Mâcon\n\n---------- Forwarded message ---------\nDe: Marc <marc@agence.fr>\nObjet: Data room\n', pieces_jointes: [piece('bail-drive.pdf')] });
+  X.surTransfert(m, { lancer: false, uploadDir: dir });
+  await T.tourner();
+  const avant = Records.findBy('Deal', 'deal_id', 'deal-macon').documents_espace.length;
+  assert.equal(Records.get('MailRecu', m.id).haka_transfert.intention, 'drive');
+  const envoi = Records.list('EmailLog').find((e) => e.template_id === `drive-transfert:${m.id}`);
+  assert.ok(envoi, 'la réponse part depuis sourcing@ (simulée ici)');
+  assert.equal(envoi.to, 'nora@klocka.immo');
+  assert.match(envoi.body, /rien rangé/);
+  assert.equal(Records.findBy('Deal', 'deal_id', 'deal-macon').documents_espace.length, avant, 'la Data Room ne bouge pas');
+});
+
+test("l'intention lue par le modèle : « Drive » cité n'est pas une demande de Drive ; les règles, en secours, comprennent la négation", async () => {
+  const lu = (note) => ({ note, origine: null, objet_origine: 'Pièces', transfert: true });
+  assert.notEqual(X.comprendre(lu("voici des pièces, je ne veux pas les mettre dans le Drive"), { pieces: [{}] }).intention, 'drive');
+  assert.notEqual(X.comprendre(lu('pas dans le drive pour l\'instant'), { pieces: [{}] }).intention, 'drive');
+  let prompt = '';
+  const c = await X.comprendreAvecIA(lu('rentre ça dans le drive de Mâcon'), { pieces: [{ nom: 'bail.pdf' }], vises: [{ deal_id: 'deal-macon', nom: 'Mâcon', score: 3 }] }, { lire: async (p) => { prompt = p; return { intention: 'drive' }; } });
+  assert.deepEqual([c.intention, c.dossier, c.lu_par], ['drive', 'deal-macon', 'ia']);
+  assert.match(prompt, /"drive" : ranger les pièces dans le dossier Google Drive/);
+  const non = await X.comprendreAvecIA(lu("voici des pièces, je ne veux pas le mettre dans le drive"), { pieces: [{ nom: 'bail.pdf' }], vises: [] }, { lire: async () => ({ intention: 'documents' }) });
+  assert.notEqual(non.intention, 'drive', 'le modèle décide, pas le mot');
+});

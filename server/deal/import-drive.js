@@ -69,7 +69,7 @@ const SCHEMA = (cases) => ({
 });
 
 /** La proposition par défaut : une photo va aux Images sans lecture ; un PDF texte se lit sur deux pages ; le reste par le modèle. */
-async function classerParDefaut({ buffer, mime, nom, chemin, cases }) {
+export async function classerParDefaut({ buffer, mime, nom, chemin, cases }) {
   if (estImage(mime, nom)) return cases.some((c) => c.id === 'photos') ? { type: 'photos' } : null;
   const prompt = consigne({ nom, chemin, cases });
   if (mime === 'application/pdf') {

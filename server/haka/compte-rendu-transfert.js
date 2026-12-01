@@ -108,6 +108,9 @@ export function texteDuCompteRendu({ objet = '', r = {}, liens = [] } = {}) {
   else if (deja.length) paragraphes.push(`${debut} ${deja.length > 1 ? 'Ces biens étaient' : 'Ce bien était'} déjà dans la Mémoire : c'est un renvoi.`);
   else if (r.fait === 'bien') paragraphes.push(`${debut} « ${r.nom || 'Le bien'} » ${r.complete ? 'était déjà dans vos biens : je l\'ai complété' : 'est dans vos biens'}${r.pieces ? `, avec ${r.pieces} pièce${r.pieces > 1 ? 's' : ''}` : ''}.`);
   else if (r.fait === 'plusieurs') paragraphes.push(`${debut} Il parle de plusieurs biens : envoyez-les un par un pour que chacun entre dans vos biens.`);
+  else if (r.fait === 'drive') paragraphes.push(r.trouve
+    ? `${debut} J'ai rangé ses pièces dans le Drive de « ${r.dossier?.nom} », par sous-dossier : ${listeOu((r.pieces || []).filter((p) => !p.deja && !p.erreur).map((p) => `${p.nom} (${p.sous})`)) || 'elles y étaient déjà'}. Le lien du dossier : ${r.dossier?.url}`
+    : `${debut} Je n'ai rien rangé dans le Drive : ${r.erreur || `je n'ai pas trouvé le dossier Drive de ce bien${r.cherche ? ` (cherché : « ${r.cherche} »)` : ''}`}.`);
   else if (!['fiche', 'documents', 'nouveau', 'rejoint', 'question_lot'].includes(r.fait)) paragraphes.push(`${debut} Je n'y ai repéré aucun bien.`);
   else paragraphes.push(debut);
   if (biens.length && deja.length) paragraphes.push(`Déjà dans la Mémoire, c'est un renvoi : ${listeOu(deja.map((b) => b.nom).filter(Boolean)) || `${deja.length} bien${deja.length > 1 ? 's' : ''}`}.`);

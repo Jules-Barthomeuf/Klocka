@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/avis";
 import Chargement from "@/components/ui/Chargement";
-import { Loader2, Plus, RefreshCw, X } from "lucide-react";
+import { FileText, Loader2, Plus, RefreshCw, X } from "lucide-react";
 import TexteEnPlace from "@/components/ui/texte-en-place";
 import { Visionneuse } from "@/components/preanalyse/AnalyseDocuments";
 import { CADRE_GRILLE, CELLULES, ENTETE_GRILLE, LIGNE_GRILLE, CaseNom, LigneSource, ValeurModifiable } from "@/components/preanalyse/AnalysePieces";
@@ -24,7 +24,8 @@ export function useAutres(dealId, { enabled = true } = {}) {
     queryKey: ["autres-pieces", dealId],
     queryFn: () => base44.request("GET", `/api/preanalyse/dossiers/${dealId}/analyse-pieces/autres`),
     enabled: !!dealId && enabled,
-    refetchInterval: (q) => (q.state.data?.en_lecture ? 2500 : false),
+    // Tant qu'une pièce se lit ou qu'un tableau commun se construit, l'onglet se relit seul.
+    refetchInterval: (q) => (q.state.data?.en_lecture || (q.state.data?.zones || []).some((z) => z.en_attente_commun) ? 2500 : false),
   });
 }
 
@@ -44,7 +45,7 @@ function TableauLibre({ dealId, piece, gestes, onSource }) {
   return (
     <div className={CADRE_GRILLE}>
       <div className={`grid ${COLONNES} ${CELLULES} ${ENTETE_GRILLE}`}>
-        <span className="truncate text-[13.5px] text-encre" title={piece.nom}>{piece.libre?.titre || piece.nom}</span><span>Valeur</span><span>Source</span>
+        <span className="truncate text-[13.5px] text-encre" title={piece.nom}>{piece.nom}</span><span>Valeur</span><span>Source</span>
       </div>
       {!piece.libre || piece.libre.statut === "erreur" ? (
         <div className="flex flex-wrap items-center gap-3 border-t border-trait px-2.5 py-3 lg:border-t-0">
@@ -82,34 +83,69 @@ function TableauLibre({ dealId, piece, gestes, onSource }) {
   );
 }
 
-export default function AutresPieces({ dossier, apercu = false }) {
+/**
+ * Un onglet par type sans grille (1er déc. 2026, Jules : « un onglet permis de construire ; en haut, résumé des documents,
+ * avec les documents en petites icônes ; on clique sur le nom, on voit en grand le document à gauche et le résumé de l'IA à
+ * droite ; dessous, un tableau par document, comme les PV d'AG, dont les lignes sont construites par l'IA à partir des
+ * résumés »). `zone` : le type ; sans lui, toutes les pièces sans grille.
+ */
+export default function AutresPieces({ dossier, zone = null, apercu = false }) {
   const dealId = dossier?.deal_id;
   const { data, isLoading, isError } = useAutres(dealId, { enabled: !apercu });
   const gestes = useGestes(dealId);
+  const queryClient = useQueryClient();
   const [ouverte, setOuverte] = useState(null); // { id, page, citation }
+  const refaire = useMutation({
+    mutationFn: () => base44.request("POST", `/api/preanalyse/dossiers/${dealId}/analyse-pieces/autres/types/${encodeURIComponent(zone)}/commun`, { body: {} }),
+    onSuccess: () => { toast.success("Tableau refait à partir des résumés"); queryClient.invalidateQueries({ queryKey: ["autres-pieces", dealId] }); },
+    onError: (e) => toast.error(e?.message || "Le tableau ne se refait pas"),
+  });
   if (apercu) return <p className="m-0 py-8 text-[13.5px] text-brume">Les pièces se lisent sur un vrai dossier.</p>;
-  if (isLoading) return <Chargement titre="Les autres pièces" etats={["Les pièces sans grille", "Leurs tableaux", "Presque prêt"]} />;
+  if (isLoading) return <Chargement titre="Les pièces" etats={["Les pièces sans grille", "Leurs tableaux", "Presque prêt"]} />;
   if (isError || !data) return <p className="m-0 py-8 text-[13.5px] text-alerte">Les pièces ne se chargent pas. Rechargez la page.</p>;
-  if (!data.pieces.length) {
-    return <p className="m-0 py-8 text-[13.5px] text-brume">Aucune autre pièce. Les pièces rangées dans la Data Room hors Bail, Quittances, Copropriété et Diagnostics (un type ajouté, Sans type, les plans) se lisent ici.</p>;
+  const pieces = data.pieces.filter((p) => !zone || p.zone === zone);
+  if (!pieces.length) {
+    return <p className="m-0 py-8 text-[13.5px] text-brume">Aucune pièce de ce type. Les pièces rangées dans la Data Room hors Bail, Quittances, Copropriété et Diagnostics (un type ajouté, Sans type, les plans) se lisent ici.</p>;
   }
+  const z = zone ? (data.zones || []).find((x) => x.id === zone) : null;
+  const toutesLues = pieces.every((p) => p.libre?.statut === "fait" || p.libre?.statut === "erreur");
   const piece = ouverte ? data.pieces.find((p) => p.id === ouverte.id) : null;
   return (
     <div className="space-y-6">
-      {data.pieces.map((p) => (
+      {/* Résumé des documents : une vignette par pièce ; un clic ouvre la pièce et son résumé. */}
+      <section className="rounded-[16px] bg-surface-pleine px-4 py-3.5">
+        <div className="mb-2.5 flex items-center gap-2">
+          <p className="m-0 flex-1 text-[13.5px] text-encre">Résumé des documents</p>
+          {zone && pieces.length >= 2 && toutesLues && (
+            <button type="button" onClick={() => refaire.mutate()} disabled={refaire.isPending} title="Refaire le tableau commun à partir des résumés ; vos lignes vérifiées ou écrites restent"
+              className="inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[12.5px] text-ardoise hover:text-encre disabled:opacity-50" style={{ background: "transparent" }}>
+              <RefreshCw className={`h-3.5 w-3.5 ${refaire.isPending ? "animate-spin" : ""}`} /> Refaire le tableau
+            </button>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {pieces.map((p) => (
+            <button key={p.id} type="button" onClick={() => setOuverte({ id: p.id })} title={`Voir « ${p.nom} » et son résumé`}
+              className="inline-flex h-10 max-w-[280px] items-center gap-2 rounded-[12px] border border-trait px-3 text-left text-[13px] text-craie transition-colors hover:border-menthe hover:text-encre" style={{ background: "transparent" }}>
+              {enLecture(p) ? <Loader2 className="h-4 w-4 flex-none animate-spin text-ardoise" /> : <FileText className="h-4 w-4 flex-none text-ardoise" strokeWidth={1.7} />}
+              <span className="truncate">{p.nom}</span>
+            </button>
+          ))}
+        </div>
+        {z?.en_attente_commun && toutesLues && <p className="m-0 mt-2.5 inline-flex items-center gap-2 text-[12.5px] text-ardoise"><Loader2 className="h-3.5 w-3.5 animate-spin" /> L'IA construit le tableau commun à partir des résumés…</p>}
+      </section>
+      {pieces.map((p) => (
         <section key={p.id}>
           <div className="mb-2.5 flex flex-wrap items-center gap-2 px-2 lg:px-0">
             <div className="min-w-0 flex-1">
               <p className="m-0 truncate text-[14px] text-encre" title={p.nom}>{p.nom}</p>
-              <p className="m-0 text-[12.5px] text-brume">{p.zone_titre}</p>
+              {!zone && <p className="m-0 text-[12.5px] text-brume">{p.zone_titre}</p>}
             </div>
             {enLecture(p) && <Loader2 className="h-3.5 w-3.5 animate-spin text-ardoise" aria-label="Lecture en cours" />}
             {p.libre?.statut === "fait" && (
               <button type="button" onClick={() => gestes.lire.mutate(p.id)} disabled={gestes.lire.isPending} title="Relire la pièce ; vos lignes vérifiées ou écrites restent" aria-label="Relire la pièce"
                 className="grid h-8 w-8 place-items-center rounded-full text-ardoise hover:text-encre disabled:opacity-50" style={{ background: "transparent" }}><RefreshCw className="h-4 w-4" /></button>
             )}
-            <button type="button" onClick={() => setOuverte({ id: p.id })}
-              className="inline-flex h-8 items-center rounded-full border border-trait px-3.5 text-[13px] text-craie hover:border-menthe hover:text-encre" style={{ background: "transparent" }}>Voir le résumé</button>
           </div>
           <TableauLibre dealId={dealId} piece={p} gestes={gestes} onSource={(x, l) => setOuverte({ id: x.id, page: l.page, citation: l.citation })} />
         </section>

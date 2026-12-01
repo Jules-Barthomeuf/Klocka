@@ -435,6 +435,22 @@ export default function Analyse() {
     h.style.opacity = y ? String(Math.max(0, 1 - y / 60)) : "";
     h.style.pointerEvents = y > 40 ? "none" : "";
   };
+  // Le nom du dossier au centre du dossier pour de bon (1er déc. 2026, Jules : « le titre, par exemple Kawe Quimper, pas
+  // du tout bien aligné ; il faut vraiment qu'il soit au centre de la page ») : posé par-dessus la bande, centré sur la
+  // colonne du dossier, avec de chaque côté la place du plus large des deux bords (icônes à gauche, gestes à droite).
+  const gaucheRef = useRef(null);
+  const droiteRef = useRef(null);
+  const [bords, setBords] = useState({ g: 0, d: 0 });
+  useEffect(() => {
+    const g = gaucheRef.current;
+    const d = droiteRef.current;
+    if (!g || !d || typeof ResizeObserver === "undefined") return undefined;
+    const mesurer = () => setBords((x) => (x.g === g.offsetWidth && x.d === d.offsetWidth ? x : { g: g.offsetWidth, d: d.offsetWidth }));
+    const ro = new ResizeObserver(mesurer);
+    ro.observe(g); ro.observe(d);
+    mesurer();
+    return () => ro.disconnect();
+  });
   const scinde = ecranLarge && !!dealId && !vueConversation && modeIA;
   // La largeur du chat, celle de l'Éditeur (components/editeur) : la ligne se tire, un double-clic la remet.
   const poignee = useLargeurChat("klocka.dossiers.largeur-chat");
@@ -556,10 +572,15 @@ export default function Analyse() {
       <header ref={bandeRef} className="pointer-events-none relative flex h-20 flex-none items-center gap-4 pr-[88px] [&>*]:pointer-events-auto"
         style={{ paddingLeft: (reduit ? 0 : largeurChat) + 32, transition: tire ? undefined : "padding-left 520ms cubic-bezier(0.22, 1, 0.36, 1)" }}>
         {/* Les deux icônes (assistant, tous les dossiers) au-dessus du panneau des parties : le bord gauche du dossier. */}
-        <div id="bande-dossier-gauche" className="flex flex-none items-center gap-1" />
-        <div id="bande-dossier-titre" className="flex min-w-0 flex-1 items-center justify-center gap-1.5" />
+        <div ref={gaucheRef} id="bande-dossier-gauche" className="flex flex-none items-center gap-1" />
+        <span aria-hidden className="flex-1" />
         {/* Les flèches au bord droit des tableaux (12 nov. 2026, Jules) : la marge du dossier (32 px) et celle de la colonne des étapes (56 px). */}
-        <div id="bande-dossier-droite" className="flex flex-none items-center gap-2" />
+        <div ref={droiteRef} id="bande-dossier-droite" className="flex flex-none items-center gap-2" />
+        {/* Le titre, centré sur la colonne du dossier : de chaque côté, la place du plus large des deux bords. */}
+        <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center justify-center [&>*]:pointer-events-auto"
+          style={{ left: reduit ? 0 : largeurChat, paddingInline: Math.max(32 + bords.g, 88 + bords.d) + 16, transition: tire ? undefined : "left 520ms cubic-bezier(0.22, 1, 0.36, 1)" }}>
+          <div id="bande-dossier-titre" className="flex min-w-0 max-w-full items-center justify-center gap-1.5" />
+        </div>
       </header>
       <div className={`k-page-presentation k-dossier-ia k-crm-contenu relative grid min-h-0 flex-1 overflow-hidden ${glisse.current ? "" : "duration-500 ease-out animate-in fade-in-0"} ${tire ? "select-none" : ""}`} style={{ gridTemplateColumns: `${reduit ? 0 : largeurChat}px minmax(0,1fr)`, transition: tire ? undefined : "grid-template-columns 520ms cubic-bezier(0.22, 1, 0.36, 1)", transform: "translateZ(0)" }}>
         {/* Le halo n'est plus redessiné dans ce cadre (15 nov. 2026, Jules : « le fond doit aussi passer derrière la nav

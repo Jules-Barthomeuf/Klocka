@@ -13,6 +13,9 @@ import { Records } from '../db.js';
 import { lireDepots, pagesDuTexte, trouverPage, ZONES_SANS_LECTURE } from './analyse-pieces.js';
 
 const dealDe = (dealId) => Records.findBy('Deal', 'deal_id', dealId) || null;
+// Coupé sous les tests (aucun modèle branché) : un test l'appelle directement, avec sa lecture simulée.
+let harmoniser_off = !!process.env.NODE_TEST_CONTEXT;
+export const pourLesTests = { couperHarmonisation: (x = true) => { harmoniser_off = x; } };
 export const zoneLibre = (zone) => !!zone && !zone.lue && !ZONES_SANS_LECTURE.has(zone.id);
 
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -44,7 +47,7 @@ export const consigneLibre = ({ nom, zone, contexte }) => [
   `L'analyste ne veut pas ouvrir le document : dis-lui ce qu'il contient et ce qui compte pour l'investisseur.`,
   `Rends en JSON :`,
   `- "titre" : ce qu'est le document, en quelques mots (« Plan du rez-de-chaussée », « Attestation d'assurance du locataire », « État locatif ») ;`,
-  `- "resume" : cinq phrases courtes au plus, en français simple, une par ligne, commençant par « - » : de quoi il s'agit, qui sont les parties, les chiffres et dates qui comptent, ce qui doit alerter (risque, échéance, montant anormal, contradiction) ;`,
+  `- "resume" : huit phrases au plus, en français simple, une par ligne, commençant par « - » : de quoi il s'agit et qui sont les parties, ce qu'il faut retenir (chiffres, dates, obligations), ce qui doit alerter (risque, échéance, montant anormal, contradiction), et ce qu'il faut aller vérifier dans ce document ou ailleurs ;`,
   `- "lignes" : le tableau des faits utiles, 4 à 15 lignes, chacune { "libelle": court (« Surface », « Assureur », « Échéance »), "valeur": telle que le document la donne, "page": la page où elle se lit (les marques « --- page N --- » la donnent quand elles sont là), "citation": la phrase du document qui la prouve, mot pour mot, 200 caractères au plus }.`,
   `N'invente rien : ce que le document ne dit pas n'a pas de ligne.`,
 ].filter(Boolean).join('\n');
@@ -99,6 +102,8 @@ export async function lireLibre(dealId, docId, { uploadDir, user = null, lire = 
       const pris = new Set(gardees.map((l) => norm(l.libelle)));
       d.libre = { statut: 'fait', le: new Date().toISOString(), par: user?.email || null, titre: lu.titre, resume: lu.resume, erreur: null, lignes: [...gardees, ...nouvelles.filter((l) => !pris.has(norm(l.libelle)))] };
     });
+    // Les pièces du même type toutes lues : leur tableau commun se bâtit.
+    if (!harmoniser_off) planifierHarmonisation(dealId, p.zone, { user });
     return { ok: true };
   } catch (e) {
     majLibre(dealId, docId, (d) => { d.libre = { ...(d.libre || {}), statut: 'erreur', erreur: String(e?.message || e).slice(0, 300), le: new Date().toISOString() }; });
@@ -138,8 +143,14 @@ export function reprendreLibres(uploadDir) {
 export function lireAutres(dealId) {
   const pieces = piecesLibres(dealId);
   if (!pieces) return null;
+  // Un onglet par type (1er déc. 2026, Jules) : les types qui ont des pièces, dans l'ordre de la Data Room.
+  const zones = [];
+  for (const p of pieces) if (!zones.some((z) => z.id === p.zone)) zones.push({ id: p.zone, titre: p.zone_titre, n: 0 });
+  for (const z of zones) z.n = pieces.filter((p) => p.zone === z.id).length;
+  const types = dealDe(dealId)?.analyse_pieces?.types_libres || {};
   return {
     pieces: pieces.map((p) => ({ id: p.id, nom: p.nom_propose || p.nom, url: p.url, mime: p.mime, zone: p.zone, zone_titre: p.zone_titre, libre: p.libre })),
+    zones: zones.map((z) => ({ ...z, commun: types[z.id] || null, en_attente_commun: z.n >= 2 && !types[z.id] })),
     en_lecture: pieces.filter((p) => ['en_attente', 'en_cours'].includes(p.libre?.statut)).length,
   };
 }
@@ -161,4 +172,98 @@ export function deciderLigneLibre(dealId, docId, ligneId, { action, valeur, libe
     else { erreur = 'Geste inconnu'; return false; }
   });
   return erreur ? { ok: false, error: erreur } : { ok: true };
+}
+
+// --- Le tableau commun d'un type (1er déc. 2026, Jules : « un onglet permis de construire, avec en haut le résumé des
+// documents, et trois tableaux, un par permis, comme les PV d'AG ; les lignes ne sont pas créées de base puisque ce
+// n'est pas un modèle : l'IA fait le résumé de chaque document, puis construit le tableau à partir de ces résumés et
+// met la valeur dans chacun des tableaux »). Quand toutes les pièces d'un type sont lues (deux au moins), un appel lit
+// leurs résumés et leurs lignes, choisit les lignes communes, et donne la valeur de chaque pièce. Les tableaux des
+// pièces prennent ces lignes, dans le même ordre ; une valeur reprend la page et la citation de la ligne lue d'où elle
+// vient. Les lignes vérifiées ou écrites par l'analyste ne bougent pas.
+
+const SCHEMA_COMMUN = {
+  type: 'object',
+  properties: {
+    lignes: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          libelle: { type: 'string' },
+          valeurs: { type: 'array', items: { type: 'object', properties: { piece: { type: 'integer' }, valeur: { type: 'string' }, source: { type: 'string' } }, required: ['piece', 'valeur'] } },
+        },
+        required: ['libelle', 'valeurs'],
+      },
+    },
+  },
+  required: ['lignes'],
+};
+
+/** Pure : la question posée au modèle pour un type et ses pièces lues. */
+export function consigneCommune(zoneTitre, pieces) {
+  const blocs = pieces.map((p, i) => [
+    `Pièce ${i + 1} : « ${p.nom} »${p.libre?.titre ? ` (${p.libre.titre})` : ''}`,
+    `Résumé :\n${p.libre?.resume || '(aucun)'}`,
+    `Lignes lues :`,
+    ...(p.libre?.lignes || []).map((l) => `[${l.id}] ${l.libelle} : ${String(l.valeur || '').slice(0, 300)}`),
+  ].join('\n'));
+  return [
+    `Un dossier d'investissement en murs commerciaux contient ${pieces.length} pièces rangées par l'analyste dans « ${zoneTitre} ». Aucune grille n'existe pour ce type de document : construis-en une.`,
+    `Choisis les lignes d'un tableau commun à toutes ces pièces, 5 à 14, nommées court avec les mots du métier, dans un ordre logique : ce que l'investisseur doit comparer d'une pièce à l'autre et ce qu'il doit vérifier. Une ligne utile pour une seule pièce peut exister si elle compte.`,
+    `Pour chaque ligne, donne la valeur de chaque pièce (« piece » : son numéro), telle que la pièce la donne ; « source » : l'identifiant entre crochets de la ligne lue d'où vient la valeur, s'il y en a une. Une pièce qui ne dit rien n'a pas de valeur pour cette ligne. N'invente rien.`,
+    '',
+    ...blocs,
+  ].join('\n');
+}
+
+/** Pure : les lignes d'une pièce après le tableau commun. `gardees` : celles de l'analyste, qui restent. */
+export function lignesCommunes(commun, index, piece) {
+  const avant = piece.libre?.lignes || [];
+  const gardees = avant.filter((l) => l.statut === 'verifie' || l.main);
+  const parLibelle = new Map(gardees.map((l) => [norm(l.libelle), l]));
+  const pris = new Set();
+  const lignes = [];
+  commun.forEach((row, k) => {
+    const libelle = court(row.libelle, 80);
+    if (!libelle) return;
+    const garde = parLibelle.get(norm(libelle));
+    if (garde) { lignes.push(garde); pris.add(garde.id); return; }
+    const v = (row.valeurs || []).find((x) => Number(x.piece) === index + 1);
+    const src = v?.source ? avant.find((l) => l.id === String(v.source).replace(/[[\]]/g, '')) : null;
+    lignes.push({ id: `c${k}-${index}`, libelle, valeur: String(v?.valeur ?? '').trim().slice(0, 1000), page: src?.page ?? null, citation: src?.citation ?? null, verifiee: src ? src.verifiee ?? null : null, statut: 'ia', commune: true });
+  });
+  return [...lignes, ...gardees.filter((l) => !pris.has(l.id))];
+}
+
+const enCoursCommun = new Map(); // `${dealId}:${zone}` → relancer après
+/** Bâtit le tableau commun d'un type, si toutes ses pièces sont lues. Une seule fois à la fois par type ; relancé si une pièce arrive entre-temps. */
+export function planifierHarmonisation(dealId, zone, opts = {}) {
+  const cle = `${dealId}:${zone}`;
+  if (enCoursCommun.has(cle)) { enCoursCommun.set(cle, true); return; }
+  enCoursCommun.set(cle, false);
+  harmoniserZone(dealId, zone, opts)
+    .catch((e) => console.warn(`[lecture-libre] tableau commun ${cle} : ${e?.message || e}`))
+    .finally(() => { const encore = enCoursCommun.get(cle); enCoursCommun.delete(cle); if (encore) planifierHarmonisation(dealId, zone, opts); });
+}
+
+export async function harmoniserZone(dealId, zone, { user = null, lire = null } = {}) {
+  const toutes = (piecesLibres(dealId) || []).filter((p) => p.zone === zone);
+  if (toutes.length < 2 || toutes.some((p) => !p.libre || ['en_attente', 'en_cours'].includes(p.libre.statut))) return { ok: false, attente: true };
+  const pieces = toutes.filter((p) => p.libre.statut === 'fait');
+  if (pieces.length < 2) return { ok: false, attente: true };
+  const { mesurer } = await import('../llm-couts.js');
+  const demander = lire || (async (prompt) => (await import('../llm.js')).invokeLLM({ prompt, response_json_schema: SCHEMA_COMMUN, effort: 'low' }));
+  const { resultat } = await mesurer({ operation: "tableau d'un type de pièce", par: user?.email || null, sur: dealId, libelle: pieces[0].zone_titre }, () => demander(consigneCommune(pieces[0].zone_titre, pieces)));
+  const commun = (Array.isArray(resultat?.lignes) ? resultat.lignes : []).slice(0, 16);
+  if (!commun.length) return { ok: false, error: 'Le modèle n\'a pas rendu de tableau.' };
+  const brut = dealDe(dealId);
+  const ap = structuredClone(brut.analyse_pieces || {});
+  pieces.forEach((p, i) => {
+    const d = ap.docs?.[p.id];
+    if (d?.libre) d.libre = { ...d.libre, lignes: lignesCommunes(commun, i, { libre: d.libre }), commun_le: new Date().toISOString() };
+  });
+  ap.types_libres = { ...(ap.types_libres || {}), [zone]: { le: new Date().toISOString(), lignes: commun.map((r) => court(r.libelle, 80)).filter(Boolean), pieces: pieces.map((p) => p.id) } };
+  Records.update('Deal', brut.id, { analyse_pieces: ap });
+  return { ok: true, lignes: commun.length };
 }

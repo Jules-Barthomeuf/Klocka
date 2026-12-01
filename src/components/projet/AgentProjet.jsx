@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronDown, Loader2, Minus, X } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { useUser } from "@/components/providers/UserProvider";
+import AnalysesEnCours from "@/components/preanalyse/AnalyseEnCours";
 
 // L'agent qui rentre le projet, vu d'ici (13 nov. 2026, Jules : « on le voit travailler en bas à gauche ; on ouvre le
 // petit truc et on voit son raisonnement, ce qu'il fait ; il nous dit ce qu'il a besoin pour terminer ; une fois fini,
@@ -130,16 +131,17 @@ export default function AgentProjet() {
   const { equipe, agents } = useAgentsProjet();
   const queryClient = useQueryClient();
   const { pathname, search } = useLocation();
-  if (!equipe || !agents.length) return null;
+  if (!equipe) return null;
   const projetOuvert = /^\/projets$/i.test(pathname) ? new URLSearchParams(search).get("id") : null;
   const cartes = agents.filter((a) => !(projetOuvert && a.project_id === projetOuvert));
-  if (!cartes.length) return null;
   const fermer = (id) => {
     queryClient.setQueryData(CLE, (d) => ({ agents: (d?.agents || []).filter((x) => x.id !== id) }));
     base44.request("POST", `/api/preanalyse/agents-projet/${id}/fermer`).catch(() => {});
   };
   return (
-    <div className="fixed bottom-7 left-[34px] z-40 flex flex-col items-start gap-2.5 max-md:bottom-[calc(16px+env(safe-area-inset-bottom))] max-md:left-4">
+    <div className="pointer-events-none fixed bottom-7 left-[34px] z-40 flex [&>*]:pointer-events-auto flex-col items-start gap-2.5 max-md:bottom-[calc(16px+env(safe-area-inset-bottom))] max-md:left-4">
+      {/* L'analyse en cours d'un dossier (1er déc. 2026) : sa pastille, dans la même pile. */}
+      <AnalysesEnCours actif={equipe} />
       {cartes.map((a) => <CarteAgent key={a.id} agent={a} onFermer={() => fermer(a.id)} />)}
     </div>
   );

@@ -137,6 +137,13 @@ export function monterAnalysePieces(app) {
     if (!r) return res.status(404).json({ error: 'Dossier introuvable' });
     ok(res, r);
   }));
+  // Refaire le tableau commun d'un type (ses pièces toutes lues) : attendu, il rend la main après.
+  app.post(`${base}/autres/types/:zone/commun`, wrap(async (req, res) => {
+    const { harmoniserZone } = await import('../deal/lecture-libre.js');
+    const r = await harmoniserZone(req.params.dealId, req.params.zone, { user: currentUser(req) });
+    if (!r.ok) return res.status(400).json({ error: r.attente ? 'Toutes les pièces de ce type doivent être lues (deux au moins).' : r.error });
+    ok(res, r);
+  }));
   app.post(`${base}/autres/:docId/lire`, wrap(async (req, res) => {
     const L = await import('../deal/lecture-libre.js');
     if (!(L.piecesLibres(req.params.dealId) || []).some((p) => p.id === req.params.docId)) return res.status(400).json({ error: 'Cette pièce ne se lit pas ici.' });

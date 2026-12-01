@@ -377,6 +377,19 @@ export function idDeDossier(texte) {
   return /^[\w-]{10,}$/.test(t) ? t : null;
 }
 
+/** Un dossier du Drive par son identifiant : { id, nom, url }, ou null s'il n'existe plus, est à la corbeille ou n'est pas un dossier. */
+export async function lireDossier(compteEmail, dossierId) {
+  if (!dossierId) return null;
+  const token = await accessTokenFor(compteDrive(compteEmail));
+  try {
+    const f = await driveFetch(token, `${DRIVE_API}/files/${encodeURIComponent(dossierId)}?fields=id,name,mimeType,webViewLink,trashed&supportsAllDrives=true`);
+    if (f.trashed || f.mimeType !== DOSSIER_MIME) return null;
+    return { id: f.id, nom: f.name, url: f.webViewLink || `https://drive.google.com/drive/folders/${f.id}` };
+  } catch {
+    return null;
+  }
+}
+
 /** Les dossiers du Drive, les plus récemment modifiés d'abord, filtrés par nom. Les Drive partagés compris. */
 export async function listerDossiers(compteEmail, { recherche = '', limite = 40 } = {}) {
   const token = await accessTokenFor(compteDrive(compteEmail));

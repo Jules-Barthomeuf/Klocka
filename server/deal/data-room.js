@@ -22,11 +22,13 @@ const INTITULE = {
   rcp: 'Règlement de copropriété', diagnostics: 'Diagnostic', taxe_fonciere: 'Avis de taxe foncière', kbis: 'Kbis', fiche: 'Fiche du bien',
 };
 // Les sous-dossiers du Drive : une famille par dossier, dans l'ordre où on les ouvre.
-const SOUS_DOSSIER = {
-  fiche: '00 Fiche du bien', bail: '01 Bail', avenants: '01 Bail', quittances: '02 Quittances', pv_ag: '03 Copropriété', rcp: '03 Copropriété',
-  diagnostics: '04 Diagnostics', taxe_fonciere: '05 Fiscalité et société', kbis: '05 Fiscalité et société',
+// Les PV d'AG à part de la copropriété (1er déc. 2026, Jules : « un sous-dossier PV, un sous-dossier copropriété, avec le
+// règlement de copro ») ; le numéro 03 garde l'ordre d'avant.
+export const SOUS_DOSSIER = {
+  fiche: '00 Fiche du bien', bail: '01 Bail', avenants: '01 Bail', quittances: '02 Quittances', pv_ag: "03 PV d'AG", rcp: '03 Copropriété',
+  diagnostics: '04 Diagnostics', taxe_fonciere: '05 Fiscalité et société', kbis: '05 Fiscalité et société', photos: '07 Photos', plans: '08 Plans',
 };
-const AUTRES = '06 Autres pièces';
+export const AUTRES = '06 Autres pièces';
 
 const propre = (s) => String(s || '').replace(/[\\/:*?"<>|\n\r\t]+/g, ' ').replace(/\s+/g, ' ').trim();
 const extension = (nom) => (String(nom || '').match(/\.[a-z0-9]{2,5}$/i)?.[0] || '').toLowerCase();
@@ -240,8 +242,56 @@ export async function lancerAnalyse(dealId, { uploadDir, user } = {}) {
   const libres = (L.piecesLibres(dealId) || []).filter((p) => !p.libre || p.libre.statut === 'erreur');
   for (const p of libres) L.enfilerLibre(dealId, p.id, { uploadDir, user });
   // L'onglet où regarder ensuite : celui de la première pièce nouvelle (un PV mène à Copropriété), sinon Autres.
-  const onglet = a.nouvelles.map((p) => ongletDuType(p.zone)).find(Boolean) || (libres.length ? 'autres' : null);
+  const onglet = a.nouvelles.map((p) => ongletDuType(p.zone)).find(Boolean) || (libres.length ? `libre:${libres[0].zone}` : null);
+  suivreAnalyse(dealId, [...a.nouvelles, ...a.completer, ...libres].map((p) => p.id), { user, onglet });
   return { ok: true, lancees: a.nouvelles.length + libres.length, completees: a.completer.length, deja: a.lues, onglet };
+}
+
+// La pastille de l'analyse en cours (1er déc. 2026, Jules : « une notification en bas à gauche : votre dossier est en train
+// d'être analysé, le nombre de pièces analysées sur le total, qui augmente petit à petit, un rond autour en couleur
+// système ; quand c'est fini, un check ; on clique, on va dessus »). L'analyse lancée est retenue sur le dossier
+// (`analyse_suivie` : qui, quelles pièces) ; l'avancement se lit sur l'état de lecture de chaque pièce.
+
+/** Retient les pièces parties à la lecture ; une analyse encore en cours s'agrandit des nouvelles. */
+export function suivreAnalyse(dealId, ids, { user = null, onglet = null } = {}) {
+  const brut = dealDe(dealId);
+  if (!brut || !ids.length || !user?.email) return;
+  const avant = brut.analyse_suivie && !brut.analyse_suivie.ferme && !avancementAnalyse(brut).fini ? brut.analyse_suivie : null;
+  Records.update('Deal', brut.id, {
+    analyse_suivie: { par: String(user.email).toLowerCase(), le: avant?.le || new Date().toISOString(), ids: [...new Set([...(avant?.ids || []), ...ids])], onglet: avant?.onglet || onglet || null, ferme: false },
+  }, { garderDate: true });
+}
+
+const FINIS = new Set(['fait', 'erreur']);
+/** Pure : où en est l'analyse retenue d'un dossier : { total, lues, erreurs, fini }. Une pièce retirée depuis ne compte plus. */
+export function avancementAnalyse(deal) {
+  const s = deal?.analyse_suivie;
+  if (!s) return { total: 0, lues: 0, erreurs: 0, fini: true };
+  const presents = new Set((deal.documents_espace || []).map((d) => d.id));
+  const docs = deal.analyse_pieces?.docs || {};
+  const ids = (s.ids || []).filter((id) => presents.has(id));
+  const etat = (id) => docs[id]?.libre?.statut || docs[id]?.extraction?.statut || null;
+  const lues = ids.filter((id) => FINIS.has(etat(id))).length;
+  return { total: ids.length, lues, erreurs: ids.filter((id) => etat(id) === 'erreur').length, fini: lues >= ids.length };
+}
+
+/** Les analyses lancées par cette personne et pas encore fermées, pour la pastille. */
+export function analysesSuivies(email) {
+  const moi = String(email || '').toLowerCase();
+  if (!moi) return [];
+  return Records.list('Deal')
+    .filter((d) => d.analyse_suivie && !d.analyse_suivie.ferme && d.analyse_suivie.par === moi)
+    .map((d) => ({ deal_id: d.deal_id, nom: d.nom || d.deal_id, le: d.analyse_suivie.le, onglet: d.analyse_suivie.onglet || null, ...avancementAnalyse(d) }))
+    .filter((a) => a.total > 0)
+    .sort((a, b) => String(b.le).localeCompare(String(a.le)));
+}
+
+/** La pastille fermée (vue une fois finie). */
+export function fermerAnalyseSuivie(dealId) {
+  const brut = dealDe(dealId);
+  if (!brut?.analyse_suivie) return false;
+  Records.update('Deal', brut.id, { analyse_suivie: { ...brut.analyse_suivie, ferme: true } }, { garderDate: true });
+  return true;
 }
 
 /**
@@ -257,7 +307,7 @@ export function analyserUnePiece(dealId, docId, { uploadDir, user, lire } = {}) 
   // Une pièce sans grille se lit en résumé et tableau (1er déc. 2026, lecture-libre.js).
   if (!grilleDe(TYPES.find((t) => t.id === p.zone)?.grille) && !['photos', 'fiche'].includes(p.zone)) {
     import('./lecture-libre.js').then((L) => L.enfilerLibre(dealId, docId, { uploadDir, user })).catch(() => {});
-    return { ok: true, onglet: 'autres' };
+    return { ok: true, onglet: `libre:${p.zone}` };
   }
   if (!grilleDe(TYPES.find((t) => t.id === p.zone)?.grille)) return { ok: false, error: `« ${p.zone_titre} » ne se lit pas : rangez la pièce dans l'emplacement de son type.` };
   enfiler(dealId, docId, { uploadDir, user, ...(lire ? { lire } : {}) });

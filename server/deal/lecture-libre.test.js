@@ -62,3 +62,29 @@ test("deux sources du même passage ne demandent pas de choix (1er déc. 2026)",
   const l = A.lireAnalyse('LB4').grilles.find((g) => g.id === 'bail').lignes.find((x) => x.id === 'depot');
   assert.equal(l.a_choisir, false);
 });
+
+test("un type sans grille : le tableau commun bâti à partir des résumés, la même ligne dans chaque pièce, la source reprise", async () => {
+  dossier('LB9', [{ id: 'pc1', nom: 'permis 1.pdf' }, { id: 'pc2', nom: 'permis 2.pdf' }]);
+  const t = A.creerType('LB9', 'Permis de construire', null);
+  A.rangerPiece('LB9', 'pc1', t.id, null, { lire: false });
+  A.rangerPiece('LB9', 'pc2', t.id, null, { lire: false });
+  await L.lireLibre('LB9', 'pc1', { uploadDir, lire: reponse([{ libelle: 'Surface créée', valeur: '120 m²', page: 2, citation: 'surface de plancher créée : 120 m²' }]) });
+  assert.equal((await L.harmoniserZone('LB9', t.id, { lire: async () => ({ lignes: [] }) })).attente, true, "une pièce pas lue : on attend");
+  await L.lireLibre('LB9', 'pc2', { uploadDir, lire: reponse([{ libelle: 'Coût des travaux', valeur: '80 000 €' }]) });
+  // La ligne écrite par l'analyste sur le second permis reste.
+  L.deciderLigneLibre('LB9', 'pc2', 'nouvelle', { action: 'ajouter', libelle: 'Recours' });
+  const id1 = L.lireAutres('LB9').pieces.find((p) => p.id === 'pc1').libre.lignes[0].id;
+  let prompt = '';
+  const r = await L.harmoniserZone('LB9', t.id, { lire: async (p) => { prompt = p; return { lignes: [
+    { libelle: 'Surface de plancher créée', valeurs: [{ piece: 1, valeur: '120 m²', source: id1 }] },
+    { libelle: 'Coût des travaux', valeurs: [{ piece: 2, valeur: '80 000 €' }] },
+  ] }; } });
+  assert.equal(r.ok, true);
+  assert.match(prompt, /Pièce 1 : « permis 1\.pdf »/);
+  const autres = L.lireAutres('LB9');
+  const [p1, p2] = ['pc1', 'pc2'].map((id) => autres.pieces.find((p) => p.id === id).libre.lignes);
+  assert.deepEqual(p1.map((l) => [l.libelle, l.valeur]), [['Surface de plancher créée', '120 m²'], ['Coût des travaux', '']]);
+  assert.equal(p1[0].page, 2, 'la page de la ligne lue');
+  assert.deepEqual(p2.map((l) => l.libelle), ['Surface de plancher créée', 'Coût des travaux', 'Recours']);
+  assert.equal(autres.zones.find((z) => z.id === t.id).commun.lignes.length, 2);
+});

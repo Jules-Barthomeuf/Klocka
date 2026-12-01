@@ -5,7 +5,8 @@ import { toast } from "@/components/ui/avis";
 import Chargement from "@/components/ui/Chargement";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { Check, ExternalLink, HardDrive, Loader2, Monitor, Plus, X } from "lucide-react";
+import { Check, ExternalLink, FolderInput, HardDrive, Loader2, Monitor, MoreHorizontal, Plus, Sparkles, X } from "lucide-react";
+import { useFermerAuClicAilleurs } from "@/components/preanalyse/GrilleCriteres";
 import MiniaturePiece from "@/components/preanalyse/MiniaturePiece";
 import TexteEnPlace from "@/components/ui/texte-en-place";
 import BoutonImportDrive, { FenetreImportDrive, useOuvrirGoogleDrive } from "@/components/preanalyse/ImportDepuisDrive";
@@ -104,6 +105,31 @@ export default function DepotsDossier({ dossier, apercu = false, onRefresh = nul
 // Après le dépôt, deux gestes dans l'ordre du travail (29 oct. 2026, Jules), en haut à droite du dossier, à gauche
 // du « ⋯ » : ranger dans le Drive sous des noms proposés et relus (dans une fenêtre), puis lancer l'analyse.
 // Voir server/deal/data-room.js.
+/** Le menu ⋯ de la Data Room : les gestes qui ont quelque chose à faire. Une pastille quand des pièces attendent l'analyse. */
+function MenuGestes({ gestes, pastille }) {
+  const [ouvert, setOuvert] = useState(false);
+  const zone = useFermerAuClicAilleurs(ouvert, () => setOuvert(false));
+  return (
+    <div ref={zone} className="relative flex-none">
+      <button type="button" onClick={() => setOuvert((o) => !o)} aria-haspopup="menu" aria-expanded={ouvert} aria-label="Autres gestes de la Data Room" title="Autres gestes"
+        className="relative grid h-9 w-9 place-items-center rounded-full border border-trait text-ardoise hover:text-encre" style={{ background: "transparent" }}>
+        <MoreHorizontal className="h-4 w-4" />
+        {pastille && <span aria-hidden className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-menthe" />}
+      </button>
+      {ouvert && (
+        <div role="menu" className="absolute right-0 top-[calc(100%+6px)] z-30 min-w-[260px] rounded-[14px] border border-trait bg-surface-pleine py-1.5 shadow-xl duration-200 animate-in fade-in-0 zoom-in-95">
+          {gestes.map(({ cle, Icone, tourne, texte, faire, off }) => (
+            <button key={cle} role="menuitem" type="button" disabled={off} onClick={() => { setOuvert(false); faire(); }}
+              className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-[13px] text-craie hover:bg-encre/[0.06] hover:text-encre disabled:opacity-50" style={{ background: "transparent" }}>
+              <Icone className={`h-3.5 w-3.5 flex-none ${tourne ? "animate-spin" : ""}`} />{texte}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function ActionsDataRoom({ dossier, onRefresh = null, onAnalyse = null }) {
   const dealId = dossier?.deal_id;
   const queryClient = useQueryClient();
@@ -148,6 +174,8 @@ export function ActionsDataRoom({ dossier, onRefresh = null, onAnalyse = null })
   const analyser = useMutation({
     mutationFn: () => base44.request("POST", url("analyser"), { body: {} }),
     onSuccess: (r) => {
+      // La pastille en bas à gauche suit la lecture (1er déc. 2026).
+      queryClient.invalidateQueries({ queryKey: ["analyses-en-cours"] });
       // Seules les pièces jamais lues partent à la lecture (29 oct. 2026, Jules) : les autres gardent leur analyse.
       toast.success(r.lancees ? `Lecture lancée : ${r.lancees} nouvelle${r.lancees > 1 ? "s" : ""} pièce${r.lancees > 1 ? "s" : ""}${r.deja ? `, les ${r.deja} autres gardent leur analyse` : ""}` : r.completees ? "Les informations du Bien se complètent" : "Tout est déjà lu");
       onFait();
@@ -166,33 +194,23 @@ export function ActionsDataRoom({ dossier, onRefresh = null, onAnalyse = null })
   // ont déjà été rangés ou lus.
   const libelle = (verbe, n, nouveaux) => (n > 1 ? `${verbe} les ${n} ${nouveaux ? "nouveaux " : ""}documents` : `${verbe} le ${nouveaux ? "nouveau " : ""}document`);
 
+  // Un seul bouton à droite, le reste derrière ⋯ (1er déc. 2026, Jules : « à droite, juste Importer depuis Google Drive, et
+  // un bouton trois petits points avec les autres : ranger les documents dans le Drive, analyser les nouveaux »).
+  const rangerDrive = () => {
+    const nouvelles = data.drive_folder_url ? pieces.filter((d) => !d.drive_range_le).map((d) => d.id) : null;
+    setAjout(nouvelles); setExclues(new Set()); setOuvert(true);
+    proposer.mutate({ seulement: nouvelles });
+  };
+  const gestes = [
+    data.nouvelles > 0 && { cle: "analyser", Icone: analyser.isPending ? Loader2 : Sparkles, tourne: analyser.isPending, texte: libelle("Analyser", data.nouvelles, !!data.deja_lues), faire: () => analyser.mutate(), off: analyser.isPending },
+    aRanger > 0 && { cle: "ranger", Icone: FolderInput, texte: `${libelle("Ranger", aRanger, !!data.drive_folder_url)} dans le Drive`, faire: rangerDrive, off: proposer.isPending || ranger.isPending },
+    data.drive_folder_url && { cle: "drive", Icone: ExternalLink, texte: "Ouvrir le Drive du dossier", faire: () => window.open(data.drive_folder_url, "_blank", "noopener") },
+  ].filter(Boolean);
+
   return (
     <>
       {importDrive}
-      {data.drive_folder_url && (
-        <a href={data.drive_folder_url} target="_blank" rel="noopener noreferrer" className="grid h-9 w-9 flex-none place-items-center rounded-full text-ardoise hover:text-encre" aria-label="Ouvrir le Drive" title="Ouvrir le Drive du dossier">
-          <ExternalLink className="h-4 w-4" />
-        </a>
-      )}
-      {/* Deux gestes qui disent ce qu'ils font et sur combien de documents (30 oct. 2026, Jules : « je ne sais pas quoi
-          ranger, je ne sais pas ce que c'est »). Chacun n'apparaît que s'il a quelque chose à faire. */}
-      {aRanger > 0 && (
-        <button type="button" onClick={() => {
-            const nouvelles = data.drive_folder_url ? pieces.filter((d) => !d.drive_range_le).map((d) => d.id) : null;
-            setAjout(nouvelles); setExclues(new Set()); setOuvert(true);
-            proposer.mutate({ seulement: nouvelles });
-          }} disabled={proposer.isPending || ranger.isPending}
-          className="inline-flex h-9 flex-none items-center gap-1.5 rounded-full border border-menthe px-4 text-[13px] text-encre hover:bg-menthe/[0.08] disabled:opacity-60" style={{ background: "transparent" }}>
-          {libelle("Ranger", aRanger, !!data.drive_folder_url)} dans le Drive
-        </button>
-      )}
-      {data.nouvelles > 0 && (
-        <button type="button" onClick={() => analyser.mutate()} disabled={analyser.isPending}
-          className="inline-flex h-9 flex-none items-center gap-1.5 rounded-full bg-menthe px-4 text-[13px] text-sur-menthe hover:bg-menthe-survol disabled:opacity-60">
-          {analyser.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-          {libelle("Analyser", data.nouvelles, !!data.deja_lues)}
-        </button>
-      )}
+      {gestes.length > 0 && <MenuGestes gestes={gestes} pastille={data.nouvelles > 0} />}
 
       <Dialog open={ouvert} onOpenChange={(o) => { if (!o && !ranger.isPending) setOuvert(false); }}>
         <DialogContent className="max-h-[88vh] max-w-2xl overflow-y-auto border-trait bg-fond text-encre">

@@ -1908,8 +1908,12 @@ export default function AdminProjets() {
     const allerAEtape = (id) => {
       if (id === "projet" || !dealDuProjet) return;
       envoyerRef.current?.();
-      try { sessionStorage.setItem(`klocka_vue_${dealDuProjet}`, id); } catch { /* sans mémoire : le dossier s'ouvre sur son étape */ }
-      navigate(`/Dossiers?deal_id=${encodeURIComponent(dealDuProjet)}`);
+      // Au format que le dossier relit ({ vue, le }), daté de maintenant pour passer devant la dernière vue de l'équipe,
+      // qui est « projet » : écrite en simple texte, elle était ignorée et le dossier renvoyait au projet (1er déc. 2026,
+      // Jules : « dès que je clique sur Analyse, je ne peux pas y aller »). `vue=analyse` : un dossier de mandataire
+      // s'ouvrirait sinon sur sa conversation.
+      try { sessionStorage.setItem(`klocka_vue_${dealDuProjet}`, JSON.stringify({ vue: id, le: new Date().toISOString() })); } catch { /* sans mémoire : le dossier s'ouvre sur son étape */ }
+      navigate(`/Dossiers?deal_id=${encodeURIComponent(dealDuProjet)}&vue=analyse`);
     };
     const etapesDossier = dealDuProjet ? (
       // Le projet existe : la Pré-analyse et l'Analyse sont faites (26 nov. 2026).

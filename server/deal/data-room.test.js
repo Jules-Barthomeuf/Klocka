@@ -55,7 +55,7 @@ test('ranger dans le Drive : noms validés dans Klocka, un sous-dossier par fami
   const r = await D.rangerDansDrive('DR2', { b: 'Bail commercial - SARL RIMEL - 16.03.2026.pdf' }, { uploadDir, drive });
   assert.equal(r.ok, true);
   assert.equal(r.ranges, 4);
-  assert.deepEqual(recu.groupes.map((g) => [g.sousDossier, g.fichiers.map((f) => f.id)]), [['01 Bail', ['b', 'av']], ['03 Copropriété', ['p']], ['06 Autres pièces', ['z']]]);
+  assert.deepEqual(recu.groupes.map((g) => [g.sousDossier, g.fichiers.map((f) => f.id)]), [['01 Bail', ['b', 'av']], ["03 PV d'AG", ['p']], ['06 Autres pièces', ['z']]]);
   assert.match(recu.contexte, /Bail commercial - SARL RIMEL - 16\.03\.2026\.pdf \(Bail\)\nSigné en 2005\./);
   const deal = Records.findBy('Deal', 'deal_id', 'DR2');
   assert.equal(deal.drive_folder_url, 'https://drive/F1');
@@ -501,4 +501,19 @@ test("un projet créé sans simulateur retouché : l'apport est celui de l'écra
   assert.equal(p.sim_travaux_montant10, 10000);
   const droits = (200000 - 10000) * 0.08;
   assert.equal(p.sim_apport, Math.round((200000 + droits + 16000 + 2000) * 0.15), '15 % du prix de revient');
+});
+
+test("la pastille de l'analyse : les pièces lancées, lues une à une, puis finie ; fermée, elle ne revient pas", async () => {
+  const { Records: R } = await import('../db.js');
+  R.create('Deal', { deal_id: 'D-PAST', nom: 'Pastille', documents_espace: [{ id: 'a' }, { id: 'b' }, { id: 'c' }], analyse_pieces: { docs: { a: { extraction: { statut: 'en_attente' } }, b: { libre: { statut: 'en_cours' } } } } });
+  D.suivreAnalyse('D-PAST', ['a', 'b'], { user: { email: 'Nora@klocka.immo' }, onglet: 'bail' });
+  let [a] = D.analysesSuivies('nora@klocka.immo').filter((x) => x.deal_id === 'D-PAST');
+  assert.deepEqual([a.total, a.lues, a.fini, a.onglet], [2, 0, false, 'bail']);
+  const brut = R.findBy('Deal', 'deal_id', 'D-PAST');
+  R.update('Deal', brut.id, { analyse_pieces: { docs: { a: { extraction: { statut: 'fait' } }, b: { libre: { statut: 'erreur' } } } } });
+  [a] = D.analysesSuivies('nora@klocka.immo').filter((x) => x.deal_id === 'D-PAST');
+  assert.deepEqual([a.lues, a.erreurs, a.fini], [2, 1, true]);
+  assert.equal(D.analysesSuivies('paul@klocka.immo').length, 0, "celle d'un autre ne s'affiche pas");
+  D.fermerAnalyseSuivie('D-PAST');
+  assert.equal(D.analysesSuivies('nora@klocka.immo').filter((x) => x.deal_id === 'D-PAST').length, 0);
 });

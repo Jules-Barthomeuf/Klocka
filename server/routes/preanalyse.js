@@ -358,6 +358,16 @@ export function monterPreanalyse(app) {
     ok(res, { frise_validee: n });
   }));
 
+  // La pastille de l'analyse en cours, en bas à gauche (1er déc. 2026) : les analyses lancées par soi, leur avancement.
+  app.get('/api/preanalyse/analyses-en-cours', wrap(async (req, res) => {
+    const { analysesSuivies } = await import('../deal/data-room.js');
+    ok(res, { analyses: analysesSuivies(currentUser(req)?.email) });
+  }));
+  app.post('/api/preanalyse/dossiers/:dealId/analyse-suivie/fermer', wrap(async (req, res) => {
+    const { fermerAnalyseSuivie } = await import('../deal/data-room.js');
+    ok(res, { ok: fermerAnalyseSuivie(req.params.dealId) });
+  }));
+
   // L'étape regardée en dernier par l'équipe (1er déc. 2026, Jules : « lorsqu'on ouvre un dossier, ça doit ouvrir à
   // l'étape dernièrement consultée par les personnes de l'équipe »). Regarder n'est pas modifier : la date du dossier
   // ne bouge pas, ni son rang dans la liste.

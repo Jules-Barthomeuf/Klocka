@@ -115,6 +115,12 @@ const MOTS_MEMOIRE = /\b(ne|n')\s*(la |le |les |l')?(rentre|entre|mets?|cree|ajo
 // « Ne préanalyse pas cette fiche », « pas de pré-analyse », « sans préanalyse » (17 nov. 2026, Jules) : la négation
 // l'emporte sur le mot, la fiche va en Mémoire seulement.
 const PAS_DE_PREANALYSE = /\b(ne|n')\s*(pas\s+)?(la |le |les |l')?(pre[\s-]?)?analys\w*\s+(pas\b)?|\b(pas|sans|aucune?)\s+(de\s+|d'|la\s+)?(pre[\s-]?)?analys|\bne\s+pas\s+(la |le |les |l')?(pre[\s-]?)?analys/;
+// « Rentre cette data room dans le dossier Drive » (1er déc. 2026, Jules) : les pièces vont dans le Drive du bien, rangées
+// par sous-dossier, et rien dans la plateforme (server/deal/transfert-drive.js).
+// Les règles ne servent qu'en secours, quand le modèle ne répond pas : le modèle lit l'intention (« je ne veux pas le
+// mettre dans le Drive » n'est pas une demande de Drive).
+const MOTS_DRIVE = /\b(google\s+)?drive\b/;
+const PAS_DRIVE = /\b(ne|n')\s*(la |le |les |l')?\w+\s+pas\b[^.]{0,40}\bdrive\b|\bpas (dans|sur|au) (le )?(google )?drive\b|\bsans (le )?drive\b|\bveux pas\b[^.]{0,40}\bdrive\b/;
 const MOTS_DOCUMENTS = /data[\s-]?room|documents?|pi[eè]ces?|[àa] ranger|[àa] classer|ajoute|rajoute|mets? (le|les|dans)|bail|taxe fonci[eè]re/;
 const OUVERTS = (d) => !d.archived && !d.doublon_de && !['abandonne', 'perdu', 'refuse', 'clos'].includes(d.statut);
 
@@ -176,6 +182,8 @@ export function comprendre(lu, { pieces = [], fiches = [], vises = [], corps = f
   const note = sansAccents(consigne);
   // Sans pièce : une question, sauf la fiche écrite dans le mail transféré sans un mot (22 nov. 2026) : en Mémoire.
   if (!pieces.length) return (corps || liens) && !note.trim() ? { intention: 'memoire', defaut: true, ...(corps ? { corps: true } : { liens: true }) } : { intention: 'demande' };
+  const sur0 = vises[0] && (vises.length === 1 || vises[0].score >= vises[1].score + 1.5) && vises[0].score >= 1.5 ? vises[0] : null;
+  if (MOTS_DRIVE.test(note) && !PAS_DRIVE.test(note)) return { intention: 'drive', ...(sur0 ? { dossier: sur0.deal_id } : {}) };
   if (MOTS_MEMOIRE.test(note) || PAS_DE_PREANALYSE.test(note) || PAS_BESOIN.test(note)) return { intention: 'memoire' };
   const veutFiche = MOTS_FICHE.test(note) || (fiches.length > 0 && MOTS_RENTRER.test(note));
   const veutDocs = !veutFiche && MOTS_DOCUMENTS.test(note);
@@ -199,11 +207,13 @@ export function comprendre(lu, { pieces = [], fiches = [], vises = [], corps = f
 // La consigne lue par l'IA (17 nov. 2026, Jules : « il faut que ça analyse le message ») : les mots-clés ne voient ni
 // une négation ni une tournure (« ne préanalyse pas », « garde-la juste pour info »). Un modèle rapide lit la consigne
 // et la liste des pièces ; les règles de `comprendre` restent en secours s'il ne répond pas. Sans consigne, pas d'appel.
-const MODELE_CONSIGNE = 'claude-haiku-4-5';
+// Sonnet 5.5 (1er déc. 2026, Jules : « un bon modèle, pas un petit, qui comprend l'intention du mail ; c'est le point
+// de départ ») : la consigne décide de tout ce qui suit.
+const MODELE_CONSIGNE = 'claude-sonnet-5-5';
 const SCHEMA_CONSIGNE = {
   type: 'object',
   properties: {
-    intention: { type: 'string', enum: ['memoire', 'preanalyse', 'documents', 'question'] },
+    intention: { type: 'string', enum: ['memoire', 'preanalyse', 'documents', 'drive', 'question'] },
     fiches: { type: 'array', items: { type: 'integer' }, description: 'numéros des fiches à pré-analyser ; vide = toutes' },
     raison: { type: 'string' },
   },
@@ -223,9 +233,10 @@ ${liste || '(aucune)'}
 Que veut-il ? Une seule intention :
 - "memoire" : garder la ou les fiches en mémoire seulement, sans dossier (y compris « ne préanalyse pas », « pour info », « garde-la », « pas besoin de les rentrer », « je m'en occupe moi-même », « je ferai l'analyse »).
 - "preanalyse" : créer un dossier et pré-analyser ; « fiches » donne les numéros des fiches à pré-analyser s'il en désigne certaines (« juste celle de Lyon », « la deuxième »), sinon une liste vide pour toutes.
-- "documents" : ranger les pièces dans un dossier existant (bail, data room, documents d'un bien déjà suivi).
+- "documents" : ranger les pièces dans la Data Room d'un dossier existant de la plateforme (bail, documents d'un bien déjà suivi).
+- "drive" : ranger les pièces dans le dossier Google Drive du bien, sans les mettre dans la plateforme (« rentre cette data room dans le Drive », « mets ça dans le dossier Drive », « classe-les dans le Drive »). Seulement s'il le demande : « je ne veux pas le mettre dans le Drive » ou un Drive simplement cité n'est pas cette intention.
 - "question" : il pose une question ou demande autre chose qu'un rangement.
-En cas de doute entre mémoire et pré-analyse, choisis "memoire".`;
+Lis ce qu'il veut vraiment, négations et tournures comprises, pas les mots isolés. En cas de doute entre mémoire et pré-analyse, choisis "memoire".`;
 }
 
 /** Pure : des documents pour un dossier : celui qui est sûr, sinon on demande, sinon un nouveau dossier. */
@@ -244,12 +255,16 @@ export async function comprendreAvecIA(lu, { pieces = [], fiches = [], vises = [
   // Sous les tests sans modèle branché : les règles (le modèle factice répondrait n'importe quoi).
   if (!pieces.length || !consigne || (!lire && process.env.NODE_TEST_CONTEXT)) return { ...regles, lu_par: 'regles' };
   try {
-    const demander = lire || (async (prompt) => (await import('../../llm.js')).invokeLLM({ prompt, response_json_schema: SCHEMA_CONSIGNE, modele: MODELE_CONSIGNE, max_tokens: 400 }));
+    const demander = lire || (async (prompt) => (await import('../../llm.js')).invokeLLM({ prompt, response_json_schema: SCHEMA_CONSIGNE, modele: MODELE_CONSIGNE, max_tokens: 1000 }));
     const r = await demander(promptConsigne(consigne, { pieces, fiches, transfert: lu.transfert }));
     const fichesIds = (r?.fiches || []).map((n) => pieces[Number(n) - 1]?.piece_id).filter((id) => id && fiches.some((f) => f?.piece_id === id));
     if (r?.intention === 'memoire') return fiches.length ? { intention: 'memoire', lu_par: 'ia', raison: r.raison || null } : { ...versDocuments(vises), lu_par: 'ia' };
     if (r?.intention === 'preanalyse') return { intention: 'fiche', ...(fichesIds.length && fichesIds.length < fiches.length ? { seulement: fichesIds } : {}), lu_par: 'ia', raison: r.raison || null };
     if (r?.intention === 'documents') return { ...versDocuments(vises), lu_par: 'ia' };
+    if (r?.intention === 'drive') {
+      const sur = vises[0] && (vises.length === 1 || vises[0].score >= vises[1].score + 1.5) && vises[0].score >= 1.5 ? vises[0] : null;
+      return { intention: 'drive', ...(sur ? { dossier: sur.deal_id } : {}), lu_par: 'ia', raison: r.raison || null };
+    }
     if (r?.intention === 'question') return { intention: 'demande', lu_par: 'ia' };
   } catch (e) {
     console.warn('[transfert] consigne lue par les règles :', e?.message || e);
@@ -621,6 +636,24 @@ async function nouveauDossier(mail, { membre, lu, uploadDir }) {
   return { ...r, fait: 'nouveau', preanalyse: r.deposes.length > 0 && !SIMULER };
 }
 
+/**
+ * La data room dans le Drive du bien (1er déc. 2026, Jules) : les pièces rangées par sous-dossier, puis le mail de
+ * réponse depuis sourcing@ avec le lien du dossier (demandé pour ce geste, à la différence des autres transferts).
+ */
+async function versLeDrive(mail, { membre, lu, dossier }) {
+  const { rangerFichiersDansDrive, mailDeReponse } = await import('../../deal/transfert-drive.js');
+  let r;
+  try {
+    r = SIMULER ? { fait: 'drive', trouve: false, erreur: 'simulation, rien ne part vers Google' } : await rangerFichiersDansDrive(await fichiersDuMail(mail), { membre, lu, vise: dossier });
+  } catch (e) {
+    r = { fait: 'drive', trouve: false, erreur: e?.message || String(e) };
+  }
+  const m = mailDeReponse(r, { objet: lu.objet_origine || mail.objet });
+  const { ecrireDepuisSourcing } = await import('./demande-equipe.js');
+  const envoi = await ecrireDepuisSourcing({ a: membre.email, objet: m.objet, corps: m.corps, template_id: `drive-transfert:${mail.id}` }).catch((e) => ({ erreur: e?.message || String(e) }));
+  return { ...r, mail_reponse: envoi };
+}
+
 /** Les pièces du transfert en mémoire, celles des ZIP comprises. */
 async function fichiersDuMail(mail) {
   const { fichesDuZip, zipsDuMail } = await import('../../deal/zip-fiches.js');
@@ -646,6 +679,7 @@ export function ceQuiEstFait(r) {
   else if (r.fait === 'rejoint') corps = `Ce bien était déjà en dossier (« ${r.nom || r.deal_id} ») : j'y ai rattaché votre transfert, sans en créer un second.`;
   else if (r.fait === 'documents') corps = r.deposes.length ? `C'est fait : ${r.deposes.length} pièce${r.deposes.length > 1 ? 's' : ''} dans la Data Room de « ${r.nom} » (${r.deposes.join(', ')}).${suiteDataRoom(r)}${r.deja.length ? ` Déjà présentes, non redéposées : ${r.deja.join(', ')}.` : ''}` : `Ces pièces étaient déjà dans la Data Room de « ${r.nom} » : rien à ajouter.`;
   else if (r.fait === 'nouveau') corps = r.deposes.length ? `Je n'ai reconnu aucun dossier ouvert : j'ai créé « ${r.nom} » à votre nom, avec ${r.deposes.length} pièce${r.deposes.length > 1 ? 's' : ''} dans sa Data Room (${r.deposes.join(', ')}).${suiteDataRoom(r)}${r.preanalyse ? ' La pré-analyse part de ces documents ; sa fiche ira ensuite en Mémoire et dans les Propriétés de Twenty CRM.' : ''}` : `J'ai créé « ${r.nom} », mais aucune pièce n'a pu y entrer.`;
+  else if (r.fait === 'drive') corps = r.trouve ? `C'est fait : ${(r.pieces || []).filter((p) => !p.deja && !p.erreur).length} pièce(s) rangées dans le Drive de « ${r.dossier?.nom} », par sous-dossier. Le détail et le lien sont partis par mail.` : `Rien n'est rangé : ${r.erreur || "je n'ai pas trouvé le dossier Drive de ce bien"}. La réponse est partie par mail.`;
   else if (r.fait === 'memoire') corps = `${r.n > 1 ? `${r.n} fiches mises` : r.deja ? 'Cette fiche était déjà' : 'Fiche mise'} en Mémoire${r.n > 1 ? '' : r.nom ? ` (${r.nom})` : ''}${r.twenty ? ' et dans les Propriétés de Twenty CRM' : ''}, sans dossier. Pour la pré-analyser, transférez-la avec « préanalyse » dans votre message.${r.erreurs?.length ? ` Non lue : ${r.erreurs.join(' ; ')}.` : ''}`;
   else corps = "Je n'ai rien fait de ce transfert.";
   if (r.memoire_dabord?.n && r.fait !== 'fiche' && r.fait !== 'memoire') corps += ` ${r.memoire_dabord.n > 1 ? `Les ${r.memoire_dabord.n} fiches sont` : 'La fiche est'} aussi en Mémoire.`;
@@ -658,7 +692,7 @@ export function compteRendu(r, { objet = '' } = {}) {
   return {
     titre: `Votre transfert${r.nom ? ` · ${r.nom}` : sujet ? ` · ${sujet}` : ''}`.slice(0, 140),
     texte: ceQuiEstFait(r),
-    lien: r.deal_id ? `/Dossiers?deal_id=${r.deal_id}` : null,
+    lien: r.fait === 'drive' ? r.dossier?.url || null : r.deal_id ? `/Dossiers?deal_id=${r.deal_id}` : null,
   };
 }
 
@@ -744,7 +778,7 @@ taches.enregistrer(COMPETENCE, {
       nom: 'demander_dossier',
       async run({ tache, resultats, charge }) {
         const c = resultats.comprendre;
-        if (['fiche', 'nouveau', 'memoire'].includes(c.intention) || c.dossier) return { sauter: ['choisir'] };
+        if (['fiche', 'nouveau', 'memoire', 'drive'].includes(c.intention) || c.dossier) return { sauter: ['choisir'] };
         const mail = Records.get('MailRecu', charge.mail_id);
         const choix = [
           ...(c.candidats || []).map((x) => ({ cle: x.deal_id, libelle: x.nom })),
@@ -820,6 +854,8 @@ taches.enregistrer(COMPETENCE, {
         const separement = resultats.choisir_lot?.choix === 'separement' && (dl?.portefeuilles || []).length;
         const r = separement
           ? await enPlus(await preanalyserSeparement(mail, { membre, lu: c.lu, uploadDir, portefeuilles: dl.portefeuilles, seulement: c.seulement || null }))
+          : c.intention === 'drive'
+          ? await versLeDrive(mail, { membre, lu: c.lu, dossier: c.dossier || null })
           : c.intention === 'fiche' || choix === 'fiche'
           ? await enPlus(await preanalyser(mail, { membre, lu: c.lu, uploadDir, seulement: c.seulement || null }))
           : c.intention === 'memoire'

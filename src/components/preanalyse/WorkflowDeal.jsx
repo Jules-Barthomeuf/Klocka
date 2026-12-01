@@ -27,7 +27,7 @@ import GrilleCriteres, { prechargerGrilles } from "@/components/preanalyse/Grill
 import { FlechesVersions, GrillesPieces, useAnalysePieces } from "@/components/preanalyse/AnalysePieces";
 import VideoFilmee from "@/components/preanalyse/VideoFilmee";
 import DepotsDossier, { ActionsDataRoom } from "@/components/preanalyse/DepotsDossier";
-import AutresPieces from "@/components/preanalyse/AutresPieces";
+import AutresPieces, { useAutres } from "@/components/preanalyse/AutresPieces";
 import ApercuProjetPlateforme from "@/components/preanalyse/ApercuProjetPlateforme";
 import { useLancerAgentProjet } from "@/components/projet/AgentProjet";
 import EtapeProjet from "@/components/preanalyse/EtapeProjet";
@@ -395,6 +395,11 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
   const montre = (id) => (dossier ? vue === id : PORTE[id] === etape);
   const [preuveGrille, setPreuveGrille] = useState(null);
   const [assistant, setAssistant] = useState(false);
+  // Un onglet par type de pièce sans grille (1er déc. 2026, Jules : « des onglets qui se rajoutent, par exemple
+  // permis de construire »), à la place de l'onglet Autres.
+  const autresPieces = useAutres(dossier?.deal_id, { enabled: !!dossier?.deal_id && !apercu });
+  const zonesLibres = autresPieces.data?.zones || [];
+  const grillesVues = GRILLES_ANALYSE.flatMap((g) => (g.id === "autres" ? zonesLibres.map((z) => ({ id: `libre:${z.id}`, titre: z.titre, grilles: null, piece: true })) : [g]));
   const [grilleAnalyse, setGrilleAnalyse] = useState(() => { try { const g = localStorage.getItem("klocka_grille_analyse"); return g && !["synthese", "historique", "bien", "notes"].includes(g) ? g : "data_room"; } catch { return "data_room"; } });
   // La Data Room n'est plus une étape du menu (29 oct. 2026, Jules) : c'est le premier onglet de l'Analyse. Ce qui
   // ouvrait l'étape (la porte d'un dossier qui attend ses pièces, la vue gardée de la session) ouvre cet onglet.
@@ -416,6 +421,12 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
   const outilsDossier = useOutilsDossier(apercu ? null : dossier?.deal_id, 0);
   const pastille = pastilleMarche(outilsDossier.data, dossier?.deal_id ? lireVu(dossier.deal_id) : null);
   useEffect(() => { try { localStorage.setItem("klocka_grille_analyse", grilleAnalyse); } catch { /* sans mémoire */ } }, [grilleAnalyse]);
+  // L'ancien onglet Autres mène au premier type ; un type que ce dossier n'a pas ramène à la Data Room.
+  useEffect(() => {
+    if (!autresPieces.data) return;
+    if (grilleAnalyse === "autres") setGrilleAnalyse(zonesLibres[0] ? `libre:${zonesLibres[0].id}` : "data_room");
+    else if (grilleAnalyse.startsWith("libre:") && !zonesLibres.some((z) => `libre:${z.id}` === grilleAnalyse)) setGrilleAnalyse("data_room");
+  }, [grilleAnalyse, autresPieces.data]);
   // L'onglet ouvert remonte au chat de gauche : « ce loyer » parle de ce qu'on regarde (2 nov. 2026).
   useEffect(() => { onGrille?.(grilleAnalyse); }, [grilleAnalyse, onGrille]);
   // Rien dans la colonne de droite (l'Analyse sans fil de mandataire) : ce qui est à gauche prend toute la largeur (17 oct. 2026, Jules).
@@ -507,6 +518,18 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
     },
     onError: (e) => toast.error(e?.message || "Composition impossible"),
   });
+
+  // La pastille de l'analyse en bas à gauche, cliquée alors que ce dossier est déjà ouvert : on va à l'Analyse.
+  useEffect(() => {
+    if (!dossier?.deal_id || apercu) return undefined;
+    const aller = (e) => {
+      if (e.detail?.deal_id !== dossier.deal_id) return;
+      setEtapeBrut(PORTE.analyse); setVue("analyse");
+      if (e.detail.onglet) setGrilleAnalyse(e.detail.onglet);
+    };
+    window.addEventListener("klocka:aller-analyse", aller);
+    return () => window.removeEventListener("klocka:aller-analyse", aller);
+  }, [dossier?.deal_id, apercu]);
 
   // Changer de dossier : son étape de départ (26 nov. 2026).
   const premierDossier = useRef(dossier?.deal_id);
@@ -729,7 +752,7 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
             {/* Les parties du dossier dans un panneau à gauche (12 nov. 2026, Jules, planche « Analyse ») : Les pièces, puis
                 Hors pièces, puis les analyses K rangées dans l'affaire. Sous 1024 px, les onglets d'avant. */}
             <div className="mb-5 lg:hidden">
-              <Onglets items={[...GRILLES_ANALYSE.map((g) => ({ cle: g.id, titre: titreOnglet(g) })), ...ongletsKData]} valeur={grilleAnalyse} onChange={choisirOnglet} taille="page" />
+              <Onglets items={[...grillesVues.map((g) => ({ cle: g.id, titre: titreOnglet(g) })), ...ongletsKData]} valeur={grilleAnalyse} onChange={choisirOnglet} taille="page" />
             </div>
             {/* lg:pr-14 : la colonne des étapes, posée à droite de l'écran, ne recouvre pas les tableaux. */}
             {/* Un trait sépare le panneau du contenu, sur toute la hauteur (12 nov. 2026, Jules). */}
@@ -741,7 +764,7 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
             {/* Dans l'écran scindé, le panneau prend la hauteur visible : « Voir le projet » se pose en bas (12 nov. 2026, Jules). */}
             <nav aria-label="Parties du dossier" className={`sticky top-0 flex flex-col pt-7 ${bande ? "h-[calc(100dvh-48px)] pb-6" : ""}`}>
               {!bande && <div className="mb-5 flex flex-wrap items-center gap-1.5">{blocTitre}</div>}
-              {[["Les pièces", GRILLES_ANALYSE.filter((g) => g.id === "data_room" || g.parPiece || g.piece)], ["Hors pièces", GRILLES_ANALYSE.filter((g) => g.id !== "data_room" && !g.parPiece && !g.piece)], ["Analyses K", ongletsKData]].filter(([, l]) => l.length).map(([groupe, liste], i) => (
+              {[["Les pièces", grillesVues.filter((g) => g.id === "data_room" || g.parPiece || g.piece)], ["Hors pièces", grillesVues.filter((g) => g.id !== "data_room" && !g.parPiece && !g.piece)], ["Analyses K", ongletsKData]].filter(([, l]) => l.length).map(([groupe, liste], i) => (
                 <React.Fragment key={groupe}>
                   {/* Les menus seuls, sans « LES PIÈCES » ni « HORS PIÈCES » (12 nov. 2026, Jules) : un écart entre les groupes. */}
                   {i > 0 && <span aria-hidden="true" className="block h-4" />}
@@ -773,8 +796,10 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
             <div className={`min-h-[100dvh] min-w-0 flex-1 space-y-5 pt-7 ${grilleAnalyse !== "simulateur" ? "lg:pb-8" : ""}`}>
             {/* Le Marché n'a pas de titre : ses blocs portent chacun le leur, à la même taille (12 nov. 2026, Jules). Dans
                 l'écran scindé, la ligne resterait vide : elle disparaît, le premier bloc monte. */}
-            <div className={`flex min-h-9 items-center justify-between gap-3 ${grilleAnalyse === "marche" && bande ? "lg:hidden" : ""}`}>
-              {grilleAnalyse !== "marche" && <h2 className="m-0 text-[20px] font-normal text-encre max-lg:hidden">{GRILLES_ANALYSE.find((g) => g.id === grilleAnalyse)?.titre}</h2>}
+            {/* La Data Room : le titre centré, les gestes à droite (1er déc. 2026, Jules : « le titre reste centré au milieu »). */}
+            <div className={`flex min-h-9 items-center justify-between gap-3 ${grilleAnalyse === "data_room" ? "lg:grid lg:grid-cols-[1fr_auto_1fr]" : ""} ${grilleAnalyse === "marche" && bande ? "lg:hidden" : ""}`}>
+              {grilleAnalyse === "data_room" && <span aria-hidden className="max-lg:hidden" />}
+              {grilleAnalyse !== "marche" && <h2 className="m-0 text-[20px] font-normal text-encre max-lg:hidden">{grillesVues.find((g) => g.id === grilleAnalyse)?.titre}</h2>}
               {/* Aligné sur le bord droit des tableaux (12 nov. 2026, Jules) : sans k-actions-dossier, qui décale de 16 px. */}
               <span className="ml-auto flex flex-wrap items-center justify-end gap-2">
                 {/* L'en-tête centré caché, ses gestes viennent ici : ceux de la Data Room, Mode IA / Normal, les versions. */}
@@ -793,7 +818,7 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
             {grilleAnalyse === "diagnostics" && adresseDuDossier(dossier) && <div className="mt-6 max-w-[520px]"><ApercuGeorisques adresse={adresseDuDossier(dossier)} /></div>}
             {/* La section Vendeur est retirée de l'Analyse (30 oct. 2026, Jules). */}
             {grilleAnalyse === "data_room" && <DepotsDossier dossier={dossier} apercu={apercu} onRefresh={onRefresh} />}
-            {grilleAnalyse === "autres" && <AutresPieces dossier={dossier} apercu={apercu} />}
+            {grilleAnalyse.startsWith("libre:") && <AutresPieces key={grilleAnalyse} dossier={dossier} zone={grilleAnalyse.slice(6)} apercu={apercu} />}
             {/* L'ancien Marché (adresse, verdict de prix, journal des lectures) cède la place aux outils (11 nov. 2026). */}
             {grilleAnalyse === "fiche" && <FicheAnalyse dossier={dossier} onSaisie={onSaisie} onRefresh={onRefresh} enCours={enCours} apercu={apercu} />}
             {grilleAnalyse === "marche" && dossier?.deal_id && <MarcheAffine dealId={dossier.deal_id} index={0} apercu={apercu} />}

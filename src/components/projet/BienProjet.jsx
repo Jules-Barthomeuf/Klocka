@@ -10,6 +10,7 @@ import { InfoDot } from "./SecteurChiffres";
 import { Carte, EnTeteOnglet } from "./Cartes";
 import ContexteVente from "./ContexteVente";
 import { ApercuGeorisques } from "./LocataireLiensSociaux";
+import { lienDeCarte } from "../../../server/lien-carte.js";
 import CartesPresse from "@/components/analyse/CartesPresse";
 
 // L'onglet Bien : le contexte de la vente en tête, puis le local en cartes, une par
@@ -232,7 +233,7 @@ export default function BienProjet({ project, isPublic = false }) {
   const gauche = montrerPlan || enEdition || !!String(project.contexte_vente || "").trim();
   // Géorisques en haut de la colonne de droite, au-dessus de l'activité (26 nov. 2026, Jules : « Géorisques, mets-le en
   // haut dans la colonne, au-dessus d'Activité » ; avant, sous Équipement) : le rapport des risques de l'adresse du bien.
-  const georisques = project.adresse_complete ? <Bloc id="bien-georisques" titre="Géorisques"><ApercuGeorisques adresse={project.adresse_complete} url={isPublic ? project.georisques_url || null : undefined} /></Bloc> : null;
+  const georisques = project.adresse_complete ? <Bloc id="bien-georisques" titre="Géorisques"><ApercuGeorisques adresse={project.adresse_complete} url={isPublic ? project.georisques_url || null : undefined} lienColle={lienDeCarte(project, "georisques")} onChanger={enEdition ? (u) => edition.onChamp("liens_remplaces.georisques", u, true) : null} /></Bloc> : null;
 
   return (
     <div className="flex flex-col gap-5">

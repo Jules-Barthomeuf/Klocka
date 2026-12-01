@@ -1,10 +1,11 @@
 import React, { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, Building2, ExternalLink, Globe, Landmark, Loader2, Plus, Search, Star, X } from "lucide-react";
+import { ArrowUpRight, Building2, ExternalLink, Globe, Landmark, Link2, Loader2, Plus, Search, Star, X } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/avis";
 import { useEdition, Bloc } from "./EditionEnPlace";
 import { nomDuSite } from "@/lib/nom-du-site";
+import { adresseWeb, lienDeCarte } from "../../../server/lien-carte.js";
 
 // La présence en ligne du locataire (25 nov. 2026, Jules : « dans la partie locataire il faut les pages réseaux sociaux,
 // site etc et Pappers du locataire aussi ») : depuis le 26 nov., sans carte autour, l'aperçu Pappers puis une carte par page.
@@ -178,6 +179,58 @@ export function lignesDesLiens(liens = [], siren = null) {
 
 
 /**
+ * Le lien d'une carte se remplace dans l'éditeur (1er déc. 2026, Jules : « importer un lien qu'on veut à la place du lien
+ * actuel, pour tout, BODACC, Facebook… ») : « Lien » en haut à gauche au survol, à côté de la croix qui retire la page ;
+ * au clic, l'adresse actuelle dans un champ au bas de la carte, Entrée la garde. Vide, la carte reprend son lien d'origine
+ * quand elle en a un (`effacable`). Hors éditeur, la carte seule.
+ */
+export function LienRemplacable({ valeur, onChanger, onRetirer = null, effacable = true, children }) {
+  const enEdition = !!useEdition()?.onChamp;
+  const [ouvert, setOuvert] = useState(false);
+  const [brouillon, setBrouillon] = useState("");
+  if (!enEdition || !onChanger) return children;
+  const valider = () => {
+    const url = adresseWeb(brouillon);
+    if (url === null) { toast.error("Ce n'est pas une adresse web."); return; }
+    if (url === "" && !effacable) { setOuvert(false); return; }
+    setOuvert(false);
+    if (url !== String(valeur || "")) onChanger(url);
+  };
+  const pastille = "grid h-7 place-items-center rounded-full border border-trait bg-surface-pleine text-craie shadow-sm transition-colors";
+  return (
+    <div className="relative [&:hover>.k-lien]:flex">
+      {children}
+      <div className={`k-lien absolute left-3 top-3 z-40 items-center gap-1.5 max-md:flex ${ouvert ? "flex" : "hidden"}`}>
+        {onRetirer && (
+          <button type="button" onClick={onRetirer} aria-label="Retirer cette page" title="Retirer cette page (elle ne revient plus)"
+            className={`${pastille} w-7 hover:border-bord-vif hover:text-alerte`}>
+            <X className="h-3.5 w-3.5" />
+          </button>
+        )}
+        <button type="button" onClick={() => { setBrouillon(String(valeur || "")); setOuvert((o) => !o); }} aria-expanded={ouvert}
+          aria-label="Remplacer le lien" title="Mettre le lien que vous voulez à la place"
+          className={`${pastille} grid-flow-col gap-1.5 px-2.5 text-[12px] hover:border-bord-vif hover:text-encre`}>
+          <Link2 className="h-3.5 w-3.5" /> Lien
+        </button>
+      </div>
+      {ouvert && (
+        <div className="absolute inset-x-3 bottom-3 z-40 flex items-center gap-2 rounded-full border border-trait bg-surface-pleine p-1 pl-4 shadow-[0_12px_30px_rgb(0_0_0/0.18)]">
+          <input autoFocus value={brouillon} onChange={(e) => setBrouillon(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); valider(); } if (e.key === "Escape") setOuvert(false); }}
+            onFocus={(e) => e.target.select()}
+            placeholder={effacable ? "Coller une adresse (vide : le lien d'origine)" : "Coller une adresse"} aria-label="Nouveau lien de la carte"
+            className="h-8 min-w-0 flex-1 bg-transparent text-[13px] text-encre outline-none placeholder:text-brume max-md:text-[16px]" />
+          <button type="button" onClick={valider}
+            className="h-8 flex-none rounded-full bg-encre px-3.5 text-[12.5px] text-fond transition-opacity hover:opacity-90">
+            OK
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
  * Une carte d'aperçu : une image fixe de la page (toujours la même, quel que soit le locataire) et « Voir sur … » ; toute
  * la carte ouvre la page du locataire (26 nov. 2026, Jules : « la capture que je t'ai envoyée, tout le temps la même ;
  * juste “Voir sur Pappers” en blanc, rien en dessous » ; puis « le truc data.gouv pareil, voir sur data.gouv »).
@@ -199,15 +252,24 @@ export function ApercuSite({ image = null, visuel = null, libelle, url, aspect =
 }
 
 /** Pappers : la fiche du locataire avec son SIREN, sinon la recherche Pappers sur son nom. */
-export function ApercuPappers({ siren = null, fiche = null, nomDeRepli = null }) {
-  const url = fiche?.pappers || (siren ? `https://www.pappers.fr/entreprise/${siren}` : `https://www.pappers.fr/recherche?q=${encodeURIComponent(nomDeRepli || "")}`);
-  return <ApercuSite visuel={<VisuelFiche nom="Pappers" sousTitre="Fiche société complète" />} libelle="Voir l'entreprise sur Pappers" url={url} aspect="h-[168px]" petit debordant />;
+// `lienColle` : le lien mis à la main dans l'éditeur, à la place du calculé ; `onChanger` le garde (LienRemplacable).
+export function ApercuPappers({ siren = null, fiche = null, nomDeRepli = null, lienColle = null, onChanger = null }) {
+  const url = lienColle || fiche?.pappers || (siren ? `https://www.pappers.fr/entreprise/${siren}` : `https://www.pappers.fr/recherche?q=${encodeURIComponent(nomDeRepli || "")}`);
+  return (
+    <LienRemplacable valeur={url} onChanger={onChanger}>
+      <ApercuSite visuel={<VisuelFiche nom="Pappers" sousTitre="Fiche société complète" />} libelle="Voir l'entreprise sur Pappers" url={url} aspect="h-[168px]" petit debordant />
+    </LienRemplacable>
+  );
 }
 
 /** Le BODACC : les annonces de la société avec son SIREN, sinon la recherche du BODACC sur son nom. */
-export function ApercuBodacc({ siren = null, nomDeRepli = null }) {
-  const url = siren ? `https://www.bodacc.fr/pages/annonces-commerciales/?q.registre=registre:${siren}` : `https://www.bodacc.fr/pages/annonces-commerciales-recherche/?q=${encodeURIComponent(nomDeRepli || "")}`;
-  return <ApercuSite visuel={<VisuelFiche nom="BODACC" sousTitre="Annonces légales officielles" annonce />} libelle="Voir l'entreprise sur le BODACC" url={url} aspect="h-[168px]" petit debordant />;
+export function ApercuBodacc({ siren = null, nomDeRepli = null, lienColle = null, onChanger = null }) {
+  const url = lienColle || (siren ? `https://www.bodacc.fr/pages/annonces-commerciales/?q.registre=registre:${siren}` : `https://www.bodacc.fr/pages/annonces-commerciales-recherche/?q=${encodeURIComponent(nomDeRepli || "")}`);
+  return (
+    <LienRemplacable valeur={url} onChanger={onChanger}>
+      <ApercuSite visuel={<VisuelFiche nom="BODACC" sousTitre="Annonces légales officielles" annonce />} libelle="Voir l'entreprise sur le BODACC" url={url} aspect="h-[168px]" petit debordant />
+    </LienRemplacable>
+  );
 }
 
 /**
@@ -216,15 +278,20 @@ export function ApercuBodacc({ siren = null, nomDeRepli = null }) {
  */
 // `url` : le lien déjà calculé (le lien public, sans compte : la route exige d'être connecté, son refus renvoyait le visiteur
 // à la page de connexion) ; alors rien n'est demandé.
-export function ApercuGeorisques({ adresse, url = undefined }) {
+export function ApercuGeorisques({ adresse, url = undefined, lienColle = null, onChanger = null }) {
   const q = useQuery({
     queryKey: ["georisques", adresse || ""],
     queryFn: () => base44.request("GET", `/api/marche/georisques?adresse=${encodeURIComponent(adresse)}`),
-    enabled: url === undefined && !!String(adresse || "").trim(),
+    enabled: !lienColle && url === undefined && !!String(adresse || "").trim(),
     staleTime: 60 * 60_000,
     retry: false,
   });
-  return <ApercuSite visuel={<VisuelFiche nom="Géorisques" sousTitre="Les risques à cette adresse" risques />} libelle="Voir sur Géorisques" url={url || q.data?.url || "https://www.georisques.gouv.fr/"} aspect="h-[168px]" petit debordant />;
+  const lien = lienColle || url || q.data?.url || "https://www.georisques.gouv.fr/";
+  return (
+    <LienRemplacable valeur={lien} onChanger={onChanger}>
+      <ApercuSite visuel={<VisuelFiche nom="Géorisques" sousTitre="Les risques à cette adresse" risques />} libelle="Voir sur Géorisques" url={lien} aspect="h-[168px]" petit debordant />
+    </LienRemplacable>
+  );
 }
 
 
@@ -253,11 +320,11 @@ function Etoiles({ note }) {
  * note des avis ») : les barres par étoile, la note, les étoiles et le nombre d'avis, lus par le serveur sur la fiche
  * Google Maps du commerce. Toute la carte ouvre la fiche.
  */
-export function ResumeAvisGoogle({ avis }) {
+export function ResumeAvisGoogle({ avis, url = null }) {
   const max = Math.max(...avis.repartition.map((r) => r.avis), 1);
   const nf = new Intl.NumberFormat("fr-FR");
   return (
-    <a href={avis.url} target="_blank" rel="noopener noreferrer" aria-label={`Avis Google : ${String(avis.note).replace(".", ",")} sur 5, ${nf.format(avis.total)} avis`}
+    <a href={url || avis.url} target="_blank" rel="noopener noreferrer" aria-label={`Avis Google : ${String(avis.note).replace(".", ",")} sur 5, ${nf.format(avis.total)} avis`}
       className="k-carte sans-grille group block px-6 pb-6 pt-5 transition-colors hover:border-bord-vif max-md:px-5">
       <div className="flex items-start justify-between gap-3">
         {/* Le titre seul (26 nov. 2026, Jules : « pas besoin de mettre KFC Lyon République en dessous »). */}
@@ -338,6 +405,17 @@ export default function LocataireLiensSociaux({ project, siren = null, isPublic 
     ? edition.onChamp("liens_masques", [...masques, l.url], true)
     : ecrire(liens.filter((_, i) => i !== l.idx)));
   const ecrire = (liste) => edition.onChamp("liens_locataire", liste.map(({ type, url, label }) => ({ type, url, label: label || "" })), true);
+  // Le lien d'une carte calculée (Pappers, BODACC, résumé des avis), gardé dans liens_remplaces ; vide, le lien d'origine.
+  const colle = (cle) => (enEdition ? (url) => edition.onChamp(`liens_remplaces.${cle}`, url, true) : null);
+  // Le lien d'une page du site et des réseaux : celle du projet change d'adresse (et de réseau si l'adresse en dit un
+  // autre) ; une page trouvée d'office ou celle des avis Google devient une page du projet du même réseau, qui prend sa
+  // place (une page du projet d'un réseau cache celle trouvée du même réseau).
+  const remplacer = (l) => (url) => {
+    if (l.idx != null) {
+      const type = typeDuLien(url);
+      ecrire(liens.map((x, i) => (i === l.idx ? { type, url, label: type === x.type ? x.label : LINK_CONFIG[type]?.label || "" } : x)));
+    } else ecrire([...liens, { type: l.type, url, label: l.label || LINK_CONFIG[l.type]?.label || "" }]);
+  };
   const chercher = useMutation({
     mutationFn: () => base44.request("POST", `/api/projets/${project.id}/liens-locataire`, { body: { projet: { nom_locataire: project.nom_locataire || "", activite_locataire: project.activite_locataire || "", adresse_complete: project.adresse_complete || "" } } }),
     onSuccess: (r) => {
@@ -362,8 +440,8 @@ export default function LocataireLiensSociaux({ project, siren = null, isPublic 
     if (!avecApercu) return null;
     return (
       <div className="grid gap-5 sm:grid-cols-2">
-        <Bloc id="locataire-pappers" titre="Pappers"><ApercuPappers siren={sirenVu} fiche={fiche} nomDeRepli={project.nom_locataire} /></Bloc>
-        <Bloc id="locataire-bodacc" titre="BODACC"><ApercuBodacc siren={sirenVu} nomDeRepli={project.nom_locataire} /></Bloc>
+        <Bloc id="locataire-pappers" titre="Pappers"><ApercuPappers siren={sirenVu} fiche={fiche} nomDeRepli={project.nom_locataire} lienColle={lienDeCarte(project, "pappers")} onChanger={colle("pappers")} /></Bloc>
+        <Bloc id="locataire-bodacc" titre="BODACC"><ApercuBodacc siren={sirenVu} nomDeRepli={project.nom_locataire} lienColle={lienDeCarte(project, "bodacc")} onChanger={colle("bodacc")} /></Bloc>
       </div>
     );
   }
@@ -373,7 +451,13 @@ export default function LocataireLiensSociaux({ project, siren = null, isPublic 
   // coller dessous.
   return (
     <div className="flex flex-col gap-3">
-      {avis ? <Bloc id="locataire-avis-google" titre="Résumé des avis Google"><ResumeAvisGoogle avis={avis} /></Bloc> : qAvis.isFetching && !isPublic ? (
+      {avis ? (
+        <Bloc id="locataire-avis-google" titre="Résumé des avis Google">
+          <LienRemplacable valeur={lienDeCarte(project, "avis_google", avis.url)} onChanger={colle("avis_google")}>
+            <ResumeAvisGoogle avis={avis} url={lienDeCarte(project, "avis_google")} />
+          </LienRemplacable>
+        </Bloc>
+      ) : qAvis.isFetching && !isPublic ? (
         <div className="k-carte flex items-center gap-2 px-6 py-5 text-[13.5px] text-ardoise"><Loader2 className="h-3.5 w-3.5 animate-spin" />Lecture des avis Google…</div>
       ) : null}
       {/* Le site et les réseaux en cartes-images, comme Pappers et le BODACC (26 nov. 2026, Jules) : l'image du réseau
@@ -387,14 +471,10 @@ export default function LocataireLiensSociaux({ project, siren = null, isPublic 
             const { nom, libelle } = nomDuSite(l.url, { type: l.type, label: l.label });
             return (
               <Bloc key={`${l.type}-${l.url}`} id={`locataire-lien-${l.type}`} titre={l.label || config.label} className="min-w-0">
-                <ApercuSite visuel={<BanniereReseau type={l.type} nom={nom} />} libelle={libelle} url={l.url} titre={l.url} aspect="aspect-[800/350]" petit />
-                {/* Retirer la page (elle ne revient plus), à gauche ; « Masquer » (pour le client seulement) est à droite. */}
-                {enEdition && !l.auto && (
-                  <button type="button" onClick={() => retirer(l)} aria-label={`Retirer ${l.label || config.label}`} title="Retirer cette page"
-                    className="absolute left-2 top-2 grid h-7 w-7 place-items-center rounded-full bg-fond/80 text-craie transition-colors hover:text-alerte">
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                )}
+                {/* Retirer la page (elle ne revient plus) et « Lien » à gauche ; « Masquer » (pour le client seulement) à droite. */}
+                <LienRemplacable valeur={l.url} onChanger={remplacer(l)} onRetirer={l.auto ? null : () => retirer(l)} effacable={false}>
+                  <ApercuSite visuel={<BanniereReseau type={l.type} nom={nom} />} libelle={libelle} url={l.url} titre={l.url} aspect="aspect-[800/350]" petit />
+                </LienRemplacable>
               </Bloc>
             );
           })}

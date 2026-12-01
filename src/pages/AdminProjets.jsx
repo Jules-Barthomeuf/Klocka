@@ -1669,7 +1669,8 @@ export default function AdminProjets() {
           {/* Remontée (26 nov. 2026, Jules : « trop d'espace entre le titre et Tous les projets, l'image ») : la ligne colle au
               haut de la zone qui défile, 26 px sous le titre ; plus haut, la zone coupait le haut des boutons
               (« Revenir à l'édition », même jour). */}
-          {scindeProjet && <div className="px-8">{barreProjet}</div>}
+          {/* 20 px entre la ligne et la photo (1er déc. 2026, Jules : « trop collé à l'image, toute cette ligne »). */}
+          {scindeProjet && <div className="px-8 pb-5">{barreProjet}</div>}
           {ongletPage === "images" ? (
             <GaleriePhotos photos={formData.photos || []} />
           ) : projetAffiche ? (

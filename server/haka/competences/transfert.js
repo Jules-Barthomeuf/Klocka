@@ -644,7 +644,7 @@ async function versLeDrive(mail, { membre, lu, dossier }) {
   const { rangerFichiersDansDrive, mailDeReponse } = await import('../../deal/transfert-drive.js');
   let r;
   try {
-    r = SIMULER ? { fait: 'drive', trouve: false, erreur: 'simulation, rien ne part vers Google' } : await rangerFichiersDansDrive(await fichiersDuMail(mail), { membre, lu, vise: dossier });
+    r = SIMULER ? { fait: 'drive', trouve: false, erreur: 'simulation, rien ne part vers Google' } : await rangerFichiersDansDrive(await fichiersDuMail(mail), { membre, lu, mail: { objet: mail.objet, texte: mail.texte }, vise: dossier });
   } catch (e) {
     r = { fait: 'drive', trouve: false, erreur: e?.message || String(e) };
   }

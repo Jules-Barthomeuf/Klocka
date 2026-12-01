@@ -45,10 +45,11 @@ const consigneDrive = (nom) => [
   `- "precision" : ce qui la distingue des autres pièces, cinq mots au plus (le locataire d'un bail, le type d'un diagnostic, l'année d'une AG) ; chaîne vide si rien d'utile ;`,
   `- "date" : la date qui la situe, JJ.MM.AAAA, « mois AAAA » pour une quittance, « AAAA » pour un avis d'impôt ; chaîne vide si elle n'en dit pas.`,
   `- "adresse" : le numéro et la voie du local commercial dont parle la pièce (« 12 rue Foch »), sans code postal ni ville ; pas l'adresse d'une partie, d'un notaire ou d'un syndic ; chaîne vide si la pièce ne la donne pas ;`,
-  `- "ville" : la commune de ce local, avec ses majuscules d'usage (« Lorient », « Saint-Nazaire ») ; chaîne vide si la pièce ne la donne pas.`,
+  `- "ville" : la commune de ce local, avec ses majuscules d'usage (« Lorient », « Saint-Nazaire ») ; chaîne vide si la pièce ne la donne pas ;`,
+  `- "adresse_preuve" : la phrase de la pièce où se lit cette adresse, mot pour mot, 200 caractères au plus (« Désignation : un local commercial sis 12 rue Foch… ») ; chaîne vide sans adresse.`,
   `N'invente rien.`,
 ].join('\n');
-const SCHEMA_DRIVE = { type: 'object', properties: { type: { type: 'string', enum: FAMILLES.map(([id]) => id) }, intitule: { type: 'string' }, precision: { type: 'string' }, date: { type: 'string' }, adresse: { type: 'string' }, ville: { type: 'string' } }, required: ['type', 'intitule', 'precision', 'date', 'adresse', 'ville'] };
+const SCHEMA_DRIVE = { type: 'object', properties: { type: { type: 'string', enum: FAMILLES.map(([id]) => id) }, intitule: { type: 'string' }, precision: { type: 'string' }, date: { type: 'string' }, adresse: { type: 'string' }, ville: { type: 'string' }, adresse_preuve: { type: 'string' } }, required: ['type', 'intitule', 'precision', 'date', 'adresse', 'ville', 'adresse_preuve'] };
 /** Pure : le sous-dossier d'un type. */
 export const sousDossierDe = (type) => (FAMILLES.find(([id]) => id === type) || FAMILLES[FAMILLES.length - 1])[1];
 
@@ -81,7 +82,7 @@ export async function classerPourDrive({ buffer, mime, nom }) {
   if (/^image\//i.test(mime || '') || /\.(png|jpe?g|webp|gif)$/i.test(nom || '')) {
     const { generateFromDocument } = await import('../llm.js');
     const m = /^image\/(jpeg|png|gif|webp)$/i.test(mime || '') ? mime : /\.png$/i.test(nom) ? 'image/png' : /\.webp$/i.test(nom) ? 'image/webp' : /\.gif$/i.test(nom) ? 'image/gif' : 'image/jpeg';
-    const brut = String(await generateFromDocument({ buffer, mimetype: m, nom, prompt: `${prompt}\nUne photo du local, de la façade ou de la rue est de type "photos" ; un document photographié ou scanné prend le type du document.\nRéponds UNIQUEMENT en JSON : {"type": "...", "intitule": "...", "precision": "...", "date": "...", "adresse": "...", "ville": "..."}` }) || '');
+    const brut = String(await generateFromDocument({ buffer, mimetype: m, nom, prompt: `${prompt}\nUne photo du local, de la façade ou de la rue est de type "photos" ; un document photographié ou scanné prend le type du document.\nRéponds UNIQUEMENT en JSON : {"type": "...", "intitule": "...", "precision": "...", "date": "...", "adresse": "...", "ville": "...", "adresse_preuve": "..."}` }) || '');
     return JSON.parse(brut.slice(brut.indexOf('{'), brut.lastIndexOf('}') + 1));
   }
   if (mime === 'application/pdf') {
@@ -98,7 +99,7 @@ export async function classerPourDrive({ buffer, mime, nom }) {
   const { generateFromDocument } = await import('../llm.js');
   // Un scan : ses quatre premières pages suffisent à dire ce qu'il est, et un PDF de cent pages ne bloque plus tout.
   const lu = mime === 'application/pdf' ? await premieresPages(buffer, 3) : buffer;
-  const brut = String(await generateFromDocument({ buffer: lu, mimetype: mime, nom, prompt: `${prompt}\nRéponds UNIQUEMENT en JSON : {"type": "...", "intitule": "...", "precision": "...", "date": "...", "adresse": "...", "ville": "..."}` }) || '');
+  const brut = String(await generateFromDocument({ buffer: lu, mimetype: mime, nom, prompt: `${prompt}\nRéponds UNIQUEMENT en JSON : {"type": "...", "intitule": "...", "precision": "...", "date": "...", "adresse": "...", "ville": "...", "adresse_preuve": "..."}` }) || '');
   return JSON.parse(brut.slice(brut.indexOf('{'), brut.lastIndexOf('}') + 1));
 }
 
@@ -142,6 +143,33 @@ export function bienDesPieces(lues) {
   return meilleur ? { adresse: meilleur.adresse, ville: meilleur.ville } : null;
 }
 
+// L'adresse tranchée (1er déc. 2026, Jules : « ça a mis 200 boulevard Albert 1er, Bordeaux, alors que ce n'est pas ça ;
+// il faut qu'il arrive à mettre la bonne adresse ») : un vote par pièce prenait l'adresse d'une partie ou d'un autre dossier.
+// Sonnet 5.5 lit toutes les adresses trouvées avec leur phrase, le mail transféré et le dossier Klocka pressenti, et dit
+// laquelle est celle du local, et si ce dossier Klocka est bien le même bien.
+const SCHEMA_ADRESSE = { type: 'object', properties: { adresse: { type: 'string' }, ville: { type: 'string' }, dossier_klocka_meme_bien: { type: 'boolean' }, raison: { type: 'string' } }, required: ['adresse', 'ville', 'dossier_klocka_meme_bien'] };
+
+/** Pure : la question posée au modèle. */
+export function consigneAdresse({ pieces, mail = {}, dossierKlocka = null }) {
+  return [
+    `Une data room d'un investissement en murs commerciaux a été transférée par mail. Il faut nommer son dossier Google Drive « Adresse - Ville » : l'adresse du local commercial vendu ou loué, pas celle d'une partie (bailleur, locataire, vendeur, syndic, notaire, agence, entreprise, architecte).`,
+    `Le mail :`,
+    `Objet : ${String(mail.objet || '').slice(0, 300)}`,
+    `${String(mail.texte || '').slice(0, 4000)}`,
+    '',
+    `Les adresses lues dans les pièces :`,
+    ...pieces.map((p) => `- « ${p.nom_origine || p.nom} » (${p.type}) : ${[p.adresse, p.ville].filter(Boolean).join(', ') || 'aucune'}${p.preuve ? ` ; phrase : « ${p.preuve} »` : ''}`),
+    dossierKlocka ? `\nUn dossier de la plateforme semble correspondre : « ${dossierKlocka.nom} »${dossierKlocka.adresse ? `, adresse ${dossierKlocka.adresse}` : ''}. Dis s'il s'agit vraiment du même bien.` : '',
+    '',
+    `Rends l'adresse du local (numéro et voie, sans code postal) et sa ville (majuscules d'usage). La fiche du bien et la désignation des locaux du bail font foi ; le mail de l'agent aussi. Chaînes vides si rien ne permet de le dire. N'invente rien.`,
+  ].filter((x) => x !== '').join('\n');
+}
+
+async function arbitrerAdresse(entree, lire = null) {
+  const demander = lire || (async (prompt) => (await import('../llm.js')).invokeLLM({ prompt, response_json_schema: SCHEMA_ADRESSE, modele: MODELE, max_tokens: 1000 }));
+  return borne(demander(consigneAdresse(entree)), 20_000, "l'adresse du bien");
+}
+
 /** L'adresse et la ville d'un dossier Klocka, s'il les connaît. */
 function bienDuDossier(deal) {
   const lot = deal?.lots?.[0] || {};
@@ -172,11 +200,11 @@ export async function dossierDuBienDansProjets({ compte, G, deal = null, bien = 
  * Range les `fichiers` du mail ([{ nom, mime, buffer }]) dans le Drive du bien. `vise` : le dossier Klocka reconnu
  * (deal_id), s'il y en a un. Rend ce qui a été fait, pour le mail de réponse.
  */
-export async function rangerFichiersDansDrive(fichiers, { membre, lu = {}, vise = null, drive = null, classer = null } = {}) {
+export async function rangerFichiersDansDrive(fichiers, { membre, lu = {}, mail = {}, vise = null, drive = null, classer = null, adresser = null } = {}) {
   const G = drive || (await import('../google-drive.js'));
   const compte = drive ? 'test@klocka.test' : await compteDrive(membre?.email);
   if (!compte) return { fait: 'drive', trouve: false, erreur: "aucun compte Google de l'équipe n'a l'accès au Drive" };
-  const deal = vise ? Records.findBy('Deal', 'deal_id', vise) : null;
+  let deal = vise ? Records.findBy('Deal', 'deal_id', vise) : null;
 
   const lire = classer || classerPourDrive;
   const { mesurer } = await import('../llm-couts.js');
@@ -198,13 +226,25 @@ export async function rangerFichiersDansDrive(fichiers, { membre, lu = {}, vise 
       }
       const type = FAMILLES.some(([id]) => id === lu2?.type) ? lu2.type : (suggestion({ nom: f.nom }) || (/\.(png|jpe?g|webp|heic|gif)$/i.test(f.nom) ? 'photos' : 'autre'));
       const nom = lu2?.intitule ? assemblerNom({ intitule: lu2.intitule, precision: lu2.precision, date: lu2.date }, f.nom) : f.nom;
-      ranges.push({ id: `p${ranges.length + 1}`, nom, nom_origine: f.nom, type, sous: sousDossierDe(type), adresse: lu2?.adresse || '', ville: lu2?.ville || '', buffer: f.buffer, mime: f.mime || 'application/octet-stream' });
+      ranges.push({ id: `p${ranges.length + 1}`, nom, nom_origine: f.nom, type, sous: sousDossierDe(type), adresse: lu2?.adresse || '', ville: lu2?.ville || '', preuve: String(lu2?.adresse_preuve || '').slice(0, 300), buffer: f.buffer, mime: f.mime || 'application/octet-stream' });
     }
   };
   console.log(`[transfert-drive] ${fichiers.length} pièce(s) à lire pour ${membre?.email || '?'}`);
   await Promise.all(Array.from({ length: Math.min(12, fichiers.length) }, travailleur));
   // Le dossier du bien : après la lecture, qui donne son adresse quand le dossier Klocka ne la connaît pas.
-  const bien = bienDuDossier(deal) || bienDesPieces(ranges);
+  let bien = null;
+  try {
+    const duDossier = bienDuDossier(deal);
+    const { resultat: a } = await mesurer({ operation: 'classer une pièce du Drive', par: membre?.email || null, sur: deal?.deal_id || null, libelle: "l'adresse du bien" }, () =>
+      arbitrerAdresse({ pieces: ranges, mail: { objet: mail.objet || lu.objet_origine, texte: mail.texte || lu.note }, dossierKlocka: deal ? { nom: deal.nom, adresse: duDossier ? nomAdresseVille(duDossier) : null } : null }, adresser));
+    if (propre(a?.adresse) && propre(a?.ville)) bien = { adresse: propre(a.adresse), ville: propre(a.ville) };
+    // Le dossier Klocka pressenti n'est gardé que s'il s'agit du même bien : sinon ni son Drive ni son adresse.
+    if (deal && a && a.dossier_klocka_meme_bien === false) deal = null;
+    console.log(`[transfert-drive] adresse retenue : ${bien ? nomAdresseVille(bien) : 'aucune'}${a?.raison ? ` (${String(a.raison).slice(0, 160)})` : ''}`);
+  } catch (e) {
+    console.warn(`[transfert-drive] adresse : ${e?.message || e}`);
+  }
+  bien = bien || bienDuDossier(deal) || bienDesPieces(ranges);
   const trouve = await dossierDuBienDansProjets({ compte, G, deal, bien });
   if (!trouve.dossier) return { fait: 'drive', trouve: false, deal_id: deal?.deal_id || null, nom: deal?.nom || null, erreur: "je n'ai trouvé l'adresse du bien ni dans le dossier ni dans les pièces, donc pas de dossier où les ranger", n: fichiers.length };
   // Le dossier Klocka reconnu retient son Drive, s'il ne le connaissait pas.

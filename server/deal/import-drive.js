@@ -128,11 +128,40 @@ export function lireImport(dealId) {
 export const compteDuDrive = (user) => compteImport(user);
 
 /**
+ * Ce que l'import lit : un dossier (son identifiant), ou ce qu'on a choisi dans Google Drive (1er déc. 2026, Jules :
+ * « ça ouvre le Drive direct ») : des fichiers et des dossiers, chaque dossier lu en entier, rangé sous son nom.
+ */
+const MIME_DOSSIER = 'application/vnd.google-apps.folder';
+async function contenuDeLaSource(G, compte, source) {
+  if (typeof source === 'string') return G.contenuDossier(compte, source);
+  const choix = (source?.selection || []).filter((x) => x?.drive_id).slice(0, 300);
+  const dossiers = choix.filter((x) => x.mime === MIME_DOSSIER);
+  const fichiers = choix.filter((x) => x.mime !== MIME_DOSSIER).map((x) => ({ drive_id: String(x.drive_id), nom: String(x.nom || 'Sans nom').slice(0, 300), mime: String(x.mime || ''), taille: Number(x.taille) || 0, chemin: '' }));
+  let sousDossiers = 0;
+  let tronque = false;
+  for (const d of dossiers) {
+    const c = await G.contenuDossier(compte, String(d.drive_id));
+    const nom = c.dossier?.nom || d.nom || 'Dossier';
+    for (const f of c.fichiers) fichiers.push({ ...f, chemin: [nom, f.chemin].filter(Boolean).join(' / ') });
+    sousDossiers += 1 + (Number(c.sous_dossiers) || 0);
+    tronque = tronque || !!c.tronque;
+  }
+  // Un seul dossier choisi : c'est lui la source ; sinon, le choix.
+  const seul = dossiers.length === 1 && !choix.some((x) => x.mime !== MIME_DOSSIER);
+  const dossier = seul
+    ? { id: String(dossiers[0].drive_id), nom: dossiers[0].nom || null, url: `https://drive.google.com/drive/folders/${dossiers[0].drive_id}` }
+    : { id: null, nom: `${choix.length} élément${choix.length > 1 ? 's' : ''} choisi${choix.length > 1 ? 's' : ''} dans Google Drive`, url: null };
+  // Les fichiers d'un seul dossier gardent leur chemin à partir de lui, comme un dossier collé.
+  if (seul) for (const f of fichiers) f.chemin = f.chemin.split(' / ').slice(1).join(' / ');
+  return { dossier, fichiers, sous_dossiers: seul ? Math.max(0, sousDossiers - 1) : sousDossiers, tronque };
+}
+
+/**
  * L'inventaire d'un dossier Drive, sans rien télécharger : chaque fichier (sous-dossiers compris), avec ce qui ne
  * s'importera pas et pourquoi (fichier Google non exportable, plus de 50 Mo, déjà dans la Data Room).
  */
-async function inventaire(G, compte, dossierId, dealId) {
-  const contenu = await G.contenuDossier(compte, dossierId);
+async function inventaire(G, compte, source, dealId) {
+  const contenu = await contenuDeLaSource(G, compte, source);
   const deja = dealDe(dealId)?.documents_espace || [];
   const dejaLa = (f) => deja.some((d) => d.drive_source_id === f.drive_id || (f.taille > 0 && d.taille === f.taille && String(d.nom_origine || d.nom).toLowerCase() === String(f.nom).toLowerCase()));
   const fichiers = contenu.fichiers.map((f, i) => {
@@ -161,16 +190,18 @@ const SANS_COMPTE = "Aucun compte Google de l'équipe n'a l'accès Drive. Connec
 
 /**
  * Lance l'import d'un dossier Drive (son lien ou son identifiant) : tout le dossier, ou les seuls fichiers `choisis`
- * (identifiants Drive). Rend aussitôt ; `travail` est la promesse du rapatriement et des propositions (les tests
+ * (identifiants Drive), ou `selection` : ce qu'on a choisi dans le sélecteur de Google ([{ drive_id, nom, mime, taille }],
+ * dossiers compris). Rend aussitôt ; `travail` est la promesse du rapatriement et des propositions (les tests
  * l'attendent, la route non). Les fichiers non choisis restent comptés : le total est celui du Drive.
  * @param {{ uploadDir: string, user?: object, compte?: string, choisis?: string[]|null, drive?: object, classer?: Function }} options
  */
-export async function lancerImport(dealId, ref, { uploadDir, user = null, compte = null, choisis = null, type = null, drive = null, classer = classerParDefaut } = {}) {
+export async function lancerImport(dealId, ref, { uploadDir, user = null, compte = null, choisis = null, selection = null, type = null, drive = null, classer = classerParDefaut } = {}) {
   const brut = dealDe(dealId);
   if (!brut) return { ok: false, statut: 404, error: 'Dossier introuvable' };
   const G = drive || (await import('../google-drive.js'));
-  const dossierId = G.idDeDossier(ref);
-  if (!dossierId) return { ok: false, error: "Collez le lien d'un dossier Google Drive, ou choisissez-en un dans la liste." };
+  const choixDrive = Array.isArray(selection) && selection.some((x) => x?.drive_id) ? selection : null;
+  const dossierId = choixDrive ? null : G.idDeDossier(ref);
+  if (!dossierId && !choixDrive) return { ok: false, error: "Collez le lien d'un dossier Google Drive, ou choisissez-en un dans la liste." };
   const qui = compte || (await compteImport(user));
   if (!qui) return { ok: false, error: SANS_COMPTE };
   // Un import laissé en plan : ses fichiers rapatriés partent avant le nouveau.
@@ -179,15 +210,15 @@ export async function lancerImport(dealId, ref, { uploadDir, user = null, compte
   const le = new Date().toISOString();
   Records.update('Deal', dealDe(dealId).id, { import_drive: { jeton, statut: 'lecture', dossier: { id: dossierId, nom: null, url: null }, compte: qui, par: user?.email || null, le, maj_le: le, total: null, fichiers: [], type_impose: type && typeExiste(dealId, type) ? type : null } });
   const voulus = Array.isArray(choisis) ? new Set(choisis.map(String)) : null;
-  const travail = preparer(dealId, jeton, dossierId, { uploadDir, user, compte: qui, G, classer, voulus, impose: type && typeExiste(dealId, type) ? type : null }).catch((e) => {
+  const travail = preparer(dealId, jeton, choixDrive ? { selection: choixDrive } : dossierId, { uploadDir, user, compte: qui, G, classer, voulus, impose: type && typeExiste(dealId, type) ? type : null }).catch((e) => {
     console.warn(`[import-drive] ${dealId} : ${e?.message || e}`);
     majImport(dealId, jeton, (x) => { x.statut = 'erreur'; x.erreur = String(e?.message || e); });
   });
   return { ok: true, travail, ...lireImport(dealId) };
 }
 
-async function preparer(dealId, jeton, dossierId, { uploadDir, user, compte, G, classer, voulus, impose = null }) {
-  const inv = await inventaire(G, compte, dossierId, dealId);
+async function preparer(dealId, jeton, source, { uploadDir, user, compte, G, classer, voulus, impose = null }) {
+  const inv = await inventaire(G, compte, source, dealId);
   const fichiers = inv.fichiers.map((f) => (voulus && f.etat === 'attente' && !voulus.has(f.drive_id) ? { ...f, etat: 'non_choisi', raison: 'Non coché dans le Drive' } : f));
   if (!majImport(dealId, jeton, (x) => { x.dossier = inv.dossier; x.total = fichiers.length; x.sous_dossiers = inv.sous_dossiers; x.tronque = inv.tronque; x.fichiers = fichiers; })) return;
 

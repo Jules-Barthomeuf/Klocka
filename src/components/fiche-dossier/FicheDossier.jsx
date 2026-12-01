@@ -525,7 +525,8 @@ export function FicheVue({ cle, noteId: noteDuChat = null, nomDefaut = null, crm
         </div>
       </div>
       {!planche ? <ChatFiche cle={cleVue} genre={f.genre} nom={nom} noteId={noteDeLaFiche} onNote={setNoteDeLaFiche} />
-        : planche.chat ? <div className="pt-4"><ChatFiche cle={cleVue} genre={f.genre} nom={nom} noteId={noteDeLaFiche} onNote={setNoteDeLaFiche} noteDirecte={planche.onglet === "notes"} /></div> : null}
+        // En bas de la fiche (1er déc. 2026, Jules) : poussée en bas quand la fiche est courte, collée en bas en défilant.
+        : planche.chat ? <div className="sticky bottom-0 z-10 mt-auto bg-fond pt-4"><ChatFiche cle={cleVue} genre={f.genre} nom={nom} noteId={noteDeLaFiche} onNote={setNoteDeLaFiche} noteDirecte={planche.onglet === "notes"} /></div> : null}
     </div>
   );
 }

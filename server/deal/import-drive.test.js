@@ -102,3 +102,28 @@ test('sans proposition du modèle : le nom de fichier et la case devinée par le
   assert.equal(bail.nom, 'scan001.pdf');
   assert.equal(e.fichiers.find((f) => f.drive_id === 'd-photo').type, 'photos');
 });
+
+test('ce qu\'on a choisi dans Google Drive : un fichier seul et un dossier lu en entier, rangé sous son nom', async () => {
+  deal('ID9');
+  const telecharger = async (_c, id) => ({ nom: id === 'seul' ? 'Kbis.pdf' : FICHIERS.find((x) => x.drive_id === id).nom, mime: 'application/pdf', buffer: Buffer.from(`contenu ${id}`) });
+  const r = await I.lancerImport('ID9', '', { ...opts, drive: { ...drive, telechargerFichier: telecharger }, selection: [
+    { drive_id: 'seul', nom: 'Kbis.pdf', mime: 'application/pdf', taille: 5 },
+    { drive_id: 'DOSSIER12345', nom: 'Lorient - docs', mime: 'application/vnd.google-apps.folder', taille: 0 },
+  ] });
+  assert.equal(r.ok, true);
+  await r.travail;
+  const e = I.lireImport('ID9').import;
+  assert.equal(e.total, 6, 'le fichier seul et les cinq du dossier');
+  assert.equal(e.dossier.nom, '2 éléments choisis dans Google Drive');
+  assert.equal(e.fichiers.find((f) => f.drive_id === 'seul').etat, 'pret');
+  assert.equal(e.fichiers.find((f) => f.drive_id === 'd-pv').chemin, 'Lorient - docs / Copro');
+  I.annulerImport('ID9', { uploadDir });
+
+  // Un seul dossier choisi : c'est lui la source, comme un lien collé.
+  const r2 = await I.lancerImport('ID9', '', { ...opts, selection: [{ drive_id: 'DOSSIER12345', nom: 'Lorient - docs', mime: 'application/vnd.google-apps.folder' }] });
+  await r2.travail;
+  const e2 = I.lireImport('ID9').import;
+  assert.equal(e2.dossier.nom, 'Lorient - docs');
+  assert.equal(e2.fichiers.find((f) => f.drive_id === 'd-pv').chemin, 'Copro');
+  I.annulerImport('ID9', { uploadDir });
+});

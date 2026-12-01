@@ -557,7 +557,7 @@ export function NouvelleFiche({ d, onOuvrir, onFermer = null, noteId = null, ong
   const wa = d.telephone ? `https://wa.me/${String(d.telephone).replace(/\D/g, "").replace(/^0/, "33")}` : null;
   const points = useQuery({ queryKey: ["planche-fiche-points", v.cle], queryFn: () => base44.request("GET", `/api/fiche-dossier/planche/points?cle=${encodeURIComponent(v.cle)}`), enabled: !!v.resume, staleTime: 10 * 60_000, retry: false });
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-h-full flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
         <Onglets items={genres} choisi={liste || v.genre} onChoisir={(g) => setListe(g === v.genre ? null : g)} />
         {onFermer && <button type="button" onClick={onFermer} aria-label="Fermer la fiche" className="grid h-10 w-10 flex-none place-items-center rounded-full bg-surface-pleine text-craie hover:text-encre"><X className="h-4 w-4" strokeWidth={1.8} /></button>}
@@ -604,9 +604,10 @@ export function NouvelleFiche({ d, onOuvrir, onFermer = null, noteId = null, ong
               {/* Le titre hors de la carte, sans icône (1er déc. 2026, Jules). Le résumé : un texte court, une
                   idée par ligne, sans libellés (« juste un paragraphe, reviens à la ligne ») ; le paragraphe d'origine tant
                   que les lignes se préparent. */}
-              {/* Le titre en blanc ; la carte teintée de pervenche au lieu du gris (1er déc. 2026, Jules). */}
+              {/* Le titre en blanc (1er déc. 2026, Jules). */}
               <h3 className="m-0 -mb-1 px-1 text-[20px] font-normal text-encre">Résumé IA</h3>
-              <section className="flex flex-col gap-1.5 rounded-[20px] bg-pervenche/[0.14] px-5 py-4">
+              {/* La carte grise des autres, sans fond ni bord pervenche (1er déc. 2026, Jules). */}
+              <section className={`${CARTE} flex flex-col gap-1.5 px-5 py-4`}>
                 {points.data?.points?.length
                   ? points.data.points.map((p) => <p key={p.titre} className="m-0 text-[15px] leading-[1.55] text-encre [text-wrap:pretty]">{p.texte}</p>)
                   : points.isLoading ? <p className="m-0 text-[15px] text-brume">Le résumé se prépare…</p>

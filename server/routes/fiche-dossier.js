@@ -160,6 +160,32 @@ export function monterFicheDossier(app) {
     if (!r.ok) return refus(res, r);
     ok(res, r);
   }));
+  // Les discussions de l'extension (1er déc. 2026, Jules : « voir les messages qu'ils ont mis dans l'extension ») : le chat
+  // entier, gardé après chaque échange ; lu dans le Suivi par qui gère les accès seulement (server/extension-discussions.js).
+  app.post('/api/extension/discussion', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const r = (await import('../extension-discussions.js')).garder(user, req.body || {});
+    if (!r.ok) return refus(res, r);
+    ok(res, r);
+  }));
+  const lecteurDesDiscussions = async (req, res) => {
+    const user = equipe(req, res); if (!user) return null;
+    const { estSuperAdmin } = await import('../acces-pages.js');
+    if (!estSuperAdmin(user)) { res.status(403).json({ error: 'Réservé à qui gère les accès.' }); return null; }
+    const noms = new Map(Records.list('User').map((u) => [String(u.email || '').toLowerCase(), u.full_name || null]));
+    return (e) => noms.get(String(e || '').toLowerCase()) || null;
+  };
+  app.get('/api/suivi/extension/discussions', wrap(async (req, res) => {
+    const nomDe = await lecteurDesDiscussions(req, res); if (!nomDe) return;
+    const jours = Math.min(365, Math.max(1, Number(req.query.jours) || 30));
+    ok(res, { discussions: (await import('../extension-discussions.js')).lister({ jours, nomDe }) });
+  }));
+  app.get('/api/suivi/extension/discussions/:id', wrap(async (req, res) => {
+    const nomDe = await lecteurDesDiscussions(req, res); if (!nomDe) return;
+    const d = (await import('../extension-discussions.js')).lire(req.params.id, { nomDe });
+    if (!d) return res.status(404).json({ error: 'Discussion introuvable.' });
+    ok(res, d);
+  }));
   // Le Suivi de l'extension : adoption, qualité, impact (server/extension-adoption.js).
   app.get('/api/suivi/extension', wrap(async (req, res) => {
     const user = equipe(req, res); if (!user) return;

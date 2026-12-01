@@ -4,6 +4,7 @@ import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/avis";
 import { ArrowLeft, Check, ExternalLink, Folder, Loader2, Search, X } from "lucide-react";
 import MiniaturePiece from "@/components/preanalyse/MiniaturePiece";
+import { ouvrirGoogleDrive } from "@/components/ui/ajout-fichier";
 import { Visionneuse } from "@/components/preanalyse/AnalyseDocuments";
 
 // Importer depuis un Drive (1er déc. 2026, Jules : « on doit actuellement mettre un à un les documents ; on clique sur le
@@ -36,19 +37,55 @@ const useImportDrive = (dealId) => useQuery({
   refetchInterval: (q) => (q.state.data?.import?.statut === "lecture" ? 1500 : false),
 });
 
+/**
+ * Ouvrir Google Drive (1er déc. 2026, Jules : « ça doit dire Importer depuis Google Drive ; ça ouvre le Drive direct ») :
+ * le sélecteur de Google s'ouvre sur le Drive de la personne ; on y choisit un dossier ou des fichiers, et la fenêtre
+ * s'ouvre sur la relecture (cases et noms proposés). Un import en cours se reprend. Sans compte Google à soi, ou si le
+ * sélecteur ne s'ouvre pas, la fenêtre de Klocka (lien collé, dossiers de l'équipe) prend le relais.
+ * `type` : ouvert depuis une case de la Data Room, tout va dans cette case.
+ */
+export function useOuvrirGoogleDrive(dealId) {
+  const queryClient = useQueryClient();
+  const { data } = useImportDrive(dealId);
+  const [fenetre, setFenetre] = useState(null); // { type, titreType } : la fenêtre ouverte
+  const [envoi, setEnvoi] = useState(false);
+  const ouvrir = async ({ type = null, titreType = null } = {}) => {
+    if (data?.import && data.import.statut !== "erreur") { setFenetre({ type, titreType }); return; }
+    let choisis;
+    try {
+      choisis = await ouvrirGoogleDrive({ multiple: true, dossiers: true });
+    } catch (e) {
+      console.warn("[drive] sélecteur Google :", e?.message || e);
+      setFenetre({ type, titreType });
+      return;
+    }
+    if (choisis === null) { setFenetre({ type, titreType }); return; }
+    if (!choisis.length) return;
+    setEnvoi(true);
+    try {
+      const r = await base44.request("POST", `/api/preanalyse/dossiers/${dealId}/analyse-pieces/import-drive`, { body: { selection: choisis, type } });
+      queryClient.setQueryData(["import-drive", dealId], { import: r.import, cases: r.cases });
+      setFenetre({ type, titreType });
+    } catch (e) {
+      toast.error(e?.message || "Le Drive n'a pas répondu");
+    } finally {
+      setEnvoi(false);
+    }
+  };
+  return { ouvrir, envoi, enCours: data?.import || null, fenetre, fermer: () => setFenetre(null) };
+}
+
 export default function BoutonImportDrive({ dossier, onFait = null }) {
   const dealId = dossier?.deal_id;
-  const [ouvert, setOuvert] = useState(false);
-  const { data } = useImportDrive(dealId);
-  const enCours = data?.import;
+  const { ouvrir, envoi, enCours, fenetre, fermer } = useOuvrirGoogleDrive(dealId);
   return (
     <>
-      <button type="button" onClick={() => setOuvert(true)}
-        className="inline-flex h-9 flex-none items-center gap-1.5 rounded-full border border-trait px-4 text-[13px] text-craie hover:border-menthe hover:text-encre" style={{ background: "transparent" }}>
-        {enCours?.statut === "lecture" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-        {enCours ? (enCours.statut === "pret" ? "Import Drive à valider" : "Import Drive en cours") : "Importer depuis un Drive"}
+      <button type="button" onClick={() => ouvrir()} disabled={envoi}
+        className="inline-flex h-9 flex-none items-center gap-1.5 rounded-full bg-pervenche px-4 text-[13px] font-medium text-sur-pervenche outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-pervenche/50 disabled:opacity-70">
+        {(envoi || enCours?.statut === "lecture") && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+        {enCours && enCours.statut !== "erreur" ? (enCours.statut === "pret" ? "Import Drive à valider" : "Import Drive en cours") : "Importer depuis Google Drive"}
       </button>
-      {ouvert && <FenetreImportDrive dealId={dealId} onFermer={() => setOuvert(false)} onFait={onFait} />}
+      {fenetre && <FenetreImportDrive dealId={dealId} type={fenetre.type} titreType={fenetre.titreType} onFermer={fermer} onFait={onFait} />}
     </>
   );
 }
@@ -86,11 +123,11 @@ export function FenetreImportDrive({ dealId, type = null, titreType = null, onFe
   else corps = <ChoixDossier base={base} erreur={imp?.statut === "erreur" ? imp.erreur : null} onChoisir={setDossier} />;
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Importer depuis un Drive" onClick={(e) => { if (e.target === e.currentTarget) onFermer(); }}
+    <div role="dialog" aria-modal="true" aria-label="Importer depuis Google Drive" onClick={(e) => { if (e.target === e.currentTarget) onFermer(); }}
       className="animate-in fade-in fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-6 backdrop-blur-sm duration-200 max-md:p-3 md:left-[var(--k-barre-largeur,0px)]">
       <div className={`flex max-h-[88vh] w-full flex-col overflow-hidden rounded-bloc border border-bord-vif bg-fond text-encre shadow-[0_30px_80px_rgba(0,0,0,.5)] max-md:max-h-[calc(100dvh-24px)] ${imp?.statut === "pret" ? "max-w-[1180px]" : "max-w-[720px]"}`}>
         <header className="flex items-center gap-3 border-b border-trait px-5 py-4">
-          <p className="m-0 min-w-0 flex-1 truncate text-[15px] text-encre">Importer depuis un Drive{titreType && !imp ? ` dans « ${titreType} »` : ""}</p>
+          <p className="m-0 min-w-0 flex-1 truncate text-[15px] text-encre">Importer depuis Google Drive{titreType && !imp ? ` dans « ${titreType} »` : ""}</p>
           <button type="button" onClick={onFermer} className="grid h-8 w-8 place-items-center rounded-full text-ardoise hover:text-encre" style={{ background: "transparent" }} aria-label="Fermer" title="Fermer (Échap)"><X className="h-4 w-4" /></button>
         </header>
         {corps}

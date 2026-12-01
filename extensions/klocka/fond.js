@@ -86,6 +86,7 @@ async function repondre(tabId, lieu, libelle) {
   await travail(cle, "J'écris la réponse…");
   try {
     const { ou, lu } = await lireSiPermis(tabId);
+    await ecrireChat(cle, (c) => ({ ...c, titre: lu.titre || ou.libelle || c.titre || null, site: ou.site }));
     const r = await klocka("/api/extension/repondre", { methode: "POST", corps: { canal: canalDe(ou.site), titre: lu.titre || ou.libelle, fil: lu.fil, participants: lu.participants } });
     // « Ranger dans Klocka » ne se propose plus en pilule (28 nov. 2026, Jules : « je ne pense pas qu'ils le fassent ») ;
     // l'assistant sait encore le faire quand on le lui demande avec ses mots.
@@ -299,6 +300,21 @@ async function garderHistorique(cle) {
   if (r?.id && r.id !== c.conversation_id) await ecrireChat(cle, (x) => ({ ...x, conversation_id: r.id }));
 }
 
+/**
+ * Le chat entier, gardé dans Klocka après chaque échange (1er déc. 2026, Jules : « voir les discussions, les messages
+ * qu'ils ont mis dans l'extension ») : lu dans le Suivi > Extension. Le fil lu à l'écran ne part pas, seulement le chat.
+ */
+async function garderDiscussion(cle, lieu) {
+  let c = await lireChat(cle);
+  if (!c.messages.some((m) => m.de === "moi")) return;
+  if (!c.discussion) c = await ecrireChat(cle, (x) => ({ ...x, discussion: x.discussion || `ext-${nouvelId()}` }));
+  await klocka("/api/extension/discussion", { methode: "POST", corps: {
+    cle: c.discussion, mode: lieu === "libre" ? "assistant" : "message",
+    canal: c.site || (lieu === "libre" ? null : String(lieu || "").split(":")[0] || null), titre: c.titre || null,
+    messages: c.messages.map(({ id, de, le, texte, fait, brouillon, proposition, erreur, note, avis }) => ({ id, de, le, texte, fait, brouillon, proposition: proposition ? { etat: proposition.etat } : null, erreur, note, avis })),
+  } });
+}
+
 async function repondreAssistant(tabId, lieu, cle, avant, texte) {
   await travail(cle, "Je regarde…");
   let brouillon = null;
@@ -308,6 +324,7 @@ async function repondreAssistant(tabId, lieu, cle, avant, texte) {
     // 2026, Jules : « réponds au dernier mail de Pierre-Alexis » depuis l'Assistant, dans Gmail, donnait un texte à
     // copier sans avoir lu le mail).
     const { ou, lu } = lieu === "libre" ? await lirePageOuverte(tabId) : await lireSiPermis(tabId);
+    if (ou.site !== "libre") await ecrireChat(cle, (c) => ({ ...c, titre: lu.titre || ou.libelle || c.titre || null, site: ou.site }));
     const { lieux } = await reglages();
     // Ce que ses outils avaient lu (une autre conversation, un dossier) revient avec chaque réponse : sans cela, il
     // croirait ne pas l'avoir fait.
@@ -503,14 +520,16 @@ api.runtime.onMessage.addListener((msg, de, rendre) => {
   // comme si on avait cliqué sur l'extension ») ; il lui faut le numéro de son onglet.
   if (msg?.quoi === "accueil") { const id = de?.tab?.id; if (!id) { rendre?.({ error: "Onglet inconnu." }); return false; } etats.set({ [`mode:${id}`]: "accueil" }).then(() => rendre({ tabId: id })).catch(() => rendre({ tabId: id })); return true; }
   if (msg?.quoi === "envoye") { envoye(msg); return undefined; }
-  if (msg?.quoi === "repondre") repondre(tabId, lieu, msg.libelle);
-  else if (msg?.quoi === "ranger") ranger(tabId, lieu);
-  else if (msg?.quoi === "dire") dire(tabId, lieu, String(msg.texte || "").slice(0, 2000), Array.isArray(msg.liens) ? msg.liens.filter((l) => l?.cle).slice(0, 8) : []);
+  // Chaque échange fini, le chat est gardé dans Klocka pour le Suivi (garderDiscussion).
+  const puisGarder = (travailFait) => Promise.resolve(travailFait).finally(() => garderDiscussion(cleChat(tabId, lieu), lieu).catch(() => {}));
+  if (msg?.quoi === "repondre") puisGarder(repondre(tabId, lieu, msg.libelle));
+  else if (msg?.quoi === "ranger") puisGarder(ranger(tabId, lieu));
+  else if (msg?.quoi === "dire") puisGarder(dire(tabId, lieu, String(msg.texte || "").slice(0, 2000), Array.isArray(msg.liens) ? msg.liens.filter((l) => l?.cle).slice(0, 8) : []));
   // Une nouvelle conversation de l'assistant : l'ancienne reste dans l'Historique de la page Assistant.
   else if (msg?.quoi === "effacer") etats.remove(cleChat(tabId, lieu));
-  else if (msg?.quoi === "valider") valider(tabId, lieu, msg.id, msg.garde, msg.reponses);
+  else if (msg?.quoi === "valider") puisGarder(valider(tabId, lieu, msg.id, msg.garde, msg.reponses));
   else if (msg?.quoi === "laisser") laisser(tabId, lieu, msg.id);
-  else if (msg?.quoi === "avis") noterAvis(tabId, lieu, msg.id, typeof msg.note === "number" && msg.note >= 0.5 && msg.note <= 5 && Number.isInteger(msg.note * 2) ? msg.note : null);
+  else if (msg?.quoi === "avis") puisGarder(noterAvis(tabId, lieu, msg.id, typeof msg.note === "number" && msg.note >= 0.5 && msg.note <= 5 && Number.isInteger(msg.note * 2) ? msg.note : null));
   return undefined;
 });
 

@@ -19,6 +19,9 @@ import fs from 'fs';
 import path from 'path';
 import { UPLOAD_DIR, compteAutorise, currentUser, ok, upload, uploadVideo, wrap } from '../contexte.js';
 
+// Les étapes du menu d'un dossier (ETAPES_MENU de src/lib/dossiers-architecture.js) qu'une ouverture peut reprendre.
+const VUES_PARTAGEES = new Set(['preanalyse', 'analyse', 'video', 'projet', 'offre', 'bancaire']);
+
 /** Monte les routes « preanalyse » sur l'application. */
 export function monterPreanalyse(app) {
   // ---------------------------------------------------------------------------
@@ -353,6 +356,19 @@ export function monterPreanalyse(app) {
     Records.update('Deal', brut.id, { frise_validee: n });
     if (n) ajouterSuiviDeal(Records.get('Deal', brut.id), { type: 'etape_validee', detail: `Étape ${n} validée` }, currentUser(req));
     ok(res, { frise_validee: n });
+  }));
+
+  // L'étape regardée en dernier par l'équipe (1er déc. 2026, Jules : « lorsqu'on ouvre un dossier, ça doit ouvrir à
+  // l'étape dernièrement consultée par les personnes de l'équipe »). Regarder n'est pas modifier : la date du dossier
+  // ne bouge pas, ni son rang dans la liste.
+  app.post('/api/preanalyse/dossiers/:dealId/vue', wrap((req, res) => {
+    const brut = Records.findBy('Deal', 'deal_id', req.params.dealId);
+    if (!brut) return res.status(404).json({ error: 'Dossier introuvable' });
+    const vue = String(req.body?.vue || '');
+    if (!VUES_PARTAGEES.has(vue)) return res.status(400).json({ error: 'Étape inconnue' });
+    const derniere_vue = { vue, par: currentUser(req)?.email || null, le: new Date().toISOString() };
+    Records.update('Deal', brut.id, { derniere_vue }, { garderDate: true });
+    ok(res, { derniere_vue });
   }));
 
   // Changer qui s'occupe du dossier : la liste des responsables, remplacée.

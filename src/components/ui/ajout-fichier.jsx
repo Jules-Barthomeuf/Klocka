@@ -43,11 +43,11 @@ function chargerPicker() {
 }
 
 /**
- * Ouvre le Drive de la personne, l'interface de Google (4 nov. 2026, Jules : « il faut que ça ouvre le vrai Google
- * Drive et on va sélectionner les documents qu'on veut »). Rend les fichiers choisis, en `File`, ou [] si on ferme.
- * `null` : pas de compte Google avec le Drive. Lève si Google refuse (clé, sélecteur non activé) : la liste prend le relais.
+ * Le sélecteur de Google, ouvert sur le Drive de la personne. Rend ce qu'on y a choisi, sans le rapatrier :
+ * [{ drive_id, nom, mime, taille }], [] si on ferme, `null` sans compte Google avec le Drive. `dossiers` : un dossier se
+ * choisit aussi (l'import de la Data Room le lit en entier). Lève si Google refuse (clé, sélecteur non activé).
  */
-async function choisirDansLeDrive({ multiple = true } = {}) {
+export async function ouvrirGoogleDrive({ multiple = true, dossiers = false } = {}) {
   // Sans clé à lui, le sélecteur de Google refuse de s'ouvrir : la liste prend le relais.
   if (!import.meta.env.VITE_GOOGLE_PICKER_KEY) throw new Error("VITE_GOOGLE_PICKER_KEY absente");
   const [infos] = await Promise.all([base44.request("GET", "/api/drive/jeton"), chargerPicker()]);
@@ -56,14 +56,14 @@ async function choisirDansLeDrive({ multiple = true } = {}) {
   const cle = import.meta.env.VITE_GOOGLE_PICKER_KEY || null;
   const P = window.google.picker;
   const choisis = await new Promise((ok) => {
-    const vue = new P.DocsView(P.ViewId.DOCS).setIncludeFolders(true).setSelectFolderEnabled(false).setOwnedByMe(false);
+    const vue = new P.DocsView(P.ViewId.DOCS).setIncludeFolders(true).setSelectFolderEnabled(dossiers).setOwnedByMe(false);
     const constructeur = new P.PickerBuilder()
       .addView(vue)
-      .addView(new P.DocsView(P.ViewId.DOCS).setEnableDrives(true).setIncludeFolders(true))
+      .addView(new P.DocsView(P.ViewId.DOCS).setEnableDrives(true).setIncludeFolders(true).setSelectFolderEnabled(dossiers))
       .addView(new P.DocsView(P.ViewId.RECENTLY_PICKED))
       .setOAuthToken(infos.jeton)
       .setLocale("fr")
-      .setTitle("Choisir dans Google Drive")
+      .setTitle(dossiers ? "Choisir un dossier ou des fichiers dans Google Drive" : "Choisir dans Google Drive")
       .setCallback((d) => {
         if (d[P.Response.ACTION] === P.Action.PICKED) ok(d[P.Response.DOCUMENTS] || []);
         else if (d[P.Response.ACTION] === P.Action.CANCEL) ok([]);
@@ -75,9 +75,20 @@ async function choisirDansLeDrive({ multiple = true } = {}) {
     const picker = constructeur.build();
     picker.setVisible(true);
   });
+  return choisis.map((doc) => ({ drive_id: doc[P.Document.ID], nom: doc[P.Document.NAME], mime: doc[P.Document.MIME_TYPE], taille: Number(doc.sizeBytes) || 0 }));
+}
+
+/**
+ * Ouvre le Drive de la personne, l'interface de Google (4 nov. 2026, Jules : « il faut que ça ouvre le vrai Google
+ * Drive et on va sélectionner les documents qu'on veut »). Rend les fichiers choisis, en `File`, ou [] si on ferme.
+ * `null` : pas de compte Google avec le Drive. Lève si Google refuse (clé, sélecteur non activé) : la liste prend le relais.
+ */
+async function choisirDansLeDrive({ multiple = true } = {}) {
+  const choisis = await ouvrirGoogleDrive({ multiple });
+  if (choisis === null) return null;
   const faits = [];
-  for (const doc of choisis) {
-    const f = { id: doc[P.Document.ID], nom: doc[P.Document.NAME], mime: doc[P.Document.MIME_TYPE] };
+  for (const c of choisis) {
+    const f = { id: c.drive_id, nom: c.nom, mime: c.mime };
     try { faits.push(await fichierDuDrive(f)); } catch (e) { toast.error(e?.message || "Fichier non rapatrié"); }
   }
   return faits;

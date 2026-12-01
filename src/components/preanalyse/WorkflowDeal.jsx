@@ -328,6 +328,9 @@ function etapeCompletee(dossier) {
   return 1;
 }
 
+// Les étapes du menu qu'une ouverture reprend (la même liste que la route /vue du serveur).
+const VUES_PARTAGEES = new Set(["preanalyse", "analyse", "video", "projet", "offre", "bancaire"]);
+
 // Étape la plus avancée déverrouillée selon le statut.
 // L'étape atteinte vient du serveur (etape_max, débloquée explicitement).
 function etapeDebloquee(dossier) {
@@ -363,20 +366,29 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
   const dupliquer = useDupliquerDossier();
   // En aperçu, tout est déverrouillé pour parcourir les écrans librement.
   const debloquee = apercu ? ETAPES.length : etapeDebloquee(dossier);
-  // L'étape ouverte en arrivant (26 nov. 2026, Jules) : celle où en est le dossier (etapeAuto) ; dans la même session,
-  // celle qu'on a laissée (le passage du mode IA au mode normal reconstruit ce composant, 21 oct. 2026) ou celle choisie
-  // depuis l'éditeur du projet. Plus de mémoire d'une session à l'autre.
+  // L'étape ouverte en arrivant (1er déc. 2026, Jules : « ça doit ouvrir à l'étape dernièrement consultée par les
+  // personnes de l'équipe ») : la dernière regardée, par soi ou par un collègue (`derniere_vue` du serveur, ou celle de
+  // cette session si elle est plus récente : le passage du mode IA au mode normal reconstruit ce composant) ; sans
+  // elle, celle où en est le dossier (etapeAuto, 26 nov. 2026).
   const cleVue = dossier?.deal_id && !apercu ? `klocka_vue_${dossier.deal_id}` : null;
   const vueDeDepart = () => {
     let g = null;
-    try { g = cleVue ? sessionStorage.getItem(cleVue) : null; } catch { /* sans mémoire */ }
-    for (const id of [g, dossier ? etapeAuto(dossier) : null]) if (id && PORTE[id] && PORTE[id] <= debloquee) return id;
+    try { g = cleVue ? JSON.parse(sessionStorage.getItem(cleVue) || "null") : null; } catch { g = null; }
+    const equipe = dossier?.derniere_vue || null;
+    const recente = [g, equipe].filter((x) => x?.vue).sort((a, b) => String(b.le || "").localeCompare(String(a.le || "")))[0]?.vue;
+    for (const id of [recente, dossier ? etapeAuto(dossier) : null]) if (id && PORTE[id] && PORTE[id] <= debloquee) return id;
     return vueDeLaPorte(Math.max(2, Math.min(debloquee, etapeCompletee(dossier))), dossier);
   };
   const [etape, setEtapeBrut] = useState(() => (apercu ? 2 : PORTE[vueDeDepart()] || 2));
   const setEtape = (n) => setEtapeBrut(n);
   const [vue, setVueBrut] = useState(() => (apercu ? vueDeLaPorte(2, dossier) : vueDeDepart()));
-  const setVue = (v) => { setVueBrut(v); try { if (cleVue) sessionStorage.setItem(cleVue, v); } catch { /* sans mémoire */ } };
+  // `partager` : l'étape regardée est dite au serveur, pour la prochaine ouverture de quiconque dans l'équipe.
+  const retenirVue = (v, partager = true) => {
+    const le = new Date().toISOString();
+    try { if (cleVue) sessionStorage.setItem(cleVue, JSON.stringify({ vue: v, le })); } catch { /* sans mémoire */ }
+    if (partager && cleVue && VUES_PARTAGEES.has(v)) base44.request("POST", `/api/preanalyse/dossiers/${dossier.deal_id}/vue`, { body: { vue: v } }).catch(() => {});
+  };
+  const setVue = (v, partager = true) => { setVueBrut(v); retenirVue(v, partager); };
   useEffect(() => { if (dossier && PORTE[vue] !== etape) setVue(vueDeLaPorte(etape, dossier)); }, [etape]);
   useEffect(() => { onVue?.(dossier ? vue : null); }, [vue, dossier?.deal_id]);
   // Sans dossier (dépôt direct d'une fiche) l'étape se lit sur la porte ; avec un dossier, sur la frise.
@@ -537,10 +549,11 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
   const ouvrirLeProjet = () => navigate(`/Projets?id=${encodeURIComponent(dossier.projet_id)}`);
   useEffect(() => {
     // Le projet vient d'être créé depuis l'étape : on y entre ; le retour arrière ramène à l'Analyse.
-    if (vue === "projet" && dossier?.projet_id && !apercu) { setVue("analyse"); ouvrirLeProjet(); }
+    // Sans le dire à l'équipe : le Projet reste l'étape regardée en dernier.
+    if (vue === "projet" && dossier?.projet_id && !apercu) { setVue("analyse", false); ouvrirLeProjet(); }
   }, [vue, dossier?.projet_id]);
   const allerA = async (id) => {
-    if (id === "projet" && dossier?.projet_id && !apercu) { ouvrirLeProjet(); return; }
+    if (id === "projet" && dossier?.projet_id && !apercu) { retenirVue("projet"); ouvrirLeProjet(); return; }
     const porte = PORTE[id];
     if (dossier && !apercu && porte > debloquee) {
       if (!(await passerVersEtape(porte))) return;

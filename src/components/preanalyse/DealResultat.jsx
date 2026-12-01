@@ -1469,9 +1469,11 @@ function PanneauFiche({ dossier, onFermer }) {
     window.addEventListener("keydown", echap);
     return () => window.removeEventListener("keydown", echap);
   }, [onFermer]);
+  // Le fond de Chiffres clés, plein (1er déc. 2026, Jules : « voir la fiche, calculatrice : le même fond que Chiffres clés ») ;
+  // la calculatrice l'a déjà (k-verre-plein).
   return createPortal(
     <div role="dialog" aria-label="Fiche commerciale"
-      className="fixed inset-y-0 right-0 z-[70] flex w-[min(760px,52vw)] flex-col border-l border-trait bg-fond shadow-[0_0_60px_rgb(0_0_0/0.35)] duration-300 animate-in slide-in-from-right-4 max-md:w-full">
+      className="k-verre-plein fixed inset-y-0 right-0 z-[70] flex w-[min(760px,52vw)] flex-col !border-y-0 !border-r-0 shadow-[0_0_60px_rgb(0_0_0/0.35)] duration-300 animate-in slide-in-from-right-4 max-md:w-full">
       <div className="flex items-center justify-between gap-4 px-5 py-4">
         <p className="m-0 text-[15px] text-encre">Fiche commerciale</p>
         <button type="button" onClick={onFermer} aria-label="Fermer la fiche"

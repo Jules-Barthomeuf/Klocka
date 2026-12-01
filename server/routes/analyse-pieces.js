@@ -101,7 +101,15 @@ export function monterAnalysePieces(app) {
     const { lancerImport } = await import('../deal/import-drive.js');
     const choisis = Array.isArray(req.body?.fichiers) ? req.body.fichiers.map(String) : null;
     const type = req.body?.type ? String(req.body.type) : null;
-    const { travail: _t, ...r } = await lancerImport(req.params.dealId, String(req.body?.dossier || ''), { uploadDir: UPLOAD_DIR, user: currentUser(req), choisis, type });
+    // Ce qu'on a choisi dans Google Drive (le sélecteur de Google, ouvert avec le propre compte de la personne) : le même
+    // compte le rapatrie, celui qui a le droit de lire ces fichiers.
+    const selection = Array.isArray(req.body?.selection) ? req.body.selection.slice(0, 300) : null;
+    let compte = null;
+    if (selection) {
+      const { listAccounts } = await import('../email.js');
+      compte = (listAccounts(currentUser(req)?.email) || []).find((a) => a.peut_drive)?.id || null;
+    }
+    const { travail: _t, ...r } = await lancerImport(req.params.dealId, String(req.body?.dossier || ''), { uploadDir: UPLOAD_DIR, user: currentUser(req), choisis, selection, compte, type });
     if (!r.ok) return res.status(r.statut || 400).json({ error: r.error });
     ok(res, r);
   }));

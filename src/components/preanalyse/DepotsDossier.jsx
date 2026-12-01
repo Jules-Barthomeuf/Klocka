@@ -8,7 +8,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Check, ExternalLink, HardDrive, Loader2, Monitor, Plus, X } from "lucide-react";
 import MiniaturePiece from "@/components/preanalyse/MiniaturePiece";
 import TexteEnPlace from "@/components/ui/texte-en-place";
-import BoutonImportDrive, { FenetreImportDrive } from "@/components/preanalyse/ImportDepuisDrive";
+import BoutonImportDrive, { FenetreImportDrive, useOuvrirGoogleDrive } from "@/components/preanalyse/ImportDepuisDrive";
 import PanneauSource from "@/components/preanalyse/PanneauSource";
 import { Visionneuse } from "@/components/preanalyse/AnalyseDocuments";
 
@@ -36,7 +36,8 @@ export default function DepotsDossier({ dossier, apercu = false, onRefresh = nul
   // La pièce ouverte pour la voir (1er déc. 2026, Jules : « on clique et on ne peut pas voir le document »), et la case
   // dont on importe depuis un Drive.
   const [vue, setVue] = useState(null);
-  const [driveVers, setDriveVers] = useState(null);
+  // Depuis Google Drive, dans cette case : le sélecteur de Google s'ouvre, puis la relecture.
+  const drive = useOuvrirGoogleDrive(apercu ? null : dealId);
   const url = (chemin) => `/api/preanalyse/dossiers/${dealId}/analyse-pieces/${chemin}`;
   const rafraichir = () => { queryClient.invalidateQueries({ queryKey: ["depots", dealId] }); queryClient.invalidateQueries({ queryKey: ["analyse-pieces", dealId] }); queryClient.invalidateQueries({ queryKey: ["autres-pieces", dealId] }); onRefresh?.(); };
 
@@ -71,14 +72,14 @@ export default function DepotsDossier({ dossier, apercu = false, onRefresh = nul
       {data.emplacements.map((e) => (
         <Depot key={e.id} e={e} occupe={enCours === e.id} infos={e.id === "fiche" ? <InfosDuBien dealId={dealId} onFait={rafraichir} /> : null}
           onDeposer={(fichiers) => fichiers.length && deposer.mutate({ type: e.id, fichiers })}
-          onDrive={() => setDriveVers(e)} onVoir={setVue}
+          onDrive={() => drive.ouvrir({ type: e.id === "autre" ? null : e.id, titreType: e.titre })} onVoir={setVue}
           onRetirer={setARetirer}
           onRetirerType={() => geste.mutate({ chemin: url(`types/${e.id}/retirer`), corps: {}, message: "Type retiré" })}
           onContexte={(id, contexte) => geste.mutate({ chemin: url(`documents/${id}/contexte`), corps: { contexte } })}
           onAnalyser={(d) => geste.mutate({ chemin: url(`documents/${d.id}/analyser`), corps: {}, message: "Lecture lancée : seules les lignes vides se remplissent" })} />
       ))}
       <NouveauType occupe={enCours === "nouveau"} onImporter={(titre, contexte, fichiers) => deposer.mutateAsync({ titre, contexte, fichiers })} />
-      {driveVers && <FenetreImportDrive dealId={dealId} type={driveVers.id === "autre" ? null : driveVers.id} titreType={driveVers.titre} onFermer={() => setDriveVers(null)} onFait={rafraichir} />}
+      {drive.fenetre && <FenetreImportDrive dealId={dealId} type={drive.fenetre.type} titreType={drive.fenetre.titreType} onFermer={drive.fermer} onFait={rafraichir} />}
       {vue && (
         <PanneauSource key={vue.id} onFermer={() => setVue((x) => (x?.id === vue.id ? null : x))} className="overflow-y-auto overscroll-contain p-4 max-md:p-3 max-md:pt-[max(12px,env(safe-area-inset-top))]">
           {(fermer) => <Visionneuse dealId={dealId} extraction={{ document_id: vue.id, document_url: vue.url, document_mime: vue.mime, document_nom: vue.nom_propose || vue.nom }} onFermer={fermer} />}
@@ -333,7 +334,7 @@ function Depot({ e, occupe, infos = null, onDeposer, onDrive, onVoir, onRetirer,
           </button>
           <button type="button" role="menuitem" onClick={() => { setChoix(false); onDrive(); }}
             className="flex w-full items-center gap-2.5 rounded-champ px-3 py-2 text-left text-[13.5px] text-craie hover:bg-encre/[0.05] hover:text-encre" style={{ background: "transparent" }}>
-            <HardDrive className="h-4 w-4 text-ardoise" /> Depuis un Drive
+            <HardDrive className="h-4 w-4 text-ardoise" /> Depuis Google Drive
           </button>
         </div>
       )}

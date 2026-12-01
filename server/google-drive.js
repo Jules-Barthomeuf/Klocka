@@ -380,7 +380,7 @@ export function idDeDossier(texte) {
 /** Un dossier du Drive par son identifiant : { id, nom, url }, ou null s'il n'existe plus, est à la corbeille ou n'est pas un dossier. */
 export async function lireDossier(compteEmail, dossierId) {
   if (!dossierId) return null;
-  const token = await accessTokenFor(compteDrive(compteEmail));
+  const token = await accessTokenFor(await compteDriveEffectif(compteEmail));
   try {
     const f = await driveFetch(token, `${DRIVE_API}/files/${encodeURIComponent(dossierId)}?fields=id,name,mimeType,webViewLink,trashed&supportsAllDrives=true`);
     if (f.trashed || f.mimeType !== DOSSIER_MIME) return null;
@@ -388,6 +388,43 @@ export async function lireDossier(compteEmail, dossierId) {
   } catch {
     return null;
   }
+}
+
+/**
+ * Les dossiers de « Klocka Projets » (le dossier d'accueil des projets : Projets du Drive partagé, sinon Klocka Projets),
+ * par le compte qui le voit (1er déc. 2026 : un compte sans accès cherchait dans son propre Drive et tombait n'importe où).
+ * @returns {{ racine: {id, url, chemin}, dossiers: Array<{id, nom, url}>, compte: string }}
+ */
+export async function dossiersDesProjets(compteEmail) {
+  const account = await compteDriveEffectif(compteEmail);
+  const token = await accessTokenFor(account);
+  const { dossier: racine, driveId, chemin } = await assurerDossierProjets(token);
+  const dossiers = [];
+  let pageToken = null;
+  do {
+    const params = new URLSearchParams({
+      q: `'${q(racine.id)}' in parents and mimeType = '${DOSSIER_MIME}' and trashed = false`,
+      fields: 'nextPageToken,files(id,name,webViewLink)',
+      pageSize: '500',
+      supportsAllDrives: 'true',
+      includeItemsFromAllDrives: 'true',
+      ...(driveId ? { corpora: 'drive', driveId } : {}),
+      ...(pageToken ? { pageToken } : {}),
+    });
+    const data = await driveFetch(token, `${DRIVE_API}/files?${params}`);
+    for (const f of data.files || []) dossiers.push({ id: f.id, nom: f.name, url: f.webViewLink || `https://drive.google.com/drive/folders/${f.id}` });
+    pageToken = data.nextPageToken || null;
+  } while (pageToken && dossiers.length < 5000);
+  return { racine: { id: racine.id, url: racine.webViewLink || `https://drive.google.com/drive/folders/${racine.id}`, chemin }, dossiers, compte: account.email };
+}
+
+/** Crée (ou retrouve, au même nom) un dossier dans « Klocka Projets ». */
+export async function creerDossierProjet(compteEmail, nom) {
+  const account = await compteDriveEffectif(compteEmail);
+  const token = await accessTokenFor(account);
+  const { dossier: racine, driveId } = await assurerDossierProjets(token);
+  const d = await assurerDossier(token, nom, racine.id, driveId);
+  return { id: d.id, nom: d.name || nom, url: d.webViewLink || `https://drive.google.com/drive/folders/${d.id}` };
 }
 
 /** Les dossiers du Drive, les plus récemment modifiés d'abord, filtrés par nom. Les Drive partagés compris. */

@@ -1,28 +1,19 @@
-// Une data room transférée à sourcing@, rangée dans le Drive du dossier (1er déc. 2026, Jules : « transférer à sourcing,
-// lui dire rentre cette data room dans le dossier Drive. Ça va chercher le dossier dans le Drive. S'il existe, il range
-// les documents dedans. S'il n'existe pas, ça ne le range pas. Il faut que ça les range dans des sous-dossiers : PV,
-// copropriété, diagnostics, bail… Ça lui répond par mail : j'ai bien mis les pièces dans le Drive, avec un lien »).
+// Une data room transférée à sourcing@, rangée dans le Drive du bien (1er déc. 2026, Jules : « transférer à sourcing, lui
+// dire rentre cette data room dans le dossier Drive ; il faut que ça les range dans des sous-dossiers : PV, copropriété,
+// diagnostics, bail… Ça lui répond par mail : j'ai bien mis les pièces dans le Drive, avec un lien »).
 //
 // Rien n'entre dans la plateforme : la Data Room se remplit ensuite par « Importer depuis Google Drive », après que
-// l'équipe a regardé le Drive. Le dossier Drive se cherche, il ne se crée jamais :
-//   1. le dossier Klocka reconnu (l'agent d'origine, le nom ou la ville dans le message) et son Drive retenu ;
-//   2. sinon un dossier du Drive au nom du dossier Klocka ;
-//   3. sinon un dossier du Drive dont le nom reprend les mots du message et de l'objet.
-// Chaque pièce est lue (deux pages, comme l'import Drive), nommée (« Bail commercial - SARL RIMEL - 16.03.2026.pdf ») et
-// posée dans le sous-dossier de sa famille ; une pièce de même nom déjà là n'est pas redéposée.
+// l'équipe a regardé le Drive. Le dossier du bien est dans « Klocka Projets » (Jules, même jour : « ça a mis le projet dans
+// klocka instagram poste ; je veux que ça crée un dossier dans Klocka Projets au format Adresse - Ville ») :
+//   1. le Drive déjà retenu du dossier Klocka reconnu ;
+//   2. sinon, dans Klocka Projets, le dossier dont le nom porte l'adresse et la ville du bien ;
+//   3. sinon, il y est créé : « 12 rue Foch - Lorient ».
+// L'adresse et la ville sont celles du dossier Klocka reconnu, sinon celles que les pièces donnent (le bail d'abord).
+// Chaque pièce est lue par Sonnet 5.5, nommée (« Bail commercial - SARL RIMEL - 16.03.2026.pdf ») et posée dans le
+// sous-dossier de sa famille ; une pièce de même nom déjà là n'est pas redéposée.
 
 import { Records } from '../db.js';
-import { TYPES } from './analyse-pieces.js';
 import { assemblerNom } from './data-room.js';
-import { nomDossierDrive } from './nom-drive.js';
-
-const sansAccents = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-const VIDES = new Set(['drive', 'google', 'dossier', 'dossiers', 'data', 'room', 'dataroom', 'rentre', 'rentrer', 'range', 'ranger', 'mets', 'mettre', 'dans', 'cette', 'ces', 'les', 'des', 'pieces', 'piece', 'documents', 'document', 'merci', 'stp', 'svp', 'pour', 'avec', 'sans', 'bien', 'murs', 'local', 'commercial', 'commerce', 'rue', 'avenue', 'boulevard', 'place', 'transfert', 'forwarded', 'message', 'bonjour', 'cordialement', 'voici', 'ensemble', 'tous', 'toutes']);
-/** Pure : les mots qui peuvent nommer un dossier (« Data room Lorient 12 rue Foch » → lorient, foch). */
-export const motsDuMessage = (s) => [...new Set(sansAccents(s).split(/[^a-z0-9]+/).filter((m) => m.length >= 4 && !VIDES.has(m) && !/^\d+$/.test(m)))];
-
-/** Les cases d'une data room, sans dossier Klocka : les types de la Data Room. */
-const CASES = TYPES.map((t) => ({ id: t.id, titre: t.titre }));
 
 // La lecture de chaque pièce (1er déc. 2026, Jules : « c'est très important que ça aille bien regarder chaque document et
 // le mettre dans le bon sous-dossier ; un bon modèle ») : Sonnet 5.5, jusqu'à quatre pages de texte, et les sous-dossiers
@@ -50,9 +41,11 @@ const consigneDrive = (nom) => [
   `- "intitule" : ce qu'est le document, court, avec les mots du métier (« Bail commercial », « Avenant n°2 au bail », « PV d'AG », « Règlement de copropriété », « DPE », « Permis de construire »…) ;`,
   `- "precision" : ce qui la distingue des autres pièces, cinq mots au plus (le locataire d'un bail, le type d'un diagnostic, l'année d'une AG) ; chaîne vide si rien d'utile ;`,
   `- "date" : la date qui la situe, JJ.MM.AAAA, « mois AAAA » pour une quittance, « AAAA » pour un avis d'impôt ; chaîne vide si elle n'en dit pas.`,
+  `- "adresse" : le numéro et la voie du local commercial dont parle la pièce (« 12 rue Foch »), sans code postal ni ville ; pas l'adresse d'une partie, d'un notaire ou d'un syndic ; chaîne vide si la pièce ne la donne pas ;`,
+  `- "ville" : la commune de ce local, avec ses majuscules d'usage (« Lorient », « Saint-Nazaire ») ; chaîne vide si la pièce ne la donne pas.`,
   `N'invente rien.`,
 ].join('\n');
-const SCHEMA_DRIVE = { type: 'object', properties: { type: { type: 'string', enum: FAMILLES.map(([id]) => id) }, intitule: { type: 'string' }, precision: { type: 'string' }, date: { type: 'string' } }, required: ['type', 'intitule', 'precision', 'date'] };
+const SCHEMA_DRIVE = { type: 'object', properties: { type: { type: 'string', enum: FAMILLES.map(([id]) => id) }, intitule: { type: 'string' }, precision: { type: 'string' }, date: { type: 'string' }, adresse: { type: 'string' }, ville: { type: 'string' } }, required: ['type', 'intitule', 'precision', 'date', 'adresse', 'ville'] };
 /** Pure : le sous-dossier d'un type. */
 export const sousDossierDe = (type) => (FAMILLES.find(([id]) => id === type) || FAMILLES[FAMILLES.length - 1])[1];
 
@@ -71,7 +64,7 @@ async function classerPourDrive({ buffer, mime, nom }) {
   }
   if (!/pdf|word|officedocument|text\/|rtf|opendocument/i.test(mime || '')) return null;
   const { generateFromDocument } = await import('../llm.js');
-  const brut = String(await generateFromDocument({ buffer, mimetype: mime, nom, prompt: `${prompt}\nRéponds UNIQUEMENT en JSON : {"type": "...", "intitule": "...", "precision": "...", "date": "..."}` }) || '');
+  const brut = String(await generateFromDocument({ buffer, mimetype: mime, nom, prompt: `${prompt}\nRéponds UNIQUEMENT en JSON : {"type": "...", "intitule": "...", "precision": "...", "date": "...", "adresse": "...", "ville": "..."}` }) || '');
   return JSON.parse(brut.slice(brut.indexOf('{'), brut.lastIndexOf('}') + 1));
 }
 
@@ -83,45 +76,62 @@ async function compteDrive(email) {
   return comptes.find((a) => String(a.email).toLowerCase() === voulu)?.email || comptes[0]?.email || null;
 }
 
-/**
- * Pure : le meilleur dossier parmi `dossiers` pour ces `mots` : le plus de mots dans son nom, au moins deux (un seul s'il
- * n'y en a qu'un à chercher), et seul en tête. Les sous-dossiers de rangement (« 01 Bail ») ne comptent pas.
- */
-export function meilleurDossier(dossiers, mots) {
-  if (!mots.length) return null;
-  const vus = new Map();
-  for (const d of dossiers) {
-    if (/^\d{2}\s/.test(d.nom || '')) continue;
-    const nom = sansAccents(d.nom);
-    const score = mots.filter((m) => nom.includes(m)).length;
-    if (score) vus.set(d.id, { ...d, score });
-  }
-  const tries = [...vus.values()].sort((a, b) => b.score - a.score);
-  const min = mots.length === 1 ? 1 : 2;
-  if (!tries[0] || tries[0].score < min) return null;
-  if (tries[1] && tries[1].score === tries[0].score) return null;
-  return tries[0];
+const sansAccents = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const propre = (s) => String(s || '').replace(/[\\/:*?"<>|\n\r\t]+/g, ' ').replace(/\s+/g, ' ').trim();
+const GENERIQUES = new Set(['rue', 'avenue', 'av', 'boulevard', 'bd', 'place', 'pl', 'chemin', 'route', 'allee', 'impasse', 'quai', 'cours', 'square', 'passage', 'faubourg', 'de', 'du', 'des', 'la', 'le', 'les', 'l', 'd', 'et', 'bis', 'ter']);
+const motsUtiles = (s) => sansAccents(s).split(/[^a-z0-9]+/).filter((m) => m && !GENERIQUES.has(m));
+
+/** Pure : le nom du dossier Drive d'un bien, « Adresse - Ville » (« 12 rue Foch - Lorient »). */
+export const nomAdresseVille = ({ adresse, ville }) => [propre(adresse), propre(ville)].filter(Boolean).join(' - ').slice(0, 120);
+
+/** Pure : un nom de dossier désigne-t-il ce bien ? Sa ville et chaque mot de sa voie (numéro compris) y sont, dans un ordre ou l'autre. */
+export function dossierDuBien(nom, bien) {
+  const mots = new Set(motsUtiles(nom));
+  const ville = motsUtiles(bien.ville);
+  const voie = motsUtiles(bien.adresse);
+  return ville.length > 0 && voie.length > 0 && [...ville, ...voie].every((m) => mots.has(m));
 }
 
-/** Le dossier Drive du bien, cherché sans jamais le créer. Rend { dossier: {id, nom, url}, deal, par } ou { dossier: null }. */
-export async function trouverDossierDrive({ compte, G, deal = null, lu = {} }) {
+// Ce qui dit le mieux où est le bien : le bail et la fiche d'abord.
+const POIDS = { bail: 4, fiche: 3, avenants: 2, diagnostics: 2, taxe_fonciere: 2, quittances: 2, rcp: 1, pv_ag: 1 };
+/** Pure : l'adresse et la ville du bien d'après les pièces lues, la plus appuyée (par le bail d'abord). */
+export function bienDesPieces(lues) {
+  const votes = new Map();
+  for (const l of lues) {
+    if (!propre(l?.adresse) || !propre(l?.ville)) continue;
+    const cle = `${motsUtiles(l.adresse).join(' ')}|${motsUtiles(l.ville).join(' ')}`;
+    const v = votes.get(cle) || { adresse: propre(l.adresse), ville: propre(l.ville), poids: 0 };
+    v.poids += POIDS[l.type] || 1;
+    votes.set(cle, v);
+  }
+  const [meilleur] = [...votes.values()].sort((a, b) => b.poids - a.poids);
+  return meilleur ? { adresse: meilleur.adresse, ville: meilleur.ville } : null;
+}
+
+/** L'adresse et la ville d'un dossier Klocka, s'il les connaît. */
+function bienDuDossier(deal) {
+  const lot = deal?.lots?.[0] || {};
+  const a = lot?.lot?.adresse?.valeur || {};
+  const ville = propre(lot?.enrichissement?.commune?.nom || a.ville);
+  const adresse = propre(a.rue);
+  // « SAINT-NAZAIRE » s'écrit « Saint-Nazaire » dans le nom du dossier.
+  return adresse && ville ? { adresse, ville: ville.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase()) } : null;
+}
+
+/**
+ * Le dossier du bien dans Klocka Projets : le Drive retenu du dossier Klocka, sinon celui qui porte son adresse et sa
+ * ville, sinon créé « Adresse - Ville ». Rend { dossier: {id, nom, url}, par: 'dossier' | 'trouve' | 'cree' } ou { dossier: null }.
+ */
+export async function dossierDuBienDansProjets({ compte, G, deal = null, bien = null }) {
   if (deal?.drive_folder_id) {
     const d = await G.lireDossier(compte, deal.drive_folder_id);
-    if (d) return { dossier: d, deal, par: 'dossier' };
+    if (d) return { dossier: d, par: 'dossier' };
   }
-  if (deal) {
-    const nom = nomDossierDrive(deal);
-    const memes = await G.listerDossiers(compte, { recherche: nom, limite: 10 }).catch(() => []);
-    const d = memes.find((x) => sansAccents(x.nom) === sansAccents(nom)) || null;
-    if (d) return { dossier: d, deal, par: 'nom' };
-  }
-  const mots = motsDuMessage(`${lu.note || ''} ${lu.objet_origine || ''} ${deal ? deal.nom || '' : ''}`).slice(0, 6);
-  const vus = new Map();
-  for (const m of mots.sort((a, b) => b.length - a.length).slice(0, 4)) {
-    for (const d of await G.listerDossiers(compte, { recherche: m, limite: 30 }).catch(() => [])) vus.set(d.id, d);
-  }
-  const d = meilleurDossier([...vus.values()], mots);
-  return d ? { dossier: { id: d.id, nom: d.nom, url: d.url }, deal, par: 'mots' } : { dossier: null, deal, mots };
+  if (!bien) return { dossier: null };
+  const { dossiers } = await G.dossiersDesProjets(compte);
+  const la = dossiers.find((d) => dossierDuBien(d.nom, bien));
+  if (la) return { dossier: la, par: 'trouve' };
+  return { dossier: await G.creerDossierProjet(compte, nomAdresseVille(bien)), par: 'cree' };
 }
 
 /**
@@ -133,10 +143,6 @@ export async function rangerFichiersDansDrive(fichiers, { membre, lu = {}, vise 
   const compte = drive ? 'test@klocka.test' : await compteDrive(membre?.email);
   if (!compte) return { fait: 'drive', trouve: false, erreur: "aucun compte Google de l'équipe n'a l'accès au Drive" };
   const deal = vise ? Records.findBy('Deal', 'deal_id', vise) : null;
-  const trouve = await trouverDossierDrive({ compte, G, deal, lu });
-  if (!trouve.dossier) return { fait: 'drive', trouve: false, deal_id: deal?.deal_id || null, nom: deal?.nom || null, cherche: deal ? nomDossierDrive(deal) : (trouve.mots || []).join(' '), n: fichiers.length };
-  // Le dossier Klocka reconnu retient son Drive, s'il ne le connaissait pas.
-  if (deal && !deal.drive_folder_id) Records.update('Deal', deal.id, { drive_folder_id: trouve.dossier.id, drive_folder_url: trouve.dossier.url });
 
   const lire = classer || classerPourDrive;
   const { mesurer } = await import('../llm-couts.js');
@@ -148,17 +154,23 @@ export async function rangerFichiersDansDrive(fichiers, { membre, lu = {}, vise 
       let lu2 = null;
       try {
         const { resultat } = await mesurer({ operation: 'classer une pièce du Drive', par: membre?.email || null, sur: deal?.deal_id || null, libelle: f.nom }, () =>
-          lire({ buffer: f.buffer, mime: f.mime, nom: f.nom, chemin: '', cases: CASES }));
+          lire({ buffer: f.buffer, mime: f.mime, nom: f.nom }));
         lu2 = resultat && typeof resultat === 'object' ? resultat : null;
       } catch (e) {
         console.warn(`[transfert-drive] « ${f.nom} » : ${e?.message || e}`);
       }
       const type = FAMILLES.some(([id]) => id === lu2?.type) ? lu2.type : 'autre';
       const nom = lu2?.intitule ? assemblerNom({ intitule: lu2.intitule, precision: lu2.precision, date: lu2.date }, f.nom) : f.nom;
-      ranges.push({ id: `p${ranges.length + 1}`, nom, nom_origine: f.nom, type, sous: sousDossierDe(type), buffer: f.buffer, mime: f.mime || 'application/octet-stream' });
+      ranges.push({ id: `p${ranges.length + 1}`, nom, nom_origine: f.nom, type, sous: sousDossierDe(type), adresse: lu2?.adresse || '', ville: lu2?.ville || '', buffer: f.buffer, mime: f.mime || 'application/octet-stream' });
     }
   };
   await Promise.all([1, 2, 3].map(travailleur));
+  // Le dossier du bien : après la lecture, qui donne son adresse quand le dossier Klocka ne la connaît pas.
+  const bien = bienDuDossier(deal) || bienDesPieces(ranges);
+  const trouve = await dossierDuBienDansProjets({ compte, G, deal, bien });
+  if (!trouve.dossier) return { fait: 'drive', trouve: false, deal_id: deal?.deal_id || null, nom: deal?.nom || null, erreur: "je n'ai trouvé l'adresse du bien ni dans le dossier ni dans les pièces, donc pas de dossier où les ranger", n: fichiers.length };
+  // Le dossier Klocka reconnu retient son Drive, s'il ne le connaissait pas.
+  if (deal && !deal.drive_folder_id) Records.update('Deal', deal.id, { drive_folder_id: trouve.dossier.id, drive_folder_url: trouve.dossier.url });
   const groupes = new Map();
   for (const p of ranges) {
     if (!groupes.has(p.sous)) groupes.set(p.sous, []);
@@ -176,6 +188,7 @@ export async function rangerFichiersDansDrive(fichiers, { membre, lu = {}, vise 
     nom: deal?.nom || trouve.dossier.nom,
     dossier: { ...trouve.dossier, url: fait.folder_url || trouve.dossier.url },
     par: trouve.par,
+    cree: trouve.par === 'cree',
     pieces: ranges.map((p) => ({ nom: p.nom, sous: p.sous, deja: !!fait.liens?.[p.id]?.deja, url: fait.liens?.[p.id]?.drive_url || null, erreur: !fait.liens?.[p.id] })),
     erreurs: fait.erreurs || [],
   };
@@ -191,8 +204,8 @@ export function mailDeReponse(r, { objet = '' } = {}) {
       corps: [
         'Bonjour,',
         '',
-        `Je n'ai pas trouvé le dossier Google Drive de ce bien${r.cherche ? ` (cherché : « ${r.cherche} »)` : ''} : je n'ai rien rangé.`,
-        `Renvoyez le mail en donnant le nom du dossier Drive dans votre message, par exemple « range dans le Drive de Lorient - 12 rue Foch ».`,
+        `Je n'ai rien rangé : je n'ai pas trouvé le dossier Google Drive de ce bien.`,
+        `Renvoyez le mail en donnant son adresse dans votre message, par exemple « range dans le Drive : 12 rue Foch, Lorient ».`,
         '',
         "L'Assistant Klocka",
       ].join('\n'),
@@ -208,6 +221,7 @@ export function mailDeReponse(r, { objet = '' } = {}) {
     corps: [
       'Bonjour,',
       '',
+      ...(r.cree ? [`J'ai créé le dossier « ${r.dossier.nom} » dans Klocka Projets.`, ''] : []),
       neuves.length
         ? `J'ai bien mis ${neuves.length} pièce${neuves.length > 1 ? 's' : ''} dans le Drive de « ${r.dossier.nom} », rangée${neuves.length > 1 ? 's' : ''} par sous-dossier :`
         : `Toutes ces pièces étaient déjà dans le Drive de « ${r.dossier.nom} » : rien à ajouter.`,

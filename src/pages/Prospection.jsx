@@ -1005,7 +1005,8 @@ export default function Prospection() {
       <header className={`mb-3.5 flex flex-col gap-3 ${apresAppel ? "hidden" : ""}`}>
         {/* Le menu des villes sur la ligne du titre (17 nov. 2026, Jules) : le mode appel s'y pose (#prospection-ville). */}
         <LigneTitre className="relative flex min-h-9 flex-wrap items-center gap-x-5 gap-y-2 md:pr-[112px]">
-          <TitrePage dansLigne titre="Prospection" className="!pr-0" />
+          {/* « Relances » pendant qu'on déroule ses relances, « Prospection » sinon (1er déc. 2026, Jules). */}
+          <TitrePage dansLigne titre={courante ? "Relances" : "Prospection"} className="!pr-0" />
           {partie === "appels" && <div id="prospection-ville" className="flex min-w-0 items-center" />}
         </LigneTitre>
         {partie === "prospecter" && <nav className="inline-flex max-w-full gap-0.5 self-start overflow-x-auto rounded-full border border-trait p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Onglets de la prospection">

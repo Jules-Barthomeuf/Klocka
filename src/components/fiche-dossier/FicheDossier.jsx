@@ -371,7 +371,8 @@ export function FicheVue({ cle, noteId: noteDuChat = null, nomDefaut = null, crm
                           )}
                         </section>
                       )}
-                      {f.envois && <FichesEnvoyees envois={f.envois} />}
+                      {/* En planche, la nouvelle fiche dessine ses fiches envoyées elle-même (1er déc. 2026 : plus en double). */}
+                      {f.envois && !planche && <FichesEnvoyees envois={f.envois} />}
                       {/* Deux sources qui se contredisent (l'import, 22 nov. 2026) : dit, jamais tranché en silence. */}
                       {f.ecarts?.length > 0 && (
                         <section className="mt-6 border-t border-trait pt-4">
@@ -524,7 +525,7 @@ export function FicheVue({ cle, noteId: noteDuChat = null, nomDefaut = null, crm
         </div>
       </div>
       {!planche ? <ChatFiche cle={cleVue} genre={f.genre} nom={nom} noteId={noteDeLaFiche} onNote={setNoteDeLaFiche} />
-        : planche.chat ? <div className="pt-4"><ChatFiche cle={cleVue} genre={f.genre} nom={nom} noteId={noteDeLaFiche} onNote={setNoteDeLaFiche} /></div> : null}
+        : planche.chat ? <div className="pt-4"><ChatFiche cle={cleVue} genre={f.genre} nom={nom} noteId={noteDeLaFiche} onNote={setNoteDeLaFiche} noteDirecte={planche.onglet === "notes"} /></div> : null}
     </div>
   );
 }
@@ -538,7 +539,8 @@ const pluriel = (n, un, plusieurs = `${un}s`) => `${n} ${n > 1 ? plusieurs : un}
  * ses ajouts se proposent dans les onglets, marqués « proposé » et décochables, puis « Ranger » les écrit. Une précision
  * tapée pendant que la note attend la relit en entier. Rien n'est écrit sans « Ranger ».
  */
-function ChatFiche({ cle, genre, nom, noteId, onNote }) {
+/** `noteDirecte` (1er déc. 2026, Jules : onglet Notes ouvert) : ce qu'on tape devient une note de la fiche, sans lecture. */
+function ChatFiche({ cle, genre, nom, noteId, onNote, noteDirecte = false }) {
   const queryClient = useQueryClient();
   const n = useNote(noteId);
   const [texte, setTexte] = useState("");
@@ -579,7 +581,16 @@ function ChatFiche({ cle, genre, nom, noteId, onNote }) {
   const questions = (p?.questions || []).filter((q) => q?.texte && !q.choix?.length);
   const enCours = envoyer.isPending || ranger.isPending || ecarter.isPending;
   const pret = texte.trim().length > 0 && !enCours && !dictee.ecoute && !dictee.finalisation;
-  const partir = () => { if (pret) envoyer.mutate(dit ? `${dit}\n\n${texte.trim()}` : texte.trim()); };
+  const noter = useMutation({
+    mutationFn: (t) => base44.request("POST", "/api/fiche-dossier/fiche/notes", { body: { cle, texte: t } }),
+    onSuccess: () => { setTexte(""); rafraichir(); toast.success("Note ajoutée"); },
+    onError: (e) => toast.error(e?.message || "La note n'a pas été ajoutée."),
+  });
+  const partir = () => {
+    if (!pret) return;
+    if (noteDirecte && !noteId) { noter.mutate(texte.trim()); return; }
+    envoyer.mutate(dit ? `${dit}\n\n${texte.trim()}` : texte.trim());
+  };
   const micro = () => {
     if (dictee.ecoute) { dictee.arreter(); return; }
     base.current = texte.trim() ? `${texte.trim()} ` : "";
@@ -618,7 +629,7 @@ function ChatFiche({ cle, genre, nom, noteId, onNote }) {
         {demande && <p className="m-0 mb-2 text-[13.5px] text-ardoise">C'est une demande (écrire, chercher, préparer) : pose-la à l'assistant. Ici, dis ce qui s'est passé ou ce qu'il faut savoir.</p>}
         <div className="flex items-end gap-2 rounded-[20px] border border-trait bg-barre px-4 py-2.5 transition-colors focus-within:border-bord-vif">
           <textarea value={texte} onChange={(e) => setTexte(e.target.value)} rows={1} disabled={enCours}
-            placeholder={envoyer.isPending ? "L'assistant lit la fiche et la note…" : p ? "Préciser, corriger, répondre…" : genre === "bien" ? "Dire quelque chose sur ce dossier…" : `Dire quelque chose sur ${String(nom || "").split(" ")[0]}…`} aria-label={`Dire quelque chose sur ${nom}`}
+            placeholder={envoyer.isPending ? "L'assistant lit la fiche et la note…" : p ? "Préciser, corriger, répondre…" : noteDirecte ? `Écrire une note sur ${String(nom || "").split(" ")[0]}…` : genre === "bien" ? "Dire quelque chose sur ce dossier…" : `Dire quelque chose sur ${String(nom || "").split(" ")[0]}…`} aria-label={`Dire quelque chose sur ${nom}`}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); partir(); } }}
             onInput={(e) => { e.currentTarget.style.height = "auto"; e.currentTarget.style.height = `${Math.min(e.currentTarget.scrollHeight, 160)}px`; }}
             className="block max-h-[160px] min-h-[36px] flex-auto resize-none border-0 bg-transparent px-0 py-[7px] text-[15px] leading-[1.45] text-encre outline-none placeholder:text-brume max-md:text-[16px]" style={{ background: "transparent", minHeight: 36, height: 36 }} />

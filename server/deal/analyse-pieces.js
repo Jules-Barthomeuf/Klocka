@@ -140,6 +140,8 @@ export const TYPES = [
   { id: 'autre', titre: 'Autre pièce', grille: null, attendus: 0, categorie: CATEGORIE_PAR_TYPE.autre },
 ];
 const TYPE = Object.fromEntries(TYPES.map((t) => [t.id, t]));
+// Les zones sans grille qui ne se lisent pas du tout : les images vont aux photos du projet, la fiche a l'onglet Bien/Contexte.
+export const ZONES_SANS_LECTURE = new Set(['photos', 'fiche']);
 /** L'onglet de l'Analyse où se lit une pièce de ce type (« pv_ag » → « copropriete »), ou null. */
 export const ongletDuType = (type) => GRILLES_LUES.find((g) => g.id === TYPE[type]?.grille)?.onglet || null;
 
@@ -387,11 +389,13 @@ export function lireDepots(dealId) {
     if (/fiche/i.test(d.categorie || '')) return 'fiche';
     return TYPE[t] ? t : 'autre';
   };
-  const docs = (brut.documents_espace || []).map((d) => ({ id: d.id, nom: d.nom, url: d.url, mime: d.mime || null, taille: d.taille || 0, ajoute_le: d.ajoute_le || null, ajoute_par: d.ajoute_par || null, type: typeDe(d), contexte: etat[d.id]?.contexte || null, nom_propose: etat[d.id]?.nom_propose || null, drive_url: d.drive_range_le ? d.drive_url || null : null, drive_range_le: d.drive_range_le || null, lecture: etat[d.id]?.extraction?.statut || null }));
-  const zone = (t, perso = false) => ({ id: t.id, titre: t.titre, attendus: t.attendus || 0, perso, lue: !!grilleDe(t.grille), documents: docs.filter((d) => d.type === t.id) });
+  // Une pièce qu'aucune grille ne lit se lit en résumé et tableau (1er déc. 2026, lecture-libre.js) : son état est là.
+  const libreType = (id) => !ZONES_SANS_LECTURE.has(id) && !grilleDe(typeDuDossier(brut, id)?.grille);
+  const docs = (brut.documents_espace || []).map((d) => { const type = typeDe(d); return { id: d.id, nom: d.nom, url: d.url, mime: d.mime || null, taille: d.taille || 0, ajoute_le: d.ajoute_le || null, ajoute_par: d.ajoute_par || null, type, contexte: etat[d.id]?.contexte || null, nom_propose: etat[d.id]?.nom_propose || null, drive_url: d.drive_range_le ? d.drive_url || null : null, drive_range_le: d.drive_range_le || null, lecture: (libreType(type) ? etat[d.id]?.libre?.statut : etat[d.id]?.extraction?.statut) || null }; });
+  const zone = (t, perso = false) => ({ id: t.id, titre: t.titre, attendus: t.attendus || 0, perso, lue: !!grilleDe(t.grille), libre: !grilleDe(t.grille) && !ZONES_SANS_LECTURE.has(t.id), documents: docs.filter((d) => d.type === t.id) });
   const sansType = zone({ id: 'autre', titre: 'Sans type' });
   const lisibles = new Set(TYPES.filter((t) => grilleDe(t.grille)).map((t) => t.id));
-  const aLireDocs = docs.filter((d) => lisibles.has(d.type));
+  const aLireDocs = docs.filter((d) => lisibles.has(d.type) || (libreType(d.type) && typeDuDossier(brut, d.type)));
   return {
     drive_folder_url: brut.drive_folder_url || null,
     // Pour « Lancer l'analyse » : les pièces lisibles jamais lues, et celles déjà lues.
@@ -571,6 +575,9 @@ export function ordreBail(a, b, etat = {}) {
   return 0;
 }
 
+/** Deux textes qui disent la même chose, aux espaces, accents, ponctuation et casse près. */
+export const memeTexte = (a, b) => norm(a).replace(/ /g, '') === norm(b).replace(/ /g, '');
+
 /** Une grille, case par case : la valeur montrée, son état, ses sources, l'alerte de la règle. */
 function lireGrille(gid, brut, docs, ctx) {
   const grille = grilleDe(gid);
@@ -588,12 +595,17 @@ function lireGrille(gid, brut, docs, ctx) {
         const v = etat.docs?.[d.id]?.valeurs?.[c.id];
         return v?.valeur ? { document_id: d.id, document_nom: d.nom, document_titre: d.titre, document_url: d.url, mime: d.mime, type: d.type, valeur: v.valeur, page: v.page, citation: v.citation, verifiee: v.verifiee ?? null, donnees: v.donnees || {} } : null;
       })
-      .filter(Boolean);
+      .filter(Boolean)
+      // La même pièce déposée deux fois, le même passage : une seule source (1er déc. 2026, Jules : « ça montre les mêmes
+      // documents et le même passage »).
+      .filter((s, i, tous) => EMPILEES.has(gid) || tous.findIndex((t) => norm(t.document_titre) === norm(s.document_titre) && memeTexte(t.citation || t.valeur, s.citation || s.valeur)) === i);
     // Une pièce lue après coup ne change pas une ligne qu'une autre pièce remplit déjà (10 nov. 2026, Jules : « analyser
     // ce document sans toucher aux autres lignes ») : elle remplit les lignes vides, et là où elle dit autre chose la
     // case demande un choix. Avant, la plus récente l'emportait (30 oct.).
     const retenue = (humain?.source && sources.find((s) => s.document_id === humain.source)) || sources[0] || null;
-    const differentes = new Set(sources.map((s) => norm(s.valeur))).size > 1;
+    // Deux sources ne disent autre chose que si ni leur valeur ni leur passage ne se rejoignent (1er déc. 2026, Jules) :
+    // « 1 200 € » et « 1200 € », ou deux lectures du même passage tournées autrement, disent la même chose.
+    const differentes = sources.some((a) => sources.some((b) => !memeTexte(a.valeur, b.valeur) && !(a.citation && b.citation && memeTexte(a.citation, b.citation))));
     let statut;
     let valeur = null;
     if (humain?.statut === 'corrige') { statut = 'corrige'; valeur = humain.valeur; }

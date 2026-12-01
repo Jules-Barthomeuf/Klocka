@@ -18,7 +18,7 @@
 
 import { Records } from '../db.js';
 import * as R from './regles.js';
-import { annoter, statutDeLAgence, recherchesDeLaZone, departementDe, elementDeFile, numeroDe, remiseEnProspection } from './mode-appel.js';
+import { annoter, statutDeLAgence, recherchesDeLaZone, clientsDeLaZone, departementDe, elementDeFile, numeroDe, remiseEnProspection } from './mode-appel.js';
 import { prenomDe, EQUIPE } from './equipe.js';
 import { majAgent, journal } from './carnet.js';
 import { mailSansReponse, prenomDeLAgent } from './mails.js';
@@ -540,6 +540,8 @@ export async function ficheDeRelance(agenceId, user, { maintenantD = new Date() 
     ville,
     chiffres: null,
     recherches: recherche ? [recherche] : [],
+    // Les recherches clients en bas, comme pour une ville (1er déc. 2026, Jules : « exactement comme une prospection normale »).
+    clients: clientsDeLaZone(Records.list('DemandeClient'), ville, { departement }),
     file: [{
       ...element,
       raison: null,

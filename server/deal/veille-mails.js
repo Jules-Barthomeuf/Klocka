@@ -190,11 +190,14 @@ async function releverVraiment(uploadDir = null) {
       erreurs.push(`L'Assistant Klocka ambiant : ${e?.message || e}`);
     }
 
-    // Les pièces jointes des réponses entrent dans leur dossier et partent au
-    // extraction : quand l'analyste ouvre le dossier, les données sont là.
+    // Les pièces jointes des mails n'entrent plus seules dans la Data Room (1er déc. 2026, Jules : « on importe un
+    // document et ça importe plein d'autres documents alors que Nora ne les avait pas téléchargés ; c'est allé chercher
+    // dans ses mails »). Le mail reste rattaché au dossier ; ses pièces y entrent quand quelqu'un le décide : un
+    // transfert à sourcing@, le oui de l'Assistant ambiant, ou le dépôt à la main. MAIL_PIECES_AUTO=1 rallume l'ancien
+    // comportement (pièces de tout mail rattaché versées d'office).
     let pieces = { mails: 0, documents: 0 };
     const dossier = uploadDir || CHEMIN_UPLOADS;
-    if (dossier) {
+    if (dossier && process.env.MAIL_PIECES_AUTO === '1') {
       pieces = await ingererEnAttente(dossier);
       erreurs.push(...(pieces.erreurs || []));
       echecs.push(...(pieces.echecs || []));

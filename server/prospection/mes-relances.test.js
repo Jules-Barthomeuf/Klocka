@@ -120,10 +120,11 @@ test('pour reprendre : le mail resté sans réponse, ce qui était convenu, écr
   Records.create('AppelAgent', { agent_id: f.id, agence_id: a.id, etat: 'valide', le: '2026-09-10T10:00:00Z', par: CORALIE.email, issue: 'a_rappeler', resume: 'Elle va rentrer un local à Antibes en septembre.' });
   Records.create('ProspectionMail', { agent_id: f.id, etat: 'envoye', envoye_le: '2026-09-11T10:00:00Z', objet: 'Suite à notre échange' });
   let appels = 0;
-  const lire = async (prompt) => { appels++; assert.match(prompt, /sans réponse/); assert.match(prompt, /local à Antibes/); return { resume: 'Le 10 septembre — elle annonçait un local.', angle: 'Vous m’aviez dit en septembre…' }; };
+  const lire = async (prompt) => { appels++; assert.match(prompt, /sans réponse/); assert.match(prompt, /local à Antibes/); return { resume: 'Le 10 septembre — elle annonçait un local.', angle: 'Vous m’aviez dit en septembre…', situation: 'Coralie l’a eue le 10 septembre — un local à Antibes annoncé.' }; };
   const r = await M.reprise(a.id, { motif: 'Engagement', lire });
   assert.equal(r.resume, 'Le 10 septembre, elle annonçait un local.');
   assert.equal(r.mail.sans_reponse, true);
+  assert.equal(r.situation, 'Coralie l’a eue le 10 septembre, un local à Antibes annoncé.');
   await M.reprise(a.id, { motif: 'Engagement', lire });
   assert.equal(appels, 1, 'gardé tant que rien ne change');
   // Rien à résumer : la phrase simple, sans IA.
@@ -131,6 +132,8 @@ test('pour reprendre : le mail resté sans réponse, ce qui était convenu, écr
   const s = await M.reprise(vide.id, { lire: async () => { throw new Error('pas d’IA'); } });
   assert.match(s.angle, /murs de commerce/);
   assert.equal(M.angleSimple({ mail: { le: '2026-11-12T10:00:00Z', objet: 'Dossier Nice', sans_reponse: true } }).includes('indésirables'), true);
+  assert.equal(M.situationSimple({ appels: [{ le: '2026-10-20T10:00:00Z', par: 'Maxime', issue: 'Pas de bien pour l\'instant' }], mail: null, convenu: null }, 'Point mensuel : nouveau client qui cherche des murs commerciaux.'),
+    "Dernier appel le 20 octobre (Maxime) : pas de bien pour l'instant. Aucun mail envoyé. Aujourd'hui : nouveau client qui cherche des murs commerciaux.");
 });
 
 test('supprimer une relance de la carte : elle sort, rien ne la remplace ; Annuler la remet', async () => {

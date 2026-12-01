@@ -8,7 +8,7 @@
   color-scheme: dark;
   --fond: #000000; --barre: #1c1e1d; --barre-relief: #2a2c2b; --encre: #f2f2f0; --craie: #c9cbc7; --ardoise: #9a9c99;
   --brume: #808280; --trait: rgba(242, 243, 245, 0.08); --bord-doux: rgba(242, 243, 245, 0.16); --bord-vif: rgba(242, 243, 245, 0.24);
-  --relief: rgba(242, 243, 245, 0.07); --pervenche: #a6abf2; --pervenche-fonce: #10166f; --vert: #21c063; --alerte: #e8746a;
+  --relief: rgba(242, 243, 245, 0.07); --pervenche: #a6abf2; --pervenche-fonce: #10166f; --vert: #21c063; --or: #e8b448; --alerte: #e8746a;
   --encre-rgb: 242 242 240; --accent-voile: rgb(166 171 242 / 0.2);
 }
 * { box-sizing: border-box; }
@@ -235,11 +235,16 @@ body.dans-un-mode .menu { left: 42px; }
 body.compact .lien-feedback { margin-top: 10px; }
 .lien-feedback:hover { color: var(--encre); }
 
-/* Les pouces sous une réponse : discrets, en gris ; le choisi prend l'accent. */
-.pouces { display: flex; gap: 2px; margin-top: 6px; margin-left: -6px; }
-.pouce { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: var(--brume); transition: background .15s, color .15s; }
-.pouce:hover { background: var(--relief); color: var(--encre); }
-.pouce.choisi { color: var(--pervenche); }
+/* Les étoiles sous une réponse (1er déc. 2026, etoiles.js) : le contour en gris, la note en or ; chaque étoile a deux
+   moitiés cliquables, la demi-étoile à gauche. */
+.etoiles { display: flex; gap: 2px; margin-top: 6px; }
+.etoile { position: relative; width: 18px; height: 18px; color: var(--brume); }
+.etoile svg { display: block; width: 18px; height: 18px; }
+.etoile .pleine { position: absolute; inset: 0 auto 0 0; width: 0; overflow: hidden; color: var(--or); pointer-events: none; }
+.etoile .demi { position: absolute; top: 0; bottom: 0; width: 50%; }
+.etoile .demi.gauche { left: 0; }
+.etoile .demi.droite { right: 0; }
+.etoile .demi:focus-visible { outline: 1px solid var(--pervenche); outline-offset: 1px; }
 
 /* Vers le mode visio : la fenêtre s'efface pendant que le panneau arrive dans la page. */
 body { transition: opacity .16s ease; }

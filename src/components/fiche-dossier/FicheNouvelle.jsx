@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronDown, ChevronRight, Copy, Mail, MessageCircle, MoreHorizontal, Phone, X } from "lucide-react";
 import { base44 } from "@/api/base44Client";
-import { FicheVue, NouvelleNote } from "@/components/fiche-dossier/FicheDossier";
+import { FicheVue } from "@/components/fiche-dossier/FicheDossier";
 import { toast } from "@/components/ui/avis";
 import { EtoileAgent } from "@/components/fiche-dossier/EtoileAgent";
 
@@ -27,6 +27,51 @@ const initiales = (nom) => String(nom || "").split(/[\s-]+/).filter((m) => /\p{L
 const k = (n) => (n == null ? null : n >= 1_000_000 ? `${String(Math.round(n / 100_000) / 10).replace(".", ",")} M€` : `${Math.round(n / 1000)} k€`);
 const jourCourt = (iso) => (iso ? new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "");
 const pourcent = (n) => (n == null ? null : `${String(n).replace(".", ",")} %`);
+
+// Les adresses écrites pareil partout (1er déc. 2026 : « BD », « Bd », « libération ») : les types de voie en minuscules
+// (« bd », « av. », « rue »), les noms propres avec leur majuscule, les mots tout en capitales remis en casse normale.
+const VOIES = { bd: "bd", boulevard: "bd", av: "av.", avenue: "av.", rue: "rue", place: "place", pl: "place", chemin: "chemin", allee: "allée", allée: "allée", impasse: "impasse", quai: "quai", cours: "cours", route: "route" };
+const PETITS_MOTS = new Set(["de", "du", "des", "la", "le", "les", "et", "d", "l", "à", "au", "aux", "en", "sur"]);
+export function adresseLisible(t) {
+  return String(t || "").split(/(\s+|-|'|,)/).map((m, i) => {
+    if (!/\p{L}/u.test(m)) return m;
+    const b = m.toLowerCase().replace(/\.$/, "");
+    if (VOIES[b]) return VOIES[b];
+    if (i > 0 && PETITS_MOTS.has(b)) return b;
+    if (m === m.toUpperCase() && m.length > 3) return b.charAt(0).toUpperCase() + b.slice(1);
+    if (m === b && m.length > 3) return m.charAt(0).toUpperCase() + m.slice(1);
+    return m;
+  }).join("");
+}
+const sansAccents = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+/** L'intitulé sans le nom de la fiche (« Relancer Sébastien Robic si… » devient « Relancer si… ») : on est déjà sur sa fiche. */
+export function sansLeNom(titre, nom) {
+  const n = String(nom || "").trim();
+  if (!n) return titre;
+  const motif = n.split(/\s+/).map((m) => m.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s+");
+  const t = String(titre || "").replace(new RegExp(`\\s*(?:à|a|de|d'|avec|pour|chez|auprès de)?\\s*${motif}\\b`, "giu"), "").replace(/\s+:/g, " :").replace(/\s{2,}/g, " ").replace(/^\s*:\s*/, "").trim();
+  return t ? t.charAt(0).toUpperCase() + t.slice(1) : titre;
+}
+const MOTS_VIDES = new Set("pour avec dans chez mais plus tout tous leur leurs cette sont etre avoir fait faire est une des les sur par pas que qui".split(" "));
+const motsDe = (t) => new Set(sansAccents(t).split(/[^a-z0-9]+/).filter((m) => m.length >= 4 && !MOTS_VIDES.has(m)));
+/** Deux textes disent-ils la même chose ? (la moitié de leurs mots en commun) */
+export function semblables(a, b) {
+  const x = motsDe(a), y = motsDe(b);
+  if (!x.size || !y.size) return false;
+  let commun = 0;
+  for (const m of x) if (y.has(m)) commun += 1;
+  return commun / Math.min(x.size, y.size) >= 0.6;
+}
+/** Regroupe ce qui dit la même chose à quelques jours d'écart : le premier garde la place, les autres s'y fondent. */
+export function fusionner(liste, texte, date, jours = 4) {
+  const groupes = [];
+  for (const x of liste) {
+    const t = Date.parse(date(x) || 0);
+    const g = groupes.find((y) => Math.abs(Date.parse(date(y.tete) || 0) - t) <= jours * 864e5 && semblables(texte(y.tete), texte(x)));
+    if (g) g.autres.push(x); else groupes.push({ tete: x, autres: [] });
+  }
+  return groupes;
+}
 
 function Onglets({ items, choisi, onChoisir, plein = false }) {
   return (
@@ -76,12 +121,14 @@ const jourMois = (iso) => (iso ? new Date(iso).toLocaleDateString("fr-FR", { day
  */
 function FicheEnvoyee({ f, onOuvrir }) {
   const [ouvert, setOuvert] = useState(false);
-  const detail = [["Rendement brut", pourcent(f.rendement)], ["Loyer", f.loyer ? `${k(f.loyer)} par an` : null], ["Prix", k(f.prix)], ["Reçue par", f.par]].filter(([, x]) => x);
+  // Le rendement à droite de chaque ligne, la première chose qu'on veut voir (1er déc. 2026) ; le détail sous la flèche.
+  const detail = [["Prix", f.prixTxt], ["Loyer", f.loyerTxt], ["Reçue par", f.par]].filter(([, x]) => x);
   return (
     <div className="rounded-[14px] transition-colors hover:bg-relief/60">
-      <div className="flex items-center gap-2 px-3 py-2.5">
-        <button type="button" onClick={onOuvrir} className="min-w-0 flex-1 truncate text-left text-[16px] font-normal text-encre hover:text-menthe" style={{ background: "transparent" }}>{f.titre}</button>
-        <span className="flex-none text-[13.5px] tabular-nums text-ardoise">{jourMois(f.le)}</span>
+      <div className="flex items-center gap-3 px-3 py-2.5">
+        <button type="button" onClick={onOuvrir || undefined} disabled={!onOuvrir} className="min-w-0 flex-1 truncate text-left text-[16px] font-normal text-encre enabled:hover:text-menthe" style={{ background: "transparent" }}>{adresseLisible(f.titre)}</button>
+        {f.rendement != null && <span className="flex-none text-[16px] tabular-nums text-menthe">{pourcent(f.rendement)}</span>}
+        <span className="w-12 flex-none text-right text-[13.5px] tabular-nums text-ardoise">{jourMois(f.le)}</span>
         <button type="button" onClick={() => setOuvert((o) => !o)} aria-expanded={ouvert} aria-label={ouvert ? "Replier le détail" : "Voir le détail"}
           className="grid h-7 w-7 flex-none place-items-center rounded-full text-craie transition-colors hover:bg-relief hover:text-encre" style={{ background: "transparent" }}>
           <ChevronDown className={`h-4 w-4 transition-transform ${ouvert ? "rotate-180" : ""}`} strokeWidth={1.8} />
@@ -92,9 +139,10 @@ function FicheEnvoyee({ f, onOuvrir }) {
           {detail.map(([t, x]) => (
             <React.Fragment key={t}>
               <dt className="text-[13.5px] text-ardoise">{t}</dt>
-              <dd className={`m-0 text-[15px] tabular-nums ${t === "Rendement brut" ? "text-menthe" : "text-encre"}`}>{x}</dd>
+              <dd className="m-0 text-[15px] tabular-nums text-encre">{x}</dd>
             </React.Fragment>
           ))}
+          {f.url && <><dt className="text-[13.5px] text-ardoise">Fiche</dt><dd className="m-0 text-[15px]"><a href={f.url} target="_blank" rel="noreferrer" className="text-menthe hover:underline">Ouvrir le document</a></dd></>}
         </dl>
       )}
     </div>
@@ -104,7 +152,7 @@ function FicheEnvoyee({ f, onOuvrir }) {
 const isoJour = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 /** Une action, au dessin de « À faire » : la case, le titre, la date à droite, la flèche qui déplie ce qui est préparé. */
-function LigneActionFiche({ x, fait, onCocher }) {
+function LigneActionFiche({ x, fait, onCocher, nom = null, aussi = 0 }) {
   const [ouvert, setOuvert] = useState(false);
   const auj = isoJour();
   const deplier = !!(x.brouillon?.texte || x.contexte?.length);
@@ -116,7 +164,7 @@ function LigneActionFiche({ x, fait, onCocher }) {
           className={`mt-[3px] grid h-[17px] w-[17px] flex-none place-items-center rounded-[5px] border-[1.5px] transition-colors ${fait ? "border-menthe bg-menthe text-sur-menthe" : "border-bord-vif text-transparent hover:border-menthe"}`} style={fait ? undefined : { background: "transparent" }}>
           <Check className="h-3 w-3" strokeWidth={3} />
         </button>
-        <span className={`min-w-0 flex-1 break-words text-[16px] leading-[1.4] ${fait ? "text-ardoise line-through decoration-ardoise" : "text-encre"}`}>{x.titre}</span>
+        <span className={`min-w-0 flex-1 break-words text-[16px] leading-[1.4] ${fait ? "text-ardoise line-through decoration-ardoise" : "text-encre"}`}>{sansLeNom(x.titre, nom)}{aussi > 0 && <span className="ml-2 text-[13.5px] text-ardoise">· notée {aussi + 1} fois</span>}</span>
         {/* La flèche avant la date : les dates restent alignées à droite, comme dans Actions précédentes (1er déc. 2026, Jules). */}
         {deplier && !fait && (
           <button type="button" onClick={() => setOuvert((o) => !o)} aria-expanded={ouvert} aria-label={ouvert ? "Replier" : "Voir ce qui est préparé"}
@@ -124,7 +172,8 @@ function LigneActionFiche({ x, fait, onCocher }) {
             <ChevronDown className={`h-4 w-4 transition-transform ${ouvert ? "rotate-180" : ""}`} strokeWidth={1.8} />
           </button>
         )}
-        {date && <span className={`flex-none pt-[2px] text-[13.5px] tabular-nums ${!fait && x.echeance && x.echeance < auj ? "text-menthe" : "text-ardoise"}`}>{date}</span>}
+        {/* Le retard en rouge (1er déc. 2026 : « en lavande, comme une info normale »). */}
+        {date && <span className={`flex-none pt-[2px] text-[13.5px] tabular-nums ${!fait && x.echeance && x.echeance < auj ? "text-alerte" : "text-ardoise"}`}>{date}</span>}
       </div>
       {ouvert && (
         <div className="ml-[29px] mt-2 flex flex-col gap-3 rounded-[14px] bg-relief px-4 py-3">
@@ -174,12 +223,15 @@ function OngletAction({ v }) {
       toast.error(e?.message || "L'action n'a pas changé.");
     }
   };
+  // La même tâche notée deux fois (« …si l'offre n'est pas arrivée » et « …n'est pas arrivée par mail ») : une ligne,
+  // « notée 2 fois » ; la cocher coche les deux (1er déc. 2026).
+  const fondre = (l) => fusionner(l, (x) => x.titre, (x) => x.echeance || x.faite_le || null, 14);
   const parties = [
-    ["En retard", ouvertes.filter((x) => x.echeance && x.echeance < auj)],
-    ["Aujourd'hui", ouvertes.filter((x) => x.echeance === auj)],
-    ["À venir", ouvertes.filter((x) => x.echeance && x.echeance > auj)],
-    ["Sans date", ouvertes.filter((x) => !x.echeance)],
-    ["Actions précédentes", precedentes],
+    ["En retard", fondre(ouvertes.filter((x) => x.echeance && x.echeance < auj))],
+    ["Aujourd'hui", fondre(ouvertes.filter((x) => x.echeance === auj))],
+    ["À venir", fondre(ouvertes.filter((x) => x.echeance && x.echeance > auj))],
+    ["Sans date", fondre(ouvertes.filter((x) => !x.echeance))],
+    ["Actions précédentes", fondre(precedentes)],
   ].filter(([, l]) => l.length);
   if (!parties.length) return <section className={`${CARTE} px-5 py-6 text-center text-[15px] text-ardoise`}>Rien à faire pour l'instant.</section>;
   return (
@@ -191,7 +243,7 @@ function OngletAction({ v }) {
           <section className="rounded-[16px] bg-surface-pleine px-4 py-2">
             <ul className="m-0 list-none p-0">
               {/* Les actions précédentes : les trois dernières, puis « Voir tout » (1er déc. 2026, Jules). */}
-              {(titre === "Actions précédentes" && !toutVoir ? liste.slice(0, 3) : liste).map((x) => <LigneActionFiche key={x.id} x={x} fait={x.statut === "faite"} onCocher={() => basculer(x)} />)}
+              {(titre === "Actions précédentes" && !toutVoir ? liste.slice(0, 3) : liste).map((g) => <LigneActionFiche key={g.tete.id} x={g.tete} aussi={g.autres.length} nom={v.nom} fait={g.tete.statut === "faite"} onCocher={() => { basculer(g.tete); for (const y of g.autres) basculer(y); }} />)}
             </ul>
             {titre === "Actions précédentes" && liste.length > 3 && (
               <button type="button" onClick={() => setToutVoir((t) => !t)} className="w-full border-t border-trait py-2.5 text-center text-[13.5px] text-craie transition-colors hover:text-encre" style={{ background: "transparent" }}>
@@ -210,13 +262,14 @@ function OngletAction({ v }) {
  * flèche à droite ; un clic ouvre la fiche ; la croix au survol retire le lien, comme dans la fiche actuelle. */
 function LigneLiee({ l, lieu = null, onOuvrir, onRetirer }) {
   const [nomCourt, ...reste] = String(l.nom || "").split(/\s+-\s+/);
-  const sous = [lieu || reste.join(" - ") || null, l.genre !== "bien" ? l.ressenti || null : null].filter(Boolean).join(" · ");
+  const detailEtape = l.genre === "bien" ? String(l.etape || "").split(/\s+·\s+/).slice(1).join(" · ") || null : null;
+  const sous = [adresseLisible(lieu || reste.join(" - ")) || null, detailEtape, l.genre !== "bien" ? l.ressenti || null : null].filter(Boolean).join(" · ");
   // À droite, le chevron ; au survol, la croix apparaît à sa gauche (1er déc. 2026, Jules).
   return (
     <li className="group/ligne relative">
       <button type="button" onClick={() => onOuvrir(l.cle)} className="flex w-full min-w-0 items-center gap-4 rounded-[14px] py-2.5 pl-3 pr-16 text-left transition-colors hover:bg-relief/60" style={{ background: "transparent" }}>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[16px] font-normal leading-[1.3] text-encre">{nomCourt}</span>
+          <span className="block truncate text-[16px] font-normal leading-[1.3] text-encre">{adresseLisible(nomCourt)}</span>
           {sous && <span className="block truncate text-[13.5px] text-ardoise">{sous}</span>}
         </span>
       </button>
@@ -250,10 +303,12 @@ function OngletDossiers({ v, lieux = {}, onOuvrir }) {
   };
   // Les dossiers rangés par catégorie, leur étape (1er déc. 2026, Jules : « pas tous dans une card ») ; puis les personnes.
   const ORDRE_ETAPES = ["Fiche reçue", "Pré-analyse", "Documents", "Analyse", "Projet", "Visios", "LOI", "Offre", "Compromis", "Acte"];
-  const etapes = [...new Set(liees.filter((l) => l.genre === "bien").map((l) => l.etape || "Dossier"))]
-    .sort((a, b) => (ORDRE_ETAPES.indexOf(a) + 1 || 99) - (ORDRE_ETAPES.indexOf(b) + 1 || 99));
+  // L'étape seule en titre (« Compromis »), son détail sur la ligne du dossier ; le plus avancé en premier (1er déc. 2026).
+  const etapeDe = (l) => String(l.etape || "Dossier").split(/\s+·\s+/)[0];
+  const etapes = [...new Set(liees.filter((l) => l.genre === "bien").map(etapeDe))]
+    .sort((a, b) => (ORDRE_ETAPES.indexOf(b) + 1 || 0) - (ORDRE_ETAPES.indexOf(a) + 1 || 0));
   const parties = [
-    ...etapes.map((e) => [e, liees.filter((l) => l.genre === "bien" && (l.etape || "Dossier") === e), true]),
+    ...etapes.map((e) => [e, liees.filter((l) => l.genre === "bien" && etapeDe(l) === e), true]),
     ...[["client", "Clients"], ["agent", "Agents"], ["agence", "Agences"]].map(([g, titre]) => [titre, liees.filter((l) => l.genre === g)]),
   ].filter(([, l]) => l.length);
   if (!parties.length) return <section className={`${CARTE} px-5 py-6 text-center text-[15px] text-ardoise`}>Aucun dossier encore : lie une note à un bien et à cette fiche.</section>;
@@ -284,7 +339,7 @@ function OngletHistorique({ v }) {
   const queryClient = useQueryClient();
   const [retires, setRetires] = useState(() => new Set());
   const journal = (v.journal || []).filter((j) => !retires.has(j.id));
-  const jourDe = (iso) => (iso ? new Date(iso).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }) : "Sans date");
+  const jourDe = (iso) => (iso ? new Date(iso).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }) : "Sans date");
   const retirer = async (j) => {
     setRetires((s) => new Set(s).add(j.id));
     try {
@@ -297,36 +352,43 @@ function OngletHistorique({ v }) {
     }
   };
   if (!journal.length) return <section className={`${CARTE} px-5 py-6 text-center text-[15px] text-ardoise`}>Rien encore dans l'historique.</section>;
-  // La frise verticale de la fiche actuelle (la ligne au milieu, un côté sur deux, le plus récent en haut ; d'un seul
-  // côté au téléphone), chaque entrée dans sa carte, sa date au-dessus, hors de la carte (1er déc. 2026, Jules) ; le
-  // contenu de chaque carte aligné à gauche, des deux côtés de la frise (même jour).
+  // Une seule colonne, regroupée par jour (1er déc. 2026 : « les bulles alternées font penser à une conversation ») ; ce
+  // qui raconte la même chose à quelques jours d'écart (le mail reçu, sa réception, l'envoi, le point) ne fait qu'une
+  // carte, avec ses autres sources dessous.
+  const SOURCE = { note: "note", appel: "appel", mail: "mail", envoi: "envoi", import: "import", whatsapp: "WhatsApp" };
+  const groupes = fusionner(journal, (j) => [j.titre, ...(j.lignes || []).map((l) => l.texte)].join(" "), (j) => j.le, 5);
+  const jours = [];
+  for (const g of groupes) {
+    const t = jourDe(g.tete.le);
+    if (!jours.length || jours.at(-1)[0] !== t) jours.push([t, []]);
+    jours.at(-1)[1].push(g);
+  }
+  const majuscule = (t) => t.charAt(0).toUpperCase() + t.slice(1);
   return (
-    <ol className="relative m-0 list-none p-0">
-      <span aria-hidden className="absolute bottom-3 top-3 left-1/2 w-px -translate-x-1/2 bg-bord-doux max-md:left-[10px]" />
-      {journal.map((j, i) => {
-        const gauche = i % 2 === 0;
-        const cote = gauche ? "col-start-1 items-end max-md:col-start-2 max-md:items-start" : "col-start-3 items-start max-md:col-start-2";
-        return (
-          <li key={j.id} className="relative grid grid-cols-[minmax(0,1fr)_20px_minmax(0,1fr)] gap-x-3 py-2 max-md:grid-cols-[20px_minmax(0,1fr)]">
-            <span aria-hidden className={`col-start-2 row-start-1 mt-[5px] h-[9px] w-[9px] justify-self-center rounded-full ring-4 ring-fond max-md:col-start-1 ${i === 0 ? "bg-menthe" : "bg-ardoise"}`} />
-            <div className={`row-start-1 flex min-w-0 flex-col gap-1.5 ${cote}`}>
-              <span className="px-1 text-[13.5px] font-normal text-encre">{jourDe(j.le)}</span>
-              <section className="group/ligne flex w-full items-start gap-2 rounded-[16px] bg-surface-pleine px-4 py-3 text-left">
+    <div className="flex flex-col gap-2">
+      {jours.map(([jour, gs], i) => (
+        <React.Fragment key={jour}>
+          <h3 className={`m-0 px-1 text-[13.5px] font-normal text-ardoise ${i ? "mt-3" : ""}`}>{majuscule(jour)}</h3>
+          {gs.map(({ tete: j, autres }) => {
+            const lignes = [...new Map([j, ...autres].flatMap((x) => x.lignes || []).filter((l) => l.texte && l.texte !== j.titre).map((l) => [sansAccents(l.texte), l])).values()].slice(0, 4);
+            const sources = [...new Set(autres.map((x) => SOURCE[x.source] || x.source).filter(Boolean))];
+            return (
+              <section key={j.id} className="group/ligne flex items-start gap-2 rounded-[16px] bg-surface-pleine px-4 py-3">
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <span className="text-[16px] font-normal leading-[1.4] text-encre">{j.titre || j.lignes?.[0]?.texte || "Note"}</span>
-                  {(j.lignes || []).filter((l) => l.texte && l.texte !== j.titre).slice(0, 3).map((l, k) => <span key={k} className="text-[13.5px] leading-[1.5] text-craie">{l.texte}</span>)}
-                  <span className="text-[12.5px] text-ardoise">{[j.par, j.le ? new Date(j.le).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : null].filter(Boolean).join(" · ")}</span>
+                  {lignes.map((l, k) => <span key={k} className="text-[13.5px] leading-[1.5] text-craie">{l.texte}</span>)}
+                  <span className="text-[12.5px] text-ardoise">{[j.par, j.le ? new Date(j.le).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : null, autres.length ? `aussi par ${sources.length ? sources.join(", ") : `${autres.length} autre${autres.length > 1 ? "s" : ""} source${autres.length > 1 ? "s" : ""}`}` : null].filter(Boolean).join(" · ")}</span>
                 </div>
-                <button type="button" onClick={() => retirer(j)} aria-label={`Retirer de l'historique : ${j.titre || "cette ligne"}`} title="Retirer de l'historique"
+                <button type="button" onClick={() => { retirer(j); for (const x of autres) retirer(x); }} aria-label={`Retirer de l'historique : ${j.titre || "cette ligne"}`} title="Retirer de l'historique"
                   className="grid h-6 w-6 flex-none place-items-center rounded-full text-brume opacity-0 transition-opacity hover:text-encre focus-visible:opacity-100 group-hover/ligne:opacity-100 max-md:opacity-100" style={{ background: "transparent" }}>
                   <X className="h-3.5 w-3.5" strokeWidth={1.8} />
                 </button>
               </section>
-            </div>
-          </li>
-        );
-      })}
-    </ol>
+            );
+          })}
+        </React.Fragment>
+      ))}
+    </div>
   );
 }
 
@@ -353,9 +415,8 @@ function OngletNotes({ v, liens = {}, onOuvrir }) {
   const pastille = "inline-flex h-7 items-center rounded-full bg-relief px-3 text-[12.5px] text-craie transition-colors hover:text-encre";
   return (
     <div className="flex flex-col gap-3">
-      {/* Écrire une note, comme dans la fiche actuelle. */}
-      <NouvelleNote cle={v.cle} nom={v.nom} />
-      {!notes.length && <section className={`${CARTE} px-5 py-6 text-center text-[15px] text-ardoise`}>Pas encore de note.</section>}
+      {/* Un seul champ (1er déc. 2026) : la barre du bas ; onglet Notes ouvert, ce qu'on y tape devient une note. */}
+      {!notes.length && <section className={`${CARTE} px-5 py-6 text-center text-[15px] text-ardoise`}>Pas encore de note : écris-la dans la barre du bas.</section>}
       {notes.map((n) => {
         const l = liens[n.id] || [];
         return (
@@ -479,6 +540,11 @@ function LierFiche({ v, onFermer }) {
 
 export function NouvelleFiche({ d, onOuvrir, onFermer = null, noteId = null, ongletDepart = null }) {
   const v = d.vue;
+  // Une seule liste de fiches envoyées (1er déc. 2026 : elle apparaissait deux fois, différente) : celles reçues de lui
+  // par mail (v.envois, ce qui fait foi), sinon les dossiers liés à sa fiche.
+  const envoyees = v.envois?.lignes?.length
+    ? v.envois.lignes.map((l) => ({ id: l.id, titre: [l.titre, l.ou].filter(Boolean).join(", "), le: l.jour, prixTxt: l.prix || null, loyerTxt: l.loyer || null, rendement: l.rendement ?? null, par: l.qui || null, url: l.fiche?.url || null, cle: l.envoi?.startsWith?.("deal:") ? l.envoi : null }))
+    : (d.envoyees || []).map((f) => ({ id: f.deal_id, titre: f.titre, le: f.le, prixTxt: k(f.prix), loyerTxt: f.loyer ? `${k(f.loyer)} de loyer` : null, rendement: f.rendement, par: f.par, cle: `deal:${f.deal_id}` }));
   const [onglet, setOnglet] = useState(ongletDepart || "resume");
   const [onglets, setOnglets] = useState([]);
   // La liste vient de la fiche actuelle ; on ne la remplace que si elle change, pour ne pas boucler.
@@ -526,7 +592,8 @@ export function NouvelleFiche({ d, onOuvrir, onFermer = null, noteId = null, ong
               dessous la vraie barre « Dire quelque chose sur … ». Le Résumé garde en tête le résumé en points et, pour
               un agent, ses fiches envoyées. */}
           {onglets.length > 0 && (
-            <div className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            // Plus d'air entre les actions en ronds et les onglets (1er déc. 2026, Jules).
+            <div className="mt-4 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {/* « Action » au lieu de « Prochaine action » (1er déc. 2026, Jules). */}
               <Onglets plein choisi={onglets.some(([o]) => o === onglet) ? onglet : "resume"} onChoisir={setOnglet} items={onglets.map(([o, mot, point]) => [o, o === "action" ? "Action" : mot, point])} />
             </div>
@@ -545,11 +612,11 @@ export function NouvelleFiche({ d, onOuvrir, onFermer = null, noteId = null, ong
                   : points.isLoading ? <p className="m-0 text-[15px] text-brume">Le résumé se prépare…</p>
                     : <p className="m-0 text-[15px] leading-[1.55] text-encre [text-wrap:pretty]">{v.resume || "Pas encore de résumé."}</p>}
               </section>
-              {v.genre === "agent" && (d.envoyees || []).length > 0 && (
+              {v.genre === "agent" && envoyees.length > 0 && (
                 <>
                   <h3 className="m-0 -mb-1 mt-1 px-1 text-[20px] font-normal text-encre">Fiches envoyées</h3>
                   <section className={`${CARTE} flex flex-col gap-1 px-2 py-2`}>
-                    {d.envoyees.map((f) => <FicheEnvoyee key={f.deal_id} f={f} onOuvrir={() => onOuvrir(`deal:${f.deal_id}`)} />)}
+                    {envoyees.map((f) => <FicheEnvoyee key={f.id} f={f} onOuvrir={f.cle ? () => onOuvrir(f.cle) : null} />)}
                   </section>
                 </>
               )}

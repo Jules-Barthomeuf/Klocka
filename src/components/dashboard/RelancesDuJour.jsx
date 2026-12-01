@@ -12,7 +12,7 @@ import { toast } from "@/components/ui/avis";
 // cinq faites, « Bravo » au milieu et « Ajouter 5 » en haut. Dessous, « Est-ce à toi ? » pour les agents que plusieurs ont appelés.
 
 const CLE = ["mes-relances"];
-export const useMesRelances = () => useQuery({ queryKey: CLE, queryFn: () => base44.request("GET", "/api/prospection/mes-relances"), staleTime: 30_000, refetchInterval: 120_000, retry: false });
+export const useMesRelances = ({ enabled = true } = {}) => useQuery({ queryKey: CLE, queryFn: () => base44.request("GET", "/api/prospection/mes-relances"), staleTime: 30_000, refetchInterval: 120_000, retry: false, enabled });
 
 const libelleAgent = (x) => [x.nom, x.agence && x.agence !== x.nom ? x.agence : null].filter(Boolean).join(" · ") || "Agent";
 

@@ -323,7 +323,9 @@ export function recherchesDeLaZone(demandes, ville, { departement = null } = {})
     if (!portee) continue;
     if (portee === 'partout') { partout.push(d); continue; }
     const prix = d.budget_min && d.budget_max ? `${k(d.budget_min)} à ${k(d.budget_max)}` : d.budget_max ? `jusqu'à ${k(d.budget_max)}` : null;
-    const quoi = d.type_commerce ? `murs de ${d.type_commerce}` : 'murs de commerce';
+    // « Murs commerciaux » s'écrit tel quel, jamais « murs de Murs commerciaux » (1er déc. 2026, Jules : « ça fait IA bancale »).
+    const type = String(d.type_commerce || '').trim();
+    const quoi = !type ? 'murs de commerce' : /^murs\b/i.test(type) ? type.toLowerCase() : `murs de ${type}`;
     precises.push({ rang: portee === 'ville' ? 0 : 1, texte: [quoi, prix, R.norm(zone) === R.norm(ville) ? null : zone, d.rendement_min ? `rendement ${d.rendement_min} % mini` : null].filter(Boolean).join(', ') });
   }
   const lignes = [...new Set(precises.sort((a, b) => a.rang - b.rang).map((x) => x.texte))].slice(0, 4);
@@ -529,7 +531,9 @@ export function clientsDeLaZone(demandes, ville, { departement = null, limite = 
     const type = String(d.type_commerce || '').trim();
     const quoi = !type ? 'Murs de commerce' : /^murs\b/i.test(type) ? type.charAt(0).toUpperCase() + type.slice(1) : `Murs de ${type}`;
     const nom = String(d.client_nom).trim().replace(/\b(\p{Lu})(\p{Lu}+)\b/gu, (_, a, b) => a + b.toLowerCase());
-    out.push({ id: d.id, rang: portee === 'ville' ? 0 : portee === 'partout' ? 2 : 1, nom, profil: d.profil || null, recherche: [quoi, prix, R.norm(zone) === R.norm(ville) ? null : zone].filter(Boolean).join(', ') });
+    // `correspond` : le repère de la carte (« Nice », « PACA ») ; rien pour qui cherche partout (1er déc. 2026, Jules).
+    const correspond = portee === 'ville' ? (ville || zone) : portee === 'partout' ? null : zone;
+    out.push({ id: d.id, rang: portee === 'ville' ? 0 : portee === 'partout' ? 2 : 1, correspond, partout: portee === 'partout', nom, profil: d.profil || null, recherche: [quoi, prix, R.norm(zone) === R.norm(ville) ? null : zone].filter(Boolean).join(', ') });
   }
   return out.sort((a, b) => a.rang - b.rang || a.nom.localeCompare(b.nom, 'fr')).slice(0, limite).map(({ rang, ...x }) => { void rang; return x; });
 }

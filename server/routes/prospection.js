@@ -114,6 +114,7 @@ export function monterProspection(app) {
     }
     const r = (await MA()).fileDAppel(liste, user);
     if (!r.ok) return refus(res, r);
+    if (r.clients?.length) r.clients = (await import('../fiche-dossier/modele.js')).avecTetesDeClients(r.clients);
     // Le cahier des charges clients, sous les yeux avant d'appeler.
     const cahier = await (await import('../prospection/modeles-appel.js')).cahierDesCharges();
     ok(res, { ...r, cahier, issues: (await MA()).ISSUES_APPEL, raisons_passer: (await MA()).RAISONS_PASSER });
@@ -355,7 +356,7 @@ export function monterProspection(app) {
   // Pour reprendre : le dernier échange résumé, le mail parti ou non, la façon d'ouvrir l'appel.
   app.get('/api/prospection/mes-relances/reprise', wrap(async (req, res) => {
     if (!admin(req, res)) return;
-    const r = await (await MR()).reprise(String(req.query.agence || ''), { motif: req.query.motif ? String(req.query.motif) : null });
+    const r = await (await MR()).reprise(String(req.query.agence || ''), { motif: req.query.motif ? String(req.query.motif) : null, raison: req.query.raison ? String(req.query.raison).slice(0, 400) : null });
     if (!r.ok) return res.status(404).json({ error: r.error });
     ok(res, r);
   }));
@@ -397,6 +398,7 @@ export function monterProspection(app) {
     if (!user) return;
     const r = await (await RL()).ficheDeRelance(String(req.query.agence || ''), user);
     if (!r.ok) return refus(res, r);
+    if (r.clients?.length) r.clients = (await import('../fiche-dossier/modele.js')).avecTetesDeClients(r.clients);
     const cahier = await (await import('../prospection/modeles-appel.js')).cahierDesCharges();
     ok(res, { ...r, cahier, issues: (await MA()).ISSUES_APPEL, raisons_passer: {} });
   }));

@@ -310,7 +310,7 @@ test("une pièce reçue après coup : l'onglet de la pièce ; une ligne verte qu
   A.deciderCase('DR17', 'bail', 'depot', { action: 'verifier', valeur: '3 000 €' }, null);
   assert.equal(ligne().statut, 'verifie');
   A.rangerPiece('DR17', 'av', 'avenants', null, { lire: false });
-  const r = D.lancerAnalyse('DR17', { uploadDir });
+  const r = await D.lancerAnalyse('DR17', { uploadDir });
   assert.equal(r.onglet, 'bail');
   await A.lirePiece('DR17', 'av', { uploadDir, lire: async () => JSON.stringify({ criteres: { depot: { valeur: '4 500 €' } } }) });
   assert.equal(ligne().statut, 'verifie', 'la ligne verte reste verte (10 nov. 2026)');

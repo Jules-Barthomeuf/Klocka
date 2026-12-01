@@ -973,18 +973,13 @@
       el("p", { classe: "aide" }, "Sur la fiche du client : chaque projet avec son avis, la transcription avec l'appel."),
     ];
   }
-  // Les pouces (29 nov. 2026, Jules : le ratio bon / mauvais dans le Suivi > Extension) ; un second clic retire l'avis.
-  const POUCE_HAUT = ["M7 10v12", "M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"];
-  const POUCE_BAS = ["M17 14V2", "M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"];
+  // La note de la réponse (1er déc. 2026, Jules : cinq étoiles, demies comprises, à la place des pouces ; etoiles.js) ;
+  // cliquer sur la note posée la retire.
   function pouces(cle, demande, reponse) {
-    const actuel = apres.avis[cle] || null;
-    const bouton = (avis, chemins, mot) => el("button", { type: "button", classe: `pouce${actuel === avis ? " choisi" : ""}`, "aria-pressed": String(actuel === avis), "aria-label": mot, title: mot, onclick: () => {
-      const nouveau = actuel === avis ? null : avis;
-      apres.avis[cle] = nouveau;
-      dessiner();
-      appel("/api/visio/avis", "POST", { message_id: `visio:${seance?.id}:${cle}`, avis: nouveau, demande, reponse }).catch(() => {});
-    } }, icone(chemins, 14, 1.8));
-    return el("div", { classe: "pouces" }, bouton("bon", POUCE_HAUT, "Bonne réponse"), bouton("mauvais", POUCE_BAS, "Mauvaise réponse"));
+    return globalThis.klockaEtoiles(apres.avis[cle] ?? null, (note) => {
+      apres.avis[cle] = note;
+      appel("/api/visio/avis", "POST", { message_id: `visio:${seance?.id}:${cle}`, note, demande, reponse }).catch(() => {});
+    });
   }
 
   function vueApres() {
@@ -1490,7 +1485,7 @@
     .panneau, .pastille {
       --fond: #000000; --barre: #1c1e1d; --barre-relief: #2a2c2b; --encre: #f2f2f0; --craie: #c9cbc7; --ardoise: #9a9c99;
       --brume: #808280; --trait: rgba(242, 243, 245, 0.08); --bord-doux: rgba(242, 243, 245, 0.16); --bord-vif: rgba(242, 243, 245, 0.24);
-      --relief: rgba(242, 243, 245, 0.07); --pervenche: #a6abf2; --pervenche-fonce: #10166f; --menthe: #96c0b8; --ambre: #e0a45e; --alerte: #e8746a;
+      --relief: rgba(242, 243, 245, 0.07); --pervenche: #a6abf2; --pervenche-fonce: #10166f; --menthe: #96c0b8; --ambre: #e0a45e; --or: #e8b448; --alerte: #e8746a;
       --encre-rgb: 242 242 240; --accent-voile: rgb(166 171 242 / .2); --ombre: rgb(0 0 0 / .5);
       font: 15px/1.5 "Klocka Instrument", "Instrument Sans", Inter, system-ui, -apple-system, sans-serif; color: var(--encre);
       font-variant-numeric: tabular-nums;
@@ -1672,10 +1667,14 @@
     .dit.ouverture { margin-top: 22px; }
     .dit.erreur { color: var(--alerte); }
     .dit.pense { color: transparent; background-image: linear-gradient(100deg, var(--brume) 35%, var(--encre) 50%, var(--brume) 65%); background-size: 260% 100%; -webkit-background-clip: text; background-clip: text; animation: raisonne 2s linear infinite; }
-    .pouces { display: flex; gap: 2px; margin: 8px 0 0 -6px; }
-    .pouce { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: var(--brume); transition: background .15s, color .15s; }
-    .pouce:hover { background: var(--relief); color: var(--encre); }
-    .pouce.choisi { color: var(--pervenche); }
+    .etoiles { display: flex; gap: 2px; margin: 8px 0 0; }
+    .etoile { position: relative; width: 18px; height: 18px; color: var(--brume); }
+    .etoile svg { display: block; width: 18px; height: 18px; }
+    .etoile .pleine { position: absolute; inset: 0 auto 0 0; width: 0; overflow: hidden; color: var(--or); pointer-events: none; }
+    .etoile .demi { position: absolute; top: 0; bottom: 0; width: 50%; border-radius: 0; }
+    .etoile .demi.gauche { left: 0; }
+    .etoile .demi.droite { right: 0; }
+    .etoile .demi:focus-visible { outline: 1px solid var(--pervenche); outline-offset: 1px; }
     .envoye { display: flex; justify-content: flex-end; animation: monte .25s ease-out both; }
     .bulle { max-width: 85%; white-space: pre-wrap; border-radius: 18px; background: var(--barre); padding: 8px 14px; font-size: 15px; color: var(--encre); }
     @keyframes monte { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }

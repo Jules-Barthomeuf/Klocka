@@ -229,14 +229,19 @@ export function aLire(dealId) {
   return { pieces, nouvelles, completer, lues: pieces.length - nouvelles.length };
 }
 
-export function lancerAnalyse(dealId, { uploadDir, user } = {}) {
+export async function lancerAnalyse(dealId, { uploadDir, user } = {}) {
   if (!piecesRangees(dealId, user)) return { ok: false, error: 'Dossier introuvable' };
   const a = aLire(dealId);
   for (const p of a.nouvelles) enfiler(dealId, p.id, { uploadDir, user });
   for (const p of a.completer) enfiler(dealId, p.id, { uploadDir, user, seulement: p.manque });
-  // L'onglet où regarder ensuite : celui de la première pièce nouvelle (un PV mène à Copropriété).
-  const onglet = a.nouvelles.map((p) => ongletDuType(p.zone)).find(Boolean) || null;
-  return { ok: true, lancees: a.nouvelles.length, completees: a.completer.length, deja: a.lues, onglet };
+  // Les autres pièces (1er déc. 2026, Jules : « il faut que le système fonctionne pour tous les documents ») : celles
+  // qu'aucune grille ne lit partent au résumé et au tableau, si elles n'en ont pas encore.
+  const L = await import('./lecture-libre.js');
+  const libres = (L.piecesLibres(dealId) || []).filter((p) => !p.libre || p.libre.statut === 'erreur');
+  for (const p of libres) L.enfilerLibre(dealId, p.id, { uploadDir, user });
+  // L'onglet où regarder ensuite : celui de la première pièce nouvelle (un PV mène à Copropriété), sinon Autres.
+  const onglet = a.nouvelles.map((p) => ongletDuType(p.zone)).find(Boolean) || (libres.length ? 'autres' : null);
+  return { ok: true, lancees: a.nouvelles.length + libres.length, completees: a.completer.length, deja: a.lues, onglet };
 }
 
 /**
@@ -249,6 +254,11 @@ export function analyserUnePiece(dealId, docId, { uploadDir, user, lire } = {}) 
   if (!r) return { ok: false, error: 'Dossier introuvable' };
   const p = r.pieces.find((x) => x.id === docId);
   if (!p) return { ok: false, error: 'Pièce introuvable' };
+  // Une pièce sans grille se lit en résumé et tableau (1er déc. 2026, lecture-libre.js).
+  if (!grilleDe(TYPES.find((t) => t.id === p.zone)?.grille) && !['photos', 'fiche'].includes(p.zone)) {
+    import('./lecture-libre.js').then((L) => L.enfilerLibre(dealId, docId, { uploadDir, user })).catch(() => {});
+    return { ok: true, onglet: 'autres' };
+  }
   if (!grilleDe(TYPES.find((t) => t.id === p.zone)?.grille)) return { ok: false, error: `« ${p.zone_titre} » ne se lit pas : rangez la pièce dans l'emplacement de son type.` };
   enfiler(dealId, docId, { uploadDir, user, ...(lire ? { lire } : {}) });
   return { ok: true, onglet: ongletDuType(p.zone) };
@@ -271,6 +281,6 @@ export async function rangerEtAnalyser(dealId, ids = [], { uploadDir, user, driv
       rangement = { ok: false, erreur: e?.message || String(e) };
     }
   }
-  const a = lancerAnalyse(dealId, { uploadDir, user });
+  const a = await lancerAnalyse(dealId, { uploadDir, user });
   return { ok: true, nommees: noms.ok ? noms.proposes : 0, drive: rangement, lancees: a.ok ? a.lancees : 0 };
 }

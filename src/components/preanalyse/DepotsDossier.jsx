@@ -1,14 +1,16 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/avis";
 import Chargement from "@/components/ui/Chargement";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { Check, ExternalLink, Loader2, Plus, X } from "lucide-react";
+import { Check, ExternalLink, HardDrive, Loader2, Monitor, Plus, X } from "lucide-react";
 import MiniaturePiece from "@/components/preanalyse/MiniaturePiece";
 import TexteEnPlace from "@/components/ui/texte-en-place";
-import BoutonImportDrive from "@/components/preanalyse/ImportDepuisDrive";
+import BoutonImportDrive, { FenetreImportDrive } from "@/components/preanalyse/ImportDepuisDrive";
+import PanneauSource from "@/components/preanalyse/PanneauSource";
+import { Visionneuse } from "@/components/preanalyse/AnalyseDocuments";
 
 // La Data Room (29 oct. 2026, Jules : « on n'a pas une dropbox, on en a plusieurs, une par type de document ;
 // on met les documents, ça ne fait rien, on voit juste que c'est bien importé ») : une zone de dépôt par type,
@@ -31,8 +33,12 @@ export default function DepotsDossier({ dossier, apercu = false, onRefresh = nul
   });
   const [enCours, setEnCours] = useState(null);
   const [aRetirer, setARetirer] = useState(null);
+  // La pièce ouverte pour la voir (1er déc. 2026, Jules : « on clique et on ne peut pas voir le document »), et la case
+  // dont on importe depuis un Drive.
+  const [vue, setVue] = useState(null);
+  const [driveVers, setDriveVers] = useState(null);
   const url = (chemin) => `/api/preanalyse/dossiers/${dealId}/analyse-pieces/${chemin}`;
-  const rafraichir = () => { queryClient.invalidateQueries({ queryKey: ["depots", dealId] }); queryClient.invalidateQueries({ queryKey: ["analyse-pieces", dealId] }); onRefresh?.(); };
+  const rafraichir = () => { queryClient.invalidateQueries({ queryKey: ["depots", dealId] }); queryClient.invalidateQueries({ queryKey: ["analyse-pieces", dealId] }); queryClient.invalidateQueries({ queryKey: ["autres-pieces", dealId] }); onRefresh?.(); };
 
   const deposer = useMutation({
     mutationFn: async ({ type, titre, fichiers, contexte }) => {
@@ -65,12 +71,19 @@ export default function DepotsDossier({ dossier, apercu = false, onRefresh = nul
       {data.emplacements.map((e) => (
         <Depot key={e.id} e={e} occupe={enCours === e.id} infos={e.id === "fiche" ? <InfosDuBien dealId={dealId} onFait={rafraichir} /> : null}
           onDeposer={(fichiers) => fichiers.length && deposer.mutate({ type: e.id, fichiers })}
+          onDrive={() => setDriveVers(e)} onVoir={setVue}
           onRetirer={setARetirer}
           onRetirerType={() => geste.mutate({ chemin: url(`types/${e.id}/retirer`), corps: {}, message: "Type retiré" })}
           onContexte={(id, contexte) => geste.mutate({ chemin: url(`documents/${id}/contexte`), corps: { contexte } })}
           onAnalyser={(d) => geste.mutate({ chemin: url(`documents/${d.id}/analyser`), corps: {}, message: "Lecture lancée : seules les lignes vides se remplissent" })} />
       ))}
       <NouveauType occupe={enCours === "nouveau"} onImporter={(titre, contexte, fichiers) => deposer.mutateAsync({ titre, contexte, fichiers })} />
+      {driveVers && <FenetreImportDrive dealId={dealId} type={driveVers.id === "autre" ? null : driveVers.id} titreType={driveVers.titre} onFermer={() => setDriveVers(null)} onFait={rafraichir} />}
+      {vue && (
+        <PanneauSource key={vue.id} onFermer={() => setVue((x) => (x?.id === vue.id ? null : x))} className="overflow-y-auto overscroll-contain p-4 max-md:p-3 max-md:pt-[max(12px,env(safe-area-inset-top))]">
+          {(fermer) => <Visionneuse dealId={dealId} extraction={{ document_id: vue.id, document_url: vue.url, document_mime: vue.mime, document_nom: vue.nom_propose || vue.nom }} onFermer={fermer} />}
+        </PanneauSource>
+      )}
       <AlertDialog open={!!aRetirer} onOpenChange={(o) => { if (!o) setARetirer(null); }}>
         <AlertDialogContent className="border-bord-vif bg-surface-pleine sm:rounded-bloc">
           <AlertDialogHeader>
@@ -99,7 +112,7 @@ export function ActionsDataRoom({ dossier, onRefresh = null, onAnalyse = null })
     enabled: !!dealId,
   });
   const url = (chemin) => `/api/preanalyse/dossiers/${dealId}/analyse-pieces/depots/${chemin}`;
-  const onFait = () => { queryClient.invalidateQueries({ queryKey: ["depots", dealId] }); queryClient.invalidateQueries({ queryKey: ["analyse-pieces", dealId] }); onRefresh?.(); };
+  const onFait = () => { queryClient.invalidateQueries({ queryKey: ["depots", dealId] }); queryClient.invalidateQueries({ queryKey: ["analyse-pieces", dealId] }); queryClient.invalidateQueries({ queryKey: ["autres-pieces", dealId] }); onRefresh?.(); };
   const [ouvert, setOuvert] = useState(false);
   const [noms, setNoms] = useState({});
   // Ajouter au Drive (29 oct. 2026, Jules) : une fois le Drive créé, seules les pièces qui n'y sont pas encore,
@@ -241,18 +254,34 @@ function LecturePiece({ d, onAnalyser }) {
   );
 }
 
-function Depot({ e, occupe, infos = null, onDeposer, onRetirer, onRetirerType, onContexte, onAnalyser }) {
+// Les premières pièces d'une case, les autres derrière « Tout voir » (1er déc. 2026, Jules).
+const PREMIERES = 3;
+
+function Depot({ e, occupe, infos = null, onDeposer, onDrive, onVoir, onRetirer, onRetirerType, onContexte, onAnalyser }) {
   const ref = useRef(null);
+  const zone = useRef(null);
   const [survol, setSurvol] = useState(false);
+  const [choix, setChoix] = useState(false);
+  const [tout, setTout] = useState(false);
   const n = e.documents.length;
-  const ouvrir = () => !occupe && ref.current?.click();
+  // Un clic sur la case : depuis l'ordinateur ou depuis un Drive (1er déc. 2026, Jules).
+  const ouvrir = () => !occupe && setChoix(true);
+  useEffect(() => {
+    if (!choix) return undefined;
+    const ailleurs = (ev) => { if (zone.current && !zone.current.contains(ev.target)) setChoix(false); };
+    const touche = (ev) => { if (ev.key === "Escape") setChoix(false); };
+    document.addEventListener("pointerdown", ailleurs);
+    window.addEventListener("keydown", touche);
+    return () => { document.removeEventListener("pointerdown", ailleurs); window.removeEventListener("keydown", touche); };
+  }, [choix]);
+  const vues = tout ? e.documents : e.documents.slice(0, PREMIERES);
   return (
-    <section role="button" tabIndex={0} aria-label={`Importer : ${e.titre}`}
+    <section ref={zone} role="button" tabIndex={0} aria-label={`Importer : ${e.titre}`}
       onClick={ouvrir} onKeyDown={(ev) => { if (ev.target === ev.currentTarget && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); ouvrir(); } }}
       onDragOver={(ev) => { ev.preventDefault(); setSurvol(true); }}
       onDragLeave={() => setSurvol(false)}
       onDrop={(ev) => { ev.preventDefault(); setSurvol(false); onDeposer([...ev.dataTransfer.files]); }}
-      className={`cursor-pointer ${cadre(survol, n)}`}>
+      className={`relative cursor-pointer ${cadre(survol, n)}`}>
       <div className="flex items-baseline justify-between gap-3">
         <p className="m-0 text-[15px] text-encre">{e.titre}</p>
         <span className="flex items-center gap-1">
@@ -265,15 +294,18 @@ function Depot({ e, occupe, infos = null, onDeposer, onRetirer, onRetirerType, o
       </div>
       {n > 0 && (
         <ul className="m-0 mt-2 list-none space-y-1.5 p-0">
-          {e.documents.map((d) => (
+          {vues.map((d) => (
             <li key={d.id} className="group flex items-start gap-2.5 text-[13px]">
-              {/* La vignette de la pièce, comme dans les tableaux de l'Analyse (29 oct. 2026, Jules). */}
-              <MiniaturePiece url={d.url} largeur={32} />
+              {/* La vignette de la pièce, comme dans les tableaux de l'Analyse (29 oct. 2026, Jules) ; elle et le nom ouvrent
+                  la pièce pour la voir (1er déc. 2026, Jules). */}
+              <button type="button" onClick={(ev) => { arreter(ev); onVoir(d); }} className="flex-none" style={{ background: "transparent" }} aria-label={`Voir ${d.nom_propose || d.nom}`} title="Voir la pièce">
+                <MiniaturePiece url={d.url} largeur={32} />
+              </button>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   {/* Le même nom que le Drive et la colonne Source (29 oct. 2026, Jules) : le nom proposé, puis validé. */}
-                  <span className="min-w-0 flex-1 truncate text-craie" title={d.nom_propose && d.nom_propose !== d.nom ? `Fichier importé : ${d.nom}` : d.nom}>{d.nom_propose || d.nom}</span>
-                  {e.lue && <LecturePiece d={d} onAnalyser={onAnalyser} />}
+                  <button type="button" onClick={(ev) => { arreter(ev); onVoir(d); }} className="min-w-0 flex-1 truncate text-left text-craie hover:text-encre hover:underline" style={{ background: "transparent" }} title={d.nom_propose && d.nom_propose !== d.nom ? `Voir la pièce · fichier importé : ${d.nom}` : "Voir la pièce"}>{d.nom_propose || d.nom}</button>
+                  {(e.lue || e.libre) && <LecturePiece d={d} onAnalyser={onAnalyser} />}
                   <span className="flex-none text-[12px] text-brume">{taille(d.taille)}</span>
                   <button type="button" onClick={(ev) => { arreter(ev); onRetirer(d); }} className="grid h-6 w-6 flex-none place-items-center rounded-full text-ardoise opacity-0 transition-opacity hover:text-encre group-hover:opacity-100 focus:opacity-100 max-md:opacity-100" style={{ background: "transparent" }} aria-label={`Retirer ${d.nom}`} title="Retirer"><X className="h-3 w-3" /></button>
                 </div>
@@ -283,9 +315,28 @@ function Depot({ e, occupe, infos = null, onDeposer, onRetirer, onRetirerType, o
               </div>
             </li>
           ))}
+          {n > PREMIERES && (
+            <li>
+              <button type="button" onClick={(ev) => { arreter(ev); setTout((v) => !v); }} className="text-[12.5px] text-ardoise hover:text-encre" style={{ background: "transparent" }}>
+                {tout ? "Voir moins" : `Tout voir (${n})`}
+              </button>
+            </li>
+          )}
         </ul>
       )}
       <input ref={ref} type="file" multiple className="hidden" onClick={arreter} onChange={(ev) => { onDeposer([...ev.target.files]); ev.target.value = ""; }} />
+      {choix && (
+        <div role="menu" onClick={arreter} className="absolute inset-x-4 bottom-4 z-10 rounded-[14px] border border-bord-vif bg-surface-pleine p-1 shadow-[0_18px_40px_rgb(0_0_0/0.18)]">
+          <button type="button" role="menuitem" autoFocus onClick={() => { setChoix(false); ref.current?.click(); }}
+            className="flex w-full items-center gap-2.5 rounded-champ px-3 py-2 text-left text-[13.5px] text-craie hover:bg-encre/[0.05] hover:text-encre" style={{ background: "transparent" }}>
+            <Monitor className="h-4 w-4 text-ardoise" /> Depuis l'ordinateur
+          </button>
+          <button type="button" role="menuitem" onClick={() => { setChoix(false); onDrive(); }}
+            className="flex w-full items-center gap-2.5 rounded-champ px-3 py-2 text-left text-[13.5px] text-craie hover:bg-encre/[0.05] hover:text-encre" style={{ background: "transparent" }}>
+            <HardDrive className="h-4 w-4 text-ardoise" /> Depuis un Drive
+          </button>
+        </div>
+      )}
       {infos}
       <p className="m-0 mt-auto flex items-center justify-center gap-1.5 pt-4 text-[12.5px] text-brume">
         {occupe && <Loader2 className="h-3.5 w-3.5 animate-spin" />}

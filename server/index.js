@@ -1545,6 +1545,10 @@ import('./deal/analyse-pieces.js').then(({ reprendreEnAttente }) => {
   const n = reprendreEnAttente(UPLOAD_DIR);
   if (n) console.log(`  ▸ ${n} lecture(s) de pièce reprise(s) après redémarrage`);
 }).catch((e) => console.warn(`[démarrage] lectures de pièces en attente : ${e?.message || e}`));
+import('./deal/lecture-libre.js').then(({ reprendreLibres }) => {
+  const n = reprendreLibres(UPLOAD_DIR);
+  if (n) console.log(`  ▸ ${n} résumé(s) de pièce repris après redémarrage`);
+}).catch((e) => console.warn(`[démarrage] résumés de pièces en attente : ${e?.message || e}`));
 
 // La base retient sa date de naissance : c'est elle qu'on lit dans /api/health
 // pour savoir si l'hébergeur l'a effacée.

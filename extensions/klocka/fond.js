@@ -360,18 +360,18 @@ async function valider(tabId, lieu, id, garde, reponses) {
 }
 
 // « Laisser » : la proposition est écartée, elle ne revient pas dans « Aujourd'hui » de Klocka.
-/** Un pouce sur une réponse : gardé sur le message (pour l'afficher) et dans Klocka (pour le Suivi). */
-async function noterAvis(tabId, lieu, id, avis) {
+/** Une note en étoiles sur une réponse (null la retire) : gardée sur le message (pour l'afficher) et dans Klocka (pour le Suivi). */
+async function noterAvis(tabId, lieu, id, note) {
   const cle = cleChat(tabId, lieu);
   const { messages } = await lireChat(cle);
   const i = messages.findIndex((x) => x.id === id);
   if (i < 0) return;
   const m = messages[i];
   const demande = [...messages.slice(0, i)].reverse().find((x) => x.de === "moi")?.texte || null;
-  await ecrireChat(cle, (c) => ({ ...c, messages: c.messages.map((x) => (x.id === id ? { ...x, avis: avis || null } : x)) }));
+  await ecrireChat(cle, (c) => ({ ...c, messages: c.messages.map((x) => (x.id === id ? { ...x, note, avis: null } : x)) }));
   const canal = lieu === "libre" ? "libre" : String(lieu || "").split(":")[0] || null;
   await klocka("/api/extension/avis", { methode: "POST", corps: {
-    message_id: `${lieu}:${id}`, avis: avis || null, mode: lieu === "libre" ? "assistant" : "message", canal, demande,
+    message_id: `${lieu}:${id}`, note, mode: lieu === "libre" ? "assistant" : "message", canal, demande,
     reponse: [m.texte, m.brouillon?.texte, m.proposition ? "(proposition de rangement)" : null].filter(Boolean).join("\n\n"),
   } }).catch(() => {});
 }
@@ -510,7 +510,7 @@ api.runtime.onMessage.addListener((msg, de, rendre) => {
   else if (msg?.quoi === "effacer") etats.remove(cleChat(tabId, lieu));
   else if (msg?.quoi === "valider") valider(tabId, lieu, msg.id, msg.garde, msg.reponses);
   else if (msg?.quoi === "laisser") laisser(tabId, lieu, msg.id);
-  else if (msg?.quoi === "avis") noterAvis(tabId, lieu, msg.id, ["bon", "mauvais"].includes(msg.avis) ? msg.avis : null);
+  else if (msg?.quoi === "avis") noterAvis(tabId, lieu, msg.id, typeof msg.note === "number" && msg.note >= 0.5 && msg.note <= 5 && Number.isInteger(msg.note * 2) ? msg.note : null);
   return undefined;
 });
 

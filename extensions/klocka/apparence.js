@@ -10,13 +10,13 @@
     sombre: {
       fond: "#000000", barre: "#1c1e1d", "barre-relief": "#2a2c2b", encre: "#f2f2f0", "encre-rgb": "242 242 240", craie: "#c9cbc7",
       ardoise: "#9a9c99", brume: "#808280", trait: "rgba(242, 243, 245, 0.08)", "bord-doux": "rgba(242, 243, 245, 0.16)",
-      "bord-vif": "rgba(242, 243, 245, 0.24)", relief: "rgba(242, 243, 245, 0.07)", menthe: "#96c0b8", ambre: "#e0a45e",
+      "bord-vif": "rgba(242, 243, 245, 0.24)", relief: "rgba(242, 243, 245, 0.07)", menthe: "#96c0b8", ambre: "#e0a45e", or: "#e8b448",
       alerte: "#e8746a", vert: "#21c063", ombre: "rgb(0 0 0 / 0.5)", "schema": "dark",
     },
     clair: {
       fond: "#f0f0ee", barre: "#fdfdfd", "barre-relief": "#e7e7e5", encre: "#1c1d1c", "encre-rgb": "28 29 28", craie: "#3e403d",
       ardoise: "#6f716e", brume: "#7a7c79", trait: "rgba(28, 29, 28, 0.08)", "bord-doux": "rgba(28, 29, 28, 0.17)",
-      "bord-vif": "rgba(28, 29, 28, 0.27)", relief: "rgba(28, 29, 28, 0.06)", menthe: "#3f7466", ambre: "#a9641c",
+      "bord-vif": "rgba(28, 29, 28, 0.27)", relief: "rgba(28, 29, 28, 0.06)", menthe: "#3f7466", ambre: "#a9641c", or: "#a8740f",
       alerte: "#b8453a", vert: "#2f7a55", ombre: "rgb(0 0 0 / 0.16)", "schema": "light",
     },
   };

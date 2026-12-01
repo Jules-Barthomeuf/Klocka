@@ -84,6 +84,8 @@ export function fichesDeLAgent(biens = [], id, ctx = {}) {
     return {
       id: b.id, jour: l.jour, qui: l.qui, titre, ou, ville: b.ville || b.adresse?.ville || null, type: b.type_actif || null,
       prix: montant(b.prix), loyer: b.loyer_annuel ? `${montant(b.loyer_annuel)} de loyer` : null,
+      // Le rendement brut, à droite de chaque fiche dans la nouvelle fiche (1er déc. 2026, Jules).
+      rendement: Number(b.prix) > 0 && Number(b.loyer_annuel) > 0 ? Math.round((Number(b.loyer_annuel) / Number(b.prix)) * 1000) / 10 : null,
       fiche: b.fiche?.url ? { url: b.fiche.url, nom: b.fiche.nom || null } : null, par: venuDe(b, id),
       // Pour l'historique : l'envoi qui l'a apportée (un mail en porte parfois plusieurs), quand et par où.
       envoi: b.mail_recu_id || b.envoi_id || (b.deal_id ? `deal:${b.deal_id}` : `id:${b.id}`), recu_le: b.recu_le || b.created_date || null, origine: b.origine || null,

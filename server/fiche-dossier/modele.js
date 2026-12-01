@@ -1012,6 +1012,21 @@ function teteDe(cle, genre, o = null) {
   return photoDe(cle)?.url || (o || objetDe(cle))?.photo || null;
 }
 
+/**
+ * Les têtes des clients d'une liste de recherches (1er déc. 2026, Jules : « dans les recherches clients, les têtes des
+ * clients ») : la photo de la fiche du client du même nom, quand on l'a ; sinon rien (les initiales restent à l'écran).
+ */
+export function avecTetesDeClients(clients = []) {
+  const cle = (t) => sansAccent(String(t || '').replace(/^essai\s*·\s*/i, '')).replace(/[^a-z0-9]+/g, ' ').trim();
+  const parNom = new Map();
+  for (const f of Records.list('FicheDossier')) if (f.genre === 'client' && f.nom) parNom.set(cle(f.nom), f.cle);
+  return clients.map((c) => {
+    const fc = parNom.get(cle(c.nom));
+    const photo = fc ? teteDe(fc, 'client') : null;
+    return photo ? { ...c, photo, fiche: fc } : fc ? { ...c, fiche: fc } : c;
+  });
+}
+
 export function fichesRecentesDe(user, { limite = 10 } = {}) {
   const par = String(user?.email || '').toLowerCase();
   const quand = new Map();

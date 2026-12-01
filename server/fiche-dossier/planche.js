@@ -41,7 +41,9 @@ export function plancheDeLaFiche(cle) {
   if (vue.genre === 'agent') {
     const ids = new Set((vue.liees || []).filter((l) => String(l.cle).startsWith('deal:')).map((l) => String(l.cle).slice(5)));
     const mails = (agent?.emails || []).map((e) => String(e).toLowerCase()).filter(Boolean);
-    const deals = Records.list('Deal').filter((d) => ids.has(d.deal_id) || (mails.length && mails.some((m) => JSON.stringify(d.source || {}).toLowerCase().includes(m) || String(d.agent_email || '').toLowerCase() === m)));
+    // Les dossiers liés à sa fiche, ou dont il est l'agent déclaré ; plus un mail seulement cité dans la source
+    // (1er déc. 2026 : « Toute la nutrition, Paris 9 » chez un agent de Lorient).
+    const deals = Records.list('Deal').filter((d) => ids.has(d.deal_id) || (mails.length && mails.includes(String(d.agent_email || '').toLowerCase())));
     envoyees = deals.map(ficheEnvoyee).sort((a, b) => String(b.le || '').localeCompare(String(a.le || '')));
   }
   // L'adresse ou la ville de chaque dossier lié, pour la ligne sous son nom (1er déc. 2026, Jules).

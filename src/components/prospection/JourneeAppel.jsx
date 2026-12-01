@@ -1,10 +1,11 @@
-import React from "react";
+import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { Check } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { createPageUrl } from "@/utils";
 import { useMesRelances } from "@/components/dashboard/RelancesDuJour";
+import { ouvrirFiche } from "@/lib/fiche-dossier";
 
 // Le mode appel des villes, sur la maquette de Jules (1er déc. 2026 : « en haut, le résumé de la session, juste sous le
 // titre ; à droite de la carte d'appel actuelle, les prochains appels ; en bas, les recherches clients avec la tête du
@@ -70,6 +71,7 @@ const initiales = (nom) => String(nom || "").replace(/^Essai\s*·\s*/i, "").spli
 export function Ensuite({ agences = [] }) {
   const suivantes = agences.slice(1, 5);
   const reste = Math.max(0, agences.length - 1);
+  // Seulement quand il reste quelque chose (1er déc. 2026, Jules).
   if (!reste) return null;
   return (
     <aside className="flex flex-col gap-3" aria-label="Les prochains appels">
@@ -100,22 +102,39 @@ export function Ensuite({ agences = [] }) {
 /** Les clients qui cherchent dans la ville, chacun avec sa tête et sa recherche ; sans le profil (1er déc. 2026, Jules :
  * « c'est toujours la même chose »). */
 export function ClientsDeLaZone({ clients = [], recherches = [], colonnes = "sm:grid-cols-2" }) {
+  // Triés pour l'appel (1er déc. 2026, Jules : « on lit 8 cartes pour en utiliser 2 ») : ceux de la ville et de la région
+  // d'abord, avec leur repère « Correspond à Nice » ; ceux qui cherchent partout en France repliés derrière une ligne.
+  const [partout, setPartout] = useState(false);
+  const proches = clients.filter((c) => !c.partout);
+  const loin = clients.filter((c) => c.partout);
+  const montres = partout || !proches.length ? clients : proches;
   if (!clients.length && !recherches.length) return null;
+  const Carte = ({ c }) => (
+    <li className={`flex items-start gap-3 rounded-[16px] k-carte-fond px-4 py-3.5 ${c.fiche ? "cursor-pointer transition-opacity hover:opacity-90" : ""}`} onClick={c.fiche ? () => ouvrirFiche(c.fiche, { nom: c.nom }) : undefined}>
+      {c.photo
+        ? <img src={c.photo} alt="" loading="lazy" className="h-10 w-10 flex-none rounded-full bg-relief object-cover object-[50%_25%]" />
+        : <span aria-hidden className="grid h-10 w-10 flex-none place-items-center rounded-full bg-menthe/15 text-[13.5px] font-medium text-menthe">{initiales(c.nom)}</span>}
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="truncate text-[15px] font-medium text-encre">{c.nom}</span>
+        <span className="text-[13.5px] leading-[1.45] text-craie">{c.recherche}</span>
+        {c.correspond && <span className="mt-1 self-start rounded-full bg-menthe/15 px-2 py-0.5 text-[12px] text-menthe">Correspond à {c.correspond}</span>}
+      </span>
+    </li>
+  );
   return (
     <section className="flex flex-col gap-3">
       <h3 className="m-0 px-1 text-[17px] font-medium text-encre">Recherches clients</h3>
       {clients.length ? (
-        <ul className={`m-0 grid list-none gap-3 p-0 ${colonnes}`}>
-          {clients.map((c) => (
-            <li key={c.id} className="flex items-start gap-3 rounded-[16px] k-carte-fond px-4 py-3.5">
-              <span aria-hidden className="grid h-10 w-10 flex-none place-items-center rounded-full bg-menthe/15 text-[13.5px] font-medium text-menthe">{initiales(c.nom)}</span>
-              <span className="flex min-w-0 flex-col gap-0.5">
-                <span className="truncate text-[15px] font-medium text-encre">{c.nom}</span>
-                <span className="text-[13.5px] leading-[1.45] text-craie">{c.recherche}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className={`m-0 grid list-none gap-3 p-0 ${colonnes}`}>
+            {montres.map((c) => <Carte key={c.id} c={c} />)}
+          </ul>
+          {proches.length > 0 && loin.length > 0 && (
+            <button type="button" onClick={() => setPartout((v) => !v)} className="self-start px-1 text-[13.5px] text-craie hover:text-encre" style={{ background: "transparent" }}>
+              {partout ? "Ne garder que ceux de la zone" : `${loin.length} autre${loin.length > 1 ? "s" : ""} client${loin.length > 1 ? "s" : ""} cherche${loin.length > 1 ? "nt" : ""} partout en France`}
+            </button>
+          )}
+        </>
       ) : (
         <ul className="m-0 flex list-none flex-col gap-1.5 rounded-[16px] k-carte-fond px-4 py-3.5">
           {recherches.map((r) => <li key={r} className="text-[14px] leading-[1.45] text-craie">{r}</li>)}
@@ -131,14 +150,16 @@ export function ClientsDeLaZone({ clients = [], recherches = [], colonnes = "sm:
  * continue, 10 / 5) ; cinq segments qui se remplissent ; dessous, les relances du lot, cochées quand elles sont faites. Un clic
  * ouvre le mode appel sur les miennes.
  */
-export function RelancesFaites() {
+export function RelancesFaites({ courante = null }) {
   const navigate = useNavigate();
   const { data: d } = useQuery({ queryKey: ["mode-appel-aujourdhui"], queryFn: () => base44.request("GET", `${API}/aujourdhui`), refetchInterval: 60_000, retry: false });
   const { data: mr } = useMesRelances();
-  if (!d) return null;
-  const sur = d.relances_objectif || 5;
-  const faites = d.relances_faites || 0;
+  if (!d && !mr) return null;
+  // Le compte suit la liste montrée (1er déc. 2026, Jules : « 2 / 5 alors que la liste en montre 3 ») : les relances du lot
+  // du jour, faites sur toutes ; cinq segments seulement quand le lot en compte cinq.
   const lot = mr?.lot || [];
+  const faites = lot.filter((x) => x.fait).length;
+  const sur = lot.length || d?.relances_objectif || 5;
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between gap-3 px-1">
@@ -158,6 +179,8 @@ export function RelancesFaites() {
                 <Check className="h-3 w-3" strokeWidth={3} />
               </span>
               <span className={`min-w-0 flex-1 truncate text-[14.5px] leading-[1.4] ${x.fait ? "text-ardoise line-through decoration-ardoise" : "text-encre"}`}>{[x.nom, x.agence && x.agence !== x.nom ? x.agence : null].filter(Boolean).join(" · ")}</span>
+              {/* La relance ouverte dans le mode appel (1er déc. 2026). */}
+              {courante && x.cle === courante && !x.fait && <span className="flex-none rounded-full bg-menthe/15 px-2 py-0.5 text-[12px] text-menthe">En cours</span>}
             </span>
           ))}
         </span>

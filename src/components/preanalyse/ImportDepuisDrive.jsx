@@ -29,15 +29,17 @@ function Case({ coche, onClick, label, disabled = false }) {
 }
 
 /** Le bouton de la Data Room, et la fenêtre. Un import laissé ouvert se reprend où il en était. */
+const useImportDrive = (dealId) => useQuery({
+  queryKey: ["import-drive", dealId],
+  queryFn: () => base44.request("GET", `/api/preanalyse/dossiers/${dealId}/analyse-pieces/import-drive`),
+  enabled: !!dealId,
+  refetchInterval: (q) => (q.state.data?.import?.statut === "lecture" ? 1500 : false),
+});
+
 export default function BoutonImportDrive({ dossier, onFait = null }) {
   const dealId = dossier?.deal_id;
   const [ouvert, setOuvert] = useState(false);
-  const { data } = useQuery({
-    queryKey: ["import-drive", dealId],
-    queryFn: () => base44.request("GET", `/api/preanalyse/dossiers/${dealId}/analyse-pieces/import-drive`),
-    enabled: !!dealId,
-    refetchInterval: (q) => (q.state.data?.import?.statut === "lecture" ? 1500 : false),
-  });
+  const { data } = useImportDrive(dealId);
   const enCours = data?.import;
   return (
     <>
@@ -46,12 +48,17 @@ export default function BoutonImportDrive({ dossier, onFait = null }) {
         {enCours?.statut === "lecture" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
         {enCours ? (enCours.statut === "pret" ? "Import Drive à valider" : "Import Drive en cours") : "Importer depuis un Drive"}
       </button>
-      {ouvert && <FenetreImport dealId={dealId} etat={data} onFermer={() => setOuvert(false)} onFait={onFait} />}
+      {ouvert && <FenetreImportDrive dealId={dealId} onFermer={() => setOuvert(false)} onFait={onFait} />}
     </>
   );
 }
 
-function FenetreImport({ dealId, etat, onFermer, onFait }) {
+/**
+ * La fenêtre d'import. `type` : ouverte depuis une case de la Data Room (1er déc. 2026, Jules : « quand on clique sur une
+ * case on importe soit depuis Drive soit depuis l'ordinateur »), tout ce qui est importé va dans cette case.
+ */
+export function FenetreImportDrive({ dealId, type = null, titreType = null, onFermer, onFait }) {
+  const { data: etat } = useImportDrive(dealId);
   const queryClient = useQueryClient();
   const base = `/api/preanalyse/dossiers/${dealId}/analyse-pieces/import-drive`;
   const [dossier, setDossier] = useState(null); // le dossier choisi, avant l'import : son lien ou son id
@@ -63,7 +70,7 @@ function FenetreImport({ dealId, etat, onFermer, onFait }) {
   }, [onFermer]);
 
   const lancer = useMutation({
-    mutationFn: ({ ref, fichiers }) => base44.request("POST", base, { body: { dossier: ref, fichiers } }),
+    mutationFn: ({ ref, fichiers }) => base44.request("POST", base, { body: { dossier: ref, fichiers, type } }),
     onSuccess: (r) => { queryClient.setQueryData(["import-drive", dealId], { import: r.import, cases: r.cases }); setDossier(null); },
     onError: (e) => toast.error(e?.message || "Le Drive n'a pas répondu"),
   });
@@ -83,7 +90,7 @@ function FenetreImport({ dealId, etat, onFermer, onFait }) {
       className="animate-in fade-in fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-6 backdrop-blur-sm duration-200 max-md:p-3 md:left-[var(--k-barre-largeur,0px)]">
       <div className={`flex max-h-[88vh] w-full flex-col overflow-hidden rounded-bloc border border-bord-vif bg-fond text-encre shadow-[0_30px_80px_rgba(0,0,0,.5)] max-md:max-h-[calc(100dvh-24px)] ${imp?.statut === "pret" ? "max-w-[1180px]" : "max-w-[720px]"}`}>
         <header className="flex items-center gap-3 border-b border-trait px-5 py-4">
-          <p className="m-0 min-w-0 flex-1 truncate text-[15px] text-encre">Importer depuis un Drive</p>
+          <p className="m-0 min-w-0 flex-1 truncate text-[15px] text-encre">Importer depuis un Drive{titreType && !imp ? ` dans « ${titreType} »` : ""}</p>
           <button type="button" onClick={onFermer} className="grid h-8 w-8 place-items-center rounded-full text-ardoise hover:text-encre" style={{ background: "transparent" }} aria-label="Fermer" title="Fermer (Échap)"><X className="h-4 w-4" /></button>
         </header>
         {corps}

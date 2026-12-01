@@ -165,7 +165,7 @@ const SANS_COMPTE = "Aucun compte Google de l'équipe n'a l'accès Drive. Connec
  * l'attendent, la route non). Les fichiers non choisis restent comptés : le total est celui du Drive.
  * @param {{ uploadDir: string, user?: object, compte?: string, choisis?: string[]|null, drive?: object, classer?: Function }} options
  */
-export async function lancerImport(dealId, ref, { uploadDir, user = null, compte = null, choisis = null, drive = null, classer = classerParDefaut } = {}) {
+export async function lancerImport(dealId, ref, { uploadDir, user = null, compte = null, choisis = null, type = null, drive = null, classer = classerParDefaut } = {}) {
   const brut = dealDe(dealId);
   if (!brut) return { ok: false, statut: 404, error: 'Dossier introuvable' };
   const G = drive || (await import('../google-drive.js'));
@@ -177,16 +177,16 @@ export async function lancerImport(dealId, ref, { uploadDir, user = null, compte
   if (brut.import_drive) annulerImport(dealId, { uploadDir });
   const jeton = crypto.randomUUID();
   const le = new Date().toISOString();
-  Records.update('Deal', dealDe(dealId).id, { import_drive: { jeton, statut: 'lecture', dossier: { id: dossierId, nom: null, url: null }, compte: qui, par: user?.email || null, le, maj_le: le, total: null, fichiers: [] } });
+  Records.update('Deal', dealDe(dealId).id, { import_drive: { jeton, statut: 'lecture', dossier: { id: dossierId, nom: null, url: null }, compte: qui, par: user?.email || null, le, maj_le: le, total: null, fichiers: [], type_impose: type && typeExiste(dealId, type) ? type : null } });
   const voulus = Array.isArray(choisis) ? new Set(choisis.map(String)) : null;
-  const travail = preparer(dealId, jeton, dossierId, { uploadDir, user, compte: qui, G, classer, voulus }).catch((e) => {
+  const travail = preparer(dealId, jeton, dossierId, { uploadDir, user, compte: qui, G, classer, voulus, impose: type && typeExiste(dealId, type) ? type : null }).catch((e) => {
     console.warn(`[import-drive] ${dealId} : ${e?.message || e}`);
     majImport(dealId, jeton, (x) => { x.statut = 'erreur'; x.erreur = String(e?.message || e); });
   });
   return { ok: true, travail, ...lireImport(dealId) };
 }
 
-async function preparer(dealId, jeton, dossierId, { uploadDir, user, compte, G, classer, voulus }) {
+async function preparer(dealId, jeton, dossierId, { uploadDir, user, compte, G, classer, voulus, impose = null }) {
   const inv = await inventaire(G, compte, dossierId, dealId);
   const fichiers = inv.fichiers.map((f) => (voulus && f.etat === 'attente' && !voulus.has(f.drive_id) ? { ...f, etat: 'non_choisi', raison: 'Non coché dans le Drive' } : f));
   if (!majImport(dealId, jeton, (x) => { x.dossier = inv.dossier; x.total = fichiers.length; x.sous_dossiers = inv.sous_dossiers; x.tronque = inv.tronque; x.fichiers = fichiers; })) return;
@@ -213,7 +213,8 @@ async function preparer(dealId, jeton, dossierId, { uploadDir, user, compte, G, 
         } catch (e) {
           console.warn(`[import-drive] proposition pour « ${t.nom} » : ${e?.message || e}`);
         }
-        const type = cases.some((c) => c.id === lu?.type) ? lu.type : (suggestion({ nom: t.nom }) || (estImage(t.mime, t.nom) && cases.some((c) => c.id === 'photos') ? 'photos' : 'autre'));
+        // Importé depuis une case de la Data Room (1er déc. 2026, Jules) : tout va dans cette case, le nom reste proposé.
+        const type = impose || (cases.some((c) => c.id === lu?.type) ? lu.type : (suggestion({ nom: t.nom }) || (estImage(t.mime, t.nom) && cases.some((c) => c.id === 'photos') ? 'photos' : 'autre')));
         const nom = lu?.intitule ? assemblerNom({ intitule: lu.intitule, precision: lu.precision, date: lu.date }, t.nom) : t.nom;
         maj = { url, mime: t.mime, taille: t.buffer.length, nom_origine: t.nom, type, nom, etat: 'pret' };
       } catch (e) {

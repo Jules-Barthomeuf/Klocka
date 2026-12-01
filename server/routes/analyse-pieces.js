@@ -100,7 +100,8 @@ export function monterAnalysePieces(app) {
   app.post(`${base}/import-drive`, wrap(async (req, res) => {
     const { lancerImport } = await import('../deal/import-drive.js');
     const choisis = Array.isArray(req.body?.fichiers) ? req.body.fichiers.map(String) : null;
-    const { travail: _t, ...r } = await lancerImport(req.params.dealId, String(req.body?.dossier || ''), { uploadDir: UPLOAD_DIR, user: currentUser(req), choisis });
+    const type = req.body?.type ? String(req.body.type) : null;
+    const { travail: _t, ...r } = await lancerImport(req.params.dealId, String(req.body?.dossier || ''), { uploadDir: UPLOAD_DIR, user: currentUser(req), choisis, type });
     if (!r.ok) return res.status(r.statut || 400).json({ error: r.error });
     ok(res, r);
   }));
@@ -121,6 +122,26 @@ export function monterAnalysePieces(app) {
     ok(res, r);
   }));
 
+  // L'onglet Autres (1er déc. 2026, Jules) : les pièces qu'aucune grille ne lit, leur résumé et leur tableau. Voir deal/lecture-libre.js.
+  app.get(`${base}/autres`, wrap(async (req, res) => {
+    const { lireAutres } = await import('../deal/lecture-libre.js');
+    const r = lireAutres(req.params.dealId);
+    if (!r) return res.status(404).json({ error: 'Dossier introuvable' });
+    ok(res, r);
+  }));
+  app.post(`${base}/autres/:docId/lire`, wrap(async (req, res) => {
+    const L = await import('../deal/lecture-libre.js');
+    if (!(L.piecesLibres(req.params.dealId) || []).some((p) => p.id === req.params.docId)) return res.status(400).json({ error: 'Cette pièce ne se lit pas ici.' });
+    L.enfilerLibre(req.params.dealId, req.params.docId, { uploadDir: UPLOAD_DIR, user: currentUser(req) });
+    ok(res, { ok: true });
+  }));
+  app.post(`${base}/autres/:docId/lignes/:ligneId`, wrap(async (req, res) => {
+    const { deciderLigneLibre } = await import('../deal/lecture-libre.js');
+    const r = deciderLigneLibre(req.params.dealId, req.params.docId, req.params.ligneId, req.body || {}, currentUser(req));
+    if (!r.ok) return res.status(400).json({ error: r.error });
+    ok(res, r);
+  }));
+
   // Après le dépôt (29 oct. 2026, Jules) : des noms proposés, le rangement dans le Drive, puis la lecture. Voir deal/data-room.js.
   app.post(`${base}/depots/noms`, wrap(async (req, res) => {
     const { proposerNoms } = await import('../deal/data-room.js');
@@ -138,7 +159,7 @@ export function monterAnalysePieces(app) {
 
   app.post(`${base}/depots/analyser`, wrap(async (req, res) => {
     const { lancerAnalyse } = await import('../deal/data-room.js');
-    const r = lancerAnalyse(req.params.dealId, { uploadDir: UPLOAD_DIR, user: currentUser(req) });
+    const r = await lancerAnalyse(req.params.dealId, { uploadDir: UPLOAD_DIR, user: currentUser(req) });
     if (!r.ok) return res.status(400).json({ error: r.error });
     ok(res, r);
   }));

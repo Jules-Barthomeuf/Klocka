@@ -1,14 +1,15 @@
 import React, { useEffect, useState } from "react";
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/avis";
 import OngletsSuivi from "@/components/OngletsSuivi";
-import { BarresHorizontales, Cadre, Chiffre, useCouleurs } from "@/components/monitoring/GraphesAppels";
+import { axe, BarresHorizontales, Bulle, Cadre, Chiffre, useCouleurs } from "@/components/monitoring/GraphesAppels";
 import { Filtres, TitrePage } from "@/components/mandataire/elements";
 import Chargement from "@/components/ui/Chargement";
 
 // Le Suivi de l'extension (29 nov. 2026, Jules : « mesurer pour moi le taux d'adoption » ; « des petits pouces pour
-// savoir le ratio entre bon et mauvais »). Trois parties, dans l'ordre de la grille de Jules : Adoption (est-ce qu'ils
+// savoir le ratio entre bon et mauvais », devenus cinq étoiles le 1er déc.). Trois parties, dans l'ordre de la grille de Jules : Adoption (est-ce qu'ils
 // l'utilisent), Qualité (est-ce que ça marche), Impact (ce que ça rapporte). Le calcul est dans
 // server/extension-adoption.js ; ce qui n'est pas encore mesuré le dit, sans chiffre inventé.
 
@@ -19,6 +20,53 @@ const prenom = (email) => String(email || "").split("@")[0].split(".")[0].replac
 const semaineCourte = (lundi) => new Date(`${lundi}T12:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
 const quand = (iso) => (iso ? new Date(iso).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
 const titrePartie = "m-0 mb-3 mt-8 text-[11px] uppercase tracking-[.14em] text-brume first:mt-2";
+
+// Les notes en étoiles (1er déc. 2026, Jules : « cinq étoiles, des demies aussi ; le but, c'est qu'il ait de plus en
+// plus de bonnes notes ») : une note sur 5, à la virgule.
+const surCinq = (v) => (v == null ? "—" : `${String(v).replace(".", ",")} / 5`);
+const etoilesTexte = (v) => `${String(v).replace(".", ",")} ★`;
+
+function NoteParSemaine({ semaines, c }) {
+  const data = semaines.map((s) => ({ semaine: s.semaine, moyenne: s.moyenne, total: s.total }));
+  return (
+    <Cadre titre="Note moyenne par semaine" aide="Le but : que la courbe monte. Chaque point, la moyenne des réponses notées cette semaine-là.">
+      {data.length ? (
+        <div className="h-[200px]">
+          <ResponsiveContainer>
+            <LineChart data={data} margin={{ top: 6, right: 8, left: -18, bottom: 0 }}>
+              <CartesianGrid vertical={false} stroke={c.trait} />
+              <XAxis dataKey="semaine" tickFormatter={semaineCourte} minTickGap={18} {...axe(c)} />
+              <YAxis domain={[0, 5]} ticks={[0, 1, 2, 3, 4, 5]} {...axe(c)} />
+              <Tooltip cursor={{ stroke: c.ardoise, strokeWidth: 1 }} content={({ active, payload }) => (active && payload?.length ? <Bulle titre={`Semaine du ${semaineCourte(payload[0].payload.semaine)}`} lignes={[{ nom: "Note moyenne", valeur: surCinq(payload[0].payload.moyenne), couleur: c.menthe }, { nom: "Réponses notées", valeur: payload[0].payload.total }]} /> : null)} />
+              <Line dataKey="moyenne" stroke={c.menthe} strokeWidth={2} dot={{ r: 3, fill: c.menthe, stroke: c["surface-pleine"], strokeWidth: 2 }} activeDot={{ r: 5 }} isAnimationActive={false} />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+      ) : <p className="m-0 text-[12.5px] text-brume">Aucune note sur la période.</p>}
+    </Cadre>
+  );
+}
+
+/** La note moyenne par mode ou par personne : la barre se remplit jusqu'à 5. */
+function Moyennes({ titre, lignes, c }) {
+  return (
+    <Cadre titre={titre}>
+      {lignes.length ? (
+        <div className="flex flex-col gap-2">
+          {lignes.map((l) => (
+            <div key={l.nom} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 text-[12.5px]" title={`${l.nom} : ${surCinq(l.moyenne)}`}>
+              <span className="truncate text-craie">{l.nom}</span>
+              <span className="tabular-nums text-encre">{surCinq(l.moyenne)}</span>
+              <span className="col-span-2 mt-1 h-1.5 overflow-hidden rounded-full" style={{ background: c.trait }}>
+                <span className="block h-full rounded-full" style={{ width: `${((l.moyenne || 0) / 5) * 100}%`, background: c.menthe }} />
+              </span>
+            </div>
+          ))}
+        </div>
+      ) : <p className="m-0 text-[12.5px] text-brume">Aucune note sur la période.</p>}
+    </Cadre>
+  );
+}
 
 function Retention({ lignes }) {
   const cellule = (v) => <td className="px-3 py-2 text-right tabular-nums">{v == null ? <span className="text-brume">·</span> : <span className={v >= 50 ? "text-encre" : "text-ardoise"}>{v} %</span>}</td>;
@@ -99,27 +147,26 @@ export default function SuiviExtension() {
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
               <Chiffre valeur={pct(q.acceptation.taux)} libelle="Brouillons envoyés presque tels quels" note={q.acceptation.envoyes ? `${q.acceptation.acceptes} sur ${q.acceptation.envoyes} ; ${q.acceptation.reecrit_moyen} % réécrit en moyenne` : "Aucun brouillon envoyé"} />
               <Chiffre valeur={q.regeneration.par_brouillon ?? "—"} libelle="Régénérations par brouillon" note={q.regeneration.brouillons ? `${q.regeneration.regenerations} pour ${q.regeneration.brouillons} brouillons` : "Aucun brouillon"} />
-              <Chiffre valeur={pct(q.avis.ratio)} libelle="Bonnes réponses (pouces)" note={q.avis.total ? `${q.avis.bons} bonnes, ${q.avis.mauvais} mauvaises` : "Aucun pouce"} />
-              <Chiffre valeur={q.avis.mauvais} libelle="Erreurs signalées" note="L'objectif : zéro sur les faits et les chiffres" />
+              <Chiffre valeur={surCinq(q.avis.moyenne)} libelle="Note moyenne des réponses" note={q.avis.total ? `${q.avis.total} réponses notées ; ${q.avis.part_bonnes} % à 4 étoiles ou plus` : "Aucune note"} />
+              <Chiffre valeur={q.avis.basses} libelle="Notes basses" note="2,5 étoiles ou moins : à lire pour corriger" />
             </div>
+            <div className="mt-3"><NoteParSemaine semaines={q.avis.par_semaine} c={c} /></div>
             <div className="mt-3 grid gap-3 md:grid-cols-2">
-              <BarresHorizontales titre="Bonnes réponses par mode" c={c} vide="Aucun pouce sur la période."
-                lignes={q.avis.par_mode.map((m) => ({ nom: `${MODES[m.mode] || m.mode} · ${m.total} avis`, valeur: m.ratio ?? 0 }))} aide="La part de pouces en haut, par mode." />
-              <BarresHorizontales titre="Bonnes réponses par personne" c={c} vide="Aucun pouce sur la période."
-                lignes={q.avis.par_personne.map((p) => ({ nom: `${prenom(p.par)} · ${p.total} avis`, valeur: p.ratio ?? 0 }))} />
+              <Moyennes titre="Note moyenne par mode" c={c} lignes={q.avis.par_mode.map((m) => ({ nom: `${MODES[m.mode] || m.mode} · ${m.total} notes`, moyenne: m.moyenne }))} />
+              <Moyennes titre="Note moyenne par personne" c={c} lignes={q.avis.par_personne.map((p) => ({ nom: `${prenom(p.par)} · ${p.total} notes`, moyenne: p.moyenne }))} />
             </div>
-            <Cadre className="mt-3" titre="Les dernières mauvaises réponses" aide="Ce qui a été demandé, ce que l'extension a répondu : de quoi corriger.">
-              {q.avis.derniers_mauvais.length ? (
+            <Cadre className="mt-3" titre="Les dernières notes basses" aide="Ce qui a été demandé, ce que l'extension a répondu : de quoi corriger.">
+              {q.avis.dernieres_basses.length ? (
                 <div className="flex flex-col">
-                  {q.avis.derniers_mauvais.map((m) => (
+                  {q.avis.dernieres_basses.map((m) => (
                     <div key={`${m.le}${m.par}`} className="flex flex-col gap-1 border-t border-trait py-3 first:border-t-0 first:pt-0">
-                      <span className="text-[12.5px] text-brume">{quand(m.le)} · {prenom(m.par)} · {MODES[m.mode] || m.mode}{m.canal && m.canal !== m.mode ? ` · ${m.canal}` : ""}</span>
+                      <span className="text-[12.5px] text-brume"><span className="text-or">{etoilesTexte(m.note)}</span> · {quand(m.le)} · {prenom(m.par)} · {MODES[m.mode] || m.mode}{m.canal && m.canal !== m.mode ? ` · ${m.canal}` : ""}</span>
                       {m.demande && <span className="text-[13.5px] text-craie">« {m.demande} »</span>}
                       {m.reponse && <span className="line-clamp-3 whitespace-pre-line text-[13.5px] text-ardoise">{m.reponse}</span>}
                     </div>
                   ))}
                 </div>
-              ) : <p className="m-0 text-[13.5px] text-brume">Aucune mauvaise réponse signalée sur la période.</p>}
+              ) : <p className="m-0 text-[13.5px] text-brume">Aucune note basse sur la période.</p>}
             </Cadre>
 
             <h2 className={titrePartie}>Impact · ce que ça rapporte</h2>

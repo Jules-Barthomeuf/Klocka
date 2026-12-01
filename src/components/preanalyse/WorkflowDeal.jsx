@@ -27,6 +27,7 @@ import GrilleCriteres, { prechargerGrilles } from "@/components/preanalyse/Grill
 import { FlechesVersions, GrillesPieces, useAnalysePieces } from "@/components/preanalyse/AnalysePieces";
 import VideoFilmee from "@/components/preanalyse/VideoFilmee";
 import DepotsDossier, { ActionsDataRoom } from "@/components/preanalyse/DepotsDossier";
+import AutresPieces from "@/components/preanalyse/AutresPieces";
 import ApercuProjetPlateforme from "@/components/preanalyse/ApercuProjetPlateforme";
 import { useLancerAgentProjet } from "@/components/projet/AgentProjet";
 import EtapeProjet from "@/components/preanalyse/EtapeProjet";
@@ -65,6 +66,8 @@ const GRILLES_ANALYSE = [
   { id: "quittances", titre: "Quittances", grilles: null, parPiece: true },
   { id: "copropriete", titre: "Copropriété", grilles: null, parPiece: true },
   { id: "diagnostics", titre: "Diagnostics", grilles: null, parPiece: true },
+  // Les pièces qu'aucune grille ne lit, chacune son résumé et son tableau (1er déc. 2026, Jules ; AutresPieces.jsx).
+  { id: "autres", titre: "Autres", grilles: null, piece: true },
   // Ce que les pièces ne disent pas (11 nov. 2026, Jules : « un seul onglet Marché ») : locataire, loyer, prix,
   // emplacement, ville, lancés seuls à la création du dossier (analyse/ControlesHorsDocuments.jsx).
   // La fiche du bien de la Pré-analyse, modifiable ici, avant le Marché qui la lit (13 nov. 2026, Jules).
@@ -725,7 +728,7 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
             {/* Dans l'écran scindé, le panneau prend la hauteur visible : « Voir le projet » se pose en bas (12 nov. 2026, Jules). */}
             <nav aria-label="Parties du dossier" className={`sticky top-0 flex flex-col pt-7 ${bande ? "h-[calc(100dvh-48px)] pb-6" : ""}`}>
               {!bande && <div className="mb-5 flex flex-wrap items-center gap-1.5">{blocTitre}</div>}
-              {[["Les pièces", GRILLES_ANALYSE.filter((g) => g.id === "data_room" || g.parPiece)], ["Hors pièces", GRILLES_ANALYSE.filter((g) => g.id !== "data_room" && !g.parPiece)], ["Analyses K", ongletsKData]].filter(([, l]) => l.length).map(([groupe, liste], i) => (
+              {[["Les pièces", GRILLES_ANALYSE.filter((g) => g.id === "data_room" || g.parPiece || g.piece)], ["Hors pièces", GRILLES_ANALYSE.filter((g) => g.id !== "data_room" && !g.parPiece && !g.piece)], ["Analyses K", ongletsKData]].filter(([, l]) => l.length).map(([groupe, liste], i) => (
                 <React.Fragment key={groupe}>
                   {/* Les menus seuls, sans « LES PIÈCES » ni « HORS PIÈCES » (12 nov. 2026, Jules) : un écart entre les groupes. */}
                   {i > 0 && <span aria-hidden="true" className="block h-4" />}
@@ -777,6 +780,7 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
             {grilleAnalyse === "diagnostics" && adresseDuDossier(dossier) && <div className="mt-6 max-w-[520px]"><ApercuGeorisques adresse={adresseDuDossier(dossier)} /></div>}
             {/* La section Vendeur est retirée de l'Analyse (30 oct. 2026, Jules). */}
             {grilleAnalyse === "data_room" && <DepotsDossier dossier={dossier} apercu={apercu} onRefresh={onRefresh} />}
+            {grilleAnalyse === "autres" && <AutresPieces dossier={dossier} apercu={apercu} />}
             {/* L'ancien Marché (adresse, verdict de prix, journal des lectures) cède la place aux outils (11 nov. 2026). */}
             {grilleAnalyse === "fiche" && <FicheAnalyse dossier={dossier} onSaisie={onSaisie} onRefresh={onRefresh} enCours={enCours} apercu={apercu} />}
             {grilleAnalyse === "marche" && dossier?.deal_id && <MarcheAffine dealId={dossier.deal_id} index={0} apercu={apercu} />}

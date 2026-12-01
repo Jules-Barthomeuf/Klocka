@@ -568,10 +568,10 @@ export async function rangerDataRoom(compteEmail, { titre, dossierId = null, gro
   };
   const liens = {};
   const erreurs = [];
-  for (const g of groupes) {
-    if (!g.fichiers.length) continue;
+  // Les sous-dossiers en même temps (1er déc. 2026 : un par un, le dépôt d'une data room prenait vingt-cinq secondes).
+  await Promise.all(groupes.filter((g) => g.fichiers.length).map(async (g) => {
     let sous;
-    try { sous = await assurerDossier(token, g.sousDossier, dossier.id, driveId); } catch (e) { erreurs.push(`${g.sousDossier} : ${e?.message || e}`); continue; }
+    try { sous = await assurerDossier(token, g.sousDossier, dossier.id, driveId); } catch (e) { erreurs.push(`${g.sousDossier} : ${e?.message || e}`); return; }
     const presents = await nomsDans(sous.id).catch(() => new Map());
     // Six envois à la fois (1er déc. 2026) : une data room de trente pièces ne part plus une à une.
     let k = 0;
@@ -588,8 +588,8 @@ export async function rangerDataRoom(compteEmail, { titre, dossierId = null, gro
         }
       }
     };
-    await Promise.all(Array.from({ length: Math.min(6, g.fichiers.length) }, envoyer));
-  }
+    await Promise.all(Array.from({ length: Math.min(4, g.fichiers.length) }, envoyer));
+  }));
   if (contexte) {
     try {
       const NOM = 'Contexte du dossier';

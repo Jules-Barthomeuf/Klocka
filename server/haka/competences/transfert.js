@@ -657,10 +657,12 @@ async function versLeDrive(mail, { membre, lu, dossier }) {
 /** Les pièces du transfert en mémoire, celles des ZIP comprises. */
 async function fichiersDuMail(mail) {
   const { fichesDuZip, zipsDuMail } = await import('../../deal/zip-fiches.js');
-  const fichiers = [];
-  for (const p of piecesUtiles(mail)) fichiers.push({ nom: p.nom, mime: p.mime || null, buffer: await telecharger(mail.compte, mail.gmail_message_id, p.piece_id) });
-  for (const z of zipsDuMail(mail)) fichiers.push(...(await fichesDuZip(await telecharger(mail.compte, mail.gmail_message_id, z.piece_id), (nom) => UTILES.test(nom) && !PARASITES.test(nom))));
-  return fichiers;
+  // Toutes les pièces téléchargées en même temps (1er déc. 2026 : une à une, elles prenaient vingt secondes).
+  const [simples, zips] = await Promise.all([
+    Promise.all(piecesUtiles(mail).map(async (p) => ({ nom: p.nom, mime: p.mime || null, buffer: await telecharger(mail.compte, mail.gmail_message_id, p.piece_id) }))),
+    Promise.all(zipsDuMail(mail).map(async (z) => fichesDuZip(await telecharger(mail.compte, mail.gmail_message_id, z.piece_id), (nom) => UTILES.test(nom) && !PARASITES.test(nom)))),
+  ]);
+  return [...simples, ...zips.flat()];
 }
 
 /** Pure : ce qui a suivi le dépôt, en une phrase : le Drive, puis la lecture. */

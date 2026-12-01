@@ -88,3 +88,9 @@ test('les sous-dossiers par type', () => {
   assert.equal(D.sousDossierDe('avenants'), 'Bail');
   assert.equal(D.sousDossierDe('inconnu'), 'Autres pièces');
 });
+
+test("une image passe par la lecture (un document photographié n'est pas une photo) ; un HEIC reste une photo", async () => {
+  // Sans clé de modèle sous les tests, la lecture d'une image échoue ; elle doit échouer à la lecture, pas avant.
+  await assert.rejects(() => D.classerPourDrive({ buffer: Buffer.from('x'), mime: 'image/png', nom: 'avenant bail .png' }), (e) => !/before initialization|is not defined/.test(e.message));
+  assert.deepEqual(await D.classerPourDrive({ buffer: Buffer.from('x'), mime: 'image/heic', nom: 'facade.heic' }), { type: 'photos' });
+});

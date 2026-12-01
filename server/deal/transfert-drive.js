@@ -73,9 +73,17 @@ const borne = (promesse, ms, quoi) => Promise.race([promesse, new Promise((_, ko
 // toutes les pièces lues en même temps, 35 s pour la lecture ; une pièce pas lue à temps se range d'après son nom.
 const DELAI_LECTURE_MS = 35_000;
 
-async function classerPourDrive({ buffer, mime, nom }) {
-  if (/^image\//i.test(mime || '') || /\.(png|jpe?g|webp|heic|gif)$/i.test(nom || '')) return { type: 'photos' };
+export async function classerPourDrive({ buffer, mime, nom }) {
   const prompt = consigneDrive(nom);
+  // Une image se lit aussi (1er déc. 2026 : « avenant bail .png », un document photographié, partait dans Photos) ; seule
+  // une image que le modèle ne lit pas (HEIC) reste une photo.
+  if (/\.heic$/i.test(nom || '') || /heic/i.test(mime || '')) return { type: 'photos' };
+  if (/^image\//i.test(mime || '') || /\.(png|jpe?g|webp|gif)$/i.test(nom || '')) {
+    const { generateFromDocument } = await import('../llm.js');
+    const m = /^image\/(jpeg|png|gif|webp)$/i.test(mime || '') ? mime : /\.png$/i.test(nom) ? 'image/png' : /\.webp$/i.test(nom) ? 'image/webp' : /\.gif$/i.test(nom) ? 'image/gif' : 'image/jpeg';
+    const brut = String(await generateFromDocument({ buffer, mimetype: m, nom, prompt: `${prompt}\nUne photo du local, de la façade ou de la rue est de type "photos" ; un document photographié ou scanné prend le type du document.\nRéponds UNIQUEMENT en JSON : {"type": "...", "intitule": "...", "precision": "...", "date": "...", "adresse": "...", "ville": "..."}` }) || '');
+    return JSON.parse(brut.slice(brut.indexOf('{'), brut.lastIndexOf('}') + 1));
+  }
   if (mime === 'application/pdf') {
     const { coucheTexteDuPdf } = await import('./ingest.js');
     const { pagesDuTexte } = await import('./analyse-pieces.js');

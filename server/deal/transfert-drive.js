@@ -14,24 +14,27 @@
 
 import { Records } from '../db.js';
 import { assemblerNom } from './data-room.js';
+import { suggestion } from './analyse-pieces.js';
 
 // La lecture de chaque pièce (1er déc. 2026, Jules : « c'est très important que ça aille bien regarder chaque document et
 // le mettre dans le bon sous-dossier ; un bon modèle ») : Sonnet 5.5, jusqu'à quatre pages de texte, et les sous-dossiers
 // décrits ; un scan est lu en entier par le modèle.
 const MODELE = 'claude-sonnet-5-5';
+// Les sous-dossiers sans numéro (1er déc. 2026, Jules : « je ne veux pas que ça les numérote, juste Copropriété, Bail,
+// Plans… »).
 const FAMILLES = [
-  ['bail', '01 Bail', 'le bail commercial lui-même, son renouvellement, une cession de bail'],
-  ['avenants', '01 Bail', 'un avenant au bail, un protocole modifiant le bail, une lettre de révision du loyer'],
-  ['quittances', '02 Quittances', "quittances et avis d'échéance de loyer, appels de loyer, relevés de compte locataire"],
-  ['pv_ag', "03 PV d'AG", "procès-verbaux d'assemblée générale de copropriété, convocations à une AG"],
-  ['rcp', '03 Copropriété', 'règlement de copropriété, état descriptif de division, modificatifs, carnet d\'entretien, appels de charges du syndic, pré-état daté'],
-  ['diagnostics', '04 Diagnostics', 'DPE, amiante, plomb, termites, électricité, gaz, ERP/état des risques, DTA, audit énergétique'],
-  ['taxe_fonciere', '05 Fiscalité et société', 'avis de taxe foncière, impôts du bien'],
-  ['kbis', '05 Fiscalité et société', 'Kbis, statuts, liasse fiscale, bilans du locataire ou de la société'],
-  ['fiche', '00 Fiche du bien', "fiche commerciale, plaquette, annonce, présentation de l'agent"],
-  ['photos', '07 Photos', 'photos du local, de la façade, de la rue'],
-  ['plans', '08 Plans', 'plans du local, cadastre, plans de masse'],
-  ['autre', '06 Autres pièces', "tout le reste : permis de construire, titre de propriété, assurance, contrats, courriers…"],
+  ['bail', 'Bail', 'le bail commercial lui-même, son renouvellement, une cession de bail'],
+  ['avenants', 'Bail', 'un avenant au bail, un protocole modifiant le bail, une lettre de révision du loyer'],
+  ['quittances', 'Quittances', "quittances et avis d'échéance de loyer, appels de loyer, relevés de compte locataire"],
+  ['pv_ag', "PV d'AG", "procès-verbaux d'assemblée générale de copropriété, convocations à une AG"],
+  ['rcp', 'Copropriété', 'règlement de copropriété, état descriptif de division, modificatifs, carnet d\'entretien, appels de charges du syndic, pré-état daté'],
+  ['diagnostics', 'Diagnostics', 'DPE, amiante, plomb, termites, électricité, gaz, ERP/état des risques, DTA, audit énergétique'],
+  ['taxe_fonciere', 'Fiscalité et société', 'avis de taxe foncière, impôts du bien'],
+  ['kbis', 'Fiscalité et société', 'Kbis, statuts, liasse fiscale, bilans du locataire ou de la société'],
+  ['fiche', 'Fiche du bien', "fiche commerciale, plaquette, annonce, présentation de l'agent"],
+  ['photos', 'Photos', 'photos du local, de la façade, de la rue'],
+  ['plans', 'Plans', 'plans du local, cadastre, plans de masse'],
+  ['autre', 'Autres pièces', "tout le reste : permis de construire, titre de propriété, assurance, contrats, courriers…"],
 ];
 const consigneDrive = (nom) => [
   `Une data room d'un investissement en murs commerciaux est rangée dans le Google Drive du bien. Voici la pièce « ${nom} ».`,
@@ -49,6 +52,27 @@ const SCHEMA_DRIVE = { type: 'object', properties: { type: { type: 'string', enu
 /** Pure : le sous-dossier d'un type. */
 export const sousDossierDe = (type) => (FAMILLES.find(([id]) => id === type) || FAMILLES[FAMILLES.length - 1])[1];
 
+/** Les `n` premières pages d'un PDF, en PDF ; le PDF entier s'il ne se découpe pas. */
+async function premieresPages(buffer, n) {
+  try {
+    const { PDFDocument } = await import('pdf-lib');
+    const source = await PDFDocument.load(buffer, { ignoreEncryption: true });
+    if (source.getPageCount() <= n) return buffer;
+    const pdf = await PDFDocument.create();
+    const pages = await pdf.copyPages(source, [...Array(n).keys()]);
+    for (const pg of pages) pdf.addPage(pg);
+    return Buffer.from(await pdf.save());
+  } catch {
+    return buffer;
+  }
+}
+
+/** Une promesse bornée : au-delà de `ms`, elle échoue (la pièce se range alors par son nom). */
+const borne = (promesse, ms, quoi) => Promise.race([promesse, new Promise((_, ko) => setTimeout(() => ko(new Error(`${quoi} : plus de ${Math.round(ms / 1000)} s`)), ms).unref?.())]);
+// Une minute au plus pour tout le geste (1er déc. 2026, Jules : « je veux que le processus prenne une minute au maximum ») :
+// toutes les pièces lues en même temps, 35 s pour la lecture ; une pièce pas lue à temps se range d'après son nom.
+const DELAI_LECTURE_MS = 35_000;
+
 async function classerPourDrive({ buffer, mime, nom }) {
   if (/^image\//i.test(mime || '') || /\.(png|jpe?g|webp|heic|gif)$/i.test(nom || '')) return { type: 'photos' };
   const prompt = consigneDrive(nom);
@@ -57,14 +81,16 @@ async function classerPourDrive({ buffer, mime, nom }) {
     const { pagesDuTexte } = await import('./analyse-pieces.js');
     const couche = await coucheTexteDuPdf(buffer).catch(() => null);
     if (couche) {
-      const debut = pagesDuTexte(couche.texte).slice(0, 4).join('\n').slice(0, 14000);
+      const debut = pagesDuTexte(couche.texte).slice(0, 3).join('\n').slice(0, 10000);
       const { invokeLLM } = await import('../llm.js');
-      return invokeLLM({ prompt: `Texte de la pièce (quatre premières pages) :\n${debut}\n\n${prompt}`, response_json_schema: SCHEMA_DRIVE, modele: MODELE, max_tokens: 2000 });
+      return invokeLLM({ prompt: `Texte de la pièce (trois premières pages) :\n${debut}\n\n${prompt}`, response_json_schema: SCHEMA_DRIVE, modele: MODELE, max_tokens: 2000 });
     }
   }
   if (!/pdf|word|officedocument|text\/|rtf|opendocument/i.test(mime || '')) return null;
   const { generateFromDocument } = await import('../llm.js');
-  const brut = String(await generateFromDocument({ buffer, mimetype: mime, nom, prompt: `${prompt}\nRéponds UNIQUEMENT en JSON : {"type": "...", "intitule": "...", "precision": "...", "date": "...", "adresse": "...", "ville": "..."}` }) || '');
+  // Un scan : ses quatre premières pages suffisent à dire ce qu'il est, et un PDF de cent pages ne bloque plus tout.
+  const lu = mime === 'application/pdf' ? await premieresPages(buffer, 3) : buffer;
+  const brut = String(await generateFromDocument({ buffer: lu, mimetype: mime, nom, prompt: `${prompt}\nRéponds UNIQUEMENT en JSON : {"type": "...", "intitule": "...", "precision": "...", "date": "...", "adresse": "...", "ville": "..."}` }) || '');
   return JSON.parse(brut.slice(brut.indexOf('{'), brut.lastIndexOf('}') + 1));
 }
 
@@ -148,23 +174,27 @@ export async function rangerFichiersDansDrive(fichiers, { membre, lu = {}, vise 
   const { mesurer } = await import('../llm-couts.js');
   const ranges = [];
   let i = 0;
+  const limite = Date.now() + DELAI_LECTURE_MS;
   const travailleur = async () => {
     while (i < fichiers.length) {
       const f = fichiers[i++];
       let lu2 = null;
       try {
+        const t0 = Date.now();
         const { resultat } = await mesurer({ operation: 'classer une pièce du Drive', par: membre?.email || null, sur: deal?.deal_id || null, libelle: f.nom }, () =>
-          lire({ buffer: f.buffer, mime: f.mime, nom: f.nom }));
+          borne(lire({ buffer: f.buffer, mime: f.mime, nom: f.nom }), Math.max(1000, limite - Date.now()), f.nom));
+        console.log(`[transfert-drive] « ${f.nom} » lue en ${Math.round((Date.now() - t0) / 1000)} s : ${resultat?.type || '?'}`);
         lu2 = resultat && typeof resultat === 'object' ? resultat : null;
       } catch (e) {
         console.warn(`[transfert-drive] « ${f.nom} » : ${e?.message || e}`);
       }
-      const type = FAMILLES.some(([id]) => id === lu2?.type) ? lu2.type : 'autre';
+      const type = FAMILLES.some(([id]) => id === lu2?.type) ? lu2.type : (suggestion({ nom: f.nom }) || (/\.(png|jpe?g|webp|heic|gif)$/i.test(f.nom) ? 'photos' : 'autre'));
       const nom = lu2?.intitule ? assemblerNom({ intitule: lu2.intitule, precision: lu2.precision, date: lu2.date }, f.nom) : f.nom;
       ranges.push({ id: `p${ranges.length + 1}`, nom, nom_origine: f.nom, type, sous: sousDossierDe(type), adresse: lu2?.adresse || '', ville: lu2?.ville || '', buffer: f.buffer, mime: f.mime || 'application/octet-stream' });
     }
   };
-  await Promise.all([1, 2, 3].map(travailleur));
+  console.log(`[transfert-drive] ${fichiers.length} pièce(s) à lire pour ${membre?.email || '?'}`);
+  await Promise.all(Array.from({ length: Math.min(12, fichiers.length) }, travailleur));
   // Le dossier du bien : après la lecture, qui donne son adresse quand le dossier Klocka ne la connaît pas.
   const bien = bienDuDossier(deal) || bienDesPieces(ranges);
   const trouve = await dossierDuBienDansProjets({ compte, G, deal, bien });
@@ -176,6 +206,7 @@ export async function rangerFichiersDansDrive(fichiers, { membre, lu = {}, vise 
     if (!groupes.has(p.sous)) groupes.set(p.sous, []);
     groupes.get(p.sous).push({ id: p.id, nom: p.nom, buffer: p.buffer, mime: p.mime });
   }
+  console.log(`[transfert-drive] dossier « ${trouve.dossier.nom} » (${trouve.par}) : dépôt de ${ranges.length} pièce(s)`);
   const fait = await G.rangerDataRoom(compte, {
     titre: trouve.dossier.nom,
     dossierId: trouve.dossier.id,

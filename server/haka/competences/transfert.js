@@ -850,7 +850,8 @@ taches.enregistrer(COMPETENCE, {
         // une fiche, ça va de toute façon en mémoire en premier ») ; la pré-analyse ou le rangement viennent ensuite.
         // Déjà lue par « demander_lot » quand une pré-analyse est demandée : pas une seconde lecture.
         const dl = resultats.demander_lot;
-        const dabord = c.intention === 'memoire' ? null : dl && 'dabord' in dl ? dl.dabord : await memoireDabord(mail, { membre, lu: c.lu });
+        // Ranger dans le Drive (1er déc. 2026) : rien d'autre, pas de lecture des fiches pour la Mémoire, qui retardait la réponse.
+        const dabord = c.intention === 'memoire' || c.intention === 'drive' ? null : dl && 'dabord' in dl ? dl.dabord : await memoireDabord(mail, { membre, lu: c.lu });
         const separement = resultats.choisir_lot?.choix === 'separement' && (dl?.portefeuilles || []).length;
         const r = separement
           ? await enPlus(await preanalyserSeparement(mail, { membre, lu: c.lu, uploadDir, portefeuilles: dl.portefeuilles, seulement: c.seulement || null }))

@@ -49,10 +49,10 @@ test("pas de dossier du bien dans Klocka Projets : il est créé « Adresse - Vi
   assert.equal(r.cree, true);
   assert.deepEqual(crees.map((d) => d.nom), ['12 rue Foch - Lorient']);
   const sous = Object.fromEntries(envois[0].groupes.map((g) => [g.sousDossier, g.fichiers.map((f) => f.nom)]));
-  assert.deepEqual(sous['01 Bail'], ['Bail commercial - SARL RIMEL - 16.03.2026.pdf']);
-  assert.deepEqual(sous["03 PV d'AG"], ["PV d'AG - 12.05.2024.pdf"]);
-  assert.deepEqual(sous['03 Copropriété'], ['Règlement de copropriété.pdf']);
-  assert.deepEqual(sous['06 Autres pièces'], ['permis.pdf']);
+  assert.deepEqual(sous['Bail'], ['Bail commercial - SARL RIMEL - 16.03.2026.pdf']);
+  assert.deepEqual(sous["PV d'AG"], ["PV d'AG - 12.05.2024.pdf"]);
+  assert.deepEqual(sous['Copropriété'], ['Règlement de copropriété.pdf']);
+  assert.deepEqual(sous['Autres pièces'], ['permis.pdf']);
   const m = D.mailDeReponse(r, { objet: 'TR: Data room' });
   assert.equal(m.objet, 'Re: Data room');
   assert.match(m.corps, /J'ai créé le dossier « 12 rue Foch - Lorient » dans Klocka Projets/);
@@ -83,8 +83,8 @@ test("le dossier Klocka reconnu : son Drive retenu d'abord, sinon son adresse ; 
 });
 
 test('les sous-dossiers par type', () => {
-  assert.equal(D.sousDossierDe('pv_ag'), "03 PV d'AG");
-  assert.equal(D.sousDossierDe('rcp'), '03 Copropriété');
-  assert.equal(D.sousDossierDe('avenants'), '01 Bail');
-  assert.equal(D.sousDossierDe('inconnu'), '06 Autres pièces');
+  assert.equal(D.sousDossierDe('pv_ag'), "PV d'AG");
+  assert.equal(D.sousDossierDe('rcp'), 'Copropriété');
+  assert.equal(D.sousDossierDe('avenants'), 'Bail');
+  assert.equal(D.sousDossierDe('inconnu'), 'Autres pièces');
 });

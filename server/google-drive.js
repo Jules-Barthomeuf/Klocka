@@ -573,16 +573,22 @@ export async function rangerDataRoom(compteEmail, { titre, dossierId = null, gro
     let sous;
     try { sous = await assurerDossier(token, g.sousDossier, dossier.id, driveId); } catch (e) { erreurs.push(`${g.sousDossier} : ${e?.message || e}`); continue; }
     const presents = await nomsDans(sous.id).catch(() => new Map());
-    for (const f of g.fichiers) {
-      try {
-        const deja = presents.get(String(f.nom).toLowerCase());
-        if (deja) { liens[f.id] = { drive_file_id: deja.id, drive_url: deja.webViewLink || null, deja: true }; continue; }
-        const u = await uploaderFichier(token, { nom: f.nom, buffer: f.buffer, mime: f.mime, parentId: sous.id });
-        liens[f.id] = { drive_file_id: u.id, drive_url: u.webViewLink || null };
-      } catch (e) {
-        erreurs.push(`${f.nom} : ${e?.message || e}`);
+    // Six envois à la fois (1er déc. 2026) : une data room de trente pièces ne part plus une à une.
+    let k = 0;
+    const envoyer = async () => {
+      while (k < g.fichiers.length) {
+        const f = g.fichiers[k++];
+        try {
+          const deja = presents.get(String(f.nom).toLowerCase());
+          if (deja) { liens[f.id] = { drive_file_id: deja.id, drive_url: deja.webViewLink || null, deja: true }; continue; }
+          const u = await uploaderFichier(token, { nom: f.nom, buffer: f.buffer, mime: f.mime, parentId: sous.id });
+          liens[f.id] = { drive_file_id: u.id, drive_url: u.webViewLink || null };
+        } catch (e) {
+          erreurs.push(`${f.nom} : ${e?.message || e}`);
+        }
       }
-    }
+    };
+    await Promise.all(Array.from({ length: Math.min(6, g.fichiers.length) }, envoyer));
   }
   if (contexte) {
     try {

@@ -224,12 +224,12 @@ function ResumeEtReprise({ a, resume, pied = [], carte = "" }) {
         </div>
         {/* Le standard et le dernier appel, collés en bas de la carte. */}
         <div className="mt-auto">
-          {pied.map(([k, v]) => (
+          {pied.map(([k, v], i) => (k ? (
             <div key={k} className="grid grid-cols-[90px_minmax(0,1fr)] items-baseline gap-3 border-t border-trait px-5 py-3 text-[14px]">
               <span className="text-[13.5px] text-ardoise">{k}</span>
               <span className="min-w-0 text-encre">{v}</span>
             </div>
-          ))}
+          ) : <div key={`sans-${i}`} className="border-t border-trait px-5 py-3">{v}</div>))}
         </div>
       </div>
     </section>
@@ -528,7 +528,7 @@ export function ligneRecherche(q) {
   return { gauche: gauche.charAt(0).toUpperCase() + gauche.slice(1), droite };
 }
 
-function FicheAppel({ a, relances, recherches, essai, choisi, onChoisir, onMicro, onSansNotes, onResume, resumeEnCours, passerOuvert, setPasserOuvert, raisons, onPasser, passerEnCours, onSupprimer = null, onRetour = null, onSupprimerRelance = null, enLigne = null, onSansConversation = null, siteLe = null }) {
+function FicheAppel({ a, relances, recherches, essai, choisi, onChoisir, onMicro, onSansNotes, onResume, resumeEnCours, passerOuvert, setPasserOuvert, raisons, onPasser, passerEnCours, onSupprimer = null, onRetour = null, onSupprimerRelance = null, enLigne = null, onSansConversation = null, siteLe = null, droite = null }) {
   const contacts = (a.contacts || []).filter((x) => !x.standard);
   const standard = (a.contacts || []).find((x) => x.standard)?.telephone || a.telephone;
   const numero = choisi?.telephone || standard;
@@ -578,7 +578,7 @@ function FicheAppel({ a, relances, recherches, essai, choisi, onChoisir, onMicro
   const [deja, setDeja] = useState(false);
   const troisColonnes = enCours || deja || essai;
   // Avant l'appel, la carte de la maquette de Jules (15 nov. 2026) ; pendant l'appel, la carte à trois colonnes.
-  if (!enCours) return <CarteAvantAppel a={a} contacts={contacts} standard={standard} choisi={choisi} onChoisir={onChoisir} histo={histo} essai={essai} onMicro={onMicro} onPasser={onPasser} passerEnCours={passerEnCours} onSupprimer={onSupprimer} onRetour={onRetour} onSupprimerRelance={onSupprimerRelance} onSansConversation={onSansConversation} occupe={resumeEnCours} siteLe={siteLe} />;
+  if (!enCours) return <CarteAvantAppel a={a} contacts={contacts} standard={standard} choisi={choisi} onChoisir={onChoisir} histo={histo} essai={essai} onMicro={onMicro} onPasser={onPasser} passerEnCours={passerEnCours} onSupprimer={onSupprimer} onRetour={onRetour} onSupprimerRelance={onSupprimerRelance} onSansConversation={onSansConversation} occupe={resumeEnCours} siteLe={siteLe} droite={droite} />;
   return (
     <div className="overflow-hidden k-verre">
       <div className="relative flex flex-wrap items-center justify-between gap-4 px-4 py-3 max-md:px-4">
@@ -890,31 +890,37 @@ function ActionRonde({ icone: I, mot, onClick, accent = false, disabled = false,
  * Passer, Pas de réponse, Plus avec Message laissé et Supprimer), puis le corps de la carte (résumé IA, faits,
  * collaborateurs), sans ses liens ni le bouton Pas de réponse, passés dans l'en-tête.
  */
-function EnteteEtCorps({ a, contacts, standard, choisi, onChoisir, histo, essai, onMicro, onPasser, passerEnCours, onSupprimer, onSansConversation, occupe, siteLe, onSupprimerRelance = null }) {
+function EnteteEtCorps({ a, contacts, standard, choisi, onChoisir, histo, essai, onMicro, onPasser, passerEnCours, onSupprimer, onSansConversation, occupe, siteLe, onSupprimerRelance = null, droite = null }) {
   const [plus, setPlus] = useState(false);
-  const [historique, setHistorique] = useState(false);
-  useEffect(() => { setPlus(false); setHistorique(false); }, [a.id]);
+  // L'historique ouvert d'office sur une relance (1er déc. 2026, Jules : « afficher aussi l'historique de base dans les
+  // relances ») ; le rond Historique le referme.
   const relance = !!a.relance;
+  const [historique, setHistorique] = useState(relance);
+  useEffect(() => { setPlus(false); setHistorique(relance); }, [a.id, relance]);
   const [nom, ...activite] = String(nomLisible(a.nom) || "").split(/\s+-\s+/);
   const ville = a.ville || String(a.lieu || "").split(" · ")[0] || null;
   // L'état, sauf « Déjà en contact » (1er déc. 2026, Jules : « enlève le truc Déjà en contact »).
   const etat0 = a.statut?.libelle || a.badge || null;
   const etat = /^d[ée]j[àa] en contact$/i.test(String(etat0 || "")) ? null : etat0;
-  const pastilles = [activite.join(" - ") || null, ville, contacts.length ? `${contacts.length} collaborateur${contacts.length > 1 ? "s" : ""}` : null, etat].filter(Boolean);
+  const pastilles = [activite.join(" - ") || null, contacts.length ? `${contacts.length} collaborateur${contacts.length > 1 ? "s" : ""}` : null, etat].filter(Boolean);
   const choixPlus = [
     onSansConversation ? ["Message laissé", () => onSansConversation("repondeur")] : null,
     onSupprimerRelance ? ["Supprimer la relance", onSupprimerRelance, true] : !essai && onSupprimer ? ["Supprimer", onSupprimer, true] : null,
   ].filter(Boolean);
-  return (
-    <div className="flex flex-col gap-4">
+  const entete = (
       <section className="k-verre flex flex-col items-center gap-4 !rounded-[20px] px-6 pb-6 pt-8 max-md:px-4">
         <div className="flex max-w-full items-center justify-center gap-2">
+          {/* Le même bloc, invisible, à gauche : le nom tombe au centre, et les pills dessous avec lui (1er déc. 2026, Jules). */}
+          <span aria-hidden className="invisible pointer-events-none"><LiensAgence a={a} /></span>
           <h2 className="m-0 min-w-0 break-words text-center text-[34px] font-semibold leading-[1.1] tracking-[-0.02em] text-encre max-md:text-[28px]">{nom}</h2>
           <LiensAgence a={a} />
         </div>
-        {pastilles.length > 0 && (
+        {/* Sous le nom, centrés sur lui, le numéro du standard et la ville en pills (1er déc. 2026, Jules) ; les autres
+            pastilles passent dans la carte Résumé, sans la ville, déjà dite ici. */}
+        {(standard || ville) && (
           <div className="flex flex-wrap justify-center gap-2">
-            {pastilles.map((p) => <span key={p} className="rounded-full bg-relief px-3 py-1 text-[12.5px] text-craie">{p}</span>)}
+            {standard && <span className="select-all rounded-full bg-relief px-3 py-1 text-[12.5px] tabular-nums text-craie">{standard}</span>}
+            {ville && <span className="rounded-full bg-relief px-3 py-1 text-[12.5px] text-craie">{ville}</span>}
           </div>
         )}
         <div className="relative flex flex-wrap justify-center gap-3 pt-2">
@@ -939,8 +945,23 @@ function EnteteEtCorps({ a, contacts, standard, choisi, onChoisir, histo, essai,
           )}
         </div>
       </section>
+  );
+  const corps = (
+    <>
       {relance && historique && <HistoriqueComplet a={a} />}
-      <CorpsAgence a={a} contacts={contacts} standard={standard} choisi={choisi} onChoisir={onChoisir} histo={histo} essai={essai} occupe={occupe} siteLe={siteLe} sansLiens />
+      <CorpsAgence a={a} contacts={contacts} standard={standard} choisi={choisi} onChoisir={onChoisir} histo={histo} essai={essai} occupe={occupe} siteLe={siteLe} sansLiens pastilles={pastilles} />
+    </>
+  );
+  if (!droite) return <div className="flex flex-col gap-4">{entete}{corps}</div>;
+  // La colonne de droite alignée sur celle de gauche (1er déc. 2026, Jules : « aligne le bas de la card Ensuite avec la
+  // partie de gauche, et la card ») : deux rangées, l'en-tête et « Ensuite » (son bas sur celui de l'en-tête), puis le corps
+  // et « Relances du jour », à la taille de son contenu (même jour, Jules : « fit to content »). Sous xl, la colonne de droite passe après le corps.
+  return (
+    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
+      {entete}
+      <div className="relative max-xl:order-last">{droite.haut}</div>
+      <div className="flex min-w-0 flex-col gap-4">{corps}</div>
+      <div className="flex flex-col self-start max-xl:order-last">{droite.bas}</div>
     </div>
   );
 }
@@ -968,7 +989,7 @@ export function LiensAgence({ a, avecMots = false }) {
  * à la planche de la nouvelle page Prospection (Jules : « résumé IA et collaborateurs dans la même carte, présentés
  * comme dans la prospection actuellement »).
  */
-export function CorpsAgence({ a, contacts, standard = null, choisi = null, onChoisir = () => {}, histo = [], essai = false, onSansConversation = null, occupe = false, siteLe = null, sansLiens = false, resumeRemplace = null }) {
+export function CorpsAgence({ a, contacts, standard = null, choisi = null, onChoisir = () => {}, histo = [], essai = false, onSansConversation = null, occupe = false, siteLe = null, sansLiens = false, resumeRemplace = null, pastilles = [] }) {
   const resume = useQuery({
     // Relu quand le site de l'agence vient d'être lu : le résumé dit alors ses villes, sa taille, ses offres.
     ...requeteResume(a.id, siteLe),
@@ -1004,7 +1025,13 @@ export function CorpsAgence({ a, contacts, standard = null, choisi = null, onCho
   // au-dessus. À gauche « Pour reprendre » (une relance) et « Résumé », sur le fond pervenche du résumé de la fiche, le
   // standard et le dernier appel en pied ; à droite « Collaborateurs », sans ligne d'en-tête. `sansLiens` la désigne.
   if (sansLiens) {
-    const piedResume = [["Standard", standard ? <span className="select-all tabular-nums">{standard}</span> : null], ...faits].filter(([, v]) => v);
+    // Les pastilles de l'agence (activité, ville, collaborateurs, état) à la place du standard, passé sous le nom (1er déc. 2026, Jules).
+    const lesPastilles = pastilles.length ? (
+      <span className="flex flex-wrap gap-2">
+        {pastilles.map((p) => <span key={p} className="rounded-full bg-relief px-3 py-1 text-[12.5px] text-craie">{p}</span>)}
+      </span>
+    ) : null;
+    const piedResume = [[null, lesPastilles], ...faits].filter(([, v]) => v);
     // La maquette de Jules (1er déc. 2026) : deux cartes grises pleines de même hauteur, leur titre au-dessus ; le
     // tableau garde sa ligne d'en-tête (Nom, Ligne directe, Lien).
     // Sans contour (1er déc. 2026, Jules : « enlève les outline ») ; en verre avec le halo, comme les autres cartes de la
@@ -1013,17 +1040,21 @@ export function CorpsAgence({ a, contacts, standard = null, choisi = null, onCho
     return (
       <div className="grid items-stretch gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.85fr)]">
         <ResumeEtReprise a={a} resume={resume} pied={piedResume} carte={cartePleine} />
-        <section className="flex min-w-0 flex-col gap-2">
-          <h3 className="m-0 flex items-baseline justify-between px-1 text-[17px] font-normal text-encre">Collaborateurs<span className="text-[13.5px] tabular-nums text-ardoise">{contacts.length || ""}</span></h3>
-          <div className={`${cartePleine} flex-auto overflow-hidden`}>
+        {/* Hauteur bornée (1er déc. 2026, Jules : « trop grande en longueur » avec neuf collaborateurs) : sur ordinateur,
+            la carte s'arrête à 420 px, l'en-tête reste en place et les lignes défilent dessous ; le résumé suit sa hauteur. */}
+        <section className="flex min-w-0 flex-col gap-2 lg:max-h-[420px]">
+          {/* Sans le nombre à droite (1er déc. 2026, Jules) : il est déjà dans les pastilles de l'en-tête. */}
+          <h3 className="m-0 px-1 text-[17px] font-normal text-encre">Collaborateurs</h3>
+          <div className={`${cartePleine} flex min-h-0 flex-auto flex-col overflow-hidden`}>
             {contacts.length > 0 && (
-              <div role="row" className={`${avecMails ? COLONNES : COLONNES_SANS_MAIL} px-5 pb-2.5 pt-3.5 text-[11.5px] uppercase tracking-[0.08em] text-ardoise max-md:px-4`}>
+              <div role="row" className={`${avecMails ? COLONNES : COLONNES_SANS_MAIL} flex-none px-5 pb-2.5 pt-3.5 text-[11.5px] uppercase tracking-[0.08em] text-ardoise max-md:px-4`}>
                 <span>Nom</span>
                 {avecMails && <span className="max-md:hidden">Emails</span>}
                 <span className="text-right">Ligne directe</span>
                 <span className="text-center max-md:hidden">Lien</span>
               </div>
             )}
+            <div className="min-h-0 flex-auto overflow-y-auto">
             {contactsTries.map((x) => <LigneCollaborateur key={x.id} x={x} sansMail={!avecMails} dirigeant={estDirigeant(x)} actif={choisi?.id === x.id} ouvert={ouvertId === x.id} standard={standard} agence={a.nom} agenceId={essai ? null : a.id} biens={biens.data?.par_contact?.[x.id] || null}
               onClic={() => { if (choisi?.id === x.id) setOuvertId((o) => (o === x.id ? null : x.id)); else { onChoisir(x.id); setOuvertId(x.id); } }} />)}
             {autresBiens.length > 0 && (
@@ -1037,6 +1068,7 @@ export function CorpsAgence({ a, contacts, standard = null, choisi = null, onCho
               </div>
             )}
             {!contacts.length && <p className="m-0 px-5 py-4 text-[14px] text-ardoise max-md:px-4">Personne de connu : demandez le responsable commerce au standard.</p>}
+            </div>
           </div>
         </section>
       </div>
@@ -1136,7 +1168,7 @@ export function CorpsAgence({ a, contacts, standard = null, choisi = null, onCho
   );
 }
 
-function CarteAvantAppel({ a, contacts, standard = null, choisi, onChoisir, histo, essai, onMicro, onPasser, passerEnCours, onSupprimer = null, onRetour, onSupprimerRelance = null, onSansConversation = null, occupe = false, siteLe = null }) {
+function CarteAvantAppel({ a, contacts, standard = null, choisi, onChoisir, histo, essai, onMicro, onPasser, passerEnCours, onSupprimer = null, onRetour, onSupprimerRelance = null, onSansConversation = null, occupe = false, siteLe = null, droite = null }) {
   const bouton = "h-9 max-md:h-10 rounded-full border border-bord-doux px-4 text-[13.5px] text-encre transition-colors hover:border-bord-vif disabled:opacity-50";
   // La nouvelle page Prospection (1er déc. 2026, Jules : sa planche, depuis retirée, « mets ça en place dans la
   // prospection ») : hors relances, l'agence en deux cartes, l'en-tête (le nom au centre, ses liens à droite, ses
@@ -1146,7 +1178,7 @@ function CarteAvantAppel({ a, contacts, standard = null, choisi, onChoisir, hist
   if (!onRetour || onSupprimerRelance) {
     return <EnteteEtCorps a={a} contacts={contacts} standard={standard} choisi={choisi} onChoisir={onChoisir} histo={histo} essai={essai}
       onMicro={onMicro} onPasser={onPasser} passerEnCours={passerEnCours} onSupprimer={onSupprimer} onSansConversation={onSansConversation} occupe={occupe} siteLe={siteLe}
-      onSupprimerRelance={onSupprimerRelance} />;
+      onSupprimerRelance={onSupprimerRelance} droite={droite} />;
   }
   return (
     <div className="overflow-hidden k-verre">
@@ -2252,7 +2284,7 @@ export default function ModeAppel({ relances = false, relance = null, onSuivante
             {/* La carte d'appel à gauche, « Ensuite » à droite (1er déc. 2026, maquette de Jules) ; dessous, les recherches
                 clients. Une relance (mes relances) : le même dessin, « Relances du jour » à droite. */}
             {ecran === "fiche" && a && (
-              <div className={!relances || onSupprimerRelance ? "grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]" : "contents"}>
+              <div className={relances && onSupprimerRelance ? "grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]" : "contents"}>
                 <div className="flex min-w-0 flex-col gap-4">
                   {ecran === "fiche" && a && (
                     <FicheAppel a={aCarte} siteLe={equipe.data?.site_le || null} relances={relances} recherches={recherches} essai={!!session.essai && scenario !== LIBRE}
@@ -2263,16 +2295,11 @@ export default function ModeAppel({ relances = false, relance = null, onSuivante
                       onSupprimer={rappel || relances ? null : () => setASupprimer({ id: a.id, nom: a.nom })}
                       onRetour={relances ? () => onRetour?.() : null}
                       onSupprimerRelance={relances && onSupprimerRelance ? () => onSupprimerRelance() : null}
-                      onSansConversation={session.essai && scenario !== LIBRE ? null : sansConversation} />
+                      onSansConversation={session.essai && scenario !== LIBRE ? null : sansConversation}
+                      droite={relances ? null : { haut: <Ensuite agences={agences} remplir />, bas: <RelancesFaites /> }} />
                   )}
                   {/* Le paquet de cartes (17 nov. 2026) laisse la place à « Ensuite », à droite (1er déc. 2026). */}
                 </div>
-                {!relances && (
-                  <div className="flex flex-col gap-4">
-                    <Ensuite agences={agences} />
-                    <RelancesFaites />
-                  </div>
-                )}
                 {/* Une relance, exactement comme une agence (1er déc. 2026, Jules : « on doit aussi avoir Passer et Ensuite ») :
                     à droite, les relances qui suivent dans mon lot, puis les relances du jour. */}
                 {/* Un seul bloc pour une relance (1er déc. 2026, Jules : « fusionne Ensuite avec Relances du jour ») : les

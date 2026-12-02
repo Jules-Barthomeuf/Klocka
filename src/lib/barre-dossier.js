@@ -1,0 +1,33 @@
+// La nouvelle barre du dossier (1er déc. 2026, Jules, planche /PlancheDossier). Essayée d'abord sur le seul dossier KFC,
+// puis mise en place pour tous les dossiers et tous les projets liés à un dossier (même jour, Jules : « mets ceci en place
+// pour tous les projets »).
+//
+// Dans un dossier ou le projet d'un dossier :
+//   - la barre de l'application se réduit à cinq icônes (Assistant, Dossiers, Appels, Simulateur, CRM), le nom dans une
+//     bulle à droite au survol, ouvrable par le bouton du bas (Layout.jsx) ;
+//   - la barre du dossier, à gauche, porte les étapes (Pré-analyse, Analyse, Projet, Vidéo, Offre, Dossier bancaire) et,
+//     sous l'Analyse ouverte, ses parties ; le menu des étapes de droite disparaît (WorkflowDeal.jsx) ;
+//   - la Pré-analyse s'ouvre sur la case « Fiche du bien » de la Data Room, au-dessus du résultat ; un dossier sans fiche
+//     garde l'import qui pré-analyse, et la fiche importée se range aussi dans cette case.
+// Un projet sans dossier n'a pas d'étapes : il garde la page d'avant.
+//
+// Revenir en arrière : NOUVELLE_BARRE à false. Rien n'est changé sur le serveur.
+
+export const NOUVELLE_BARRE = true;
+
+/** La largeur de la barre du dossier, gardée par Jules sur la planche le 1er déc. 2026. */
+export const LARGEUR_BARRE_DOSSIER = 154;
+/** L'écart entre le menu en icônes et la barre du dossier. */
+export const MARGE_BARRE_DOSSIER = 24;
+// La barre est fixe, collée au menu en icônes, au même endroit à toutes les étapes (1er déc. 2026, Jules : « ces menus
+// bougent lorsqu'on va dans Projet, mets-les tout le temps fixes, comme dans Projet ») : le Layout compte ses 178 px
+// (24 + 154) dans la largeur de la navigation (--k-barre-largeur) et dans la marge de la page.
+
+/** Les cinq entrées de la barre de l'application dans un tel dossier, dans cet ordre. */
+export const ENTREES_DOSSIER = [
+  { cle: "Dashboard", label: "Assistant" },
+  { cle: "Analyse", label: "Dossiers" },
+  { cle: "Prospection", label: "Appels" },
+  { cle: "SimulateurRentabilite", label: "Simulateur" },
+  { cle: "CRM", label: "CRM" },
+];

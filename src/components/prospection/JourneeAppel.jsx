@@ -66,35 +66,52 @@ function phraseDe(x) {
 
 const initiales = (nom) => String(nom || "").replace(/^Essai\s*·\s*/i, "").split(/[\s-]+/).filter((m) => /\p{L}/u.test(m)).slice(0, 2).map((m) => m[0].toUpperCase()).join("") || "?";
 
-/** « Ensuite », à droite de la carte : les quatre agences suivantes de la file, et combien il en reste. Chaque agence
- * sur un fond gris arrondi, sans bord, comme les blocs des fiches de la page de l'assistant (1er déc. 2026, Jules). */
-export function Ensuite({ agences = [] }) {
-  const suivantes = agences.slice(1, 5);
-  const reste = Math.max(0, agences.length - 1);
+/** « Ensuite », à droite de la carte : les agences suivantes de la file, et combien il en reste. Une seule carte pleine
+ * (1er déc. 2026, Jules : « mets juste dans une card deux trois et ensuite Tout voir, là ça se déplie complètement ») :
+ * les trois suivantes en lignes, puis « Tout voir » déplie toute la file dans la même carte. */
+export function Ensuite({ agences = [], remplir = false }) {
+  const [tout, setTout] = useState(false);
+  const file = agences.slice(1);
+  const reste = file.length;
   // Seulement quand il reste quelque chose (1er déc. 2026, Jules).
   if (!reste) return null;
+  const montrees = tout ? file : file.slice(0, 3);
   return (
-    <aside className="flex flex-col gap-3" aria-label="Les prochains appels">
+    // `remplir` : sur ordinateur, la carte prend la hauteur de l'en-tête de l'agence, à sa gauche, sans la pousser ;
+    // dépliée, la file défile dans la carte (1er déc. 2026, Jules).
+    <aside className={`flex flex-col gap-3 ${remplir ? "xl:absolute xl:inset-0" : ""}`} aria-label="Les prochains appels">
       <div className="flex items-baseline justify-between gap-3 px-1">
         <h3 className="m-0 text-[17px] font-medium text-encre">Ensuite</h3>
         <span className="text-[13.5px] tabular-nums text-ardoise">{reste} {pl(reste, "restante")}</span>
       </div>
-      {suivantes.map((x) => {
-        const [mot, teinte] = badgeDe(x.badge);
-        // Un premier appel n'a ni badge ni ligne dessous (1er déc. 2026, Jules : « enlève Premier appel et le truc
-        // dessous ») : le nom seul ; une relance ou une tentative garde son badge et sa raison.
-        const premier = mot === "Premier appel";
-        const phrase = premier ? null : phraseDe(x);
-        return (
-          <div key={x.id} className="flex flex-col gap-1.5 rounded-[16px] k-carte-fond px-4 py-3.5">
-            <div className="flex items-start justify-between gap-3">
-              <span className="min-w-0 break-words text-[15.5px] leading-[1.3] text-encre">{x.nom}</span>
-              {!premier && <span className={`flex-none rounded-full px-2.5 py-1 text-[12px] leading-none ${teinte}`}>{mot}</span>}
-            </div>
-            {phrase && <span className="line-clamp-2 text-[13.5px] leading-[1.45] text-craie">{phrase}</span>}
-          </div>
-        );
-      })}
+      <div className={`overflow-hidden rounded-[16px] k-carte-fond ${remplir ? "xl:flex xl:min-h-0 xl:flex-1 xl:flex-col" : ""}`}>
+        {/* Repliée, les trois lignes se partagent la hauteur de la carte, à parts égales (2 déc. 2026, Jules : « les trois
+            lignes doivent faire la même taille ») ; dépliée, chacune reprend sa hauteur et la file défile. */}
+        <ul className={`m-0 list-none divide-y divide-trait p-0 ${remplir ? `xl:min-h-0 xl:flex-1 xl:overflow-y-auto ${tout ? "" : "xl:flex xl:flex-col"}` : ""}`}>
+          {montrees.map((x) => {
+            const [mot, teinte] = badgeDe(x.badge);
+            // Un premier appel n'a ni badge ni ligne dessous (1er déc. 2026, Jules : « enlève Premier appel et le truc
+            // dessous ») : le nom seul ; une relance ou une tentative garde son badge et sa raison.
+            const premier = mot === "Premier appel";
+            const phrase = premier ? null : phraseDe(x);
+            return (
+              <li key={x.id} className={`flex flex-col gap-1 px-4 py-3 ${remplir && !tout ? "xl:flex-1 xl:basis-0 xl:justify-center" : ""}`}>
+                <div className="flex items-start justify-between gap-3">
+                  <span className="min-w-0 break-words text-[15px] leading-[1.3] text-encre">{x.nom}</span>
+                  {!premier && <span className={`flex-none rounded-full px-2.5 py-1 text-[12px] leading-none ${teinte}`}>{mot}</span>}
+                </div>
+                {phrase && <span className="line-clamp-2 text-[13.5px] leading-[1.45] text-craie">{phrase}</span>}
+              </li>
+            );
+          })}
+        </ul>
+        {reste > 3 && (
+          <button type="button" onClick={() => setTout((v) => !v)} aria-expanded={tout}
+            className="w-full border-t border-trait px-4 py-3 text-left text-[13.5px] text-craie transition-colors hover:bg-relief/50 hover:text-encre" style={{ background: "transparent" }}>
+            {tout ? "Replier" : `Tout voir · ${reste}`}
+          </button>
+        )}
+      </div>
     </aside>
   );
 }

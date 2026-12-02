@@ -577,9 +577,11 @@ export default function Analyse() {
         {/* Les flèches au bord droit des tableaux (12 nov. 2026, Jules) : la marge du dossier (32 px) et celle de la colonne des étapes (56 px). */}
         <div ref={droiteRef} id="bande-dossier-droite" className="flex flex-none items-center gap-2" />
         {/* Le titre, centré sur la colonne du dossier : de chaque côté, la place du plus large des deux bords. */}
-        <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center justify-center [&>*]:pointer-events-auto"
-          style={{ left: reduit ? 0 : largeurChat, paddingInline: Math.max(32 + bords.g, 88 + bords.d) + 16, transition: tire ? undefined : "left 520ms cubic-bezier(0.22, 1, 0.36, 1)" }}>
-          <div id="bande-dossier-titre" className="flex min-w-0 max-w-full items-center justify-center gap-1.5" />
+        {/* Transparent aux clics par son style (2 déc. 2026, Jules : « je n'arrive pas à cliquer sur le bouton ») : la règle
+            de la bande qui rend ses enfants cliquables l'emportait sur la classe, et ce calque couvrait les gestes de droite. */}
+        <div className="absolute inset-y-0 right-0 flex items-center justify-center"
+          style={{ pointerEvents: "none", left: reduit ? 0 : largeurChat, paddingInline: Math.max(32 + bords.g, 88 + bords.d) + 16, transition: tire ? undefined : "left 520ms cubic-bezier(0.22, 1, 0.36, 1)" }}>
+          <div id="bande-dossier-titre" className="flex min-w-0 max-w-full items-center justify-center gap-1.5" style={{ pointerEvents: "auto" }} />
         </div>
       </header>
       <div className={`k-page-presentation k-dossier-ia k-crm-contenu relative grid min-h-0 flex-1 overflow-hidden ${glisse.current ? "" : "duration-500 ease-out animate-in fade-in-0"} ${tire ? "select-none" : ""}`} style={{ gridTemplateColumns: `${reduit ? 0 : largeurChat}px minmax(0,1fr)`, transition: tire ? undefined : "grid-template-columns 520ms cubic-bezier(0.22, 1, 0.36, 1)", transform: "translateZ(0)" }}>

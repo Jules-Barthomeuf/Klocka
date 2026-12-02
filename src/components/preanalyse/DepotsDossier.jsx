@@ -22,7 +22,9 @@ import { Visionneuse } from "@/components/preanalyse/AnalyseDocuments";
 const taille = (o) => (!o ? "" : o < 1024 * 1024 ? `${Math.max(1, Math.round(o / 1024))} Ko` : `${(o / 1024 / 1024).toFixed(1).replace(".", ",")} Mo`);
 const arreter = (ev) => ev.stopPropagation();
 
-export default function DepotsDossier({ dossier, apercu = false, onRefresh = null }) {
+// `seules` : n'afficher que ces cases, sans la case « + » (la Pré-analyse ne montre que « Fiche du bien », 1er déc. 2026,
+// src/lib/barre-dossier.js). Les pièces y sont les mêmes que dans la Data Room entière.
+export default function DepotsDossier({ dossier, apercu = false, onRefresh = null, seules = null }) {
   const dealId = dossier?.deal_id;
   const queryClient = useQueryClient();
   const { data, isLoading, isError } = useQuery({
@@ -69,8 +71,8 @@ export default function DepotsDossier({ dossier, apercu = false, onRefresh = nul
   if (isError || !data) return <p className="m-0 py-8 text-center text-[13.5px] text-alerte">La Data Room ne se charge pas. Rechargez la page.</p>;
 
   return (
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-      {data.emplacements.map((e) => (
+    <div className={seules ? "grid max-w-[560px] gap-3" : "grid gap-3 sm:grid-cols-2 xl:grid-cols-3"}>
+      {data.emplacements.filter((e) => !seules || seules.includes(e.id)).map((e) => (
         <Depot key={e.id} e={e} occupe={enCours === e.id} infos={e.id === "fiche" ? <InfosDuBien dealId={dealId} onFait={rafraichir} /> : null}
           onDeposer={(fichiers) => fichiers.length && deposer.mutate({ type: e.id, fichiers })}
           onDrive={() => drive.ouvrir({ type: e.id === "autre" ? null : e.id, titreType: e.titre })} onVoir={setVue}
@@ -79,7 +81,7 @@ export default function DepotsDossier({ dossier, apercu = false, onRefresh = nul
           onContexte={(id, contexte) => geste.mutate({ chemin: url(`documents/${id}/contexte`), corps: { contexte } })}
           onAnalyser={(d) => geste.mutate({ chemin: url(`documents/${d.id}/analyser`), corps: {}, message: "Lecture lancée : seules les lignes vides se remplissent" })} />
       ))}
-      <NouveauType occupe={enCours === "nouveau"} onImporter={(titre, contexte, fichiers) => deposer.mutateAsync({ titre, contexte, fichiers })} />
+      {!seules && <NouveauType occupe={enCours === "nouveau"} onImporter={(titre, contexte, fichiers) => deposer.mutateAsync({ titre, contexte, fichiers })} />}
       {drive.fenetre && <FenetreImportDrive dealId={dealId} type={drive.fenetre.type} titreType={drive.fenetre.titreType} onFermer={drive.fermer} onFait={rafraichir} />}
       {vue && (
         <PanneauSource key={vue.id} onFermer={() => setVue((x) => (x?.id === vue.id ? null : x))} className="overflow-y-auto overscroll-contain p-4 max-md:p-3 max-md:pt-[max(12px,env(safe-area-inset-top))]">

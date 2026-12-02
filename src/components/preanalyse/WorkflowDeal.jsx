@@ -85,6 +85,8 @@ import PresseDossier from "@/components/analyse/PresseDossier";
 import useDupliquerDossier from "@/components/preanalyse/useDupliquerDossier";
 import { useOutilsDossier, pastilleMarche, lireVu } from "@/components/analyse/ControlesHorsDocuments";
 import { MenuEtapesDroite } from "@/components/preanalyse/EtapesDossier";
+import { NOUVELLE_BARRE } from "@/lib/barre-dossier";
+import { entrerBarre, gestesBarre, quitterBarre } from "@/lib/barre-dossier-etat";
 import { ColonneDroite, FriseDossier, MenuActionsDossier, PORTE, VueClients, VueOffre, VueReception, vueDeLaPorte } from "@/components/preanalyse/ArchitectureDossier";
 import { ETAPES_MENU, FRISE, etapeAuto, etapeFaite, etapeFrise } from "@/lib/dossiers-architecture";
 import { useAValiderDossier } from "@/components/haka/PanneauAValiderDossier";
@@ -362,6 +364,9 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
     queryClient.prefetchQuery({ queryKey: ["marche-journal", id, 0], queryFn: () => base44.request("GET", `/api/marche/journal?deal_id=${encodeURIComponent(id)}&index=0`) }).catch(() => {});
   }, [dossier?.deal_id, apercu, queryClient]);
   const abandonne = dossier?.statut === "abandonne";
+  // La nouvelle barre du dossier, à l'essai sur quelques dossiers (1er déc. 2026, src/lib/barre-dossier.js) : les étapes
+  // et les parties de l'Analyse à gauche, plus de menu des étapes à droite, la fiche du bien en tête de la Pré-analyse.
+  const barreDossier = NOUVELLE_BARRE && !!dossier && !apercu && !enCarte;
   const supprimer = useSupprimerDossier(dossier);
   const dupliquer = useDupliquerDossier();
   // En aperçu, tout est déverrouillé pour parcourir les écrans librement.
@@ -483,8 +488,21 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
       if (dossier?.deal_id) form.append("deal_id", dossier.deal_id);
       return base44.request("POST", "/api/preanalyse/analyser", { body: form, isForm: true, signal: arretAnalyse.current.signal });
     },
-    onSuccess: (d) => {
+    onSuccess: (d, { fichier, texte }) => {
       toast.success(d.multi_lots ? `${d.lots.length} lots analysés` : "Fiche analysée");
+      // Avec la nouvelle barre, la fiche pré-analysée se range aussi dans la case « Fiche du bien » de la Data Room
+      // (1er déc. 2026, Jules : « cette fiche, il faut que je la retrouve dans la Data Room »). Un texte collé y devient
+      // un fichier texte. Sans effet sur l'analyse : si le rangement échoue, on le dit seulement.
+      const idDossier = d?.deal_id || dossier?.deal_id;
+      if (NOUVELLE_BARRE && idDossier && (fichier || texte?.trim())) {
+        const piece = fichier || new File([texte], "Fiche du bien (texte collé).txt", { type: "text/plain" });
+        const form = new FormData();
+        form.append("fichiers", piece);
+        form.append("noms", piece.name);
+        base44.request("POST", `/api/preanalyse/dossiers/${idDossier}/analyse-pieces/emplacements/fiche`, { body: form, isForm: true })
+          .then(() => { queryClient.invalidateQueries({ queryKey: ["depots", idDossier] }); onRefresh?.(); })
+          .catch(() => toast.error("La fiche n'a pas pu se ranger dans la Data Room"));
+      }
       onAnalyse?.(d);
       onRefresh?.();
     },
@@ -583,6 +601,28 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
     } else setEtape(porte);
     setVue(id);
   };
+
+  // La nouvelle barre du dossier est dessinée par le Layout, qui reste monté d'une page à l'autre (BarreEtapesDossier) :
+  // on lui dit où l'on est quand cela change, et on lui laisse les gestes à jour.
+  const groupesBarre = barreDossier ? [
+    grillesVues.filter((g) => g.id !== "simulateur").map((g) => ({
+      cle: g.id, titre: g.titre, compte: reste(g.id) || 0,
+      point: g.id === "marche" && pastille && grilleAnalyse !== "marche" ? (pastille === "alerte" || pastille === "en_cours" ? pastille : "nouveau") : null,
+    })),
+    grillesVues.filter((g) => g.id === "simulateur").map((g) => ({ cle: g.id, titre: g.titre })),
+    ongletsKData.map((k) => ({ cle: k.cle, titre: k.titre })),
+  ] : null;
+  const faitesBarre = barreDossier ? ETAPES_MENU.filter((e) => faite(e.id)).map((e) => e.id) : null;
+  useEffect(() => {
+    if (!barreDossier) return;
+    Object.assign(gestesBarre, { onAller: allerA, onPartie: choisirOnglet, onIA: onOuvrirAssistant ? () => (onBasculerAssistant ? onBasculerAssistant() : onOuvrirAssistant()) : null });
+  });
+  const cleBarre = JSON.stringify([groupesBarre, faitesBarre]);
+  useEffect(() => {
+    if (!barreDossier) return;
+    entrerBarre({ dealId: dossier.deal_id, projetId: dossier.projet_id || null, vue, faites: faitesBarre, groupes: groupesBarre, partie: grilleAnalyse, occupe: deblocageEnCours, ia: !!onOuvrirAssistant, iaOuverte: !!assistantOuvert });
+  }, [barreDossier, dossier?.deal_id, dossier?.projet_id, vue, grilleAnalyse, deblocageEnCours, assistantOuvert, cleBarre]);
+  useEffect(() => (barreDossier ? () => quitterBarre() : undefined), [barreDossier]);
 
   const lot = dossier?.lots?.[0];
   const aRelancer =
@@ -683,7 +723,9 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
           {/* À l'étape Offre, la lettre seule : ni le nom du dossier, ni le choix du mode (28 oct. 2026, Jules). */}
           {/* Une seule ligne (29 oct. 2026, Jules) : « Tous les dossiers » à gauche, le nom au milieu, les gestes à droite. */}
           {/* Le titre et ses petites icônes au centre (11 nov. 2026, Jules) ; la colonne de gauche, vide, équilibre celle des gestes. */}
-          {bande && createPortal(iconesTitre, bande.g)}
+          {/* Avec la nouvelle barre, ni la maison ni l'assistant en haut (1er déc. 2026, Jules) : le menu en icônes mène aux
+              dossiers, l'entrée IA de la barre ouvre l'assistant. */}
+          {bande && !barreDossier && createPortal(iconesTitre, bande.g)}
           {bande && createPortal(<span className="flex min-w-0 items-center gap-1.5">{titreSeul}</span>, bande.t)}
           {bande && createPortal(<>
             {(vue === "documents" || (vue === "analyse" && grilleAnalyse === "data_room")) && !apercu && <ActionsDataRoom dossier={dossier} onRefresh={onRefresh} onAnalyse={(onglet) => { allerA("analyse"); if (onglet || grilleAnalyse === "data_room") setGrilleAnalyse(onglet || "bail"); }} />}
@@ -694,7 +736,7 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
             <div className="max-md:hidden" aria-hidden />
             <div className="flex min-w-0 flex-wrap items-center justify-center gap-2.5 text-center max-md:col-span-2 max-md:row-start-2 max-md:justify-start">
               {/* Le bouton du panneau du chat, à gauche de la maison (2 nov. 2026, Jules) ; le projet à droite du titre (30 oct.). */}
-              {blocTitre}
+              {barreDossier ? titreSeul : blocTitre}
             </div>
             {/* k-actions-dossier : en mode IA, le « … » se range sous la cloche (index.css), même taille, même colonne. */}
             <div className="k-actions-dossier flex flex-none flex-wrap items-center justify-end gap-2">
@@ -717,12 +759,12 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
           <MenuEtapes etape={etape} debloquee={debloquee} dossier={null} deblocageEnCours={deblocageEnCours} onEtape={setEtape} onPasser={passerVersEtape} abandonne={false} apercu={apercu} onAbandonner={() => {}} />
         </div>
       )}
-      {dossier && vue !== "offre" && <div className={`mb-6 ${enPanneau ? "lg:hidden" : ""}`} />}
+      {dossier && vue !== "offre" && <div className={`mb-6 ${enPanneau || barreDossier ? "lg:hidden" : ""}`} />}
 
       {/* Le simulateur prend toute la largeur (17 oct. 2026, Jules) : la colonne de droite s'efface. */}
       {/* À côté du chat (écran scindé), la colonne de droite ne se met à côté qu'à partir de 1700 px ; avant, elle passe dessous. */}
       {/* À l'Analyse, l'en-tête est caché : aucun écart au-dessus du panneau, qui part du haut (12 nov. 2026, Jules). */}
-      <div className={enPanneau ? "lg:!mt-0" : undefined}>
+      <div className={enPanneau || barreDossier ? "lg:!mt-0" : undefined}>
       <div>
       {/* La Pré-analyse en pleine largeur (11 nov. 2026, Jules) : la colonne de droite (À valider, fil) passe dessous. */}
       <div className={dossier && !pleineLargeur ? `grid items-start gap-4 ${vue === "preanalyse" ? "" : etroit ? "min-[1700px]:grid-cols-[minmax(0,1fr)_400px]" : "lg:grid-cols-[minmax(0,1fr)_400px]"}` : ""}>
@@ -734,6 +776,13 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
       {/* Contenu de l'étape courante */}
       <div key={dossier ? vue : etape} className="animate-in fade-in slide-in-from-bottom-2 duration-500 ease-out space-y-5">
         {!dossier && etape === 1 && <EtapeMail dossier={dossier} onSuivant={() => setEtape(2)} apercu={apercu} brouillon={brouillonMail} onBrouillon={setBrouillonMail} />}
+        {/* La Pré-analyse s'ouvre sur la fiche du bien : la case de la Data Room, la même pièce des deux côtés. */}
+        {barreDossier && vue === "preanalyse" && dossier.lots?.length > 0 && (
+          <div className="space-y-4 pt-7">
+            <h2 className="m-0 text-[20px] font-normal text-encre max-lg:hidden">Pré-analyse</h2>
+            <DepotsDossier dossier={dossier} onRefresh={onRefresh} seules={["fiche"]} />
+          </div>
+        )}
         {montre("preanalyse") && (
           <EtapePreanalyse
             dossier={dossier}
@@ -759,8 +808,8 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
             {/* Le panneau ne remonte plus en bas de page (12 nov. 2026, Jules : « il faut que ça reste stable ») : collant, il
                 ne sort pas de cette rangée ; elle descend donc jusqu'au bout du défilement, par-dessus les 32 px du bas de
                 la page (py-8 d'Analyse.jsx), rendus au contenu. Pas sous le Simulateur : sa décision suit. */}
-            <div className={`flex items-stretch gap-8 lg:pr-14 ${grilleAnalyse !== "simulateur" ? "lg:-mb-8" : ""}`}>
-            <div className="k-parties-dossier hidden w-[184px] flex-none border-r border-trait pr-3 lg:block">
+            <div className={`flex items-stretch gap-8 ${barreDossier ? "" : "lg:pr-14"} ${grilleAnalyse !== "simulateur" ? "lg:-mb-8" : ""}`}>
+            <div className={`k-parties-dossier hidden w-[184px] flex-none border-r border-trait pr-3 ${barreDossier ? "" : "lg:block"}`}>
             {/* Dans l'écran scindé, le panneau prend la hauteur visible : « Voir le projet » se pose en bas (12 nov. 2026, Jules). */}
             <nav aria-label="Parties du dossier" className={`sticky top-0 flex flex-col pt-7 ${bande ? "h-[calc(100dvh-48px)] pb-6" : ""}`}>
               {!bande && <div className="mb-5 flex flex-wrap items-center gap-1.5">{blocTitre}</div>}
@@ -865,7 +914,10 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
       </div>
       </div>
       {dossier && (
-        <MenuEtapesDroite items={ETAPES_MENU.map((e) => ({ cle: e.id, titre: e.label, n: e.n, faite: faite(e.id) }))} valeur={vue} onChange={allerA} occupe={deblocageEnCours} />
+        // Avec la nouvelle barre, le menu de droite ne sert plus qu'aux écrans étroits, où la barre est cachée.
+        <div className={barreDossier ? "md:hidden" : "contents"}>
+          <MenuEtapesDroite items={ETAPES_MENU.map((e) => ({ cle: e.id, titre: e.label, n: e.n, faite: faite(e.id) }))} valeur={vue} onChange={allerA} occupe={deblocageEnCours} />
+        </div>
       )}
       </div>
       {/* Le simulateur de la pré-analyse passe sous les deux colonnes : toute la largeur, la colonne de droite comprise. */}

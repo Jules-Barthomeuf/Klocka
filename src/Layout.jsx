@@ -4,6 +4,9 @@ import MarqueKlocka from "@/components/MarqueKlocka";
 import LogoKP from "@/components/mandataire/LogoKP";
 import React, { Suspense, lazy, useState, useEffect, useRef } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { ENTREES_DOSSIER, NOUVELLE_BARRE } from "@/lib/barre-dossier";
+import { useEtatBarre } from "@/lib/barre-dossier-etat";
+import BarreEtapesDossier from "@/components/preanalyse/BarreEtapesDossier";
 import { createPageUrl } from "@/utils";
 import { base44 } from "@/api/base44Client";
 import BottomTabs from "@/components/mobile/BottomTabs";
@@ -115,7 +118,7 @@ function AccesReserve() {
   );
 }
 
-function LienRail({ details, replie, empile = false, onNaviguer, e, cle = e.cle, to, icon, label = e.label, actif, badge = null, badgeColor, ferme = false }) {
+function LienRail({ details, replie, empile = false, bulle = false, onNaviguer, e, cle = e.cle, to, icon, label = e.label, actif, badge = null, badgeColor, ferme = false }) {
   const d = details[cle] || {};
   const Icone = icon || d.icon;
   const ici = actif ?? d.actif;
@@ -145,11 +148,15 @@ function LienRail({ details, replie, empile = false, onNaviguer, e, cle = e.cle,
       onMouseEnter={() => prechargerAuSurvol(cle)}
       onFocus={() => prechargerAuSurvol(cle)}
       data-actif={ici ? "1" : undefined}
-      title={ferme ? `${label} : accès réservé` : replie ? label : undefined}
+      title={ferme ? `${label} : accès réservé` : replie && !bulle ? label : undefined}
       aria-label={ferme ? `${label}, accès réservé` : label}
-      className={`relative flex items-center rounded-[10px] transition-colors ${replie ? "mx-auto h-9 w-9 justify-center" : "h-9 gap-2.5 px-3"} ${ici ? "bg-rail-actif text-encre" : "text-ardoise hover:bg-rail-actif hover:text-encre"}`}
+      className={`group relative flex items-center rounded-[10px] transition-colors ${replie ? "mx-auto h-9 w-9 justify-center" : "h-9 gap-2.5 px-3"} ${ici ? "bg-rail-actif text-encre" : "text-ardoise hover:bg-rail-actif hover:text-encre"}`}
     >
       <Icone className="h-[17px] w-[17px] flex-none" strokeWidth={1.7} />
+      {/* Le nom dans une bulle à droite, au survol de l'icône seule (barre du dossier, src/lib/barre-dossier.js). */}
+      {replie && bulle && (
+        <span role="tooltip" className="pointer-events-none absolute left-full top-1/2 z-50 ml-2 -translate-y-1/2 whitespace-nowrap rounded-[8px] bg-encre px-2.5 py-1 text-[12.5px] text-fond opacity-0 shadow-[0_18px_40px_rgb(0_0_0/0.18)] transition-opacity duration-150 group-hover:opacity-100">{label}</span>
+      )}
       {!replie && <span className={`flex-1 truncate text-[15px] ${ferme ? "opacity-60" : ""}`}>{label}</span>}
       {/* Une page que Jules n'a pas ouverte à ce compte : un cadenas à droite du texte. */}
       {ferme && (replie ? <Lock className="absolute -right-0.5 -top-0.5 h-3 w-3 text-brume" strokeWidth={2} /> : <Lock className="h-3.5 w-3.5 flex-none text-brume" strokeWidth={1.8} />)}
@@ -226,15 +233,30 @@ function LayoutContent({ children, currentPageName }) {
   // Puis partout (14 nov. 2026, Jules : « applique la barre de navigation de Projets partout ailleurs »).
   const barreNue = true;
   // Ouverte ou repliée d'un clic sur le bouton du bas (maquette du 14 nov. 2026), plus au survol ; le choix se garde.
-  const [nueOuverte, setNueOuverte] = useState(() => { try { return localStorage.getItem("klocka.barre-nue.ouverte") === "1"; } catch { return false; } });
-  const basculerNue = () => setNueOuverte((o) => { try { localStorage.setItem("klocka.barre-nue.ouverte", o ? "0" : "1"); } catch { /* navigation privée */ } return !o; });
+  const [nueOuverteGardee, setNueOuverte] = useState(() => { try { return localStorage.getItem("klocka.barre-nue.ouverte") === "1"; } catch { return false; } });
+  const basculerNueGardee = () => setNueOuverte((o) => { try { localStorage.setItem("klocka.barre-nue.ouverte", o ? "0" : "1"); } catch { /* navigation privée */ } return !o; });
+  // Dans un dossier ou le projet d'un dossier (nouvelle barre du 1er déc. 2026, src/lib/barre-dossier.js) : cinq icônes sur
+  // 56 px, le nom au survol ; le bouton du bas l'ouvre pour ces pages seulement, sans changer le choix gardé des autres.
+  // La page dit qu'elle est montée et sur quoi (src/lib/barre-dossier-etat.js) ; l'adresse dit qu'on y est encore.
+  const etatBarre = useEtatBarre();
+  const parametres = new URLSearchParams(location.search);
+  const dossierCompact = NOUVELLE_BARRE && etatBarre.actif && (
+    (currentPageName === "Analyse" && !!parametres.get("deal_id") && etatBarre.dealId === parametres.get("deal_id"))
+    // Un projet ouvert depuis la liste n'a pas son id dans l'adresse : la page Projets dit elle-même qu'un projet de dossier est ouvert.
+    || (currentPageName === "AdminProjets" && !!etatBarre.dealId && !!etatBarre.projetId && (!parametres.get("id") || etatBarre.projetId === parametres.get("id"))));
+  const [compactOuvert, setCompactOuvert] = useState(false);
+  const nueOuverte = dossierCompact ? compactOuvert : nueOuverteGardee;
+  const basculerNue = dossierCompact ? () => setCompactOuvert((o) => !o) : basculerNueGardee;
   // La largeur de la barre, dite à la page : la bulle de l'assistant posée à
   // gauche (Personnalisation) se place à côté de la barre, pas dessus.
-  const largeurBarre = barreNue ? (nueOuverte ? "228px" : "88px") : sidebarCollapsed ? "64px" : "228px";
+  const largeurRail = barreNue ? (nueOuverte ? "228px" : dossierCompact ? "56px" : "88px") : sidebarCollapsed ? "64px" : "228px";
+  // La barre du dossier, fixe à droite du menu (src/lib/barre-dossier.js), compte dans la navigation : 178 px de plus.
+  const largeurBarre = dossierCompact ? `calc(${largeurRail} + 178px)` : largeurRail;
   useEffect(() => {
     document.documentElement.style.setProperty("--k-barre-largeur", largeurBarre);
-    return () => document.documentElement.style.removeProperty("--k-barre-largeur");
-  }, [largeurBarre]);
+    document.documentElement.style.setProperty("--k-rail-largeur", largeurRail);
+    return () => { document.documentElement.style.removeProperty("--k-barre-largeur"); document.documentElement.style.removeProperty("--k-rail-largeur"); };
+  }, [largeurBarre, largeurRail]);
   // La vue choisie par un admin : la sienne, celle d'un client, celle d'un mandataire.
   const [apercu, setApercu] = useState(apercuInitial);
   const [autreOpen, setAutreOpen] = useState(false);
@@ -477,18 +499,21 @@ function LayoutContent({ children, currentPageName }) {
   // elle devient un rail d'icônes. Sur mobile, la même chose dans un tiroir.
   const sidebarContent = (isMobile = false) => {
     const replie = barreNue && !isMobile ? !nueOuverte : sidebarCollapsed && !isMobile && !barreOuverteAuSurvol;
-    const empile = barreNue && !isMobile && replie;
+    const empile = barreNue && !isMobile && replie && !dossierCompact;
+    const compact = dossierCompact && !isMobile;
     // Le menu principal et « Autre », tels que la personne les a rangés dans
     // Personnalisation (glisser-déposer d'un groupe à l'autre).
     // L'équipe (17 oct. 2026, Jules) : un menu fixe, avec ses groupes Relations et Administration, et Paramètres en bas.
     // Les mandataires (18 oct. 2026, Jules) : la même structure, leur menu à eux.
     const menuEquipe = (vue === "admin" && !showClientView) || vue === "mandataire";
-    const { principal: entrees, autre: autres } = vue === "mandataire" ? menuMandataire(prefs.menu_masques || [])
+    const { principal: tousLesLiens, autre: autresLiens } = vue === "mandataire" ? menuMandataire(prefs.menu_masques || [])
       : menuEquipe ? menuAdmin(prefs.menu_masques || [], { email: user?.email, gereAcces: !!user?.gere_les_acces, fermees: pagesFermees }) : repartir(
       vue === "mandataire" ? ENTREES_MANDATAIRE : showClientView ? ENTREES_CLIENT : ENTREES_ADMIN,
       showClientView ? [] : ENTREES_AUTRE,
       { ordre: prefs.menu_ordre, masques: prefs.menu_masques, menuAutre: prefs.menu_autre },
     );
+    const entrees = compact ? ENTREES_DOSSIER : tousLesLiens;
+    const autres = compact ? [] : autresLiens;
     const initiale = (user?.full_name || user?.email || "U").charAt(0).toUpperCase();
     const nomCourt = (() => {
       const mots = String(user?.full_name || "").trim().split(/\s+/).filter(Boolean);
@@ -550,7 +575,7 @@ function LayoutContent({ children, currentPageName }) {
                   to={DETAILS[premiere.cle]?.to} icon={{ Relations: Handshake, Prospection: MapPin, Biens: Folder }[e.groupe] || ShieldCheck} actif={e.entrees.some((x) => DETAILS[x.cle]?.actif)}
                   badge={e.entrees.map((x) => DETAILS[x.cle]?.badge).find(Boolean) || null} badgeColor={e.entrees.map((x) => DETAILS[x.cle]?.badge && DETAILS[x.cle]?.badgeColor).find(Boolean)} />;
               }
-              const lien = <LienRail details={DETAILS} replie={replie} empile={empile} onNaviguer={isMobile ? closeMobile : undefined} key={e.cle} e={e} ferme={pagesFermees.includes(e.cle)} />;
+              const lien = <LienRail details={DETAILS} replie={replie} empile={empile} bulle={compact} onNaviguer={isMobile ? closeMobile : undefined} key={e.cle} e={e} ferme={pagesFermees.includes(e.cle)} />;
               // Feedback : au survol, le panneau s'ouvre à côté du menu, sans quitter la page.
               return ["AdminSuggestions", "Feedback"].includes(e.cle) && !isMobile ? <FeedbackSurvol key={e.cle}>{lien}</FeedbackSurvol> : lien;
             })}
@@ -586,7 +611,7 @@ function LayoutContent({ children, currentPageName }) {
             (Admin, Client, Mandataire), sans menu. Elle vivait en haut de la barre, sous le choix Klocka | Outils. */}
         {/* La barre repliée de la page Projets ne garde en bas que le bouton qui l'ouvre (14 nov. 2026, Jules, sur une
             capture) : la vue, Paramètres et la déconnexion sont dans la barre ouverte. */}
-        {isAdmin && !empile && (
+        {isAdmin && !empile && !compact && (
           <div className={`flex-shrink-0 pb-0.5 ${replie ? "" : "px-3"}`}>
             {(() => {
               const vues = [["admin", "Admin"], ["client", "Client"], ["mandataire", "Mandataire"]];
@@ -630,7 +655,7 @@ function LayoutContent({ children, currentPageName }) {
               <PanelLeft className="h-4 w-4" strokeWidth={1.7} />
             </button>
           )}
-          {!empile && (
+          {!empile && !(compact && replie) && (
             <button type="button" onClick={() => base44.auth.logout(window.location.origin + '/Connexion')} aria-label="Déconnexion" title="Déconnexion" className={bouton} style={{ background: "transparent" }}>
               <LogOut className="h-4 w-4" strokeWidth={1.7} />
             </button>
@@ -667,11 +692,14 @@ function LayoutContent({ children, currentPageName }) {
 
       {modoKData ? null : (
         <>
+          {/* La barre du dossier (essai du 1er déc. 2026, src/lib/barre-dossier.js) : ici, et non dans les pages, pour rester
+              en place du dossier au projet (« il faut que ce soit smooth »). */}
+          {!hideNavbar && dossierCompact && <BarreEtapesDossier vueParDefaut={currentPageName === "AdminProjets" ? "projet" : null} />}
           {/* La barre latérale de bureau ; repliée, un rail d'icônes. */}
           {!hideNavbar && (
             <aside
               data-zone="barre"
-              className={`k-barre-laterale hidden md:flex fixed left-0 top-0 z-40 h-screen flex-col transition-[width] duration-200 ${barreNue ? "k-barre-nue" : "k-points rounded-r-[24px] border-y border-r border-trait k-verre-barre before:rounded-r-[24px]"} ${barreNue ? (nueOuverte ? "w-[228px]" : "w-[88px]") : sidebarCollapsed && !barreOuverteAuSurvol ? "w-[64px]" : "w-[228px]"} ${barreOuverteAuSurvol && !barreNue ? "k-verre-epais shadow-[0_20px_50px_rgb(0_0_0/0.28)]" : ""}`}
+              className={`k-barre-laterale hidden md:flex fixed left-0 top-0 z-40 h-screen flex-col transition-[width] duration-200 ${barreNue ? "k-barre-nue" : "k-points rounded-r-[24px] border-y border-r border-trait k-verre-barre before:rounded-r-[24px]"} ${barreNue ? (nueOuverte ? "w-[228px]" : dossierCompact ? "w-[56px]" : "w-[88px]") : sidebarCollapsed && !barreOuverteAuSurvol ? "w-[64px]" : "w-[228px]"} ${barreOuverteAuSurvol && !barreNue ? "k-verre-epais shadow-[0_20px_50px_rgb(0_0_0/0.28)]" : ""}`}
               style={{ paddingTop: "env(safe-area-inset-top)" }}
               onMouseEnter={sidebarCollapsed && !barreNue ? () => survolerBarre(true) : undefined}
               onMouseLeave={sidebarCollapsed && !barreNue ? () => survolerBarre(false) : undefined}
@@ -726,7 +754,7 @@ function LayoutContent({ children, currentPageName }) {
         data-zone="fond"
         style={{ "--k-grid-marge": "0px" }}
         className={`k-points k-contenu relative z-10 flex-1 min-w-0 max-w-full max-md:overflow-x-clip ${
-          modoKData ? "" : !hideNavbar ? (barreNue ? `${nueOuverte ? "md:pl-[228px]" : "md:pl-[88px]"} md:transition-[padding-left] md:duration-200` : sidebarCollapsed ? "md:pl-[64px] md:transition-[padding-left] md:duration-200" : "md:pl-[228px] md:transition-[padding-left] md:duration-200") : ""
+          modoKData ? "" : !hideNavbar ? (barreNue ? `${dossierCompact ? (nueOuverte ? "md:pl-[406px]" : "md:pl-[234px]") : nueOuverte ? "md:pl-[228px]" : "md:pl-[88px]"} md:transition-[padding-left] md:duration-200` : sidebarCollapsed ? "md:pl-[64px] md:transition-[padding-left] md:duration-200" : "md:pl-[228px] md:transition-[padding-left] md:duration-200") : ""
         } ${
           modoKData
             ? (enCadre ? "" : "pt-[calc(3.5rem+env(safe-area-inset-top))]")

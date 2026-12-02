@@ -104,6 +104,7 @@ export function monterAnalysePieces(app) {
     // Ce qu'on a choisi dans Google Drive (le sélecteur de Google, ouvert avec le propre compte de la personne) : le même
     // compte le rapatrie, celui qui a le droit de lire ces fichiers.
     const selection = Array.isArray(req.body?.selection) ? req.body.selection.slice(0, 300) : null;
+    // Le compte du sélecteur passe en tête de son rang ; les comptes à l'accès Drive complet restent devant (comptesPourImport).
     let compte = null;
     if (selection) {
       const { listAccounts } = await import('../email.js');

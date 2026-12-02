@@ -176,6 +176,9 @@ export function ValeurEditable({ champ, children, type = "number", titre = null 
   const edition = React.useContext(EditionContext);
   const [ouvert, setOuvert] = useState(false);
   const [brouillon, setBrouillon] = useState("");
+  // Ce qu'il y avait à l'ouverture, et si le champ est déjà fermé (Entrée, Échap) : la sortie du champ ne range pas deux fois.
+  const depart = React.useRef("");
+  const ferme = React.useRef(false);
 
   // Le mode Sources de l'éditeur (14 oct. 2026) : au survol, d'où vient le chiffre.
   if (edition?.sources && champ) {
@@ -215,8 +218,19 @@ export function ValeurEditable({ champ, children, type = "number", titre = null 
     return brouillon;
   };
   const valider = () => {
+    if (ferme.current) return;
+    ferme.current = true;
     setOuvert(false);
     edition.onChamp(champ, rangee(), true); // true : enregistrer
+  };
+  const annuler = () => { ferme.current = true; setOuvert(false); };
+  // Sortir du champ enregistre aussi (2 déc. 2026, Jules : « on est obligé de faire Entrée, sinon ça n'enregistre pas si
+  // on clique ailleurs ou qu'on change d'onglet ») ; seulement si on a changé quelque chose : un chiffre calculé, ouvert puis
+  // quitté sans y toucher, ne devient pas une valeur forcée.
+  const sortir = () => {
+    if (ferme.current) return;
+    if (brouillon === depart.current || (type === "date" && !dateIso(brouillon))) { annuler(); return; }
+    valider();
   };
 
   // Le texte s'édite en entier, à sa place et sans cadre (10 nov. 2026, Jules : « on doit voir tout le texte sans bords
@@ -224,7 +238,7 @@ export function ValeurEditable({ champ, children, type = "number", titre = null 
   if (ouvert) {
     const touches = (e) => {
       if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); valider(); }
-      if (e.key === "Escape") setOuvert(false);
+      if (e.key === "Escape") annuler();
     };
     const classe = "m-0 -mx-0.5 rounded-[3px] border-0 bg-menthe/[0.18] px-0.5 py-0 text-encre outline-none text-inherit font-inherit [line-height:inherit] max-md:text-[16px]";
     // Une date se choisit au calendrier (10 nov. 2026, Jules : « on doit pouvoir mettre l'échéance qu'on veut ») : tapée en
@@ -232,21 +246,21 @@ export function ValeurEditable({ champ, children, type = "number", titre = null 
     if (type === "date") {
       return (
         <input autoFocus type="date" value={dateIso(brouillon)} onChange={(e) => setBrouillon(e.target.value)}
-          onBlur={() => { if (dateIso(brouillon)) valider(); else setOuvert(false); }} onKeyDown={touches}
+          onBlur={sortir} onKeyDown={touches}
           className={`${classe} [color-scheme:light_dark]`} />
       );
     }
     if (type === "number") {
       return (
         <input autoFocus type="text" inputMode="decimal" value={brouillon} size={Math.max(3, brouillon.length + 1)}
-          onChange={(e) => setBrouillon(e.target.value)} onBlur={() => setOuvert(false)} onKeyDown={touches}
+          onChange={(e) => setBrouillon(e.target.value)} onBlur={sortir} onKeyDown={touches}
           className={classe} style={{ fontVariantNumeric: "tabular-nums" }} />
       );
     }
     const ajuster = (el) => { if (el) { el.style.height = "auto"; el.style.height = `${el.scrollHeight}px`; } };
     return (
       <textarea autoFocus rows={1} value={brouillon} ref={ajuster}
-        onChange={(e) => { setBrouillon(e.target.value); ajuster(e.target); }} onBlur={() => setOuvert(false)} onKeyDown={touches}
+        onChange={(e) => { setBrouillon(e.target.value); ajuster(e.target); }} onBlur={sortir} onKeyDown={touches}
         onFocus={(e) => e.target.setSelectionRange(e.target.value.length, e.target.value.length)}
         className={`${classe} block w-full resize-none overflow-hidden`} />
     );
@@ -260,7 +274,10 @@ export function ValeurEditable({ champ, children, type = "number", titre = null 
       onClick={(e) => {
         e.stopPropagation();
         choisir(edition, nomDuChemin(champ), "valeur", e);
-        setBrouillon(valeurInitiale());
+        const v = valeurInitiale();
+        depart.current = v;
+        ferme.current = false;
+        setBrouillon(v);
         setOuvert(true);
       }}
       style={style}
@@ -276,6 +293,8 @@ export function TexteEditable({ champ, children, className = "", initial = "", m
   const edition = React.useContext(EditionContext);
   const [ouvert, setOuvert] = useState(false);
   const [brouillon, setBrouillon] = useState("");
+  const depart = React.useRef("");
+  const ferme = React.useRef(false);
 
   if (estMasque(edition, champ)) return null;
   if (!champ) return children;
@@ -290,11 +309,17 @@ export function TexteEditable({ champ, children, className = "", initial = "", m
         rows={6}
         value={brouillon}
         onChange={(e) => setBrouillon(e.target.value)}
-        onBlur={() => setOuvert(false)}
+        // Sortir du champ enregistre aussi, si le texte a changé (2 déc. 2026, Jules) ; Échap abandonne.
+        onBlur={() => {
+          if (ferme.current) return;
+          ferme.current = true;
+          setOuvert(false);
+          if (brouillon !== depart.current) edition.onChamp(champ, brouillon, true);
+        }}
         onKeyDown={(e) => {
           // Entrée valide ; Maj+Entrée insère un retour à la ligne.
-          if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); setOuvert(false); edition.onChamp(champ, brouillon, true); }
-          if (e.key === "Escape") setOuvert(false);
+          if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ferme.current = true; setOuvert(false); edition.onChamp(champ, brouillon, true); }
+          if (e.key === "Escape") { ferme.current = true; setOuvert(false); }
         }}
         className={`w-full bg-surface-pleine border border-menthe text-encre rounded px-3 py-2 outline-none text-[13.5px] max-md:text-[16px] leading-[1.7] ${className}`}
       />
@@ -309,7 +334,10 @@ export function TexteEditable({ champ, children, className = "", initial = "", m
       onClick={(e) => {
         e.stopPropagation();
         choisir(edition, nomDuChemin(champ), "texte", e);
-        setBrouillon(String(lireChemin(edition.valeurs, champ) || initial || ""));
+        const v = String(lireChemin(edition.valeurs, champ) || initial || "");
+        depart.current = v;
+        ferme.current = false;
+        setBrouillon(v);
         setOuvert(true);
       }}
       style={style}

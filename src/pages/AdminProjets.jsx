@@ -55,6 +55,8 @@ import { travauxDuProjet, travauxParDefautListe } from "@/components/simulator/C
 import { BoutonOutil, BoutonPrincipal, Filtres, Recherche, TitrePage, LigneTitre } from "@/components/mandataire/elements";
 import TitreDossiersProjets from "@/components/preanalyse/TitreDossiersProjets";
 import { MenuEtapesDroite } from "@/components/preanalyse/EtapesDossier";
+import { NOUVELLE_BARRE } from "@/lib/barre-dossier";
+import { entrerBarre, gestesBarre, publierBarre, quitterBarre } from "@/lib/barre-dossier-etat";
 import { ETAPES_MENU } from "@/lib/dossiers-architecture";
 import { ETAPES_PROJET, statutLabels } from "@/components/projet/CarteProjet";
 import Chargement from "@/components/ui/Chargement";
@@ -1278,6 +1280,22 @@ export default function AdminProjets() {
     return () => { vivant = false; };
   }, [vueProjet, editingProject?.id, enregistreLe]);
   useEffect(() => { setSurvolSource(null); }, [vueProjet, ongletPage, champsOuverts]);
+  // La barre du dossier (essai du 1er déc. 2026, src/lib/barre-dossier.js) : ouvert sur un projet à l'essai, on lui dit
+  // qu'on est au Projet ; la Pré-analyse et l'Analyse sont faites.
+  const barreProjet = NOUVELLE_BARRE && isDialogOpen && !!editingProject?.id && !!editingProject?.deal_id;
+  // Fermer l'éditeur (retour à la liste) ôte la barre aussitôt ; quitter la page pour le dossier la laisse au dossier, qui
+  // la reprend sans qu'elle disparaisse (quitterBarre). Sur la liste, sans projet demandé, il n'y en a pas.
+  const pageProjetsMontee = useRef(true);
+  useEffect(() => () => { pageProjetsMontee.current = false; }, []);
+  useEffect(() => {
+    if (!barreProjet) {
+      if (!new URLSearchParams(window.location.search).get("id")) publierBarre({ actif: false });
+      return undefined;
+    }
+    const rang = ETAPES_MENU.findIndex((x) => x.id === "projet");
+    entrerBarre({ dealId: editingProject.deal_id, projetId: editingProject.id, vue: "projet", faites: ETAPES_MENU.slice(0, rang).map((e) => e.id), occupe: false, ia: false, iaOuverte: false });
+    return () => (pageProjetsMontee.current ? publierBarre({ actif: false }) : quitterBarre());
+  }, [barreProjet, editingProject?.id, editingProject?.deal_id]);
   useEffect(() => { setElementChoisi(null); }, [vueProjet, ongletPage, champsOuverts, editingProject?.id]);
   // Ce que l'écran montre au moment où l'on parle à AK (14 oct. 2026) : le texte de la page tel qu'affiché
   // (les calculs du simulateur et de la frise compris), le dernier élément cliqué, la saisie pas encore enregistrée.
@@ -1915,10 +1933,21 @@ export default function AdminProjets() {
       try { sessionStorage.setItem(`klocka_vue_${dealDuProjet}`, JSON.stringify({ vue: id, le: new Date().toISOString() })); } catch { /* sans mémoire : le dossier s'ouvre sur son étape */ }
       navigate(`/Dossiers?deal_id=${encodeURIComponent(dealDuProjet)}&vue=analyse`);
     };
+    // La nouvelle barre du dossier, à l'essai (1er déc. 2026, src/lib/barre-dossier.js) : les étapes à gauche de l'éditeur,
+    // comme dans la Pré-analyse et l'Analyse ; le menu de droite ne reste que sur un écran étroit.
+    const barreDossier = NOUVELLE_BARRE && !!dealDuProjet;
+    const etapeFaite = (id) => ETAPES_MENU.findIndex((x) => x.id === id) < ETAPES_MENU.findIndex((x) => x.id === "projet");
     const etapesDossier = dealDuProjet ? (
       // Le projet existe : la Pré-analyse et l'Analyse sont faites (26 nov. 2026).
-      <MenuEtapesDroite items={ETAPES_MENU.map((e, i) => ({ cle: e.id, titre: e.label, n: e.n, faite: i < ETAPES_MENU.findIndex((x) => x.id === "projet") }))} valeur="projet" onChange={allerAEtape} />
+      <div className={barreDossier ? "md:hidden" : "contents"}>
+        <MenuEtapesDroite items={ETAPES_MENU.map((e) => ({ cle: e.id, titre: e.label, n: e.n, faite: etapeFaite(e.id) }))} valeur="projet" onChange={allerAEtape} />
+      </div>
     ) : null;
+    // La barre est dessinée par le Layout, qui reste monté du dossier au projet (BarreEtapesDossier) : on lui dit qu'on est
+    // au Projet, et ce qu'un clic sur une autre étape doit faire. Elle garde les parties de l'Analyse du dossier.
+    // Les gestes se posent ici, sans rendu ; l'étape, elle, est dite par l'effet du haut de la page (barreProjet).
+    if (barreDossier) Object.assign(gestesBarre, { onAller: allerAEtape, onPartie: null, onIA: null });
+    const avecBarre = (contenu) => contenu;
     if (scindeProjet) {
       return (
         <div className={`k-page-presentation k-dossier-ia relative grid h-[100dvh] w-full overflow-hidden text-encre ${tireChat ? "select-none" : ""}`}
@@ -1946,7 +1975,7 @@ export default function AdminProjets() {
           </div>
           {/* Le projet, un écran dans l'écran : une carte posée sur le fond, à côté du chat. */}
           {/* Le projet posé sur le fond, comme un dossier : un simple filet le sépare du chat (18 oct. 2026, maquette de Jules). */}
-          <div className={`h-[100dvh] min-h-0 min-w-0 ${chatReduit ? "" : "border-l border-trait"}`}>{editeur}</div>
+          <div className={`h-[100dvh] min-h-0 min-w-0 ${chatReduit ? "" : "border-l border-trait"}`}>{avecBarre(editeur)}</div>
           {!chatReduit && <div role="separator" aria-orientation="vertical" aria-label="Largeur du chat" title="Tirer pour élargir ou réduire le chat ; double-clic pour revenir"
             onPointerDown={tirerChat} onDoubleClick={() => { setLargeurChat(420); try { localStorage.removeItem(CLE_LARGEUR); } catch { /* rien */ } }}
             className="group absolute inset-y-0 z-20 flex w-3 cursor-col-resize justify-center" style={{ left: largeurChat - 6 }}>
@@ -1956,7 +1985,7 @@ export default function AdminProjets() {
         </div>
       );
     }
-    return <>{editeur}{etapesDossier}</>;
+    return <>{avecBarre(editeur)}{etapesDossier}</>;
   }
 
   // --- Rendu de la liste : filtres appliqués une seule fois, réutilisés par le

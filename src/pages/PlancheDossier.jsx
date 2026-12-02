@@ -1,8 +1,5 @@
 import React, { useState } from "react";
-import {
-  Activity, Brain, Building2, CalendarDays, ChartColumn, Check, ChevronDown, ChevronRight, Compass, Contact, Folder, Home,
-  LayoutDashboard, Lightbulb, PanelLeftClose, PanelLeftOpen, Phone, Radar, Sparkles, Wrench,
-} from "lucide-react";
+import { Calculator, Check, ChevronDown, ChevronRight, Folder, Globe, LayoutDashboard, PanelLeftClose, PanelLeftOpen, Phone } from "lucide-react";
 import { useUser } from "@/components/providers/UserProvider";
 import FondHalo from "@/components/projet/FondHalo";
 
@@ -15,20 +12,17 @@ import FondHalo from "@/components/projet/FondHalo";
 
 const LARGEUR_BARRE_DOSSIER = 154;
 
-// La barre de l'application, ses entrées d'équipe les plus courantes, avec les icônes de Layout.jsx.
-const RAIL = [
-  ["Assistant", LayoutDashboard], ["Agenda", CalendarDays], ["Projets", Building2], ["Dossiers", Folder],
-  ["Prospection", Phone], ["Agents", Contact], ["Off-market", Radar], ["ALX", Compass], ["Outils", Wrench],
-  ["Statistiques", ChartColumn], ["Intelligence", Brain], ["Suivi", Activity], ["Feedback", Lightbulb],
-];
+// La barre de l'application dans un dossier : cinq entrées seulement (1er déc. 2026, Jules : « l'assistant, le dossier,
+// les appels, le simulateur et le CRM »), avec les icônes de Layout.jsx.
+const RAIL = [["Assistant", LayoutDashboard], ["Dossiers", Folder], ["Appels", Phone], ["Simulateur", Calculator], ["CRM", Globe]];
 
 // Les étapes du dossier ; les parties de l'Analyse dans l'ordre de WorkflowDeal (GRILLES_ANALYSE), celles du Projet
 // dans l'ordre de la page projet (AdminProjets.jsx, ONGLETS_PAGE).
 const ETAPES = [
   { id: "preanalyse", titre: "Pré-analyse", faite: true },
   { id: "analyse", titre: "Analyse", groupes: [["Data Room", "Bail", "Quittances", "Copropriété", "Diagnostics", "Bien/Contexte", "Marché", "Presse"], ["Simulateur"]] },
-  { id: "projet", titre: "Projet", groupes: [["Marché", "Bien", "Locataire", "Analyse du bail", "Copropriété", "Documents"]] },
-  { id: "video", titre: "Vidéo" },
+  // Le Projet sans ses parties (1er déc. 2026, Jules : « dans le projet, on voit le projet directement »).
+  { id: "projet", titre: "Projet" },
   { id: "offre", titre: "Offre" },
   { id: "bancaire", titre: "Dossier bancaire" },
 ];
@@ -115,6 +109,13 @@ function Contenu({ partie }) {
   return (
     <div className="min-w-0 flex-1 pt-2">
       <h1 className="m-0 text-[20px] font-normal text-encre">{partie.nom || etape?.titre}</h1>
+      {/* La Pré-analyse : la case « Fiche du bien » de la Data Room, la même pièce des deux côtés. */}
+      {partie.etape === "preanalyse" && (
+        <div className="mt-6 grid max-w-[560px] place-items-center rounded-bloc bg-rail px-6 py-12 text-center">
+          <span className="text-[15px] text-encre">Fiche du bien</span>
+          <span className="mt-1 text-[13.5px] text-ardoise">Déposez la fiche ici : elle se range aussi dans la Data Room.</span>
+        </div>
+      )}
       <div className="mt-6 grid gap-3 pb-10">
         {[0, 1, 2].map((k) => (
           <div key={k} className="rounded-bloc bg-surface-pleine p-5">
@@ -150,10 +151,8 @@ export default function PlancheDossier() {
       {avecHalo && <FondHalo remonte={200} />}
       <BarreApplication ouverte={menuOuvert} onBasculer={() => setMenuOuvert((o) => !o)} />
       <div className="relative z-10 flex min-w-0 flex-1 flex-col pl-6 pr-8">
-        {/* La bande du haut, comme dans un vrai dossier (Analyse.jsx) : les deux icônes au bord gauche, le titre au milieu. */}
+        {/* La bande du haut : le titre au milieu, sans la maison ni l'assistant (1er déc. 2026, Jules). */}
         <header className="relative flex h-20 flex-none items-center gap-1">
-          <span className="grid h-9 w-9 place-items-center rounded-full text-ardoise hover:bg-rail-actif hover:text-encre" title="Tous les dossiers"><Home className="h-4 w-4" /></span>
-          <span className="grid h-9 w-9 place-items-center rounded-full text-ardoise hover:bg-rail-actif hover:text-encre" title="Assistant"><Sparkles className="h-4 w-4 text-menthe" strokeWidth={1.8} /></span>
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-24">
             <span className="truncate text-[17px] text-encre">Murs KFC, Antibes</span>
           </div>

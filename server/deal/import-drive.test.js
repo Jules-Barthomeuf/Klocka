@@ -127,3 +127,12 @@ test('ce qu\'on a choisi dans Google Drive : un fichier seul et un dossier lu en
   assert.equal(e2.fichiers.find((f) => f.drive_id === 'd-pv').chemin, 'Copro');
   I.annulerImport('ID9', { uploadDir });
 });
+
+test("les comptes du Drive : l'accès complet d'abord (le sien, puis l'équipe), l'accès limité en dernier", async () => {
+  Records.create('User', { email: 'nora@klocka.test', role: 'admin' });
+  Records.create('User', { email: 'jules@klocka.test', role: 'admin' });
+  Records.create('MailAccount', { email: 'nora@klocka.test', owner_email: 'nora@klocka.test', peut_drive: true, peut_drive_partage: false, refresh_token: 'x', connected_at: '2026-10-01' });
+  Records.create('MailAccount', { email: 'jules@klocka.test', owner_email: 'jules@klocka.test', peut_drive: true, peut_drive_partage: true, refresh_token: 'x', connected_at: '2026-11-01' });
+  assert.deepEqual(await I.comptesPourImport({ email: 'nora@klocka.test' }), ['jules@klocka.test', 'nora@klocka.test'], "le compte limité de Nora passe après l'accès complet de l'équipe");
+  assert.deepEqual(await I.comptesPourImport({ email: 'jules@klocka.test' }), ['jules@klocka.test', 'nora@klocka.test']);
+});

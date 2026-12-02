@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/avis";
@@ -122,8 +123,11 @@ export function FenetreImportDrive({ dealId, type = null, titreType = null, onFe
   else if (dossier) corps = <ContenuDossier base={base} dossier={dossier} occupe={lancer.isPending} onRetour={() => setDossier(null)} onImporter={(fichiers) => lancer.mutate({ ref: dossier.ref, fichiers })} />;
   else corps = <ChoixDossier base={base} erreur={imp?.statut === "erreur" ? imp.erreur : null} onChoisir={setDossier} />;
 
-  return (
-    <div role="dialog" aria-modal="true" aria-label="Importer depuis Google Drive" onClick={(e) => { if (e.target === e.currentTarget) onFermer(); }}
+  // Dans un portail, comme les autres fenêtres de la Data Room (PanneauSource, AutresPieces) (1er déc. 2026, Jules : « j'arrive
+  // pas à cliquer dans la page ») : posée dans le dossier, la fenêtre restait prise dans son cadre (translateZ du contenu,
+  // Analyse.jsx), décalée, rognée et sous la bande du haut. Ses clics ne remontent pas à la case qui l'a ouverte.
+  return createPortal(
+    <div role="dialog" aria-modal="true" aria-label="Importer depuis Google Drive" onClick={(e) => { e.stopPropagation(); if (e.target === e.currentTarget) onFermer(); }}
       className="animate-in fade-in fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-6 backdrop-blur-sm duration-200 max-md:p-3 md:left-[var(--k-barre-largeur,0px)]">
       <div className={`flex max-h-[88vh] w-full flex-col overflow-hidden rounded-bloc border border-bord-vif bg-fond text-encre shadow-[0_30px_80px_rgba(0,0,0,.5)] max-md:max-h-[calc(100dvh-24px)] ${imp?.statut === "pret" ? "max-w-[1180px]" : "max-w-[720px]"}`}>
         <header className="flex items-center gap-3 border-b border-trait px-5 py-4">
@@ -132,7 +136,8 @@ export function FenetreImportDrive({ dealId, type = null, titreType = null, onFe
         </header>
         {corps}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

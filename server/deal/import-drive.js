@@ -35,13 +35,25 @@ const GOOGLE_EXPORTABLES = new Set([
 const estImage = (mime, nom) => /^image\//i.test(mime || '') || /\.(png|jpe?g|webp|heic|gif)$/i.test(nom || '');
 const extension = (nom) => (String(nom || '').match(/\.[a-z0-9]{2,5}$/i)?.[0] || '').toLowerCase();
 
-/** Le compte Google qui lit le Drive : celui de la personne, sinon le premier compte de l'équipe qui a l'accès Drive. */
-async function compteImport(user) {
+/**
+ * Les comptes Google qui peuvent lire le Drive, du meilleur au moins bon (2 déc. 2026, Jules : « Importer depuis Google
+ * Drive ne marche pas ») : d'abord ceux qui ont l'accès Drive complet (celui de la personne, puis ceux de l'équipe), qui
+ * voient les dossiers et leur contenu ; en dernier ceux qui n'ont que l'accès limité aux fichiers choisis. Un compte
+ * connecté avant l'accès complet passait en premier et ne voyait rien. `propre` : le compte de la personne, en tête de
+ * son rang (celui du sélecteur de Google).
+ */
+export async function comptesPourImport(user, { propre = null } = {}) {
   const { comptesEquipe } = await import('../google-oauth.js');
-  const comptes = comptesEquipe().filter((a) => a.peut_drive);
   const moi = String(user?.email || '').toLowerCase();
-  const sien = comptes.find((a) => String(a.owner_email || a.email || '').toLowerCase() === moi || String(a.email || '').toLowerCase() === moi);
-  return (sien || comptes[0])?.email || null;
+  const tous = comptesEquipe().filter((a) => a.peut_drive && a.refresh_token !== null);
+  const sien = (a) => String(a.owner_email || a.email || '').toLowerCase() === moi || String(a.email || '').toLowerCase() === moi;
+  const rang = (a) => (a.peut_drive_partage ? 0 : 2) + (sien(a) || String(a.email).toLowerCase() === String(propre || '').toLowerCase() ? 0 : 1);
+  const emails = tous.sort((a, b) => rang(a) - rang(b)).map((a) => String(a.email).toLowerCase());
+  if (propre && !emails.includes(String(propre).toLowerCase())) emails.push(String(propre).toLowerCase());
+  return [...new Set(emails)];
+}
+async function compteImport(user) {
+  return (await comptesPourImport(user))[0] || null;
 }
 
 /** Les cases où une pièce peut aller : celles de la Data Room du dossier, puis « Sans type ». */
@@ -202,7 +214,8 @@ export async function lancerImport(dealId, ref, { uploadDir, user = null, compte
   const choixDrive = Array.isArray(selection) && selection.some((x) => x?.drive_id) ? selection : null;
   const dossierId = choixDrive ? null : G.idDeDossier(ref);
   if (!dossierId && !choixDrive) return { ok: false, error: "Collez le lien d'un dossier Google Drive, ou choisissez-en un dans la liste." };
-  const qui = compte || (await compteImport(user));
+  const comptes = drive ? [compte || 'test@klocka.test'] : await comptesPourImport(user, { propre: compte });
+  const qui = comptes[0] || null;
   if (!qui) return { ok: false, error: SANS_COMPTE };
   // Un import laissé en plan : ses fichiers rapatriés partent avant le nouveau.
   if (brut.import_drive) annulerImport(dealId, { uploadDir });
@@ -210,15 +223,22 @@ export async function lancerImport(dealId, ref, { uploadDir, user = null, compte
   const le = new Date().toISOString();
   Records.update('Deal', dealDe(dealId).id, { import_drive: { jeton, statut: 'lecture', dossier: { id: dossierId, nom: null, url: null }, compte: qui, par: user?.email || null, le, maj_le: le, total: null, fichiers: [], type_impose: type && typeExiste(dealId, type) ? type : null } });
   const voulus = Array.isArray(choisis) ? new Set(choisis.map(String)) : null;
-  const travail = preparer(dealId, jeton, choixDrive ? { selection: choixDrive } : dossierId, { uploadDir, user, compte: qui, G, classer, voulus, impose: type && typeExiste(dealId, type) ? type : null }).catch((e) => {
+  const travail = preparer(dealId, jeton, choixDrive ? { selection: choixDrive } : dossierId, { uploadDir, user, compte: qui, comptes, G, classer, voulus, impose: type && typeExiste(dealId, type) ? type : null }).catch((e) => {
     console.warn(`[import-drive] ${dealId} : ${e?.message || e}`);
     majImport(dealId, jeton, (x) => { x.statut = 'erreur'; x.erreur = String(e?.message || e); });
   });
   return { ok: true, travail, ...lireImport(dealId) };
 }
 
-async function preparer(dealId, jeton, source, { uploadDir, user, compte, G, classer, voulus, impose = null }) {
-  const inv = await inventaire(G, compte, source, dealId);
+async function preparer(dealId, jeton, source, { uploadDir, user, compte, comptes = [compte], G, classer, voulus, impose = null }) {
+  // Le premier compte qui voit le dossier ; un refus de Google passe au suivant.
+  let inv = null;
+  let erreur = null;
+  for (const c of comptes) {
+    try { inv = await inventaire(G, c, source, dealId); compte = c; break; } catch (e) { erreur = e; console.warn(`[import-drive] ${c} ne lit pas le dossier : ${e?.message || e}`); }
+  }
+  if (!inv) throw erreur || new Error(SANS_COMPTE);
+  majImport(dealId, jeton, (x) => { x.compte = compte; });
   const fichiers = inv.fichiers.map((f) => (voulus && f.etat === 'attente' && !voulus.has(f.drive_id) ? { ...f, etat: 'non_choisi', raison: 'Non coché dans le Drive' } : f));
   if (!majImport(dealId, jeton, (x) => { x.dossier = inv.dossier; x.total = fichiers.length; x.sous_dossiers = inv.sous_dossiers; x.tronque = inv.tronque; x.fichiers = fichiers; })) return;
 
@@ -232,7 +252,13 @@ async function preparer(dealId, jeton, source, { uploadDir, user, compte, G, cla
       const f = aFaire[i++];
       let maj;
       try {
-        const t = await G.telechargerFichier(compte, f.drive_id, { propre: true });
+        // Le compte qui a lu le dossier, puis les autres : un fichier choisi dans un Drive que l'un ne voit pas.
+        let t = null;
+        let refus = null;
+        for (const c of [compte, ...comptes.filter((x) => x !== compte)]) {
+          try { t = await G.telechargerFichier(c, f.drive_id, { propre: true }); break; } catch (e) { refus = e; }
+        }
+        if (!t) throw refus || new Error('fichier illisible');
         const nomFichier = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}-${String(t.nom).replace(/[^a-zA-Z0-9._-]/g, '_')}`;
         fs.writeFileSync(path.join(uploadDir, nomFichier), t.buffer);
         const url = `/uploads/${nomFichier}`;

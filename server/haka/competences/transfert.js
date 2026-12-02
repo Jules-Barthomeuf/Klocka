@@ -209,7 +209,8 @@ export function comprendre(lu, { pieces = [], fiches = [], vises = [], corps = f
 // et la liste des pièces ; les règles de `comprendre` restent en secours s'il ne répond pas. Sans consigne, pas d'appel.
 // Sonnet 5.5 (1er déc. 2026, Jules : « un bon modèle, pas un petit, qui comprend l'intention du mail ; c'est le point
 // de départ ») : la consigne décide de tout ce qui suit.
-const MODELE_CONSIGNE = 'claude-sonnet-5-5';
+// Haiku 5.5 depuis le 2 déc. 2026 (Jules : « un modèle moins coûteux que Sonnet »).
+const MODELE_CONSIGNE = 'claude-haiku-5-5';
 const SCHEMA_CONSIGNE = {
   type: 'object',
   properties: {
@@ -877,6 +878,9 @@ taches.enregistrer(COMPETENCE, {
         // Rangé dans le Drive (1er déc. 2026, Jules : « on sait si ça marche puisqu'on reçoit un mail ; pas besoin de
         // rajouter un truc dans la plateforme ») : ni notification, ni discussion du compte rendu ; le mail seul.
         if (resultats.agir?.fait === 'drive') return { mail_seul: true };
+        // Une fiche transférée sans consigne, rangée en Mémoire (1er déc. 2026, Jules : « je ne veux plus du tout que ça
+        // mette un message à Maxime ; ça ne sert à rien ») : rien dans la plateforme, ni notification ni discussion.
+        if (resultats.agir?.fait === 'memoire') return { silencieux: true };
         const n = compteRendu(resultats.agir, { objet: mail.objet });
         notifier({ pour: norm(membre.email), titre: n.titre, texte: n.texte, lien: n.lien, action: n.lien ? 'Ouvrir le dossier' : null, cle: `haka-transfert:${mail.id}` });
         // Le compte rendu dans son chat de l'assistant (23 nov. 2026, Jules) : les biens repérés, ce qui n'a pas été lu.

@@ -22,6 +22,8 @@ const TARIFS = {
   'claude-opus-5': { entree: 5, sortie: 25 },
   'claude-opus-4-8': { entree: 5, sortie: 25 },
   'claude-sonnet-5': { entree: 2, sortie: 10 },
+  // Haiku 5.5 (2 déc. 2026) : prix de la documentation pour une demande de moins de 100 000 jetons.
+  'claude-haiku-5-5': { entree: 0.1, sortie: 0.5 },
   'claude-haiku-4-5': { entree: 1, sortie: 5 },
   'claude-fable-5': { entree: 10, sortie: 50 },
 };

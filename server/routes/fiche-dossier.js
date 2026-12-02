@@ -243,7 +243,17 @@ export function monterFicheDossier(app) {
   // Le Brouillon (27 nov. 2026) : la page de texte libre de la personne, lue et écrite telle quelle.
   app.get('/api/fiche-dossier/brouillon', wrap(async (req, res) => {
     const user = equipe(req, res); if (!user) return;
-    ok(res, (await import('../fiche-dossier/brouillon.js')).lire(user));
+    const { estSuperAdmin } = await import('../acces-pages.js');
+    // `voir_tous` : l'écran montre le choix « Tout le monde » (1er déc. 2026, Jules seul, comme l'Historique).
+    ok(res, { ...(await import('../fiche-dossier/brouillon.js')).lire(user), voir_tous: estSuperAdmin(user) });
+  }));
+  // Les notes de tout le monde, en lecture (1er déc. 2026, Jules) : pour qui gère les accès seulement.
+  app.get('/api/fiche-dossier/brouillon/tous', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const { estSuperAdmin } = await import('../acces-pages.js');
+    if (!estSuperAdmin(user)) return res.status(403).json({ error: 'Réservé à qui gère les accès.' });
+    const noms = new Map(Records.list('User').map((u) => [String(u.email || '').toLowerCase(), u.full_name || null]));
+    ok(res, { notes: (await import('../fiche-dossier/brouillon.js')).notesDeTous({ nomDe: (e) => noms.get(String(e || '').toLowerCase()) || null }) });
   }));
   app.put('/api/fiche-dossier/brouillon', wrap(async (req, res) => {
     const user = equipe(req, res); if (!user) return;
@@ -458,6 +468,14 @@ export function monterFicheDossier(app) {
   app.post('/api/fiche-dossier/fiche/notes', wrap(async (req, res) => {
     const user = equipe(req, res); if (!user) return;
     const r = (await M()).noterSurLaFiche(req.body?.cle, req.body?.texte, user);
+    if (!r.ok) return refus(res, r);
+    ok(res, r);
+  }));
+  // Mettre une chose dans « À faire », telle qu'on l'écrit (2 déc. 2026, Jules) : le mode Rappel du chat, et le
+  // « Oui » sous une note.
+  app.post('/api/fiche-dossier/a-faire', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const r = await (await import('../fiche-dossier/a-faire-libre.js')).ajouterAFaire(String(req.body?.texte || '').slice(0, 1000), user);
     if (!r.ok) return refus(res, r);
     ok(res, r);
   }));

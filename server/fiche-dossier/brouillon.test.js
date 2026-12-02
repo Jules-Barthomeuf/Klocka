@@ -54,3 +54,12 @@ test('Brouillon : un message dit envoyé entre dans l\'historique au OK, et en s
   assert.equal(Records.filter('MessageEnvoye', { action_id: action.id }).length, 0);
 });
 
+
+test("les notes de tout le monde : les plus récentes d'abord, les vides écartées, avec le nom", async () => {
+  const B = await import('./brouillon.js');
+  B.ecrire({ email: 'maxime@klocka.test' }, { texte: 'Appeler Dupont pour le bail' }, { maintenant: new Date('2026-12-01T09:00:00Z') });
+  B.ecrire({ email: 'nora@klocka.test' }, { texte: 'Relancer la quittance de Bayonne' }, { maintenant: new Date('2026-12-01T10:00:00Z') });
+  B.ecrire({ email: 'paul@klocka.test' }, { texte: '   ' });
+  const n = B.notesDeTous({ nomDe: (e) => (e === 'nora@klocka.test' ? 'Nora' : null) }).filter((x) => /klocka\.test$/.test(x.par));
+  assert.deepEqual(n.map((x) => [x.nom, x.texte]), [['Nora', 'Relancer la quittance de Bayonne'], ['maxime@klocka.test', 'Appeler Dupont pour le bail']]);
+});

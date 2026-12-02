@@ -679,7 +679,9 @@ export async function ponctuerDictee(texte, { noms = [] } = {}) {
   }
 }
 
-export async function generateFromDocument({ buffer, mimetype, prompt, nom } = {}) {
+export async function generateFromDocument({ buffer, mimetype, prompt, nom, modele = null } = {}) {
+  // `modele` : un modèle moins cher pour une lecture simple (le rangement d'une data room dans le Drive, 2 déc. 2026).
+  const choisi = modele || ANTHROPIC_MODEL;
   if (!llmEnabled) throw new Error('Aucune clé IA configurée : impossible de lire un document scanné.');
   if (!buffer?.length) throw new Error('Document vide.');
 
@@ -693,11 +695,11 @@ export async function generateFromDocument({ buffer, mimetype, prompt, nom } = {
       return geminiText(resp);
     }
     const message = await anthropic.messages.create({
-      model: ANTHROPIC_MODEL,
+      model: choisi,
       max_tokens: 16000,
       messages: [{ role: 'user', content: [enCache({ type: 'text', text: texte.slice(0, 120000) }), { type: 'text', text: prompt }] }],
     });
-    compter(ANTHROPIC_MODEL, message.usage);
+    compter(choisi, message.usage);
     return (message.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n').trim();
   }
 
@@ -706,11 +708,11 @@ export async function generateFromDocument({ buffer, mimetype, prompt, nom } = {
   if (couche && provider === 'anthropic') {
     const corps = `Document${nom ? ` « ${nom} »` : ''} — ${couche.pages} page(s), texte du PDF, les marques « --- page N --- » donnent la page :\n${couche.texte.slice(0, 400000)}`;
     const message = await anthropic.messages.create({
-      model: ANTHROPIC_MODEL,
+      model: choisi,
       max_tokens: 16000,
       messages: [{ role: 'user', content: [enCache({ type: 'text', text: corps }), { type: 'text', text: prompt }] }],
     });
-    compter(ANTHROPIC_MODEL, message.usage);
+    compter(choisi, message.usage);
     return (message.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n').trim();
   }
 
@@ -730,7 +732,7 @@ export async function generateFromDocument({ buffer, mimetype, prompt, nom } = {
 
   const isPdf = mimetype === 'application/pdf';
   const message = await anthropic.messages.create({
-    model: ANTHROPIC_MODEL,
+    model: choisi,
     max_tokens: 16000,
     messages: [
       {
@@ -747,7 +749,7 @@ export async function generateFromDocument({ buffer, mimetype, prompt, nom } = {
       },
     ],
   });
-  compter(ANTHROPIC_MODEL, message.usage);
+  compter(choisi, message.usage);
   return (message.content || [])
     .filter((b) => b.type === 'text')
     .map((b) => b.text)

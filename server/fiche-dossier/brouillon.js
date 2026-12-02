@@ -30,3 +30,15 @@ export function ecrire(user, { texte = '', dernier_range } = {}, { maintenant = 
   return { ok: true, texte: r.texte, maj_le: r.maj_le, dernier_range: r.dernier_range || null };
 }
 
+
+/**
+ * Les notes de tout le monde (1er déc. 2026, Jules : « fais en sorte que je puisse voir leurs notes, voir les notes de
+ * tout le monde, ce qu'ils écrivent dessus ») : en lecture, pour qui gère les accès ; les plus récemment écrites d'abord,
+ * les notes vides écartées. `nomDe` : le nom affiché d'un compte.
+ */
+export function notesDeTous({ nomDe = () => null } = {}) {
+  return Records.list(ENTITE)
+    .filter((b) => String(b.texte || '').trim())
+    .map((b) => ({ par: b.par, nom: nomDe(b.par) || b.par, texte: b.texte, maj_le: b.maj_le || null }))
+    .sort((a, b) => String(b.maj_le || '').localeCompare(String(a.maj_le || '')));
+}

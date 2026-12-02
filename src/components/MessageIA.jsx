@@ -2,10 +2,12 @@ import React, { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/avis";
-import { ThumbsDown, ThumbsUp } from "lucide-react";
+import { ArrowUpRight, ThumbsDown, ThumbsUp } from "lucide-react";
 import { sansMarkdown } from "@/lib/sans-markdown";
 import { J } from "@/design/jetons";
 import { morceaux } from "@/lib/chiffres-message";
+import { Link } from "react-router-dom";
+import { decouperLiens } from "@/lib/liens-message";
 
 // Un message de conversation, le même partout : la question dans une bulle de
 // verre, la réponse en texte plein — l'une sous l'autre, toutes deux calées à
@@ -59,6 +61,18 @@ function CarteChiffres({ chiffres }) {
   );
 }
 
+/** Le texte d'une réponse, ses liens cliquables : une page de Klocka en bouton, une adresse web en lien (1er déc. 2026). */
+function TexteAvecLiens({ texte }) {
+  return decouperLiens(texte).map((x, i) => (x.lien === undefined ? <React.Fragment key={i}>{x.texte}</React.Fragment>
+    : x.interne ? (
+      <Link key={i} to={x.lien} className="mx-0.5 inline-flex h-8 items-center gap-1.5 rounded-full bg-menthe px-3.5 align-middle text-[13.5px] text-sur-menthe no-underline hover:bg-menthe-survol">
+        {x.libelle} <ArrowUpRight className="h-3.5 w-3.5" />
+      </Link>
+    ) : (
+      <a key={i} href={x.lien} target="_blank" rel="noopener noreferrer" className="break-all text-menthe underline underline-offset-4 hover:text-encre">{x.libelle}</a>
+    )));
+}
+
 export default function MessageIA({ m, question = null, surface = null, dealId = null, heure = null }) {
   if (m.role === "user") {
     return (
@@ -71,7 +85,7 @@ export default function MessageIA({ m, question = null, surface = null, dealId =
     <div>
       {morceaux(m.contenu).map((x, n) => (x.chiffres
         ? <CarteChiffres key={n} chiffres={x.chiffres} />
-        : <div key={n} className="text-[15px] leading-[1.75] text-encre whitespace-pre-wrap [&+&]:mt-3">{sansMarkdown(x.texte)}</div>))}
+        : <div key={n} className="text-[15px] leading-[1.75] text-encre whitespace-pre-wrap [&+&]:mt-3"><TexteAvecLiens texte={sansMarkdown(x.texte)} /></div>))}
       {surface && m.contenu ? <AvisReponse question={question} reponse={m.contenu} surface={surface} dealId={dealId} heure={heure} />
         : heure ? <p className="m-0 mt-2.5 text-[13px] tabular-nums text-brume">{heure}</p> : null}
     </div>

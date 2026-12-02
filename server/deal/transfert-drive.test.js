@@ -111,3 +111,12 @@ test("l'adresse tranchée par le modèle : la phrase de chaque pièce et le mail
   assert.equal(r.deal_id, null);
   assert.equal(Records.findBy('Deal', 'deal_id', 'd-creche').drive_folder_id, undefined, "le dossier écarté ne retient pas ce Drive");
 });
+
+test("l'IA en panne : rien n'est rangé, et le mail dit que c'est l'IA, pas l'adresse", async () => {
+  const envois = [];
+  const panne = async () => { throw new Error('401 {"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}'); };
+  const r = await D.rangerFichiersDansDrive(fichiers.slice(0, 2), { membre, drive: faux([], envois), classer: panne, adresser: memeBien });
+  assert.equal(r.trouve, false);
+  assert.equal(envois.length, 0);
+  assert.match(D.mailDeReponse(r).corps, /l'IA ne répond pas en ce moment/);
+});

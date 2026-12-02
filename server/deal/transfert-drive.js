@@ -19,7 +19,9 @@ import { suggestion } from './analyse-pieces.js';
 // La lecture de chaque pièce (1er déc. 2026, Jules : « c'est très important que ça aille bien regarder chaque document et
 // le mettre dans le bon sous-dossier ; un bon modèle ») : Sonnet 5.5, jusqu'à quatre pages de texte, et les sous-dossiers
 // décrits ; un scan est lu en entier par le modèle.
-const MODELE = 'claude-sonnet-5-5';
+// Haiku 5.5 depuis le 2 déc. 2026 (Jules : « un modèle moins coûteux que Sonnet ») : vingt fois moins cher, assez pour
+// dire ce qu'est une pièce et lire une adresse.
+const MODELE = 'claude-haiku-5-5';
 // Les sous-dossiers sans numéro (1er déc. 2026, Jules : « je ne veux pas que ça les numérote, juste Copropriété, Bail,
 // Plans… »).
 const FAMILLES = [
@@ -82,7 +84,7 @@ export async function classerPourDrive({ buffer, mime, nom }) {
   if (/^image\//i.test(mime || '') || /\.(png|jpe?g|webp|gif)$/i.test(nom || '')) {
     const { generateFromDocument } = await import('../llm.js');
     const m = /^image\/(jpeg|png|gif|webp)$/i.test(mime || '') ? mime : /\.png$/i.test(nom) ? 'image/png' : /\.webp$/i.test(nom) ? 'image/webp' : /\.gif$/i.test(nom) ? 'image/gif' : 'image/jpeg';
-    const brut = String(await generateFromDocument({ buffer, mimetype: m, nom, prompt: `${prompt}\nUne photo du local, de la façade ou de la rue est de type "photos" ; un document photographié ou scanné prend le type du document.\nRéponds UNIQUEMENT en JSON : {"type": "...", "intitule": "...", "precision": "...", "date": "...", "adresse": "...", "ville": "...", "adresse_preuve": "..."}` }) || '');
+    const brut = String(await generateFromDocument({ buffer, mimetype: m, nom, modele: MODELE, prompt: `${prompt}\nUne photo du local, de la façade ou de la rue est de type "photos" ; un document photographié ou scanné prend le type du document.\nRéponds UNIQUEMENT en JSON : {"type": "...", "intitule": "...", "precision": "...", "date": "...", "adresse": "...", "ville": "...", "adresse_preuve": "..."}` }) || '');
     return JSON.parse(brut.slice(brut.indexOf('{'), brut.lastIndexOf('}') + 1));
   }
   if (mime === 'application/pdf') {
@@ -99,7 +101,7 @@ export async function classerPourDrive({ buffer, mime, nom }) {
   const { generateFromDocument } = await import('../llm.js');
   // Un scan : ses quatre premières pages suffisent à dire ce qu'il est, et un PDF de cent pages ne bloque plus tout.
   const lu = mime === 'application/pdf' ? await premieresPages(buffer, 3) : buffer;
-  const brut = String(await generateFromDocument({ buffer: lu, mimetype: mime, nom, prompt: `${prompt}\nRéponds UNIQUEMENT en JSON : {"type": "...", "intitule": "...", "precision": "...", "date": "...", "adresse": "...", "ville": "...", "adresse_preuve": "..."}` }) || '');
+  const brut = String(await generateFromDocument({ buffer: lu, mimetype: mime, nom, modele: MODELE, prompt: `${prompt}\nRéponds UNIQUEMENT en JSON : {"type": "...", "intitule": "...", "precision": "...", "date": "...", "adresse": "...", "ville": "...", "adresse_preuve": "..."}` }) || '');
   return JSON.parse(brut.slice(brut.indexOf('{'), brut.lastIndexOf('}') + 1));
 }
 
@@ -209,6 +211,10 @@ export async function rangerFichiersDansDrive(fichiers, { membre, lu = {}, mail 
   const lire = classer || classerPourDrive;
   const { mesurer } = await import('../llm-couts.js');
   const ranges = [];
+  // Les lectures qui ont échoué parce que l'IA elle-même ne répond pas (clé refusée, surcharge) : si toutes échouent
+  // ainsi, le mail le dit, au lieu d'accuser l'adresse (2 déc. 2026 : « je n'ai pas trouvé l'adresse » avec une clé morte).
+  let pannesIA = 0;
+  const { estPanneIA } = await import('../credit-ia.js');
   let i = 0;
   const limite = Date.now() + DELAI_LECTURE_MS;
   const travailleur = async () => {
@@ -222,6 +228,7 @@ export async function rangerFichiersDansDrive(fichiers, { membre, lu = {}, mail 
         console.log(`[transfert-drive] « ${f.nom} » lue en ${Math.round((Date.now() - t0) / 1000)} s : ${resultat?.type || '?'}`);
         lu2 = resultat && typeof resultat === 'object' ? resultat : null;
       } catch (e) {
+        if (estPanneIA(e)) pannesIA += 1;
         console.warn(`[transfert-drive] « ${f.nom} » : ${e?.message || e}`);
       }
       const type = FAMILLES.some(([id]) => id === lu2?.type) ? lu2.type : (suggestion({ nom: f.nom }) || (/\.(png|jpe?g|webp|heic|gif)$/i.test(f.nom) ? 'photos' : 'autre'));
@@ -231,6 +238,9 @@ export async function rangerFichiersDansDrive(fichiers, { membre, lu = {}, mail 
   };
   console.log(`[transfert-drive] ${fichiers.length} pièce(s) à lire pour ${membre?.email || '?'}`);
   await Promise.all(Array.from({ length: Math.min(12, fichiers.length) }, travailleur));
+  if (fichiers.length && pannesIA === fichiers.length) {
+    return { fait: 'drive', trouve: false, deal_id: deal?.deal_id || null, nom: deal?.nom || null, erreur: "l'IA ne répond pas en ce moment, je n'ai pu lire aucune pièce. Renvoyez le mail un peu plus tard", n: fichiers.length };
+  }
   // Le dossier du bien : après la lecture, qui donne son adresse quand le dossier Klocka ne la connaît pas.
   let bien = null;
   try {

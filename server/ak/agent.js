@@ -1732,7 +1732,9 @@ async function executerOutilBrut({ name, input }, user, { fond = () => {}, apres
       await Promise.race([S.attendreSecteur(projet.id), new Promise((f) => setTimeout(f, 120000))]);
       r = lu();
     }
-    if (!r || !Number.isFinite(r.loyer_m2_an)) return { ok: false, error: "Equimmox n'a rien rendu pour l'instant. La lecture continue en fond : redemande dans deux ou trois minutes, ou dis-moi de passer par Data-B." };
+    // La lecture qui dépasse finit seule, et la case « Autour » du projet se remplit d'elle-même : on ne demande pas à la
+    // personne de relancer (1er déc. 2026, Jules : « tu fais ça tout seul, je vais pas te relancer h24 »).
+    if (!r || !Number.isFinite(r.loyer_m2_an)) return { ok: false, en_cours: true, error: "Equimmox n'a pas fini sa lecture (plus de deux minutes). Elle continue seule : dès qu'elle finit, la case « Autour » du projet se remplit d'elle-même avec la source Equimmox, la page se met à jour sans rien faire. Dis-le ainsi. Ne demande JAMAIS à la personne de te relancer ou de te redemander plus tard ; ne relance pas toi-même la lecture." };
     return {
       ok: true, projet_id: projet.id, source: r.loyer_source || 'Equimmox', loyer_m2_an: r.loyer_m2_an, loyer_bas: r.loyer_bas ?? null, loyer_haut: r.loyer_haut ?? null,
       rayon_m: r.rayon ?? null, surface_min: r.surface_min ?? null, surface_max: r.surface_max ?? null, lu_le: r.le || null,

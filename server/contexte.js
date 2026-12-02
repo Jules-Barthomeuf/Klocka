@@ -8,7 +8,7 @@
 // dépendances en paramètre.
 
 import crypto from 'crypto';
-import { estSansCredit, messagePourLaPersonne } from './credit-ia.js';
+import { estPanneIA, estSansCredit, messagePourLaPersonne } from './credit-ia.js';
 import multer from 'multer';
 import { CHEMIN_UPLOADS, Records } from './db.js';
 import { ADMIN_EMAIL } from './seed.js';
@@ -100,7 +100,8 @@ export const wrap = (fn) => async (req, res) => {
   } catch (e) {
     console.error(e);
     // Plus de crédit chez Anthropic : une phrase, pas le JSON de l'API (16 oct. 2026, Jules).
-    res.status(estSansCredit(e) ? 402 : 500).json({ error: messagePourLaPersonne(e) });
+    // Les autres pannes de l'IA (clé refusée, surcharge) : 503 et une phrase (1er déc. 2026).
+    res.status(estSansCredit(e) ? 402 : estPanneIA(e) ? 503 : 500).json({ error: messagePourLaPersonne(e) });
   }
 };
 

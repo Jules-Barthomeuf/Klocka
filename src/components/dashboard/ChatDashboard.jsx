@@ -67,7 +67,7 @@ const MODES = [
   { id: "mail", label: "Mail", icone: Mail, type: "assistant", placeholder: "Décrivez le mail à écrire, ou choisissez un mail type et remplacez les valeurs entre crochets…" },
   { id: "client", label: "Client", icone: User, type: "client", placeholder: "Collez le compte rendu de l'appel de découverte : la fiche client est à valider ensuite." },
   { id: "question", label: "Question", icone: MessageCircle, type: "assistant", placeholder: "Une question, un ordre : dossiers, mails, Twenty CRM, simulation…" },
-  { id: "rappel", label: "Rappel", icone: Bell, type: "rappel", placeholder: "Ce que vous voulez, en disant quand : « dans 3 jours, relancer Monsieur Lardeux au 06… »" },
+  { id: "rappel", label: "Rappel", icone: Bell, type: "rappel", placeholder: "Ce que vous voulez, ça va dans À faire : « analyser la promesse de vente du 1 avenue Mirabeau », avec une date si besoin" },
 ];
 
 // Le même chat pour le mandataire K Partners : les mêmes gestes, ses mots
@@ -1694,7 +1694,9 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
       ? ["mandataire-prospections"]
       : mandataire
       ? ["mandataire-jour", "mandataire-proprietaires", "mandataire-prospections", "m-dossier-vente", "m-teaser"]
-      : ["assistant-propositions", "echeances", "relances-agents", "dossiers", "all-users", "projets-clients"]) {
+      // Le Marché d'un projet (1er déc. 2026) : relu après chaque réponse, il voit une lecture Equimmox lancée par
+      // l'assistant et se repasse seul jusqu'à ce que la case « Autour » se remplisse.
+      : ["assistant-propositions", "echeances", "relances-agents", "dossiers", "all-users", "projets-clients", "secteur-projet"]) {
       queryClient.invalidateQueries({ queryKey: Array.isArray(k) ? k : [k] });
     }
   };
@@ -2048,6 +2050,8 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
       // Plus de crédit chez Anthropic : une phrase, pas le JSON de l'API (16 oct. 2026, Jules).
       // Le serveur envoie déjà la phrase ; l'ancienne erreur brute de l'API est aussi reconnue (un serveur pas encore mis à jour).
       if (/credit balance is too low|je n'ai plus de crédits/i.test(String(e?.message || ""))) return pousser({ role: "assistant", contenu: "Désolé je n'ai plus de crédits ! :(" });
+      // Une panne de l'IA arrive déjà en phrase du serveur (« L'assistant est indisponible… ») : sans « Impossible : » devant.
+      if (/^L'(assistant|IA) /.test(String(e?.message || ""))) return pousser({ role: "assistant", contenu: e.message });
       return pousser({ role: "assistant", contenu: prospection ? e?.message || "Recherche impossible" : `Impossible : ${e?.message || "erreur"}` });
     },
   });
@@ -2281,10 +2285,14 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
   const rappeler = useMutation({
     // L'autorisation de notifier se demande ici : au moment où l'on pose un
     // rappel, pas au chargement de la page où elle n'aurait aucun sens.
-    mutationFn: (t) => { demanderNotifications(); return base44.request("POST", "/api/assistant/rappels", { body: { texte: t } }); },
+    // Dans « À faire », tel qu'on l'écrit (2 déc. 2026, Jules : « on écrit ce qu'on veut ») : la date seulement si elle
+    // est dite, le dossier s'il est reconnu. L'ancien rappel daté (Rappel) n'est plus créé d'ici.
+    mutationFn: (t) => base44.request("POST", "/api/fiche-dossier/a-faire", { body: { texte: t } }),
     onSuccess: (r) => {
-      const d = new Date(r.rappel.echeance);
-      pousser({ role: "assistant", etapes: etapesRef.current, cartes: [{ titre: r.rappel.titre || "Rappel", detail: d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }), etat: "fait", genre: "rappel" }], contenu: `Noté : ${r.rappel.titre || "rappel"}${r.rappel.telephone ? ` au ${telLisible(r.rappel.telephone)}` : ""} le ${d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}. Le rappel s'affichera ici ce jour-là.` });
+      const a = r.action || {};
+      const quand = a.echeance ? new Date(`${a.echeance}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }) : null;
+      pousser({ role: "assistant", etapes: etapesRef.current, cartes: [{ titre: a.titre || "Rappel", detail: [r.fiche?.nom, quand].filter(Boolean).join(" · ") || null, etat: "fait", genre: "rappel" }], contenu: `Dans À faire : ${a.titre || "rappel"}${r.fiche?.nom ? `, sur ${r.fiche.nom}` : ""}${quand ? `, pour ${quand}` : ""}.` });
+      queryClient.invalidateQueries({ queryKey: ["fiche-dossier-mes-actions"] });
       queryClient.invalidateQueries({ queryKey: ["ce-qui-attend"] });
     },
     onError: (e) => pousser({ role: "assistant", contenu: e?.message || "Je n'ai pas pu noter ce rappel." }),
@@ -2505,13 +2513,15 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
       return;
     }
     // « Rappelle-moi demain de… » dit dans le fil (19 oct. 2026) : un rappel, comme en mode Rappel.
-    const ditUnRappel = !mode && espace === "admin" && /^\s*(rappelle[- ]moi|(mets|pose)[- ](moi )?un rappel)\b/i.test(t);
+    const ditUnRappel = !mode && espace === "admin" && /^\s*(rappelle[- ]moi|(mets|pose)[- ](moi )?un rappel|(rajoute|ajoute)[- ]?(moi )?une? (t[aâ]che|task))\b/i.test(t);
     if ((mode === "rappel" || ditUnRappel) && !jointes.length && !mandataire) {
       if (!t) return;
       annoncer("rappel");
       pousser({ role: "user", contenu: t });
       setTexte("");
       envoiEnVol.current = true; rappeler.mutate(t);
+      // Un rappel à la fois : le mode retombe, le message suivant redevient une conversation.
+      if (mode === "rappel") setMode(null);
       return;
     }
     if (jointes.length && mandataire && !prospection) {
@@ -2835,7 +2845,7 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
             value={texte}
             onChange={(e) => setTexte(e.target.value)}
             onKeyDown={(e) => { if (entreeEnvoie(e) && (texte.trim() || jointes.length || reglages?.competence) && !enCours) { e.preventDefault(); lancer(); } }}
-            placeholder={recap ? (recap.recap ? "Ce qu'il faut changer dans le récap…" : ecoute ? "Je vous écoute…" : "Racontez votre semaine, au micro ou par écrit…") : lienNote && modeRdv === "enregistrement" ? (rdv.etat === "ecoute" ? "Une note pendant la conversation (« hésite sur le prix »)…" : "Lie le bien, les clients, l'agent avec « Lier », puis démarre l'enregistrement.") : ecoute ? "Je vous écoute…" : glisse ? (mandataire ? "Déposez la pièce ici." : "Déposez la fiche ici.") : conversation && fil.length ? placeholderAttente || placeholderFil || "Répondre ou ajouter une précision…" : lierProjet && projetLie ? `« Commence la présentation » : elle se construit sur ${projetLie.titre}.` : modeCourant?.placeholder || placeholderAccueil || E.placeholder || "Collez votre note, ou posez une question…"}
+            placeholder={mode === "rappel" && espace === "admin" ? "Rappel : ce que vous voulez, ça va dans À faire (« analyser la promesse de vente du 1 avenue Mirabeau »)" : recap ? (recap.recap ? "Ce qu'il faut changer dans le récap…" : ecoute ? "Je vous écoute…" : "Racontez votre semaine, au micro ou par écrit…") : lienNote && modeRdv === "enregistrement" ? (rdv.etat === "ecoute" ? "Une note pendant la conversation (« hésite sur le prix »)…" : "Lie le bien, les clients, l'agent avec « Lier », puis démarre l'enregistrement.") : ecoute ? "Je vous écoute…" : glisse ? (mandataire ? "Déposez la pièce ici." : "Déposez la fiche ici.") : conversation && fil.length ? placeholderAttente || placeholderFil || "Répondre ou ajouter une précision…" : lierProjet && projetLie ? `« Commence la présentation » : elle se construit sur ${projetLie.titre}.` : modeCourant?.placeholder || placeholderAccueil || E.placeholder || "Collez votre note, ou posez une question…"}
             disabled={enCours}
             className="block max-h-[45dvh] w-full resize-none overflow-y-auto border-0 bg-transparent text-[15px] leading-[1.5] text-encre outline-none placeholder:text-brume disabled:opacity-50 max-md:text-[16px]"
           />
@@ -2948,6 +2958,16 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
               {/* Plus de pastille « Mode » (25 nov. 2026, Jules : « enlève le mode enregistrement, il n'y aura que le micro en
                   haut à droite, dans la carte profil ») ; la fiche d'appel et la reprise d'un enregistrement ouvert gardent le mode. */}
               {/* Sur l'Assistant, le « + » des sources est à droite des raccourcis (25 nov. 2026, Jules) : pas d'icône dans la saisie. */}
+              {/* Rappel, à choisir avant d'écrire (2 déc. 2026, Jules : « un truc pour sélectionner Rappel, on écrit ce qu'on
+                  veut ») : le texte va tel quel dans À faire. */}
+              {espace === "admin" && !epure && (
+                <button type="button" onClick={() => { setMode((m) => (m === "rappel" ? null : "rappel")); champRef.current?.focus(); }} aria-pressed={mode === "rappel"}
+                  title="Rappel : écrivez ce que vous voulez, ça va dans À faire"
+                  className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[13.5px] transition-colors hover:bg-barre-relief"
+                  style={{ background: mode === "rappel" ? alpha("menthe", 0.12) : "transparent", color: mode === "rappel" ? J["menthe"] : J["craie"] }}>
+                  <Bell className="h-3.5 w-3.5" /><span className="max-md:hidden">Rappel</span>
+                </button>
+              )}
               {reglages?.onOuvrirSources && !reglages.sourcesSousRaccourcis && <BoutonSources sources={reglages.sources} ouvert={reglages.sourcesOuvert} onOuvrir={reglages.onOuvrirSources} />}
               {!epure && !E.modesAGauche && !reglages && (
               <div className="relative">

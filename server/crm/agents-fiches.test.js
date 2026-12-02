@@ -46,3 +46,15 @@ test('filtres de base : Prospection sans fiche, Mes agents avec ; l’assistant 
   assert.equal(baseDe('agentImmobilier'), null);
   assert.equal(baseDe('clients', true), null);
 });
+
+test('une ligne à 4 SPOC n’entre dans le portefeuille de personne ; les Fiches gardent la leur', async () => {
+  const { PORTEFEUILLES, filtreTwenty, vuesPortefeuille } = await import('./ecran.js');
+  const equipe = { JulesB: 'jules.b@klocka.immo' };
+  const vues = [{ id: 'v-tout', nom: 'Tout', colonnes: ['name'], filtres: [], tri: null }];
+  const agents = vuesPortefeuille(vues, 'jules.b@klocka.immo', equipe, {}, PORTEFEUILLES.prospectionAgents);
+  assert.deepEqual(agents.find((v) => v.nom === 'Mes agents').filtres.at(-1), { champ: 'spoc', op: 'pas_a_tous' });
+  assert.deepEqual(agents.find((v) => v.nom === 'Tout').filtres, []);
+  const fiches = vuesPortefeuille(vues, 'jules.b@klocka.immo', equipe, {}, PORTEFEUILLES.proprietesKlocka);
+  assert.ok(!fiches.find((v) => v.nom === 'Mes fiches').filtres.some((f) => f.op === 'pas_a_tous'));
+  assert.equal(filtreTwenty({ nom: 'spoc', type: 'TEXT' }, { op: 'pas_a_tous' }), 'not(spoc[ilike]:"%,%,%,%")');
+});

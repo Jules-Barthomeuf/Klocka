@@ -6,11 +6,11 @@ Ce fichier existe pour qu'une session de travail connaisse l'usage réel avant d
 
 ## Qui travaille
 
-6 personnes, 5 065 pages ouvertes, 0 demandes à l'assistant, 27 actions exécutées.
+6 personnes, 5 072 pages ouvertes, 0 demandes à l'assistant, 27 actions exécutées.
 
 | Personne | Pages | IA | Actions | Vu le |
 | --- | ---: | ---: | ---: | --- |
-| jules.b@klocka.immo (équipe) | 3 755 | 0 | 24 | 02/12/2026 |
+| jules.b@klocka.immo (équipe) | 3 762 | 0 | 24 | 02/12/2026 |
 | admin.stress@test.local (équipe) | 1 020 | 0 | 2 | 30/11/2026 |
 | admin@klocka.local (équipe) | 156 | 0 | 0 | 27/11/2026 |
 | test.mandataire@kpartners.fr | 129 | 0 | 0 | 14/11/2026 |
@@ -21,19 +21,19 @@ Ce fichier existe pour qu'une session de travail connaisse l'usage réel avant d
 
 L'ordre est celui de l'usage, pas celui du menu. Une page en tête mérite le soin qu'on donne à ce qui sert tous les jours ; une page absente de cette liste n'est pas ouverte.
 
-- **Analyse** — 1 201 (24 %)
+- **Analyse** — 1 204 (24 %)
 - **Dashboard** — 681 (13 %)
-- **CrmTwenty** — 555 (11 %)
-- **MandataireBiens** — 465 (9 %)
-- **Prospection** — 425 (8 %)
-- **AdminProjets** — 424 (8 %)
+- **CrmTwenty** — 563 (11 %)
+- **MandataireBiens** — 464 (9 %)
+- **Prospection** — 424 (8 %)
+- **AdminProjets** — 423 (8 %)
 - **ProjetDetail** — 177 (3 %)
 - **Personnalisation** — 126 (2 %)
 - **Home** — 113 (2 %)
 - **Statistiques** — 73 (1 %)
 - **SimulateurRentabilite** — 70 (1 %)
 - **MandataireProspection** — 55 (1 %)
-- Le reste, sous 1 % : Monitoring, Outils, KVacance, PlancheAnalyse, KData, AdminUtilisateurs, KPatrimoine, PlancheDossiers, Jeux, Productivite, SuiviAppels, MandataireTableauDeBord, AdminSuggestions, Emailing, AdminModeles, PlancheVerre, AdminPresentations, Offres, KTransactions, MandataireClients, MandatsMandataires, PlancheJeux, KZoning, public, PlancheFiche, PlancheAppel, MemoireKlocka, PlancheVacance, MandataireDocuments, Cerveau, PlancheDossier, PlancheChronologie, KExpertise, SimulateurPublic, AdminBanque, KProspective, Tokimo, KFoncier, AccesPages, PlancheMarche, KEstimation, PlancheDataRoom, VisioEssai, Nouveautes, PlancheAttente, MandataireDossier, AdminClients, AdminMandataires, AdminAccesCrm, tokimo, SuiviActivite, Semaine, MandataireMarche, MandataireEstimation, PlancheLocataire, ValeurLocative, SuiviAudience, Productivit%C3%A9, Producitivt%C3%A9, PlancheApresAppel, MandataireProjets, MandataireMandat, PlancheProjets, Agents, Automatismes, PlancheAutres, PlancheSuiviPieces, PlancheCartes, Users, SuiviExtension, Assistant, ALX, SuiviReunion, PlancheCarte, MandataireOffMarket, SuiviCorrections, SignerBon, klocka.immo, SuiviMandataires, MesProjets, AdminEquipe
+- Le reste, sous 1 % : Monitoring, Outils, KVacance, PlancheAnalyse, KData, AdminUtilisateurs, KPatrimoine, PlancheDossiers, Jeux, Productivite, SuiviAppels, MandataireTableauDeBord, AdminSuggestions, Emailing, AdminModeles, PlancheVerre, AdminPresentations, Offres, KTransactions, MandataireClients, PlancheJeux, MandatsMandataires, KZoning, public, PlancheFiche, PlancheAppel, MemoireKlocka, PlancheVacance, MandataireDocuments, Cerveau, PlancheDossier, PlancheChronologie, KExpertise, SimulateurPublic, AdminBanque, KProspective, Tokimo, KFoncier, AccesPages, PlancheMarche, KEstimation, PlancheDataRoom, VisioEssai, Nouveautes, PlancheAttente, MandataireDossier, AdminClients, AdminMandataires, AdminAccesCrm, tokimo, SuiviActivite, Semaine, MandataireMarche, MandataireEstimation, PlancheLocataire, ValeurLocative, SuiviAudience, Productivit%C3%A9, Producitivt%C3%A9, PlancheApresAppel, MandataireProjets, MandataireMandat, PlancheProjets, Agents, Automatismes, PlancheAutres, PlancheSuiviPieces, PlancheCartes, Users, SuiviExtension, Assistant, ALX, SuiviReunion, PlancheCarte, MandataireOffMarket, SuiviCorrections, SignerBon, klocka.immo, SuiviMandataires, MesProjets, AdminEquipe
 
 ## Ce que l'IA coûte
 

@@ -772,6 +772,8 @@ const OPERATEURS = {
 };
 const familleDe = (c) => (["SELECT", "MULTI_SELECT"].includes(c.type) ? "choix" : ["NUMBER", "CURRENCY", "RATING"].includes(c.type) ? "nombre" : ["DATE", "DATE_TIME"].includes(c.type) ? "date" : c.type === "BOOLEAN" ? "oui" : c.type === "RELATION" ? "lien" : "texte");
 const motFiltre = (c, f) => {
+  // Les onglets Mes agents / Agents de… laissent les lignes à quatre SPOC ou plus dans Tout (2 déc. 2026, Jules).
+  if (f.op === "pas_a_tous") return "Sans les lignes à 4 SPOC";
   const op = OPERATEURS[familleDe(c)].find(([k]) => k === f.op)?.[1] || f.op;
   const v = Array.isArray(f.valeur) ? f.valeur.map((x) => c.options.find((o) => o.valeur === x)?.libelle || x).join(", ")
     : f.op === "est" ? (f.valeur ? "Oui" : "Non") : ["avant", "apres"].includes(f.op) ? dateFr(f.valeur) : f.valeur ?? "";
@@ -1355,6 +1357,18 @@ export default function CrmTwenty() {
     onError: (e) => toast.error(e?.message || "Déplacement refusé"),
   });
   const supprimer = useSupprimer(objet, () => setChoisies([]));
+  // Envoyer dans Mes agents depuis la Prospection (2 déc. 2026, Jules : « on doit pouvoir facilement depuis l'onglet
+  // prospection envoyer dans Mes agents »), avec « Annuler » comme pour une suppression.
+  const versMesAgents = useMutation({
+    mutationFn: (ids) => req("POST", `${API}/${objet.singulier}/lot`, { body: { action: "versMesAgents", ids } }).then(() => ids),
+    onSuccess: (ids) => {
+      queryClient.invalidateQueries({ queryKey: ["crm-page"] }); setChoisies([]);
+      toast.success(ids.length > 1 ? `${ids.length} agents envoyés dans Mes agents` : "Agent envoyé dans Mes agents", {
+        action: { mot: "Annuler", faire: () => req("POST", `${API}/${objet.singulier}/lot`, { body: { action: "versProspection", ids } }).then(() => queryClient.invalidateQueries({ queryKey: ["crm-page"] })).catch((e) => toast.error(e?.message || "Retour impossible")) },
+      });
+    },
+    onError: (e) => toast.error(e?.message || "Envoi refusé"),
+  });
   const toutes = fiches.length > 0 && fiches.every((f) => choisies.includes(f.id));
   const nomDeFiche = (f) => affiche(objet.champs.find((x) => x.nom === objet.principal) || SANS_NOM, f[objet.principal]);
 
@@ -1711,9 +1725,10 @@ export default function CrmTwenty() {
                       })()}
                     </Flottant>
                   )}
+                  {plein && objet.singulier === "prospectionAgents" && <button type="button" onClick={() => versMesAgents.mutate(choisies)} disabled={versMesAgents.isPending} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-trait px-3 text-[13px] text-encre hover:text-menthe" style={{ background: "transparent" }}><ArrowRight className="h-3.5 w-3.5" />Envoyer dans Mes agents</button>}
                   {plein && <button type="button" onClick={() => enLot.mutate({ action: "dupliquer" })} disabled={enLot.isPending} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-trait px-3 text-[13px] text-craie hover:text-encre" style={{ background: "transparent" }}><Copy className="h-3.5 w-3.5" />Dupliquer</button>}
                   {plein && <button type="button" onClick={() => supprimer.mutate(choisies)} disabled={supprimer.isPending} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-trait px-3 text-[13px] text-craie hover:text-alerte" style={{ background: "transparent" }}><Trash2 className="h-3.5 w-3.5" />Supprimer</button>}
-                  {(enLot.isPending || supprimer.isPending) && <Loader2 className="h-4 w-4 animate-spin text-ardoise" />}
+                  {(enLot.isPending || supprimer.isPending || versMesAgents.isPending) && <Loader2 className="h-4 w-4 animate-spin text-ardoise" />}
                   <button type="button" onClick={() => setChoisies([])} aria-label="Tout décocher" className="ml-auto grid h-8 w-8 place-items-center rounded-full text-ardoise hover:text-encre" style={{ background: "transparent" }}><X className="h-4 w-4" /></button>
                   {deplacer && (
                     <Flottant ancre={boutonDeplacer.current} onFermer={() => setDeplacer(false)} largeur={280}>

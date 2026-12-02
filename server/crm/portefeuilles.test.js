@@ -17,8 +17,8 @@ test('Maxime : Tout à gauche, puis ses agents (où il arrive), ceux des autres,
   assert.deepEqual(v.map((x) => x.nom), ['Tout', 'Mes agents', 'Agents de Nora', 'Agents de Coralie', 'Agents de Jules', 'À relancer']);
   assert.equal(v[0].id, 'v-tout');
   assert.deepEqual(v.filter((x) => x.defaut).map((x) => x.nom), ['Mes agents']);
-  assert.deepEqual(v[1].filtres, [{ champ: 'spoc', op: 'contient', valeur: 'Maxime Pama' }]);
-  assert.deepEqual(v[4].filtres, [{ champ: 'spoc', op: 'contient', valeur: 'JulesB' }]);
+  assert.deepEqual(v[1].filtres, [{ champ: 'spoc', op: 'contient', valeur: 'Maxime Pama' }, { champ: 'spoc', op: 'pas_a_tous' }]);
+  assert.deepEqual(v[4].filtres, [{ champ: 'spoc', op: 'contient', valeur: 'JulesB' }, { champ: 'spoc', op: 'pas_a_tous' }]);
   assert.deepEqual(v[1].colonnes, ['name', 'spoc']);
 });
 

@@ -107,6 +107,8 @@ export function filtreTwenty(c, { op, valeur }, { membreId = null } = {}) {
     case 'sup': return valeur !== '' && valeur != null && Number.isFinite(nombre(valeur)) ? `${p}[gte]:${nombre(valeur)}` : null;
     case 'inf': return valeur !== '' && valeur != null && Number.isFinite(nombre(valeur)) ? `${p}[lte]:${nombre(valeur)}` : null;
     case 'moi': return membreId ? `${p}[eq]:${q(membreId)}` : null;
+    // Pas les lignes à quatre personnes ou plus (« JulesB, Nora…, Coralie…, Maxime… ») : celles de tout le monde.
+    case 'pas_a_tous': return `not(${p}[ilike]:"%,%,%,%")`;
     default: return null;
   }
 }
@@ -414,8 +416,8 @@ export const NOM_AGENTS = 'Mes agents';
 // onglets. Les Propriétés Klocka deviennent les Fiches (27 nov. 2026, Jules : « à la place de Propriétés, Fiches, et Mes
 // fiches »), sur leur champ Personnes.
 export const PORTEFEUILLES = {
-  agentImmobilier: { nom: NOM_AGENTS, nomUn: 'Agent', champ: 'spoc', mien: 'Mes agents', deQui: 'Agents de', id: 'agents' },
-  prospectionAgents: { nom: 'Prospection Agent Immo', nomUn: 'Agent', champ: 'spoc', mien: 'Mes agents', deQui: 'Agents de', id: 'prospection' },
+  agentImmobilier: { nom: NOM_AGENTS, nomUn: 'Agent', champ: 'spoc', mien: 'Mes agents', deQui: 'Agents de', id: 'agents', sansTous: true },
+  prospectionAgents: { nom: 'Prospection Agent Immo', nomUn: 'Agent', champ: 'spoc', mien: 'Mes agents', deQui: 'Agents de', id: 'prospection', sansTous: true },
   proprietesKlocka: { nom: 'Fiches', nomUn: 'Fiche', champ: 'personnes', mien: 'Mes fiches', deQui: 'Fiches de', id: 'fiches' },
 };
 
@@ -424,8 +426,10 @@ export const PORTEFEUILLES = {
 // immobilier », partagées par la case « Fiches reçues » (tenue par server/crm/agents-fiches.js). La page Prospection a
 // son propre nom de page (PROSPECTION_AGENTS) ; tout le reste (fiche, notes, vues, déplacer) va au vrai tableau.
 export const PROSPECTION_AGENTS = 'prospectionAgents';
-export const SANS_FICHE = 'or(fichesRecues[is]:NULL,fichesRecues[lt]:1)';
-export const A_ENVOYE = 'fichesRecues[gte]:1';
+// « Envoyer dans Mes agents » (2 déc. 2026, Jules) : la case « Dans Mes agents » y range aussi un agent sans fiche
+// (posée par scripts/crm/dans-mes-agents-twenty.mjs ; lot, action « versMesAgents »).
+export const SANS_FICHE = 'and(or(fichesRecues[is]:NULL,fichesRecues[lt]:1),or(dansMesAgents[is]:NULL,dansMesAgents[eq]:false))';
+export const A_ENVOYE = 'or(fichesRecues[gte]:1,dansMesAgents[eq]:true)';
 /** Le vrai tableau Twenty derrière un nom de page. */
 export const reel = (singulier) => (singulier === PROSPECTION_AGENTS ? 'agentImmobilier' : singulier);
 /** Pure : le filtre de base d'une page de l'écran (`ecran` : la liste vue dans le CRM ; l'assistant lit tout). */
@@ -454,7 +458,9 @@ export function vuesPortefeuille(vues, email, equipeNoms, { portefeuilles = [], 
   const moi = bas(email);
   const nomMonday = (e) => Object.entries(equipeNoms || {}).find(([, x]) => bas(x) === bas(e))?.[0] || null;
   const prenom = (e) => String(spoc.find((p) => bas(p.email) === bas(e))?.nom || nomMonday(e) || e).split(/[\s@.]/)[0];
-  const vue = (id, nom, e) => ({ ...tout, id, nom, klocka: true, filtres: [...(tout.filtres || []), { champ: tableau.champ, op: 'contient', valeur: nomMonday(e) }] });
+  // Une ligne à quatre SPOC ou plus est à tout le monde : elle n'entre dans le portefeuille de personne (2 déc. 2026, Jules :
+  // « quand les lignes ont 4 SPOC, ne les mets pas dans Mes agents »), elle reste dans Tout.
+  const vue = (id, nom, e) => ({ ...tout, id, nom, klocka: true, filtres: [...(tout.filtres || []), { champ: tableau.champ, op: 'contient', valeur: nomMonday(e) }, ...(tableau.sansTous ? [{ champ: tableau.champ, op: 'pas_a_tous' }] : [])] });
   const miens = nomMonday(moi) ? [vue(`klocka-mes-${tableau.id}`, tableau.mien, moi)] : [];
   const autres = portefeuilles.map(bas).filter((e) => e !== moi && nomMonday(e)).map((e) => vue(`klocka-${tableau.id}-${e.split('@')[0]}`, `${tableau.deQui} ${prenom(e)}`, e));
   const reste = vues.filter((v) => v !== tout);
@@ -823,6 +829,12 @@ export async function lot(email, singulier, { action, ids = [], vers = null, cha
       await versMonday(singulier, 'updated', f, [c.nom]).catch(() => {});
     }
     if (c.personnes) { const Mb = await import('./membres.js'); for (const id of liste) await Mb.apresEcriture(reel(singulier), id, { [c.nom]: v }).catch(() => {}); }
+    return { faites: liste.length };
+  }
+  // Envoyer dans Mes agents depuis la Prospection, et l'inverse pour « Annuler » (2 déc. 2026, Jules).
+  if (action === 'versMesAgents' || action === 'versProspection') {
+    if (reel(singulier) !== 'agentImmobilier') throw erreur(400, 'Seulement pour les agents.');
+    for (const id of liste) await modifier(o.pluriel, id, { dansMesAgents: action === 'versMesAgents' });
     return { faites: liste.length };
   }
   if (action === 'deplacer') {

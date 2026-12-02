@@ -649,9 +649,11 @@ async function versLeDrive(mail, { membre, lu, dossier }) {
   } catch (e) {
     r = { fait: 'drive', trouve: false, erreur: e?.message || String(e) };
   }
-  const m = mailDeReponse(r, { objet: lu.objet_origine || mail.objet });
+  // En réponse au mail transféré, dans son fil (2 déc. 2026, Jules) : même objet, même fil Gmail de la boîte sourcing@.
+  const prenom = String(membre.full_name || '').trim().split(/\s+/)[0] || '';
+  const m = mailDeReponse(r, { objet: mail.objet, prenom });
   const { ecrireDepuisSourcing } = await import('./demande-equipe.js');
-  const envoi = await ecrireDepuisSourcing({ a: membre.email, objet: m.objet, corps: m.corps, template_id: `drive-transfert:${mail.id}` }).catch((e) => ({ erreur: e?.message || String(e) }));
+  const envoi = await ecrireDepuisSourcing({ a: membre.email, objet: m.objet, corps: m.corps, template_id: `drive-transfert:${mail.id}`, threadId: mail.thread_id || null, inReplyTo: mail.message_id_rfc || null }).catch((e) => ({ erreur: e?.message || String(e) }));
   return { ...r, mail_reponse: envoi };
 }
 

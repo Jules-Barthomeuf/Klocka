@@ -78,6 +78,7 @@ const PlancheCarte = lazy(() => import('@/pages/PlancheCarte'));
 const PlancheVacance = lazy(() => import('@/pages/PlancheVacance'));
 const PlancheCartes = lazy(() => import('@/pages/PlancheCartes'));
 const PlancheSuiviPieces = lazy(() => import('@/pages/PlancheSuiviPieces'));
+const PlancheDataRoom = lazy(() => import('@/pages/PlancheDataRoom'));
 const PlancheFiche = lazy(() => import('@/pages/PlancheFiche'));
 const PlancheDossier = lazy(() => import('@/pages/PlancheDossier'));
 const Jeux = lazy(() => import('@/pages/Jeux'));
@@ -186,7 +187,7 @@ const PAGES_PUBLIQUES = {
 };
 
 // Les pages déclarées à la main, hors de pages.config.
-const PAGES_MANUELLES = { Automatismes, AdminModeles, AdminAccesCrm, SauvegardeMonday, AdminPortail, AdminBrouillons, AdminBanque, Banque, Analyse, Monitoring, CoutsIA, SuiviAppels, SuiviExtension, VisioEssai, SuiviMandataires, SuiviActivite, MandataireTableauDeBord, SuiviTesteur, SuiviChat, AValider, SuiviHaka, SuiviReunion, SuiviCorrections, Statistiques, PlancheCarte, PlancheVacance, PlancheCartes, PlancheSuiviPieces, PlancheFiche, PlancheDossier, Jeux, Semaine, Productivite, Alexis, AdminPresentations, AdminModeleZone };
+const PAGES_MANUELLES = { Automatismes, AdminModeles, AdminAccesCrm, SauvegardeMonday, AdminPortail, AdminBrouillons, AdminBanque, Banque, Analyse, Monitoring, CoutsIA, SuiviAppels, SuiviExtension, VisioEssai, SuiviMandataires, SuiviActivite, MandataireTableauDeBord, SuiviTesteur, SuiviChat, AValider, SuiviHaka, SuiviReunion, SuiviCorrections, Statistiques, PlancheCarte, PlancheVacance, PlancheCartes, PlancheSuiviPieces, PlancheDataRoom, PlancheFiche, PlancheDossier, Jeux, Semaine, Productivite, Alexis, AdminPresentations, AdminModeleZone };
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, isAuthenticated, navigateToLogin, checkAppState } = useAuth();

@@ -651,9 +651,12 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
         )}
       </span>
   );
+  // Sur la Data Room, « Data Room » à la place du nom du dossier en haut (2 déc. 2026, Jules).
   const titreSeul = dossier && (
     <>
-      <TitreDossier dossier={dossier} apercu={apercu} onRefresh={onRefresh} compact={!!bande} />
+      {dataRoomOuverte
+        ? <h1 className="m-0 min-w-0 truncate text-[24px] font-normal leading-[1.2] tracking-[-0.01em] text-encre">Data Room</h1>
+        : <TitreDossier dossier={dossier} apercu={apercu} onRefresh={onRefresh} compact={!!bande} />}
       {aRelancer && (
         <Badge className="bg-red-500/15 text-red-300 border-red-500/30 flex items-center gap-1 flex-shrink-0">
           <Clock className="w-3 h-3" /> À relancer
@@ -846,9 +849,9 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
             {/* Le Marché n'a pas de titre : ses blocs portent chacun le leur, à la même taille (12 nov. 2026, Jules). Dans
                 l'écran scindé, la ligne resterait vide : elle disparaît, le premier bloc monte. */}
             {/* La Data Room : le titre centré, les gestes à droite (1er déc. 2026, Jules : « le titre reste centré au milieu »). */}
-            <div className={`flex min-h-9 items-center justify-between gap-3 ${grilleAnalyse === "data_room" ? "lg:grid lg:grid-cols-[1fr_auto_1fr]" : ""} ${grilleAnalyse === "marche" && bande ? "lg:hidden" : ""}`}>
-              {grilleAnalyse === "data_room" && <span aria-hidden className="max-lg:hidden" />}
-              {grilleAnalyse !== "marche" && <h2 className="m-0 text-[20px] font-normal text-encre max-lg:hidden">{grillesVues.find((g) => g.id === grilleAnalyse)?.titre}</h2>}
+            {/* La Data Room porte son nom en haut, à la place de celui du dossier (2 déc. 2026) : pas de second titre ici. */}
+            <div className={`flex min-h-9 items-center justify-between gap-3 ${(grilleAnalyse === "marche" || grilleAnalyse === "data_room") && bande ? "lg:hidden" : ""}`}>
+              {grilleAnalyse !== "marche" && grilleAnalyse !== "data_room" && <h2 className="m-0 text-[20px] font-normal text-encre max-lg:hidden">{grillesVues.find((g) => g.id === grilleAnalyse)?.titre}</h2>}
               {/* Aligné sur le bord droit des tableaux (12 nov. 2026, Jules) : sans k-actions-dossier, qui décale de 16 px. */}
               <span className="ml-auto flex flex-wrap items-center justify-end gap-2">
                 {/* L'en-tête centré caché, ses gestes viennent ici : ceux de la Data Room, Mode IA / Normal, les versions. */}

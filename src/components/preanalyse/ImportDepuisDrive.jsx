@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/avis";
-import { ArrowLeft, Check, ExternalLink, Folder, Loader2, Search, X } from "lucide-react";
+import { ArrowLeft, Check, File, Folder, Loader2, Search, X } from "lucide-react";
 import MiniaturePiece from "@/components/preanalyse/MiniaturePiece";
 import { ouvrirGoogleDrive } from "@/components/ui/ajout-fichier";
 import { Visionneuse } from "@/components/preanalyse/AnalyseDocuments";
@@ -19,23 +19,13 @@ import { Visionneuse } from "@/components/preanalyse/AnalyseDocuments";
 const taille = (o) => (!o ? "" : o < 1024 * 1024 ? `${Math.max(1, Math.round(o / 1024))} Ko` : `${(o / 1024 / 1024).toFixed(1).replace(".", ",")} Mo`);
 const quand = (iso) => (iso && !isNaN(new Date(iso)) ? new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "");
 const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? "s" : ""}`;
-const champ = "h-9 w-full rounded-champ border border-trait bg-surface px-3 text-[14px] text-encre outline-none focus:border-menthe max-md:text-[16px]";
-
-function Case({ coche, onClick, label, disabled = false }) {
-  return (
-    <button type="button" role="checkbox" aria-checked={coche} aria-label={label} disabled={disabled} onClick={(ev) => { ev.stopPropagation(); onClick(); }}
-      className={`grid h-5 w-5 flex-none place-items-center rounded-[6px] border transition-colors disabled:opacity-40 ${coche ? "border-menthe bg-menthe text-sur-menthe" : "border-bord-vif text-transparent"}`}>
-      <Check className="h-3.5 w-3.5" strokeWidth={3} />
-    </button>
-  );
-}
-
 /** Le bouton de la Data Room, et la fenêtre. Un import laissé ouvert se reprend où il en était. */
 const useImportDrive = (dealId) => useQuery({
   queryKey: ["import-drive", dealId],
   queryFn: () => base44.request("GET", `/api/preanalyse/dossiers/${dealId}/analyse-pieces/import-drive`),
   enabled: !!dealId,
-  refetchInterval: (q) => (q.state.data?.import?.statut === "lecture" ? 1500 : false),
+  // Tant qu'une lecture tourne, ou qu'une pièce cochée dans « Non importées » se lit (2 déc. 2026).
+  refetchInterval: (q) => (q.state.data?.import?.statut === "lecture" || (q.state.data?.import?.fichiers || []).some((f) => f.etat === "attente") ? 1500 : false),
 });
 
 /**
@@ -119,9 +109,10 @@ export function FenetreImportDrive({ dealId, type = null, titreType = null, onFe
 
   const imp = etat?.import;
   let corps;
-  if (imp && imp.statut !== "erreur") corps = <Relecture imp={imp} cases={etat.cases || []} base={base} onRecommencer={() => annuler.mutate()} onFini={(r) => { rafraichir(); onFait?.(r); onFermer(); }} />;
-  else if (dossier) corps = <ContenuDossier base={base} dossier={dossier} occupe={lancer.isPending} onRetour={() => setDossier(null)} onImporter={(fichiers) => lancer.mutate({ ref: dossier.ref, fichiers })} />;
-  else corps = <ChoixDossier base={base} erreur={imp?.statut === "erreur" ? imp.erreur : null} onChoisir={setDossier} />;
+  if (imp && imp.statut !== "erreur") corps = <Relecture imp={imp} cases={etat.cases || []} base={base} onRecommencer={() => annuler.mutate()} onFini={(r) => { rafraichir(); onFait?.(r); onFermer(); }} onFermer={onFermer}
+    onImport={(r) => queryClient.setQueryData(["import-drive", dealId], { import: r.import, cases: r.cases })} />;
+  else if (dossier) corps = <ContenuDossier base={base} dossier={dossier} occupe={lancer.isPending} onRetour={() => setDossier(null)} onImporter={(fichiers) => lancer.mutate({ ref: dossier.ref, fichiers })} onFermer={onFermer} />;
+  else corps = <ChoixDossier base={base} erreur={imp?.statut === "erreur" ? imp.erreur : null} onChoisir={setDossier} onFermer={onFermer} />;
 
   // Dans un portail, comme les autres fenêtres de la Data Room (PanneauSource, AutresPieces) (1er déc. 2026, Jules : « j'arrive
   // pas à cliquer dans la page ») : posée dans le dossier, la fenêtre restait prise dans son cadre (translateZ du contenu,
@@ -129,11 +120,8 @@ export function FenetreImportDrive({ dealId, type = null, titreType = null, onFe
   return createPortal(
     <div role="dialog" aria-modal="true" aria-label="Importer depuis Google Drive" onClick={(e) => { e.stopPropagation(); if (e.target === e.currentTarget) onFermer(); }}
       className="animate-in fade-in fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-6 backdrop-blur-sm duration-200 max-md:p-3 md:left-[var(--k-barre-largeur,0px)]">
-      <div className={`flex max-h-[88vh] w-full flex-col overflow-hidden rounded-bloc border border-bord-vif bg-fond text-encre shadow-[0_30px_80px_rgba(0,0,0,.5)] max-md:max-h-[calc(100dvh-24px)] ${imp?.statut === "pret" ? "max-w-[1180px]" : "max-w-[720px]"}`}>
-        <header className="flex items-center gap-3 border-b border-trait px-5 py-4">
-          <p className="m-0 min-w-0 flex-1 truncate text-[15px] text-encre">Importer depuis Google Drive{titreType && !imp ? ` dans « ${titreType} »` : ""}</p>
-          <button type="button" onClick={onFermer} className="grid h-8 w-8 place-items-center rounded-full text-ardoise hover:text-encre" style={{ background: "transparent" }} aria-label="Fermer" title="Fermer (Échap)"><X className="h-4 w-4" /></button>
-        </header>
+      {/* Le même cadre à chaque étape (2 déc. 2026, Jules : « tout dans le même style ») : chaque étape porte son en-tête. */}
+      <div className="flex h-[min(88vh,820px)] w-full max-w-[1180px] flex-col overflow-hidden rounded-bloc border border-bord-vif bg-fond text-encre shadow-[0_30px_80px_rgba(0,0,0,.5)] max-md:h-[calc(100dvh-24px)]">
         {corps}
       </div>
     </div>,
@@ -141,8 +129,26 @@ export function FenetreImportDrive({ dealId, type = null, titreType = null, onFe
   );
 }
 
+// Le même habit pour toutes les étapes (2 déc. 2026, Jules : « l'écran de chargement, la sélection des documents :
+// exactement le même style que ce qu'il y a après, et la data room ; tout dans le même style ») : un en-tête centré (le
+// grand compte, la croix et le retour en ronds), une carte pleine pour la liste, le même pied.
+function EnTete({ children, onFermer, onRetour = null }) {
+  return (
+    <header className="relative flex flex-none flex-col items-center gap-3 px-16 pb-4 pt-6 text-center">
+      {onRetour && <button type="button" onClick={onRetour} className="absolute left-5 top-5 grid h-9 w-9 place-items-center rounded-full bg-barre text-ardoise hover:text-encre" aria-label="Revenir" title="Revenir"><ArrowLeft className="h-4 w-4" /></button>}
+      {children}
+      <button type="button" onClick={onFermer} className="absolute right-5 top-5 grid h-9 w-9 place-items-center rounded-full bg-barre text-ardoise hover:text-encre" aria-label="Fermer" title="Fermer (Échap)"><X className="h-4 w-4" /></button>
+    </header>
+  );
+}
+const Compte = ({ n, sur, mot }) => <p className="m-0 text-[15px] text-ardoise"><span className="text-[34px] font-medium tabular-nums leading-none text-encre">{n}</span> / {pluriel(sur, mot)}</p>;
+const Pied = ({ children }) => <footer className="flex flex-none flex-wrap items-center gap-4 px-6 py-5">{children}</footer>;
+const CARTE_LISTE = "min-h-0 flex-1 overflow-y-auto rounded-[16px] k-carte-fond p-2";
+const LIGNE = "flex w-full items-center gap-3 rounded-[12px] px-2.5 py-2.5 text-left transition-colors";
+const BOUTON = "inline-flex h-11 items-center gap-1.5 rounded-full bg-pervenche px-6 text-[14px] font-medium text-sur-pervenche hover:opacity-90 disabled:opacity-50";
+
 // 1. Le dossier : un lien collé, ou un dossier de la liste (les plus récents d'abord, filtrés par nom).
-function ChoixDossier({ base, erreur, onChoisir }) {
+function ChoixDossier({ base, erreur, onChoisir, onFermer }) {
   const [recherche, setRecherche] = useState("");
   const [lien, setLien] = useState("");
   const [cherche, setCherche] = useState("");
@@ -151,46 +157,51 @@ function ChoixDossier({ base, erreur, onChoisir }) {
     queryKey: ["import-drive-dossiers", base, cherche],
     queryFn: () => base44.request("GET", `${base}/dossiers?recherche=${encodeURIComponent(cherche)}`),
   });
-  if (data && !data.compte) return <p className="m-0 px-5 py-8 text-[13.5px] text-ardoise">Aucun compte Google avec l'accès Drive n'est connecté. Connectez-en un depuis le dashboard, en accordant l'accès Drive.</p>;
   return (
     <>
-      <div className="space-y-3 border-b border-trait px-5 py-4">
-        {erreur && <p className="m-0 text-[13px] text-alerte">L'import précédent n'a pas abouti : {erreur}</p>}
-        <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (lien.trim()) onChoisir({ ref: lien.trim(), nom: null }); }}>
-          <input value={lien} onChange={(e) => setLien(e.target.value)} placeholder="Coller le lien du dossier Drive" aria-label="Lien du dossier Drive" className={champ} />
-          <button type="submit" disabled={!lien.trim()} className="inline-flex h-9 flex-none items-center rounded-full bg-menthe px-4 text-[13px] text-sur-menthe hover:bg-menthe-survol disabled:opacity-50">Ouvrir</button>
-        </form>
-        <label className="flex items-center gap-2.5 rounded-champ border border-trait bg-surface px-3">
-          <Search className="h-4 w-4 flex-none text-brume" />
-          <input value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Ou chercher un dossier par nom" aria-label="Chercher un dossier"
-            className="h-9 w-full border-0 bg-transparent text-[14px] text-encre outline-none placeholder:text-brume max-md:text-[16px]" />
-        </label>
-      </div>
-      <div className="min-h-[200px] flex-1 overflow-y-auto">
-        {isLoading ? (
-          <p className="m-0 inline-flex items-center gap-2 px-5 py-8 text-[13px] text-ardoise"><Loader2 className="h-4 w-4 animate-spin" /> Les dossiers du Drive…</p>
-        ) : error ? (
-          <p className="m-0 px-5 py-8 text-[13.5px] text-alerte">{error?.message || "Drive injoignable"}</p>
-        ) : !data?.dossiers?.length ? (
-          <p className="m-0 px-5 py-8 text-[13.5px] text-brume">Aucun dossier{cherche ? ` ne contient « ${cherche} »` : ""}.</p>
-        ) : (
-          data.dossiers.map((d) => (
-            <button key={d.id} type="button" onClick={() => onChoisir({ ref: d.id, nom: d.nom })}
-              className="flex w-full items-center gap-3 border-t border-trait px-5 py-3 text-left first:border-t-0 hover:bg-encre/[0.03]" style={{ background: "transparent" }}>
+      <EnTete onFermer={onFermer}>
+        <p className="m-0 text-[24px] leading-[1.2] text-encre">Choisir un dossier du Drive</p>
+        <p className="m-0 text-[13px] text-ardoise">Colle son lien ou cherche-le par nom. Le Drive n'est jamais modifié.</p>
+      </EnTete>
+      <div className="flex min-h-0 flex-1 flex-col gap-3 px-5">
+        {erreur && <p className="m-0 px-1 text-[13px] text-alerte">L'import précédent n'a pas abouti : {erreur}</p>}
+        <div className="flex gap-2 max-md:flex-col">
+          <form className="flex flex-1 gap-2" onSubmit={(e) => { e.preventDefault(); if (lien.trim()) onChoisir({ ref: lien.trim(), nom: null }); }}>
+            <input value={lien} onChange={(e) => setLien(e.target.value)} placeholder="Coller le lien du dossier Drive" aria-label="Lien du dossier Drive"
+              className="h-10 min-w-0 flex-1 rounded-full border-0 bg-barre px-4 text-[14px] text-encre outline-none placeholder:text-brume focus:ring-1 focus:ring-pervenche max-md:text-[16px]" />
+            <button type="submit" disabled={!lien.trim()} className="inline-flex h-10 flex-none items-center rounded-full bg-pervenche px-5 text-[13.5px] font-medium text-sur-pervenche hover:opacity-90 disabled:opacity-50">Ouvrir</button>
+          </form>
+          <label className="flex h-10 flex-1 items-center gap-2.5 rounded-full bg-barre px-4">
+            <Search className="h-4 w-4 flex-none text-brume" />
+            <input value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Chercher un dossier par nom" aria-label="Chercher un dossier"
+              className="w-full border-0 bg-transparent text-[14px] text-encre outline-none placeholder:text-brume max-md:text-[16px]" />
+          </label>
+        </div>
+        <div className={CARTE_LISTE}>
+          {data && !data.compte ? (
+            <p className="m-0 px-3 py-6 text-[13.5px] text-ardoise">Aucun compte Google avec l'accès Drive n'est connecté. Connectez-en un depuis le dashboard, en accordant l'accès Drive.</p>
+          ) : isLoading ? (
+            <p className="m-0 inline-flex items-center gap-2 px-3 py-6 text-[13px] text-ardoise"><Loader2 className="h-4 w-4 animate-spin" /> Les dossiers du Drive…</p>
+          ) : error ? (
+            <p className="m-0 px-3 py-6 text-[13.5px] text-alerte">{error?.message || "Drive injoignable"}</p>
+          ) : !data?.dossiers?.length ? (
+            <p className="m-0 px-3 py-6 text-[13.5px] text-brume">Aucun dossier{cherche ? ` ne contient « ${cherche} »` : ""}.</p>
+          ) : data.dossiers.map((d) => (
+            <button key={d.id} type="button" onClick={() => onChoisir({ ref: d.id, nom: d.nom })} className={`${LIGNE} hover:bg-relief/40`} style={{ background: "transparent" }}>
               <Folder className="h-4 w-4 flex-none text-ardoise" />
-              <span className="min-w-0 flex-1 truncate text-[14px] text-encre">{d.nom}</span>
+              <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-encre">{d.nom}</span>
               <span className="flex-none text-[12.5px] text-brume">{quand(d.modifie_le)}</span>
             </button>
-          ))
-        )}
+          ))}
+        </div>
       </div>
-      {data?.compte && <p className="m-0 border-t border-trait px-5 py-3 text-[12.5px] text-brume">Lu avec {data.compte}. Le Drive n'est jamais modifié.</p>}
+      <Pied><span className="text-[12.5px] text-ardoise">{data?.compte ? `Lu avec ${data.compte}.` : ""}</span></Pied>
     </>
   );
 }
 
 // 2. Les fichiers du dossier, tous cochés : « tout le dossier » d'un clic, ou seulement ceux qu'on garde.
-function ContenuDossier({ base, dossier, occupe, onRetour, onImporter }) {
+function ContenuDossier({ base, dossier, occupe, onRetour, onImporter, onFermer }) {
   const { data, isLoading, error } = useQuery({
     queryKey: ["import-drive-contenu", base, dossier.ref],
     queryFn: () => base44.request("GET", `${base}/contenu?dossier=${encodeURIComponent(dossier.ref)}`),
@@ -207,169 +218,250 @@ function ContenuDossier({ base, dossier, occupe, onRetour, onImporter }) {
     for (const f of fichiers) { if (!m.has(f.chemin)) m.set(f.chemin, []); m.get(f.chemin).push(f); }
     return [...m.entries()];
   }, [fichiers]);
-
   return (
     <>
-      <div className="flex items-center gap-3 border-b border-trait px-5 py-3">
-        <button type="button" onClick={onRetour} className="grid h-8 w-8 flex-none place-items-center rounded-full text-ardoise hover:text-encre" style={{ background: "transparent" }} aria-label="Choisir un autre dossier" title="Choisir un autre dossier"><ArrowLeft className="h-4 w-4" /></button>
-        <div className="min-w-0 flex-1">
-          <p className="m-0 truncate text-[14px] text-encre">{data?.dossier?.nom || dossier.nom || "Le dossier"}</p>
-          {data && <p className="m-0 text-[12.5px] text-ardoise">{pluriel(fichiers.length, "fichier")} dans le Drive{data.sous_dossiers ? `, ${pluriel(data.sous_dossiers, "sous-dossier")} compris` : ""}{data.tronque ? " (les 300 premiers)" : ""}</p>}
+      <EnTete onFermer={onFermer} onRetour={onRetour}>
+        {data ? <Compte n={coches.length} sur={fichiers.length} mot="fichier" /> : <p className="m-0 text-[24px] leading-[1.2] text-encre">{dossier.nom || "Le dossier"}</p>}
+        <div className="inline-flex items-center gap-1 rounded-full bg-barre p-1">
+          <button type="button" onClick={() => setDecoches(tout ? new Set(importables.map((f) => f.drive_id)) : new Set())} aria-pressed={tout}
+            className={`h-8 rounded-full px-4 text-[13px] transition-colors ${tout ? "bg-rail-actif text-encre" : "text-craie hover:text-encre"}`} style={tout ? undefined : { background: "transparent" }}>Tout le dossier</button>
+          <span className="truncate px-3 text-[13px] text-ardoise">{data?.dossier?.nom || dossier.nom || ""}</span>
         </div>
-        {data?.dossier?.url && <a href={data.dossier.url} target="_blank" rel="noopener noreferrer" className="grid h-8 w-8 flex-none place-items-center rounded-full text-ardoise hover:text-encre" aria-label="Ouvrir dans le Drive" title="Ouvrir dans le Drive"><ExternalLink className="h-4 w-4" /></a>}
-      </div>
-      <div className="min-h-[200px] flex-1 overflow-y-auto px-5">
-        {isLoading ? (
-          <p className="m-0 inline-flex items-center gap-2 py-8 text-[13px] text-ardoise"><Loader2 className="h-4 w-4 animate-spin" /> Le contenu du dossier…</p>
-        ) : error ? (
-          <p className="m-0 py-8 text-[13.5px] text-alerte">{error?.message || "Ce dossier ne s'ouvre pas"}</p>
-        ) : !fichiers.length ? (
-          <p className="m-0 py-8 text-[13.5px] text-brume">Ce dossier est vide.</p>
-        ) : (
-          <>
-            <div className="flex items-center gap-3 py-3">
-              <Case coche={tout} onClick={() => setDecoches(tout ? new Set(importables.map((f) => f.drive_id)) : new Set())} label={tout ? "Tout décocher" : "Tout cocher"} />
-              <span className="text-[13px] text-craie">Tout le dossier</span>
+      </EnTete>
+      <div className="flex min-h-0 flex-1 flex-col gap-2.5 px-5">
+        <p className="m-0 px-1 text-[12.5px] text-ardoise">Coche ce que tu veux importer. Les fichiers grisés restent dans le Drive, leur raison à droite.{data?.tronque ? " Seuls les 300 premiers fichiers sont montrés." : ""}</p>
+        <div className={CARTE_LISTE}>
+          {isLoading ? (
+            <p className="m-0 inline-flex items-center gap-2 px-3 py-6 text-[13px] text-ardoise"><Loader2 className="h-4 w-4 animate-spin" /> Le contenu du dossier…</p>
+          ) : error ? (
+            <p className="m-0 px-3 py-6 text-[13.5px] text-alerte">{error?.message || "Ce dossier ne s'ouvre pas"}</p>
+          ) : !fichiers.length ? (
+            <p className="m-0 px-3 py-6 text-[13.5px] text-brume">Ce dossier est vide.</p>
+          ) : groupes.map(([chemin, liste]) => (
+            <div key={chemin || "racine"}>
+              {chemin && <p className="m-0 px-2.5 pb-1 pt-3 text-[12px] text-brume">{chemin}</p>}
+              {liste.map((f) => {
+                const coche = f.importable && !decoches.has(f.drive_id);
+                return (
+                  <div key={f.drive_id} onClick={() => f.importable && basculer(f.drive_id)}
+                    className={`${LIGNE} ${f.importable ? "cursor-pointer hover:bg-relief/40" : "opacity-50"}`}>
+                    <CaseP coche={coche} onClick={f.importable ? () => basculer(f.drive_id) : null} label={`${coche ? "Décocher" : "Cocher"} ${f.nom}`} />
+                    <File className="h-4 w-4 flex-none text-ardoise" strokeWidth={1.7} />
+                    <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-encre" title={f.nom}>{f.nom}</span>
+                    <span className="flex-none text-[12px] tabular-nums text-brume">{f.raison || taille(f.taille)}</span>
+                  </div>
+                );
+              })}
             </div>
-            {groupes.map(([chemin, liste]) => (
-              <div key={chemin || "racine"} className="pb-2">
-                {chemin && <p className="m-0 mb-1 mt-2 text-[11px] uppercase tracking-[.16em] text-brume">{chemin}</p>}
-                {liste.map((f) => {
-                  const coche = f.importable && !decoches.has(f.drive_id);
-                  return (
-                    <div key={f.drive_id} onClick={() => f.importable && basculer(f.drive_id)}
-                      className={`flex items-center gap-3 border-t border-trait py-2.5 ${f.importable ? "cursor-pointer" : "opacity-50"}`}>
-                      <Case coche={coche} disabled={!f.importable} onClick={() => basculer(f.drive_id)} label={`${coche ? "Décocher" : "Cocher"} ${f.nom}`} />
-                      <span className="min-w-0 flex-1 truncate text-[13.5px] text-encre" title={f.nom}>{f.nom}</span>
-                      {f.raison ? <span className="flex-none text-[12px] text-brume">{f.raison}</span> : <span className="flex-none text-[12px] tabular-nums text-brume">{taille(f.taille)}</span>}
-                    </div>
-                  );
-                })}
-              </div>
-            ))}
-          </>
-        )}
+          ))}
+        </div>
       </div>
-      <footer className="flex flex-wrap items-center gap-3 border-t border-trait px-5 py-4">
-        <span className="flex-1 text-[12.5px] text-ardoise">{data ? `${coches.length} coché${coches.length > 1 ? "s" : ""} sur ${fichiers.length} dans le Drive` : ""}</span>
-        <button type="button" disabled={!coches.length || occupe} onClick={() => onImporter(tout ? null : coches.map((f) => f.drive_id))}
-          className="inline-flex h-10 items-center gap-1.5 rounded-full bg-menthe px-5 text-[13.5px] text-sur-menthe hover:bg-menthe-survol disabled:opacity-50">
+      <Pied>
+        <span className="min-w-0 flex-1 text-[12.5px] text-ardoise">Rien n'entre dans la Data Room avant ta relecture : chaque pièce est lue, puis tu valides sa case et son nom.</span>
+        <button type="button" disabled={!coches.length || occupe} onClick={() => onImporter(tout ? null : coches.map((f) => f.drive_id))} className={BOUTON}>
           {occupe && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
           {tout ? "Importer tout le dossier" : `Importer ${pluriel(coches.length, "fichier")}`}
         </button>
-      </footer>
+      </Pied>
     </>
   );
 }
 
-// 3. La relecture : chaque pièce avec sa case et son nom proposés, la pièce ouverte à droite.
-function Relecture({ imp, cases, base, onRecommencer, onFini }) {
+/** La case à cocher des étapes, en pervenche ; sans `onClick`, elle n'est que montrée. */
+function CaseP({ coche, onClick = null, label }) {
+  return (
+    <button type="button" role="checkbox" aria-checked={coche} aria-label={label} disabled={!onClick} onClick={(ev) => { ev.stopPropagation(); onClick?.(); }}
+      className={`grid h-5 w-5 flex-none place-items-center rounded-[6px] border transition-colors ${coche ? "border-pervenche bg-pervenche text-sur-pervenche" : "border-bord-vif text-transparent"} disabled:cursor-default`}>
+      <Check className="h-3.5 w-3.5" strokeWidth={3} />
+    </button>
+  );
+}
+
+// 3. La lecture, puis la relecture : chaque pièce avec sa case et son nom proposés, la pièce ouverte à droite.
+/**
+ * `simuler` (planche /PlancheDataRoom, 2 déc. 2026) : la validation sans serveur ; rend { importes, total }.
+ * `simulerImport` : l'import d'une pièce restée dans le Drive, sans serveur.
+ */
+export function Relecture({ imp, cases, base, onRecommencer, onFini, onFermer = () => {}, simuler = null, simulerImport = null, onImport = null }) {
   const fichiers = imp.fichiers || [];
   const prets = fichiers.filter((f) => f.etat === "pret");
   const [choix, setChoix] = useState({}); // id -> { type, nom, garde }
   const val = (f) => ({ type: f.type, nom: f.nom, garde: true, ...(choix[f.id] || {}) });
   const poser = (id, patch) => setChoix((c) => ({ ...c, [id]: { ...(c[id] || {}), ...patch } }));
   const [ouvert, setOuvert] = useState(null);
+  const [onglet, setOnglet] = useState("importees");
+  // Les pièces cochées dans « Non importées », le temps qu'elles s'effacent de la liste (2 déc. 2026, Jules).
+  const [partants, setPartants] = useState(() => new Set());
   const gardes = prets.filter((f) => val(f).garde);
-  const pasPris = fichiers.filter((f) => ["ecarte", "deja", "non_choisi"].includes(f.etat));
   const valider = useMutation({
-    mutationFn: () => base44.request("POST", `${base}/valider`, { body: { fichiers: gardes.map((f) => ({ id: f.id, type: val(f).type, nom: val(f).nom })) } }),
+    mutationFn: () => {
+      const choisis = gardes.map((f) => ({ id: f.id, type: val(f).type, nom: val(f).nom }));
+      return simuler ? simuler(choisis) : base44.request("POST", `${base}/valider`, { body: { fichiers: choisis } });
+    },
     onSuccess: (r) => { const s = r.importes > 1 ? "s" : ""; toast.success(`${r.importes} pièce${s} importée${s} sur ${pluriel(r.total, "fichier")} du Drive`); onFini(r); },
     onError: (e) => toast.error(e?.message || "Import impossible"),
   });
-  const piece = prets.find((f) => f.id === ouvert) || null;
-
-  const comptes = (
-    <p className="m-0 text-[12.5px] text-ardoise">
-      <span className="text-encre">{pluriel(imp.total ?? 0, "fichier")}</span> dans le Drive
-      {imp.statut === "pret" ? <> · <span className="text-encre">{gardes.length}</span> à importer</> : null}
-      {pasPris.length ? ` · ${pasPris.length} non importé${pasPris.length > 1 ? "s" : ""}` : ""}
-    </p>
-  );
+  const importerRestee = (f) => {
+    setPartants((s) => new Set([...s, f.id]));
+    // La ligne s'efface (300 ms), puis la pièce part à la lecture et monte en tête des importées.
+    setTimeout(async () => {
+      try {
+        if (simulerImport) await simulerImport(f.id);
+        else { const r = await base44.request("POST", `${base}/fichiers/${encodeURIComponent(f.id)}/importer`, { body: {} }); onImport?.(r); }
+      } catch (e) {
+        toast.error(e?.message || "Cette pièce ne s'importe pas");
+      } finally {
+        setPartants((s) => { const n = new Set(s); n.delete(f.id); return n; });
+      }
+    }, 300);
+  };
 
   if (imp.statut !== "pret") {
     const aLire = fichiers.length;
     const lus = imp.lus || 0;
+    const enCours = fichiers.find((f) => f.etat === "attente");
     return (
-      <div className="space-y-3 px-5 py-8">
-        <p className="m-0 truncate text-[14px] text-encre">{imp.dossier?.nom || "Le dossier Drive"}</p>
-        {imp.total == null ? <p className="m-0 text-[12.5px] text-ardoise">Le contenu du dossier…</p> : comptes}
-        {imp.statut === "interrompu" ? (
-          <div className="flex items-center gap-3">
-            <p className="m-0 flex-1 text-[13px] text-alerte">L'import s'est arrêté en route.</p>
-            <button type="button" onClick={onRecommencer} className="inline-flex h-9 items-center rounded-full border border-trait px-4 text-[13px] text-craie hover:border-menthe hover:text-encre" style={{ background: "transparent" }}>Recommencer</button>
+      <>
+        <EnTete onFermer={onFermer}>
+          {imp.total == null ? <p className="m-0 text-[24px] leading-[1.2] text-encre">Le contenu du dossier…</p> : <Compte n={lus} sur={aLire} mot="document" />}
+          <div className="flex w-[min(420px,80vw)] gap-1" aria-hidden>
+            {aLire <= 40
+              ? Array.from({ length: Math.max(aLire, 1) }, (_, i) => <span key={i} className={`h-1.5 flex-1 rounded-full transition-colors duration-500 ${i < lus ? "bg-pervenche" : "bg-relief"}`} />)
+              : <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-relief"><span className="block h-full rounded-full bg-pervenche transition-[width] duration-500" style={{ width: `${Math.round((lus / aLire) * 100)}%` }} /></span>}
           </div>
-        ) : (
-          <>
-            <div className="h-[5px] overflow-hidden rounded-full bg-encre/[0.12]"><div className="h-full rounded-full bg-menthe transition-[width] duration-500" style={{ width: `${aLire ? Math.round((lus / aLire) * 100) : 0}%` }} /></div>
-            <p className="m-0 inline-flex items-center gap-2 text-[12.5px] text-ardoise"><Loader2 className="h-3.5 w-3.5 animate-spin" /> {aLire ? `${lus} / ${aLire} : chaque fichier coché est rapatrié, puis sa case et son nom proposés` : "Le contenu du dossier…"}</p>
-            <p className="m-0 text-[12.5px] text-brume">Vous pouvez fermer cette fenêtre : l'import continue, le bouton de la Data Room le rouvre.</p>
-          </>
-        )}
-      </div>
+          <p className="m-0 text-[13px] text-ardoise">{imp.dossier?.nom || "Le dossier Drive"}</p>
+        </EnTete>
+        <div className="grid min-h-0 flex-1 gap-4 px-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+          <div className="flex min-h-0 flex-col gap-2.5">
+            <p className={`m-0 px-1 text-[12.5px] ${imp.statut === "interrompu" ? "text-alerte" : "text-ardoise"}`}>{imp.statut === "interrompu" ? "L'import s'est arrêté en route." : "Chaque fichier est rapatrié, puis sa case et son nom sont proposés. Tu peux fermer : l'import continue."}</p>
+            <div className={CARTE_LISTE}>
+              {!fichiers.length ? <p className="m-0 inline-flex items-center gap-2 px-3 py-6 text-[13px] text-ardoise"><Loader2 className="h-4 w-4 animate-spin" /> Le contenu du dossier…</p> : fichiers.map((f) => {
+                const fait = f.etat === "pret";
+                const saute = ["ecarte", "deja", "non_choisi"].includes(f.etat);
+                const ici = enCours?.id === f.id;
+                return (
+                  <div key={f.id} className={`${LIGNE} ${ici ? "bg-rail-actif" : ""}`}>
+                    <span className={`grid h-5 w-5 flex-none place-items-center rounded-full ${fait ? "bg-pervenche text-sur-pervenche" : ""}`}>
+                      {fait ? <Check className="h-3 w-3" strokeWidth={3} /> : ici ? <Loader2 className="h-4 w-4 animate-spin text-pervenche" /> : <span className={`h-1.5 w-1.5 rounded-full ${saute ? "bg-transparent" : "bg-brume"}`} />}
+                    </span>
+                    <span className={`min-w-0 flex-1 truncate text-[13.5px] font-medium ${saute ? "text-brume" : "text-encre"}`} title={f.nom_origine}>{f.nom_origine}</span>
+                    <span className="flex-none text-[12px] text-brume">{saute ? (f.raison || "Reste dans le Drive") : fait ? "Lu" : ici ? "Lecture…" : f.chemin || ""}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+          <div className="flex min-h-[420px] flex-col items-center justify-center gap-3 rounded-[16px] k-carte-fond max-lg:hidden">
+            <Loader2 className="h-5 w-5 animate-spin text-ardoise" />
+            <p className="m-0 text-[13px] text-ardoise">La première pièce s'ouvrira ici.</p>
+          </div>
+        </div>
+        <Pied>
+          <button type="button" onClick={onRecommencer} className="text-[13.5px] text-alerte hover:underline" style={{ background: "transparent" }}>Tout annuler</button>
+          <span className="min-w-0 flex-1 text-[12.5px] text-ardoise">Le bouton de la Data Room rouvre cette fenêtre où elle en est.</span>
+          {imp.statut === "interrompu" && <button type="button" onClick={onRecommencer} className={BOUTON}>Recommencer</button>}
+        </Pied>
+      </>
     );
   }
 
+  // La relecture (2 déc. 2026, maquette de Jules) : en haut le compte « 5 / 8 documents du Drive » et trois onglets ;
+  // à gauche les pièces l'une sous l'autre dans une carte pleine, à droite la pièce ouverte, la première d'office.
+  // « Non importées » : cocher une pièce l'importe ; elle s'efface et monte en tête des importées, le temps d'être lue.
+  const ajoutees = fichiers.filter((f) => f.ajoute_le && ["attente", "pret"].includes(f.etat)).sort((a, b) => String(b.ajoute_le).localeCompare(String(a.ajoute_le)));
+  const importees = [...ajoutees, ...prets.filter((f) => !f.ajoute_le)];
+  const nonImportees = fichiers.filter((f) => ["ecarte", "non_choisi"].includes(f.etat));
+  const dejaLa = fichiers.filter((f) => f.etat === "deja");
+  const liste = { importees, non: nonImportees, deja: dejaLa }[onglet] || [];
+  const vue = liste.find((f) => f.id === ouvert && f.etat !== "attente") || liste.find((f) => f.etat !== "attente") || null;
+  const surDrive = (f) => `https://drive.google.com/file/d/${encodeURIComponent(f.drive_id)}/view`;
+  const importable = (f) => f.etat === "non_choisi" || (f.etat === "ecarte" && /^Téléchargement impossible/.test(f.raison || ""));
+  const PHRASE = {
+    importees: "Ces pièces sont importées depuis le Drive. Coche celles à ajouter à la Data Room, clique sur une ligne pour la vérifier.",
+    non: "Ces fichiers sont restés dans le Drive. Coche-en un pour l'importer ; la raison est sous son nom.",
+    deja: "Ces fichiers sont déjà dans la Data Room : ils ne sont pas ajoutés une seconde fois.",
+  };
   return (
     <>
-      <div className="flex items-center gap-3 border-b border-trait px-5 py-3">
-        <div className="min-w-0 flex-1">
-          <p className="m-0 truncate text-[14px] text-encre">{imp.dossier?.nom || "Le dossier Drive"}</p>
-          {comptes}
+      <EnTete onFermer={onFermer}>
+        <Compte n={gardes.length} sur={imp.total ?? fichiers.length} mot="document" />
+        <div className="inline-flex flex-wrap items-center gap-1 rounded-full bg-barre p-1" role="tablist">
+          {[["importees", "Importées", importees.length], ["non", "Non importées", nonImportees.length], ["deja", "Déjà dans la Data Room", dejaLa.length]].map(([id, mot, n]) => (
+            <button key={id} type="button" role="tab" aria-selected={onglet === id} onClick={() => { setOnglet(id); setOuvert(null); }}
+              className={`h-8 rounded-full px-4 text-[13px] transition-colors ${onglet === id ? "bg-rail-actif text-encre" : "text-craie hover:text-encre"}`} style={onglet === id ? undefined : { background: "transparent" }}>{mot} · {n}</button>
+          ))}
         </div>
-        {imp.dossier?.url && <a href={imp.dossier.url} target="_blank" rel="noopener noreferrer" className="grid h-8 w-8 flex-none place-items-center rounded-full text-ardoise hover:text-encre" aria-label="Ouvrir dans le Drive" title="Ouvrir dans le Drive"><ExternalLink className="h-4 w-4" /></a>}
-      </div>
-      <div className="flex min-h-0 flex-1">
-        <div className={`min-h-0 overflow-y-auto px-5 ${piece ? "w-1/2 max-lg:hidden" : "w-full"}`}>
-          {prets.map((f) => {
-            const v = val(f);
-            return (
-              <div key={f.id} onClick={() => setOuvert(f.id)}
-                className={`flex cursor-pointer items-start gap-3 border-t border-trait py-3 first:border-t-0 ${v.garde ? "" : "opacity-50"} ${ouvert === f.id ? "bg-menthe/[0.06]" : ""}`}>
-                <span className="mt-2"><Case coche={v.garde} onClick={() => poser(f.id, { garde: !v.garde })} label={`${v.garde ? "Enlever" : "Garder"} ${f.nom_origine}`} /></span>
-                <MiniaturePiece url={f.url} largeur={36} />
-                <div className="flex min-w-0 flex-1 flex-col gap-1.5" onClick={(e) => e.stopPropagation()}>
-                  <div className="flex gap-2 max-md:flex-col">
-                    <select value={v.type || "autre"} onChange={(e) => poser(f.id, { type: e.target.value })} disabled={!v.garde} aria-label={`Case de ${f.nom_origine}`}
-                      className={`${champ} md:w-[200px] md:flex-none`}>
-                      {cases.map((c) => <option key={c.id} value={c.id}>{c.titre}</option>)}
-                    </select>
-                    <input value={v.nom} onChange={(e) => poser(f.id, { nom: e.target.value })} disabled={!v.garde} aria-label={`Nom de ${f.nom_origine}`} className={champ} onFocus={() => setOuvert(f.id)} />
+      </EnTete>
+      <div className="grid min-h-0 flex-1 gap-4 px-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+        <div className="flex min-h-0 flex-col gap-2.5">
+          <p className="m-0 px-1 text-[12.5px] text-ardoise">{PHRASE[onglet]}</p>
+          <div className={CARTE_LISTE}>
+            {!liste.length ? <p className="m-0 px-3 py-6 text-[13.5px] text-brume">Aucun fichier ici.</p> : liste.map((f) => {
+              const lecture = f.etat === "attente";
+              const importee = onglet === "importees";
+              const v = importee && !lecture ? val(f) : { garde: false, nom: f.nom_origine };
+              const ici = vue?.id === f.id;
+              const part = partants.has(f.id);
+              return (
+                <div key={f.id} onClick={() => !lecture && setOuvert(f.id)}
+                  className={`flex items-start gap-3 overflow-hidden rounded-[12px] px-2.5 transition-all duration-300 ${part ? "max-h-0 -translate-x-3 py-0 opacity-0" : "max-h-40 py-2.5"} ${f.ajoute_le && importee ? "animate-in fade-in slide-in-from-top-2 duration-500" : ""} ${lecture ? "cursor-default" : "cursor-pointer"} ${ici ? "bg-rail-actif" : "hover:bg-relief/40"} ${importee && !lecture && !v.garde ? "opacity-50" : ""}`}>
+                  <span className="mt-2">
+                    {lecture ? <Loader2 className="h-5 w-5 animate-spin text-pervenche" />
+                      : <CaseP coche={!!v.garde} onClick={importee ? () => poser(f.id, { garde: !v.garde }) : onglet === "non" && importable(f) ? () => importerRestee(f) : null} label={importee ? `${v.garde ? "Enlever" : "Garder"} ${f.nom_origine}` : `Importer ${f.nom_origine}`} />}
+                  </span>
+                  <MiniaturePiece url={importee && !lecture ? f.url : null} largeur={30} />
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    {importee && !lecture ? (
+                      <div className="flex gap-2 max-md:flex-col" onClick={(e) => e.stopPropagation()}>
+                        <select value={v.type || "autre"} onChange={(e) => poser(f.id, { type: e.target.value })} disabled={!v.garde} aria-label={`Case de ${f.nom_origine}`}
+                          onFocus={() => setOuvert(f.id)}
+                          className="h-8 rounded-full border-0 bg-barre-relief px-3 text-[13px] font-medium text-encre outline-none md:w-[150px] md:flex-none">
+                          {cases.map((c) => <option key={c.id} value={c.id}>{c.titre}</option>)}
+                        </select>
+                        <input value={v.nom} onChange={(e) => poser(f.id, { nom: e.target.value })} disabled={!v.garde} aria-label={`Nom de ${f.nom_origine}`} onFocus={() => setOuvert(f.id)}
+                          className="h-8 min-w-0 flex-1 rounded-[10px] border-0 bg-barre px-3 text-[13.5px] font-medium text-encre outline-none focus:ring-1 focus:ring-pervenche max-md:text-[16px]" />
+                      </div>
+                    ) : (
+                      <p className="m-0 truncate pt-1.5 text-[13.5px] font-medium text-encre" title={f.nom_origine}>{f.nom_origine}</p>
+                    )}
+                    <p className="m-0 truncate text-[12px] text-brume" title={`${f.chemin ? `${f.chemin}/` : ""}${f.nom_origine}`}>
+                      {lecture ? "Lecture de la pièce…" : importee ? f.nom_origine : (f.raison || "Resté dans le Drive")}{f.chemin ? ` · ${f.chemin}` : ""}{!importee && f.taille ? ` · ${taille(f.taille)}` : ""}
+                    </p>
                   </div>
-                  <button type="button" onClick={() => setOuvert(f.id)} className="truncate text-left text-[12px] text-brume hover:text-encre" style={{ background: "transparent" }} title={`${f.chemin ? `${f.chemin}/` : ""}${f.nom_origine}`}>
-                    Drive : {f.chemin ? `${f.chemin} / ` : ""}{f.nom_origine} · {taille(f.taille)}
-                  </button>
                 </div>
-              </div>
-            );
-          })}
-          {pasPris.length > 0 && (
-            <div className="mb-3 mt-2 border-t border-trait pt-3">
-              <p className="m-0 mb-1 text-[11px] uppercase tracking-[.16em] text-brume">Non importés</p>
-              {pasPris.map((f) => (
-                <p key={f.id} className="m-0 flex gap-3 py-1 text-[12.5px]">
-                  <span className="min-w-0 flex-1 truncate text-ardoise" title={f.nom_origine}>{f.chemin ? `${f.chemin} / ` : ""}{f.nom_origine}</span>
-                  <span className="flex-none text-brume">{f.raison}</span>
-                </p>
-              ))}
-            </div>
-          )}
-        </div>
-        {piece && (
-          <div className="flex min-h-0 w-1/2 flex-col border-l border-trait max-lg:w-full">
-            <Visionneuse key={piece.id} extraction={{ document_url: piece.url, document_nom: val(piece).nom, document_mime: piece.mime }} onFermer={() => setOuvert(null)} sansCadre hauteur="h-full min-h-[420px]" />
+              );
+            })}
           </div>
-        )}
+        </div>
+        {/* La pièce ouverte, à droite : la première d'office. */}
+        <div className="flex min-h-[420px] flex-col overflow-hidden rounded-[16px] k-carte-fond max-lg:hidden">
+          {vue ? (
+            <>
+              <div className="flex items-start gap-3 px-4 pb-2 pt-3.5">
+                <div className="min-w-0 flex-1">
+                  <p className="m-0 truncate text-[13.5px] font-medium text-encre">{onglet === "importees" ? val(vue).nom : vue.nom_origine}</p>
+                  <p className="m-0 mt-0.5 truncate text-[12px] text-brume">{vue.nom_origine}{vue.taille ? ` · ${taille(vue.taille)}` : ""}</p>
+                </div>
+                <a href={vue.url ? vue.url : surDrive(vue)} target="_blank" rel="noopener noreferrer" className="flex-none text-[13px] text-pervenche hover:underline">Ouvrir</a>
+              </div>
+              <div className="min-h-0 flex-1 px-4 pb-4">
+                {vue.url ? (
+                  <Visionneuse key={vue.id} extraction={{ document_url: vue.url, document_nom: onglet === "importees" ? val(vue).nom : vue.nom_origine, document_mime: vue.mime }} sansCadre sansEnTete hauteur="h-full min-h-[380px]" />
+                ) : vue.drive_id ? (
+                  <iframe key={vue.id} title={vue.nom_origine} src={`https://drive.google.com/file/d/${encodeURIComponent(vue.drive_id)}/preview`} className="h-full min-h-[380px] w-full rounded-[10px] border-0 bg-relief" allow="autoplay" />
+                ) : <p className="m-0 py-8 text-center text-[13px] text-brume">Pas d'aperçu.</p>}
+              </div>
+            </>
+          ) : <p className="m-auto text-[13px] text-brume">Aucune pièce à voir.</p>}
+        </div>
       </div>
-      <footer className="flex flex-wrap items-center gap-3 border-t border-trait px-5 py-4">
-        <button type="button" onClick={onRecommencer} disabled={valider.isPending} className="text-[12.5px] text-ardoise hover:text-encre" style={{ background: "transparent" }}>Annuler l'import</button>
-        <span className="flex-1" />
-        <span className="text-[12.5px] text-ardoise">{gardes.length} sur {imp.total} du Drive</span>
-        <button type="button" onClick={() => valider.mutate()} disabled={!gardes.length || valider.isPending}
-          className="inline-flex h-10 items-center gap-1.5 rounded-full bg-menthe px-5 text-[13.5px] text-sur-menthe hover:bg-menthe-survol disabled:opacity-50">
-          {valider.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Importer {pluriel(gardes.length, "pièce")}
+      <Pied>
+        <button type="button" onClick={onRecommencer} disabled={valider.isPending} className="text-[13.5px] text-alerte hover:underline" style={{ background: "transparent" }}>Tout annuler</button>
+        <span className="min-w-0 flex-1 text-[12.5px] text-ardoise">« Tout annuler » efface les pièces importées. Rien n'est analysé à l'ajout : tu lances l'analyse ensuite.</span>
+        <button type="button" onClick={() => valider.mutate()} disabled={!gardes.length || valider.isPending} className={BOUTON}>
+          {valider.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Ajouter {pluriel(gardes.length, "pièce")} à la Data Room
         </button>
-      </footer>
+      </Pied>
     </>
   );
 }

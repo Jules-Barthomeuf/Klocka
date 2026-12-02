@@ -230,6 +230,38 @@ export async function lancerImport(dealId, ref, { uploadDir, user = null, compte
   return { ok: true, travail, ...lireImport(dealId) };
 }
 
+/** Rapatrie un fichier du Drive et propose sa case et son nom ; rend ce qui change sur sa ligne de l'import. */
+async function lireUnFichier(f, { dealId, uploadDir, user, compte, comptes, G, classer, cases, mesurer, impose = null }) {
+  let maj;
+  try {
+    // Le compte qui a lu le dossier, puis les autres : un fichier choisi dans un Drive que l'un ne voit pas.
+    let t = null;
+    let refus = null;
+    for (const c of [compte, ...comptes.filter((x) => x !== compte)]) {
+      try { t = await G.telechargerFichier(c, f.drive_id, { propre: true }); break; } catch (e) { refus = e; }
+    }
+    if (!t) throw refus || new Error('fichier illisible');
+    const nomFichier = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}-${String(t.nom).replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+    fs.writeFileSync(path.join(uploadDir, nomFichier), t.buffer);
+    const url = `/uploads/${nomFichier}`;
+    let lu = null;
+    try {
+      const { resultat } = await mesurer({ operation: 'classer une pièce du Drive', par: user?.email || null, sur: dealId, libelle: t.nom }, () =>
+        classer({ buffer: t.buffer, mime: t.mime, nom: t.nom, chemin: f.chemin, cases }));
+      lu = resultat && typeof resultat === 'object' ? resultat : null;
+    } catch (e) {
+      console.warn(`[import-drive] proposition pour « ${t.nom} » : ${e?.message || e}`);
+    }
+    // Importé depuis une case de la Data Room (1er déc. 2026, Jules) : tout va dans cette case, le nom reste proposé.
+    const type = impose || (cases.some((c) => c.id === lu?.type) ? lu.type : (suggestion({ nom: t.nom }) || (estImage(t.mime, t.nom) && cases.some((c) => c.id === 'photos') ? 'photos' : 'autre')));
+    const nom = lu?.intitule ? assemblerNom({ intitule: lu.intitule, precision: lu.precision, date: lu.date }, t.nom) : t.nom;
+    maj = { url, mime: t.mime, taille: t.buffer.length, nom_origine: t.nom, type, nom, etat: 'pret' };
+  } catch (e) {
+    maj = { etat: 'ecarte', raison: `Téléchargement impossible : ${e?.message || e}` };
+  }
+  return maj;
+}
+
 async function preparer(dealId, jeton, source, { uploadDir, user, compte, comptes = [compte], G, classer, voulus, impose = null }) {
   // Le premier compte qui voit le dossier ; un refus de Google passe au suivant.
   let inv = null;
@@ -250,33 +282,7 @@ async function preparer(dealId, jeton, source, { uploadDir, user, compte, compte
   const travailleur = async () => {
     while (i < aFaire.length && !annule) {
       const f = aFaire[i++];
-      let maj;
-      try {
-        // Le compte qui a lu le dossier, puis les autres : un fichier choisi dans un Drive que l'un ne voit pas.
-        let t = null;
-        let refus = null;
-        for (const c of [compte, ...comptes.filter((x) => x !== compte)]) {
-          try { t = await G.telechargerFichier(c, f.drive_id, { propre: true }); break; } catch (e) { refus = e; }
-        }
-        if (!t) throw refus || new Error('fichier illisible');
-        const nomFichier = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}-${String(t.nom).replace(/[^a-zA-Z0-9._-]/g, '_')}`;
-        fs.writeFileSync(path.join(uploadDir, nomFichier), t.buffer);
-        const url = `/uploads/${nomFichier}`;
-        let lu = null;
-        try {
-          const { resultat } = await mesurer({ operation: 'classer une pièce du Drive', par: user?.email || null, sur: dealId, libelle: t.nom }, () =>
-            classer({ buffer: t.buffer, mime: t.mime, nom: t.nom, chemin: f.chemin, cases }));
-          lu = resultat && typeof resultat === 'object' ? resultat : null;
-        } catch (e) {
-          console.warn(`[import-drive] proposition pour « ${t.nom} » : ${e?.message || e}`);
-        }
-        // Importé depuis une case de la Data Room (1er déc. 2026, Jules) : tout va dans cette case, le nom reste proposé.
-        const type = impose || (cases.some((c) => c.id === lu?.type) ? lu.type : (suggestion({ nom: t.nom }) || (estImage(t.mime, t.nom) && cases.some((c) => c.id === 'photos') ? 'photos' : 'autre')));
-        const nom = lu?.intitule ? assemblerNom({ intitule: lu.intitule, precision: lu.precision, date: lu.date }, t.nom) : t.nom;
-        maj = { url, mime: t.mime, taille: t.buffer.length, nom_origine: t.nom, type, nom, etat: 'pret' };
-      } catch (e) {
-        maj = { etat: 'ecarte', raison: `Téléchargement impossible : ${e?.message || e}` };
-      }
+      const maj = await lireUnFichier(f, { dealId, uploadDir, user, compte, comptes, G, classer, cases, mesurer, impose });
       const ok = majImport(dealId, jeton, (x) => { const g = x.fichiers.find((y) => y.id === f.id); if (g) Object.assign(g, maj); });
       // Annulé ou remplacé pendant la lecture : le fichier rapatrié ne sert plus.
       if (!ok) { annule = true; effacer(uploadDir, maj.url); }
@@ -284,6 +290,36 @@ async function preparer(dealId, jeton, source, { uploadDir, user, compte, compte
   };
   await Promise.all([1, 2, 3].map(travailleur));
   if (!annule) majImport(dealId, jeton, (x) => { x.statut = 'pret'; });
+}
+
+/** Pure : une pièce restée dans le Drive peut-elle encore être importée ? Non coché, ou un téléchargement raté ; pas un
+ * fichier trop lourd ni un fichier Google qui ne se télécharge pas. */
+export const importableEnRelecture = (f) => !!f && (f.etat === 'non_choisi' || (f.etat === 'ecarte' && /^Téléchargement impossible/.test(f.raison || '')));
+
+/**
+ * Importer, depuis la relecture, une pièce restée dans le Drive (2 déc. 2026, Jules : « on doit pouvoir cocher les pièces
+ * non importées ; ça les importe ; elles passent en haut des importées »). La ligne passe « en attente » (avec l'heure,
+ * pour monter en tête), puis le fichier est rapatrié et lu comme les autres. Rend aussitôt ; `travail` est la lecture.
+ */
+export async function importerUnFichier(dealId, fichierId, { uploadDir, user = null, drive = null, classer = classerParDefaut } = {}) {
+  const brut = dealDe(dealId);
+  const etat = brut?.import_drive;
+  if (!etat) return { ok: false, statut: 404, error: "Pas d'import en cours." };
+  const f = (etat.fichiers || []).find((x) => x.id === fichierId);
+  if (!importableEnRelecture(f)) return { ok: false, error: f?.raison ? `Ce fichier reste dans le Drive : ${f.raison}.` : 'Fichier introuvable.' };
+  const G = drive || (await import('../google-drive.js'));
+  const comptes = drive ? [etat.compte || 'test@klocka.test'] : await comptesPourImport(user, { propre: etat.compte });
+  if (!comptes.length) return { ok: false, error: SANS_COMPTE };
+  const jeton = etat.jeton;
+  majImport(dealId, jeton, (x) => { const g = x.fichiers.find((y) => y.id === fichierId); if (g) Object.assign(g, { etat: 'attente', raison: null, ajoute_le: new Date().toISOString() }); });
+  const { mesurer } = await import('../llm-couts.js');
+  const travail = lireUnFichier(f, { dealId, uploadDir, user, compte: comptes[0], comptes, G, classer, cases: casesDe(dealId), mesurer, impose: etat.type_impose || null })
+    .then((maj) => {
+      const ok = majImport(dealId, jeton, (x) => { const g = x.fichiers.find((y) => y.id === fichierId); if (g) Object.assign(g, maj); });
+      if (!ok) effacer(uploadDir, maj.url);
+    })
+    .catch((e) => console.warn(`[import-drive] ${fichierId} : ${e?.message || e}`));
+  return { ok: true, travail, ...lireImport(dealId) };
 }
 
 /**

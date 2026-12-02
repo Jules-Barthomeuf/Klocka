@@ -115,6 +115,13 @@ export function monterAnalysePieces(app) {
     ok(res, r);
   }));
 
+  // Une pièce restée dans le Drive, cochée dans la relecture : elle est importée à son tour (2 déc. 2026).
+  app.post(`${base}/import-drive/fichiers/:fichierId/importer`, wrap(async (req, res) => {
+    const { importerUnFichier } = await import('../deal/import-drive.js');
+    const { travail: _t, ...r } = await importerUnFichier(req.params.dealId, req.params.fichierId, { uploadDir: UPLOAD_DIR, user: currentUser(req) });
+    if (!r.ok) return res.status(r.statut || 400).json({ error: r.error });
+    ok(res, r);
+  }));
   app.post(`${base}/import-drive/valider`, wrap(async (req, res) => {
     const { validerImport } = await import('../deal/import-drive.js');
     const user = currentUser(req);

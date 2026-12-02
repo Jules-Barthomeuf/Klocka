@@ -136,3 +136,22 @@ test("les comptes du Drive : l'accès complet d'abord (le sien, puis l'équipe),
   assert.deepEqual(await I.comptesPourImport({ email: 'nora@klocka.test' }), ['jules@klocka.test', 'nora@klocka.test'], "le compte limité de Nora passe après l'accès complet de l'équipe");
   assert.deepEqual(await I.comptesPourImport({ email: 'jules@klocka.test' }), ['jules@klocka.test', 'nora@klocka.test']);
 });
+
+test("une pièce restée dans le Drive, cochée dans la relecture, est importée à son tour ; un fichier trop lourd, non", async () => {
+  deal('ID-R');
+  const r = await I.lancerImport('ID-R', 'DOSSIER12345', { ...opts, choisis: ['d-bail'] });
+  await r.travail;
+  let e = I.lireImport('ID-R').import;
+  const pv = e.fichiers.find((f) => f.drive_id === 'd-pv');
+  assert.equal(pv.etat, 'non_choisi');
+  const a = await I.importerUnFichier('ID-R', pv.id, opts);
+  assert.equal(a.ok, true);
+  await a.travail;
+  e = I.lireImport('ID-R').import;
+  const apres = e.fichiers.find((f) => f.drive_id === 'd-pv');
+  assert.deepEqual([apres.etat, apres.type], ['pret', 'pv_ag']);
+  assert.ok(apres.ajoute_le);
+  const gros = e.fichiers.find((f) => f.drive_id === 'd-gros');
+  assert.equal((await I.importerUnFichier('ID-R', gros.id, opts)).ok, false);
+  I.annulerImport('ID-R', { uploadDir });
+});

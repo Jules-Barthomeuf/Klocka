@@ -71,9 +71,11 @@ export default function DepotsDossier({ dossier, apercu = false, onRefresh = nul
   if (isError || !data) return <p className="m-0 py-8 text-center text-[13.5px] text-alerte">La Data Room ne se charge pas. Rechargez la page.</p>;
 
   return (
-    <div className={seules ? "grid max-w-[560px] gap-3" : "grid gap-3 sm:grid-cols-2 xl:grid-cols-3"}>
+    // Le style Revolut, validé sur la planche (2 déc. 2026, Jules : « applique-le ») : cartes pleines, titres au-dessus ;
+    // un peu plus d'air entre les rangées, pour les titres.
+    <div className={seules ? "grid max-w-[560px] gap-3" : "grid gap-x-3 gap-y-5 sm:grid-cols-2 xl:grid-cols-3"}>
       {data.emplacements.filter((e) => !seules || seules.includes(e.id)).map((e) => (
-        <Depot key={e.id} e={e} occupe={enCours === e.id} infos={e.id === "fiche" ? <InfosDuBien dealId={dealId} onFait={rafraichir} /> : null}
+        <Depot key={e.id} e={e} style="pleine" occupe={enCours === e.id} infos={e.id === "fiche" ? <InfosDuBien dealId={dealId} onFait={rafraichir} /> : null}
           onDeposer={(fichiers) => fichiers.length && deposer.mutate({ type: e.id, fichiers })}
           onDrive={() => drive.ouvrir({ type: e.id === "autre" ? null : e.id, titreType: e.titre })} onVoir={setVue}
           onRetirer={setARetirer}
@@ -81,7 +83,7 @@ export default function DepotsDossier({ dossier, apercu = false, onRefresh = nul
           onContexte={(id, contexte) => geste.mutate({ chemin: url(`documents/${id}/contexte`), corps: { contexte } })}
           onAnalyser={(d) => geste.mutate({ chemin: url(`documents/${d.id}/analyser`), corps: {}, message: "Lecture lancée : seules les lignes vides se remplissent" })} />
       ))}
-      {!seules && <NouveauType occupe={enCours === "nouveau"} onImporter={(titre, contexte, fichiers) => deposer.mutateAsync({ titre, contexte, fichiers })} />}
+      {!seules && <NouveauType style="pleine" occupe={enCours === "nouveau"} onImporter={(titre, contexte, fichiers) => deposer.mutateAsync({ titre, contexte, fichiers })} />}
       {drive.fenetre && <FenetreImportDrive dealId={dealId} type={drive.fenetre.type} titreType={drive.fenetre.titreType} onFermer={drive.fermer} onFait={rafraichir} />}
       {vue && (
         <PanneauSource key={vue.id} onFermer={() => setVue((x) => (x?.id === vue.id ? null : x))} className="overflow-y-auto overscroll-contain p-4 max-md:p-3 max-md:pt-[max(12px,env(safe-area-inset-top))]">
@@ -261,7 +263,12 @@ export function ActionsDataRoom({ dossier, onRefresh = null, onAnalyse = null })
   );
 }
 
-const cadre = (survol, plein) => `flex min-h-[150px] flex-col rounded-[16px] border p-4 text-left shadow-lg backdrop-blur-xl transition-colors ${survol ? "border-menthe bg-menthe/[0.06]" : "border-bord-doux bg-[var(--k-surface)] hover:border-bord-vif"}`;
+// Deux habits pour la même case (2 déc. 2026, Jules : « reprends la data room actuelle, juste le style Revolut, ne change
+// pas le layout ») : « verre » (bord, ombre, flou), celui de la page ; « pleine » (carte grise pleine, sans bord ni ombre,
+// comme À faire et la page Appels), essayé sur la planche /PlancheDataRoom.
+const cadre = (survol, plein, style = "verre") => (style === "pleine"
+  ? `flex min-h-[150px] flex-col rounded-[16px] p-4 text-left transition-[box-shadow,opacity] k-carte-fond ${survol ? "ring-2 ring-menthe/60" : "hover:opacity-95"}`
+  : `flex min-h-[150px] flex-col rounded-[16px] border p-4 text-left shadow-lg backdrop-blur-xl transition-colors ${survol ? "border-menthe bg-menthe/[0.06]" : "border-bord-doux bg-[var(--k-surface)] hover:border-bord-vif"}`);
 
 // L'état de lecture d'une pièce, sous son nom, dans une zone qui se lit (10 nov. 2026, Jules : « analyser ce document
 // sans toucher aux autres lignes ») : « Analyser » lit cette pièce seule.
@@ -278,7 +285,7 @@ function LecturePiece({ d, onAnalyser }) {
 // Les premières pièces d'une case, les autres derrière « Tout voir » (1er déc. 2026, Jules).
 const PREMIERES = 3;
 
-function Depot({ e, occupe, infos = null, onDeposer, onDrive, onVoir, onRetirer, onRetirerType, onContexte, onAnalyser }) {
+export function Depot({ e, occupe, infos = null, onDeposer, onDrive, onVoir, onRetirer, onRetirerType, onContexte, onAnalyser, style = "verre" }) {
   const ref = useRef(null);
   const zone = useRef(null);
   const [survol, setSurvol] = useState(false);
@@ -296,15 +303,12 @@ function Depot({ e, occupe, infos = null, onDeposer, onDrive, onVoir, onRetirer,
     return () => { document.removeEventListener("pointerdown", ailleurs); window.removeEventListener("keydown", touche); };
   }, [choix]);
   const vues = tout ? e.documents : e.documents.slice(0, PREMIERES);
-  return (
-    <section ref={zone} role="button" tabIndex={0} aria-label={`Importer : ${e.titre}`}
-      onClick={ouvrir} onKeyDown={(ev) => { if (ev.target === ev.currentTarget && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); ouvrir(); } }}
-      onDragOver={(ev) => { ev.preventDefault(); setSurvol(true); }}
-      onDragLeave={() => setSurvol(false)}
-      onDrop={(ev) => { ev.preventDefault(); setSurvol(false); onDeposer([...ev.dataTransfer.files]); }}
-      className={`relative cursor-pointer ${cadre(survol, n)}`}>
-      <div className="flex items-baseline justify-between gap-3">
-        <p className="m-0 text-[15px] text-encre">{e.titre}</p>
+  // Le titre de la case : dans la carte (verre), ou posé au-dessus, hors de la carte (pleine ; 2 déc. 2026, Jules : « mets les
+  // titres des cases à l'extérieur des cards »), comme les titres de la page Appels.
+  const dehors = style === "pleine";
+  const entete = (
+      <div className={`flex items-baseline justify-between gap-3 ${dehors ? "px-1" : ""}`}>
+        <p className={`m-0 text-encre ${dehors ? "text-[17px] font-medium" : "text-[15px]"}`}>{e.titre}</p>
         <span className="flex items-center gap-1">
           {/* En haut à droite (29 oct. 2026, Jules) : un check quand tout ce qu'on attend est là, sinon le nombre. */}
           {n > 0 && (!e.attendus || n >= e.attendus)
@@ -313,8 +317,17 @@ function Depot({ e, occupe, infos = null, onDeposer, onDrive, onVoir, onRetirer,
           {e.perso && !n && <button type="button" onClick={(ev) => { arreter(ev); onRetirerType(); }} className="grid h-6 w-6 place-items-center rounded-full text-ardoise hover:text-encre" style={{ background: "transparent" }} aria-label={`Retirer le type ${e.titre}`} title="Retirer ce type"><X className="h-3 w-3" /></button>}
         </span>
       </div>
+  );
+  const carte = (
+    <section ref={zone} role="button" tabIndex={0} aria-label={`Importer : ${e.titre}`}
+      onClick={ouvrir} onKeyDown={(ev) => { if (ev.target === ev.currentTarget && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); ouvrir(); } }}
+      onDragOver={(ev) => { ev.preventDefault(); setSurvol(true); }}
+      onDragLeave={() => setSurvol(false)}
+      onDrop={(ev) => { ev.preventDefault(); setSurvol(false); onDeposer([...ev.dataTransfer.files]); }}
+      className={`relative cursor-pointer ${cadre(survol, n, style)}`}>
+      {!dehors && entete}
       {n > 0 && (
-        <ul className="m-0 mt-2 list-none space-y-1.5 p-0">
+        <ul className={`m-0 list-none space-y-1.5 p-0 ${dehors ? "" : "mt-2"}`}>
           {vues.map((d) => (
             <li key={d.id} className="group flex items-start gap-2.5 text-[13px]">
               {/* La vignette de la pièce, comme dans les tableaux de l'Analyse (29 oct. 2026, Jules) ; elle et le nom ouvrent
@@ -365,10 +378,11 @@ function Depot({ e, occupe, infos = null, onDeposer, onDrive, onVoir, onRetirer,
       </p>
     </section>
   );
+  return dehors ? <div className="flex flex-col gap-2.5">{entete}{carte}</div> : carte;
 }
 
 // Le « + » : on nomme le type de document, on peut dire son contexte, puis on choisit le fichier.
-function NouveauType({ occupe, onImporter }) {
+export function NouveauType({ occupe, onImporter, style = "verre" }) {
   const ref = useRef(null);
   const [ouvert, setOuvert] = useState(false);
   const [titre, setTitre] = useState("");
@@ -379,18 +393,22 @@ function NouveauType({ occupe, onImporter }) {
     if (!fichiers.length || !titre.trim()) return;
     onImporter(titre.trim(), contexte, fichiers).then(fermer).catch(() => {});
   };
+  const dehors = style === "pleine";
+  // Hors de la carte, le titre est posé au-dessus comme celui des autres cases ; la carte garde le « + ».
+  const avecTitre = (carte) => (dehors ? <div className="flex flex-col gap-2.5"><p className="m-0 px-1 text-[17px] font-medium text-encre">Autre type de document</p>{carte}</div> : carte);
   if (!ouvert) {
-    return (
-      <button type="button" onClick={() => setOuvert(true)} className={`${cadre(false, false)} items-center justify-center gap-2 text-brume hover:text-encre`} style={{ background: "rgb(var(--k-rail-rgb))" }}>
+    return avecTitre(
+      <button type="button" onClick={() => setOuvert(true)} className={`${cadre(false, false, style)} items-center justify-center gap-2 text-brume hover:text-encre`} style={dehors ? undefined : { background: "rgb(var(--k-rail-rgb))" }}>
         <Plus className="h-5 w-5" />
-        <span className="text-[13.5px]">Autre type de document</span>
-      </button>
+        {!dehors && <span className="text-[13.5px]">Autre type de document</span>}
+        {dehors && <span className="text-[13.5px]">Nommer le type, puis choisir le fichier</span>}
+      </button>,
     );
   }
-  return (
+  return avecTitre(
     <section onDragOver={(ev) => { ev.preventDefault(); if (titre.trim()) setSurvol(true); }} onDragLeave={() => setSurvol(false)}
       onDrop={(ev) => { ev.preventDefault(); setSurvol(false); importer([...ev.dataTransfer.files]); }}
-      className={`${cadre(survol, false)} gap-2`}>
+      className={`${cadre(survol, false, style)} gap-2`}>
       <input autoFocus value={titre} onChange={(ev) => setTitre(ev.target.value)} placeholder="Type de document : ancien bail, état locatif…" aria-label="Type de document"
         onKeyDown={(ev) => { if (ev.key === "Escape") fermer(); }}
         className="h-9 w-full rounded-[10px] border border-trait bg-surface px-3 text-[14px] text-encre outline-none focus:border-menthe max-md:text-[16px]" />

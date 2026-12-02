@@ -318,6 +318,16 @@ export function definirCadreCrm(actif) {
   if (dernieresPrefs) appliquerPrefs(dernieresPrefs);
 }
 
+// Un dossier ouvert, sans halo (2 déc. 2026, Jules : « dans la data room et toute cette partie d'un dossier, je ne veux
+// plus voir le halo, même si on l'a mis : c'est notre interface de travail, il faut que ce soit simple ») : le fond uni et
+// les cartes pleines, quel que soit le réglage du compte. Le Layout le dit.
+let cadreDossier = false;
+export function definirCadreDossier(actif) {
+  if (!!actif === cadreDossier) return;
+  cadreDossier = !!actif;
+  if (dernieresPrefs) appliquerPrefs(dernieresPrefs);
+}
+
 export function appliquerPrefs(brut) {
   if (typeof document === "undefined") return;
   dernieresPrefs = brut;
@@ -325,6 +335,7 @@ export function appliquerPrefs(brut) {
   // Tout l'espace mandataire en verre (14 nov. 2026, Jules : « mets tout l'espace mandataire en glass ») : le halo
   // derrière les pages et les surfaces en verre, quel que soit le réglage du compte, comme l'accent.
   if (espaceCourant === "mandataire" && !pageNeutre() && !cadreCrm) Object.assign(p, { accent: ACCENT_MANDATAIRE, halo: true, surfaces: "verre" });
+  if (cadreDossier) p.halo = false;
   const theme = themeEffectif(p);
   const clair = theme === CLAIR;
   appliquerTheme(theme);

@@ -555,6 +555,7 @@ test('« dans le Drive » : une data room pour le Drive du bien, rien dans la pl
   const envoi = Records.list('EmailLog').find((e) => e.template_id === `drive-transfert:${m.id}`);
   assert.ok(envoi, 'la réponse part depuis sourcing@ (simulée ici)');
   assert.equal(envoi.to, 'nora@klocka.immo');
+  assert.match(envoi.body, /^Salut Nora,/);
   assert.match(envoi.body, /rien rangé/);
   assert.equal(Records.findBy('Deal', 'deal_id', 'deal-macon').documents_espace.length, avant, 'la Data Room ne bouge pas');
 });
@@ -579,4 +580,12 @@ test("« dans le Drive » : le mail seul, ni notification ni discussion dans la 
   assert.equal(notif(m), undefined, 'pas de notification');
   assert.equal(Records.get('MailRecu', m.id).compte_rendu, undefined, 'pas de discussion');
   assert.ok(Records.list('EmailLog').some((e) => e.template_id === `drive-transfert:${m.id}`), 'le mail part');
+});
+
+test("la réponse « dans le Drive » part dans le fil du mail transféré", async () => {
+  const m = transfert({ objet: 'TR: Data room fil', thread_id: 'fil-123', message_id_rfc: '<abc@mail.gmail.com>', texte: 'Rentre cette data room dans le dossier Drive\n\n---------- Forwarded message ---------\nDe: Marc <marc@agence.fr>\nObjet: Data room\n', pieces_jointes: [piece('bail-fil.pdf')] });
+  X.surTransfert(m, { lancer: false, uploadDir: dir });
+  await T.tourner();
+  const envoi = Records.list('EmailLog').find((e) => e.template_id === `drive-transfert:${m.id}`);
+  assert.equal(envoi.subject, 'Re: TR: Data room fil');
 });

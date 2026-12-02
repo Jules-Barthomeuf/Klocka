@@ -119,7 +119,8 @@ const GENERIQUES = new Set(['rue', 'avenue', 'av', 'boulevard', 'bd', 'place', '
 const motsUtiles = (s) => sansAccents(s).split(/[^a-z0-9]+/).filter((m) => m && !GENERIQUES.has(m));
 
 /** Pure : le nom du dossier Drive d'un bien, « Adresse - Ville » (« 12 rue Foch - Lorient »). */
-export const nomAdresseVille = ({ adresse, ville }) => [propre(adresse), propre(ville)].filter(Boolean).join(' - ').slice(0, 120);
+// En majuscules (2 déc. 2026, Jules : « ADRESSE - VILLE, en majuscules »).
+export const nomAdresseVille = ({ adresse, ville }) => [propre(adresse), propre(ville)].filter(Boolean).join(' - ').slice(0, 120).toLocaleUpperCase('fr-FR');
 
 /** Pure : un nom de dossier désigne-t-il ce bien ? Sa ville et chaque mot de sa voie (numéro compris) y sont, dans un ordre ou l'autre. */
 export function dossierDuBien(nom, bien) {
@@ -239,7 +240,7 @@ export async function rangerFichiersDansDrive(fichiers, { membre, lu = {}, mail 
   console.log(`[transfert-drive] ${fichiers.length} pièce(s) à lire pour ${membre?.email || '?'}`);
   await Promise.all(Array.from({ length: Math.min(12, fichiers.length) }, travailleur));
   if (fichiers.length && pannesIA === fichiers.length) {
-    return { fait: 'drive', trouve: false, deal_id: deal?.deal_id || null, nom: deal?.nom || null, erreur: "l'IA ne répond pas en ce moment, je n'ai pu lire aucune pièce. Renvoyez le mail un peu plus tard", n: fichiers.length };
+    return { fait: 'drive', trouve: false, deal_id: deal?.deal_id || null, nom: deal?.nom || null, erreur: "l'IA ne répond pas en ce moment, je n'ai pu lire aucune pièce. Renvoie le mail un peu plus tard", n: fichiers.length };
   }
   // Le dossier du bien : après la lecture, qui donne son adresse quand le dossier Klocka ne la connaît pas.
   let bien = null;
@@ -283,47 +284,30 @@ export async function rangerFichiersDansDrive(fichiers, { membre, lu = {}, mail 
   };
 }
 
-/** Pure : le mail de réponse au collègue. */
-export function mailDeReponse(r, { objet = '' } = {}) {
-  const sujet = `Re: ${String(objet || 'votre transfert').replace(/^\s*((tr|fwd?|re)\s*:\s*)+/i, '').trim()}`;
-  if (r.erreur) return { objet: sujet, corps: `Bonjour,\n\nJe n'ai rien rangé : ${r.erreur}.\n\nL'Assistant Klocka` };
+/**
+ * Pure : le mail de réponse au collègue, en réponse à son transfert (2 déc. 2026, Jules : « il doit répondre au message,
+ * pas envoyer un nouvel email », avec son texte). `prenom` : le prénom du collègue.
+ */
+export function mailDeReponse(r, { objet = '', prenom = '' } = {}) {
+  const sujet = `Re: ${String(objet || 'votre transfert').replace(/^\s*(re)\s*:\s*/i, '').trim()}`;
+  const salut = `Salut${prenom ? ` ${prenom}` : ''},`;
+  if (r.erreur) return { objet: sujet, corps: [salut, '', `Je n'ai rien rangé : ${r.erreur}.`, '', 'Asta la vista'].join('\n') };
   if (!r.trouve) {
-    return {
-      objet: sujet,
-      corps: [
-        'Bonjour,',
-        '',
-        `Je n'ai rien rangé : je n'ai pas trouvé le dossier Google Drive de ce bien.`,
-        `Renvoyez le mail en donnant son adresse dans votre message, par exemple « range dans le Drive : 12 rue Foch, Lorient ».`,
-        '',
-        "L'Assistant Klocka",
-      ].join('\n'),
-    };
+    return { objet: sujet, corps: [salut, '', "Je n'ai rien rangé : je n'ai pas trouvé le dossier Google Drive de ce bien.", "Renvoie le mail en donnant son adresse dans ton message, par exemple « range dans le Drive : 12 rue Foch, Lorient ».", '', 'Asta la vista'].join('\n') };
   }
-  const neuves = r.pieces.filter((p) => !p.deja && !p.erreur);
   const deja = r.pieces.filter((p) => p.deja);
-  const parSous = new Map();
-  for (const p of neuves) { if (!parSous.has(p.sous)) parSous.set(p.sous, []); parSous.get(p.sous).push(p.nom); }
-  const lignes = [...parSous.entries()].sort(([a], [b]) => a.localeCompare(b)).flatMap(([sous, noms]) => [`${sous} :`, ...noms.map((n) => `  - ${n}`)]);
   return {
     objet: sujet,
     corps: [
-      'Bonjour,',
+      salut,
       '',
-      ...(r.cree ? [`J'ai créé le dossier « ${r.dossier.nom} » dans Klocka Projets.`, ''] : []),
-      neuves.length
-        ? `J'ai bien mis ${neuves.length} pièce${neuves.length > 1 ? 's' : ''} dans le Drive de « ${r.dossier.nom} », rangée${neuves.length > 1 ? 's' : ''} par sous-dossier :`
-        : `Toutes ces pièces étaient déjà dans le Drive de « ${r.dossier.nom} » : rien à ajouter.`,
+      `J'ai bien rentré dans le dossier voici le lien pour que tu checkes que tout va bien : ${r.dossier.url}`,
       '',
-      ...lignes,
-      ...(deja.length ? ['', `Déjà présentes, non redéposées : ${deja.map((p) => p.nom).join(', ')}.`] : []),
-      ...(r.erreurs.length ? ['', `Non rangées : ${r.erreurs.join(' ; ')}.`] : []),
+      'Une fois que tu as vérifié, clique sur importer depuis google drive, sélectionne le dossier et ça va importer tous les documents directement.',
+      ...(deja.length ? ['', `Déjà dans le dossier, pas remises : ${deja.map((p) => p.nom).join(', ')}.`] : []),
+      ...(r.erreurs?.length ? ['', `Pas rangées : ${r.erreurs.join(' ; ')}.`] : []),
       '',
-      `Le dossier, pour regarder et vérifier : ${r.dossier.url}`,
-      '',
-      "Une fois vérifié : dans Klocka, le dossier, Analyse, Data Room, « Importer depuis Google Drive », puis ce dossier.",
-      '',
-      "L'Assistant Klocka",
+      'Asta la vista',
     ].join('\n'),
   };
 }

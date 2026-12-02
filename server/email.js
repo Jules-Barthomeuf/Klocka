@@ -264,6 +264,8 @@ export async function sendEmail({
   attachments = [],
   projet_id = null,
   threadId = null,
+  // Une réponse dans un fil (2 déc. 2026) : le Message-ID du mail auquel on répond.
+  inReplyTo = null,
 } = {}) {
   const toList = normalizeRecipients(to);
   const ccList = normalizeRecipients(cc);
@@ -341,6 +343,7 @@ export async function sendEmail({
     text,
     html: html || corpsHtml || textToHtml(text),
     ...(pieces.length ? { attachments: pieces } : {}),
+    ...(inReplyTo ? { inReplyTo, references: inReplyTo } : {}),
   };
 
   try {

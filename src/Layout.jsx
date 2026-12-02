@@ -44,7 +44,7 @@ import ApercuTelephone, { estApercuTelephone } from "@/components/ApercuTelephon
 import { PAGES_KDATA } from "@/lib/kdata-modules";
 import CadreOutils from "@/components/kdata/CadreOutils";
 import { usePersonnalisation } from "@/components/providers/PersonnalisationProvider";
-import { CLAIR, definirEspace, themeEffectif } from "@/lib/personnalisation";
+import { CLAIR, definirCadreDossier, definirEspace, themeEffectif } from "@/lib/personnalisation";
 import { ENTREES_ADMIN, ENTREES_AUTRE, ENTREES_CLIENT, ENTREES_MANDATAIRE, GROUPE_PARAMETRES, groupeDe, masquesDe, menuAdmin, menuMandataire, repartir } from "@/lib/menu";
 import { allerAuBonDomaine, apercuInitial, choisirApercu } from "@/lib/vue";
 import { Badge } from "@/components/ui/badge";
@@ -358,10 +358,15 @@ function LayoutContent({ children, currentPageName }) {
   // préférence, qui suit le compte.
   const clair = themeEffectif(prefs) === CLAIR;
   // Côté mandataire, toujours (14 nov. 2026, Jules : « tout l'espace mandataire en glass »), comme dans personnalisation.js.
+  // Un dossier ouvert (la Data Room, l'Analyse, toutes ses étapes) : jamais de halo (2 déc. 2026, Jules).
+  const dossierOuvert = currentPageName === "Analyse" && !!new URLSearchParams(location.search).get("deal_id");
   const fondHalo = !hideNavbar
+    && !dossierOuvert
     && !clair
     && (prefs.halo || vue === "mandataire")
     && !(currentPageName === "ALXAtelier" && !["carte", "ville"].some((c) => new URLSearchParams(location.search).has(c)));
+  // Les cartes du dossier en pleines, pas en verre : le réglage du halo est coupé tant que le dossier est ouvert.
+  useEffect(() => { definirCadreDossier(dossierOuvert); }, [dossierOuvert]);
 
   // Les chemins se comparent sans la casse : « /Analyse » et « /analyse »
   // sont la même page, et le lien Dossiers pointe sur le premier.

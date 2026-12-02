@@ -35,7 +35,7 @@ const memeBien = async () => ({ adresse: '', ville: '', dossier_klocka_meme_bien
 test("l'adresse du bien d'après les pièces, le bail d'abord ; le nom « Adresse - Ville » ; un dossier reconnu dans un ordre ou l'autre", () => {
   assert.deepEqual(D.bienDesPieces([{ type: 'pv_ag', adresse: '3 place X', ville: 'Vannes' }, { type: 'bail', ...ICI }]), ICI);
   assert.equal(D.bienDesPieces([{ type: 'bail', adresse: '', ville: '' }]), null);
-  assert.equal(D.nomAdresseVille(ICI), '12 rue Foch - Lorient');
+  assert.equal(D.nomAdresseVille(ICI), '12 RUE FOCH - LORIENT');
   assert.equal(D.dossierDuBien('LORIENT - 12, rue Foch', ICI), true);
   assert.equal(D.dossierDuBien('12 rue Foch - Lorient', ICI), true);
   assert.equal(D.dossierDuBien('14 rue Foch - Lorient', ICI), false, 'un autre numéro');
@@ -49,17 +49,18 @@ test("pas de dossier du bien dans Klocka Projets : il est créé « Adresse - Vi
   const r = await D.rangerFichiersDansDrive(fichiers, { membre, lu: { note: 'rentre cette data room dans le drive' }, drive: faux(projets, envois, crees), classer, adresser: memeBien });
   assert.equal(r.trouve, true);
   assert.equal(r.cree, true);
-  assert.deepEqual(crees.map((d) => d.nom), ['12 rue Foch - Lorient']);
+  assert.deepEqual(crees.map((d) => d.nom), ['12 RUE FOCH - LORIENT']);
   const sous = Object.fromEntries(envois[0].groupes.map((g) => [g.sousDossier, g.fichiers.map((f) => f.nom)]));
   assert.deepEqual(sous['Bail'], ['Bail commercial - SARL RIMEL - 16.03.2026.pdf']);
   assert.deepEqual(sous["PV d'AG"], ["PV d'AG - 12.05.2024.pdf"]);
   assert.deepEqual(sous['Copropriété'], ['Règlement de copropriété.pdf']);
   assert.deepEqual(sous['Autres pièces'], ['permis.pdf']);
-  const m = D.mailDeReponse(r, { objet: 'TR: Data room' });
-  assert.equal(m.objet, 'Re: Data room');
-  assert.match(m.corps, /J'ai créé le dossier « 12 rue Foch - Lorient » dans Klocka Projets/);
-  assert.match(m.corps, /J'ai bien mis 4 pièces dans le Drive de « 12 rue Foch - Lorient »/);
-  assert.match(m.corps, /Déjà présentes, non redéposées : Kbis\.pdf/);
+  const m = D.mailDeReponse(r, { objet: 'TR: Data room', prenom: 'Maxime' });
+  assert.equal(m.objet, 'Re: TR: Data room', 'la réponse au mail transféré, dans son fil');
+  assert.match(m.corps, /^Salut Maxime,\n\nJ'ai bien rentré dans le dossier voici le lien pour que tu checkes que tout va bien : https:\/\/drive\.google\.com\/drive\/folders\/N1/);
+  assert.match(m.corps, /clique sur importer depuis google drive, sélectionne le dossier et ça va importer tous les documents directement\./);
+  assert.match(m.corps, /Déjà dans le dossier, pas remises : Kbis\.pdf/);
+  assert.match(m.corps, /Asta la vista$/);
 
   // Un second envoi retrouve le dossier, sans en créer un autre.
   const r2 = await D.rangerFichiersDansDrive(fichiers.slice(0, 1), { membre, drive: faux(projets, envois, crees), classer, adresser: memeBien });
@@ -106,8 +107,8 @@ test("l'adresse tranchée par le modèle : la phrase de chaque pièce et le mail
     adresser: async (p) => { prompt = p; return { adresse: '5 rue Victor Hugo', ville: 'Pessac', dossier_klocka_meme_bien: false }; } });
   assert.match(prompt, /5 rue Victor Hugo à Pessac/, 'le mail est lu');
   assert.match(prompt, /« scan bail\.pdf » \(bail\) : 12 rue Foch, Lorient/, 'les adresses des pièces aussi');
-  assert.match(prompt, /« Crèche », adresse 200 boulevard Albert 1er - Bordeaux/);
-  assert.deepEqual(crees.map((d) => d.nom), ['5 rue Victor Hugo - Pessac']);
+  assert.match(prompt, /« Crèche », adresse 200 BOULEVARD ALBERT 1ER - BORDEAUX/);
+  assert.deepEqual(crees.map((d) => d.nom), ['5 RUE VICTOR HUGO - PESSAC']);
   assert.equal(r.deal_id, null);
   assert.equal(Records.findBy('Deal', 'deal_id', 'd-creche').drive_folder_id, undefined, "le dossier écarté ne retient pas ce Drive");
 });

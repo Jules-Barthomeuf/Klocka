@@ -74,7 +74,7 @@ taches.enregistrer(COMPETENCE, {
  * Haka écrit à un collègue depuis sourcing@ (une réponse interne, qui part seule). Jamais deux fois le même
  * `template_id`. Sans boîte sourcing@ connectée, ou en simulation, le mail est noté sans partir.
  */
-export async function ecrireDepuisSourcing({ a, objet, corps, template_id }) {
+export async function ecrireDepuisSourcing({ a, objet, corps, template_id, threadId = null, inReplyTo = null }) {
   (await import('../destinataires.js')).verifierDestinataire(a);
   if (Records.filter('EmailLog', { template_id }).some((e) => e.statut === 'envoye' || e.statut === 'simule')) return { deja: true, a };
   const compte = [...BOITES_COMMUNES][0] || 'sourcing@klocka.immo';
@@ -85,7 +85,7 @@ export async function ecrireDepuisSourcing({ a, objet, corps, template_id }) {
     return { simule: true, a };
   }
   const { sendEmail } = await import('../../email.js');
-  const envoi = await sendEmail({ from: compte, owner: account.owner_email || account.email, to: a, subject: objet, body: corps, template_id });
+  const envoi = await sendEmail({ from: compte, owner: account.owner_email || account.email, to: a, subject: objet, body: corps, template_id, threadId, inReplyTo });
   return { envoye: !!envoi?.success, simule: !!envoi?.simulated, a, message_id: envoi?.messageId || null };
 }
 

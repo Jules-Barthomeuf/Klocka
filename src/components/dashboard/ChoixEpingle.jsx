@@ -1,8 +1,7 @@
 import React from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
 import { Mic } from "lucide-react";
-import { createPageUrl } from "@/utils";
+import { appelMicro } from "@/lib/appel-micro";
 import { base44 } from "@/api/base44Client";
 import { AnimatePresence } from "framer-motion";
 import { Colonne, usePanneauEpingle } from "@/components/dashboard/CadreEpingle";
@@ -27,14 +26,13 @@ export function ChoixEpingle() {
     ["fiches", "Fiches", null],
     ["afaire", "À faire", n ? <span key="n" className="tabular-nums text-menthe">{n}</span> : null],
   ];
-  const navigate = useNavigate();
   return (
     // Au dessin des cartes de « À faire » (1er déc. 2026, Jules : « le même type de card, un peu à la Revolut ») : fond
     // gris arrondi, sans bord ; le choisi reste la petite carte pervenche.
     <div className="flex h-9 items-center gap-0.5 rounded-[12px] bg-barre p-[3px]" role="group" aria-label="Panneau à droite">
       {/* Le micro, premier du sélecteur, à gauche de Note (1er déc. 2026, Jules : « pas en couleur système, intègre-le
-          avec les autres ») : il ouvre l'assistant sur la carte « Appel enregistré » (?appel=<heure du clic>, ChatDashboard). */}
-      <button type="button" onClick={() => navigate(`${createPageUrl("Dashboard")}?appel=${Date.now()}`)} aria-label="Enregistrer un appel" title="Enregistrer un appel dans l'assistant, puis lier l'agent"
+          avec les autres ») : depuis le 2 déc. 2026, il ouvre l'appel du mode appel, sa carte puis sa suite (AppelMicro). */}
+      <button type="button" onClick={appelMicro} aria-label="Enregistrer un appel" title="Enregistrer un appel : la carte et la suite du mode appel"
         className="grid h-[30px] w-[34px] flex-none place-items-center rounded-[9px] text-craie transition-colors duration-200 hover:text-encre" style={{ background: "transparent" }}>
         <Mic className="h-4 w-4" strokeWidth={1.8} />
       </button>

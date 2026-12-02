@@ -63,6 +63,8 @@ import { BoutonRappel } from "@/components/BoutonRappel";
 // L'écran « Il me rappelle » emmène le mode appel, l'écran d'après l'appel et le chat (27 nov. 2026) : chargé après le
 // premier affichage, il sortait de l'entrée du site près de 500 Ko. Un geste fait avant son arrivée l'attend.
 const RappelEntrant = lazy(() => import("@/components/RappelEntrant"));
+// L'appel du micro de l'assistant (2 déc. 2026) : la carte et la suite du mode appel, chargées après le premier affichage.
+const AppelMicro = lazy(() => import("@/components/AppelMicro"));
 import { BoutonTesteur } from "@/components/AgentTesteur";
 import FondHalo from "@/components/projet/FondHalo";
 import LogoKlocka from "@/components/marque/LogoKlocka";
@@ -264,7 +266,7 @@ function LayoutContent({ children, currentPageName }) {
 
   // Alexis : la page secrète se visite sans barre latérale — rien ne doit y mener.
   // PlancheDossier dessine sa propre barre, réduite aux icônes (1er déc. 2026, Jules).
-  const pagesWithoutNavbar = ['Questionnaire', 'Home', 'Alexis', 'PlancheDossier'];
+  const pagesWithoutNavbar = ['Questionnaire', 'Home', 'Alexis', 'PlancheDossier', 'AppelFenetre'];
 
   useEffect(() => { choisirApercu(apercu); }, [apercu]);
   // La vue mandataire est un aperçu : être mandataire se décide sur la page Équipe (10 oct. 2026), plus par ce menu.
@@ -859,6 +861,7 @@ function LayoutContent({ children, currentPageName }) {
         </Link>
       )}
       {rappelOuvert && !hideNavbar && <Suspense fallback={null}><RappelEntrant /></Suspense>}
+      {vueAdmin && !hideNavbar && <Suspense fallback={null}><AppelMicro /></Suspense>}
       {/* Plus de fenêtre « Klocka arrive sur vos téléphones » (8 nov. 2026, Jules) : on arrive direct sur la plateforme. */}
       {/* Plus d'accueil « Où cherche votre agent » (6 nov. 2026, Jules) : ses villes se posent dans la Prospection. */}
 

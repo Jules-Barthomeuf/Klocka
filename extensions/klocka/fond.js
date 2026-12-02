@@ -507,6 +507,14 @@ api.runtime.onMessage.addListener((msg, de, rendre) => {
   if (msg?.quoi === "visio:api") { visioApi(msg).then(rendre); return true; }
   // Le mode essai de la visio (30 nov. 2026) : la page d'essai de Klocka, dans un nouvel onglet.
   if (msg?.quoi === "visio:essai") { reglages().then(({ base }) => api.tabs.create({ url: `${base.replace(/\/+$/, "")}/VisioEssai` })).then(() => rendre({ ok: true }), (e) => rendre({ error: e?.message || String(e) })); return true; }
+  // Le micro de la fenêtre (2 déc. 2026) : la page d'appel de Klocka dans une grande fenêtre à part, centrée.
+  if (msg?.quoi === "appel:ouvrir") {
+    if (de?.url && !de.url.startsWith(api.runtime.getURL(""))) { rendre({ error: "Refusé." }); return false; }
+    const n = (x, d) => (Number.isFinite(Number(x)) ? Math.round(Number(x)) : d);
+    reglages().then(({ base }) => api.windows.create({ url: `${base.replace(/\/+$/, "")}/AppelFenetre?le=${Date.now()}`, type: "popup", width: n(msg.largeur, 1200), height: n(msg.hauteur, 860), ...(msg.gauche != null && msg.haut != null ? { left: n(msg.gauche, 0), top: n(msg.haut, 0) } : {}) }))
+      .then(() => rendre({ ok: true }), (e) => rendre({ error: e?.message || String(e) }));
+    return true;
+  }
   if (typeof msg?.quoi === "string" && msg.quoi.startsWith("onglet:")) {
     // Seulement depuis une page de l'extension (la fenêtre dans son cadre), jamais depuis un script posé dans une page.
     if (de?.url && !de.url.startsWith(api.runtime.getURL(""))) { rendre({ erreur: "Refusé." }); return false; }

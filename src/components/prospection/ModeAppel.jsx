@@ -14,6 +14,7 @@ import { ChaineEtapes, ChaineRepliee, useEtapesVives } from "@/components/prospe
 import { GROUPES_ESSAI, SCENARIOS_ESSAI, scenarioEssai } from "@/components/prospection/scenarios-essai";
 import { ETIQUETTE } from "@/components/prospection/StyleAppel";
 import EcranApresAppel, { BoutonTranscription } from "@/components/prospection/EcranApresAppel";
+import CarteEnLigne, { ZoneNotes } from "@/components/prospection/CarteEnLigne";
 import { CalculatriceEnLigne } from "@/components/prospection/EcranEnLigne";
 import LieuEnLigne from "@/components/prospection/LieuEnLigne";
 import { avecPhotos } from "@/lib/interlocuteurs";
@@ -256,63 +257,6 @@ function HistoriqueComplet({ a }) {
   );
 }
 
-/** Relances : pourquoi on rappelle, l'agent, le dernier échange, le bien en cours, l'historique replié. */
-function PourquoiRelance({ a }) {
-  const [histo, setHisto] = useState(false);
-  const r = a.relance;
-  const etiq = "text-[12.5px] text-ardoise";
-  const bien = r.bien;
-  const verdict = bien?.verdict === "retenu" ? "Retenu" : bien?.verdict === "refuse" ? "Refusé" : bien?.recue ? "En cours d'analyse" : null;
-  return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-2 rounded-[12px] border border-ambre/40 px-4 py-3.5">
-        <span className="text-[12.5px] text-ambre">{r.motif.libelle}</span>
-        <span className="text-[17px] leading-[1.45] text-encre [text-wrap:pretty]">{r.phrase}</span>
-      </div>
-      <PourReprendre a={a} />
-      <div className="flex flex-col gap-1">
-        <span className={etiq}>L'agent</span>
-        <span className="text-[15px] text-encre">{[r.agent, a.nom].filter(Boolean).join(" · ")}</span>
-        <span className="flex flex-wrap gap-x-3 gap-y-1 text-[14px] text-craie">
-          {a.lieu && <span>{a.lieu}</span>}
-          {a.telephone && <a href={telLien(a.telephone)} className="tabular-nums text-menthe hover:underline">{a.telephone}</a>}
-          {a.email && <a href={`mailto:${a.email}`} className="break-all text-craie hover:text-encre">{a.email}</a>}
-        </span>
-      </div>
-      <div className="flex flex-col gap-1">
-        <span className={etiq}>Dernier échange</span>
-        {r.dernier ? (
-          <>
-            <span className="text-[12.5px] text-ardoise">{[jourCourt(r.dernier.le), r.dernier.par, r.dernier.monday ? "Twenty CRM" : null, r.dernier.issue].filter(Boolean).join(" · ")}</span>
-            {r.dernier.resume && <span className="line-clamp-2 text-[14.5px] leading-[1.5] text-craie">{r.dernier.resume}</span>}
-          </>
-        ) : <span className="text-[13.5px] text-brume">Aucun échange noté</span>}
-      </div>
-      {bien && (
-        <div className="flex flex-col gap-1">
-          <span className={etiq}>Le bien en cours</span>
-          <span className="text-[15px] text-encre">{bien.titre}{bien.adresse ? <span className="text-ardoise"> · {bien.adresse}</span> : null}</span>
-          <span className="text-[13.5px] text-craie">
-            {bien.recue ? `Fiche reçue${bien.recue_le ? ` le ${jourCourt(bien.recue_le)}` : ""}` : <span className="text-ambre">Fiche non reçue</span>}
-            {verdict && <span className={bien.verdict === "retenu" ? "text-menthe" : bien.verdict === "refuse" ? "text-alerte" : "text-ardoise"}> · {verdict}</span>}
-            {bien.raison && <span className="text-ardoise"> : {bien.raison}</span>}
-          </span>
-        </div>
-      )}
-      {r.historique?.length > 0 && (
-        <div className="flex flex-col gap-1.5">
-          <button type="button" onClick={() => setHisto((x) => !x)} className={`${etiq} self-start p-0 hover:text-encre`} style={{ background: "transparent" }} aria-expanded={histo}>
-            HISTORIQUE COMPLET · {r.historique.length} {histo ? "▴" : "▾"}
-          </button>
-          {histo && r.historique.map((h, k) => (
-            <span key={k} className="text-[13px] leading-[1.45] text-craie"><span className="text-brume">{[jourCourt(h.le), h.par, h.type].filter(Boolean).join(" · ")}</span> {h.texte}</span>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
 /**
  * La machine à écrire (9 oct. 2026) : la transcription s'écrit quand on l'ouvre.
  * Au plus deux secondes et demie, quelle que soit sa longueur ; tout de suite
@@ -410,17 +354,6 @@ function CarteAgence({ a, recherches, cahier }) {
 // l'autre ; les listes complètes sont dans la page Agences ») : on ne voit que l'agence à appeler.
 
 /** Les notes de l'appel, sous la transcription : ce que le micro capte mal. Elles l'emportent sur ce qu'AK a entendu. */
-function ZoneNotes({ valeur, onChange, nu = false, rows = 3 }) {
-  return (
-    <label className={`flex min-w-0 flex-col gap-2 ${nu ? "" : "rounded-[12px] border border-bord-doux bg-transparent p-6 max-md:p-5"}`}>
-      <span className={nu ? "m-0 text-[12.5px] text-ardoise" : ETIQUETTE}>Notes</span>
-      <textarea value={valeur} onChange={(e) => onChange(e.target.value)} rows={rows}
-        placeholder={nu ? "Email, numéro, nom, date : elles l'emportent sur la transcription" : "Email, numéro, nom, date : ce qui compte et que le micro capte mal. Les notes l'emportent sur la transcription."}
-        className={`w-full resize-y px-3.5 py-3 text-[15px] leading-[1.5] text-encre outline-none max-md:text-[16px] ${nu ? "rounded-[12px] border border-bord-doux bg-transparent placeholder:text-brume focus:border-bord-vif" : "rounded-champ border border-bord-doux bg-transparent focus:border-bord-vif"}`} />
-    </label>
-  );
-}
-
 /** Une ligne du reçu : vert vérifié, orange en cours ou à faire, rouge raté. Jamais de coche sans relecture. */
 function LigneRecu({ l, lien = null, detail = null, children = null }) {
   const [ouvert, setOuvert] = useState(false);
@@ -482,43 +415,6 @@ function nomLisible(nom) {
   }).join("");
 }
 
-/**
- * Déjà appelé, sans enregistrer (9 oct. 2026) : on dit ou on écrit ce qui
- * s'est dit, en quelques mots, et AK le lit comme un appel : il en déduit
- * l'issue, la relance, le mail et la ligne Monday, puis l'écran d'actions
- * s'ouvre. « Pas de réponse » reste à un geste, sans lecture d'AK.
- */
-function ResumeAppel({ onAnalyser, onSansReponse, occupe }) {
-  const [texte, setTexte] = useState("");
-  const base = useRef("");
-  const { supporte, ecoute, demarrer, arreter, finalisation } = useDictee({ onTexte: (t) => setTexte([base.current, t].filter(Boolean).join(base.current ? " " : "")) });
-  const dicter = () => { if (ecoute) { arreter(); return; } base.current = texte.trim(); demarrer(); };
-  const pret = texte.trim().length >= 8 && !ecoute && !finalisation && !occupe;
-  // « Déjà appelé ? » (maquette de Jules, 21 oct. 2026) : une grande carte pour dire ou écrire l'appel, la dictée en bas à
-  // gauche, Analyser en bas à droite ; dessous, « Pas de réponse ou répondeur » sur toute la largeur.
-  return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <div className={`flex min-h-[200px] flex-1 flex-col rounded-[12px] border bg-transparent transition-colors ${ecoute ? "border-menthe/60" : "border-bord-doux focus-within:border-bord-vif"}`}>
-        <textarea value={texte} onChange={(e) => setTexte(e.target.value)} aria-label="Ce qui s'est dit pendant l'appel" placeholder="Dites ou écrivez ce qui s'est dit"
-          className="min-h-[140px] flex-1 resize-none bg-transparent px-4 pt-3.5 text-[14px] leading-[1.55] text-encre outline-none placeholder:text-brume" />
-        <div className="flex items-center justify-between gap-2 px-3 pb-3">
-          {supporte ? (
-            <button type="button" onClick={dicter} aria-label={ecoute ? "Arrêter la dictée" : "Dicter"} title={ecoute ? "Arrêter la dictée" : "Dicter le résumé"}
-              className={`grid h-9 w-9 place-items-center rounded-full transition-colors ${ecoute ? "bg-menthe text-sur-menthe" : "text-ardoise hover:bg-relief hover:text-encre"}`} style={ecoute ? undefined : { background: "transparent" }}>
-              {ecoute ? <Square className="h-3 w-3" fill="currentColor" /> : finalisation ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mic className="h-4 w-4" />}
-            </button>
-          ) : <span />}
-          <button type="button" disabled={!pret} onClick={() => onAnalyser(texte.trim())}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-menthe px-4 text-[13.5px] text-sur-menthe transition-opacity hover:bg-menthe-survol disabled:opacity-40">
-            {occupe ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}Analyser<ArrowRight className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      </div>
-      <button type="button" onClick={onSansReponse} className="h-8 max-md:h-10 w-full rounded-full border border-bord-doux text-[13.5px] text-craie transition-colors hover:border-bord-vif hover:text-encre" style={{ background: "transparent" }}>Pas de réponse ou répondeur</button>
-    </div>
-  );
-}
-
 /** Pure : une recherche client en deux parts, ce qu'elle cherche à gauche, le budget à droite (« Murs de commerce · PACA » / « 200 k€ à 250 k€ »). */
 export function ligneRecherche(q) {
   const parts = String(q || "").split(/,\s+/).map((x) => x.trim()).filter(Boolean);
@@ -528,169 +424,22 @@ export function ligneRecherche(q) {
   return { gauche: gauche.charAt(0).toUpperCase() + gauche.slice(1), droite };
 }
 
-function FicheAppel({ a, relances, recherches, essai, choisi, onChoisir, onMicro, onSansNotes, onResume, resumeEnCours, passerOuvert, setPasserOuvert, raisons, onPasser, passerEnCours, onSupprimer = null, onRetour = null, onSupprimerRelance = null, enLigne = null, onSansConversation = null, siteLe = null, droite = null }) {
+function FicheAppel({ a, relances, essai, choisi, onChoisir, onMicro, resumeEnCours, onPasser, passerEnCours, onSupprimer = null, onRetour = null, onSupprimerRelance = null, enLigne = null, onSansConversation = null, siteLe = null, droite = null }) {
   const contacts = (a.contacts || []).filter((x) => !x.standard);
   const standard = (a.contacts || []).find((x) => x.standard)?.telephone || a.telephone;
-  const numero = choisi?.telephone || standard;
   const personne = choisi && !choisi.standard ? choisi : null;
   const histo = a.historique_detail || [];
-  const etiq = "text-[12.5px] text-ardoise";
-  const relance = !!a.relance || /relance|tentative/i.test(a.badge || "");
-  // L'accroche (ou, en relance, ce qu'on s'est dit) : sous la fiche à l'ordinateur, sous le micro au téléphone.
-  const suite = (
-    <>
-        {relances ? (
-        // En relance : ce qui s'est dit aux appels d'avant, pour rappeler en sachant où on en est.
-        <div className="flex flex-col gap-3">
-          <span className={etiq}>Ce qu'on s'est dit</span>
-          {histo.filter((h) => h.resume).map((h, k) => (
-            <div key={k} className="flex flex-col gap-1">
-              <span className="text-[12.5px] text-ardoise">{[h.quand, h.qui, h.quoi].filter(Boolean).join(" · ")}</span>
-              <span className="text-[15px] leading-[1.55] text-craie [text-wrap:pretty]">{h.resume}</span>
-            </div>
-          ))}
-          {a.notes_avant && <span className="text-[14px] leading-[1.55] text-ardoise [text-wrap:pretty]">{a.notes_avant}</span>}
-          {!histo.some((h) => h.resume) && !a.notes_avant && <span className="text-[13.5px] text-brume">Rien de noté aux appels précédents.</span>}
-        </div>
-      ) : (
-        <div className="flex flex-col gap-3">
-          <span className={etiq}>L'accroche</span>
-          <span className="text-[18px] leading-[1.5] text-craie [text-wrap:pretty]">Nos recherches clients actives sur {a.ville || "la ville"}, pour recevoir leurs biens avant la mise en ligne.</span>
-          {recherches.length > 0 && (
-            <ul className="m-0 mt-1 flex list-none flex-col gap-1.5 p-0">
-              {recherches.map((q) => <li key={q} className="flex gap-2.5 text-[13.5px] text-ardoise"><span className="text-brume">·</span><span className="min-w-0">{q}</span></li>)}
-            </ul>
-          )}
-        </div>
-      )}
-    </>
-  );
-  const etiq2 = "m-0 text-[12.5px] text-ardoise";
-  // La fiche d'avant l'appel (maquette de Jules, 21 oct. 2026) : une carte ; en tête l'origine et l'état, le nom, la
-  // personne et son numéro, à droite le micro, Appeler et Passer ; dessous trois colonnes : interlocuteurs et
-  // historique, l'accroche et les recherches clients, « Déjà appelé ? ».
-  // Pendant l'appel (21 oct. 2026, Jules : « comme dans la liste ») : la même carte ; le micro respire comme au rappel,
-  // Raccrocher prend la place d'Appeler, la transcription celle de l'accroche, la calculatrice et les notes celle de
-  // « Déjà appelé ? ». Après le raccrochage, la note de cinq secondes prend la place de l'en-tête.
-  const enCours = !!enLigne;
-  // « Déjà appelé ? » replié (15 nov. 2026, avis produit) : un appel passé hors de l'application est rare ; un lien
-  // sous les boutons ouvre la colonne. Pendant l'appel, la colonne porte les notes et la calculatrice.
-  const [deja, setDeja] = useState(false);
-  const troisColonnes = enCours || deja || essai;
-  // Avant l'appel, la carte de la maquette de Jules (15 nov. 2026) ; pendant l'appel, la carte à trois colonnes.
-  if (!enCours) return <CarteAvantAppel a={a} contacts={contacts} standard={standard} choisi={choisi} onChoisir={onChoisir} histo={histo} essai={essai} onMicro={onMicro} onPasser={onPasser} passerEnCours={passerEnCours} onSupprimer={onSupprimer} onRetour={onRetour} onSupprimerRelance={onSupprimerRelance} onSansConversation={onSansConversation} occupe={resumeEnCours} siteLe={siteLe} droite={droite} />;
+  // La fiche d'avant l'appel (maquette de Jules, 21 oct. 2026 ; refaite le 15 nov. 2026) : une carte ; en tête l'origine
+  // et l'état, le nom, la personne et son numéro, à droite le micro, Appeler et Passer.
+  // Pendant l'appel (21 oct. 2026, Jules : « comme dans la liste ») : la carte en ligne, Raccrocher à la place d'Appeler,
+  // la transcription, les notes et la calculatrice.
+  if (!enLigne) return <CarteAvantAppel a={a} contacts={contacts} standard={standard} choisi={choisi} onChoisir={onChoisir} histo={histo} essai={essai} onMicro={onMicro} onPasser={onPasser} passerEnCours={passerEnCours} onSupprimer={onSupprimer} onRetour={onRetour} onSupprimerRelance={onSupprimerRelance} onSansConversation={onSansConversation} occupe={resumeEnCours} siteLe={siteLe} droite={droite} />;
+  // Pendant l'appel : la carte en ligne, partagée avec l'appel enregistré depuis l'assistant (CarteEnLigne, 2 déc. 2026).
   return (
-    <div className="overflow-hidden k-verre">
-      <div className="relative flex flex-wrap items-center justify-between gap-4 px-4 py-3 max-md:px-4">
-        {/* Pendant l'appel (16 nov. 2026, Jules) : plus de pastille « En ligne » ni « Essai » ; la durée seule, au milieu,
-            sur la ligne du nom. */}
-        <span aria-label="Durée de l'appel" className="order-last text-[24px] font-normal leading-[1.2] tabular-nums text-craie md:absolute md:left-1/2 md:top-1/2 md:-translate-x-1/2 md:-translate-y-1/2">
-          {Math.floor((enLigne?.duree || 0) / 60)}:{String((enLigne?.duree || 0) % 60).padStart(2, "0")}
-        </span>
-        <div className="flex min-w-0 flex-col gap-0.5">
-          {relances && <span className="text-[12.5px] text-ardoise">Relances{a.ville ? ` · ${a.ville}` : ""}</span>}
-          {/* Pendant l'appel (16 nov. 2026, Jules) : le nom de l'agence, puis la personne à qui l'on parle, sur une ligne
-              alignée sur Raccrocher ; plus de numéro dessous ni de colonne des interlocuteurs. */}
-          <p className="m-0 break-words text-[24px] font-normal leading-[1.2] tracking-[-0.01em] text-encre">
-            {nomLisible(a.nom)}
-            {personne?.nom && <span className="text-[15px] tracking-normal text-ardoise"> · {nomLisible(personne.nom)}{personne.fonction ? `, ${personne.fonction.charAt(0).toLowerCase()}${personne.fonction.slice(1)}` : ""}</span>}
-          </p>
-          {(a.raison || a.reseau) && (
-            <div className="flex flex-col gap-1">
-              {a.raison && <span className="text-[13.5px] leading-[1.5] text-ambre">{a.raison}</span>}
-              {a.reseau && <span className="text-[13.5px] leading-[1.5] text-ambre">{a.reseau}</span>}
-            </div>
-          )}
-        </div>
-        {enCours ? (
-          <div className="flex flex-none flex-col items-end gap-2">
-            <div className="flex items-center gap-3">
-              {/* Plus de micro qui respire pendant l'appel (16 nov. 2026, Jules) : la pastille « En ligne » et les rubans disent l'écoute. */}
-              <button type="button" onClick={enLigne.onRaccrocher} className="inline-flex h-11 items-center gap-2.5 rounded-full bg-menthe px-6 text-[15px] text-sur-menthe transition-colors hover:bg-menthe-survol">
-                <PhoneOff className="h-[18px] w-[18px]" strokeWidth={2} />Raccrocher
-              </button>
-              {/* Annuler : retour à la fiche, comme si l'agence n'avait pas été appelée (rien n'est noté, l'écoute s'efface). */}
-              <button type="button" onClick={enLigne.onAnnuler} aria-label="Annuler l'appel" title="Annuler : revenir à la fiche, rien n'est noté"
-                className="grid h-11 w-11 place-items-center rounded-full border border-bord-doux text-craie transition-colors hover:border-bord-vif hover:text-encre" style={{ background: "transparent" }}><X className="h-4 w-4" /></button>
-            </div>
-            {/* L'analyste sait que son écran est enregistré pendant l'appel (14 oct. 2026) : le pied de la carte le dit. */}
-          </div>
-        ) : (
-        <div className="flex flex-none items-center gap-3">
-          <button type="button" onClick={onMicro} aria-label="Enregistrer l'appel" title="Enregistrer quand l'agent décroche"
-            className="grid h-8 max-md:h-11 w-8 max-md:w-11 place-items-center rounded-full border border-bord-doux text-craie transition-colors hover:border-menthe hover:text-menthe" style={{ background: "transparent" }}>
-            <Mic className="h-4 w-4" strokeWidth={1.8} />
-          </button>
-          {/* Appeler : composer sur son téléphone, l'écoute part (pas de lien tel:, 7 oct. 2026) ; en essai, l'appel se joue. */}
-          <button type="button" onClick={onMicro} title={essai ? "Simuler l'appel" : "Composez le numéro sur votre téléphone : l'écoute démarre"}
-            className="inline-flex h-8 max-md:h-10 items-center gap-2 rounded-full bg-menthe px-5 text-[13.5px] text-sur-menthe transition-colors hover:bg-menthe-survol">
-            <Phone className="h-4 w-4" strokeWidth={1.8} />Appeler
-          </button>
-          {/* Une relance : « Supprimer » à la place de « Retour » (1er déc. 2026, Jules) ; elle sort des relances, la suivante s'ouvre. */}
-          {onSupprimerRelance
-            ? <button type="button" onClick={onSupprimerRelance} className="h-8 max-md:h-10 rounded-full border border-bord-doux px-5 text-[13.5px] text-craie transition-colors hover:border-alerte hover:text-alerte" style={{ background: "transparent" }}>Supprimer</button>
-            : onRetour
-            ? <button type="button" onClick={onRetour} className="h-8 max-md:h-10 rounded-full border border-bord-doux px-5 text-[13.5px] text-craie transition-colors hover:border-bord-vif hover:text-encre" style={{ background: "transparent" }}>Retour</button>
-            // Passer d'un clic (13 oct. 2026, Jules) : l'agence suivante, sans raison à donner ; celle-ci revient demain.
-            : <button type="button" onClick={() => onPasser("plus_tard")} disabled={passerEnCours} className="h-8 max-md:h-10 rounded-full border border-bord-doux px-5 text-[13.5px] text-craie transition-colors hover:border-bord-vif hover:text-encre disabled:opacity-50" style={{ background: "transparent" }}>Passer</button>}
-          {/* Supprimer, en disant pourquoi (24 nov. 2026, Jules) : le pourquoi apprend à écarter les cartes du même genre. */}
-          {!onRetour && !essai && onSupprimer && <button type="button" onClick={onSupprimer} className="h-8 max-md:h-10 rounded-full border border-bord-doux px-5 text-[13.5px] text-craie transition-colors hover:border-alerte hover:text-alerte" style={{ background: "transparent" }}>Supprimer</button>}
-          {!essai && !deja && <button type="button" onClick={() => setDeja(true)} className="text-[13px] text-ardoise underline-offset-4 hover:text-encre hover:underline" style={{ background: "transparent" }}>Déjà appelé ?</button>}
-        </div>
-        )}
-      </div>
-
-      {/* Des filets en fond, pas en bordure : la grille de points efface les bordures horizontales (index.css), la maquette les veut. */}
-      <div aria-hidden className="h-px bg-trait" />
-      {/* Deux colonnes pendant l'appel (16 nov. 2026, Jules) : la transcription et les notes ; interlocuteurs et
-          historique servent avant l'appel, ils restent sur la carte d'avant. */}
-      <div className="grid lg:grid-cols-[minmax(0,2fr)_minmax(300px,1fr)]">
-        {/* L'accroche et les recherches clients (ou, en relance, ce qu'on s'est dit). */}
-        <div className={`flex min-w-0 flex-col gap-3 border-trait p-4 max-lg:order-1 ${troisColonnes ? "lg:border-r" : ""}`}>
-          {enCours ? enLigne.milieu : a.relance ? <PourquoiRelance a={a} /> : relances ? suite : (
-            <div className="flex flex-col gap-3">
-              <span className={etiq2}>L'accroche</span>
-              <p className="m-0 text-[15px] leading-[1.5] text-encre [text-wrap:pretty]">Nos recherches clients actives sur {a.ville || "la ville"}, pour recevoir leurs biens avant la mise en ligne.</p>
-              {recherches.length > 0 && (
-                <div className="flex flex-col">
-                  {recherches.map((q) => {
-                    const l = ligneRecherche(q);
-                    return (
-                      <React.Fragment key={q}>
-                        <div aria-hidden className="h-px bg-trait" />
-                        <div className="flex items-baseline justify-between gap-6 py-2 text-[13.5px]">
-                          <span className="min-w-0 text-encre">{l.gauche}</span>
-                          {l.droite && <span className="flex-none text-right tabular-nums text-encre">{l.droite}</span>}
-                        </div>
-                      </React.Fragment>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-          {essai && !enCours && <span className="text-[13.5px] leading-[1.5] text-ardoise">Essai : touchez Appeler pour simuler l'appel.</span>}
-        </div>
-
-        {/* Déjà appelé ? */}
-        {troisColonnes && <div className="flex min-w-0 flex-col gap-3 p-4 max-lg:order-2 max-lg:border-t max-lg:border-trait">
-          {enCours ? enLigne.droite : (
-            <span className="flex items-center justify-between gap-3">
-              <span className={etiq2}>Déjà appelé ?</span>
-              {deja && <button type="button" onClick={() => setDeja(false)} aria-label="Replier" className="grid h-6 w-6 place-items-center rounded-full text-ardoise hover:text-encre" style={{ background: "transparent" }}><X className="h-3.5 w-3.5" /></button>}
-            </span>
-          )}
-          {enCours ? null : !essai ? <ResumeAppel onAnalyser={onResume} onSansReponse={onSansNotes} occupe={resumeEnCours} />
-            : <span className="text-[13.5px] leading-[1.5] text-brume">En essai, l'appel se joue tout seul : touchez Appeler.</span>}
-        </div>}
-      </div>
-      {enCours && enLigne.pied && (
-        <>
-          <div aria-hidden className="h-px bg-trait" />
-          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">{enLigne.pied}</div>
-        </>
-      )}
-    </div>
+    <CarteEnLigne titre={nomLisible(a.nom)} sur={relances ? `Relances${a.ville ? ` · ${a.ville}` : ""}` : null}
+      personne={personne?.nom ? `${nomLisible(personne.nom)}${personne.fonction ? `, ${personne.fonction.charAt(0).toLowerCase()}${personne.fonction.slice(1)}` : ""}` : null}
+      alertes={[a.raison, a.reseau].filter(Boolean)} duree={enLigne?.duree || 0} onRaccrocher={enLigne.onRaccrocher} onAnnuler={enLigne.onAnnuler}
+      milieu={enLigne.milieu} droite={enLigne.droite} pied={enLigne.pied} />
   );
 }
 

@@ -725,6 +725,17 @@ $("detacher").addEventListener("click", async () => {
   await api.windows.create({ url: api.runtime.getURL(`fenetre.html?onglet=${onglet.id}&seule=1`), type: "popup", width: p?.w || 440, height: p?.h || 680, ...(p ? { left: p.x, top: p.y } : {}) });
   window.close();
 });
+// Le micro (2 déc. 2026, Jules : « qu'on ait le micro dans l'extension, on clique dessus et ça met une grande pop-up comme
+// un appel en gros ») : la page d'appel de Klocka (/AppelFenetre), centrée dans une grande fenêtre à part, avec la session
+// du navigateur ; la carte du mode appel pendant l'appel, puis la suite de l'appel. Le fond l'ouvre (posée dans une page,
+// la fenêtre n'a pas l'API des fenêtres dans Firefox).
+$("appel").addEventListener("click", async () => {
+  const largeur = Math.min(1240, screen.availWidth - 40);
+  const hauteur = Math.min(900, screen.availHeight - 40);
+  const r = await api.runtime.sendMessage({ quoi: "appel:ouvrir", largeur, hauteur, gauche: Math.round((screen.availWidth - largeur) / 2), haut: Math.round((screen.availHeight - hauteur) / 2) }).catch((e) => ({ error: e?.message || String(e) }));
+  if (r?.error) { fil.replaceChildren(ecranCentre(`La fenêtre d'appel ne s'est pas ouverte : ${r.error}`)); return; }
+  if (!dansPage) window.close();
+});
 if (dansPage) window.addEventListener("resize", appliquerZoom);
 if (seule) {
   window.addEventListener("resize", appliquerZoom);

@@ -1372,20 +1372,8 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
     return () => { fini = true; };
   }, [adresse.search, lienNote, repondre, embarque]);
 
-  // ?appel=<horodatage> : le micro de la carte profil, depuis n'importe quelle page. Chaque clic porte son heure : le même
-  // `?appel=1` deux fois de suite ne changeait pas l'adresse pour le routeur, et le deuxième clic ne lançait rien
-  // (25 nov. 2026, Jules : « ça marche plus »). Un clic se lance une fois, et pas s'il a plus de 15 s (page rechargée).
-  const appelsLances = useRef(new Set());
-  useEffect(() => {
-    if (!lienNote || repondre || embarque) return;
-    const v = new URLSearchParams(adresse.search).get("appel");
-    if (!v) return;
-    try { window.history.replaceState(window.history.state, "", adresse.pathname); } catch { /* adresse laissée telle quelle */ }
-    const le = Number(v);
-    if (appelsLances.current.has(v) || !(le > 0) || Date.now() - le > 15_000) return;
-    appelsLances.current.add(v);
-    lancerAppelLibre();
-  }, [adresse.search, adresse.key, lienNote, repondre, embarque]);
+  // ?appel=<horodatage> (le micro de l'assistant) : repris par l'écran d'appel AppelMicro depuis le 2 déc. 2026, la carte
+  // et la suite du mode appel.
 
   // Une conversation rouverte depuis l'historique (20 nov. 2026, Jules : « la conversation à gauche, les fiches à droite ») :
   // si elle a rangé une note ou enregistré un rendez-vous, ses fiches reviennent à droite.
@@ -1525,44 +1513,9 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
     else pousser({ role: "bloc", type: "enregistrement", donnees: { id, debut: new Date().toISOString(), appel: suivi ? { id: suivi.id } : libre ? { libre: true } : null, liens: liensNoteRef.current.map((l) => ({ cle: l.cle, genre: l.genre, nom: l.nom })) } });
     return id;
   };
-  // Le micro de la carte profil (25 nov. 2026, Jules : « on clique, ça enregistre, comme dans un appel ; ensuite on lie
-  // un agent », sur la capture de la carte « Appel enregistré ») : une conversation neuve, la carte de l'appel tout de
-  // suite, sans personne liée ; l'assistant la reconnaît au nom dit, ou on la lie avec « Lier », et au Raccrocher il
-  // relit et propose, comme après une fiche d'appel. Pas de question d'issue : on s'est parlé.
+  // Le micro de la carte profil (25 nov. 2026) ouvre depuis le 2 déc. 2026 l'écran d'appel du mode appel (AppelMicro) ;
+  // `appelLibre` reste pour les appels repris d'avant.
   const appelLibre = useRef(false);
-  // L'état du micro, lu à jour pendant qu'on attend la fin d'un enregistrement précédent.
-  const etatRdvRef = useRef(rdv.etat);
-  etatRdvRef.current = rdv.etat;
-  const lancerAppelLibre = async () => {
-    // Un appel dont la carte est dans le chat : on ne le double pas. Sinon, rien ne bloque (25 nov. 2026, Jules : « un
-    // enregistrement est déjà en cours alors que c'est faux ») : un enregistrement sans carte à l'écran est fermé (son
-    // texte gardé), un appel qui finit sa transcription est attendu, puis le nouvel appel part.
-    const carteVisible = rdv.etat === "ecoute" && fil.some((m) => m.role === "bloc" && m.type === "enregistrement" && !m.donnees?.fin && m.donnees?.id === rdv.id);
-    if (carteVisible) { toast("Un appel est déjà en cours : sa carte est dans le chat."); return; }
-    const fantome = rdv.etat === "ecoute";
-    appelSuivi.current = null;
-    if (fil.length) nouvelleConversation();
-    setLiensNote([]);
-    appelLibre.current = true;
-    // Pas de fiches à droite pendant cet appel (25 nov. 2026, Jules : « ne montre pas de fiches, enlève la fiche de droite »).
-    ouvrirPanneau({ fermer: true });
-    // La carte de l'appel tout de suite, au clic (25 nov. 2026, Jules : on ne doit pas voir passer l'écran du mode
-    // Enregistrement) ; le mode ne se pose qu'une fois le micro ouvert.
-    const provisoire = `appel-${Date.now()}`;
-    pousser({ role: "bloc", type: "enregistrement", donnees: { id: provisoire, demarrage: true, debut: new Date().toISOString(), appel: { libre: true }, liens: [] } });
-    try {
-      if (fantome) { enr.current = null; await rdv.terminer(); }
-      for (const t0 = Date.now(); etatRdvRef.current !== "repos" && Date.now() - t0 < 45_000;) await new Promise((ok) => setTimeout(ok, 250));
-      enr.current = null;
-      const id = await demarrerRdv(null, { libre: true, provisoire });
-      if (!id) {
-        setFil((f) => f.filter((m) => !(m.role === "bloc" && m.donnees?.id === provisoire)));
-        pousser({ role: "assistant", contenu: "Le micro n'a pas démarré : autorise-le dans le navigateur, puis reclique sur le micro de la carte profil." });
-        return;
-      }
-      setModeRdv("enregistrement");
-    } finally { appelLibre.current = false; }
-  };
   // Pendant la conversation, l'assistant relit ce qui a été dit et la fiche se met à jour à droite (20 nov. 2026,
   // Jules : « on les voit s'updater au fur et à mesure ») : à chaque fin de sujet (voir `verifierSujet`), pas à heure
   // fixe ; chaque lecture remplace la précédente ; rien n'est écrit sur les fiches avant le OK de la fin.

@@ -7,7 +7,7 @@ import { explicationDe } from "@/lib/explications-bail";
 import { base44 } from "@/api/base44Client";
 import { J, alpha } from "@/design/jetons";
 import { useEdition, ValeurEditable, ValeurForcee, TexteEditable, Bloc, forcee } from "./EditionEnPlace";
-import { InfoDot, nf } from "./SecteurChiffres";
+import { InfoDot, infoDe, nf } from "./SecteurChiffres";
 import { Visionneuse } from "@/components/preanalyse/AnalyseDocuments";
 import PanneauSource from "@/components/preanalyse/PanneauSource";
 import { ChiffresStrip } from "./SecteurChiffres";
@@ -452,7 +452,7 @@ function LigneFiscalite({ c, onSource }) {
     <div className="flex items-center justify-between gap-6 py-4 border-t border-trait first:border-t-0">
       <span className="flex flex-none items-center gap-2 whitespace-nowrap text-[14.5px] max-md:text-[13.5px] text-craie">
         <ValeurEditable champ={enEdition ? cheminCase("bail", c.id, "titre") : null} type="text">{c.titre}</ValeurEditable>
-        <InfoDot texte={c.info || c.detail} />
+        <InfoDot texte={c.info || c.detail} cle={`bail-${c.id}`} />
       </span>
       {cliquable ? (
         <button type="button" onClick={() => onSource({ ...c.source, titre: c.titre })} title="Voir la pièce"
@@ -547,7 +547,7 @@ export function ResumeBail({ cases, project, onSource, colonne = false }) {
           </div>
           <div className="text-[14px] text-ardoise mt-3 flex items-center gap-1.5">
             {loyer?.titre || "Prix du loyer"}{(mois > 0 || moisForce) && <> · soit <ValeurForcee cle="loyer_mensuel" type="text">{moisForce || euros(mois)}</ValeurForcee> HT/mois</>}
-            <InfoDot texte={loyer?.info || loyer?.detail} />
+            <InfoDot texte={infoDe(project, "bail-loyer", loyer?.info || loyer?.detail)} cle="bail-loyer" />
           </div>
         </div>
         {(signature?.valeur || depot?.valeur) && (
@@ -566,7 +566,7 @@ export function ResumeBail({ cases, project, onSource, colonne = false }) {
         <div className="k-carte p-7 max-md:p-5">
           <TitreCarte>Charges &amp; fiscalité</TitreCarte>
           <div className="mt-2">
-            {fiscalite.map((c) => <LigneFiscalite key={c.id} c={c} onSource={onSource} />)}
+            {fiscalite.map((c) => <LigneFiscalite key={c.id} c={{ ...c, info: infoDe(project, `bail-${c.id}`, c.info || c.detail) }} onSource={onSource} />)}
           </div>
         </div>
         </Bloc>

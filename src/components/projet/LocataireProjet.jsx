@@ -1,5 +1,5 @@
 import React from "react";
-import { nf, InfoDot } from "./SecteurChiffres";
+import { nf, InfoDot, infoDe } from "./SecteurChiffres";
 import { useEdition, estMasque, ValeurEditable, ValeurForcee, forcee, Bloc, dateIso } from "./EditionEnPlace";
 import { Carte, TitreCarte } from "./Cartes";
 import { dureeDepuis, dureeJusque, dateLongue, moisEntre } from "./durees";
@@ -90,14 +90,14 @@ function Anneau({ part, texte, children = null, aGauche = false }) {
 
 // `champ` : le champ du projet que la case modifie au clic ; `force` : la
 // valeur forcée, pour ce qui se calcule (le loyer par mois).
-function Case({ valeur, label, info, champ = null, type = "number", force = null }) {
+function Case({ valeur, label, info, champ = null, type = "number", force = null, cleInfo = null }) {
   const texte = valeur || "—";
   return (
     <div>
       <div className={`text-[32px] max-md:text-[21px] font-medium tracking-[-0.02em] leading-none max-md:leading-tight ${valeur ? "text-encre" : "text-brume"}`} style={{ fontVariantNumeric: "tabular-nums" }}>
         {force ? <ValeurForcee cle={force}>{texte}</ValeurForcee> : <ValeurEditable champ={champ} type={type}>{texte}</ValeurEditable>}
       </div>
-      <div className="text-[13px] text-ardoise mt-2.5 flex items-center gap-1.5">{label}<InfoDot texte={info} /></div>
+      <div className="text-[13px] text-ardoise mt-2.5 flex items-center gap-1.5">{label}<InfoDot texte={info} cle={cleInfo} /></div>
     </div>
   );
 }
@@ -151,7 +151,7 @@ export default function LocataireProjet({ project, friseLue = null, aDroite = nu
             <TitreCarte titre="Le bail en place" />
             <div className="grid grid-cols-2 gap-x-10 max-md:gap-x-6 gap-y-8 max-md:gap-y-6 pt-6">
               {/* Chaque chiffre se masque seul (26 nov. 2026, Jules : « juste le loyer annuel »). */}
-              {bail.map((c) => <Bloc key={c.label} id={`locataire-${c.champ || c.force}`} titre={c.label}><Case {...c} /></Bloc>)}
+              {bail.map((c) => { const id = `locataire-${c.champ || c.force}`; return <Bloc key={c.label} id={id} titre={c.label}><Case {...c} info={infoDe(project, id, c.info)} cleInfo={id} /></Bloc>; })}
             </div>
           </Carte>
           </Bloc>

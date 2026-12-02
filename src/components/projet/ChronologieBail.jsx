@@ -13,8 +13,9 @@ import { PointsDeLaFrise } from "./CasesProjet";
 // du dossier dans l'étape même, à sa page, le passage surligné, et devient « Masquer la source ». À gauche, le rail des
 // étapes (mois et année), relié d'un fil, pour sauter à une date.
 //
-// Aux jalons de la frise (prise d'effet, période ferme, triennales, échéance) s'ajoutent, déduits d'eux, les derniers
-// jours pour donner congé (six mois avant chaque sortie) et Aujourd'hui.
+// La frise montre les points de la liste « Points de la frise », et Aujourd'hui ; rien d'autre (2 déc. 2026, Jules : « ça
+// rajoute des points dans le visuel ; je n'ai pas saisi le 1er juillet 1975 »). Le dernier jour pour donner congé (six
+// mois avant une sortie) n'est plus un point à part : il se lit dans le texte de la sortie.
 
 const longue = (d) => d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
 const moisEntre = (a, b) => (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth()) - (b.getDate() < a.getDate() ? 1 : 0);
@@ -23,7 +24,16 @@ const duree = (m) => {
   const mois = m % 12;
   return [ans ? `${ans} an${ans > 1 ? "s" : ""}` : "", mois ? `${mois} mois` : ""].filter(Boolean).join(" et ") || "moins d'un mois";
 };
-const moinsSix = (d) => { const x = new Date(d); x.setMonth(x.getMonth() - 6); return x; };
+// Six mois avant, au même jour, ou au dernier jour du mois s'il est plus court : le 31 décembre donne le 30 juin (setMonth
+// seul passait au 1er juillet).
+const moinsSix = (d) => {
+  const x = new Date(d);
+  const jour = x.getDate();
+  x.setDate(1);
+  x.setMonth(x.getMonth() - 6);
+  x.setDate(Math.min(jour, new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate()));
+  return x;
+};
 const euros = (n) => `${Math.round(n).toLocaleString("fr-FR")} €`;
 
 /** Pure : les étapes, dans l'ordre des dates, Aujourd'hui compris. `jalons` : ceux de la frise (dates en Date). */
@@ -38,17 +48,6 @@ export function etapesDuBail(jalons, { maintenant = new Date(), loyer = null, lo
   const etapes = [];
   for (const j of jalons) {
     const date = new Date(j.date);
-    if (/^triennale-|^fin$/.test(j.cle)) {
-      const limite = moinsSix(date);
-      const passe = limite < auj;
-      etapes.push({
-        cle: `conge-${j.cle}`, date: limite, quoi: `Limite de congé · ${j.cle === "fin" ? "fin du bail" : j.label.replace(" échéance triennale", " triennale")}`,
-        texte: passe && date > auj
-          ? `Dernier jour pour donner congé à cette échéance. <span class="k-chrono-alerte">Ce délai est passé</span> : le locataire ne peut plus partir le ${longue(date)}${sortieLibre ? ` ; sa prochaine sortie possible est le <strong>${longue(sortieLibre.date)}</strong>` : ""}.`
-          : `Dernier jour pour que le locataire donne congé ${j.cle === "fin" ? "ou demande le renouvellement, pour la fin du bail" : `à la ${j.label.toLowerCase()}`}, six mois avant elle.`,
-        source: true,
-      });
-    }
     let texte;
     if (j.cle === "debut") {
       const ans = fin && debut ? Math.round(moisEntre(debut, fin) / 12) : null;
@@ -59,7 +58,10 @@ export function etapesDuBail(jalons, { maintenant = new Date(), loyer = null, lo
       const conge = moinsSix(date);
       texte = `Fin d'une période de trois ans, et révision possible du loyer sur l'indice prévu au bail. ${conge < auj && date > auj ? "Le délai de congé étant passé, le bail continue : rien ne change pour l'investisseur." : `Le locataire peut partir s'il a donné congé avant le <strong>${longue(conge)}</strong>.`}`;
     } else if (j.cle === "fin") {
-      texte = "Fin du bail. Sans congé ni renouvellement, il se <strong>prolonge tacitement</strong> aux mêmes conditions.";
+      const conge = moinsSix(date);
+      texte = `Fin du bail. Sans congé ni renouvellement, il se <strong>prolonge tacitement</strong> aux mêmes conditions. ${conge < auj && date > auj
+        ? `<span class="k-chrono-alerte">Le délai pour donner congé à cette date est passé</span>${sortieLibre ? ` ; la prochaine sortie possible est le <strong>${longue(sortieLibre.date)}</strong>` : ""}.`
+        : `Le congé ou la demande de renouvellement se donne au plus tard le <strong>${longue(conge)}</strong>, six mois avant.`}`;
     } else {
       texte = j.detail || "";
     }

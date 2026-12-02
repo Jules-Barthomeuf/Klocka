@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Star } from "lucide-react";
 import { base44 } from "@/api/base44Client";
+import { forcee, useEdition } from "./EditionEnPlace";
 
 // Les chiffres du secteur d'un projet, lus par le serveur (voir
 // server/projet-secteur.js) : agglomération, centre-ville, résidentiel du
@@ -40,11 +41,23 @@ export function Etoiles({ note, sur = 5 }) {
 
 // Pastille « i » : comment lire le chiffre. Ouvre au survol et au clic, pour
 // rester utilisable sur mobile où il n'y a pas de survol.
-export function InfoDot({ texte }) {
+// Le texte d'un « i » se règle dans l'éditeur (2 déc. 2026, Jules : « comment on règle les infos dans le petit i ») : la
+// correction se garde sur le projet, dans valeurs_forcees (« info_<clé> »), et l'emporte sur le texte d'origine, au client
+// aussi ; vidée, le texte d'origine revient.
+const cheminInfo = (cle) => `valeurs_forcees.info_${cle}`;
+
+/** Le texte du « i » d'une clé : la correction gardée sur le projet, sinon `defaut`. */
+export function infoDe(project, cle, defaut = null) {
+  return (cle && forcee(project, `info_${cle}`)) || defaut;
+}
+
+export function InfoDot({ texte, cle = null }) {
+  const edition = useEdition();
   const [open, setOpen] = useState(false);
   // Au téléphone, la bulle centrée sur la pastille sortait de l'écran près
   // d'un bord : elle s'y pose en position fixe, bornée à la largeur de l'écran.
   const [place, setPlace] = useState(null);
+  if (cle && edition?.onChamp) return <InfoEditable texte={texte} cle={cle} edition={edition} />;
   if (!texte) return null;
   const mesurer = (el) => {
     if (typeof window === "undefined" || window.innerWidth >= 768 || !el) return setPlace(null);
@@ -83,6 +96,38 @@ export function InfoDot({ texte }) {
   );
 }
 
+
+/** Le « i » dans l'éditeur : au clic, son texte s'écrit dans la bulle ; il s'enregistre en sortant du champ ou par Entrée. */
+function InfoEditable({ texte, cle, edition }) {
+  const [ouvert, setOuvert] = useState(false);
+  const [brouillon, setBrouillon] = useState("");
+  const depart = React.useRef("");
+  const ferme = React.useRef(false);
+  const fermer = (garder) => {
+    if (ferme.current) return;
+    ferme.current = true;
+    setOuvert(false);
+    if (garder && brouillon.trim() !== depart.current.trim()) edition.onChamp(cheminInfo(cle), brouillon.trim(), true);
+  };
+  return (
+    <span className="relative inline-flex align-middle normal-case tracking-normal" onClick={(e) => e.stopPropagation()}>
+      <button type="button" aria-label={texte ? "Modifier l'info" : "Ajouter une info"} title={texte ? `${texte}\n\nCliquer pour modifier` : "Ajouter une info au survol"}
+        onClick={() => { const v = texte || ""; depart.current = v; ferme.current = false; setBrouillon(v); setOuvert(true); }}
+        className={`flex h-[15px] w-[15px] items-center justify-center rounded-full border text-[11px] leading-none transition-colors ${texte ? "border-menthe-clair text-menthe-clair" : "border-dashed border-encre/25 text-brume hover:border-menthe-clair hover:text-menthe-clair"}`}
+        style={{ background: "transparent" }}>
+        i
+      </button>
+      {ouvert && (
+        <span className="absolute bottom-[calc(100%+8px)] left-1/2 z-40 w-72 -translate-x-1/2 rounded-[10px] border border-bord bg-surface-pleine p-2 shadow-xl max-md:w-[min(288px,calc(100vw-24px))]">
+          <textarea autoFocus rows={3} value={brouillon} onChange={(e) => setBrouillon(e.target.value)} onBlur={() => fermer(true)}
+            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); fermer(true); } if (e.key === "Escape") fermer(false); }}
+            placeholder="Le texte au survol du « i » (vide : celui d'origine)" aria-label="Texte de l'info"
+            className="block w-full resize-none rounded-[6px] border-0 bg-transparent px-1.5 py-1 text-[12.5px] leading-[1.6] text-encre outline-none placeholder:text-brume max-md:text-[16px]" />
+        </span>
+      )}
+    </span>
+  );
+}
 
 export function ChiffresStrip({ chiffres, className = "mb-5" }) {
   const list = (chiffres || []).filter((c) => c && c.valeur != null && c.valeur !== "");

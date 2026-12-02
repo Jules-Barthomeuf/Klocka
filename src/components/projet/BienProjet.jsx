@@ -6,7 +6,7 @@ import { toast } from "@/components/ui/avis";
 import PlanCadastral from "./PlanCadastral";
 import { nf } from "./SecteurChiffres";
 import { useEdition, ValeurEditable, Bloc } from "./EditionEnPlace";
-import { InfoDot } from "./SecteurChiffres";
+import { InfoDot, infoDe } from "./SecteurChiffres";
 import { Carte, EnTeteOnglet } from "./Cartes";
 import ContexteVente from "./ContexteVente";
 import { ApercuGeorisques } from "./LocataireLiensSociaux";
@@ -28,7 +28,7 @@ function CarteInfo({ id, label, valeur, sous, info, champ, type = "text", champS
     <Carte className="flex h-full min-w-0 flex-col px-6 pb-6 pt-[22px] max-md:px-5">
       <div className="mb-5 flex items-center gap-1.5">
         <span className="min-w-0 truncate text-[16px] font-medium text-encre">{label}</span>
-        <InfoDot texte={info} />
+        <InfoDot texte={info} cle={id} />
       </div>
       <span className={`text-[30px] max-md:text-[24px] leading-[1.15] tracking-[-0.02em] ${valeur ? "text-encre" : "text-brume"}`} style={{ fontVariantNumeric: "tabular-nums", textWrap: "balance" }}>
         <ValeurEditable champ={champ} type={type}>{valeur || "—"}</ValeurEditable>
@@ -203,7 +203,8 @@ export default function BienProjet({ project, isPublic = false }) {
     // lisaient comme un seul.
     { id: "bien-vente", champ: "derniere_vente_annee", champSous: enEdition ? "derniere_vente_prix" : null, valeur: project.derniere_vente_annee ? String(project.derniere_vente_annee) : null, sous: prixVente, label: "Dernière vente", info: "L'année et le prix de la dernière mutation des murs, d'après les ventes publiées (DVF) ou l'acte." },
     // La dernière vente ne se montre que si on l'a trouvée, même dans l'éditeur (30 oct. 2026, Jules).
-  ].filter((l) => l.valeur || (enEdition && l.id !== "bien-vente"));
+  ].filter((l) => l.valeur || (enEdition && l.id !== "bien-vente"))
+    .map((l) => ({ ...l, info: infoDe(project, l.id, l.info) }));
   const plans = plansDuProjet(project);
   // La parcelle, quand aucun plan n'est importé : lue par le serveur, ou celle gardée pour le lien public.
   const avecId = !!project.id && project.id !== "apercu";

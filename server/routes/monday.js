@@ -37,7 +37,7 @@ export function monterMonday(app) {
     try { ok(res, await fn(u, req)); } catch (e) { res.status(e.status || 502).json({ error: `Twenty ne répond pas : ${e.message}`.slice(0, 300) }); }
   });
   app.get('/api/crm/klocka/carte', equipe(async (u, req) => (await import('../crm/klocka.js')).carteClients({ frais: req.query.frais === '1' })));
-  app.get('/api/crm/klocka/:objet/:id', equipe(async (u, req) => ({ fiche: await (await import('../crm/klocka.js')).ficheKlocka(req.params.objet, req.params.id) })));
+  app.get('/api/crm/klocka/:objet/:id', equipe(async (u, req) => ({ fiche: await (await import('../crm/klocka.js')).ficheKlocka((await ecran()).reel(req.params.objet), req.params.id) })));
   app.put('/api/crm/ecran-ordre', crm(async (u, req) => (await ecran()).poserOrdre(quiDe(u, req), req.body?.espace, req.body?.pages)));
   const filtresDe = (req) => { try { const f = JSON.parse(String(req.query.filtres || '[]')); return Array.isArray(f) ? f.slice(0, 20) : []; } catch { return []; } };
   app.get('/api/crm/ecran-photo/:id', wrap(async (req, res) => {
@@ -50,7 +50,7 @@ export function monterMonday(app) {
   }));
   app.get('/api/crm/ecran-modeles', crm(async (u, req) => (await ecran()).modeles(quiDe(u, req))));
   app.patch('/api/crm/ecran-taches/:id', crm(async (u, req) => (await ecran()).cocherTache(quiDe(u, req), req.params.id, !!req.body?.faite)));
-  app.get('/api/crm/ecran/:objet', crm(async (u, req) => (await ecran()).page(quiDe(u, req), req.params.objet, { q: String(req.query.q || ''), tri: req.query.tri || null, sens: req.query.sens === 'desc' ? 'desc' : 'asc', apres: req.query.apres || null, filtres: filtresDe(req) })));
+  app.get('/api/crm/ecran/:objet', crm(async (u, req) => (await ecran()).page(quiDe(u, req), req.params.objet, { q: String(req.query.q || ''), tri: req.query.tri || null, sens: req.query.sens === 'desc' ? 'desc' : 'asc', apres: req.query.apres || null, filtres: filtresDe(req), ecran: true })));
   app.get('/api/crm/ecran/:objet/chercher', crm(async (u, req) => (await ecran()).chercherLien(quiDe(u, req), req.params.objet, String(req.query.q || ''))));
   app.post('/api/crm/ecran/:objet', crm(async (u, req) => (await ecran()).ajouter(quiDe(u, req), req.params.objet, req.body?.nom, req.body?.valeurs)));
   app.post('/api/crm/ecran/:objet/lot', crm(async (u, req) => (await ecran()).lot(quiDe(u, req), req.params.objet, req.body || {})));
@@ -58,7 +58,7 @@ export function monterMonday(app) {
     const u = currentUser(req);
     if (!u) return res.status(401).json({ error: 'Connexion requise.' });
     try {
-      const r = await (await ecran()).exporter(quiDe(u, req), req.params.objet, { q: String(req.query.q || ''), tri: req.query.tri || null, sens: req.query.sens === 'desc' ? 'desc' : 'asc', filtres: filtresDe(req), colonnes: String(req.query.colonnes || '').split(',').filter(Boolean) });
+      const r = await (await ecran()).exporter(quiDe(u, req), req.params.objet, { q: String(req.query.q || ''), tri: req.query.tri || null, sens: req.query.sens === 'desc' ? 'desc' : 'asc', filtres: filtresDe(req), colonnes: String(req.query.colonnes || '').split(',').filter(Boolean), ecran: true });
       res.set('Content-Type', 'text/csv; charset=utf-8');
       res.set('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(r.nom)}`);
       res.send(r.csv);

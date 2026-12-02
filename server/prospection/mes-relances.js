@@ -44,9 +44,10 @@ export function ordonner(lignes) {
  * de l'équipe, rien de noté) : on le demande à toute l'équipe.
  */
 export function proprietaireDe({ fiche = null, agence = null, appels = [] } = {}) {
-  const ref = [fiche?.referent, agence?.referent].map(bas).find(deLEquipe);
-  if (ref) return { qui: ref, candidats: [ref] };
   const non = new Set([...(fiche?.pas_a_moi || []), ...(agence?.pas_a_moi || [])].map(bas));
+  // Un référent qui a dit « Pas à moi » ne fait plus foi (2 déc. 2026, Jules).
+  const ref = [fiche?.referent, agence?.referent].map(bas).find((e) => deLEquipe(e) && !non.has(e));
+  if (ref) return { qui: ref, candidats: [ref] };
   const mc = agence?.monday_connu;
   const vus = [...appels].sort((x, y) => String(x.le).localeCompare(String(y.le))).map((x) => x.par);
   const sur = mc && (mc.confiance === 'sure' || ['téléphone', 'mail', 'un de ses agents'].includes(mc.par)) ? [mc.qui] : [];
@@ -122,9 +123,13 @@ export async function mesRelances(user, { maintenantD = new Date(), plus = false
   // supprimée n'est jamais remplacée.
   let lot = Records.filter(LOT, { par: moi, jour })[0] || null;
   if (!lot) lot = Records.create(LOT, { par: moi, jour, items: completerLot([], ordre, PAR_JOUR), plus: 0, cree_le: maintenantD.toISOString() });
-  else if (plus) {
-    const items = completerLot(lot.items || [], ordre, (lot.items || []).length + PAR_JOUR);
-    lot = Records.update(LOT, lot.id, { items, plus: (lot.plus || 0) + 1 });
+  else if (plus || lot.a_completer > 0) {
+    // « Pas à moi » libère sa place : la suivante la prend (2 déc. 2026), en plus de « 5 de plus ».
+    const avant = (lot.items || []).length;
+    const items = completerLot(lot.items || [], ordre, avant + (lot.a_completer || 0) + (plus ? PAR_JOUR : 0));
+    const comble = Math.min(lot.a_completer || 0, items.length - avant);
+    // Rien à écrire quand aucune relance n'attend (la lecture revient toutes les deux minutes).
+    if (plus || items.length !== avant) lot = Records.update(LOT, lot.id, { items, a_completer: (lot.a_completer || 0) - comble, plus: (lot.plus || 0) + (plus ? 1 : 0) });
   }
   const items = lot.items || [];
   const appelsDuJour = Records.list(APPEL).filter((x) => bas(x.par) === moi && !x.essai && x.etat === 'valide' && x.le && R.jourDe(new Date(x.le)) === jour);
@@ -168,8 +173,39 @@ export function repondreAMoi({ agent_id = null, agence_id = null, oui }, user) {
   const [entite, x] = cible;
   const avant = { entite, id: x.id, referent: x.referent || null, pas_a_moi: x.pas_a_moi || [] };
   if (oui) Records.update(entite, x.id, { referent: moi, referent_le: new Date().toISOString(), pas_a_moi: (x.pas_a_moi || []).filter((e) => bas(e) !== moi) });
-  else Records.update(entite, x.id, { pas_a_moi: [...new Set([...(x.pas_a_moi || []), moi])] });
+  else Records.update(entite, x.id, { pas_a_moi: [...new Set([...(x.pas_a_moi || []), moi])], ...(bas(x.referent) === moi ? { referent: null } : {}) });
   return { ok: true, avant };
+}
+
+/**
+ * « Pas à moi » sur une relance de mon lot (2 déc. 2026, Jules : « on peut juste dire Pas à moi à une relance, ça va
+ * l'enlever de la personne ») : l'agent n'est plus à moi (comme « Non » à « Est-ce à toi ? »), la relance sort de mon
+ * lot et sa place se remplit de la suivante. Elle va à l'autre analyste qui l'a appelé, sinon « Est-ce à toi ? » est
+ * posé aux autres. Rend { ok, avant } pour « Annuler ».
+ */
+export function pasAMoi(cle, user, { maintenantD = new Date() } = {}) {
+  const moi = bas(user?.email);
+  const jour = R.jourDe(maintenantD);
+  const lot = Records.filter(LOT, { par: moi, jour })[0];
+  const place = (lot?.items || []).findIndex((x) => x.cle === cle && !x.supprimee);
+  if (place < 0) return { ok: false, error: 'Cette relance n\'est pas dans les tiennes du jour.' };
+  const item = lot.items[place];
+  const r = repondreAMoi({ agent_id: item.agent_id || null, agence_id: item.agence_id || null, oui: false }, user);
+  if (!r.ok) return r;
+  Records.update(LOT, lot.id, { items: lot.items.filter((_, i) => i !== place), a_completer: (lot.a_completer || 0) + 1 });
+  return { ok: true, avant: { ...r.avant, lot_id: lot.id, item, place } };
+}
+
+/** « Annuler » après « Pas à moi » : l'agent redevient le mien et la relance revient à sa place dans le lot. */
+export function annulerPasAMoi(avant, user = null) {
+  const r = annulerReponse(avant);
+  const lot = avant?.lot_id ? Records.get(LOT, avant.lot_id) : null;
+  if (lot && avant.item?.cle && (!user || lot.par === bas(user.email)) && !(lot.items || []).some((x) => x.cle === avant.item.cle)) {
+    const items = [...(lot.items || [])];
+    items.splice(Math.min(Number(avant.place) || 0, items.length), 0, avant.item);
+    Records.update(LOT, lot.id, { items, a_completer: Math.max(0, (lot.a_completer || 0) - 1) });
+  }
+  return r;
 }
 
 /** « Annuler » après une réponse : la fiche revient comme avant. */

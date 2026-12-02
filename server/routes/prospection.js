@@ -340,6 +340,19 @@ export function monterProspection(app) {
     if (!admin(req, res)) return;
     ok(res, (await MR()).annulerReponse(req.body?.avant));
   }));
+  // « Pas à moi » sur une relance du lot (2 déc. 2026) : l'agent n'est plus à moi, sa place se remplit ; « Annuler » le défait.
+  app.post('/api/prospection/mes-relances/pas-a-moi', wrap(async (req, res) => {
+    const user = admin(req, res);
+    if (!user) return;
+    const r = (await MR()).pasAMoi(String(req.body?.cle || ''), user);
+    if (!r.ok) return res.status(400).json({ error: r.error });
+    ok(res, r);
+  }));
+  app.post('/api/prospection/mes-relances/pas-a-moi/annuler', wrap(async (req, res) => {
+    const user = admin(req, res);
+    if (!user) return;
+    ok(res, (await MR()).annulerPasAMoi(req.body?.avant, user));
+  }));
   // Supprimer une relance de la carte : elle sort des relances, sa place du jour se libère ; « Annuler » la remet.
   app.post('/api/prospection/mes-relances/supprimer', wrap(async (req, res) => {
     const user = admin(req, res);

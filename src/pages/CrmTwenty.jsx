@@ -37,6 +37,8 @@ const AppelClient = lazy(() => import("@/components/clients/AppelClient"));
 // Les prospects aussi, et ceux de K Partners (28 nov. 2026, Jules : « depuis le CRM, une personne ouvre la fiche comme
 // dans l'assistant, au milieu de la page »).
 const AVEC_FICHE_KLOCKA = new Set(["agentImmobilier", "clients", "prospects", "kpProspects", "kpClients"]);
+// La page Prospection Agent Immo (2 déc. 2026) lit le tableau Agent immobilier : ses lignes sont des agents comme les autres.
+const vrai = (singulier) => (singulier === "prospectionAgents" ? "agentImmobilier" : singulier);
 // Les colonnes que le tableau ne montre pas, quelles que soient ses vues dans Twenty (11 nov. 2026, Jules : « cache la
 // colonne entreprise dans clients ») ; le champ reste dans la fiche.
 const COLONNES_CACHEES = { clients: ["entreprise"] };
@@ -633,8 +635,8 @@ function Fiche({ objet, objets, id, onFermer, onOuvrir, onMail }) {
                 </Partie>
               )}
               {/* Les dossiers auxquels des notes l'ont lié (19 nov. 2026) : la fiche tournée autour de l'agent ou du client. */}
-              {OBJETS_SUIVIS.includes(objet.singulier) && (
-                <DossiersSuivis objet={objet.singulier} id={id} Partie={Partie} ouverte={ouverte("suivis", true)} onBasculer={() => basculer("suivis", true)} />
+              {OBJETS_SUIVIS.includes(vrai(objet.singulier)) && (
+                <DossiersSuivis objet={vrai(objet.singulier)} id={id} Partie={Partie} ouverte={ouverte("suivis", true)} onBasculer={() => basculer("suivis", true)} />
               )}
             {(data.liees || []).map((l) => (
               <Partie key={l.nom} titre={l.libelle} nombre={l.fiches.length} ouverte={ouverte(`liee:${l.nom}`, true)} onBasculer={() => basculer(`liee:${l.nom}`, true)}
@@ -1267,8 +1269,9 @@ export default function CrmTwenty() {
   // Le tableau Agences aussi (28 nov. 2026, Jules : « toutes les agences et agents ont la même carte ») : une agence ou un
   // mandataire ouvre la fiche commune (coordonnées, collaborateurs, résumé, historique) ; le genre lu sur la ligne la
   // nomme quand Klocka ne connaît pas encore l'agence.
-  const ouvrirLigne = async (singulier, id, nom = null, ligne = null) => {
-    if (!equipe || !(AVEC_FICHE_KLOCKA.has(singulier) || singulier === "agence")) { ouvrir(singulier, id); return; }
+  const ouvrirLigne = async (page, id, nom = null, ligne = null) => {
+    const singulier = vrai(page);
+    if (!equipe || !(AVEC_FICHE_KLOCKA.has(singulier) || singulier === "agence")) { ouvrir(page, id); return; }
     let cle = `twenty:${singulier}:${id}`;
     try {
       const r = await queryClient.fetchQuery({ queryKey: ["crm-klocka", singulier, id], queryFn: () => req("GET", `/api/crm/klocka/${singulier}/${id}`), staleTime: 5 * 60_000 });
@@ -1493,11 +1496,11 @@ export default function CrmTwenty() {
                       if (objet.local) return;
                       // La fiche de Klocka d'une personne ou d'une agence se cherche dès l'appui, pas au relâchement (28 nov. 2026,
                       // Jules : « que ça aille plus vite ») ; les autres tableaux préchargent leur fiche du CRM.
-                      if (equipe && (AVEC_FICHE_KLOCKA.has(objet.singulier) || objet.singulier === "agence")) queryClient.prefetchQuery({ queryKey: ["crm-klocka", objet.singulier, f.id], queryFn: () => req("GET", `/api/crm/klocka/${objet.singulier}/${f.id}`), staleTime: 5 * 60_000 });
+                      if (equipe && (AVEC_FICHE_KLOCKA.has(vrai(objet.singulier)) || objet.singulier === "agence")) queryClient.prefetchQuery({ queryKey: ["crm-klocka", vrai(objet.singulier), f.id], queryFn: () => req("GET", `/api/crm/klocka/${vrai(objet.singulier)}/${f.id}`), staleTime: 5 * 60_000 });
                       else queryClient.prefetchQuery({ queryKey: ["crm-fiche", objet.singulier, f.id], queryFn: () => req("GET", `${API}/${objet.singulier}/${f.id}`), staleTime: 30_000 });
                     }} onClick={() => ouvrirLigne(objet.singulier, f.id, nomDeFiche(f), f)} className={`block w-full truncate px-4 py-1.5 text-encre hover:text-menthe ${CLASSES_ALIGNEMENT[reglageDe(c).align || "gauche"].split(" ")[1]}`} style={{ background: "transparent" }}>
                       {/* L'étoile d'un agent préféré de l'équipe, devant son nom (20 nov. 2026, Jules). */}
-                      {objet.singulier === "agentImmobilier" && etoilesAgents?.length ? (
+                      {vrai(objet.singulier) === "agentImmobilier" && etoilesAgents?.length ? (
                         <span className="inline-flex max-w-full items-center gap-1.5 align-middle"><EtoileCrm nom={[f.prenom, affiche(c, f[c.nom], liensT)].filter(Boolean).join(" ")} etoiles={etoilesAgents} /><span className="truncate">{affiche(c, f[c.nom], liensT) || <span className="text-brume">Sans nom</span>}</span></span>
                       ) : (affiche(c, f[c.nom], liensT) || <span className="text-brume">Sans nom</span>)}
                     </button>

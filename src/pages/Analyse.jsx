@@ -426,7 +426,9 @@ export default function Analyse() {
       // La bande est posée par-dessus la page (k-cadre-l) : le contenu qui défile s'efface sous elle au lieu de passer
       // derrière le titre et les flèches ; au repos, rien n'est masqué.
       const el = e.currentTarget;
-      const masque = el.scrollTop > 0 ? "linear-gradient(to bottom, transparent 0, transparent 72px, #000 92px)" : "";
+      // Une coupe nette au bas de la bande, plus de fondu (2 déc. 2026, Jules : « la séparation avec la bande du haut, je ne
+      // veux pas que ce soit flou ; délimite bien ») : rien du contenu ne passe sous les 80 px de la bande.
+      const masque = el.scrollTop > 0 ? "linear-gradient(to bottom, transparent 0, transparent 80px, #000 80px)" : "";
       if (el.style.maskImage !== masque) { el.style.maskImage = masque; el.style.webkitMaskImage = masque; }
       return;
     }
@@ -569,7 +571,7 @@ export default function Analyse() {
           icônes au bord gauche du dossier, le titre au milieu de la place qui reste, coupé par « … » s'il est trop long,
           les gestes et les flèches à droite. */}
       {/* La bande ne prend les clics que sur ce qu'elle porte : la barre du chat, dessous à gauche, reste cliquable. */}
-      <header ref={bandeRef} className="pointer-events-none relative flex h-20 flex-none items-center gap-4 pr-[88px] [&>*]:pointer-events-auto"
+      <header ref={bandeRef} className="pointer-events-none relative flex h-20 flex-none items-center gap-4 border-b border-trait pr-[88px] [&>*]:pointer-events-auto"
         style={{ paddingLeft: (reduit ? 0 : largeurChat) + 32, transition: tire ? undefined : "padding-left 520ms cubic-bezier(0.22, 1, 0.36, 1)" }}>
         {/* Les deux icônes (assistant, tous les dossiers) au-dessus du panneau des parties : le bord gauche du dossier. */}
         <div ref={gaucheRef} id="bande-dossier-gauche" className="flex flex-none items-center gap-1" />

@@ -88,7 +88,9 @@ export async function pousserChiffresAgent(email, chiffres) {
   if (!a?.id) return { ignore: true, raison: 'agent absent de Twenty' };
   const f = (x) => (x?.min != null ? `${Math.round(x.min).toLocaleString('fr-FR')} · ${Math.round(x.mediane).toLocaleString('fr-FR')} · ${Math.round(x.max).toLocaleString('fr-FR')}` : null);
   await T.modifier(AGENTS, a.id, {
-    fichesRecues: chiffres.nb_fiches,
+    // Jamais à la baisse : la case range l'agent dans Mes agents ou en Prospection (server/crm/agents-fiches.js), et
+    // compte aussi des fiches que la Mémoire ne voit pas.
+    fichesRecues: Math.max(Number(a.fichesRecues) || 0, chiffres.nb_fiches || 0),
     villesFiches: (chiffres.villes || []).join(', ') || null,
     loyersFiches: f(chiffres.loyers),
     prixFiches: f(chiffres.prix),

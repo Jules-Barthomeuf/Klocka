@@ -44,6 +44,19 @@ export default function RelancesDuJour() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: CLE }),
     onError: (e) => { queryClient.invalidateQueries({ queryKey: CLE }); toast.error(e?.message || "La relance n'a pas été supprimée."); },
   });
+  // « Pas à moi » au survol d'une relance (2 déc. 2026, Jules) : l'agent n'est plus à moi, il sort de mon lot et sa place
+  // se remplit de la suivante ; « Annuler » le remet.
+  const pasAMoi = useMutation({
+    mutationFn: (x) => base44.request("POST", "/api/prospection/mes-relances/pas-a-moi", { body: { cle: x.cle } }),
+    onMutate: (x) => queryClient.setQueryData(CLE, (d) => (d ? { ...d, lot: (d.lot || []).filter((y) => y.cle !== x.cle) } : d)),
+    onSuccess: (r, x) => {
+      queryClient.invalidateQueries({ queryKey: CLE });
+      toast.success(`${libelleAgent(x)} n'est plus à toi`, {
+        action: { mot: "Annuler", faire: () => base44.request("POST", "/api/prospection/mes-relances/pas-a-moi/annuler", { body: { avant: r.avant } }).then(() => queryClient.invalidateQueries({ queryKey: CLE })) },
+      });
+    },
+    onError: (e) => { queryClient.invalidateQueries({ queryKey: CLE }); toast.error(e?.message || "La relance n'a pas été retirée."); },
+  });
   if (!data?.ok) return null;
   const lot = data.lot || [];
   const questions = (data.questions || []).filter((q) => !repondues.has(q.cle));
@@ -92,6 +105,12 @@ export default function RelancesDuJour() {
                     className={`flex min-w-0 flex-1 flex-col pt-px text-left ${x.fait ? "" : "group"}`} style={{ background: "transparent" }}>
                     <span className={`break-words text-[15px] leading-[1.4] ${x.fait ? "text-ardoise line-through decoration-ardoise" : "text-encre group-hover:text-menthe"}`}>{libelleAgent(x)}</span>
                   </button>
+                  {!x.fait && (
+                    <button type="button" onClick={() => pasAMoi.mutate(x)} title="Cet agent n'est pas le tien : la relance passe à celui qui l'a appelé"
+                      className="mt-px h-[22px] flex-none whitespace-nowrap rounded-full px-2 text-[12.5px] text-ardoise opacity-0 transition-opacity hover:bg-relief hover:text-encre focus-visible:opacity-100 group-hover/ligne:opacity-100 max-md:opacity-100" style={{ background: "transparent" }}>
+                      Pas à moi
+                    </button>
+                  )}
                   {!x.fait && (
                     <button type="button" onClick={() => supprimer.mutate(x)} aria-label={`Supprimer la relance : ${libelleAgent(x)}`} title="Supprimer la relance"
                       className="mt-px grid h-[22px] w-[22px] flex-none place-items-center rounded-full text-ardoise opacity-0 transition-opacity hover:text-alerte focus-visible:opacity-100 group-hover/ligne:opacity-100 max-md:opacity-100" style={{ background: "transparent" }}>

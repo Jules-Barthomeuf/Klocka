@@ -100,6 +100,21 @@ function FauxDrive({ onFermer, onChoisir }) {
 
 const rien = () => {};
 
+/** Les champs de la Fiche du bien, pour la planche (la vraie page montre InfosDuBien). */
+function ChampsExemple() {
+  const champs = [["Adresse", "12 rue Kéréon, Quimper"], ["Surface", "86 m²"], ["Loyer annuel HT HC", "24 000 €"], ["Prix FAI", "380 000 €"], ["Locataire", "SARL RIMEL"], ["Activité", "Prêt-à-porter"]];
+  return (
+    <div className="grid gap-2">
+      {champs.map(([k, v]) => (
+        <label key={k} className="flex flex-col gap-1">
+          <span className="text-[12px] text-ardoise">{k}</span>
+          <input defaultValue={v} className="h-8 rounded-[10px] border-0 bg-barre px-3 text-[13.5px] text-encre outline-none" />
+        </label>
+      ))}
+    </div>
+  );
+}
+
 export default function PlancheDataRoom() {
   const user = useUser();
   const [style, setStyle] = useState("pleine");
@@ -107,6 +122,7 @@ export default function PlancheDataRoom() {
   const [etape, setEtape] = useState(null); // null | drive | import
   const [imp, setImp] = useState(null);
   const urls = useRef({});
+  const typesCrees = useRef([]);
   // Les faux PDF, fabriqués une fois à l'ouverture.
   useEffect(() => {
     let fini = false;
@@ -146,8 +162,10 @@ export default function PlancheDataRoom() {
     setImp({ statut: "lecture", dossier: { nom: DRIVE.nom, url: null }, total: FICHIERS.length, lus: fichiers.filter((f) => f.etat !== "attente").length, fichiers });
   };
   const fermer = () => { setEtape(null); setImp(null); };
+  // Un type créé dans la relecture (« Liste de réserve ») : il devient une carte de la Data Room à l'ajout.
+  const simulerType = async (titre) => { const t = { id: `perso_${typesCrees.current.length + 1}`, titre }; typesCrees.current.push(t); return t; };
   const ajouter = async (choix) => {
-    setEmplacements((liste) => liste.map((e) => {
+    setEmplacements((liste) => [...liste, ...typesCrees.current.filter((t) => !liste.some((e) => e.id === t.id) && choix.some((c) => c.type === t.id)).map((t) => ({ id: t.id, titre: t.titre, attendus: 0, perso: true, libre: true, documents: [] }))].map((e) => {
       const ajout = choix.filter((c) => (c.type || "autre") === e.id).map((c) => doc(`n-${c.id}`, c.nom, FICHIERS.find((f) => f.id === c.id)?.taille || 0, null, "", urls.current[c.id] || null));
       return ajout.length ? { ...e, documents: [...e.documents, ...ajout] } : e;
     }));
@@ -175,7 +193,7 @@ export default function PlancheDataRoom() {
       </div>
       <div className={style === "pleine" ? "grid gap-x-3 gap-y-5 sm:grid-cols-2 xl:grid-cols-3" : "grid gap-3 sm:grid-cols-2 xl:grid-cols-3"}>
         {emplacements.map((e) => (
-          <Depot key={e.id} e={e} occupe={false} style={style}
+          <Depot key={e.id} e={e} occupe={false} style={style} infos={e.id === "fiche" ? <ChampsExemple /> : null}
             onDeposer={rien} onDrive={() => setEtape("drive")} onVoir={rien} onRetirer={rien} onRetirerType={rien} onContexte={rien} onAnalyser={rien} />
         ))}
         <NouveauType occupe={false} onImporter={() => Promise.resolve()} style={style} />
@@ -187,7 +205,7 @@ export default function PlancheDataRoom() {
         <div role="dialog" aria-modal="true" aria-label="Importer depuis Google Drive" onClick={(e) => { if (e.target === e.currentTarget) fermer(); }}
           className="animate-in fade-in fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-6 backdrop-blur-sm duration-200 max-md:p-3">
           <div className="flex h-[min(88vh,820px)] w-full max-w-[1180px] flex-col overflow-hidden rounded-bloc border border-bord-vif bg-fond text-encre shadow-[0_30px_80px_rgba(0,0,0,.5)]">
-            <Relecture imp={imp} cases={CASES} base="" simuler={ajouter} simulerImport={simulerImport} onRecommencer={fermer} onFermer={fermer}
+            <Relecture imp={imp} cases={CASES} base="" simuler={ajouter} simulerImport={simulerImport} simulerType={simulerType} onRecommencer={fermer} onFermer={fermer}
               onFini={fermer} />
           </div>
         </div>,

@@ -1,19 +1,19 @@
 # État de la plateforme
 
-Écrit le 01/12/2026 par `npm run etat`, sur les 30 derniers jours. Ne le modifiez pas à la main : il est réécrit.
+Écrit le 02/12/2026 par `npm run etat`, sur les 30 derniers jours. Ne le modifiez pas à la main : il est réécrit.
 
 Ce fichier existe pour qu'une session de travail connaisse l'usage réel avant de proposer quoi que ce soit. Les écrans Suivi et Coûts IA disent la même chose, en plus détaillé.
 
 ## Qui travaille
 
-6 personnes, 5 211 pages ouvertes, 0 demandes à l'assistant, 27 actions exécutées.
+6 personnes, 5 065 pages ouvertes, 0 demandes à l'assistant, 27 actions exécutées.
 
 | Personne | Pages | IA | Actions | Vu le |
 | --- | ---: | ---: | ---: | --- |
-| jules.b@klocka.immo (équipe) | 3 895 | 0 | 24 | 01/12/2026 |
-| admin.stress@test.local (équipe) | 1 022 | 0 | 2 | 30/11/2026 |
+| jules.b@klocka.immo (équipe) | 3 755 | 0 | 24 | 02/12/2026 |
+| admin.stress@test.local (équipe) | 1 020 | 0 | 2 | 30/11/2026 |
 | admin@klocka.local (équipe) | 156 | 0 | 0 | 27/11/2026 |
-| test.mandataire@kpartners.fr | 133 | 0 | 0 | 14/11/2026 |
+| test.mandataire@kpartners.fr | 129 | 0 | 0 | 14/11/2026 |
 | jules.btmf@gmail.com (équipe) | 5 | 0 | 0 | 08/11/2026 |
 | nora.l@klocka.immo | 0 | 0 | 1 | — |
 
@@ -21,28 +21,28 @@ Ce fichier existe pour qu'une session de travail connaisse l'usage réel avant d
 
 L'ordre est celui de l'usage, pas celui du menu. Une page en tête mérite le soin qu'on donne à ce qui sert tous les jours ; une page absente de cette liste n'est pas ouverte.
 
-- **Analyse** — 1 178 (23 %)
-- **Dashboard** — 691 (13 %)
-- **MandataireBiens** — 558 (11 %)
-- **CrmTwenty** — 551 (11 %)
+- **Analyse** — 1 201 (24 %)
+- **Dashboard** — 681 (13 %)
+- **CrmTwenty** — 555 (11 %)
+- **MandataireBiens** — 465 (9 %)
+- **Prospection** — 425 (8 %)
 - **AdminProjets** — 424 (8 %)
-- **Prospection** — 423 (8 %)
 - **ProjetDetail** — 177 (3 %)
 - **Personnalisation** — 126 (2 %)
 - **Home** — 113 (2 %)
 - **Statistiques** — 73 (1 %)
 - **SimulateurRentabilite** — 70 (1 %)
-- **MandataireProspection** — 58 (1 %)
-- Le reste, sous 1 % : Monitoring, MandatsMandataires, Outils, KVacance, PlancheAnalyse, MandataireTableauDeBord, KData, AdminUtilisateurs, KPatrimoine, PlancheDossiers, Jeux, Productivite, SuiviAppels, MandataireDocuments, AdminSuggestions, MandataireClients, Emailing, AdminModeles, PlancheVerre, AdminPresentations, SuiviActivite, Offres, KTransactions, PlancheJeux, KZoning, public, PlancheFiche, PlancheAppel, MemoireKlocka, PlancheVacance, Cerveau, PlancheDossier, PlancheChronologie, KExpertise, SimulateurPublic, AdminBanque, KProspective, Tokimo, KFoncier, AccesPages, PlancheMarche, KEstimation, VisioEssai, Nouveautes, PlancheAttente, MandataireDossier, AdminClients, AdminMandataires, AdminAccesCrm, tokimo, Semaine, MandataireMarche, MandataireEstimation, PlancheLocataire, ValeurLocative, SuiviAudience, Productivit%C3%A9, Producitivt%C3%A9, PlancheApresAppel, MandataireProjets, MandataireMandat, PlancheProjets, Agents, Automatismes, PlancheCartes, Users, SuiviExtension, Assistant, ALX, SuiviReunion, PlancheCarte, MandataireOffMarket, SuiviCorrections, SignerBon, klocka.immo, SuiviMandataires, MesProjets, AdminEquipe
+- **MandataireProspection** — 55 (1 %)
+- Le reste, sous 1 % : Monitoring, Outils, KVacance, PlancheAnalyse, KData, AdminUtilisateurs, KPatrimoine, PlancheDossiers, Jeux, Productivite, SuiviAppels, MandataireTableauDeBord, AdminSuggestions, Emailing, AdminModeles, PlancheVerre, AdminPresentations, Offres, KTransactions, MandataireClients, MandatsMandataires, PlancheJeux, KZoning, public, PlancheFiche, PlancheAppel, MemoireKlocka, PlancheVacance, MandataireDocuments, Cerveau, PlancheDossier, PlancheChronologie, KExpertise, SimulateurPublic, AdminBanque, KProspective, Tokimo, KFoncier, AccesPages, PlancheMarche, KEstimation, PlancheDataRoom, VisioEssai, Nouveautes, PlancheAttente, MandataireDossier, AdminClients, AdminMandataires, AdminAccesCrm, tokimo, SuiviActivite, Semaine, MandataireMarche, MandataireEstimation, PlancheLocataire, ValeurLocative, SuiviAudience, Productivit%C3%A9, Producitivt%C3%A9, PlancheApresAppel, MandataireProjets, MandataireMandat, PlancheProjets, Agents, Automatismes, PlancheAutres, PlancheSuiviPieces, PlancheCartes, Users, SuiviExtension, Assistant, ALX, SuiviReunion, PlancheCarte, MandataireOffMarket, SuiviCorrections, SignerBon, klocka.immo, SuiviMandataires, MesProjets, AdminEquipe
 
 ## Ce que l'IA coûte
 
-465,69 € sur la période, 5 647 appels, 231 903 k jetons. 95 % part en tâche de fond, sans que personne clique. 5 % des jetons d'entrée sont servis par le cache, à un dixième du prix.
+464,91 € sur la période, 5 607 appels, 231 672 k jetons. 95 % part en tâche de fond, sans que personne clique. 5 % des jetons d'entrée sont servis par le cache, à un dixième du prix.
 
 | Geste | Prix courant | Volume | Total | Durée |
 | --- | ---: | ---: | ---: | ---: |
-| Non attribué (fond) | 0,09 € par appel | 2 468 | 430,36 € | — |
-| Demander quelque chose à l'assistant (mandataire) | 0,03 € par demande | 223 | 7,93 € | 16 s |
+| Non attribué (fond) | 0,09 € par appel | 2 471 | 430,36 € | — |
+| Demander quelque chose à l'assistant (mandataire) | 0,03 € par demande | 201 | 7,17 € | 17 s |
 | Lire le site d'une agence (et le trouver s'il manque) | 0,0061 € par agence | 897 | 6,25 € | 4 s |
 | Ranger une note sur les fiches | 0,02 € par note | 170 | 3,65 € | 5 s |
 | Trier ce qu’on colle dans la boîte | 0,12 € par dépôt | 31 | 2,72 € | 12 s |
@@ -80,7 +80,7 @@ Pour qui : Jules 24 · Admin 2 · Nora 1.
 
 ## Ce qu'il faut en retenir
 
-- L'écran de travail, c'est **Analyse** : 23 % des pages ouvertes. Une régression y coûte plus cher qu'ailleurs.
+- L'écran de travail, c'est **Analyse** : 24 % des pages ouvertes. Une régression y coûte plus cher qu'ailleurs.
 - Le geste le plus cher est « demander quelque chose à l'assistant (mandataire) » à 0,03 € par demande : tout ce qui évite de le refaire vaut mieux qu'une optimisation de jetons.
 - 95 % de la dépense part sans personne devant l'écran : la veille et les tâches de fond se règlent, elles ne se surveillent pas.
 

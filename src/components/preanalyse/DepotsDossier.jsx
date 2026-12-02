@@ -5,7 +5,7 @@ import { toast } from "@/components/ui/avis";
 import Chargement from "@/components/ui/Chargement";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { Check, ExternalLink, FolderInput, HardDrive, Loader2, Monitor, MoreHorizontal, Plus, Sparkles, X } from "lucide-react";
+import { Check, ChevronDown, ExternalLink, FolderInput, HardDrive, Loader2, Monitor, MoreHorizontal, Plus, Sparkles, X } from "lucide-react";
 import { useFermerAuClicAilleurs } from "@/components/preanalyse/GrilleCriteres";
 import MiniaturePiece from "@/components/preanalyse/MiniaturePiece";
 import TexteEnPlace from "@/components/ui/texte-en-place";
@@ -291,6 +291,9 @@ export function Depot({ e, occupe, infos = null, onDeposer, onDrive, onVoir, onR
   const [survol, setSurvol] = useState(false);
   const [choix, setChoix] = useState(false);
   const [tout, setTout] = useState(false);
+  // La Fiche du bien refermée (2 déc. 2026, Jules : « la même taille que les autres cartes ; un petit chevron, Voir les
+  // champs, qui les ouvre ») : ses champs se déplient sous la zone de dépôt.
+  const [champs, setChamps] = useState(false);
   const n = e.documents.length;
   // Un clic sur la case : depuis l'ordinateur ou depuis un Drive (1er déc. 2026, Jules).
   const ouvrir = () => !occupe && setChoix(true);
@@ -371,11 +374,20 @@ export function Depot({ e, occupe, infos = null, onDeposer, onDrive, onVoir, onR
           </button>
         </div>
       )}
-      {infos}
       <p className="m-0 mt-auto flex items-center justify-center gap-1.5 pt-4 text-[12.5px] text-brume">
         {occupe && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
         {occupe ? "Import…" : n ? "Cliquez ou glissez pour en ajouter" : "Cliquez ou glissez un fichier"}
       </p>
+      {infos && (
+        <>
+          <button type="button" onClick={(ev) => { arreter(ev); setChamps((v) => !v); }} aria-expanded={champs}
+            className="mt-3 flex w-full items-center justify-between rounded-[10px] bg-barre px-3 py-2 text-left text-[13px] text-craie transition-colors hover:text-encre">
+            <span>{champs ? "Masquer les champs" : "Voir les champs"}</span>
+            <ChevronDown className={`h-4 w-4 transition-transform ${champs ? "rotate-180" : ""}`} />
+          </button>
+          {champs && <div onClick={arreter} className="mt-2">{infos}</div>}
+        </>
+      )}
     </section>
   );
   return dehors ? <div className="flex flex-col gap-2.5">{entete}{carte}</div> : carte;

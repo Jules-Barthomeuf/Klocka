@@ -13,7 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
   ArrowRight, Briefcase, Check, Clock, Download, ExternalLink, Eye, Film, FlaskConical, FolderCheck,
-  Archive, ChevronDown, ChevronLeft, ChevronRight, Loader2, Lock, Mail, Microscope, Send, Sparkles, Trash2, Upload, RefreshCw } from "lucide-react";
+  Archive, ChevronDown, ChevronLeft, ChevronRight, Loader2, Lock, Mail, Send, Sparkles, Trash2, Upload, RefreshCw } from "lucide-react";
 import { toast } from "@/components/ui/avis";
 import {
   Bandeau, CarteLot, DialogMailIntention, JournalSuivi, sansVerdict,
@@ -406,6 +406,8 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
   const zonesLibres = autresPieces.data?.zones || [];
   const grillesVues = GRILLES_ANALYSE.flatMap((g) => (g.id === "autres" ? zonesLibres.map((z) => ({ id: `libre:${z.id}`, titre: z.titre, grilles: null, piece: true })) : [g]));
   const [grilleAnalyse, setGrilleAnalyse] = useState(() => { try { const g = localStorage.getItem("klocka_grille_analyse"); return g && !["synthese", "historique", "bien", "notes"].includes(g) ? g : "data_room"; } catch { return "data_room"; } });
+  // Un onglet de tableaux des pièces (Bail, Diagnostics…) : chaque tableau porte son nom, l'onglet n'a pas de titre.
+  const ongletDeTableaux = !!GRILLES_ANALYSE.find((g) => g.id === grilleAnalyse)?.parPiece;
   // La Data Room n'est plus une étape du menu (29 oct. 2026, Jules) : c'est le premier onglet de l'Analyse. Ce qui
   // ouvrait l'étape (la porte d'un dossier qui attend ses pièces, la vue gardée de la session) ouvre cet onglet.
   const dataRoomOuverte = vue === "documents" || (vue === "analyse" && grilleAnalyse === "data_room");
@@ -651,11 +653,13 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
         )}
       </span>
   );
-  // Sur la Data Room, « Data Room » à la place du nom du dossier en haut (2 déc. 2026, Jules).
+  // En haut, le nom de l'étape et non celui du dossier (2 déc. 2026, Jules : « dans un dossier, on a le nom de l'étape en
+  // haut, pas le nom du dossier ») : Pré-analyse, Analyse (« Data Room » sur son onglet), Vidéo, Projet, Offre…
+  const nomEtape = dataRoomOuverte ? "Data Room" : (ETAPES_MENU.find((e) => e.id === vue) || FRISE.find((e) => e.id === vue))?.label || null;
   const titreSeul = dossier && (
     <>
-      {dataRoomOuverte
-        ? <h1 className="m-0 min-w-0 truncate text-[24px] font-normal leading-[1.2] tracking-[-0.01em] text-encre">Data Room</h1>
+      {nomEtape
+        ? <h1 className="m-0 min-w-0 truncate text-[24px] font-normal leading-[1.2] tracking-[-0.01em] text-encre">{nomEtape}</h1>
         : <TitreDossier dossier={dossier} apercu={apercu} onRefresh={onRefresh} compact={!!bande} />}
       {aRelancer && (
         <Badge className="bg-red-500/15 text-red-300 border-red-500/30 flex items-center gap-1 flex-shrink-0">
@@ -782,7 +786,7 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
         {/* La Pré-analyse s'ouvre sur la fiche du bien : la case de la Data Room, la même pièce des deux côtés. */}
         {barreDossier && vue === "preanalyse" && dossier.lots?.length > 0 && (
           <div className="space-y-4 pt-7">
-            <h2 className="m-0 text-[20px] font-normal text-encre max-lg:hidden">Pré-analyse</h2>
+            {/* « Pré-analyse » est en haut, dans la bande (2 déc. 2026) : pas de second titre ici. */}
             <DepotsDossier dossier={dossier} onRefresh={onRefresh} seules={["fiche"]} />
           </div>
         )}
@@ -850,8 +854,10 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
                 l'écran scindé, la ligne resterait vide : elle disparaît, le premier bloc monte. */}
             {/* La Data Room : le titre centré, les gestes à droite (1er déc. 2026, Jules : « le titre reste centré au milieu »). */}
             {/* La Data Room porte son nom en haut, à la place de celui du dossier (2 déc. 2026) : pas de second titre ici. */}
-            <div className={`flex min-h-9 items-center justify-between gap-3 ${(grilleAnalyse === "marche" || grilleAnalyse === "data_room") && bande ? "lg:hidden" : ""}`}>
-              {grilleAnalyse !== "marche" && grilleAnalyse !== "data_room" && <h2 className="m-0 text-[20px] font-normal text-encre max-lg:hidden">{grillesVues.find((g) => g.id === grilleAnalyse)?.titre}</h2>}
+            {/* Plus de titre d'onglet au-dessus des tableaux des pièces, chacun porte le sien (2 déc. 2026, Jules : « enlève
+                Diagnostics en haut »). */}
+            <div className={`flex min-h-9 items-center justify-between gap-3 ${(grilleAnalyse === "marche" || grilleAnalyse === "data_room" || ongletDeTableaux) && bande ? "lg:hidden" : ""}`}>
+              {grilleAnalyse !== "marche" && grilleAnalyse !== "data_room" && !ongletDeTableaux && <h2 className="m-0 text-[20px] font-normal text-encre max-lg:hidden">{grillesVues.find((g) => g.id === grilleAnalyse)?.titre}</h2>}
               {/* Aligné sur le bord droit des tableaux (12 nov. 2026, Jules) : sans k-actions-dossier, qui décale de 16 px. */}
               <span className="ml-auto flex flex-wrap items-center justify-end gap-2">
                 {/* L'en-tête centré caché, ses gestes viennent ici : ceux de la Data Room, Mode IA / Normal, les versions. */}
@@ -1294,8 +1300,10 @@ function DepotFiche({ onFichier, onTexte, onArreter = null, enCours = false, ape
 
   const choisir = (f) => { if (f && !inerte) onFichier(f); };
 
+  // Le style des écrans du dossier (2 déc. 2026, Jules : « redesign la page Pré-analyse quand on n'a pas importé de
+  // fichier ») : le titre centré, les titres des cartes au-dessus, des cartes pleines sans bord, le bouton en pervenche.
   if (enCours) return (
-    <div className="bg-surface border border-trait rounded-xl p-6 animate-in fade-in duration-300">
+    <div className="k-carte-fond rounded-[16px] p-6 animate-in fade-in duration-300">
       <AttenteAnalyse />
       {onArreter && (
         <div className="flex justify-center">
@@ -1306,44 +1314,53 @@ function DepotFiche({ onFichier, onTexte, onArreter = null, enCours = false, ape
   );
 
   return (
-    <div className="grid md:grid-cols-2 gap-5">
-      <button
-        type="button"
-        onClick={() => inputFichier.current?.click()}
-        onDragOver={(e) => { e.preventDefault(); if (!inerte) setSurvol(true); }}
-        onDragLeave={() => setSurvol(false)}
-        onDrop={(e) => { e.preventDefault(); setSurvol(false); choisir(e.dataTransfer.files?.[0]); }}
-        disabled={inerte}
-        className={`min-h-[190px] rounded-xl border border-dashed flex flex-col items-center justify-center gap-2 px-6 text-center transition-all duration-300 disabled:opacity-50 ${survol ? "border-menthe bg-menthe/[0.06] scale-[1.01]" : "border-encre/15 bg-surface hover:border-bord-vif hover:bg-encre/[0.02]"}`}
-      >
-        <Upload className={`w-6 h-6 transition-colors duration-300 ${survol ? "text-menthe" : "text-ardoise"}`} />
-        <span className="text-[14px] text-encre">{survol ? "Lâchez la fiche ici" : "Déposez la fiche commerciale"}</span>
-        <span className="text-[12px] text-brume">ou cliquez pour la choisir · PDF, image, Word, .eml</span>
-      </button>
-      <input
-        ref={inputFichier}
-        type="file"
-        accept=".pdf,.doc,.docx,.rtf,.jpg,.jpeg,.png,.webp,.eml,.txt,.md,.csv"
-        onChange={(e) => { choisir(e.target.files?.[0]); e.target.value = ""; }}
-        className="hidden"
-      />
-      <div className="flex flex-col k-verre p-4">
-        <Textarea
-          value={texte}
-          onChange={(e) => setTexte(e.target.value)}
-          disabled={inerte}
-          placeholder="Pas de fichier ? Collez ici le texte du mail ou de l'annonce."
-          className="flex-1 min-h-[110px] bg-transparent border-0 p-0 text-encre resize-none focus-visible:ring-0"
-        />
-        <div className="flex justify-end pt-3">
-          <Button
-            onClick={() => onTexte(texte.trim())}
-            disabled={!texte.trim() || inerte}
-            className="bg-menthe hover:bg-menthe-survol text-sur-menthe rounded-full transition-opacity"
+    <div className="mx-auto flex w-full max-w-[1000px] flex-col gap-8 pt-6">
+      <div className="flex flex-col items-center gap-2 text-center">
+        <h2 className="m-0 text-[24px] font-normal leading-[1.2] tracking-[-0.01em] text-encre">Déposez la fiche du bien</h2>
+        <p className="m-0 max-w-[560px] text-[14px] leading-[1.55] text-ardoise">La pré-analyse la lit, en tire l'adresse, la surface, le loyer et le prix, puis donne un premier verdict et le simulateur.</p>
+      </div>
+      <div className="grid gap-x-4 gap-y-6 md:grid-cols-2">
+        <section className="flex flex-col gap-2.5">
+          <h3 className="m-0 px-1 text-[17px] font-medium text-encre">Un fichier</h3>
+          <button
+            type="button"
+            onClick={() => inputFichier.current?.click()}
+            onDragOver={(e) => { e.preventDefault(); if (!inerte) setSurvol(true); }}
+            onDragLeave={() => setSurvol(false)}
+            onDrop={(e) => { e.preventDefault(); setSurvol(false); choisir(e.dataTransfer.files?.[0]); }}
+            disabled={inerte}
+            className={`k-carte-fond flex min-h-[240px] flex-col items-center justify-center gap-3 rounded-[16px] px-6 text-center transition-[box-shadow,opacity] duration-300 disabled:opacity-50 ${survol ? "ring-2 ring-pervenche/60" : "hover:opacity-95"}`}
           >
-            <Microscope className="w-4 h-4 mr-2" /> Analyser
-          </Button>
-        </div>
+            <span className={`grid h-12 w-12 place-items-center rounded-full transition-colors duration-300 ${survol ? "bg-pervenche text-sur-pervenche" : "bg-barre text-ardoise"}`}><Upload className="h-5 w-5" /></span>
+            <span className="text-[15px] text-encre">{survol ? "Lâchez la fiche ici" : "Déposez la fiche commerciale"}</span>
+            <span className="text-[13px] text-brume">ou cliquez pour la choisir · PDF, image, Word, .eml</span>
+          </button>
+          <input
+            ref={inputFichier}
+            type="file"
+            accept=".pdf,.doc,.docx,.rtf,.jpg,.jpeg,.png,.webp,.eml,.txt,.md,.csv"
+            onChange={(e) => { choisir(e.target.files?.[0]); e.target.value = ""; }}
+            className="hidden"
+          />
+        </section>
+        <section className="flex flex-col gap-2.5">
+          <h3 className="m-0 px-1 text-[17px] font-medium text-encre">Ou un texte</h3>
+          <div className="k-carte-fond flex min-h-[240px] flex-col rounded-[16px] p-4">
+            <Textarea
+              value={texte}
+              onChange={(e) => setTexte(e.target.value)}
+              disabled={inerte}
+              placeholder="Collez ici le texte du mail ou de l'annonce."
+              className="min-h-[140px] flex-1 resize-none border-0 bg-transparent p-1 text-[14.5px] leading-[1.6] text-encre placeholder:text-brume focus-visible:ring-0"
+            />
+            <div className="flex justify-end pt-3">
+              <button type="button" onClick={() => onTexte(texte.trim())} disabled={!texte.trim() || inerte}
+                className="inline-flex h-10 items-center gap-2 rounded-full bg-pervenche px-5 text-[14px] font-medium text-sur-pervenche transition-opacity hover:opacity-90 disabled:opacity-50">
+                Analyser
+              </button>
+            </div>
+          </div>
+        </section>
       </div>
     </div>
   );

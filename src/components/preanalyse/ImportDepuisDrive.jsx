@@ -282,7 +282,7 @@ function CaseP({ coche, onClick = null, label }) {
  * `simuler` (planche /PlancheDataRoom, 2 déc. 2026) : la validation sans serveur ; rend { importes, total }.
  * `simulerImport` : l'import d'une pièce restée dans le Drive, sans serveur.
  */
-export function Relecture({ imp, cases, base, onRecommencer, onFini, onFermer = () => {}, simuler = null, simulerImport = null, onImport = null }) {
+export function Relecture({ imp, cases, base, onRecommencer, onFini, onFermer = () => {}, simuler = null, simulerImport = null, simulerType = null, onImport = null }) {
   const fichiers = imp.fichiers || [];
   const prets = fichiers.filter((f) => f.etat === "pret");
   const [choix, setChoix] = useState({}); // id -> { type, nom, garde }
@@ -292,6 +292,27 @@ export function Relecture({ imp, cases, base, onRecommencer, onFini, onFermer = 
   const [onglet, setOnglet] = useState("importees");
   // Les pièces cochées dans « Non importées », le temps qu'elles s'effacent de la liste (2 déc. 2026, Jules).
   const [partants, setPartants] = useState(() => new Set());
+  // Un type créé ici (2 déc. 2026, Jules : « en bas du menu, Ajouter un type ; je le nomme Liste de réserve, je mets le
+  // document dedans, et dans la Data Room je vois la carte Liste de réserve ») : il remplace « Sans type » dans le menu.
+  const [typesAjoutes, setTypesAjoutes] = useState([]);
+  const [nouveauType, setNouveauType] = useState(null); // { id de la pièce, texte }
+  const [creation, setCreation] = useState(false);
+  const toutesCases = [...cases, ...typesAjoutes.filter((t) => !cases.some((c) => c.id === t.id))];
+  const creerType = async () => {
+    const titre = String(nouveauType?.texte || "").replace(/\s+/g, " ").trim();
+    if (!titre) { setNouveauType(null); return; }
+    setCreation(true);
+    try {
+      const r = simulerType ? await simulerType(titre) : await base44.request("POST", base.replace(/\/import-drive$/, "/types"), { body: { titre } });
+      setTypesAjoutes((l) => [...l, { id: r.id, titre: r.titre || titre }]);
+      poser(nouveauType.id, { type: r.id });
+      setNouveauType(null);
+    } catch (e) {
+      toast.error(e?.message || "Le type n'a pas été créé");
+    } finally {
+      setCreation(false);
+    }
+  };
   const gardes = prets.filter((f) => val(f).garde);
   const valider = useMutation({
     mutationFn: () => {
@@ -377,7 +398,7 @@ export function Relecture({ imp, cases, base, onRecommencer, onFini, onFermer = 
   const surDrive = (f) => `https://drive.google.com/file/d/${encodeURIComponent(f.drive_id)}/view`;
   const importable = (f) => f.etat === "non_choisi" || (f.etat === "ecarte" && /^Téléchargement impossible/.test(f.raison || ""));
   const PHRASE = {
-    importees: "Ces pièces sont importées depuis le Drive. Coche celles à ajouter à la Data Room, clique sur une ligne pour la vérifier.",
+    importees: null,
     non: "Ces fichiers sont restés dans le Drive. Coche-en un pour l'importer ; la raison est sous son nom.",
     deja: "Ces fichiers sont déjà dans la Data Room : ils ne sont pas ajoutés une seconde fois.",
   };
@@ -394,7 +415,7 @@ export function Relecture({ imp, cases, base, onRecommencer, onFini, onFermer = 
       </EnTete>
       <div className="grid min-h-0 flex-1 gap-4 px-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
         <div className="flex min-h-0 flex-col gap-2.5">
-          <p className="m-0 px-1 text-[12.5px] text-ardoise">{PHRASE[onglet]}</p>
+          {PHRASE[onglet] && <p className="m-0 px-1 text-[12.5px] text-ardoise">{PHRASE[onglet]}</p>}
           <div className={CARTE_LISTE}>
             {!liste.length ? <p className="m-0 px-3 py-6 text-[13.5px] text-brume">Aucun fichier ici.</p> : liste.map((f) => {
               const lecture = f.etat === "attente";
@@ -413,20 +434,35 @@ export function Relecture({ imp, cases, base, onRecommencer, onFini, onFermer = 
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     {importee && !lecture ? (
                       <div className="flex gap-2 max-md:flex-col" onClick={(e) => e.stopPropagation()}>
-                        <select value={v.type || "autre"} onChange={(e) => poser(f.id, { type: e.target.value })} disabled={!v.garde} aria-label={`Case de ${f.nom_origine}`}
-                          onFocus={() => setOuvert(f.id)}
-                          className="h-8 rounded-full border-0 bg-barre-relief px-3 text-[13px] font-medium text-encre outline-none md:w-[150px] md:flex-none">
-                          {cases.map((c) => <option key={c.id} value={c.id}>{c.titre}</option>)}
-                        </select>
+                        {nouveauType?.id === f.id ? (
+                          <form className="flex h-8 md:w-[190px] md:flex-none" onSubmit={(e) => { e.preventDefault(); creerType(); }}>
+                            <input autoFocus value={nouveauType.texte} onChange={(e) => setNouveauType({ id: f.id, texte: e.target.value })} placeholder="Nom du type" aria-label="Nom du nouveau type"
+                              onKeyDown={(e) => { if (e.key === "Escape") setNouveauType(null); }} onBlur={() => { if (!String(nouveauType.texte || "").trim()) setNouveauType(null); }}
+                              className="h-8 min-w-0 flex-1 rounded-l-full border-0 bg-barre-relief px-3 text-[13px] font-medium text-encre outline-none placeholder:text-brume max-md:text-[16px]" />
+                            <button type="submit" disabled={creation} aria-label="Créer le type" className="grid h-8 w-9 flex-none place-items-center rounded-r-full bg-pervenche text-sur-pervenche disabled:opacity-60">
+                              {creation ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" strokeWidth={3} />}
+                            </button>
+                          </form>
+                        ) : (
+                          <select value={v.type || "autre"} onChange={(e) => (e.target.value === "__nouveau__" ? setNouveauType({ id: f.id, texte: "" }) : poser(f.id, { type: e.target.value }))} disabled={!v.garde} aria-label={`Case de ${f.nom_origine}`}
+                            onFocus={() => setOuvert(f.id)}
+                            className="h-8 rounded-full border-0 bg-barre-relief px-3 text-[13px] font-medium text-encre outline-none md:w-[150px] md:flex-none">
+                            {toutesCases.filter((c) => c.id !== "autre" || (v.type || "autre") === "autre").map((c) => <option key={c.id} value={c.id}>{c.id === "autre" ? "Sans type" : c.titre}</option>)}
+                            <option value="__nouveau__">+ Ajouter un type…</option>
+                          </select>
+                        )}
                         <input value={v.nom} onChange={(e) => poser(f.id, { nom: e.target.value })} disabled={!v.garde} aria-label={`Nom de ${f.nom_origine}`} onFocus={() => setOuvert(f.id)}
                           className="h-8 min-w-0 flex-1 rounded-[10px] border-0 bg-barre px-3 text-[13.5px] font-medium text-encre outline-none focus:ring-1 focus:ring-pervenche max-md:text-[16px]" />
                       </div>
                     ) : (
                       <p className="m-0 truncate pt-1.5 text-[13.5px] font-medium text-encre" title={f.nom_origine}>{f.nom_origine}</p>
                     )}
-                    <p className="m-0 truncate text-[12px] text-brume" title={`${f.chemin ? `${f.chemin}/` : ""}${f.nom_origine}`}>
-                      {lecture ? "Lecture de la pièce…" : importee ? f.nom_origine : (f.raison || "Resté dans le Drive")}{f.chemin ? ` · ${f.chemin}` : ""}{!importee && f.taille ? ` · ${taille(f.taille)}` : ""}
-                    </p>
+                    {/* Sous les deux champs d'une pièce importée, plus de ligne grise (2 déc. 2026, Jules) ; les autres onglets gardent leur raison. */}
+                    {(lecture || !importee) && (
+                      <p className="m-0 truncate text-[12px] text-brume" title={`${f.chemin ? `${f.chemin}/` : ""}${f.nom_origine}`}>
+                        {lecture ? "Lecture de la pièce…" : (f.raison || "Resté dans le Drive")}{f.chemin ? ` · ${f.chemin}` : ""}{!importee && f.taille ? ` · ${taille(f.taille)}` : ""}
+                      </p>
+                    )}
                   </div>
                 </div>
               );
@@ -437,11 +473,8 @@ export function Relecture({ imp, cases, base, onRecommencer, onFini, onFermer = 
         <div className="flex min-h-[420px] flex-col overflow-hidden rounded-[16px] k-carte-fond max-lg:hidden">
           {vue ? (
             <>
-              <div className="flex items-start gap-3 px-4 pb-2 pt-3.5">
-                <div className="min-w-0 flex-1">
-                  <p className="m-0 truncate text-[13.5px] font-medium text-encre">{onglet === "importees" ? val(vue).nom : vue.nom_origine}</p>
-                  <p className="m-0 mt-0.5 truncate text-[12px] text-brume">{vue.nom_origine}{vue.taille ? ` · ${taille(vue.taille)}` : ""}</p>
-                </div>
+              {/* Le nom est déjà à gauche (2 déc. 2026, Jules) : au-dessus de la pièce, « Ouvrir » seul. */}
+              <div className="flex justify-end px-4 pb-2 pt-3">
                 <a href={vue.url ? vue.url : surDrive(vue)} target="_blank" rel="noopener noreferrer" className="flex-none text-[13px] text-pervenche hover:underline">Ouvrir</a>
               </div>
               <div className="min-h-0 flex-1 px-4 pb-4">
@@ -457,7 +490,7 @@ export function Relecture({ imp, cases, base, onRecommencer, onFini, onFermer = 
       </div>
       <Pied>
         <button type="button" onClick={onRecommencer} disabled={valider.isPending} className="text-[13.5px] text-alerte hover:underline" style={{ background: "transparent" }}>Tout annuler</button>
-        <span className="min-w-0 flex-1 text-[12.5px] text-ardoise">« Tout annuler » efface les pièces importées. Rien n'est analysé à l'ajout : tu lances l'analyse ensuite.</span>
+        <span className="flex-1" />
         <button type="button" onClick={() => valider.mutate()} disabled={!gardes.length || valider.isPending} className={BOUTON}>
           {valider.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Ajouter {pluriel(gardes.length, "pièce")} à la Data Room
         </button>

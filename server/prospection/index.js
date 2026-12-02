@@ -288,6 +288,8 @@ export async function tour({ maintenant = new Date() } = {}) {
     }
     const liste = await fiches();
     const rattachees = await rattacherFiches(liste, { maintenant });
+    // Un agent qui envoie sa première fiche passe de Prospection Agent Immo à Mes agents (2 déc. 2026, Jules).
+    try { await (await import('../crm/agents-fiches.js')).marquerDeTempsEnTemps({ maintenant: maintenant.getTime(), fiches: liste }); } catch (e) { console.warn('[crm] fiches reçues :', e?.message || e); }
     const reponses = await suivreReponses({ maintenant });
     recalculerScores(liste);
     await passerLaNuit({ maintenant });

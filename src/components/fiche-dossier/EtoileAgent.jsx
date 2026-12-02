@@ -40,7 +40,7 @@ export function EtoileAgent({ cle, className = "" }) {
       return { avant };
     },
     // Les préférés montent en tête de la liste Agent immobilier du CRM (23 nov. 2026) : elle se relit.
-    onSuccess: (r) => { queryClient.setQueryData(CLE, { agents: r.agents, miens: r.miens, max: r.max }); queryClient.invalidateQueries({ queryKey: ["crm-page", "agentImmobilier"] }); queryClient.invalidateQueries({ queryKey: ["agents-favoris"] }); },
+    onSuccess: (r) => { queryClient.setQueryData(CLE, { agents: r.agents, miens: r.miens, max: r.max }); queryClient.invalidateQueries({ queryKey: ["crm-page", "agentImmobilier"] }); queryClient.invalidateQueries({ queryKey: ["crm-page", "prospectionAgents"] }); queryClient.invalidateQueries({ queryKey: ["agents-favoris"] }); },
     onError: (x, _v, ctx) => { if (ctx?.avant) queryClient.setQueryData(CLE, ctx.avant); toast.error(x?.message || "L'étoile n'a pas été posée."); },
   });
   const plein = !!e?.moi;

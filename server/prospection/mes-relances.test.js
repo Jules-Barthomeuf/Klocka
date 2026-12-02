@@ -165,3 +165,29 @@ test('supprimer une relance de la carte : elle sort, rien ne la remplace ; Annul
   assert.equal(r3.lot.length, 5);
   void fs_;
 });
+
+test("« Pas à moi » : l'agent n'est plus à moi, sa place se remplit, il va à l'autre qui l'a appelé ; Annuler le remet", async () => {
+  // Un référent qui a dit non ne fait plus foi.
+  assert.equal(M.proprietaireDe({ fiche: { referent: CORALIE.email, pas_a_moi: [CORALIE.email] }, appels: [{ par: MAXIME.email, le: '1' }] }).qui, MAXIME.email);
+  // Les six agents de Lyon de Jules (test d'avant) : cinq dans son lot, un qui attend.
+  const JULES = { email: 'jules.b@klocka.immo', role: 'admin' };
+  const r = await M.mesRelances(JULES, { maintenantD: MAINTENANT });
+  assert.equal(r.lot.length, 5);
+  const vise = r.lot[1];
+  Records.create('AppelAgent', { agent_id: vise.agent_id, agence_id: vise.agence_id, etat: 'valide', le: `${plus(-30)}T10:00:00Z`, par: MAXIME.email, issue: 'pas_de_murs' });
+  const p = M.pasAMoi(vise.cle, JULES, { maintenantD: MAINTENANT });
+  assert.equal(p.ok, true);
+  const f = Records.get('AgentImmo', vise.agent_id);
+  assert.equal(f.referent, null);
+  assert.deepEqual(f.pas_a_moi, [JULES.email]);
+  const r2 = await M.mesRelances(JULES, { maintenantD: MAINTENANT });
+  assert.ok(!r2.lot.some((x) => x.cle === vise.cle), 'sortie de mon lot');
+  assert.equal(r2.lot.length, 5, 'sa place remplie par la suivante');
+  const ctx = { fiche: f, agence: Records.get('AgenceProspect', vise.agence_id), appels: Records.list('AppelAgent').filter((x) => x.agent_id === vise.agent_id) };
+  assert.equal(M.proprietaireDe(ctx).qui, MAXIME.email, "à Maxime, qui l'a appelé");
+  assert.equal(M.pasAMoi(vise.cle, JULES, { maintenantD: MAINTENANT }).ok, false, 'plus dans mon lot');
+  M.annulerPasAMoi(p.avant, JULES);
+  assert.equal(Records.get('AgentImmo', vise.agent_id).referent, JULES.email);
+  const r3 = await M.mesRelances(JULES, { maintenantD: MAINTENANT });
+  assert.equal(r3.lot[1].cle, vise.cle, 'revenue à sa place');
+});

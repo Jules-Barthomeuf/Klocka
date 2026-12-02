@@ -4,7 +4,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/avis";
 import Chargement from "@/components/ui/Chargement";
-import { FileText, Loader2, Plus, RefreshCw, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileText, Loader2, Plus, RefreshCw, X } from "lucide-react";
+import MiniaturePiece from "@/components/preanalyse/MiniaturePiece";
 import TexteEnPlace from "@/components/ui/texte-en-place";
 import { Visionneuse } from "@/components/preanalyse/AnalyseDocuments";
 import { CADRE_GRILLE, CELLULES, ENTETE_GRILLE, LIGNE_GRILLE, CaseNom, LigneSource, ValeurModifiable } from "@/components/preanalyse/AnalysePieces";
@@ -16,7 +17,9 @@ import { CADRE_GRILLE, CELLULES, ENTETE_GRILLE, LIGNE_GRILLE, CaseNom, LigneSour
 // ouvre la pièce à gauche, le résumé et le tableau à droite ; une pièce pas encore lue se lit à l'ouverture.
 // Voir server/deal/lecture-libre.js.
 
-const COLONNES = "grid-cols-[170px_minmax(0,1fr)_150px]";
+const COLONNES_LARGE = "grid-cols-[170px_minmax(0,1fr)_150px]";
+// Dans le document ouvert, la colonne de droite est étroite et la source est le document lui-même : la page suffit.
+const COLONNES_ETROIT = "grid-cols-[minmax(96px,34%)_minmax(0,1fr)_68px]";
 const enLecture = (p) => ["en_attente", "en_cours"].includes(p?.libre?.statut);
 
 export function useAutres(dealId, { enabled = true } = {}) {
@@ -39,13 +42,14 @@ function useGestes(dealId) {
 }
 
 /** Le tableau d'une pièce : la ligne, sa valeur (écrite en place), sa source. */
-function TableauLibre({ dealId, piece, gestes, onSource }) {
+export function TableauLibre({ dealId, piece, gestes, onSource, etroit = false }) {
   const lignes = piece.libre?.lignes || [];
+  const COLONNES = etroit ? COLONNES_ETROIT : COLONNES_LARGE;
   const pose = (l, corps) => gestes.ligne.mutate({ id: piece.id, ligne: l, corps });
   return (
     <div className={CADRE_GRILLE}>
       <div className={`grid ${COLONNES} ${CELLULES} ${ENTETE_GRILLE}`}>
-        <span className="truncate text-[13.5px] text-encre" title={piece.nom}>{piece.nom}</span><span>Valeur</span><span>Source</span>
+        {etroit ? <span>Intitulé</span> : <span className="truncate text-[13.5px] text-encre" title={piece.nom}>{piece.nom}</span>}<span>Valeur</span><span>Source</span>
       </div>
       {!piece.libre || piece.libre.statut === "erreur" ? (
         <div className="flex flex-wrap items-center gap-3 border-t border-trait px-2.5 py-3 lg:border-t-0">
@@ -70,7 +74,7 @@ function TableauLibre({ dealId, piece, gestes, onSource }) {
                 <CaseNom libelle={l.libelle} etat={l.statut} par={l.par} valeur={l.valeur} onChoix={() => pose(l.id, { action: "statut" })} />
               )}
               <ValeurModifiable valeur={l.valeur} vide="À compléter" onEnregistrer={(t) => pose(l.id, { action: "valeur", valeur: t })} />
-              {l.page || l.citation ? <LigneSource titre={piece.nom} page={l.page} alerte={l.verifiee === false} onClick={() => onSource(piece, l)} /> : <div />}
+              {l.page || l.citation ? <LigneSource titre={etroit ? (l.page ? `p. ${l.page}` : "Source") : piece.nom} page={etroit ? null : l.page} alerte={l.verifiee === false} onClick={() => onSource(piece, l)} /> : <div />}
             </div>
           ))}
           <button type="button" onClick={() => pose("nouvelle", { action: "ajouter" })} disabled={gestes.ligne.isPending}
@@ -206,6 +210,107 @@ export function VueResume({ dealId, piece, page = null, citation = null, gestes,
           </div>
           {libre && <TableauLibre dealId={dealId} piece={piece} gestes={gestes} onSource={onSource} />}
         </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+// --- La nouvelle mise en page de l'onglet d'un type (2 déc. 2026, Jules : « dans Résumé des documents, la preview du
+// document ; on clique dessus ; le document prend plus de place, là il est trop resserré ; à droite le résumé, je n'aime
+// pas comment c'est fait ; en arrivant, le tableau directement, l'analyse se fait directement »). Essayée sur la planche
+// /PlancheAutres avant de remplacer l'onglet.
+
+const enLectureP = (p) => ["en_attente", "en_cours"].includes(p?.libre?.statut);
+
+/** Les documents du type en vignettes : la première page, le nom, l'état ; un clic ouvre le document. */
+export function ApercusDocuments({ pieces, onOuvrir }) {
+  return (
+    <section className="flex flex-col gap-2.5">
+      <div className="flex items-baseline justify-between gap-3 px-1">
+        <h3 className="m-0 text-[17px] font-medium text-encre">Résumé des documents</h3>
+        <span className="text-[13.5px] tabular-nums text-ardoise">{pieces.length} document{pieces.length > 1 ? "s" : ""}</span>
+      </div>
+      <div className="flex gap-3 overflow-x-auto pb-1">
+        {pieces.map((p) => (
+          <button key={p.id} type="button" onClick={() => onOuvrir(p)} title={`Ouvrir « ${p.nom} »`}
+            className="group flex w-[176px] flex-none flex-col gap-2.5 rounded-[16px] k-carte-fond p-2.5 text-left transition-opacity hover:opacity-95">
+            <span className="relative block h-[190px] overflow-hidden rounded-[10px] bg-relief">
+              <MiniaturePiece url={p.url} largeur={156} className="!h-full !w-full object-cover object-top" />
+              {enLectureP(p) && <span className="absolute inset-x-2 bottom-2 inline-flex items-center gap-1.5 rounded-full bg-fond/85 px-2.5 py-1 text-[12px] text-craie"><Loader2 className="h-3 w-3 animate-spin" /> Lecture…</span>}
+            </span>
+            <span className="line-clamp-2 px-1 text-[13.5px] leading-[1.35] text-encre group-hover:text-pervenche">{p.libre?.titre || p.nom}</span>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Le document ouvert : la pièce sur les deux tiers de la zone de contenu, à droite ce qu'il faut en retenir puis son
+ * tableau en lignes libellé et valeur (la page mène la pièce à sa page) ; des flèches pour passer d'un document à l'autre.
+ */
+export function VueDocument({ dealId = null, pieces, id, gestes, onChanger, onFermer, page = null, citation = null }) {
+  const [vers, setVers] = useState({ page, citation });
+  useEffect(() => { setVers({ page, citation }); }, [id, page, citation]);
+  useEffect(() => {
+    const k = (e) => {
+      if (e.key === "Escape") onFermer();
+      const i = pieces.findIndex((x) => x.id === id);
+      if (e.key === "ArrowRight" && i < pieces.length - 1) onChanger(pieces[i + 1].id);
+      if (e.key === "ArrowLeft" && i > 0) onChanger(pieces[i - 1].id);
+    };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [id, pieces, onChanger, onFermer]);
+  const i = pieces.findIndex((x) => x.id === id);
+  const piece = pieces[i];
+  if (!piece) return null;
+  const libre = piece.libre;
+  const points = String(libre?.resume || "").split("\n").map((t) => t.replace(/^-\s*/, "").trim()).filter(Boolean);
+  return createPortal(
+    <div role="dialog" aria-modal="true" aria-label={`Document ${piece.nom}`}
+      className="animate-in fade-in fixed inset-0 z-[70] flex flex-col bg-fond duration-200 md:left-[var(--k-barre-largeur,0px)]">
+      <header className="relative flex flex-none items-center justify-center gap-3 px-28 py-4 max-md:px-16">
+        <button type="button" onClick={onFermer} className="absolute left-5 grid h-9 w-9 place-items-center rounded-full bg-barre text-ardoise hover:text-encre" aria-label="Fermer" title="Fermer (Échap)"><X className="h-4 w-4" /></button>
+        <p className="m-0 min-w-0 truncate text-center text-[17px] font-medium text-encre" title={piece.nom}>{libre?.titre || piece.nom}</p>
+        <div className="absolute right-5 flex gap-2">
+          <button type="button" disabled={i <= 0} onClick={() => onChanger(pieces[i - 1].id)} className="grid h-9 w-9 place-items-center rounded-full bg-barre text-ardoise hover:text-encre disabled:opacity-30" aria-label="Document précédent"><ChevronLeft className="h-4 w-4" /></button>
+          <button type="button" disabled={i >= pieces.length - 1} onClick={() => onChanger(pieces[i + 1].id)} className="grid h-9 w-9 place-items-center rounded-full bg-barre text-ardoise hover:text-encre disabled:opacity-30" aria-label="Document suivant"><ChevronRight className="h-4 w-4" /></button>
+        </div>
+      </header>
+      <div className="grid min-h-0 flex-1 gap-4 px-5 pb-5 lg:grid-cols-[minmax(0,1.75fr)_minmax(360px,1fr)]">
+        <div className="min-h-[60vh] overflow-hidden rounded-[16px] bg-relief">
+          <Visionneuse key={`${piece.id}:${vers.page}:${vers.citation}`} dealId={dealId} sansCadre sansEnTete hauteur="h-full"
+            extraction={{ document_id: piece.id, document_url: piece.url, document_mime: piece.mime, document_nom: piece.nom }}
+            ligne={{ page: vers.page, citation: vers.citation }} />
+        </div>
+        <aside className="flex min-h-0 flex-col gap-5 overflow-y-auto overscroll-contain">
+          <section className="flex flex-col gap-2.5">
+            <h3 className="m-0 px-1 text-[17px] font-medium text-encre">Ce qu'il faut retenir</h3>
+            <div className="rounded-[16px] k-carte-fond px-5 py-4">
+              {points.length ? (
+                <ul className="m-0 flex list-none flex-col gap-3 p-0">
+                  {points.map((t, k) => (
+                    <li key={k} className="flex gap-3">
+                      <span aria-hidden className="mt-[9px] h-1.5 w-1.5 flex-none rounded-full bg-pervenche" />
+                      <span className="text-[15px] leading-[1.55] text-encre [text-wrap:pretty]">{t}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : enLectureP(piece) ? (
+                <p className="m-0 inline-flex items-center gap-2 text-[14px] text-ardoise"><Loader2 className="h-4 w-4 animate-spin" /> L'IA lit le document…</p>
+              ) : <p className="m-0 text-[14px] text-ardoise">Pas encore de résumé.</p>}
+            </div>
+          </section>
+          {libre && (
+            <section className="flex flex-col gap-2.5">
+              <h3 className="m-0 px-1 text-[17px] font-medium text-encre">Le tableau</h3>
+              <TableauLibre dealId={dealId} piece={piece} gestes={gestes} etroit onSource={(x, l) => setVers({ page: l.page, citation: l.citation })} />
+            </section>
+          )}
+        </aside>
       </div>
     </div>,
     document.body,

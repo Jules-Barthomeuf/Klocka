@@ -366,7 +366,7 @@ async function contexte(qui, { toutes = false } = {}) {
   if (!role) throw erreur(403, mandataire ? `Le rôle « ${ROLE_MANDATAIRE} » manque dans Twenty.` : "Vous n'avez pas encore d'accès à Twenty CRM : demandez-le à Jules.");
   const membreId = membresDe(s.roles).length ? (s.roles.flatMap((r) => r.workspaceMembers || []).find((m) => String(m.userEmail || '').toLowerCase() === String(email || '').toLowerCase())?.id || null) : null;
   const ouverts = structurePour(role, s);
-  const complete = barrePour(ouverts, structurePour(TOUT_VOIR, s).map((d) => ({ nom: d.nom, objets: d.objets.map((o) => ({ singulier: o.singulier, nom: o.nom })) })), { mandataire, admin: admin && role.label !== ROLE_MANDATAIRE });
+  const complete = avecProspection(barrePour(ouverts, structurePour(TOUT_VOIR, s).map((d) => ({ nom: d.nom, objets: d.objets.map((o) => ({ singulier: o.singulier, nom: o.nom })) })), { mandataire, admin: admin && role.label !== ROLE_MANDATAIRE }));
   const cachees = toutes ? new Set() : await cacheesPour(qui);
   const barreVue = sansPagesCachees(complete, cachees);
   // Ce qui s'ouvre : les pages ouvertes des espaces ouverts seulement.
@@ -415,8 +415,29 @@ export const NOM_AGENTS = 'Mes agents';
 // fiches »), sur leur champ Personnes.
 export const PORTEFEUILLES = {
   agentImmobilier: { nom: NOM_AGENTS, nomUn: 'Agent', champ: 'spoc', mien: 'Mes agents', deQui: 'Agents de', id: 'agents' },
+  prospectionAgents: { nom: 'Prospection Agent Immo', nomUn: 'Agent', champ: 'spoc', mien: 'Mes agents', deQui: 'Agents de', id: 'prospection' },
   proprietesKlocka: { nom: 'Fiches', nomUn: 'Fiche', champ: 'personnes', mien: 'Mes fiches', deQui: 'Fiches de', id: 'fiches' },
 };
+
+// Prospection Agent Immo et Mes agents (2 déc. 2026, Jules : « Prospection Agent immo, c'est tous ceux qu'on appelle, et
+// ceux qui nous envoient des fiches passent dans mes agents ») : deux pages sur le même tableau Twenty « Agent
+// immobilier », partagées par la case « Fiches reçues » (tenue par server/crm/agents-fiches.js). La page Prospection a
+// son propre nom de page (PROSPECTION_AGENTS) ; tout le reste (fiche, notes, vues, déplacer) va au vrai tableau.
+export const PROSPECTION_AGENTS = 'prospectionAgents';
+export const SANS_FICHE = 'or(fichesRecues[is]:NULL,fichesRecues[lt]:1)';
+export const A_ENVOYE = 'fichesRecues[gte]:1';
+/** Le vrai tableau Twenty derrière un nom de page. */
+export const reel = (singulier) => (singulier === PROSPECTION_AGENTS ? 'agentImmobilier' : singulier);
+/** Pure : le filtre de base d'une page de l'écran (`ecran` : la liste vue dans le CRM ; l'assistant lit tout). */
+export const baseDe = (singulier, ecran = false) => (singulier === PROSPECTION_AGENTS ? SANS_FICHE : ecran && singulier === 'agentImmobilier' ? A_ENVOYE : null);
+/** Pure : la page Prospection Agent Immo posée devant Agent immobilier, dans chaque espace qui l'a ; l'ancien tableau
+ * « Prospection Agent Immo » de Monday (caché par défaut) prend un autre nom pour ne pas les confondre. */
+export const avecProspection = (espaces) => espaces.map((d) => ({
+  ...d,
+  objets: d.objets.flatMap((o) => (o.singulier === 'agentImmobilier'
+    ? [{ ...o, singulier: PROSPECTION_AGENTS, nom: PORTEFEUILLES.prospectionAgents.nom, reel: 'agentImmobilier' }, o]
+    : o.singulier === 'prospectionAgentImmo' ? [{ ...o, nom: 'Prospection (ancien tableau)' }] : [o])),
+}));
 let reglagesLus = null;
 const reglagesEquipe = () => {
   if (!reglagesLus) {
@@ -467,9 +488,10 @@ export async function barre(email) {
 const equipeKlocka = (qui) => typeof qui === 'object' && !!qui?.admin;
 const compteDe = async (qui) => (await import('../db.js')).Records.findBy('User', 'email', String(qui?.email || '').toLowerCase());
 const superAdmin = async (qui) => (await import('../acces-pages.js')).estSuperAdmin(await compteDe(qui));
-// La Prospection (11 nov. 2026, Jules : « qui on a appelé, en tableau ») : les agences des listes, server/crm/prospection.js.
-const TABLEAUX_KLOCKA = { utilisateurs: () => import('./utilisateurs.js'), mandataires: () => import('./mandataires.js'), prospection: () => import('./prospection.js') };
-const tableauxKlocka = async (qui) => [(await import('./prospection.js')).objet(), (await import('./utilisateurs.js')).objet({ superAdmin: await superAdmin(qui) }), (await import('./mandataires.js')).objet()];
+// La Prospection des agences (11 nov. 2026, server/crm/prospection.js) est retirée le 2 déc. 2026 (Jules) : la page
+// Prospection Agent Immo de Twenty la remplace (PROSPECTION_AGENTS).
+const TABLEAUX_KLOCKA = { utilisateurs: () => import('./utilisateurs.js'), mandataires: () => import('./mandataires.js') };
+const tableauxKlocka = async (qui) => [(await import('./utilisateurs.js')).objet({ superAdmin: await superAdmin(qui) }), (await import('./mandataires.js')).objet()];
 const U = async (qui, singulier) => {
   if (!equipeKlocka(qui)) throw erreur(403, "Réservé à l'équipe Klocka.");
   if ((await cacheesPour(qui)).has(singulier)) throw erreur(404, 'Tableau introuvable.');
@@ -586,16 +608,16 @@ export async function tableauVu(qui, singulier) {
  * Pour l'assistant (29 nov. 2026, lister_fiches_crm) : `brut`, un filtre Twenty déjà écrit (un « ou » entre plusieurs
  * champs) ajouté aux autres ; `limite`, la taille de la page ; `favoris: false`, sans les agents préférés en tête.
  */
-export async function page(email, singulier, { q: texte = '', tri = null, sens = 'asc', apres = null, filtres = [], brut = null, limite = PAR_PAGE, favoris: avecFavoris = true } = {}) {
+export async function page(email, singulier, { q: texte = '', tri = null, sens = 'asc', apres = null, filtres = [], brut = null, limite = PAR_PAGE, favoris: avecFavoris = true, ecran = false } = {}) {
   if (TABLEAUX_KLOCKA[singulier]) return parTranche(await (await U(email, singulier)).page({ q: texte, tri, sens, filtres }), apres);
   const { dossiers, membreId, s } = await contexte(email);
   const o = objetDe(dossiers, singulier);
   const params = new URLSearchParams({ limit: String(Math.max(1, Math.min(200, Number(limite) || PAR_PAGE))), depth: '0' });
   const parNom = new Map(o.champs.map((c) => [c.nom, c]));
-  const morceaux = [rechercheTwenty(o.champs, texte), ...(Array.isArray(filtres) ? filtres : []).map((f) => filtreTwenty(parNom.get(f?.champ), f || {}, { membreId })), brut || null].filter(Boolean);
+  const morceaux = [baseDe(singulier, ecran), rechercheTwenty(o.champs, texte), ...(Array.isArray(filtres) ? filtres : []).map((f) => filtreTwenty(parNom.get(f?.champ), f || {}, { membreId })), brut || null].filter(Boolean);
   // Les agents préférés en haut de la liste (23 nov. 2026, Jules), pour l'équipe : ils passent les filtres et la
   // recherche comme les autres, viennent en tête de la première page (les miens d'abord) et ne reviennent pas plus bas.
-  const favoris = singulier === 'agentImmobilier' && avecFavoris ? await favorisDe(email) : [];
+  const favoris = reel(singulier) === 'agentImmobilier' && avecFavoris ? await favorisDe(email) : [];
   const avecFiltre = (liste) => (liste.length > 1 ? `and(${liste.join(',')})` : liste[0]);
   const horsFavoris = favoris.length ? [...morceaux, `not(id[in]:[${favoris.map(q).join(',')}])`] : morceaux;
   if (horsFavoris.length) params.set('filter', avecFiltre(horsFavoris));
@@ -621,7 +643,7 @@ async function favorisDe(qui) {
   try { return await (await import('./klocka.js')).favorisTwenty(qui.email); } catch { return []; }
 }
 
-const cible = (singulier) => `target${singulier[0].toUpperCase()}${singulier.slice(1)}Id`;
+const cible = (page) => { const singulier = reel(page); return `target${singulier[0].toUpperCase()}${singulier.slice(1)}Id`; };
 
 /** Une fiche, ses fiches liées, ses notes, ses tâches et ses pièces jointes. */
 export async function fiche(email, singulier, id) {
@@ -685,7 +707,7 @@ async function versMonday(singulier, geste, fiche, champs = []) {
   const M = await import('../monday.js');
   if (!M.crmDouble() || !fiche) return;
   const S = await import('./synchro.js');
-  const o = S.objetSchema(singulier);
+  const o = S.objetSchema(reel(singulier));
   if (!o) return;
   M.enFileCrm('écran CRM → Monday', () => S.ficheVersMonday(o, geste, fiche, champs));
 }
@@ -707,7 +729,7 @@ export async function changer(email, singulier, id, nomChamp, saisie) {
   const valeur = valeurPourTwenty(c.type, saisie, actuelle);
   const f = await modifier(o.pluriel, id, { [c.type === 'RELATION' ? c.cle : c.nom]: valeur });
   // Un champ Personnes (texte) : ses membres suivent, comme quand Klocka écrit ailleurs.
-  (await import('./membres.js')).apresEcriture(singulier, id, { [c.nom]: valeur }).catch(() => {});
+  (await import('./membres.js')).apresEcriture(reel(singulier), id, { [c.nom]: valeur }).catch(() => {});
   await versMonday(singulier, 'updated', f, [c.nom]).catch(() => {});
   const visibles = sansCaches(f, o.champs);
   return { fiche: visibles, liens: await nomsLies(o, [visibles], dossiers, membresDe(s.roles)).catch(() => ({})) };
@@ -800,12 +822,12 @@ export async function lot(email, singulier, { action, ids = [], vers = null, cha
       const f = await modifier(o.pluriel, id, { [c.type === 'RELATION' ? c.cle : c.nom]: v });
       await versMonday(singulier, 'updated', f, [c.nom]).catch(() => {});
     }
-    if (c.personnes) { const Mb = await import('./membres.js'); for (const id of liste) await Mb.apresEcriture(singulier, id, { [c.nom]: v }).catch(() => {}); }
+    if (c.personnes) { const Mb = await import('./membres.js'); for (const id of liste) await Mb.apresEcriture(reel(singulier), id, { [c.nom]: v }).catch(() => {}); }
     return { faites: liste.length };
   }
   if (action === 'deplacer') {
     if (!o.deplacer.some((x) => x.valeur === vers)) throw erreur(400, 'Tableau d’arrivée inconnu.');
-    const r = await (await import('./deplacer.js')).deplacer({ objet: singulier, vers, fiches: liste.map((id) => ({ id })) });
+    const r = await (await import('./deplacer.js')).deplacer({ objet: reel(singulier), vers, fiches: liste.map((id) => ({ id })) });
     return { faites: r.deplacees.length, erreurs: r.erreurs };
   }
   throw erreur(400, 'Action inconnue.');
@@ -968,7 +990,7 @@ export async function creerVue(email, singulier, { nom, colonnes = [], filtres =
   vueModifiable(o);
   const n = String(nom || '').trim().slice(0, 80);
   if (!n) throw erreur(400, 'Donnez un nom à la vue.');
-  const objetId = s.objets.find((x) => x.nameSingular === singulier)?.id;
+  const objetId = s.objets.find((x) => x.nameSingular === reel(singulier))?.id;
   const position = Math.max(0, ...s.vues.filter((v) => v.objectMetadataId === objetId).map((v) => v.position || 0)) + 1;
   const vueId = idCree(await meta('POST', 'views', { name: n, objectMetadataId: objetId, type: 'TABLE', icon: 'IconList', visibility: 'WORKSPACE', position }));
   if (!vueId) throw erreur(502, 'Twenty n’a pas créé la vue.');
@@ -984,7 +1006,7 @@ export async function majVue(email, singulier, vueId, { nom = null, colonnes = n
   const o = objetDe(dossiers, singulier);
   vueModifiable(o);
   const vue = s.vues.find((v) => v.id === vueId);
-  if (!vue || vue.objectMetadataId !== s.objets.find((x) => x.nameSingular === singulier)?.id) throw erreur(404, 'Vue introuvable.');
+  if (!vue || vue.objectMetadataId !== s.objets.find((x) => x.nameSingular === reel(singulier))?.id) throw erreur(404, 'Vue introuvable.');
   if (nom != null && vue.key !== 'INDEX') { const n = String(nom).trim().slice(0, 80); if (n && n !== vue.name) await meta('PATCH', `views/${vueId}`, { name: n }); }
   if (Array.isArray(colonnes)) await poserColonnes(o, vueId, colonnes, s.champsDeVue.filter((x) => x.viewId === vueId));
   if (Array.isArray(filtres) || tri !== undefined) await poserFiltresEtTri(o, vueId, { filtres: filtres || [], tri: tri || null }, s);
@@ -1029,11 +1051,11 @@ export function texteCase(c, v, liens = {}) {
 const csvCase = (t) => (/[";\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t);
 
 /** Le CSV (séparateur « ; », lisible par Excel en français) des fiches qui répondent à la recherche et aux filtres. */
-export async function exporter(email, singulier, { q: texte = '', tri = null, sens = 'asc', filtres = [], colonnes = [] } = {}) {
+export async function exporter(email, singulier, { q: texte = '', tri = null, sens = 'asc', filtres = [], colonnes = [], ecran = false } = {}) {
   const { dossiers, membreId, s } = await contexte(email);
   const o = objetDe(dossiers, singulier);
   const parNom = new Map(o.champs.map((c) => [c.nom, c]));
-  const morceaux = [rechercheTwenty(o.champs, texte), ...(filtres || []).map((f) => filtreTwenty(parNom.get(f?.champ), f || {}, { membreId }))].filter(Boolean);
+  const morceaux = [baseDe(singulier, ecran), rechercheTwenty(o.champs, texte), ...(filtres || []).map((f) => filtreTwenty(parNom.get(f?.champ), f || {}, { membreId }))].filter(Boolean);
   const lignes = [];
   let apres = null;
   while (lignes.length < 5000) {

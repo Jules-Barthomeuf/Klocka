@@ -9,7 +9,7 @@ import TexteEnPlace from "@/components/ui/texte-en-place";
 import NoteCellule, { useNotesTableaux } from "@/components/preanalyse/NoteCellule";
 import { SourceSeule, Visionneuse, nomLisible } from "@/components/preanalyse/AnalyseDocuments";
 import ResolutionsAG from "@/components/preanalyse/ResolutionsAG";
-import { VERRE, VERRE_LG } from "@/lib/verre";
+import { VERRE } from "@/lib/verre";
 
 // L'analyse pièce par pièce (29 oct. 2026, Jules) : les pièces se déposent dans la Data Room, une zone par
 // type (DepotsDossier.jsx) ; les onglets Bail, Quittances, Copropriété et
@@ -191,8 +191,10 @@ function useMargeVolet(ouvert) {
 // Le remplissage est dans les cellules, pas dans la ligne : les traits courent d'une ligne à l'autre sans coupure.
 // Des traits un peu plus marqués que le filet courant (29 oct. 2026, Jules) : `bord-doux`.
 export const CELLULES = "px-2 max-lg:gap-y-1.5 lg:px-0 lg:py-0 lg:divide-x lg:divide-trait lg:[&>*]:px-2.5";
-// Le dessin des tableaux de l'application (9 nov. 2026, Jules) : cadre à 12 px, en-tête de 35 px, lignes de 36 px au moins (le texte passe à la ligne).
-export const CADRE_GRILLE = `relative overflow-hidden ${VERRE_LG}`;
+// Le dessin des tableaux de l'application (9 nov. 2026, Jules) : en-tête de 35 px, lignes de 36 px au moins (le texte passe à la ligne).
+// Sur une carte pleine, comme la Data Room et la barre du dossier (2 déc. 2026, Jules : « redesigne le tableau pour que
+// ce soit cohérent avec le reste ») : fond surface-pleine arrondi à 16 px, sans bord, sans ombre, sans verre.
+export const CADRE_GRILLE = "relative overflow-hidden lg:rounded-[16px] lg:bg-surface-pleine";
 export const ENTETE_GRILLE = "border-t border-trait py-3 text-[12.5px] text-ardoise max-lg:hidden lg:border-t-0 lg:[&>*]:py-2";
 export const LIGNE_GRILLE = "border-t border-trait py-2.5 transition-colors hover:bg-encre/[0.02] max-lg:grid-cols-1 max-lg:gap-y-1.5 lg:[&>*]:py-[7px]";
 // La source se nomme par sa pièce, pas par son fichier (« Bail p. 4 », pas « doc0165…pdf »).
@@ -290,17 +292,13 @@ export function GrillesPieces({ dossier, onglet, apercu = false }) {
       {grilles.map((g) => (
         <React.Fragment key={g.id}>
         <section>
-          {!g.pieces.length && (
-            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[13px] text-ardoise">Pas encore de pièce dans la Data room</span>
-              <AjouterPiece dealId={dealId} type={g.id} />
-            </div>
-          )}
-          {/* Au téléphone, où la ligne d'en-tête n'existe pas, le nom reste au-dessus. */}
-          <p className="m-0 px-2 pb-3 text-[14px] text-encre lg:hidden">{g.titre}</p>
+          {/* Le nom du tableau au-dessus de sa carte, comme les cases de la Data Room ; « Pas encore de pièce » et « Ajouter
+              une pièce » passent dessous (2 déc. 2026, Jules : « les petits trucs Pas encore de pièce, en dessous du tableau,
+              et le nom du tableau à la place »). */}
+          <h3 className="m-0 mb-2.5 px-1 text-[17px] font-medium text-encre">{g.titre}</h3>
           <div className={CADRE_GRILLE}>
           <div className={`grid ${colonnes} ${CELLULES} ${ENTETE_GRILLE}`}>
-            <span className="text-[13.5px] text-encre">{g.titre}</span><span>Valeur</span><span>Source</span>{!serre && <span>Notes</span>}
+            <span>Intitulé</span><span>Valeur</span><span>Source</span>{!serre && <span>Notes</span>}
           </div>
           {/* On écrit dans toutes les cases, même sans pièce ni extraction (9 nov. 2026, Jules). */}
           <div>
@@ -340,6 +338,12 @@ export function GrillesPieces({ dossier, onglet, apercu = false }) {
           </button>
           </div>
           </div>
+          {!g.pieces.length && (
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 px-1">
+              <span className="text-[13px] text-ardoise">Pas encore de pièce dans la Data Room</span>
+              <AjouterPiece dealId={dealId} type={g.id} />
+            </div>
+          )}
         </section>
         {/* Sous la grille des PV, un onglet par assemblée et ses résolutions (30 oct. 2026, Jules). */}
         {g.id === "pv_ag" && <ResolutionsAG dealId={dealId} assemblees={data.assemblees || []} serre={serre}

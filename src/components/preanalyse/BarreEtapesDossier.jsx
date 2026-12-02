@@ -16,6 +16,11 @@ const ETAPES = ETAPES_MENU.filter((e) => e.id !== "video");
 // reste monté d'une page à l'autre (« il faut que ce soit smooth ») : elle ne disparaît pas entre le dossier et le projet.
 // Ce qu'elle montre vient des pages (src/lib/barre-dossier-etat.js). L'étape cliquée s'allume aussitôt ; le surlignage
 // glisse d'une entrée à l'autre et l'Analyse se déplie en douceur.
+//
+// Posée sur une carte pleine (2 déc. 2026, Jules : « la barre de nav du dossier, redesignons-la, ajoute une card
+// derrière ») : k-carte-fond arrondie à 16 px, le haut à 22 px, celui des boutons de la bande de 80 px (36 px centrés : « aligné avec
+// le haut du bouton Importer depuis Google Drive, tout le temps ici »), à la place du filet de droite ; à la hauteur de son
+// contenu (« fit to content, pas toute la hauteur »), défilante si elle dépasse l'écran.
 
 const RESSORT = { type: "spring", stiffness: 520, damping: 42, mass: 0.7 };
 const DOUX = { duration: 0.26, ease: [0.22, 1, 0.36, 1] };
@@ -50,9 +55,9 @@ export default function BarreEtapesDossier({ vueParDefaut = null }) {
 
   return (
     <motion.div initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={DOUX}
-      className="fixed top-0 z-30 hidden h-[100dvh] md:block"
+      className="fixed top-0 z-30 hidden h-[100dvh] pb-3 pt-[22px] md:block"
       style={{ left: "var(--k-rail-largeur, 56px)", paddingLeft: MARGE_BARRE_DOSSIER, width: MARGE_BARRE_DOSSIER + LARGEUR_BARRE_DOSSIER, transition: "left 200ms ease" }}>
-      <nav aria-label="Étapes du dossier" className="flex h-full flex-col overflow-y-auto border-r border-trait pb-6 pr-3 pt-7 [scrollbar-width:none]">
+      <nav aria-label="Étapes du dossier" className="flex max-h-full flex-col overflow-y-auto rounded-[16px] k-carte-fond p-2 [scrollbar-width:none]">
         {ETAPES.map((e) => {
           const analyse = e.id === "analyse";
           const ouverte = vue === e.id;

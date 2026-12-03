@@ -252,7 +252,7 @@ ${String(mail.texte).slice(0, 6000)}`,
 /** Passe sur les mails rattachés dont les promesses n'ont pas été relevées. */
 export async function extraireEnAttente() {
   // Deux essais par mail (3 déc. 2026) : un mail qui faisait échouer la lecture était relu à chaque passage de la veille,
-  // sans fin. Le plafond du jour ne compte pas comme un essai : le mail repasse le lendemain.
+  // sans fin.
   const aLire = Records.list('MailRecu').filter((m) => m.deal_id && m.texte && !m.engagements_extraits && (m.engagements_essais || 0) < 2);
   let crees = 0;
   const erreurs = [];
@@ -260,7 +260,7 @@ export async function extraireEnAttente() {
     try {
       crees += (await extraireDepuisMail(mail)).crees;
     } catch (e) {
-      if (!e?.budget) Records.update('MailRecu', mail.id, { engagements_essais: (mail.engagements_essais || 0) + 1 });
+      Records.update('MailRecu', mail.id, { engagements_essais: (mail.engagements_essais || 0) + 1 });
       erreurs.push(`Engagements de « ${mail.objet || mail.id} » : ${e?.message || e}`);
     }
   }

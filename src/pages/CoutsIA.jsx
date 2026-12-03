@@ -169,8 +169,6 @@ function FactureAnthropic() {
   const f = data?.facture;
   const b = data?.budget;
   const prevision = f?.prevision?.prevue != null ? f.prevision : null;
-  // L'heure où le plafond de ce serveur coupera, d'après son propre compteur.
-  const coupeVers = b?.prevision?.plafond_vers && b.prevision.plafond_vers !== "atteint" ? b.prevision.plafond_vers : null;
   const lue = f?.configure && !f?.erreur && f?.jours;
 
   // La période et celle d'avant, en jours complets.
@@ -218,7 +216,6 @@ function FactureAnthropic() {
             <p className="m-0 mt-3"><Montant valeur={calc ? (calc.enCours?.total || 0) : null} taille="text-[clamp(64px,9vw,112px)]" petit="text-[clamp(34px,4.4vw,56px)]" /></p>
             <p className="m-0 mt-5 text-[15px] text-ardoise">
               {f?.a_jour_au ? `facture à jour à ${new Date(f.a_jour_au).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}` : "facture en retard de 4 à 24 h"}
-              {b ? <> · <span className={b.depense >= b.plafond * 0.8 ? "text-alerte" : ""}>plafond : {eurosBudget(b.depense)} dépensés sur {b.plafond} €</span></> : null}
             </p>
             {prevision && (
               <p className="m-0 mt-2 text-[17px] text-encre">
@@ -250,14 +247,12 @@ function FactureAnthropic() {
           </div>
 
           <div className="mt-8">
-            <EnteteBloc titre="Aujourd'hui" droite="plafond" />
+            <EnteteBloc titre="Aujourd'hui" />
             <div className={`${CARTE} py-2`}>
               {b && (
                 <>
-                  <Ligne Icone={Wallet} titre="Compteur du plafond" detail={b.depense >= b.plafond ? "Plafond atteint : l'IA reprend à minuit" : `${b.facture && b.facture >= (b.compteur || 0) ? "D'après la facture, toute l'app" : "En direct, l'app en ligne"} · plafond ${b.plafond} € par jour${coupeVers ? `, atteint vers ${coupeVers}` : ""}`}
-                    alerte={b.depense >= b.plafond * 0.8} valeur={eurosBudget(b.depense)} />
-                  <Ligne Icone={Moon} titre="Dont tâches de fond" detail={b.fond >= b.plafond_fond ? "Arrêtées jusqu'à minuit" : `Arrêtées à ${b.plafond_fond} €`}
-                    alerte={b.fond >= b.plafond_fond} valeur={eurosBudget(b.fond)} />
+                  <Ligne Icone={Wallet} titre="Mesuré par l'app" detail="En direct, ce que ce serveur a compté aujourd'hui" valeur={eurosBudget(b.depense)} />
+                  <Ligne Icone={Moon} titre="Dont tâches de fond" detail="Ce que personne n'attendait : veille, Mémoire, Cerveau" valeur={eurosBudget(b.fond)} />
                 </>
               )}
               {prevision && <Ligne Icone={TrendingUp} titre="Prévu ce soir" detail={detailPrevision(prevision)} valeur={dollars(prevision.prevue)} />}

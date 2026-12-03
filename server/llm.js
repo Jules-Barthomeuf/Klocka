@@ -13,8 +13,7 @@
 import 'dotenv/config';
 import { corrigerKlocka, VOCABULAIRE } from './klocka-nom.js';
 import Anthropic from '@anthropic-ai/sdk';
-import { enregistrerUsage, mesurer, tacheDeFond } from './llm-couts.js';
-import { verifierBudget } from './budget-ia.js';
+import { enregistrerUsage, mesurer } from './llm-couts.js';
 import { createHash } from 'node:crypto';
 import { Records } from './db.js';
 import { MODELE_LEGER } from './modeles.js';
@@ -55,23 +54,9 @@ const anthropic =
     ? // Le SDK réessaie lui-même les 429, les 5xx et les coupures réseau ; on
       // lui laisse plus de tentatives que les deux par défaut, l'extraction
       // arrivant par rafales. Le délai couvre les réponses longues.
-      sousPlafond(new Anthropic({ apiKey: ANTHROPIC_KEY, maxRetries: 4, timeout: 10 * 60 * 1000 }))
+      new Anthropic({ apiKey: ANTHROPIC_KEY, maxRetries: 4, timeout: 10 * 60 * 1000 })
     : null;
 
-// Le plafond du jour devant chaque appel (3 déc. 2026, budget-ia.js) : posé sur le client lui-même, il vaut
-// pour tous les appels, même ceux qu'aucune mesure n'enveloppe. Une personne connectée passe jusqu'au
-// plafond du jour ; sans personne, c'est une tâche de fond, arrêtée plus tôt.
-function garderBudget() { verifierBudget({ fond: tacheDeFond() }); }
-function sousPlafond(client) {
-  const m = client.messages;
-  const creer = m.create.bind(m);
-  m.create = (...args) => { garderBudget(); return creer(...args); };
-  if (typeof m.stream === 'function') {
-    const flot = m.stream.bind(m);
-    m.stream = (...args) => { garderBudget(); return flot(...args); };
-  }
-  return client;
-}
 
 /** Pure : un résultat d'outil qui est un échec (refus ok:false, erreur levée, champ error ou erreur). */
 const estResultatEnEchec = (r) => !!(r && typeof r === 'object' && (r.ok === false || r.error || r.erreur));
@@ -184,7 +169,6 @@ function delaiRetryDe(data) {
 }
 
 async function geminiGenerate({ systemInstruction, contents, tools, json, tentatives = null }) {
-  garderBudget();
   const body = {
     contents,
     ...(systemInstruction ? { systemInstruction: { parts: [{ text: systemInstruction }] } } : {}),
@@ -330,7 +314,6 @@ async function rechercheAnthropic(prompt, { recherches = null, modele = null } =
 
 /** Recherche web côté Gemini : la recherche Google intégrée (google_search). */
 async function rechercheGemini(prompt) {
-  garderBudget();
   const body = {
     contents: [{ role: 'user', parts: [{ text: prompt }] }],
     tools: [{ google_search: {} }],

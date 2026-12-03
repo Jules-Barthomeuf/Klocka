@@ -11,7 +11,7 @@
 // Les montants arrivent en cents, en texte (« 41280.000000 » = 412,80 $). Les données arrivent avec 4 à 24 heures de
 // retard : la journée en cours est incomplète, et la moyenne ne la compte pas.
 
-import { prevoirLeSoir, poserFacture } from './budget-ia.js';
+import { prevoirLeSoir } from './budget-ia.js';
 
 const URL_COUTS = 'https://api.anthropic.com/v1/organizations/analytics/cost';
 const EN_TETES = (cle) => ({
@@ -151,26 +151,3 @@ export async function coutsAnthropic({ jours = 7, maintenant = new Date(), force
   return valeur;
 }
 
-/**
- * Le plafond lit la facture (3 déc. 2026) : la dépense du jour UTC, toutes les quinze minutes, posée dans budget-ia.js.
- * Une seule demande légère à l'API des coûts ; aucun appel au modèle.
- */
-export async function relireLaFacture({ maintenant = new Date() } = {}) {
-  const cle = (process.env.ANTHROPIC_ADMIN_KEY || '').trim();
-  if (!cle) return null;
-  const debut = minuitUTC(maintenant);
-  const r = await lireFacture(cle, { debut, fin: new Date(debut.getTime() + 86400000) });
-  if (r.erreur) { console.warn('[budget ia] facture illisible :', r.erreur); return null; }
-  const dollars = r.lignes.reduce((t, l) => t + (Number(l.cost?.amount) || 0) / 100, 0);
-  const euros = dollars * 0.92; // EUR_PAR_USD de llm-couts.js
-  poserFacture({ jour: debut.toISOString().slice(0, 10), euros, le: r.rafraichi || maintenant.toISOString() });
-  return { dollars, euros };
-}
-
-export function suivreLaFacture() {
-  if (!(process.env.ANTHROPIC_ADMIN_KEY || '').trim() || process.env.NODE_TEST_CONTEXT) return false;
-  const tour = () => relireLaFacture().catch((e) => console.warn('[budget ia] facture :', e?.message || e));
-  setTimeout(tour, 30_000).unref?.();
-  setInterval(tour, 15 * 60_000).unref?.();
-  return true;
-}

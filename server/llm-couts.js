@@ -69,7 +69,7 @@ export function enregistrerUsage(modele, usage) {
   if (!usage) return;
   const cout = coutDe(modele, usage);
   const courant = contexte.getStore();
-  // Le plafond du jour (budget-ia.js) : sans personne nommée, la dépense compte pour le fond.
+  // Le compte du jour (budget-ia.js) : sans personne nommée, la dépense compte pour le fond.
   ajouterDepense((cout || 0) * EUR_PAR_USD, { fond: !courant?.par || !!courant?.fond });
   // La requête a déjà répondu et écrit sa ligne (3 déc. 2026) : ce qu'elle a lancé en tâche de fond (la préparation des
   // cartes d'appel, par exemple) se perdait. Il s'écrit maintenant à part, à son nom, suivi de « (suite) ».
@@ -100,7 +100,7 @@ export async function mesurer(quoi, fn) {
   const parent = contexte.getStore();
   const par = quoi.par || parent?.par || null;
   // `fond` (3 déc. 2026) : une lecture attribuée à quelqu'un (sa boîte lue par la Mémoire) mais que personne n'attend
-  // compte au plafond des tâches de fond.
+  // compte avec les tâches de fond.
   const compteur = { ...nouveauCompteur(), par, fond: !!(quoi.fond || parent?.fond) };
   const debut = Date.now();
   const resultat = await contexte.run(compteur, fn);
@@ -112,8 +112,6 @@ const nouveauCompteur = () => ({ appels: 0, entree: 0, sortie: 0, cache_lecture:
 
 /** La personne à qui l'appel en cours est attribué, ou null pour une tâche de fond. */
 export const personneCourante = () => contexte.getStore()?.par || null;
-/** Vrai quand personne n'attend la réponse : sans personne nommée, ou une mesure marquée `fond`. */
-export const tacheDeFond = () => { const c = contexte.getStore(); return !c?.par || !!c?.fond; };
 
 const ligneDe = (quoi, c, duree_ms) => ({
   operation: quoi.operation,
@@ -465,12 +463,12 @@ export const LEVIERS = [
     texte: "Le 18 octobre, Jules demande de limiter ce qu'on ne déclenche pas : la veille passe de cinq à quinze minutes par défaut (un mail reçu à 9 h 02 entre à 9 h 15). Le même jour, une fiche analysée sans clic (veille, l'Assistant Klocka) ne lance plus le point de marché par recherche web, et l'annonce en ligne ne se cherche plus que quand quelqu'un pousse le bien dans Twenty CRM.",
   },
   {
-    cle: 'plafond_jour',
+    cle: 'recherches_bornees',
     etat: 'pose',
-    titre: 'Un plafond de 15 € par jour',
-    effet: 'le fond arrêté à 10 €, tout à 15 €, reprise à minuit',
-    ou: `Posé le 3 décembre · server/budget-ia.js · BUDGET_IA_JOUR_EUR ${process.env.BUDGET_IA_JOUR_EUR || 15} · BUDGET_IA_FOND_EUR ${process.env.BUDGET_IA_FOND_EUR || 10} · RECHERCHE_WEB_MAX ${process.env.RECHERCHE_WEB_MAX || 5}`,
-    texte: "Le 3 décembre, après les 410 € du 18 novembre (les listes Apollo, deux mille recherches web sans limite), Jules fixe 15 € par jour pour toute l'application. Chaque appel au modèle vérifie le compte du jour avant de partir : les tâches de fond s'arrêtent à 10 €, les demandes des personnes à 15 €. Les recherches web sont comptées (un centime chacune) et limitées à cinq par appel. Chaque serveur a son compte : la limite du workspace dans la Console Anthropic est le filet commun.",
+    titre: 'Deux recherches web par appel, gardées un mois, sans plafond',
+    effet: 'deux recherches au plus par appel, sur Haiku 5.5, la même question resservie trente jours',
+    ou: `Posé le 3 décembre · server/llm.js · RECHERCHE_WEB_MAX ${process.env.RECHERCHE_WEB_MAX || 2} · RECHERCHE_WEB_GARDE_JOURS ${process.env.RECHERCHE_WEB_GARDE_JOURS ?? 30}`,
+    texte: "Le 3 décembre, après les 410 € du 18 novembre (les listes Apollo, deux mille recherches web sans limite), Jules fixe le matin 15 € par jour pour toute l'application, puis retire le plafond l'après-midi : « je ne veux pas de plafond, on va limiter au fur et à mesure avec ce qu'on fait ». Restent les recherches web comptées (un centime chacune), deux par appel au plus, sur Haiku 5.5, et une même question resservie pendant un mois. La limite du workspace dans la Console Anthropic est le seul filet.",
   },
   {
     cle: 'differe',

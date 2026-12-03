@@ -5,7 +5,7 @@ import { Area, AreaChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YA
 import { Bulle, useCouleurs } from "@/components/monitoring/GraphesAppels";
 import { TitrePage } from "@/components/mandataire/elements";
 import { useUser } from "@/components/providers/UserProvider";
-import { ChevronRight, Clock, Cpu, Download, Feather, Gauge, Gem, Loader2, Moon, RefreshCw, Search, Sparkles, Wallet } from "lucide-react";
+import { ChevronRight, Clock, Cpu, Download, Feather, Gauge, Gem, Loader2, Moon, RefreshCw, Search, Sparkles, TrendingUp, Wallet } from "lucide-react";
 
 // La page Coûts IA, ouverte depuis la carte du profil (super admins). Le 3 déc. 2026, Jules retire « Ce que coûte
 // chaque geste » (le journal de ce serveur, ses gestes, ses leviers) : la page ne montre plus que la facture Anthropic.
@@ -99,7 +99,7 @@ function DetailJour({ jour, facture }) {
   });
   if (isLoading) return <p className="m-0 px-4 py-4 text-[13.5px] text-ardoise inline-flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" /> Lecture du journal…</p>;
   if (isError || !data) return <p className="m-0 px-4 py-4 text-[13.5px] text-alerte">Journal illisible.</p>;
-  if (!data.postes?.length) return <p className="m-0 px-4 py-4 text-[13.5px] text-brume">Rien de mesuré par ce serveur ce jour-là.</p>;
+  if (!data.postes?.length) return <p className="m-0 px-4 py-4 text-[13.5px] text-brume">Rien de mesuré par l'app ce jour-là.</p>;
   return (
     <div className="rounded-[14px] bg-fond/60 py-1">
       {data.postes.map((p, i) => (
@@ -117,11 +117,21 @@ function DetailJour({ jour, facture }) {
         </div>
       ))}
       <p className="m-0 px-4 pb-2 pt-1 text-[12.5px] leading-[1.5] text-brume">
-        Mesuré par ce serveur : {dollars(data.total)} sur les {dollars(facture)} de la facture{data.reste > 0.005 ? `, dont ${dollars(data.reste)} hors de ces cinq postes` : ""}.
-        {facture - data.total > 0.5 ? " L'écart vient d'un autre serveur (le poste de développement) ou de ce qui n'était pas encore mesuré." : ""}
+        Mesuré par l'app : {dollars(data.total)} sur les {dollars(facture)} de la facture{data.reste > 0.005 ? `, dont ${dollars(data.reste)} hors de ces cinq postes` : ""}.
+        {facture - data.total > 0.5 ? " L'écart vient de l'app sur le poste de Jules (développement) ou de ce qui n'était pas encore mesuré." : ""}
       </p>
     </div>
   );
+}
+
+// La prévision du soir (3 déc. 2026, Jules : « calculé par rapport à notre utilisation, pas aux 24 heures » ; « à
+// 9 heures, on sait combien on va faire à peu près ») : le serveur la tire de la forme de nos dernières journées.
+function detailPrevision(p, b) {
+  if (p.plafond_vers === "atteint") return "Plafond atteint : l'IA reprend à minuit";
+  const base = p.methode === "rythme"
+    ? `À ce rythme, d'après nos ${p.jours} dernières journées`
+    : `Trop tôt pour le rythme du jour : ce qui est dépensé, plus une journée habituelle (${eurosBudget(p.habituelle)})`;
+  return p.plafond_vers ? `${base} · le plafond de ${b.plafond} € coupera vers ${p.plafond_vers}` : base;
 }
 
 function exporterCsv(f) {
@@ -149,6 +159,7 @@ function FactureAnthropic() {
     queryKey: cle,
     queryFn: () => base44.request("GET", `/api/monitoring/couts-anthropic?jours=${periode * 2}`),
     staleTime: 5 * 60 * 1000,
+    refetchInterval: 5 * 60 * 1000,
   });
   const actualiser = async () => {
     const frais = await base44.request("GET", `/api/monitoring/couts-anthropic?jours=${periode * 2}&forcer=1`);
@@ -156,6 +167,7 @@ function FactureAnthropic() {
   };
   const f = data?.facture;
   const b = data?.budget;
+  const prevision = b?.prevision?.prevue != null ? b.prevision : null;
   const lue = f?.configure && !f?.erreur && f?.jours;
 
   // La période et celle d'avant, en jours complets.
@@ -203,8 +215,14 @@ function FactureAnthropic() {
             <p className="m-0 mt-3"><Montant valeur={calc ? (calc.enCours?.total || 0) : null} taille="text-[clamp(64px,9vw,112px)]" petit="text-[clamp(34px,4.4vw,56px)]" /></p>
             <p className="m-0 mt-5 text-[15px] text-ardoise">
               {f?.a_jour_au ? `facture à jour à ${new Date(f.a_jour_au).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}` : "facture en retard de 4 à 24 h"}
-              {b ? <> · <span className={b.depense >= b.plafond * 0.8 ? "text-alerte" : ""}>ce serveur : {eurosBudget(b.depense)} sur {b.plafond} €</span></> : null}
+              {b ? <> · <span className={b.depense >= b.plafond * 0.8 ? "text-alerte" : ""}>plafond : {eurosBudget(b.depense)} dépensés sur {b.plafond} €</span></> : null}
             </p>
+            {prevision && (
+              <p className="m-0 mt-2 text-[17px] text-encre">
+                Prévu ce soir : <span className={`tabular-nums ${prevision.prevue > b.plafond ? "text-alerte" : ""}`}>{eurosBudget(prevision.prevue)}</span>
+                <span className="text-ardoise">{prevision.methode === "rythme" ? " à ce rythme" : " pour une journée habituelle"}{prevision.plafond_vers && prevision.plafond_vers !== "atteint" ? `, plafond vers ${prevision.plafond_vers}` : ""}</span>
+              </p>
+            )}
           </>
         )}
         <div className="mt-12 flex flex-wrap justify-center gap-x-6 gap-y-5">
@@ -233,10 +251,14 @@ function FactureAnthropic() {
             <div className={`${CARTE} py-2`}>
               {b && (
                 <>
-                  <Ligne Icone={Wallet} titre="Dépensé sur ce serveur" detail={b.depense >= b.plafond ? "Plafond atteint : l'IA reprend à minuit" : `Plafond ${b.plafond} € par jour`}
+                  <Ligne Icone={Wallet} titre="Compteur du plafond" detail={b.depense >= b.plafond ? "Plafond atteint : l'IA reprend à minuit" : `En direct, l'app en ligne · plafond ${b.plafond} € par jour`}
                     alerte={b.depense >= b.plafond * 0.8} valeur={eurosBudget(b.depense)} />
                   <Ligne Icone={Moon} titre="Dont tâches de fond" detail={b.fond >= b.plafond_fond ? "Arrêtées jusqu'à minuit" : `Arrêtées à ${b.plafond_fond} €`}
                     alerte={b.fond >= b.plafond_fond} valeur={eurosBudget(b.fond)} />
+                  {prevision && (
+                    <Ligne Icone={TrendingUp} titre="Prévu ce soir" detail={detailPrevision(prevision, b)}
+                      alerte={prevision.prevue > b.plafond} valeur={eurosBudget(prevision.prevue)} />
+                  )}
                 </>
               )}
               {calc?.enCours && <Ligne Icone={Clock} titre="Facture du jour" detail="Incomplète : 4 à 24 h de retard" valeur={dollars(calc.enCours.total)} />}

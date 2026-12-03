@@ -66,8 +66,8 @@ export function monterAssistant(app) {
   app.get('/api/monitoring/couts-anthropic', wrap(async (req, res) => {
     if (currentUser(req)?.role !== 'admin') return res.status(403).json({ error: 'Réservé aux administrateurs.' });
     const { coutsAnthropic } = await import('../couts-anthropic.js');
-    const { etatBudget } = await import('../budget-ia.js');
-    ok(res, { facture: await coutsAnthropic({ jours: Number(req.query.jours) || 7, forcer: req.query.forcer === '1' }), budget: etatBudget() });
+    const { etatBudget, previsionDuJour } = await import('../budget-ia.js');
+    ok(res, { facture: await coutsAnthropic({ jours: Number(req.query.jours) || 7, forcer: req.query.forcer === '1' }), budget: { ...etatBudget(), prevision: previsionDuJour() } });
   }));
 
   // Les cinq plus gros postes d'un jour, lus dans le journal de ce serveur (le détail de « Jour par jour »).

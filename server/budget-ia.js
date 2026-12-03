@@ -103,6 +103,106 @@ export function etatBudget() {
   return { jour: etat.jour, depense: etat.total, fond: etat.fond, plafond: plafondJour(), plafond_fond: plafondFond() };
 }
 
+// La prévision du soir (3 déc. 2026, Jules : « pas calculé par rapport aux 24 heures, mais par rapport à notre
+// utilisation » ; « à 9 heures, on sait combien on va faire à peu près »).
+//
+// Une journée de Klocka ne se dépense pas d'un trait : presque rien la nuit, l'essentiel aux heures de travail. La
+// forme de nos journées se lit dans le journal des coûts : pour chacun des derniers jours, la part de sa dépense
+// faite avant chaque heure. Leur moyenne dit quelle part d'une journée est d'habitude passée à cette heure-ci ; la
+// dépense du jour divisée par cette part donne le soir, à ce rythme. Seule la forme compte : le journal ne comptait
+// pas les recherches web avant le 3 déc., la forme des journées n'en change guère.
+// Trop tôt (moins d'un cinquième d'une journée habituelle passé), le rythme du jour ne dit encore rien : la prévision
+// prend alors ce qui est dépensé plus ce qui reste d'une journée habituelle.
+const CRENEAU_MIN = 10;
+const CRENEAUX = (24 * 60) / CRENEAU_MIN;
+const JOURS_DE_FORME = 14;
+const JOUR_MINIMUM_EUR = 0.2; // une journée presque vide ne dit rien de la forme
+const PART_MINIMUM_RYTHME = 0.2;
+
+const FORMAT_HEURE = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+/** Les minutes passées depuis minuit, heure de Paris. */
+export function minutesDeParis(d = new Date()) {
+  const p = FORMAT_HEURE.formatToParts(new Date(d));
+  return Number(p.find((x) => x.type === 'hour')?.value || 0) * 60 + Number(p.find((x) => x.type === 'minute')?.value || 0);
+}
+const finDeSemaine = (jour) => [0, 6].includes(new Date(`${jour}T12:00:00Z`).getUTCDay());
+const heure = (min) => `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}`;
+
+/**
+ * Pure. La dépense prévue ce soir.
+ * @param {{ depense: number, minutes: number, plafond: number, aujourdhui: string,
+ *   passes: Array<{ jour: string, creneaux: number[] }> }} p  passes : la dépense de chaque jour passé, en euros,
+ *   par tranche de dix minutes (heure de Paris).
+ */
+export function prevoirLeSoir({ depense, minutes, plafond, aujourdhui, passes }) {
+  let jours = (passes || []).map((p) => ({ ...p, total: p.creneaux.reduce((s, x) => s + x, 0) })).filter((p) => p.total >= JOUR_MINIMUM_EUR);
+  // Un jour de semaine se prévoit sur les jours de semaine, un samedi sur les fins de semaine, s'il y en a assez.
+  const memes = jours.filter((p) => finDeSemaine(p.jour) === finDeSemaine(aujourdhui));
+  if (memes.length >= 3) jours = memes;
+  if (!jours.length) return { prevue: null, methode: 'aucune', jours: 0 };
+
+  // forme[i] : la part d'une journée habituelle dépensée avant i tranches de dix minutes (forme[0] = 0, forme[144] = 1).
+  const forme = new Array(CRENEAUX + 1).fill(0);
+  for (const p of jours) {
+    let cumul = 0;
+    for (let i = 0; i < CRENEAUX; i += 1) {
+      cumul += p.creneaux[i] || 0;
+      forme[i + 1] += cumul / p.total / jours.length;
+    }
+  }
+  const partA = (min) => {
+    const x = Math.min(Math.max(min, 0), 24 * 60) / CRENEAU_MIN;
+    const i = Math.floor(x);
+    return i >= CRENEAUX ? 1 : forme[i] + (forme[i + 1] - forme[i]) * (x - i);
+  };
+  const part = partA(minutes);
+  // La médiane : un jour hors norme (le 18 nov., 410 €) ne fait pas une journée habituelle.
+  const tries = jours.map((p) => p.total).sort((a, b) => a - b);
+  const m = Math.floor(tries.length / 2);
+  const habituelle = tries.length % 2 ? tries[m] : (tries[m - 1] + tries[m]) / 2;
+  const rythme = part >= PART_MINIMUM_RYTHME;
+  // Ce qui reste à dépenser se répartit comme d'habitude, au niveau du jour (rythme) ou d'une journée habituelle.
+  const niveau = rythme ? depense / part : habituelle;
+  const prevue = depense + (1 - part) * niveau;
+
+  // L'heure où le plafond coupera, si la prévision le dépasse.
+  let plafond_vers = null;
+  if (depense >= plafond) plafond_vers = 'atteint';
+  else if (prevue > plafond) {
+    for (let min = Math.ceil(minutes / CRENEAU_MIN) * CRENEAU_MIN; min <= 24 * 60; min += CRENEAU_MIN) {
+      if (depense + (partA(min) - part) * niveau >= plafond) { plafond_vers = heure(Math.min(min, 23 * 60 + 59)); break; }
+    }
+  }
+  return { prevue, part, methode: rythme ? 'rythme' : 'habitude', habituelle, jours: jours.length, plafond_vers };
+}
+
+/** La prévision de ce serveur, d'après son journal des coûts : la même dépense que le compteur du plafond. */
+export function previsionDuJour(maintenant = new Date()) {
+  aJour(maintenant);
+  const aujourdhui = jourDeParis(maintenant);
+  const depuis = new Date(maintenant.getTime() - (JOURS_DE_FORME + 1) * 86400000).toISOString();
+  const passes = new Map();
+  try {
+    const eur = 0.92;
+    for (const l of Records.champs('CoutIA', ['le', 'cout'])) {
+      if (!l.le || l.le < depuis) continue;
+      const jour = jourDeParis(l.le);
+      if (jour === aujourdhui) continue;
+      if (!passes.has(jour)) passes.set(jour, new Array(CRENEAUX).fill(0));
+      passes.get(jour)[Math.min(CRENEAUX - 1, Math.floor(minutesDeParis(l.le) / CRENEAU_MIN))] += (Number(l.cout) || 0) * eur;
+    }
+  } catch (e) {
+    console.warn('[budget ia] prévision illisible :', e?.message || e);
+  }
+  return prevoirLeSoir({
+    depense: etat.total,
+    minutes: minutesDeParis(maintenant),
+    plafond: plafondJour(),
+    aujourdhui,
+    passes: [...passes.entries()].map(([jour, creneaux]) => ({ jour, creneaux })),
+  });
+}
+
 /** Tests seulement : repart d'un compte vide. */
 export function remettreAZeroPourTests() {
   etat.jour = null;

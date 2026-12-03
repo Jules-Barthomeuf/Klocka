@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ajouterDepense, verifierBudget, etatBudget, jourDeParis, remettreAZeroPourTests, ErreurBudget } from './budget-ia.js';
+import { ajouterDepense, verifierBudget, etatBudget, jourDeParis, remettreAZeroPourTests, ErreurBudget, prevoirLeSoir, minutesDeParis } from './budget-ia.js';
 import { coutDe } from './llm-couts.js';
 
 test('budget IA : le fond s\'arrête à 10 €, les personnes à 15 €', () => {
@@ -41,4 +41,33 @@ test('une recherche web coûte un centime en plus de ses jetons', () => {
   const sans = coutDe('claude-sonnet-5-5', { entree: 1000, sortie: 100 });
   const avec = coutDe('claude-sonnet-5-5', { entree: 1000, sortie: 100, recherches: 3 });
   assert.equal(Math.round((avec - sans) * 1000) / 1000, 0.03);
+});
+
+// Une journée type : rien la nuit, 1 € par heure de 9 h à 19 h (10 € dans la journée).
+const journeeType = (jour) => ({ jour, creneaux: Array.from({ length: 144 }, (_, i) => (i >= 54 && i < 114 ? 1 / 6 : 0)) });
+const semaine = ['2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27'].map(journeeType);
+
+test('prévision du soir : calée sur nos heures de travail, pas sur 24 heures', () => {
+  // Mercredi 14 h : la moitié d'une journée habituelle est passée. 9 € dépensés : 18 € ce soir, pas 15,4 € (24 h).
+  const p = prevoirLeSoir({ depense: 9, minutes: 14 * 60, plafond: 15, aujourdhui: '2026-12-02', passes: semaine });
+  assert.equal(p.methode, 'rythme');
+  assert.equal(Math.round(p.part * 100), 50);
+  assert.equal(Math.round(p.prevue * 100), 1800);
+  // 9 € à 14 h, 1,80 € par heure : 15 € vers 17 h 20.
+  assert.equal(p.plafond_vers, '17 h 20');
+});
+
+test('prévision du soir : trop tôt, une journée habituelle ; plafond atteint ; sans historique', () => {
+  // 8 h, rien n'est encore parti d'une journée habituelle : 0,50 € dépensés + 10 € habituels.
+  const tot = prevoirLeSoir({ depense: 0.5, minutes: 8 * 60, plafond: 15, aujourdhui: '2026-12-02', passes: semaine });
+  assert.equal(tot.methode, 'habitude');
+  assert.equal(Math.round(tot.prevue * 100), 1050);
+  assert.equal(tot.plafond_vers, null);
+  assert.equal(prevoirLeSoir({ depense: 16, minutes: 15 * 60, plafond: 15, aujourdhui: '2026-12-02', passes: semaine }).plafond_vers, 'atteint');
+  assert.equal(prevoirLeSoir({ depense: 1, minutes: 600, plafond: 15, aujourdhui: '2026-12-02', passes: [] }).prevue, null);
+});
+
+test('prévision du soir : minutes depuis minuit, heure de Paris', () => {
+  assert.equal(minutesDeParis(new Date('2026-12-03T08:30:00Z')), 9 * 60 + 30);
+  assert.equal(minutesDeParis(new Date('2026-07-03T08:30:00Z')), 10 * 60 + 30);
 });

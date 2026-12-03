@@ -70,6 +70,13 @@ export function monterAssistant(app) {
     ok(res, { facture: await coutsAnthropic({ jours: Number(req.query.jours) || 7, forcer: req.query.forcer === '1' }), budget: etatBudget() });
   }));
 
+  // Les cinq plus gros postes d'un jour, lus dans le journal de ce serveur (le détail de « Jour par jour »).
+  app.get('/api/monitoring/couts-jour', wrap(async (req, res) => {
+    if (currentUser(req)?.role !== 'admin') return res.status(403).json({ error: 'Réservé aux administrateurs.' });
+    const { postesDuJour } = await import('../llm-couts.js');
+    ok(res, postesDuJour(String(req.query.jour || ''), 5));
+  }));
+
   app.get('/api/monitoring/couts', wrap(async (req, res) => {
     if (currentUser(req)?.role !== 'admin') return res.status(403).json({ error: 'Réservé aux administrateurs.' });
     const { syntheseCouts } = await import('../llm-couts.js');

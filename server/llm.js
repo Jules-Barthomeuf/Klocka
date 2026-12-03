@@ -13,7 +13,7 @@
 import 'dotenv/config';
 import { corrigerKlocka, VOCABULAIRE } from './klocka-nom.js';
 import Anthropic from '@anthropic-ai/sdk';
-import { enregistrerUsage, personneCourante } from './llm-couts.js';
+import { enregistrerUsage, mesurer, personneCourante } from './llm-couts.js';
 import { verifierBudget } from './budget-ia.js';
 
 const GEMINI_KEY = process.env.GEMINI_API_KEY || process.env.GOOGLE_AI_API_KEY || '';
@@ -358,7 +358,14 @@ async function rechercheGemini(prompt) {
  * l'envoie à Gemini et sa recherche Google, quel que soit LLM_PROVIDER ; si Gemini ne répond pas (panne, quota), elle repasse
  * par Claude. `via` force un fournisseur (comparaison).
  */
-export async function invokeLLMGrounded({ prompt, via = null, recherches = null, modele = null } = {}) {
+// `operation` (3 déc. 2026) : la recherche écrit sa propre ligne au journal des coûts, sous ce nom, au lieu de se
+// fondre dans la requête qui l'a lancée (ou de se perdre quand elle finit après la réponse).
+export async function invokeLLMGrounded({ operation = null, sur = null, ...opts } = {}) {
+  if (!operation) return rechercheWeb(opts);
+  return (await mesurer({ operation, sur }, () => rechercheWeb(opts))).resultat;
+}
+
+async function rechercheWeb({ prompt, via = null, recherches = null, modele = null } = {}) {
   const voulu = String(via || process.env.RECHERCHE_WEB || provider || '').trim().toLowerCase();
   if (voulu === 'gemini' && GEMINI_KEY) {
     try {

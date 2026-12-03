@@ -69,6 +69,12 @@ export function enregistrerUsage(modele, usage) {
   const courant = contexte.getStore();
   // Le plafond du jour (budget-ia.js) : sans personne nommée, la dépense compte pour le fond.
   ajouterDepense((cout || 0) * EUR_PAR_USD, { fond: !courant?.par });
+  // La requête a déjà répondu et écrit sa ligne (3 déc. 2026) : ce qu'elle a lancé en tâche de fond (la préparation des
+  // cartes d'appel, par exemple) se perdait. Il s'écrit maintenant à part, à son nom, suivi de « (suite) ».
+  if (courant?.ferme) {
+    ecrire({ operation: `${courant.libelle || 'requête'} (suite)`, modele, appels: 1, ...usage, cout: cout || 0, par: courant.par || null, duree_ms: null });
+    return;
+  }
   if (courant) {
     courant.appels += 1;
     courant.entree += usage.entree || 0;
@@ -133,10 +139,12 @@ export function mesurerRequetes(lireUser) {
     try { compteur.par = lireUser(req)?.email || null; } catch { compteur.par = null; }
     const debut = Date.now();
     res.on('finish', () => {
+      const route = req.route?.path || req.path;
+      compteur.ferme = true;
+      compteur.libelle = libelleRoute(req.method, route);
       if (!compteur.appels) return;
       const par = compteur.par;
-      const route = req.route?.path || req.path;
-      ecrire(ligneDe({ operation: libelleRoute(req.method, route), par, sur: req.params?.dealId || req.params?.id || null }, compteur, Date.now() - debut));
+      ecrire(ligneDe({ operation: compteur.libelle, par, sur: req.params?.dealId || req.params?.id || null }, compteur, Date.now() - debut));
     });
     contexte.run(compteur, next);
   };
@@ -361,7 +369,21 @@ const ACTIONS = [
   { cle: 'presentation', libelle: 'Générer une présentation', unite: 'par dossier', parAppel: false, operations: ['présentation', 'vidéo'], ou: 'Étape Présentation' },
   { cle: 'avis', libelle: 'Écrire un prompt de correction', unite: 'par pouce', parAppel: false, operations: ['avis sur une réponse'], ou: 'Sous une réponse de l’IA' },
   { cle: 'direct', libelle: 'Appel direct au modèle', unite: 'par appel', parAppel: false, operations: ['modèle (direct)'], ou: 'Écrans qui appellent le modèle sans passer par un geste nommé' },
-  { cle: 'non_attribue', libelle: 'Non attribué', unite: 'par appel', parAppel: false, operations: ['hors contexte', 'inconnue'], ou: 'Travail de fond sans contexte de mesure', fond: true },
+  // Les opérations restées « non rangées » jusqu'au 3 déc. 2026, nommées pour le détail d'un jour de la page Coûts IA.
+  { cle: 'noms_equipe', libelle: "Retrouver les noms complets de l'équipe d'une agence", unite: 'par agence', parAppel: false, operations: ["noms de l'équipe (recherche web)", 'GET /api/prospection/mode-appel/agences/:id/equipe (suite)'], ou: "Prospection, carte d'appel : Apollo masque les noms de famille, une recherche web les retrouve (l'agence ouverte et les trois suivantes de la file)" },
+  { cle: 'photos_equipe', libelle: "Chercher les photos de l'équipe sur le web", unite: 'par agence', parAppel: false, operations: ["photos de l'équipe (recherche web)", 'tête trouvée sur Google Images'], ou: "Prospection, carte d'appel : un visage pour chaque collaborateur, cherché sur le web puis vérifié" },
+  { cle: 'page_personne', libelle: 'Chercher la page web de la personne appelée', unite: 'par personne', parAppel: false, operations: ['page de la personne (recherche web)', 'GET /api/prospection/agents/:id/page'], ou: "Prospection : dès qu'un nom est dit pendant l'appel, sa fiche de conseiller ou son profil, montré après l'appel" },
+  { cle: 'pages_equipe', libelle: "Lire la page équipe d'une agence", unite: 'par agence', parAppel: true, operations: ['pages équipe'], ou: "Prospection, carte d'appel : les noms, postes et numéros lus sur le site de l'agence" },
+  { cle: 'lecture_appel', libelle: 'Lire un appel et proposer la suite', unite: 'par appel', parAppel: false, operations: ['POST /api/prospection/mode-appel/pre-lecture', 'POST /api/prospection/mode-appel/issue', 'POST /api/prospection/mode-appel/etiqueter', 'POST /api/prospection/mode-appel/personne', 'POST /api/prospection/rappels/:id/analyser', 'appel de prospection'], ou: "Prospection : en raccrochant, l'IA lit la transcription, donne l'issue et prépare les actions (une lecture d'avance, une à la fin)" },
+  { cle: 'presse', libelle: "Chercher la presse sur un dossier", unite: 'par dossier', parAppel: false, operations: ['presse du dossier'], ou: 'Projet, onglet Marché : les articles sur le locataire et le quartier, par recherche web' },
+  { cle: 'liens_locataire', libelle: 'Trouver les liens du locataire', unite: 'par dossier', parAppel: false, operations: ['liens du locataire'], ou: 'Projet : le site, les avis et les pages publiques du locataire, par recherche web' },
+  { cle: 'street_view', libelle: 'Lire le passage devant le bien sur Street View', unite: 'par bien', parAppel: true, operations: ['lire le passage sur Street View'], ou: 'Projet, Emplacement : les images Street View lues pour juger le passage' },
+  { cle: 'fil_dossier', libelle: "Répondre dans le fil d'un dossier", unite: 'par message', parAppel: false, operations: ['fil dossier'], ou: 'Le fil mandataire ↔ analyste d\'un bien' },
+  { cle: 'cerveau', libelle: 'Ranger un fait dans le Cerveau', unite: 'par fait', parAppel: false, operations: ['cerveau'], ou: 'Page Cerveau : un fait lu, rangé, puis validé par Jules' },
+  { cle: 'contexte_vente', libelle: 'Écrire le contexte de la vente', unite: 'par projet', parAppel: false, operations: ['contexte de la vente'], ou: 'Projet : pourquoi le bien est en vente, en quelques lignes' },
+  { cle: 'note_outil', libelle: "Noter un résultat d'outil", unite: 'par note', parAppel: false, operations: ["note de l'IA d'un outil"], ou: 'Outils (K-Data) : la note IA posée sur un résultat' },
+  { cle: 'chat_extension', libelle: "Le chat de l'extension", unite: 'par message', parAppel: false, operations: ["chat de l'extension"], ou: "Extension Klocka : le petit chat d'une conversation ou d'un mail ouvert" },
+  { cle: 'non_attribue', libelle: 'Non attribué', unite: 'par appel', parAppel: false, operations: ['hors contexte', 'inconnue'], ou: "Un appel au modèle qu'aucune mesure n'a nommé : avant le 3 déc. 2026, surtout la préparation des cartes d'appel (noms et photos de l'équipe par recherche web)", fond: true },
 ];
 
 /**
@@ -493,7 +515,9 @@ export function resoudreLevier(levier, { actions = [], part_cache = 0 } = {}) {
 }
 
 const actionDe = (operation) => {
-  const op = String(operation || 'inconnue');
+  const brut = String(operation || 'inconnue');
+  // Ce qu'une requête a lancé après sa réponse (« … (suite) ») se range avec elle, sauf règle propre.
+  const op = ACTIONS.some((a) => (a.operations || []).includes(brut)) ? brut : brut.replace(/ \(suite\)$/, '');
   const cherche = (nom) => {
     for (const a of ACTIONS) {
       if (a.prefixe && nom.startsWith(a.prefixe)) return a;
@@ -522,6 +546,36 @@ function mediane(valeurs) {
  * Coût par geste sur une fenêtre, plus de quoi juger les leviers.
  * @param {number} jours
  */
+/**
+ * Les plus gros postes d'un jour (UTC, comme la facture Anthropic), pour le détail de « Jour par jour » de la page
+ * Coûts IA (3 déc. 2026, Jules : « cliquer sur chaque ligne et voir les 5 plus gros postes, avec une ligne qui décrit
+ * clairement ce que c'est »). En dollars, au tarif public ; seulement ce que CE serveur a mesuré.
+ */
+export function postesDuJour(jour, n = 5) {
+  const j = String(jour || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(j)) return { jour: j, total: 0, postes: [] };
+  const lignes = Records.champs('CoutIA', ['le', 'operation', 'cout', 'appels', 'par']).filter((l) => String(l.le || '').startsWith(j));
+  const par = new Map();
+  for (const l of lignes) {
+    const a = actionDe(l.operation);
+    const cle = a?.cle || `op:${l.operation}`;
+    const e = par.get(cle) || { cle, libelle: a?.libelle || l.operation || 'Inconnu', description: a?.ou || "Pas encore décrit (à nommer dans server/llm-couts.js)", unite: a?.unite || 'par appel', fond: !!a?.fond, cout: 0, fois: 0, personnes: new Map() };
+    e.cout += Number(l.cout) || 0;
+    e.fois += a?.parAppel ? Math.max(1, Number(l.appels) || 1) : 1;
+    const qui = l.par || 'tâche de fond';
+    e.personnes.set(qui, (e.personnes.get(qui) || 0) + (Number(l.cout) || 0));
+    par.set(cle, e);
+  }
+  const tous = [...par.values()].sort((a, b) => b.cout - a.cout);
+  const total = tous.reduce((s, e) => s + e.cout, 0);
+  const postes = tous.slice(0, n).map((e) => ({
+    cle: e.cle, libelle: e.libelle, description: e.description, unite: e.unite, fond: e.fond, cout: e.cout, fois: e.fois,
+    part: total ? e.cout / total : 0,
+    surtout: [...e.personnes.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || null,
+  }));
+  return { jour: j, total, postes, reste: tous.slice(n).reduce((s, e) => s + e.cout, 0) };
+}
+
 export function coutsParAction(jours = 30) {
   const depuis = new Date(Date.now() - jours * 86400000).toISOString();
   const lignes = Records.list('CoutIA').filter((l) => (l.le || '') >= depuis);

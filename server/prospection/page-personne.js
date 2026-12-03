@@ -96,6 +96,7 @@ async function chercherSurLeWeb(agent, agence, { nom, fonction = null, email = n
   const ville = agent.ville || agence?.ville || '';
   const nomAgence = agent.agence || agence?.nom || '';
   const r = await invokeLLMGrounded({
+    operation: 'page de la personne (recherche web)',
     via: 'anthropic',
     recherches: 2, modele: MODELE_RECHERCHE_LEGERE,
     prompt: [

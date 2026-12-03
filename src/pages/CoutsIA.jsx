@@ -5,7 +5,7 @@ import { Area, AreaChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YA
 import { Bulle, useCouleurs } from "@/components/monitoring/GraphesAppels";
 import { TitrePage } from "@/components/mandataire/elements";
 import { useUser } from "@/components/providers/UserProvider";
-import { Clock, Cpu, Download, Feather, Gauge, Gem, Loader2, Moon, RefreshCw, Search, Sparkles, Wallet } from "lucide-react";
+import { ChevronRight, Clock, Cpu, Download, Feather, Gauge, Gem, Loader2, Moon, RefreshCw, Search, Sparkles, Wallet } from "lucide-react";
 
 // La page Coûts IA, ouverte depuis la carte du profil (super admins). Le 3 déc. 2026, Jules retire « Ce que coûte
 // chaque geste » (le journal de ce serveur, ses gestes, ses leviers) : la page ne montre plus que la facture Anthropic.
@@ -88,6 +88,42 @@ function Ligne({ Icone, titre, detail, valeur, alerte = false }) {
 
 const CARTE = "rounded-[16px] bg-surface-pleine";
 
+const qui = (email) => (!email ? null : email === "tâche de fond" ? "en tâche de fond" : `surtout ${String(email).split("@")[0].replace(/[._-]+/g, " ").replace(/\b\w/g, (x) => x.toUpperCase())}`);
+
+/** Les cinq plus gros postes d'un jour, chacun avec ce qu'il est, lus dans le journal du serveur. */
+function DetailJour({ jour, facture }) {
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ["couts-jour", jour],
+    queryFn: () => base44.request("GET", `/api/monitoring/couts-jour?jour=${jour}`),
+    staleTime: 5 * 60 * 1000,
+  });
+  if (isLoading) return <p className="m-0 px-4 py-4 text-[13.5px] text-ardoise inline-flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" /> Lecture du journal…</p>;
+  if (isError || !data) return <p className="m-0 px-4 py-4 text-[13.5px] text-alerte">Journal illisible.</p>;
+  if (!data.postes?.length) return <p className="m-0 px-4 py-4 text-[13.5px] text-brume">Rien de mesuré par ce serveur ce jour-là.</p>;
+  return (
+    <div className="rounded-[14px] bg-fond/60 py-1">
+      {data.postes.map((p, i) => (
+        <div key={p.cle} className="flex items-start gap-4 px-4 py-3">
+          <span className="grid h-8 w-8 flex-none place-items-center rounded-full bg-relief text-[13.5px] tabular-nums text-ardoise">{i + 1}</span>
+          <div className="min-w-0 flex-1">
+            <p className="m-0 text-[15px] leading-[1.35] text-encre">{p.libelle}</p>
+            <p className="m-0 mt-0.5 text-[13.5px] leading-[1.45] text-ardoise">{p.description}</p>
+            <p className="m-0 mt-1 text-[12.5px] text-brume">{nombreFr(p.fois, 0)} fois ({p.unite}){qui(p.surtout) ? ` · ${qui(p.surtout)}` : ""}</p>
+          </div>
+          <div className="flex-none text-right">
+            <p className="m-0 text-[16px] tabular-nums text-encre">{dollars(p.cout)}</p>
+            <p className="m-0 text-[12.5px] tabular-nums text-brume">{nombreFr(p.part * 100, 0)} %</p>
+          </div>
+        </div>
+      ))}
+      <p className="m-0 px-4 pb-2 pt-1 text-[12.5px] leading-[1.5] text-brume">
+        Mesuré par ce serveur : {dollars(data.total)} sur les {dollars(facture)} de la facture{data.reste > 0.005 ? `, dont ${dollars(data.reste)} hors de ces cinq postes` : ""}.
+        {facture - data.total > 0.5 ? " L'écart vient d'un autre serveur (le poste de développement) ou de ce qui n'était pas encore mesuré." : ""}
+      </p>
+    </div>
+  );
+}
+
 function exporterCsv(f) {
   const tete = ["Jour", ...f.colonnes, "Total"];
   const lignes = f.jours.map((j) => [j.jour, ...f.colonnes.map((c) => (j.montants[c] || 0).toFixed(2)), j.total.toFixed(2)]);
@@ -102,6 +138,10 @@ function exporterCsv(f) {
 
 function FactureAnthropic() {
   const [periode, setPeriode] = useState(7);
+  // En tête, la moyenne par jour ou la journée en cours (3 déc. 2026, Jules : « on doit voir aujourd'hui aussi, avec un
+  // toggle simple pour naviguer entre les deux »).
+  const [vue, setVue] = useState("moyenne");
+  const [ouvert, setOuvert] = useState(null);
   const qc = useQueryClient();
   const c = useCouleurs();
   const cle = ["couts-anthropic", periode];
@@ -142,11 +182,31 @@ function FactureAnthropic() {
 
   return (
     <>
-      {/* La dépense moyenne par jour, en grand, au centre. */}
-      <section className="flex flex-col items-center pb-14 pt-16 text-center max-md:pt-10">
-        <p className="m-0 text-[17px] text-ardoise">Dépense moyenne par jour</p>
-        <p className="m-0 mt-3"><Montant valeur={calc?.moyenne ?? null} taille="text-[clamp(64px,9vw,112px)]" petit="text-[clamp(34px,4.4vw,56px)]" /></p>
-        {calc && <Evolution variation={calc.variation} jours={periode} className="mt-5" />}
+      {/* La dépense moyenne par jour, ou celle d'aujourd'hui, en grand, au centre. */}
+      <section className="flex flex-col items-center pb-14 pt-12 text-center max-md:pt-8">
+        <div className="mb-6 inline-flex rounded-full bg-relief p-1">
+          {[["moyenne", "Moyenne"], ["aujourdhui", "Aujourd'hui"]].map(([v, mot]) => (
+            <button key={v} type="button" onClick={() => setVue(v)} aria-pressed={vue === v}
+              className={`h-8 rounded-full px-4 text-[14px] transition-colors ${vue === v ? "bg-surface-pleine text-encre shadow-sm" : "text-ardoise hover:text-encre"}`}
+              style={vue === v ? undefined : { background: "transparent" }}>{mot}</button>
+          ))}
+        </div>
+        {vue === "moyenne" ? (
+          <>
+            <p className="m-0 text-[17px] text-ardoise">Dépense moyenne par jour</p>
+            <p className="m-0 mt-3"><Montant valeur={calc?.moyenne ?? null} taille="text-[clamp(64px,9vw,112px)]" petit="text-[clamp(34px,4.4vw,56px)]" /></p>
+            {calc && <Evolution variation={calc.variation} jours={periode} className="mt-5" />}
+          </>
+        ) : (
+          <>
+            <p className="m-0 text-[17px] text-ardoise">Dépense d'aujourd'hui</p>
+            <p className="m-0 mt-3"><Montant valeur={calc ? (calc.enCours?.total || 0) : null} taille="text-[clamp(64px,9vw,112px)]" petit="text-[clamp(34px,4.4vw,56px)]" /></p>
+            <p className="m-0 mt-5 text-[15px] text-ardoise">
+              {f?.a_jour_au ? `facture à jour à ${new Date(f.a_jour_au).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}` : "facture en retard de 4 à 24 h"}
+              {b ? <> · <span className={b.depense >= b.plafond * 0.8 ? "text-alerte" : ""}>ce serveur : {eurosBudget(b.depense)} sur {b.plafond} €</span></> : null}
+            </p>
+          </>
+        )}
         <div className="mt-12 flex flex-wrap justify-center gap-x-6 gap-y-5">
           <BoutonRond Icone={RefreshCw} mot="Actualiser" plein onClick={actualiser} occupe={isFetching} />
           <BoutonRond Icone={Download} mot="Exporter" onClick={() => lue && exporterCsv(f)} />
@@ -264,12 +324,22 @@ function FactureAnthropic() {
                 </tr>
               </thead>
               <tbody>
-                {[...calc.courant].reverse().map((j) => (
-                  <tr key={j.jour} className="border-t border-trait">
-                    <td className="whitespace-nowrap px-6 py-3 text-encre">{jourCourt(j.jour)}</td>
-                    {f.colonnes.map((col) => <td key={col} className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-ardoise">{j.montants[col] ? dollars(j.montants[col]) : "–"}</td>)}
-                    <td className="whitespace-nowrap px-6 py-3 text-right tabular-nums text-encre">{dollars(j.total)}</td>
-                  </tr>
+                {/* Chaque jour s'ouvre d'un clic sur ses cinq plus gros postes (3 déc. 2026, Jules). */}
+                {[...(calc.enCours ? [calc.enCours] : []), ...[...calc.courant].reverse()].map((j) => (
+                  <React.Fragment key={j.jour}>
+                    <tr onClick={() => setOuvert((o) => (o === j.jour ? null : j.jour))} aria-expanded={ouvert === j.jour}
+                      className={`cursor-pointer border-t border-trait transition-colors hover:bg-relief ${ouvert === j.jour ? "bg-relief" : ""}`}>
+                      <td className="whitespace-nowrap px-6 py-3 text-encre">
+                        <ChevronRight className={`mr-2 inline h-4 w-4 text-ardoise transition-transform ${ouvert === j.jour ? "rotate-90" : ""}`} strokeWidth={1.8} />
+                        {jourCourt(j.jour)}{j.en_cours && <span className="ml-2 text-[12.5px] text-brume">en cours</span>}
+                      </td>
+                      {f.colonnes.map((col) => <td key={col} className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-ardoise">{j.montants[col] ? dollars(j.montants[col]) : "–"}</td>)}
+                      <td className="whitespace-nowrap px-6 py-3 text-right tabular-nums text-encre">{dollars(j.total)}</td>
+                    </tr>
+                    {ouvert === j.jour && (
+                      <tr><td colSpan={f.colonnes.length + 2} className="px-3 pb-4 pt-1"><DetailJour jour={j.jour} facture={j.total} /></td></tr>
+                    )}
+                  </React.Fragment>
                 ))}
                 <tr className="border-t border-bord-doux">
                   <td className="whitespace-nowrap px-6 pb-5 pt-3 text-encre">Moyenne par jour</td>

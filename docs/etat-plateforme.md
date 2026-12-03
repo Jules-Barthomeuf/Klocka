@@ -6,14 +6,14 @@ Ce fichier existe pour qu'une session de travail connaisse l'usage réel avant d
 
 ## Qui travaille
 
-6 personnes, 5 039 pages ouvertes, 0 demandes à l'assistant, 26 actions exécutées.
+6 personnes, 5 047 pages ouvertes, 0 demandes à l'assistant, 26 actions exécutées.
 
 | Personne | Pages | IA | Actions | Vu le |
 | --- | ---: | ---: | ---: | --- |
-| jules.b@klocka.immo (équipe) | 3 727 | 0 | 23 | 03/12/2026 |
+| jules.b@klocka.immo (équipe) | 3 729 | 0 | 23 | 03/12/2026 |
 | admin.stress@test.local (équipe) | 1 020 | 0 | 2 | 30/11/2026 |
 | admin@klocka.local (équipe) | 156 | 0 | 0 | 27/11/2026 |
-| test.mandataire@kpartners.fr | 131 | 0 | 0 | 03/12/2026 |
+| test.mandataire@kpartners.fr | 137 | 0 | 0 | 03/12/2026 |
 | jules.btmf@gmail.com (équipe) | 5 | 0 | 0 | 08/11/2026 |
 | nora.l@klocka.immo | 0 | 0 | 1 | — |
 
@@ -22,27 +22,27 @@ Ce fichier existe pour qu'une session de travail connaisse l'usage réel avant d
 L'ordre est celui de l'usage, pas celui du menu. Une page en tête mérite le soin qu'on donne à ce qui sert tous les jours ; une page absente de cette liste n'est pas ouverte.
 
 - **Analyse** — 1 200 (24 %)
-- **Dashboard** — 688 (14 %)
+- **Dashboard** — 694 (14 %)
 - **CrmTwenty** — 563 (11 %)
-- **MandataireBiens** — 438 (9 %)
+- **MandataireBiens** — 440 (9 %)
 - **AdminProjets** — 425 (8 %)
 - **Prospection** — 424 (8 %)
 - **ProjetDetail** — 177 (4 %)
 - **Personnalisation** — 127 (3 %)
-- **Home** — 115 (2 %)
+- **Home** — 116 (2 %)
 - **Statistiques** — 73 (1 %)
 - **SimulateurRentabilite** — 71 (1 %)
 - **Monitoring** — 43 (1 %)
-- Le reste, sous 1 % : Outils, MandataireProspection, KVacance, PlancheAnalyse, Productivite, KData, KPatrimoine, PlancheDossiers, AdminUtilisateurs, Jeux, SuiviAppels, AdminSuggestions, MandataireTableauDeBord, Emailing, PlancheVerre, AdminModeles, Offres, AdminPresentations, KTransactions, MandataireClients, PlancheJeux, KZoning, public, CoutsIA, PlancheFiche, PlancheAppel, MemoireKlocka, PlancheVacance, PlancheDossier, PlancheChronologie, KExpertise, MandataireDocuments, SimulateurPublic, MandatsMandataires, AdminBanque, KProspective, Cerveau, Tokimo, KFoncier, AccesPages, PlancheMarche, KEstimation, PlancheDataRoom, VisioEssai, Nouveautes, PlancheAttente, MandataireDossier, AdminClients, AdminMandataires, tokimo, Productivit%C3%A9, Producitivt%C3%A9, Semaine, MandataireMarche, MandataireEstimation, PlancheLocataire, ValeurLocative, SuiviAudience, PlancheApresAppel, MandataireProjets, MandataireMandat, PlancheProjets, Agents, AdminAccesCrm, PlancheAutres, PlancheSuiviPieces, PlancheCartes, Users, SuiviExtension, Assistant, ALX, SuiviReunion, PlancheCarte, MandataireOffMarket, SuiviCorrections, SignerBon, klocka.immo, SuiviMandataires, Automatismes
+- Le reste, sous 1 % : Outils, KVacance, MandataireProspection, PlancheAnalyse, Productivite, KData, KPatrimoine, PlancheDossiers, AdminUtilisateurs, Jeux, SuiviAppels, AdminSuggestions, MandataireTableauDeBord, Emailing, PlancheVerre, AdminModeles, Offres, AdminPresentations, KTransactions, MandataireClients, PlancheJeux, KZoning, public, CoutsIA, PlancheFiche, PlancheAppel, MemoireKlocka, PlancheVacance, PlancheDossier, PlancheChronologie, KExpertise, MandataireDocuments, SimulateurPublic, MandatsMandataires, AdminBanque, KProspective, Cerveau, Tokimo, KFoncier, AccesPages, PlancheMarche, KEstimation, PlancheDataRoom, VisioEssai, Nouveautes, PlancheAttente, MandataireDossier, AdminClients, AdminMandataires, tokimo, Productivit%C3%A9, Producitivt%C3%A9, Semaine, MandataireMarche, MandataireEstimation, PlancheLocataire, ValeurLocative, SuiviAudience, PlancheApresAppel, MandataireProjets, MandataireMandat, PlancheProjets, Agents, AdminAccesCrm, PlancheAutres, PlancheSuiviPieces, PlancheCartes, Users, SuiviExtension, Assistant, ALX, SuiviReunion, PlancheCarte, MandataireOffMarket, SuiviCorrections, SignerBon, klocka.immo, SuiviMandataires, Automatismes
 
 ## Ce que l'IA coûte
 
-463,93 € sur la période, 5 566 appels, 231 554 k jetons. 93 % part en tâche de fond, sans que personne clique. 5 % des jetons d'entrée sont servis par le cache, à un dixième du prix.
+463,84 € sur la période, 5 561 appels, 231 544 k jetons. 93 % part en tâche de fond, sans que personne clique. 5 % des jetons d'entrée sont servis par le cache, à un dixième du prix.
 
 | Geste | Prix courant | Volume | Total | Durée |
 | --- | ---: | ---: | ---: | ---: |
 | Non attribué (fond) | 0,09 € par appel | 2 472 | 430,38 € | — |
-| Demander quelque chose à l'assistant (mandataire) | 0,03 € par demande | 179 | 6,50 € | 17 s |
+| Demander quelque chose à l'assistant (mandataire) | 0,03 € par demande | 178 | 6,44 € | 17 s |
 | Lire le site d'une agence (et le trouver s'il manque) | 0,0061 € par agence | 897 | 6,25 € | 4 s |
 | Chercher la page web de la personne appelée | 0,09 € par personne | 39 | 4,14 € | 28 s |
 | Ranger une note sur les fiches | 0,02 € par note | 170 | 3,65 € | 5 s |

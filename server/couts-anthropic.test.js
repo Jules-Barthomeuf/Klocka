@@ -6,6 +6,7 @@ test('nom du modèle lisible', () => {
   assert.equal(nomDuModele('claude-sonnet-5-5'), 'Claude Sonnet 5.5');
   assert.equal(nomDuModele('claude-haiku-4-5'), 'Claude Haiku 4.5');
   assert.equal(nomDuModele('claude-opus-5'), 'Claude Opus 5');
+  assert.equal(nomDuModele('claude-haiku-4-5-20251001'), 'Claude Haiku 4.5');
   assert.equal(nomDuModele('gpt-x'), 'gpt-x');
 });
 

@@ -22,7 +22,8 @@ let garde = null;
 
 /** Pure : « claude-sonnet-5-5 » → « Claude Sonnet 5.5 » ; un identifiant inconnu reste tel quel. */
 export function nomDuModele(id) {
-  const m = String(id || '').match(/^claude-([a-z]+)-(\d+)(?:-(\d+))?$/);
+  // Un identifiant daté (« claude-haiku-4-5-20251001 ») perd sa date.
+  const m = String(id || '').match(/^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?$/);
   if (!m) return id || 'Autre';
   return `Claude ${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2]}${m[3] ? `.${m[3]}` : ''}`;
 }

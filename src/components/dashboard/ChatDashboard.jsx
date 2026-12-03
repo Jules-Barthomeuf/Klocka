@@ -1122,7 +1122,8 @@ function MessageAvecPiece({ m }) {
 }
 
 // `lueur` : une lumière fait lentement le tour du cadre de la saisie, pour qu'on la voie (la fiche d'un commerce, 25 oct. 2026, Jules).
-// Dans tous les chats depuis le 26 oct. 2026 (Jules : « dans le dashboard, dans admin, dans tous les chats ») : `lueur={false}` l'éteint.
+// Dans tous les chats depuis le 26 oct. 2026 (Jules : « dans le dashboard, dans admin, dans tous les chats ») ; RETIRÉE le 3 déc. 2026
+// (Jules : « enlève l'effet sur le chat ») : `lueur` ne fait plus rien, la lumière ne vient qu'avec la dictée.
 // `dansLeFil` : ce chat est la conversation du bien (Biens) ; sans lui, le serveur range l'échange dans le fil du bien.
 /** Les pastilles de la saisie sur une ligne qui défile de côté ; sans `actif`, elles restent dans la ligne. */
 function LigneDefilante({ actif, children }) {
@@ -2673,7 +2674,9 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
   const cadreAura = useRef(null);
   // La lumière de la dictée s'éteint dès l'envoi (ou l'arrêt), sans attendre la fin de la transcription.
   // `sansAura` : aucune lumière, même pendant la dictée (le chat d'après l'appel, 14 nov. 2026, Jules : « plus d'effet »).
-  const aura = !sansAura && (lueur || (ecoute && !finalisation));
+  // Plus de lumière permanente autour de la saisie (3 déc. 2026, Jules, sur une capture : « enlève l'effet sur le chat ») :
+  // `lueur` ne l'allume plus ; elle ne reste que pendant la dictée, pour montrer que le micro écoute.
+  const aura = !sansAura && ecoute && !finalisation;
   useAuraPosee(cadreAura, ecoute);
 
   const corriger = (cle, valeur, unite) => {

@@ -274,11 +274,14 @@ function LayoutContent({ children, currentPageName }) {
 
   const isAdmin = user?.role === "admin";
   // Les pages que Jules n'a pas ouvertes à ce compte (acces-pages.js côté serveur).
-  const pagesFermees = isAdmin ? user?.pages_fermees || [] : [];
+  // Un mandataire aussi, depuis le 3 déc. 2026 : les pages que Jules lui a fermées dans Accès de l'équipe.
+  const pagesFermees = isAdmin || user?.role === "mandataire" ? user?.pages_fermees || [] : [];
+  // La page du CRM s'appelle CrmTwenty, son entrée du menu CRM : la garde suit l'entrée.
+  const cleDeLaPage = currentPageName === "CrmTwenty" ? "CRM" : currentPageName;
   // L'Assistant caché à quelqu'un (14 nov. 2026) : c'est la page d'accueil ; on l'envoie sur sa première page ouverte au lieu
   // de « Accès réservé ».
   const accueilFerme = currentPageName === "Dashboard" && pagesFermees.includes("Dashboard");
-  const premiereOuverte = ["AdminProjets", "Analyse", "Prospection", "SimulateurRentabilite", "KData"].find((p) => !pagesFermees.includes(p)) || "Personnalisation";
+  const premiereOuverte = (isAdmin ? ["AdminProjets", "Analyse", "Prospection", "SimulateurRentabilite", "KData"] : ["MandataireBiens", "MandataireProspection", "MandataireClients", "SimulateurRentabilite"]).find((p) => !pagesFermees.includes(p)) || "Personnalisation";
   const vue = isAdmin ? apercu : user?.role === "mandataire" ? "mandataire" : "client";
   // Le bon domaine pour la vue (12 nov. 2026, Jules) : un mandataire, ou un admin en vue mandataire, sur
   // app.kpartners.immo ; le reste sur app.klocka.immo. Le passage garde la connexion et la page (server/domaines.js).
@@ -514,7 +517,7 @@ function LayoutContent({ children, currentPageName }) {
     // L'équipe (17 oct. 2026, Jules) : un menu fixe, avec ses groupes Relations et Administration, et Paramètres en bas.
     // Les mandataires (18 oct. 2026, Jules) : la même structure, leur menu à eux.
     const menuEquipe = (vue === "admin" && !showClientView) || vue === "mandataire";
-    const { principal: tousLesLiens, autre: autresLiens } = vue === "mandataire" ? menuMandataire(prefs.menu_masques || [])
+    const { principal: tousLesLiens, autre: autresLiens } = vue === "mandataire" ? menuMandataire(prefs.menu_masques || [], { fermees: isAdmin ? [] : pagesFermees })
       : menuEquipe ? menuAdmin(prefs.menu_masques || [], { email: user?.email, gereAcces: !!user?.gere_les_acces, fermees: pagesFermees }) : repartir(
       vue === "mandataire" ? ENTREES_MANDATAIRE : showClientView ? ENTREES_CLIENT : ENTREES_ADMIN,
       showClientView ? [] : ENTREES_AUTRE,
@@ -798,8 +801,8 @@ function LayoutContent({ children, currentPageName }) {
           )}
           {/* L'espace K Partners : chaque écran entre d'un fondu et d'une légère montée (1er nov. 2026, Jules). */}
           {vue === "mandataire"
-            ? <div key={location.pathname} className="k-entree-page">{accueilFerme ? <Navigate to={createPageUrl(premiereOuverte)} replace /> : pagesFermees.includes(currentPageName) ? <AccesReserve /> : children}</div>
-            : pagesFermees.includes(currentPageName) ? <AccesReserve /> : cadreOutils ? <CadreOutils page={currentPageName}>{children}</CadreOutils> : children}
+            ? <div key={location.pathname} className="k-entree-page">{accueilFerme ? <Navigate to={createPageUrl(premiereOuverte)} replace /> : pagesFermees.includes(cleDeLaPage) ? <AccesReserve /> : children}</div>
+            : pagesFermees.includes(cleDeLaPage) ? <AccesReserve /> : cadreOutils ? <CadreOutils page={currentPageName}>{children}</CadreOutils> : children}
         </div>
       </main>
 

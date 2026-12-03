@@ -341,6 +341,18 @@ export default function TableauListe({ onglets = null, fiches, libelles, listeId
   const [retirer, setRetirer] = useState(false);
   // Les lignes cochées, pour agir en lot.
   const [coches, setCoches] = useState(() => new Set());
+  // La bande des listes et de la recherche (3 déc. 2026, Jules : « règle les problèmes de la page Listes au niveau du
+  // design », capture d'un rectangle noir posé sur le halo) : transparente tant qu'elle est à sa place, elle ne prend un
+  // fond (celui de la page, flouté) que quand elle reste collée en haut pendant le défilement.
+  const repere = useRef(null);
+  const [colle, setColle] = useState(false);
+  useEffect(() => {
+    const el = repere.current;
+    if (!el || typeof IntersectionObserver === "undefined") return undefined;
+    const obs = new IntersectionObserver(([e]) => setColle(!e.isIntersecting), { threshold: 0 });
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
   const [ouvert, setOuvert] = useState(null); // la fiche ouverte, à droite
   const [grandEcran, setGrandEcran] = useState(false); // la carte des commerces de la liste, en plein écran
   // L'onglet « Carte » de la page (à droite de Listes) l'ouvre ; la demande est consommée aussitôt (24 oct. 2026).
@@ -465,7 +477,8 @@ export default function TableauListe({ onglets = null, fiches, libelles, listeId
     <div className="flex flex-col">
       {/* Les noms des listes et la ligne de la recherche restent en haut quand on fait défiler la liste (3 nov. 2026,
           Jules). Au téléphone, sous la barre du haut. */}
-      <div className="sticky top-[var(--k-haut-mobile,0px)] z-30 bg-fond md:top-0">
+      <div ref={repere} aria-hidden="true" className="h-px" />
+      <div className={`sticky top-[var(--k-haut-mobile,0px)] z-30 transition-colors md:top-0 ${colle ? "bg-fond/80 backdrop-blur-xl" : "bg-transparent"}`}>
       {onglets}
       <div data-zone="listes" className="pb-3 pt-3">
       <div className="flex flex-wrap items-center gap-3">
@@ -546,23 +559,25 @@ export default function TableauListe({ onglets = null, fiches, libelles, listeId
         {!lignes.length && <li className="px-6 py-10 text-center text-[13.5px] text-brume">{q ? "Rien ne correspond à la recherche." : filtre === "a_appeler" ? "Plus personne à contacter dans cette liste." : "Rien ici."}</li>}
       </ul>
       {/* Le cadre a le trait des lignes, sans trait doublé à droite ni en bas (Jules, 31 oct. 2026). */}
-      <div className="mt-4 overflow-x-auto k-verre max-md:hidden">
+      {/* Une seule surface, pleine (3 déc. 2026) : les colonnes figées (case, commerce) gardaient le fond de la barre,
+          plus foncé que le verre des autres colonnes ; tout le tableau prend maintenant le même gris plein. */}
+      <div className="mt-4 overflow-x-auto rounded-[12px] border border-trait bg-surface-pleine max-md:hidden">
         {/* Bordures séparées, pas fusionnées (25 oct. 2026, Jules : « on voit du texte passer derrière ») : fusionnées, les traits
             appartiennent au tableau et ne suivent pas les colonnes figées, le texte qui défile se voyait au travers ; séparées,
             chaque cellule porte les siens, peints sur son fond opaque. */}
         <table className="min-w-full border-separate border-spacing-0 text-[13.5px] [&_tr>*:last-child]:border-r-0 [&_tbody>tr:last-child>td]:border-b-0">
           <thead>
             <tr>
-              <th className="sticky left-0 z-30 border-b border-r border-trait bg-rail px-0 h-[35px] py-0" style={{ width: 44, minWidth: 44, maxWidth: 44 }}>
+              <th className="sticky left-0 z-30 border-b border-r border-trait bg-surface-pleine px-0 h-[35px] py-0" style={{ width: 44, minWidth: 44, maxWidth: 44 }}>
                 <button type="button" onClick={() => setCoches(tout ? new Set() : new Set(lignes.map((p) => p.id)))} disabled={!lignes.length}
                   aria-label={tout ? "Tout décocher" : "Tout cocher"} title={tout ? "Tout décocher" : "Tout cocher"}
                   className="grid w-full place-items-center disabled:opacity-40" style={{ background: "transparent" }}>
                   <Case oui={tout} />
                 </button>
               </th>
-              <th className="sticky left-[44px] z-30 min-w-[220px] max-md:min-w-[140px] border-b border-r border-trait bg-rail h-[35px] py-0 px-2.5 text-left text-[12.5px] font-normal text-ardoise"><TitreTri cle="commerce" mot="Commerce" tri={tri} setTri={setTri} /></th>
+              <th className="sticky left-[44px] z-30 min-w-[220px] max-md:min-w-[140px] border-b border-r border-trait bg-surface-pleine h-[35px] py-0 px-2.5 text-left text-[12.5px] font-normal text-ardoise"><TitreTri cle="commerce" mot="Commerce" tri={tri} setTri={setTri} /></th>
               {COLONNES_FILE.map((c) => (
-                <th key={c.cle} className="border-b border-r border-trait bg-rail px-2.5 h-[35px] py-0 text-center text-[12.5px] font-normal text-ardoise" style={{ minWidth: c.largeur }}><TitreTri cle={c.cle} mot={c.titre} tri={tri} setTri={setTri} /></th>
+                <th key={c.cle} className="border-b border-r border-trait bg-surface-pleine px-2.5 h-[35px] py-0 text-center text-[12.5px] font-normal text-ardoise" style={{ minWidth: c.largeur }}><TitreTri cle={c.cle} mot={c.titre} tri={tri} setTri={setTri} /></th>
               ))}
             </tr>
           </thead>
@@ -575,18 +590,21 @@ export default function TableauListe({ onglets = null, fiches, libelles, listeId
                 modifier.mutate({ id: p.id, champs });
                 if (avant) noter({ type: "champs", id: p.id, avant, apres: champs, mot: `${Object.keys(champs).join(", ")} de ${p.commerce || p.nom || "ce commerce"}` });
               };
+              // Le survol et la coche voilent chaque case, colonnes figées comprises (3 déc. 2026) : posés sur la ligne, ils
+              // passaient sous le fond plein des colonnes figées et la ligne paraissait coupée en deux.
+              const teinte = coches.has(p.id) ? "shadow-[inset_0_0_0_999px_rgb(var(--k-menthe-rgb)/0.07)]" : "group-hover:shadow-[inset_0_0_0_999px_rgb(var(--k-encre-rgb)/0.04)]";
               return (
                 // Toute la ligne ouvre la fiche (26 oct. 2026, Jules) ; les cases, le statut, le numéro et les cellules à
                 // modifier gardent leur geste.
                 <tr key={p.id} onClick={(e) => { if (!e.target.closest("a, button, input, select, textarea, label, [role=button]")) setOuvert(p.id); }}
-                  className={`group cursor-pointer transition-colors ${coches.has(p.id) ? "bg-menthe/[0.05]" : "hover:bg-relief/30"}`}>
-                  <td className="sticky left-0 z-10 border-b border-r border-trait bg-rail px-0 h-[36px] py-0 align-middle" style={{ width: 44, minWidth: 44, maxWidth: 44 }}>
+                  className="group cursor-pointer">
+                  <td className={`sticky left-0 z-10 border-b border-r border-trait bg-surface-pleine px-0 h-[36px] py-0 align-middle ${teinte}`} style={{ width: 44, minWidth: 44, maxWidth: 44 }}>
                     <button type="button" onClick={() => basculer(p.id)} aria-label={`Cocher ${p.commerce || p.cible?.enseigne || "la ligne"}`}
                       className="grid w-full place-items-center" style={{ background: "transparent" }}>
                       <Case oui={coches.has(p.id)} />
                     </button>
                   </td>
-                  <td className="sticky left-[44px] z-10 border-b border-r border-trait bg-rail h-[36px] overflow-hidden whitespace-nowrap py-0 px-2.5 align-middle">
+                  <td className={`sticky left-[44px] z-10 border-b border-r border-trait bg-surface-pleine h-[36px] overflow-hidden whitespace-nowrap py-0 px-2.5 align-middle ${teinte}`}>
                     <button type="button" onClick={() => setOuvert(p.id)} title="Ouvrir la fiche"
                       className="block max-w-[340px] truncate border-0 p-0 text-left text-[13.5px]" style={{ background: "transparent" }}>
                       <span className="text-encre hover:text-menthe">{p.commerce || p.cible?.enseigne || "Commerce"}</span>
@@ -594,7 +612,7 @@ export default function TableauListe({ onglets = null, fiches, libelles, listeId
                     </button>
                   </td>
                   {COLONNES_FILE.map((c) => (
-                    <td key={c.cle} className={`relative h-[36px] overflow-hidden whitespace-nowrap border-b border-r border-trait px-2.5 py-0 text-center align-middle ${c.cle === "statut" ? CLASSES_STATUT[COULEUR_FILE[p.statut] || "gris"] : ""}`} style={{ minWidth: c.largeur, maxWidth: c.largeur + 80 }}>
+                    <td key={c.cle} className={`relative h-[36px] overflow-hidden whitespace-nowrap border-b border-r border-trait px-2.5 py-0 text-center align-middle ${teinte} ${c.cle === "statut" ? CLASSES_STATUT[COULEUR_FILE[p.statut] || "gris"] : ""}`} style={{ minWidth: c.largeur, maxWidth: c.largeur + 80 }}>
                       {c.cle === "telephone" ? (
                         // Le numéro se touche pour appeler (25 oct. 2026) ; à défaut, celui du commerce, dit comme tel.
                         tel ? <a href={`tel:${String(tel).replace(/[^\d+]/g, "")}`} className="whitespace-nowrap text-[13.5px] text-encre hover:text-menthe" style={{ fontVariantNumeric: "tabular-nums" }}>{tel}</a>

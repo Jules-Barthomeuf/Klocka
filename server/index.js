@@ -62,7 +62,7 @@ import { monterModeles } from './routes/modeles.js';
 import { monterPresentations } from './routes/presentations.js';
 import { monterEmailing } from './routes/emailing.js';
 import { monterWhatsApp } from './routes/whatsapp.js';
-import { apiFermee, pagesFermees, estSuperAdmin, admins as adminsAcces, poserAcces, TOUJOURS_OUVERTES, migrerPiliers } from './acces-pages.js';
+import { apiFermee, pagesFermees, estSuperAdmin, admins as adminsAcces, poserAcces, mandataires as mandatairesAcces, poserAccesMandataire, PAGES_MANDATAIRE, TOUJOURS_OUVERTES, migrerPiliers } from './acces-pages.js';
 import { monterProspection } from './routes/prospection.js';
 import { monterMandataire } from './routes/mandataire.js';
 import { monterVisites } from './routes/visites.js';
@@ -239,10 +239,10 @@ app.use(siteKpartnersMiddleware(path.join(__dirname, '..', 'dist', 'kpartners'))
 // Le webhook de Resend se vérifie sur le corps brut : on le garde, pour lui seul.
 app.use(express.json({ limit: '25mb', verify: (req, res, buf) => { if (req.url.startsWith('/api/emailing/webhook') || req.url.startsWith('/api/emailing/calendly') || req.url.startsWith('/api/typeform/webhook') || req.url.startsWith('/api/whatsapp/webhook')) req.corpsBrut = buf.toString('utf8'); } }));
 
-// Les pages fermées par Jules à un admin ferment aussi leur API (acces-pages.js).
+// Les pages fermées par Jules à un admin, ou à un mandataire (3 déc. 2026), ferment aussi leur API (acces-pages.js).
 app.use('/api', (req, res, next) => {
   const u = currentUser(req);
-  const page = u?.role === 'admin' ? apiFermee(u, req.originalUrl) : null;
+  const page = u?.role === 'admin' || u?.role === 'mandataire' ? apiFermee(u, req.originalUrl) : null;
   if (page) return res.status(403).json({ error: `Accès réservé : la page ${page} ne vous est pas ouverte. Demandez à Jules.`, page_fermee: page });
   next();
 });
@@ -398,10 +398,13 @@ app.get('/api/auth/passage/:jeton', wrap(async (req, res) => {
 app.get('/api/admin/acces-pages', wrap((req, res) => {
   const user = currentUser(req);
   if (!estSuperAdmin(user)) return res.status(403).json({ error: 'Seul Jules gère les accès.' });
-  ok(res, { admins: adminsAcces(user), toujours_ouvertes: TOUJOURS_OUVERTES });
+  ok(res, { admins: adminsAcces(user), toujours_ouvertes: TOUJOURS_OUVERTES, mandataires: mandatairesAcces(), pages_mandataire: PAGES_MANDATAIRE });
 }));
 app.post('/api/admin/acces-pages', wrap((req, res) => {
-  const r = poserAcces(currentUser(req), req.body?.email, req.body?.pages_ouvertes);
+  // Un mandataire : les pages qu'on lui ferme ; un admin : celles qu'on lui ouvre.
+  const r = Array.isArray(req.body?.pages_fermees_mandataire)
+    ? poserAccesMandataire(currentUser(req), req.body?.email, req.body.pages_fermees_mandataire)
+    : poserAcces(currentUser(req), req.body?.email, req.body?.pages_ouvertes);
   if (!r.ok) return res.status(403).json({ error: r.error });
   ok(res, r);
 }));

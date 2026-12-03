@@ -179,8 +179,9 @@ export const groupeDe = (page, vue = "admin") => (vue === "mandataire" ? MENU_MA
   .find((x) => x.groupe && x.entrees.some((e) => e.cle === page || e.aussi?.includes(page))) || null;
 
 /** Pure : le menu des mandataires, ses groupes, et « Autre » (ce qui reste de leurs pages). */
-export function menuMandataire(masques = []) {
-  const garde = (e) => e.fixe || !masques.includes(e.cle);
+// `fermees` : les pages que Jules a fermées à ce mandataire (3 déc. 2026) ; elles quittent le menu, même fixes.
+export function menuMandataire(masques = [], { fermees = [] } = {}) {
+  const garde = (e) => !fermees.includes(e.cle) && (e.fixe || !masques.includes(e.cle));
   const places = new Set(HORS_MENU_MANDATAIRE);
   const principal = MENU_MANDATAIRE.map((x) => {
     if (x.groupe) { x.entrees.forEach((e) => places.add(e.cle)); return { ...x, entrees: x.entrees.filter(garde) }; }

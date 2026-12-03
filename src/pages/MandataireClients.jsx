@@ -27,7 +27,8 @@ import { resumeVillesCotees } from "../../server/villes-cotees.js";
 const zonesDe = (d) => (d.zones?.length ? d.zones.join(", ") : resumeVillesCotees());
 const zonesVues = (d) => (d.zones?.length ? d.zones.join(", ") : <VillesCotees />);
 const typeDe = (d) => (d.type_commerce ? d.type_commerce.charAt(0).toUpperCase() + d.type_commerce.slice(1) : "Tout commerce");
-const nomDe = (d) => (/^client/i.test(d.reference || "") ? d.reference : `Client ${d.reference}`);
+// Les initiales à la place du numéro (3 déc. 2026, Jules) ; sans nom connu, le numéro neutre reste.
+const nomDe = (d) => d.initiales || (/^client/i.test(d.reference || "") ? d.reference : `Client ${d.reference}`);
 const rendementDe = (d) => (d.rendement_min ? `${String(d.rendement_min).replace(".", ",")} %` : "—");
 // null le temps du premier calcul du secteur (1er nov. 2026) : l'écran dit « … » et redemande.
 const aProspecter = (d) => d.a_prospecter ?? null;
@@ -185,8 +186,9 @@ function FicheClient({ d, onFermer, onProspecter }) {
       <aside role="dialog" aria-modal="true" aria-label={nomDe(d)}
         className="absolute inset-y-0 right-0 flex w-[520px] max-w-full flex-col overflow-y-auto border-l border-trait bg-fond animate-in slide-in-from-right duration-200">
         <div className="flex items-start justify-between gap-4 border-b border-trait px-7 pb-5 pt-7 max-md:px-5 max-md:pt-5">
+          {/* Plus de tête dans la fiche ouverte (3 déc. 2026, Jules : « lorsqu'on clique sur un client, on ne doit pas voir
+              la petite tête de ce client ») : le nom seul. */}
           <div className="flex min-w-0 items-center gap-3.5">
-            <Avatar d={d} taille="h-12 w-12" />
             <div className="flex min-w-0 flex-col gap-1">
               <span className="text-[22px] font-medium text-encre max-md:text-[20px]">{nomDe(d)}</span>
             </div>

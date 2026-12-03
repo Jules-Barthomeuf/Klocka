@@ -380,6 +380,18 @@ export function numeroDe(d) {
 }
 
 /**
+ * Pure : les initiales d'un client (3 déc. 2026, Jules : « au lieu de mettre le numéro, juste les initiales »), revenant
+ * sur la règle du 31 oct. : « Alexandre Roux » → « A. R. ». Les civilités et les petits mots sautent ; trois lettres au
+ * plus. Sans nom, null (le numéro neutre reste).
+ */
+export function initialesDe(nom) {
+  const mots = String(nom || '').replace(/[()«»"',;:/&+]/g, ' ').split(/[\s.-]+/)
+    .filter((m) => m && !/^(m|mr|mme|mlle|monsieur|madame|et|de|du|des|la|le|les|d|l)$/i.test(m));
+  const lettres = mots.map((m) => m.match(/\p{L}/u)?.[0]).filter(Boolean).slice(0, 3);
+  return lettres.length ? lettres.map((x) => `${x.toUpperCase()}.`).join(' ') : null;
+}
+
+/**
  * Ce que le mandataire a le droit de voir d'une demande : un numéro neutre, puis les critères seuls (31 oct. 2026,
  * PLAN.md 0.2) : villes, activité cherchée, budget, rendement, exclusions. Ni nom, ni initiales, ni profil, ni apport,
  * ni remarque libre, ni date d'entrée : un petit portefeuille se reconnaît vite. Les exclusions, l'emplacement n°1 et
@@ -390,6 +402,8 @@ export function demandeAnonyme(d) {
   return {
     id: d.id,
     reference: numero ? `Client n°${numero}` : 'Client',
+    // Les initiales, montrées à la place du numéro dans la page Clients (3 déc. 2026, Jules).
+    initiales: initialesDe(d.client_nom),
     type_commerce: d.type_commerce || null,
     zones: d.zones?.length ? d.zones : d.zone_libre ? [d.zone_libre] : [],
     budget_min: d.budget_min ?? null,

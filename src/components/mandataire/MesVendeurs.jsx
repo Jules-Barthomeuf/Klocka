@@ -4,12 +4,15 @@ import { Link } from "react-router-dom";
 import { Search } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import Loader from "@/components/ui/Loader";
-import { Statut } from "@/components/mandataire/elements";
+import { CLASSE_TABLE, CLASSE_TABLEAU, CLASSE_TD, CLASSE_TH, classeCase } from "@/components/mandataire/elements";
 import { ETAPES_BIEN, etapesVisibles, rangValide, rangVisible } from "@/lib/biens-mandataire";
 
 // Les propriétaires vendeurs du mandataire (4 nov. 2026, Jules : « un onglet Mes vendeurs ») : chaque propriétaire d'un
 // bien de Mes biens, avec son bien, son contact et l'étape où en est le bien. Le même tableau que Mes acquéreurs.
-const TRAIT = "border-[color-mix(in_srgb,var(--k-bord-doux)_45%,transparent)]";
+// Le dessin des Acquéreurs (3 déc. 2026, Jules : « pas le bon format de tableau ») : une ligne de 36 px, colonnes
+// centrées, téléphone et mail chacun dans sa colonne, l'étape qui colore toute sa case, comme Mes acquéreurs et Mandats.
+// Une teinte par moment du bien : avant le mandat, le mandat, la mise en vente, la fin.
+const COULEUR_ETAPE = { Visite: "gris", "Avis de valeur": "lavande", Mandat: "bleu", "Data room": "turquoise", "Mise en vente": "turquoise", Commercialisation: "turquoise", Offres: "ambre", Vente: "menthe", Location: "menthe" };
 const EN_COURS = new Set(["rdv_pris", "mandat_signe"]);
 
 /** Pure : les vendeurs, depuis les fiches (un bien en cours, ni retiré, ni de test, avec un propriétaire). */
@@ -41,28 +44,24 @@ export default function MesVendeurs() {
         </div>
         <span className="ml-auto text-[13.5px] text-ardoise max-md:ml-0"><span className="tabular-nums text-menthe">{lignes.length}</span> vendeur{lignes.length > 1 ? "s" : ""}</span>
       </div>
-      <div className="mt-4 overflow-x-auto k-verre">
-        <table className="min-w-full border-separate border-spacing-0 text-left text-[13.5px] [&_tr>*:last-child]:border-r-0">
-          <thead>
-            <tr>
-              {["Vendeur", "Contact", "Bien", "Étape"].map((h, i, l) => (
-                <th key={h} className={`border-b border-r ${TRAIT} bg-rail h-[35px] px-3 py-0 text-[12.5px] font-normal text-ardoise ${i === 0 ? "sticky left-0 z-20 min-w-[200px]" : ""}`}>{h}</th>
-              ))}
-            </tr>
-          </thead>
+      <div className={`mt-4 ${CLASSE_TABLEAU}`}>
+        <table className={`${CLASSE_TABLE} min-w-[860px]`}>
+          <colgroup><col style={{ width: "22%" }} /><col style={{ width: "16%" }} /><col style={{ width: "22%" }} /><col style={{ width: "24%" }} /><col style={{ width: "16%" }} /></colgroup>
+          <thead><tr>{["Vendeur", "Téléphone", "Mail", "Bien", "Étape"].map((h) => <th key={h} className={CLASSE_TH}>{h}</th>)}</tr></thead>
           <tbody>
             {lignes.map((v) => (
               <tr key={v.id} className="transition-colors hover:bg-relief/30">
-                <td className={`sticky left-0 z-10 border-b border-r ${TRAIT} bg-rail h-11 px-3 py-1 align-middle`}><span className="block max-w-[260px] truncate text-encre">{v.nom}</span></td>
-                <td className={`border-b border-r ${TRAIT} h-11 px-3 py-1 align-middle`}>
-                  {v.telephone ? <a href={`tel:${String(v.telephone).replace(/[^\d+]/g, "")}`} className="block whitespace-nowrap text-encre hover:text-menthe" style={{ fontVariantNumeric: "tabular-nums" }}>{v.telephone}</a> : null}
-                  {v.email ? <a href={`mailto:${v.email}`} className="block max-w-[240px] truncate text-ardoise hover:text-encre">{v.email}</a> : null}
-                  {!v.telephone && !v.email && <span className="text-brume">—</span>}
+                <td className={CLASSE_TD} title={v.nom}>{v.nom}</td>
+                <td className={CLASSE_TD}>
+                  {v.telephone ? <a href={`tel:${String(v.telephone).replace(/[^\d+]/g, "")}`} className="text-encre hover:text-menthe" style={{ fontVariantNumeric: "tabular-nums" }}>{v.telephone}</a> : <span className="text-brume">—</span>}
                 </td>
-                <td className={`border-b border-r ${TRAIT} max-w-[300px] h-11 px-3 py-1 align-middle`}>
-                  <Link to={`/MandataireBiens?bien=proprietaire:${v.id}&etape=ensemble`} className="block truncate text-encre hover:text-menthe">{v.bien}</Link>
+                <td className={CLASSE_TD} title={v.email || undefined}>
+                  {v.email ? <a href={`mailto:${v.email}`} className="text-craie hover:text-encre">{v.email}</a> : <span className="text-brume">—</span>}
                 </td>
-                <td className={`border-b border-r ${TRAIT} whitespace-nowrap h-11 px-3 py-1 align-middle`}>{v.etape && <Statut>{v.etape}</Statut>}</td>
+                <td className={CLASSE_TD} title={v.bien}>
+                  <Link to={`/MandataireBiens?bien=proprietaire:${v.id}&etape=ensemble`} className="text-encre hover:text-menthe">{v.bien}</Link>
+                </td>
+                <td className={`${CLASSE_TD} ${v.etape ? classeCase(COULEUR_ETAPE[v.etape] || "gris") : ""}`}>{v.etape || "—"}</td>
               </tr>
             ))}
           </tbody>

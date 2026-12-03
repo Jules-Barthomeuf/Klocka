@@ -6,11 +6,11 @@ Ce fichier existe pour qu'une session de travail connaisse l'usage réel avant d
 
 ## Qui travaille
 
-6 personnes, 5 044 pages ouvertes, 0 demandes à l'assistant, 26 actions exécutées.
+6 personnes, 5 039 pages ouvertes, 0 demandes à l'assistant, 26 actions exécutées.
 
 | Personne | Pages | IA | Actions | Vu le |
 | --- | ---: | ---: | ---: | --- |
-| jules.b@klocka.immo (équipe) | 3 732 | 0 | 23 | 03/12/2026 |
+| jules.b@klocka.immo (équipe) | 3 727 | 0 | 23 | 03/12/2026 |
 | admin.stress@test.local (équipe) | 1 020 | 0 | 2 | 30/11/2026 |
 | admin@klocka.local (équipe) | 156 | 0 | 0 | 27/11/2026 |
 | test.mandataire@kpartners.fr | 131 | 0 | 0 | 03/12/2026 |
@@ -24,7 +24,7 @@ L'ordre est celui de l'usage, pas celui du menu. Une page en tête mérite le so
 - **Analyse** — 1 200 (24 %)
 - **Dashboard** — 688 (14 %)
 - **CrmTwenty** — 563 (11 %)
-- **MandataireBiens** — 446 (9 %)
+- **MandataireBiens** — 438 (9 %)
 - **AdminProjets** — 425 (8 %)
 - **Prospection** — 424 (8 %)
 - **ProjetDetail** — 177 (4 %)
@@ -33,30 +33,30 @@ L'ordre est celui de l'usage, pas celui du menu. Une page en tête mérite le so
 - **Statistiques** — 73 (1 %)
 - **SimulateurRentabilite** — 71 (1 %)
 - **Monitoring** — 43 (1 %)
-- Le reste, sous 1 % : Outils, MandataireProspection, KVacance, PlancheAnalyse, KData, Productivite, KPatrimoine, PlancheDossiers, AdminUtilisateurs, Jeux, SuiviAppels, AdminSuggestions, MandataireTableauDeBord, Emailing, PlancheVerre, AdminModeles, Offres, AdminPresentations, KTransactions, MandataireClients, PlancheJeux, KZoning, public, CoutsIA, PlancheFiche, PlancheAppel, MemoireKlocka, PlancheVacance, PlancheDossier, PlancheChronologie, KExpertise, MandataireDocuments, SimulateurPublic, MandatsMandataires, AdminBanque, KProspective, Cerveau, Tokimo, KFoncier, AccesPages, PlancheMarche, KEstimation, PlancheDataRoom, VisioEssai, Nouveautes, PlancheAttente, MandataireDossier, AdminClients, AdminMandataires, tokimo, Productivit%C3%A9, Producitivt%C3%A9, Semaine, MandataireMarche, MandataireEstimation, PlancheLocataire, ValeurLocative, SuiviAudience, PlancheApresAppel, MandataireProjets, MandataireMandat, PlancheProjets, Agents, AdminAccesCrm, PlancheAutres, PlancheSuiviPieces, PlancheCartes, Users, SuiviExtension, Assistant, ALX, SuiviReunion, PlancheCarte, MandataireOffMarket, SuiviCorrections, SignerBon, klocka.immo, SuiviMandataires, Automatismes
+- Le reste, sous 1 % : Outils, MandataireProspection, KVacance, PlancheAnalyse, Productivite, KData, KPatrimoine, PlancheDossiers, AdminUtilisateurs, Jeux, SuiviAppels, AdminSuggestions, MandataireTableauDeBord, Emailing, PlancheVerre, AdminModeles, Offres, AdminPresentations, KTransactions, MandataireClients, PlancheJeux, KZoning, public, CoutsIA, PlancheFiche, PlancheAppel, MemoireKlocka, PlancheVacance, PlancheDossier, PlancheChronologie, KExpertise, MandataireDocuments, SimulateurPublic, MandatsMandataires, AdminBanque, KProspective, Cerveau, Tokimo, KFoncier, AccesPages, PlancheMarche, KEstimation, PlancheDataRoom, VisioEssai, Nouveautes, PlancheAttente, MandataireDossier, AdminClients, AdminMandataires, tokimo, Productivit%C3%A9, Producitivt%C3%A9, Semaine, MandataireMarche, MandataireEstimation, PlancheLocataire, ValeurLocative, SuiviAudience, PlancheApresAppel, MandataireProjets, MandataireMandat, PlancheProjets, Agents, AdminAccesCrm, PlancheAutres, PlancheSuiviPieces, PlancheCartes, Users, SuiviExtension, Assistant, ALX, SuiviReunion, PlancheCarte, MandataireOffMarket, SuiviCorrections, SignerBon, klocka.immo, SuiviMandataires, Automatismes
 
 ## Ce que l'IA coûte
 
-464,38 € sur la période, 5 583 appels, 231 644 k jetons. 95 % part en tâche de fond, sans que personne clique. 5 % des jetons d'entrée sont servis par le cache, à un dixième du prix.
+463,93 € sur la période, 5 566 appels, 231 554 k jetons. 93 % part en tâche de fond, sans que personne clique. 5 % des jetons d'entrée sont servis par le cache, à un dixième du prix.
 
 | Geste | Prix courant | Volume | Total | Durée |
 | --- | ---: | ---: | ---: | ---: |
 | Non attribué (fond) | 0,09 € par appel | 2 472 | 430,38 € | — |
-| Demander quelque chose à l'assistant (mandataire) | 0,03 € par demande | 190 | 6,94 € | 17 s |
+| Demander quelque chose à l'assistant (mandataire) | 0,03 € par demande | 179 | 6,50 € | 17 s |
 | Lire le site d'une agence (et le trouver s'il manque) | 0,0061 € par agence | 897 | 6,25 € | 4 s |
+| Chercher la page web de la personne appelée | 0,09 € par personne | 39 | 4,14 € | 28 s |
 | Ranger une note sur les fiches | 0,02 € par note | 170 | 3,65 € | 5 s |
 | Demander quelque chose à l'Assistant Klocka | 0,12 € par message | 28 | 2,36 € | 11 s |
+| Lire un appel et proposer la suite | 0,01 € par appel | 229 | 2,30 € | 5 s |
 | Demander quelque chose à l'assistant de l'extension | 0,03 € par demande | 30 | 1,79 € | 6 s |
-| Suivre le questionnaire pendant une visio | 0,0027 € par relecture | 117 | 0,31 € | 2 s |
-| Résumer une agence avant l'appel | 0,0012 € par agence | 194 | 0,24 € | 2 s |
-| Lire un enregistrement (rendez-vous, appel) | 0,02 € par lecture | 10 | 0,21 € | 5 s |
-| Faire le point de marché (fond) | 0,09 € par ville | 2 | 0,17 € | 1 min |
-| Lire une pièce rangée | 0,03 € par pièce | 5 | 0,16 € | 16 s |
-| Parler à l'assistant après un appel | 0,0076 € par demande | 19 | 0,15 € | 2 s |
+| Lire la page équipe d'une agence | 0,0032 € par agence | 435 | 1,66 € | 2 s |
+| Chercher la presse sur un dossier | 0,25 € par dossier | 4 | 1,12 € | 2 min |
+| Lire le passage devant le bien sur Street View | 0,01 € par bien | 54 | 0,57 € | 6 s |
+| Répondre dans le fil d'un dossier | 0,0047 € par message | 54 | 0,32 € | 3 min |
 
 Le prix courant est la médiane : un dossier hors norme ne doit pas fausser ce qu'on paie d'habitude.
 
-Pas encore rangé dans un geste, à classer dans `server/llm-couts.js` : GET /api/prospection/agents/:id/page (4,14 €) · pages équipe (1,66 €) · POST /api/prospection/mode-appel/pre-lecture (1,17 €) · presse du dossier (1,12 €) · POST /api/prospection/mode-appel/issue (1,06 €) · lire le passage sur Street View (0,57 €).
+Pas encore rangé dans un geste, à classer dans `server/llm-couts.js` : essai (0,0013 €) · POST /api/fiche-dossier/enregistrements/:id/morceau (0 €) · POST /api/prospection/mode-appel/morceau (0 €).
 
 ## Les leviers sur la dépense
 
@@ -82,5 +82,5 @@ Pour qui : Jules 23 · Admin 2 · Nora 1.
 
 - L'écran de travail, c'est **Analyse** : 24 % des pages ouvertes. Une régression y coûte plus cher qu'ailleurs.
 - Le geste le plus cher est « demander quelque chose à l'assistant (mandataire) » à 0,03 € par demande : tout ce qui évite de le refaire vaut mieux qu'une optimisation de jetons.
-- 95 % de la dépense part sans personne devant l'écran : la veille et les tâches de fond se règlent, elles ne se surveillent pas.
+- 93 % de la dépense part sans personne devant l'écran : la veille et les tâches de fond se règlent, elles ne se surveillent pas.
 

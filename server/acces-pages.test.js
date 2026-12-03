@@ -83,3 +83,16 @@ test('les piliers devenus réglables restent ouverts une fois à chaque admin', 
   A.migrerPiliers();
   assert.ok(A.pagesFermees(Records.get('User', maxime.id)).includes('CRM'));
 });
+
+test('un mandataire : tout ouvert par défaut, Jules ferme des pages, fermer le CRM ferme son écran (3 déc. 2026)', async () => {
+  const { pagesFermees: fermees, apiFermee: api, PAGES_MANDATAIRE } = await import('./acces-pages.js');
+  assert.ok(PAGES_MANDATAIRE.some((p) => p.cle === 'CRM'));
+  const libre = { role: 'mandataire', email: 'm@kp.fr' };
+  assert.deepEqual(fermees(libre), []);
+  assert.equal(api(libre, '/api/crm/ecran'), null);
+  const sansCrm = { role: 'mandataire', email: 'm@kp.fr', pages_fermees_mandataire: ['CRM', 'PageInconnue'] };
+  assert.deepEqual(fermees(sansCrm), ['CRM']);
+  assert.equal(api(sansCrm, '/api/crm/ecran/kpProspects?q=a'), 'CRM');
+  assert.equal(api(sansCrm, '/api/crm/ecran-photo/12'), 'CRM');
+  assert.equal(api(sansCrm, '/api/mandataire/proprietaires'), null);
+});

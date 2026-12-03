@@ -6,7 +6,7 @@
 // protégerait rien.
 
 import { Records } from './db.js';
-import { ENTREES_ADMIN, ENTREES_AUTRE, PILIERS_ACCES } from '../src/lib/menu.js';
+import { ENTREES_ADMIN, ENTREES_AUTRE, MENU_MANDATAIRE, PILIERS_ACCES } from '../src/lib/menu.js';
 
 /** Les comptes de Jules, les seuls qui gèrent les accès (et qui ont tout). */
 export const SUPER_ADMINS = (process.env.SUPER_ADMIN_EMAILS || 'jules.b@klocka.immo,jules.btmf@gmail.com,admin@klocka.local')
@@ -54,6 +54,15 @@ export const NOUVELLES_REGLABLES = ['Dashboard', 'AdminPresentations', 'KData', 
 /** Les pages du menu de l'équipe, celles qui s'ouvrent ou se ferment. */
 export const PAGES_EQUIPE = [...new Set([...PILIERS_ACCES, ...ENTREES_ADMIN, ...ENTREES_AUTRE].map((e) => e.cle))].filter((p) => !TOUJOURS_OUVERTES.includes(p));
 
+// Les mandataires aussi (3 déc. 2026, Jules : « dans Accès de l'équipe, il faut juste rajouter les mandataires pour leur
+// donner accès ou pas à certaines pages ») : les pages de leur menu, ouvertes par défaut (ils les avaient toutes) ;
+// Jules ferme ce qu'il veut, une à une (`pages_fermees_mandataire`). Les pages d'étape d'un bien vivent dans Mes biens :
+// elles suivent Mes biens et ne se règlent pas seules.
+export const PAGES_MANDATAIRE = MENU_MANDATAIRE.flatMap((e) => (e.groupe ? e.entrees : [e])).map((e) => ({ cle: e.cle, label: e.label }));
+const CLES_MANDATAIRE = PAGES_MANDATAIRE.map((e) => e.cle);
+// Les API d'une page de mandataire : fermer le CRM ferme son écran côté serveur.
+const API_DES_PAGES_MANDATAIRE = { CRM: ['/api/crm/ecran', '/api/crm/ecran-modeles', '/api/crm/ecran-photo'] };
+
 /**
  * Pure : les pages fermées pour ce compte : toutes, sauf celles que Jules lui a ouvertes. Jules, lui, a tout, sauf les pages
  * qu'il se cache pour essayer ce que voient les autres (14 nov. 2026, Jules : « avoir mon compte dans les accès pour
@@ -61,6 +70,7 @@ export const PAGES_EQUIPE = [...new Set([...PILIERS_ACCES, ...ENTREES_ADMIN, ...
  * ferme jamais, Jules peut toujours tout rouvrir.
  */
 export function pagesFermees(u) {
+  if (u?.role === 'mandataire') return (u.pages_fermees_mandataire || []).filter((p) => CLES_MANDATAIRE.includes(p));
   if (!u || u.role !== 'admin') return [];
   if (estSuperAdmin(u)) return (u.pages_cachees_essai || []).filter((p) => PAGES_EQUIPE.includes(p));
   const ouvertes = new Set(u.pages_ouvertes || []);
@@ -72,6 +82,9 @@ export function apiFermee(u, chemin) {
   const fermees = pagesFermees(u);
   if (!fermees.length) return null;
   const c = String(chemin || '').split('?')[0];
+  if (u.role === 'mandataire') {
+    return fermees.find((p) => (API_DES_PAGES_MANDATAIRE[p] || []).some((prefixe) => c === prefixe || c.startsWith(`${prefixe}/`))) || null;
+  }
   const couvre = (p) => (API_DES_PAGES[p] || []).some((prefixe) => c === prefixe || c.startsWith(`${prefixe}/`));
   const pages = Object.keys(API_DES_PAGES).filter(couvre);
   if (pages.some((p) => !fermees.includes(p))) return null;
@@ -107,6 +120,24 @@ export function poserAcces(par, email, pages) {
   }
   Records.update('User', u.id, { pages_ouvertes: liste, acces_modifies_le: new Date().toISOString(), acces_modifies_par: norm(par.email) });
   return { ok: true, email: norm(u.email), pages_ouvertes: liste, pages_bloquees: pagesFermees(Records.get('User', u.id)) };
+}
+
+/** Les mandataires et leurs pages fermées, pour l'écran de Jules. */
+export function mandataires() {
+  return Records.list('User')
+    .filter((u) => u.role === 'mandataire' && !u.test)
+    .map((u) => ({ email: norm(u.email), nom: u.full_name || u.email, pages_fermees: pagesFermees(u) }))
+    .sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+}
+
+/** Les pages fermées à un mandataire, toutes les autres ouvertes. Jules seul. */
+export function poserAccesMandataire(par, email, fermees) {
+  if (!estSuperAdmin(par)) return { ok: false, error: 'Seul Jules gère les accès.' };
+  const u = Records.list('User').find((x) => norm(x.email) === norm(email));
+  if (!u || u.role !== 'mandataire') return { ok: false, error: 'Mandataire introuvable.' };
+  const liste = [...new Set((Array.isArray(fermees) ? fermees : []).map(String))].filter((p) => CLES_MANDATAIRE.includes(p));
+  Records.update('User', u.id, { pages_fermees_mandataire: liste, acces_modifies_le: new Date().toISOString(), acces_modifies_par: norm(par.email) });
+  return { ok: true, email: norm(u.email), pages_fermees: liste };
 }
 
 /** Une fois par admin : les pages devenues réglables le 14 nov. 2026 lui sont ouvertes, sa barre ne change pas. */

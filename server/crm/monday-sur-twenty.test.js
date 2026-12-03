@@ -131,3 +131,10 @@ test('mandataireDuTexte : l\'adresse du mandataire dans les critères d\'un pros
   assert.equal(mandataireDuTexte('Statut Klocka : À appeler\nAjouté par le mandataire Test.Mandataire@kpartners.fr depuis Klocka.'), 'test.mandataire@kpartners.fr');
   assert.equal(mandataireDuTexte('rien'), null);
 });
+
+test('mandataireDuTexte : la forme de l\'assistant d\'import et des acquéreurs (« Mandataire : x. Entré depuis Klocka. »)', async () => {
+  const { mandataireDuTexte } = await import('./monday-sur-twenty.js');
+  assert.equal(mandataireDuTexte('Propriétaire : M. X\nMandataire : Hugo.R@kpartners.immo. Entré depuis Klocka.'), 'hugo.r@kpartners.immo');
+  assert.equal(mandataireDuTexte('Bien : 3 rue Y\nMandataire : marc@kpartners.fr. Depuis Klocka.'), 'marc@kpartners.fr');
+  assert.equal(mandataireDuTexte('Mandataire : personne'), null);
+});

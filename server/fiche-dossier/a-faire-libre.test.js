@@ -31,3 +31,23 @@ test('posée dans À faire de la personne, sur le dossier reconnu, sans date si 
   const r2 = await A.ajouterAFaire('dans 3 jours relancer Marc', jules, { suggerer: async () => [] });
   assert.match(r2.action.echeance, /^\d{4}-\d{2}-\d{2}$/);
 });
+
+// Changer un rappel et en ajouter un à la main (3 déc. 2026, Jules : « pouvoir changer manuellement les rappels et en
+// rajouter manuellement ») : le jour choisi prime sur celui du texte ; texte et jour se corrigent ensuite.
+test('un rappel ajouté à la main garde le jour choisi, puis se corrige', async () => {
+  const nora = { email: 'nora@klocka.test', full_name: 'Nora' };
+  const r = await A.ajouterAFaire('Relancer Marc dans 3 jours', nora, { suggerer: async () => [], echeance: '2027-01-15' });
+  assert.equal(r.ok, true);
+  assert.equal(r.action.echeance, '2027-01-15');
+  const sans = await A.ajouterAFaire('Appeler le notaire', nora, { suggerer: async () => [], echeance: null });
+  assert.equal(sans.action.echeance ?? null, null);
+  const faux = await A.ajouterAFaire('Vérifier le bail', nora, { suggerer: async () => [], echeance: 'demain' });
+  assert.equal(faux.action.echeance ?? null, null);
+  const m = M.changerAction(r.action.id, { titre: 'Relancer Marc pour le bail', echeance: '2027-01-20' }, nora);
+  assert.equal(m.ok, true);
+  assert.equal(m.action.titre, 'Relancer Marc pour le bail');
+  assert.equal(m.action.echeance, '2027-01-20');
+  const ote = M.changerAction(r.action.id, { echeance: null }, nora);
+  assert.equal(ote.action.echeance, null);
+  assert.ok(M.mesActions(nora).some((a) => a.titre === 'Relancer Marc pour le bail'));
+});

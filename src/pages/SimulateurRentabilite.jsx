@@ -25,6 +25,7 @@ import { calculerTVADeductible } from "../components/simulator";
 
 import { travauxDuProjet, travauxParDefaut } from "@/components/simulator/CalculFinancier";
 import { VERRE } from "@/lib/verre";
+import { useApportSuitPrixRevient, PART_APPORT_PAR_DEFAUT } from "@/lib/apport-suit-prix-revient";
 function PMT(rate, nper, pv) {
   if (rate === 0) return -pv / nper;
   const pvif = Math.pow(1 + rate, nper);
@@ -128,17 +129,6 @@ export default function SimulateurRentabilite() {
   const [rendementBrutAcheteur, setRendementBrutAcheteur] = useState(6.5);
 
   useEffect(() => {
-    if (selectedProject && selectedProject.sim_apport) return;
-    const droitsEnreg = prixBienNegocie * (tauxDroitsEnregistrement / 100);
-    const feesK = feesKlockaType === "fixe" ? tauxFeesKlocka : prixBienNegocie * (tauxFeesKlocka / 100);
-    const incentiveK = Math.max(0, (prixBienFAI > 0 ? prixBienFAI : prixBienNegocie) - prixBienNegocie) * (tauxIncentiveKlocka / 100);
-    const totalFeesK = feesK + incentiveK;
-    const fraisDiv = fraisDossierBancaire + coutCreationSociete + fraisCourtage;
-    const prixRevientAuto = prixBienNegocie + droitsEnreg + totalFeesK + fraisDiv;
-    setApport(Math.round(prixRevientAuto * 0.15));
-  }, [prixBienNegocie, prixBienFAI, tauxDroitsEnregistrement, tauxFeesKlocka, feesKlockaType, tauxIncentiveKlocka, fraisDossierBancaire, coutCreationSociete, fraisCourtage, selectedProject]);
-
-  useEffect(() => {
     if (selectedProject) {
       // Sans prix FAI enregistré, le prix négocié (ou le prix d'acquisition) en
       // tient lieu : un FAI fictif de 327 000 € faussait droits et incentive.
@@ -160,7 +150,9 @@ export default function SimulateurRentabilite() {
         setAnneeRevalorisation(selectedProject.sim_annee_revalorisation);
         setLoyerRevalorise(selectedProject.sim_loyer_revalorise || 0);
       } else { setRevalorisationActive(false); setAnneeRevalorisation(null); setLoyerRevalorise(0); }
-      setApport(selectedProject.sim_apport || 70000);
+      // Un apport enregistré donne sa part du prix de revient ; sans lui, la part vaut 15 %.
+      if (selectedProject.sim_apport) { setApport(selectedProject.sim_apport); suiviApport.reprendre(); }
+      else suiviApport.imposerPart(PART_APPORT_PAR_DEFAUT);
       setDureeCredit(selectedProject.sim_duree_credit || 20);
       setTauxInteret(selectedProject.sim_taux_interet || 3.9);
       setTauxAssuranceCredit(selectedProject.sim_taux_assurance || 0.25);
@@ -423,13 +415,17 @@ export default function SimulateurRentabilite() {
     };
   }, [surface, loyerInitialHTHC, loyerRevalorise, anneeRevalorisation, prixBienFAI, prixBienNegocieEffectif, tauxCommissionAgent, commissionAgentType, commissionAgentInclusFAI, tauxDroitsEnregistrement, tauxFeesKlocka, feesKlockaType, tauxIncentiveKlocka, fraisDossierBancaire, coutCreationSociete, fraisCourtage, apport, dureeCredit, tauxInteret, tauxAssuranceCredit, renegociationActive, anneeRenegociation, nouveauTauxRenegociation, iraRenegociation, indexation, vacancesLocatives, travauxBailleur, gestionLocative, comptabilite, assurancePNE, chargesDiverses, chargesCoproRefacturables, chargesCopropriete, taxeFonciereRefacturable, taxeFonciere, loyerSoumisTVA, tauxTVA, anneeRevente, tauxCommissionAgentRevente, rendementBrutAcheteur, revalorisationActive, pretInFine, sansCredit]);
 
+  // L'apport garde sa part du prix de revient (3 déc. 2026, Jules : « quand on baisse le prix FAI négocié, ça fait
+  // baisser le prix de revient et le montant de l'apport s'ajuste pas »). Pendant un essai de négociation, il ne bouge pas.
+  const suiviApport = useApportSuitPrixRevient(negoActive ? null : calculs.prixRevient, apport, setApport, { partInitiale: PART_APPORT_PAR_DEFAUT });
+
   const formatCurrency = (value) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(Math.round(value)).replace(/\u00A0/g, ' ');
 
   const handleReset = () => {
     setSelectedProjectId(null);
     setSurface(34); setLoyerInitialHTHC(27840); setLoyerSoumisTVA(false); setTauxTVA(20);
     setChargesCoproRefacturables(true); setChargesCopropriete(0); setTaxeFonciereRefacturable(true);
-    setTaxeFonciere(0); setPrixBienFAI(327000); setPrixBienNegocie(327000); setApport(70000);
+    setTaxeFonciere(0); setPrixBienFAI(327000); setPrixBienNegocie(327000); suiviApport.imposerPart(PART_APPORT_PAR_DEFAUT);
     setDureeCredit(20); setTauxInteret(3.9); setTauxAssuranceCredit(0.25); setIndexation(2);
     setAnneeRevente(20); setRendementBrutAcheteur(6.5); setTauxCommissionAgentRevente(5);
     setRevalorisationActive(false); setRenegociationActive(false); setPretInFine(false);

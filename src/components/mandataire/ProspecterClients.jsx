@@ -112,6 +112,22 @@ export default function ProspecterClients({ bascule = null }) {
   // Passer d'un client à l'autre ne prospecte jamais (25 oct. 2026, Jules) : seul le bouton envoie `?prospecter=1` ; un
   // client déjà prospecté se réaffiche depuis le cache, sans attente ni rechargement visible.
   const geste = useRef(null);
+  // « Prospecter pour ce client » depuis la page Clients (?demande=) : le client choisi, ses murs sur la carte, comme le
+  // bouton « Prospecter » de sa carte (3 déc. 2026, Hugo : la page lançait l'ancienne prospection et se coupait).
+  const demandeClient = useRef((() => { try { return new URLSearchParams(window.location.search).get("demande"); } catch { return null; } })());
+  useEffect(() => {
+    const id = demandeClient.current;
+    if (!id || !clients.length) return;
+    demandeClient.current = null;
+    const k = clients.findIndex((c) => c.id === id);
+    if (k < 0) { toast.info("Ce client ne cherche pas dans vos villes : il n'a pas de murs à prospecter ici."); return; }
+    geste.current = id;
+    setFiltres(FILTRES_DEPART);
+    setI(k);
+    setTous(false);
+    setVusIci((v) => ({ ...v, [id]: new Date().toISOString() }));
+    setProspecte(id);
+  }, [clients]);
   // Les commerces (murs occupés et fonds) : ceux du secteur, ou les murs du client prospecté.
   const points = useQuery({
     queryKey: ["m-prospecter", "points", prospecte],

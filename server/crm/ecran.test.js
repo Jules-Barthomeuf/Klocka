@@ -224,3 +224,32 @@ test('structurePour : chaque choix de « Déplacer vers » nomme la page d’arr
   const o = structurePour(TOUT, { ...schema, objets: avecDeplacer })[0].objets[0];
   assert.deepEqual(o.deplacer.map((x) => [x.valeur, x.singulier]), [['DEPLACEMENTS', 'deplacement'], ['INCONNU', null]]);
 });
+
+test('chaque mandataire son tableau : ses lignes seules, le champ du mandataire retiré, un admin voit tout', async () => {
+  const { proprioDe, filtreDuMandataire, estASoi, sansChampMandataire } = await import('./ecran.js');
+  assert.equal(proprioDe({ email: 'Hugo.R@kpartners.immo', mandataire: true, admin: false }), 'hugo.r@kpartners.immo');
+  assert.equal(proprioDe({ email: 'jules.b@klocka.immo', mandataire: true, admin: true }), null);
+  assert.equal(proprioDe('hugo.r@kpartners.immo'), null);
+  const kp = { singulier: 'kpProspect', parMandataire: true, champs: [{ nom: 'name' }, { nom: 'mandataireEmail' }], vues: [{ colonnes: ['name', 'mandataireEmail'], filtres: [{ champ: 'mandataireEmail' }, { champ: 'name' }] }] };
+  const autre = { singulier: 'proprieteKlocka', champs: [{ nom: 'name' }], vues: [] };
+  assert.equal(filtreDuMandataire(kp, 'hugo.r@kpartners.immo'), 'mandataireEmail[eq]:"hugo.r@kpartners.immo"');
+  assert.equal(filtreDuMandataire(kp, null), null);
+  assert.equal(filtreDuMandataire(autre, 'hugo.r@kpartners.immo'), null);
+  assert.equal(estASoi(kp, 'hugo.r@kpartners.immo', { mandataireEmail: 'Hugo.R@kpartners.immo' }), true);
+  assert.equal(estASoi(kp, 'hugo.r@kpartners.immo', { mandataireEmail: 'marc@kpartners.fr' }), false);
+  assert.equal(estASoi(kp, 'hugo.r@kpartners.immo', { mandataireEmail: null }), false);
+  assert.equal(estASoi(autre, 'hugo.r@kpartners.immo', {}), true);
+  const [d] = sansChampMandataire([{ nom: 'KPartners', objets: [kp, autre] }], 'hugo.r@kpartners.immo');
+  assert.deepEqual(d.objets[0].champs.map((c) => c.nom), ['name']);
+  assert.deepEqual(d.objets[0].vues[0].colonnes, ['name']);
+  assert.deepEqual(d.objets[0].vues[0].filtres, [{ champ: 'name' }]);
+  assert.equal(d.objets[1], autre);
+  assert.equal(sansChampMandataire([kp], null)[0], kp);
+});
+
+test('structurePour : un tableau qui porte « E-mail du mandataire » se filtre par mandataire, même si le champ est caché', () => {
+  const avec = objets.map((o) => (o.id !== 'o1' ? o : { ...o, fields: [...o.fields, { id: 'f8', name: 'mandataireEmail', label: 'E-mail du mandataire', type: 'TEXT' }] }));
+  const tous = structurePour(TOUT, { ...schema, objets: avec }).flatMap((d) => d.objets);
+  assert.equal(tous.find((o) => o.singulier === 'agentImmobilier').parMandataire, true);
+  assert.equal(tous.find((o) => o.singulier === 'deplacement').parMandataire, undefined);
+});

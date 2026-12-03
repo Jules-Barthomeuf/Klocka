@@ -89,7 +89,9 @@ export const prenom = (email) => { const t = String(email || "").split("@")[0].s
 export function ValeurModifiable({ valeur, vide = "Non trouvé", onEnregistrer, occupe = false, apres = null, bande = null }) {
   return (
     <div className={`min-w-0 ${bande ? "relative pr-5" : ""}`}>
-      <TexteEnPlace valeur={valeur || ""} placeholder={vide} onEnregistrer={(t) => { if (t) onEnregistrer(t); }}
+      {/* Une case vidée s'enregistre aussi (3 déc. 2026, Jules : « l'IA avait scrapé quelque chose et je veux vider la case,
+          elle ne me laisse pas faire ») : TexteEnPlace n'appelle que si le texte a changé. */}
+      <TexteEnPlace valeur={valeur || ""} placeholder={vide} onEnregistrer={onEnregistrer}
         className="whitespace-pre-line text-[13.5px] leading-[1.4] text-encre placeholder:text-brume max-md:text-[16px]" />
       {apres}
       {bande}
@@ -144,7 +146,8 @@ export function CaseNom({ libelle, etat, par, valeur, onChoix, occupe = false })
 /** Le geste d'un choix d'état ou d'une saisie, en appel à la case. */
 // Revenir à OK remet la valeur saisie à la main s'il y en a une ; modifier une valeur la met en OK (`main`).
 export const corpsDuChoix = (id, valeur, valeurMain = null) => (id === "ia" ? { action: "reinitialiser" } : { action: "verifier", valeur: valeurMain || valeur });
-export const corpsDeLaSaisie = (valeur) => ({ action: "verifier", valeur, main: true });
+// Vide : la personne dit qu'il n'y a rien (« introuvable », signé), la lecture de l'IA ne revient pas.
+export const corpsDeLaSaisie = (valeur) => (String(valeur ?? "").trim() ? { action: "verifier", valeur, main: true } : { action: "introuvable" });
 
 const date = (iso) => (iso ? new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "");
 const qui = (email) => (email ? email.split("@")[0] : "l'équipe");

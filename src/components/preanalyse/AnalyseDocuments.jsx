@@ -10,6 +10,7 @@ import LectureDossier from "./LectureDossier";
 import PenseeIA from "@/components/PenseeIA";
 import { J } from "@/design/jetons";
 import { fenetreDuPassage, motsDeLImage } from "@/lib/ocr-passage";
+import { chercherPassage } from "@/lib/passage-cite";
 import { DocumentClassique } from "@/components/preanalyse/MiniaturePiece";
 
 // L'étape Analyse : un onglet Documents (la liste cochable) puis un onglet par
@@ -36,42 +37,9 @@ const lisibleEnCadre = (url, mime) => {
   return /\.(pdf|png|jpe?g|gif|webp|txt|csv|md)($|\?)/i.test(String(url || ""));
 };
 
-// Comparer sans se soucier des accents, de la casse, des espaces ni de la
-// ponctuation : le modèle recopie rarement une citation au caractère près.
-// On garde, pour chaque caractère normalisé, l'index d'origine : le surlignage
-// retombe sur le vrai texte.
-function normaliserAvecCarte(texte) {
-  const carte = [];
-  let sortie = "";
-  const brut = String(texte || "");
-  for (let i = 0; i < brut.length; i++) {
-    const c = brut[i].normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-    const ch = /[a-z0-9]/.test(c) ? c : " ";
-    if (ch === " " && sortie.endsWith(" ")) continue;
-    sortie += ch;
-    carte.push(i);
-  }
-  return { texte: sortie, carte };
-}
-
-// Où la citation se trouve dans le texte de la page : la citation entière,
-// sinon son début, sinon rien. Rend [début, fin] dans le texte d'origine.
-export function trouverPassage(texteBrut, citation) {
-  if (!texteBrut || !citation) return null;
-  const page = normaliserAvecCarte(texteBrut);
-  const cible = normaliserAvecCarte(citation).texte.trim();
-  if (cible.length < 8) return null;
-  for (const longueur of [cible.length, 120, 80, 50, 30, 18]) {
-    const morceau = cible.slice(0, longueur).trim();
-    if (morceau.length < 12 && longueur !== cible.length) continue;
-    const i = page.texte.indexOf(morceau);
-    if (i >= 0) {
-      const fin = Math.min(page.carte.length - 1, i + morceau.length - 1);
-      return [page.carte[i], page.carte[fin] + 1];
-    }
-  }
-  return null;
-}
+// La recherche du passage cité vit dans src/lib/passage-cite.js (3 déc. 2026, Jules : « parfois ça source mal dans
+// l'analyse, ça highlight pas tout ou rien même ») : tolérante aux mots coupés par la couche texte, aux « […] » du
+// modèle, aux montants écrits dans une autre colonne ; elle rend chaque morceau à surligner.
 
 // Le texte de la page, le passage cité surligné et amené sous les yeux.
 function TextePage({ dealId, documentId, page, citation }) {
@@ -83,7 +51,7 @@ function TextePage({ dealId, documentId, page, citation }) {
   });
   const ref = useRef(null);
   const texte = data?.texte || "";
-  const passage = useMemo(() => trouverPassage(texte, citation), [texte, citation]);
+  const passage = useMemo(() => chercherPassage(texte, citation), [texte, citation]);
   useEffect(() => { amenerDansLeCadre(ref.current); }, [passage]);
 
   if (isLoading) return <p className="m-0 px-4 py-3 text-[12.5px] text-ardoise inline-flex items-center gap-2"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Lecture de la page…</p>;
@@ -92,9 +60,13 @@ function TextePage({ dealId, documentId, page, citation }) {
     <div className="px-4 py-3 text-[12.5px] leading-[1.7] text-craie whitespace-pre-wrap">
       {passage ? (
         <>
-          {texte.slice(0, passage[0])}
-          <mark ref={ref} className="bg-ambre text-fond rounded-[3px] px-0.5 font-medium">{texte.slice(passage[0], passage[1])}</mark>
-          {texte.slice(passage[1])}
+          {passage.fragments.map(([d, f], i) => (
+            <React.Fragment key={d}>
+              {texte.slice(i ? passage.fragments[i - 1][1] : 0, d)}
+              <mark ref={i === 0 ? ref : undefined} className="bg-ambre text-fond rounded-[3px] px-0.5 font-medium">{texte.slice(d, f)}</mark>
+            </React.Fragment>
+          ))}
+          {texte.slice(passage.fin)}
         </>
       ) : (
         <>
@@ -231,24 +203,28 @@ export function PagePdfSurlignee({ url, page: pageDite = null, citation = null, 
         const t = [];
         for (let n = 1; n <= total; n++) { const v = (await d.getPage(n)).getViewport({ scale: 1 }); t.push({ w: v.width, h: v.height }); }
         if (fini) return;
-        // La page du passage : celle où la citation se lit vraiment, la page dite d'abord.
+        // La page du passage : celle où la citation se lit le mieux, la page dite d'abord ; une page qui la lit en
+        // entier arrête la recherche, sinon on garde la meilleure de toutes (3 déc. 2026 : avant, la première page qui en
+        // lisait un bout l'emportait).
         let numero = Math.min(Math.max(1, pageDite || 1), total);
         let lu = null;
         let passage = null;
         if (citation) {
           for (const n of [numero, ...Array.from({ length: total }, (_, i) => i + 1).filter((x) => x !== numero)]) {
             const tx = await texteDeLaPage(await d.getPage(n));
-            const p = trouverPassage(tx.brut, citation);
-            if (p) { numero = n; lu = tx; passage = p; break; }
+            const p = chercherPassage(tx.brut, citation);
+            if (p && (!passage || p.couverture > passage.couverture)) { numero = n; lu = tx; passage = p; }
+            if (passage?.couverture >= 0.95) break;
             if (fini) return;
           }
           if (!lu) lu = await texteDeLaPage(await d.getPage(numero));
         }
-        // Les marques en points de la page (échelle 1) : elles suivent le zoom sans être recalculées.
+        // Les marques en points de la page (échelle 1) : elles suivent le zoom sans être recalculées. Chaque morceau
+        // retrouvé, tous les éléments de texte qui le portent.
         const marques = [];
         if (passage && lu) {
           const v1 = (await d.getPage(numero)).getViewport({ scale: 1 });
-          for (const i of new Set(lu.itemDe.slice(passage[0], passage[1]))) {
+          for (const i of new Set(passage.fragments.flatMap(([a, b]) => lu.itemDe.slice(a, b)))) {
             const it = lu.items[i];
             if (!it?.str?.trim()) continue;
             const tx = lib.Util.transform(v1.transform, it.transform);
@@ -410,8 +386,6 @@ function PasAffichable() {
   );
 }
 
-const sansAccents = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
-
 /** Une pièce Word, telle qu'on la lirait : sa mise en page simple (titres, paragraphes, tableaux), le passage cité surligné. */
 function WordSurligne({ url, citation = null }) {
   const feuille = useRef(null);
@@ -433,9 +407,17 @@ function WordSurligne({ url, citation = null }) {
   useEffect(() => {
     const el = feuille.current;
     if (!el || !etat.html || !citation) return;
-    const debut = sansAccents(citation).slice(0, 48);
-    const bloc = [...el.querySelectorAll("p, li, td, h1, h2, h3")].find((b) => sansAccents(b.textContent).includes(debut));
-    if (bloc) { bloc.classList.add("k-passage-cite"); amenerDansLeCadre(bloc); }
+    // Tous les paragraphes qui portent un morceau de la citation, pas seulement celui de ses 48 premières lettres
+    // (3 déc. 2026, Jules : « ça highlight pas tout »).
+    const blocs = [...el.querySelectorAll("p, li, td, h1, h2, h3")].filter((x) => !x.querySelector("p, li, td"));
+    const bornes = [];
+    let tout = "";
+    for (const x of blocs) { bornes.push([tout.length, tout.length + x.textContent.length]); tout += `${x.textContent}\n`; }
+    const passage = chercherPassage(tout, citation);
+    if (!passage) return;
+    const touches = blocs.filter((_, i) => passage.fragments.some(([d, f]) => d < bornes[i][1] && f > bornes[i][0]));
+    touches.forEach((x) => x.classList.add("k-passage-cite"));
+    if (touches[0]) amenerDansLeCadre(touches[0]);
   }, [etat.html, citation]);
   if (etat.erreur) return <PasAffichable />;
   if (!etat.html) return <div className="grid flex-1 place-items-center"><Loader2 className="h-5 w-5 animate-spin text-brume" /></div>;

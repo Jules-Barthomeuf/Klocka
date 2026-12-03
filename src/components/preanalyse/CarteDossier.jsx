@@ -27,7 +27,7 @@ export function initialesDe(nom) {
 }
 
 // Les traits de la page se dessinent à la couleur de --p (.k-page-verre : l'encre du thème).
-const trait = (largeur, classe = "bg-[rgb(var(--p)/0.12)]") => <span className={`block h-[7px] flex-none rounded-full ${classe}`} style={{ width: largeur }} />;
+export const trait = (largeur, classe = "bg-[rgb(var(--p)/0.12)]") => <span className={`block h-[7px] flex-none rounded-full ${classe}`} style={{ width: largeur }} />;
 
 /**
  * La page dessinée d'une étape : ce qu'on y fait, vu de loin. Pré-analyse : la fiche reçue (photo, titre, cases) ;
@@ -116,18 +116,25 @@ function PageEtape({ etape, photo = null }) {
   }
 }
 
-/** La page en verre, penchée, coupée par le bas ; au survol elle monte, se redresse, grossit et s'éclaire. */
-function Page({ etape, rang, photo = null }) {
+/**
+ * La page en verre, penchée, coupée par le bas ; au survol elle monte, se redresse, grossit et s'éclaire. Partagée avec
+ * la carte d'un bien du mandataire (components/mandataire/CarteBien.jsx), qui y pose ses propres dessins.
+ */
+export function PageDessinee({ rang = 0, children }) {
   const penche = ["rotate-[5deg]", "rotate-[-4deg]", "rotate-[3deg]"][rang % 3];
   return (
     // Le cadre qui coupe la page par le bas déborde de 90 px en haut et de 40 px sur les côtés : la page sort de la carte
     // au survol. Elle est opaque (.k-page-verre) : le bord de la carte ne se voit pas derrière.
     <div aria-hidden="true" className="pointer-events-none absolute -left-10 -right-10 -top-[90px] bottom-0 z-20 overflow-hidden">
       <div className={`k-page-verre absolute -bottom-10 right-[60px] top-[110px] flex w-[calc((100%-80px)*0.44)] min-w-[128px] max-w-[190px] flex-col gap-2 rounded-[10px] px-3 pb-12 pt-3 transition-[transform,filter] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-8 group-hover:rotate-0 group-hover:scale-[1.06] group-hover:brightness-[1.15] motion-reduce:transition-none ${penche}`}>
-        <PageEtape etape={etape} photo={photo} />
+        {children}
       </div>
     </div>
   );
+}
+
+function Page({ etape, rang, photo = null }) {
+  return <PageDessinee rang={rang}><PageEtape etape={etape} photo={photo} /></PageDessinee>;
 }
 
 export default function CarteDossier({ d, qui, rang = 0, menu = null, onOuvrir, onSurvol }) {

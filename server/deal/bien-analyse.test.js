@@ -1,7 +1,7 @@
 // L'onglet Bien du module d'analyse : les lignes, leurs sources et leurs statuts, calculés par le code.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { lignesBien, apres, nomPropre, nomCourt } from './bien-analyse.js';
+import { lignesBien, apres, nomPropre, nomCourt, avecLaMain } from './bien-analyse.js';
 
 const champ = (valeur) => ({ valeur, absent: false });
 const lot = { adresse: champ({ rue: '14 rue Cheverus', code_postal: '33000', ville: 'Bordeaux' }), type_actif: champ('Boutique en rez-de-chaussée'), surface_m2: champ(52), prix_fai: champ(230000), loyer_annuel_ht_hc: champ(18000) };
@@ -49,4 +49,13 @@ test('petits outils', () => {
   assert.equal(apres('Bailleur : SAS X IMMO, capital 100 €', 'bailleur'), 'SAS X IMMO');
   assert.equal(nomPropre('SAS ASSJ42 IMMOBILIER'), nomPropre('SASU ASSJ42 Immobilier'));
   assert.equal(nomCourt({ document_nom: 'avenantbail1et2.pdf', categorie: 'Avenants' }), 'Avenant');
+});
+
+// 3 déc. 2026, Jules : « l'IA avait scrapé quelque chose et je veux vider la case ».
+test('une ligne du Bien vidée à la main ne reprend pas la valeur lue', () => {
+  const [l] = avecLaMain([{ id: 'resolutions_non_votees', valeur: 'L', statut: 'signale', motif: 'À regarder' }], { 'bien.resolutions_non_votees': { statut: 'introuvable', valeur: null, par: 'a@b.fr' } });
+  assert.equal(l.valeur, null);
+  assert.equal(l.valeur_lue, 'L');
+  assert.equal(l.motif, null);
+  assert.equal(l.statut, 'non_trouve');
 });

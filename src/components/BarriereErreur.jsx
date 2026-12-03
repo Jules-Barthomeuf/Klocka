@@ -26,6 +26,20 @@ export default class BarriereErreur extends React.Component {
     // La console reste le premier endroit où on regarde. On garde la pile du
     // composant : elle dit quel écran a cédé, ce que le message seul ne dit pas.
     console.error("[écran en erreur]", erreur, info?.componentStack);
+    // Et au serveur, qui l'écrit dans son journal : sans ça, on ne sait pas ce qui a cédé chez un mandataire (3 déc. 2026).
+    try {
+      fetch("/api/erreur-ecran", {
+        method: "POST", credentials: "include", keepalive: true,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          page: `${window.location.pathname}${window.location.search}`,
+          message: String(erreur?.message || erreur || "").slice(0, 500),
+          pile: String(erreur?.stack || "").slice(0, 3000),
+          composants: String(info?.componentStack || "").slice(0, 2000),
+          navigateur: navigator.userAgent,
+        }),
+      }).catch(() => {});
+    } catch { /* rien : l'écran de secours s'affiche quoi qu'il arrive */ }
   }
 
   render() {

@@ -35,6 +35,7 @@ import { ModesEditeur } from "@/components/editeur/Editeur";
 import { useReglagesChatMandataire } from "@/components/mandataire/ReglagesChatMandataire";
 import { useLargeurChat } from "@/components/mandataire/PoigneeChat";
 import Chargement from "@/components/ui/Chargement";
+import CarteBien from "@/components/mandataire/CarteBien";
 import { ETAPES_BIEN, MOTS_PERDU, NB_ETAPES_VISIBLES, etapeFaite, etapesVisibles, rangVisible, versVisible, bienDe, bienDuProprietaire, enAttenteDuProprietaire, regrouperBiens } from "@/lib/biens-mandataire";
 import { ApercuAvis } from "@/pages/MandataireEstimation";
 import { Detail as DetailMarche, ETAPES_MARCHE } from "@/pages/MandataireMarche";
@@ -195,8 +196,10 @@ function TousLesBiens({ biens, chargement, erreur, onOuvrir, onNouveau, onTest, 
       {!!biens.length && !liste.length && <p className="m-0 mt-10 text-center text-[13.5px] text-brume">Rien ne correspond.</p>}
 
       {!!liste.length && (
-        <div className="mt-3.5 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {vus.map((b) => <CarteBien key={b.cle} b={b} onOuvrir={() => onOuvrir(b)} onSupprimer={() => supprimer.mutate({ ids: b.ids, titre: b.titre })} />)}
+        // Les biens en cartes de verre à page dessinée (3 déc. 2026, Jules : le style des cartes de Dossiers) : la page sort
+        // de la carte par le haut au survol, de l'air au-dessus de chaque rangée.
+        <div className="k-serie mt-1 grid gap-x-4 gap-y-6 pt-6" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(272px, 1fr))" }}>
+          {vus.map((b, i) => <CarteBien key={b.cle} b={b} rang={i} onOuvrir={() => onOuvrir(b)} onSupprimer={() => supprimer.mutate({ ids: b.ids, titre: b.titre })} />)}
         </div>
       )}
       {pages > 1 && (
@@ -207,53 +210,6 @@ function TousLesBiens({ biens, chargement, erreur, onOuvrir, onNouveau, onTest, 
         </nav>
       )}
     </div>
-  );
-}
-
-/** La carte d'un bien (8 nov. 2026, Jules) : compacte comme au CRM, le statut en case sur la ligne du titre, puis ses étapes en segments. */
-function CarteBien({ b, onOuvrir, onSupprimer = null }) {
-  // Six étapes à l'écran (7 nov. 2026) : la Data room et la Commercialisation font la Mise en vente.
-  const lesEtapes = etapesVisibles(b);
-  const e = lesEtapes[rangVisible(b.etape) - 1];
-  const nonLus = b.dossier?.transfere ? b.dossier.fil_non_lus || 0 : 0;
-  const ecarte = b.dossier?.statut === "no_go" && !b.marche;
-  const prix = b.mandat?.prix || b.dossier?.carte?.prix || b.dossier?.prix || null;
-  const fourchette = b.estimation?.rapport?.prix_bas ? `${euros(b.estimation.rapport.prix_bas)} – ${euros(b.estimation.rapport.prix_haut)}` : null;
-  const lieu = [b.dossier?.carte?.ville, b.dossier?.carte?.surface_m2 ? `${b.dossier.carte.surface_m2} m²` : null, prix ? euros(prix) : fourchette].filter(Boolean).join(" · ") || b.adresse || "Adresse à compléter";
-  return (
-    <article className="group relative flex cursor-pointer flex-col gap-2.5 k-verre px-3.5 py-3 transition-colors hover:border-bord-doux" onClick={onOuvrir}
-      role="button" tabIndex={0} onKeyDown={(ev) => { if (ev.key === "Enter") onOuvrir(); }}>
-      <div className="min-w-0">
-        <div className="flex min-w-0 items-center justify-between gap-2.5">
-          <p className="m-0 flex min-w-0 items-center text-[15px] text-encre" title={b.titre}><span className="truncate">{b.titre}</span><PastilleExemple x={b} /><PastilleTest x={b} /></p>
-          <Statut couleur={ecarte ? "corail" : null} className="flex-none">{b.statut || e.label}</Statut>
-        </div>
-        <div className="mt-0.5 flex min-h-5 min-w-0 items-center justify-between gap-2.5">
-          {/* Murs ou fonds, d'un coup d'œil (3 nov. 2026, Jules). */}
-          <p className="m-0 flex min-w-0 items-center gap-2 text-[13.5px] text-ardoise">
-            <span className="truncate">{[b.type?.mot, lieu].filter(Boolean).join(" · ")}</span>
-            {b.dossier?.transfere && <Statut couleur="lavande" className="flex-none">Chez {b.dossier.analyste_nom || "Klocka"}</Statut>}
-          </p>
-          <span className="inline-flex flex-none items-center gap-2 text-[12.5px] tabular-nums text-brume">
-            <PointNouveau n={nonLus} />
-            {/* Supprimer : la corbeille au survol, à côté de la date (toujours visible au téléphone). Les exemples ne se suppriment pas. */}
-            {onSupprimer && !b.exemple && (
-              <button type="button" onClick={(ev) => { ev.stopPropagation(); onSupprimer(); }} aria-label={`Supprimer ${b.titre}`} title="Supprimer ce bien"
-                className="grid h-6 w-6 place-items-center rounded-full text-ardoise opacity-0 transition-opacity hover:text-alerte focus:opacity-100 group-hover:opacity-100 max-md:h-9 max-md:w-9 max-md:opacity-100" style={TRANSPARENT}>
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-            )}
-            {b.modifie ? new Date(b.modifie).toLocaleDateString("fr-FR") : ""}
-          </span>
-        </div>
-      </div>
-      <div className="flex items-center gap-3" aria-label={`Étape ${e.n} sur ${NB_ETAPES_VISIBLES} : ${e.label}`}>
-        <div className="grid flex-1 gap-1" style={{ gridTemplateColumns: `repeat(${NB_ETAPES_VISIBLES}, minmax(0, 1fr))` }}>
-          {lesEtapes.map((x) => <span key={x.id} className={`h-1 rounded-full ${etapeFaite(b.faites, x) ? "bg-menthe" : x.n === e.n ? "bg-menthe/45" : "bg-encre/[0.12]"}`} />)}
-        </div>
-        <span className="text-[12.5px] tabular-nums text-ardoise">{e.n} / {NB_ETAPES_VISIBLES}</span>
-      </div>
-    </article>
   );
 }
 

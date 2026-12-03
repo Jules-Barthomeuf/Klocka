@@ -1,6 +1,10 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="fr" translate="no" class="dark">
   <head>
+    <!-- La page est en français, et ne se traduit pas (3 déc. 2026, Hugo : « ça bug à différentes étapes, la page se coupe ») :
+         déclarée « en », Chrome proposait ou faisait la traduction, qui réécrit le texte dans le dos de React ; au premier
+         changement d'écran (une fiche, une recherche), React ne retrouvait plus ses nœuds et l'écran tombait. -->
+    <meta name="google" content="notranslate" />
     <link rel="manifest" href="/manifest.webmanifest">
     <meta name="theme-color" content="#000000">
     <meta name="apple-mobile-web-app-capable" content="yes">

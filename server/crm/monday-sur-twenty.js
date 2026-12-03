@@ -192,9 +192,13 @@ async function valeursTwenty(o, colonnes = {}, nom = null) {
   return out;
 }
 
-/** Pure : l'adresse du mandataire dans « Ajouté par le mandataire x@y.fr depuis Klocka. », ou null. */
+/**
+ * Pure : l'adresse du mandataire dans « Ajouté par le mandataire x@y.fr depuis Klocka. », ou dans « Mandataire : x@y.fr.
+ * Entré depuis Klocka. » (l'assistant d'import et les acquéreurs, server/crm-bien.js), ou null.
+ */
 export function mandataireDuTexte(texte = '') {
-  const m = String(texte || '').match(/Ajouté par le mandataire\s+([^\s@]+@[^\s]+?)\s+depuis Klocka/i);
+  const t = String(texte || '');
+  const m = t.match(/Ajouté par le mandataire\s+([^\s@]+@[^\s]+?)\s+depuis Klocka/i) || t.match(/Mandataire\s*:\s*([^\s@]+@[^\s]+?)\.\s+(?:Entré\s+)?depuis Klocka/i);
   return m ? m[1].toLowerCase() : null;
 }
 

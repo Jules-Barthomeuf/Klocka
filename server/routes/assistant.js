@@ -199,6 +199,17 @@ export function monterAssistant(app) {
     ok(res, { consigne: true });
   }));
 
+  // Un écran tombé (« Cet écran n'a pas pu s'afficher ») : l'erreur, la page, le compte, dans le journal du serveur
+  // (3 déc. 2026, Hugo : « la page se coupe » ; jusque-là l'erreur restait dans la console de son navigateur).
+  app.post('/api/erreur-ecran', wrap(async (req, res) => {
+    const user = currentUser(req);
+    const court = (v, n) => String(v || '').replace(/\s+/g, ' ').slice(0, n);
+    const pile = String(req.body?.pile || '').split('\n').slice(0, 6).map((l) => l.trim()).join(' | ').slice(0, 900);
+    const composants = String(req.body?.composants || '').split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 6).join(' < ').slice(0, 500);
+    console.warn(`[écran tombé] ${user?.email || 'anonyme'} (${user?.role || '-'}) ${court(req.body?.page, 120)} : ${court(req.body?.message, 300)} ; pile : ${pile} ; composants : ${composants} ; navigateur : ${court(req.body?.navigateur, 160)}`);
+    ok(res, { consigne: true });
+  }));
+
   // Centre de suivi : réservé aux administrateurs, il expose l'usage de chacun.
   app.get('/api/monitoring', wrap(async (req, res) => {
     const user = currentUser(req);

@@ -24,6 +24,7 @@
 //   ecarts[cle]  = { retenu, par, le }
 
 import { Records } from '../db.js';
+import { chercherPassage } from '../../src/lib/passage-cite.js';
 import { GRILLES, warnings } from './grilles.js';
 import { CATEGORIE_PAR_TYPE, typeDepuisCategorie } from './grille.js';
 import { repriseAutorisee, MESSAGE_REPRISES } from './reprises.js';
@@ -257,18 +258,20 @@ export function pagesDuTexte(texte) {
  * son début (le modèle recopie rarement au caractère près). `verifiee` à null quand la pièce n'a pas de
  * texte (scan) : on ne sait pas, on ne prétend rien.
  */
+// La même recherche que la visionneuse (src/lib/passage-cite.js, 3 déc. 2026, Jules : « parfois ça source mal ») :
+// la page qui lit le mieux la citation, mots coupés, « […] » et colonnes compris ; vérifiée dès qu'elle en lit les
+// trois cinquièmes.
 export function trouverPage(pages, citation, pageDite = null) {
   if (!citation || !pages?.length) return { page: pageDite, verifiee: null };
-  const cible = norm(citation);
-  if (cible.length < 8) return { page: pageDite, verifiee: null };
-  const normees = pages.map(norm);
-  const ordre = pageDite && pageDite <= normees.length ? [pageDite - 1, ...normees.keys()] : [...normees.keys()];
-  for (const longueur of [cible.length, 120, 80, 50, 30]) {
-    const morceau = cible.slice(0, longueur).trim();
-    if (morceau.length < 18 && longueur !== cible.length) continue;
-    for (const i of ordre) if (normees[i]?.includes(morceau)) return { page: i + 1, verifiee: true };
+  if (norm(citation).length < 8) return { page: pageDite, verifiee: null };
+  const ordre = pageDite && pageDite <= pages.length ? [pageDite - 1, ...pages.keys()] : [...pages.keys()];
+  let meilleure = null;
+  for (const i of ordre) {
+    const r = chercherPassage(pages[i], citation);
+    if (r && (!meilleure || r.couverture > meilleure.couverture)) meilleure = { page: i + 1, couverture: r.couverture };
+    if (meilleure?.couverture >= 0.95) break;
   }
-  return { page: pageDite, verifiee: false };
+  return meilleure && meilleure.couverture >= 0.6 ? { page: meilleure.page, verifiee: true } : { page: pageDite, verifiee: false };
 }
 
 async function pagesDe(piece) {

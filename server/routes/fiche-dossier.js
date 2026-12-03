@@ -475,7 +475,9 @@ export function monterFicheDossier(app) {
   // « Oui » sous une note.
   app.post('/api/fiche-dossier/a-faire', wrap(async (req, res) => {
     const user = equipe(req, res); if (!user) return;
-    const r = await (await import('../fiche-dossier/a-faire-libre.js')).ajouterAFaire(String(req.body?.texte || '').slice(0, 1000), user);
+    // « Ajouter un rappel » de À faire donne son jour (ou null, sans date) : il prime sur la date lue dans le texte (3 déc. 2026).
+    const avecJour = req.body && Object.prototype.hasOwnProperty.call(req.body, 'echeance') ? { echeance: req.body.echeance ?? null } : {};
+    const r = await (await import('../fiche-dossier/a-faire-libre.js')).ajouterAFaire(String(req.body?.texte || '').slice(0, 1000), user, avecJour);
     if (!r.ok) return refus(res, r);
     ok(res, r);
   }));

@@ -35,7 +35,7 @@ export default function NoteCellule({ dealId, tableau, ligne, note = null, lectu
   const enregistrer = (t) => noter.mutate(t ? { texte: t } : ia ? { texte: "", ia_retiree: true } : { texte: "" });
   const style = "text-[12.5px] font-normal leading-[1.4] text-lu-ia";
   if (edition && modifiable) {
-    return <TexteEnPlace valeur={texte} autoFocus onQuitter={() => setEdition(false)} onEnregistrer={enregistrer} className={`${style} max-md:text-[16px]`} />;
+    return <TexteEnPlace libre valeur={texte} autoFocus onQuitter={() => setEdition(false)} onEnregistrer={enregistrer} className={`${style} max-md:text-[16px]`} />;
   }
   return (
     <div className={`h-full min-w-0 ${modifiable ? "cursor-text" : ""}`} onClick={(e) => { e.stopPropagation(); if (modifiable) setEdition(true); }}

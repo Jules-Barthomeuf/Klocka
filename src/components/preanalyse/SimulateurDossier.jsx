@@ -13,6 +13,7 @@ import SimDataTable from "@/components/simulator/layout/SimDataTable";
 import SimScenarios from "@/components/simulator/layout/SimScenarios";
 import SimParametresAvances from "@/components/simulator/layout/SimParametresAvances";
 import { VERRE } from "@/lib/verre";
+import { useApportSuitPrixRevient, PART_APPORT_PAR_DEFAUT } from "@/lib/apport-suit-prix-revient";
 
 // Le simulateur complet, embarqué dans la préanalyse et pré-rempli avec le
 // dossier. Il remplace l'ancien calcul AEM figé : un dossier incomplet reste
@@ -134,13 +135,26 @@ export default function SimulateurDossier({ parametres: duLot, depuisAnalyse = n
   // Tableaux annuels : hors CHAMPS, l'analyse ne les donne pas. Enregistrés sur le lot, le projet créé les reprend.
   const [vacancesLocatives, setVacancesLocatives] = useState(() => vacancesDe(parametres));
   const [travauxBailleur, setTravauxBailleur] = useState(() => travauxDe(parametres));
-  // Un apport enregistré est repris tel quel ; sinon il suit les 15 %.
+  // Un apport enregistré donne sa part du prix de revient ; sans apport posé, la part vaut 15 %.
   const [apport, setApport] = useState(() => (parametres?.apport != null ? parametres.apport : 0));
   const [ongletActif, setOngletActif] = useState("graphiques");
   const [negoPct, setNegoPct] = useState(0);
   const [railOuvert, setRailOuvert] = useState(reglagesOuverts);
-  // Tant que l'apport n'a pas été touché, il suit les 15 % du prix de revient.
-  const apportTouche = useRef(parametres?.apport != null);
+  // Seulement après une retouche à la main : ouvrir l'onglet n'écrit rien (l'apport qui suit les 15 % non plus).
+  const retouche = useRef(false);
+
+  // L'apport garde sa part du prix de revient (3 déc. 2026, Jules : « quand on baisse le prix FAI négocié, ça fait
+  // baisser le prix de revient et le montant de l'apport s'ajuste pas »). Le prix de revient de référence est celui du
+  // prix négocié saisi : l'onglet Négociation essaie des baisses sans toucher à l'apport enregistré.
+  const prixRevientReference = useMemo(
+    () => calculerTableauAnnuel({ ...etat, vacancesLocatives, travauxBailleur, commissionAgentActive: true, apport: 0 }).prixRevient,
+    [etat, vacancesLocatives, travauxBailleur]
+  );
+  const suiviApport = useApportSuitPrixRevient(prixRevientReference, apport, setApport, {
+    partInitiale: parametres?.apport != null ? null : PART_APPORT_PAR_DEFAUT,
+    // L'apport a bougé avec le prix : il s'enregistre avec lui.
+    onSuit: () => { retouche.current = true; },
+  });
 
   // Le dossier change (autre lot, réanalyse) : on repart de ses chiffres. Pas quand le changement vient de notre
   // propre enregistrement : ce qu'on est en train de taper serait remis à l'état d'avant.
@@ -152,8 +166,9 @@ export default function SimulateurDossier({ parametres: duLot, depuisAnalyse = n
     setVacancesLocatives(vacancesDe(parametres));
     setTravauxBailleur(travauxDe(parametres));
     setNegoPct(0);
-    apportTouche.current = parametres?.apport != null;
+    // Un apport enregistré est repris : s'il a changé, il donne la nouvelle part ; sinon il suit le nouveau prix.
     if (parametres?.apport != null) setApport(parametres.apport);
+    else suiviApport.imposerPart(PART_APPORT_PAR_DEFAUT);
     saisis.current = new Set(duLot?.saisis || []);
   }, [signature]);
 
@@ -164,8 +179,6 @@ export default function SimulateurDossier({ parametres: duLot, depuisAnalyse = n
     onSuccess: () => { vientDeMoi.current = true; onEnregistre?.(); },
     onError: (e) => toast.error(e?.message || "Chiffres non enregistrés"),
   });
-  // Seulement après une retouche à la main : ouvrir l'onglet n'écrit rien (l'apport qui suit les 15 % non plus).
-  const retouche = useRef(false);
   const aEnvoyer = JSON.stringify({ ...etat, apport, travauxBailleur, vacancesLocatives });
   useEffect(() => {
     if ((!dealId && !onChange) || !retouche.current) return undefined;
@@ -181,7 +194,6 @@ export default function SimulateurDossier({ parametres: duLot, depuisAnalyse = n
     retouche.current = true;
     saisis.current.add(cle);
     if (cle === "apport") {
-      apportTouche.current = true;
       setApport(valeur);
       return;
     }
@@ -204,15 +216,6 @@ export default function SimulateurDossier({ parametres: duLot, depuisAnalyse = n
     }),
     [etat, prixNegocieEffectif, vacancesLocatives, travauxBailleur]
   );
-
-  // Apport automatique : 15 % du prix de revient, jusqu'à saisie manuelle.
-  const prixRevientSansApport = useMemo(
-    () => calculerTableauAnnuel({ ...parametresCalcul, apport: 0 }).prixRevient,
-    [parametresCalcul]
-  );
-  useEffect(() => {
-    if (!apportTouche.current) setApport(Math.round(prixRevientSansApport * 0.15));
-  }, [prixRevientSansApport]);
 
   const calculs = useMemo(
     () => calculerTableauAnnuel({ ...parametresCalcul, apport }),

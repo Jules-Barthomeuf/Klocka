@@ -21,12 +21,17 @@ export function titreLibre(texte) {
 /** Le jour d'un instant, à Paris (AAAA-MM-JJ). */
 const jourParis = (d) => d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
 
-export async function ajouterAFaire(texte, user, { suggerer = suggererPourLier } = {}) {
+// `echeance` : le jour choisi à la main dans « Ajouter un rappel » de À faire (3 déc. 2026, Jules : « pouvoir changer
+// manuellement les rappels et en rajouter manuellement ») ; AAAA-MM-JJ, ou null pour un rappel sans date. Absente, la
+// date se lit dans le texte comme avant.
+export async function ajouterAFaire(texte, user, { suggerer = suggererPourLier, echeance } = {}) {
   const titre = titreLibre(texte);
   if (!titre) return { ok: false, error: 'Rien à mettre dans À faire.' };
-  const quand = lireEcheance(texte);
+  const manuelle = echeance !== undefined;
+  const quand = manuelle ? null : lireEcheance(texte);
+  const jour = manuelle ? (/^\d{4}-\d{2}-\d{2}$/.test(String(echeance || '')) ? String(echeance) : null) : quand ? jourParis(quand) : null;
   const proposes = await suggerer({ texte }, user).catch(() => []);
   const bien = (proposes || []).find((x) => x.genre === 'bien' && /^(deal|projet):/.test(x.cle || ''));
   const [genre, id] = bien ? bien.cle.split(':') : [null, null];
-  return poserProchaineAction({ dealId: genre === 'deal' ? id : null, projetId: genre === 'projet' ? id : null, quoi: titre, echeance: quand ? jourParis(quand) : null, user });
+  return poserProchaineAction({ dealId: genre === 'deal' ? id : null, projetId: genre === 'projet' ? id : null, quoi: titre, echeance: jour, user });
 }

@@ -74,18 +74,13 @@ export default function MandataireProspection() {
   const { data: secteurData } = useQuery({ queryKey: ["mandataire-secteur"], queryFn: () => base44.request("GET", `${API}/secteur`) });
   const secteur = secteurData?.secteur || null;
 
-  // « Prospecter pour ce client » depuis la page Clients : la prospection se lance.
-  const lanceeDepuisClients = useRef(false);
+  // « Prospecter pour ce client » depuis la page Clients : Mon secteur s'ouvre en mode Clients, ce client choisi
+  // (ProspecterClients lit `?demande=` à son premier rendu). Plus d'ancienne prospection lancée (3 déc. 2026, Hugo :
+  // elle demandait une ville ou ouvrait un écran à part). L'adresse oublie la demande : un rechargement ne la rejoue pas.
   useEffect(() => {
-    const id = params.get("demande");
-    if (!id || lanceeDepuisClients.current) return;
-    lanceeDepuisClients.current = true;
-    base44.request("POST", `${API}/prospections/lancer`, { body: { demande_ids: [id] } })
-      .then((r) => { queryClient.invalidateQueries({ queryKey: ["mandataire-prospections"] }); setVueId(r.prospection_id); })
-      .catch((e) => toast.error(e?.message || "Prospection impossible"))
-      // L'adresse oublie la demande : un rechargement ne relance pas la prospection.
-      .finally(() => setParams((p) => { const n = new URLSearchParams(p); n.delete("demande"); return n; }, { replace: true }));
-  }, [params, setParams, queryClient]);
+    if (!params.get("demande")) return;
+    setParams((p) => { const n = new URLSearchParams(p); n.delete("demande"); return n; }, { replace: true });
+  }, [params, setParams]);
 
   const [typeCarte, setTypeCarte] = useState("roadmap");
   const { data: prospectionsData } = useQuery({ queryKey: ["mandataire-prospections"], queryFn: () => base44.request("GET", `${API}/prospections`) });

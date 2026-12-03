@@ -163,6 +163,8 @@ export function avecLaMain(lignes, cases = {}) {
   return lignes.map((l) => {
     const h = cases[`bien.${l.id}`];
     if (!h?.statut) return { ...l, etat: 'ia', note_analyste: h?.note || null, valeur_main: h?.valeur_main || null };
+    // Vidée à la main (3 déc. 2026, Jules : « je veux vider la case ») : plus de valeur ni de motif de l'IA.
+    if (h.statut === 'introuvable') return { ...l, valeur_lue: l.valeur, valeur: null, motif: null, statut: 'non_trouve', valeur_main: h.valeur_main || null, etat: 'introuvable', par: h.par || null, le: h.le || null };
     return { ...l, valeur_lue: l.valeur, valeur: h.valeur ?? l.valeur, valeur_main: h.statut === 'corrige' ? h.valeur : h.valeur_main || null, etat: h.statut === 'corrige' ? 'corrige' : h.statut === 'verifie' ? 'verifie' : 'ia', par: h.par || null, le: h.le || null };
   });
 }

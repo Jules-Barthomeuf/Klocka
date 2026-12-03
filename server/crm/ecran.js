@@ -190,6 +190,7 @@ export function structurePour(role, { objets, menu, vues, champsDeVue, trisDeVue
     const deplacerVers = (o.fields || []).find((f) => f.name === 'deplacerVers' && f.type === 'SELECT');
     return {
       singulier: o.nameSingular, pluriel: o.namePlural, nom: EN_FRANCAIS[o.labelPlural] || o.labelPlural, nom_un: EN_FRANCAIS[o.labelSingular] || o.labelSingular, niveau, principal,
+      ...((o.fields || []).some((f) => f.name === CHAMP_MANDATAIRE) ? { parMandataire: true } : {}),
       champs: champs.map(({ position, id, ...c }) => ({ id, ...c })),
       vues: sesVues.map(vueDe),
       tri: sesVues[0] ? vueDe(sesVues[0]).tri : null,
@@ -304,6 +305,28 @@ export const oublierSchema = () => {
 // fermé ») : un mandataire de Klocka, ou Jules quand il regarde l'espace mandataire, a les droits du rôle Twenty
 // « Mandataire K Partners », sans compte Twenty à lui ; seul l'espace KPartners s'ouvre.
 export const ROLE_MANDATAIRE = 'Mandataire K Partners';
+
+// Chaque mandataire son tableau (3 déc. 2026, Jules : « il faut que chaque personne ait son tableau à lui dans le CRM
+// mandataire ») : sur les tableaux K Partners qui portent « E-mail du mandataire », un mandataire ne voit, n'ouvre et ne
+// touche que ses lignes, et ce qu'il crée porte son adresse. La règle par ligne de Twenty est fermée sur notre instance
+// (30 oct.) : c'est l'écran de Klocka qui filtre. Un administrateur, même dans l'espace mandataire, voit tout.
+export const CHAMP_MANDATAIRE = 'mandataireEmail';
+/** Pure : l'adresse dont un compte ne voit que les lignes (un vrai mandataire), ou null. */
+export const proprioDe = (qui) => (typeof qui === 'object' && qui?.mandataire && !qui?.admin && qui.email ? String(qui.email).toLowerCase().trim() : null);
+/** Pure : le filtre Twenty des seules lignes du mandataire sur ce tableau, ou null. */
+export const filtreDuMandataire = (o, proprio) => (proprio && o?.parMandataire ? `${CHAMP_MANDATAIRE}[eq]:${q(proprio)}` : null);
+/** Pure : la ligne est-elle à lui ? Toujours vrai sans filtre. */
+export const estASoi = (o, proprio, f) => !filtreDuMandataire(o, proprio) || String(f?.[CHAMP_MANDATAIRE] || '').toLowerCase().trim() === proprio;
+/** Pure : le champ « E-mail du mandataire » retiré de ce qu'il voit (colonnes, vues) : c'est toujours lui, et il ne se change pas. */
+export function sansChampMandataire(dossiers, proprio) {
+  if (!proprio) return dossiers;
+  const nettoyer = (o) => (!o?.parMandataire ? o : {
+    ...o,
+    champs: (o.champs || []).filter((c) => c.nom !== CHAMP_MANDATAIRE),
+    vues: (o.vues || []).map((v) => ({ ...v, colonnes: (v.colonnes || []).filter((n) => n !== CHAMP_MANDATAIRE), filtres: (v.filtres || []).filter((f) => f?.champ !== CHAMP_MANDATAIRE) })),
+  });
+  return dossiers.map((d) => ({ ...d, objets: (d.objets || []).map(nettoyer) }));
+}
 export const ESPACE_MANDATAIRE = 'KPartners';
 const RESERVE = { [ESPACE_MANDATAIRE]: 'Cet espace est réservé aux mandataires K Partners.' };
 const RESERVE_KLOCKA = 'Cet espace est réservé aux administrateurs Klocka.';
@@ -370,10 +393,19 @@ async function contexte(qui, { toutes = false } = {}) {
   const ouverts = structurePour(role, s);
   const complete = avecProspection(barrePour(ouverts, structurePour(TOUT_VOIR, s).map((d) => ({ nom: d.nom, objets: d.objets.map((o) => ({ singulier: o.singulier, nom: o.nom })) })), { mandataire, admin: admin && role.label !== ROLE_MANDATAIRE }));
   const cachees = toutes ? new Set() : await cacheesPour(qui);
-  const barreVue = sansPagesCachees(complete, cachees);
+  const proprio = proprioDe(qui);
+  const barreVue = sansChampMandataire(sansPagesCachees(complete, cachees), proprio);
   // Ce qui s'ouvre : les pages ouvertes des espaces ouverts seulement.
   const dossiers = barreVue.filter((d) => !d.ferme).map((d) => ({ nom: d.nom, objets: d.objets.filter((o) => !o.ferme) }));
-  return { s, role, membreId, dossiers, barreVue, cachees };
+  return { s, role, membreId, dossiers, barreVue, cachees, proprio };
+}
+
+/** La fiche, si la personne peut la voir : celle d'un autre mandataire répond comme une fiche qui n'existe pas. */
+async function saFiche(o, proprio, id) {
+  if (!filtreDuMandataire(o, proprio)) return null;
+  const f = await lire(o.pluriel, id).catch(() => null);
+  if (!f || !estASoi(o, proprio, f)) throw erreur(404, 'Fiche introuvable.');
+  return f;
 }
 
 const objetDe = (dossiers, singulier) => {
@@ -616,11 +648,11 @@ export async function tableauVu(qui, singulier) {
  */
 export async function page(email, singulier, { q: texte = '', tri = null, sens = 'asc', apres = null, filtres = [], brut = null, limite = PAR_PAGE, favoris: avecFavoris = true, ecran = false } = {}) {
   if (TABLEAUX_KLOCKA[singulier]) return parTranche(await (await U(email, singulier)).page({ q: texte, tri, sens, filtres }), apres);
-  const { dossiers, membreId, s } = await contexte(email);
+  const { dossiers, membreId, s, proprio } = await contexte(email);
   const o = objetDe(dossiers, singulier);
   const params = new URLSearchParams({ limit: String(Math.max(1, Math.min(200, Number(limite) || PAR_PAGE))), depth: '0' });
   const parNom = new Map(o.champs.map((c) => [c.nom, c]));
-  const morceaux = [baseDe(singulier, ecran), rechercheTwenty(o.champs, texte), ...(Array.isArray(filtres) ? filtres : []).map((f) => filtreTwenty(parNom.get(f?.champ), f || {}, { membreId })), brut || null].filter(Boolean);
+  const morceaux = [filtreDuMandataire(o, proprio), baseDe(singulier, ecran), rechercheTwenty(o.champs, texte), ...(Array.isArray(filtres) ? filtres : []).map((f) => filtreTwenty(parNom.get(f?.champ), f || {}, { membreId })), brut || null].filter(Boolean);
   // Les agents préférés en haut de la liste (23 nov. 2026, Jules), pour l'équipe : ils passent les filtres et la
   // recherche comme les autres, viennent en tête de la première page (les miens d'abord) et ne reviennent pas plus bas.
   const favoris = reel(singulier) === 'agentImmobilier' && avecFavoris ? await favorisDe(email) : [];
@@ -654,9 +686,9 @@ const cible = (page) => { const singulier = reel(page); return `target${singulie
 /** Une fiche, ses fiches liées, ses notes, ses tâches et ses pièces jointes. */
 export async function fiche(email, singulier, id) {
   if (TABLEAUX_KLOCKA[singulier]) return (await U(email, singulier)).fiche(id);
-  const { dossiers, s } = await contexte(email);
+  const { dossiers, s, proprio } = await contexte(email);
   const o = objetDe(dossiers, singulier);
-  const f = await lire(o.pluriel, id);
+  const f = (await saFiche(o, proprio, id)) || await lire(o.pluriel, id);
   if (!f) throw erreur(404, 'Fiche introuvable.');
   const filtreCible = encodeURIComponent(`${cible(singulier)}[eq]:${q(id)}`);
   const sur = async (fn) => { try { return await fn(); } catch { return []; } };
@@ -674,7 +706,8 @@ export async function fiche(email, singulier, id) {
     const c = objetsVus(dossiers).find((x) => x.singulier === l.cible);
     // Une relation vers un tableau caché ou absent : on la passe, la fiche s'ouvre quand même (22 nov. 2026).
     if (!c) return null;
-    const lignes = await sur(async () => (await requeteTwenty('GET', `/${c.pluriel}?limit=30&depth=0&filter=${encodeURIComponent(`${l.cle}[eq]:${q(id)}`)}`))?.data?.[c.pluriel] || []);
+    const lie = [`${l.cle}[eq]:${q(id)}`, filtreDuMandataire(c, proprio)].filter(Boolean);
+    const lignes = await sur(async () => (await requeteTwenty('GET', `/${c.pluriel}?limit=30&depth=0&filter=${encodeURIComponent(lie.length > 1 ? `and(${lie.join(',')})` : lie[0])}`))?.data?.[c.pluriel] || []);
     return { ...l, nom_cible: c.nom_un, fiches: lignes.map((x) => ({ id: x.id, nom: nomDe(x) })) };
   }))).filter(Boolean);
   return { fiche: visibles, liens, liees, notes, taches, pieces, ...(o.pluriel === 'agences' ? { collaborateurs: await collaborateursDe(f) } : {}) };
@@ -726,10 +759,11 @@ async function noteVersMonday(singulier, noteId, ficheId) {
 
 export async function changer(email, singulier, id, nomChamp, saisie) {
   if (TABLEAUX_KLOCKA[singulier]) return (await U(email, singulier)).changer(await compteDe(email), id, nomChamp, saisie);
-  const { dossiers, s } = await contexte(email);
+  const { dossiers, s, proprio } = await contexte(email);
   const o = objetDe(dossiers, singulier);
   const c = o.champs.find((x) => x.nom === nomChamp);
   if (!c?.modifiable) throw erreur(403, 'Ce champ ne se modifie pas ici.');
+  await saFiche(o, proprio, id);
   if (c.type === 'SELECT' && saisie && !c.options.some((x) => x.valeur === saisie)) throw erreur(400, 'Choix inconnu.');
   const actuelle = ['EMAILS', 'PHONES', 'LINKS', 'CURRENCY'].includes(c.type) ? (await lire(o.pluriel, id))?.[c.nom] : null;
   const valeur = valeurPourTwenty(c.type, saisie, actuelle);
@@ -743,15 +777,15 @@ export async function changer(email, singulier, id, nomChamp, saisie) {
 
 /** Chercher une fiche à lier (le choix d'un Agent pour une Propriété…). */
 export async function chercherLien(email, singulier, texte) {
-  const { dossiers, s } = await contexte(email);
+  const { dossiers, s, proprio } = await contexte(email);
   if (singulier === 'workspaceMember') {
     const t = String(texte || '').toLowerCase().trim();
     return { fiches: membresDe(s.roles).filter((m) => !t || m.nom.toLowerCase().includes(t)).sort((a, b) => a.nom.localeCompare(b.nom, 'fr')) };
   }
   const o = objetDe(dossiers, singulier);
   const params = new URLSearchParams({ limit: '20', depth: '0' });
-  const f = rechercheTwenty(o.champs.filter((c) => c.nom === o.principal || c.type === 'EMAILS'), texte);
-  if (f) params.set('filter', f);
+  const f = [filtreDuMandataire(o, proprio), rechercheTwenty(o.champs.filter((c) => c.nom === o.principal || c.type === 'EMAILS'), texte)].filter(Boolean);
+  if (f.length) params.set('filter', f.length > 1 ? `and(${f.join(',')})` : f[0]);
   const r = await requeteTwenty('GET', `/${o.pluriel}?${params}`);
   return { fiches: (r?.data?.[o.pluriel] || []).map((x) => ({ id: x.id, nom: nomDe(x) || 'Sans nom' })) };
 }
@@ -772,10 +806,11 @@ export function corpsDeCreation(o, nom, valeurs = {}) {
 }
 
 export async function ajouter(email, singulier, nom, valeurs = {}) {
-  const { dossiers } = await contexte(email);
+  const { dossiers, proprio } = await contexte(email);
   const o = objetDe(dossiers, singulier);
   if (o.niveau !== 'plein') throw erreur(403, 'Ce tableau est en lecture.');
   const corps = corpsDeCreation(o, nom, valeurs);
+  if (filtreDuMandataire(o, proprio)) corps[CHAMP_MANDATAIRE] = proprio;
   const f = await creer(o.pluriel, corps);
   await versMonday(singulier, 'created', f).catch(() => {});
   return { fiche: sansCaches(f, o.champs) };
@@ -783,11 +818,18 @@ export async function ajouter(email, singulier, nom, valeurs = {}) {
 
 /** Les actions en lot de Twenty : Supprimer (corbeille), Dupliquer, Déplacer vers. */
 export async function lot(email, singulier, { action, ids = [], vers = null, champ = null, valeur = null } = {}) {
-  const { dossiers } = await contexte(email);
+  const { dossiers, proprio } = await contexte(email);
   const o = objetDe(dossiers, singulier);
   if (o.niveau !== 'plein') throw erreur(403, 'Ce tableau est en lecture.');
   const liste = (Array.isArray(ids) ? ids : []).filter((x) => typeof x === 'string').slice(0, 200);
   if (!liste.length) throw erreur(400, 'Aucune fiche choisie.');
+  // Les lignes d'un autre mandataire ne se touchent pas en lot non plus (restaurer compris : on relit la corbeille).
+  if (filtreDuMandataire(o, proprio)) {
+    for (const id of liste) {
+      const f = action === 'restaurer' ? (await requeteTwenty('GET', `/${o.pluriel}?limit=1&depth=0&filter=${encodeURIComponent(`and(id[eq]:${q(id)},deletedAt[is]:NOT_NULL)`)}`).catch(() => null))?.data?.[o.pluriel]?.[0] : await lire(o.pluriel, id).catch(() => null);
+      if (!f || !estASoi(o, proprio, f)) throw erreur(404, 'Fiche introuvable.');
+    }
+  }
   if (action === 'supprimer') {
     for (const id of liste) {
       const avant = await lire(o.pluriel, id).catch(() => null);
@@ -811,6 +853,7 @@ export async function lot(email, singulier, { action, ids = [], vers = null, cha
         if (v != null) corps[c.type === 'RELATION' ? c.cle : c.nom] = v;
       }
       corps[o.principal] = typeof f[o.principal] === 'string' ? `${f[o.principal]} (copie)` : f[o.principal];
+      if (o.parMandataire && f[CHAMP_MANDATAIRE]) corps[CHAMP_MANDATAIRE] = f[CHAMP_MANDATAIRE];
       const copie = await creer(o.pluriel, corps);
       await versMonday(singulier, 'created', copie).catch(() => {});
       copies.push(copie.id);
@@ -846,9 +889,10 @@ export async function lot(email, singulier, { action, ids = [], vers = null, cha
 }
 
 export async function noterFiche(email, singulier, id, texte, auteur) {
-  const { dossiers } = await contexte(email);
+  const { dossiers, proprio } = await contexte(email);
   const o = objetDe(dossiers, singulier);
   if (o.niveau !== 'plein') throw erreur(403, 'Ce tableau est en lecture.');
+  await saFiche(o, proprio, id);
   const t = String(texte || '').trim();
   if (!t) throw erreur(400, 'La note est vide.');
   const n = await noter(cible(singulier), id, `${auteur ? `${auteur} · ` : ''}${t.split('\n')[0].slice(0, 100)}`, t);
@@ -858,9 +902,10 @@ export async function noterFiche(email, singulier, id, texte, auteur) {
 
 /** Une tâche rattachée à la fiche (titre, échéance, assignée à la personne qui l'écrit). */
 export async function ajouterTache(email, singulier, id, { titre, echeance = null } = {}) {
-  const { dossiers, membreId } = await contexte(email);
+  const { dossiers, membreId, proprio } = await contexte(email);
   const o = objetDe(dossiers, singulier);
   if (o.niveau !== 'plein') throw erreur(403, 'Ce tableau est en lecture.');
+  await saFiche(o, proprio, id);
   const t = String(titre || '').trim();
   if (!t) throw erreur(400, 'La tâche est vide.');
   const tache = await creer('tasks', { title: t.slice(0, 200), status: 'TODO', ...(echeance ? { dueAt: new Date(echeance).toISOString() } : {}), ...(membreId ? { assigneeId: membreId } : {}) });
@@ -883,8 +928,8 @@ export async function modeles(email) {
 
 /** Un mail depuis la fiche : il part de la boîte Gmail de la personne, s'inscrit dans « Mails envoyés » et en note. */
 export async function envoyerMail(user, singulier, id, { a, objet, corps, modele = null } = {}, qui = user.email) {
-  const { dossiers } = await contexte(qui);
-  objetDe(dossiers, singulier);
+  const { dossiers, proprio } = await contexte(qui);
+  await saFiche(objetDe(dossiers, singulier), proprio, id);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(a || '').trim())) throw erreur(400, 'Adresse du destinataire invalide.');
   if (!String(objet || '').trim() && !String(corps || '').trim()) throw erreur(400, 'Le mail est vide.');
   const { sendEmail } = await import('../email.js');
@@ -917,8 +962,9 @@ export function ligneHistorique(a, champs, membres = []) {
 }
 
 export async function historique(email, singulier, id) {
-  const { dossiers, s } = await contexte(email);
+  const { dossiers, s, proprio } = await contexte(email);
   const o = objetDe(dossiers, singulier);
+  await saFiche(o, proprio, id);
   const r = await requeteTwenty('GET', `/timelineActivities?limit=100&depth=0&order_by=happensAt[DescNullsLast]&filter=${encodeURIComponent(`${cible(singulier)}[eq]:${q(id)}`)}`);
   const membres = membresDe(s.roles);
   return { lignes: (r?.data?.timelineActivities || []).map((a) => ligneHistorique(a, o.champs, membres)).filter(Boolean) };
@@ -928,9 +974,10 @@ export async function historique(email, singulier, id) {
 
 /** Le fichier part dans le stockage de Twenty (createFileUpload, PUT, completeFileUpload), puis devient une pièce jointe. */
 export async function deposer(email, singulier, id, { chemin, nom, taille, type = null }) {
-  const { dossiers, s } = await contexte(email);
+  const { dossiers, s, proprio } = await contexte(email);
   const o = objetDe(dossiers, singulier);
   if (o.niveau !== 'plein') throw erreur(403, 'Ce tableau est en lecture.');
+  await saFiche(o, proprio, id);
   const champFichier = s.objets.find((x) => x.nameSingular === 'attachment')?.fields?.find((f) => f.name === 'file' && f.type === 'FILES');
   if (!champFichier) throw erreur(503, 'Twenty ne dit pas où ranger les fichiers.');
   const fs = await import('fs');
@@ -1064,10 +1111,10 @@ const csvCase = (t) => (/[";\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t);
 
 /** Le CSV (séparateur « ; », lisible par Excel en français) des fiches qui répondent à la recherche et aux filtres. */
 export async function exporter(email, singulier, { q: texte = '', tri = null, sens = 'asc', filtres = [], colonnes = [], ecran = false } = {}) {
-  const { dossiers, membreId, s } = await contexte(email);
+  const { dossiers, membreId, s, proprio } = await contexte(email);
   const o = objetDe(dossiers, singulier);
   const parNom = new Map(o.champs.map((c) => [c.nom, c]));
-  const morceaux = [baseDe(singulier, ecran), rechercheTwenty(o.champs, texte), ...(filtres || []).map((f) => filtreTwenty(parNom.get(f?.champ), f || {}, { membreId }))].filter(Boolean);
+  const morceaux = [filtreDuMandataire(o, proprio), baseDe(singulier, ecran), rechercheTwenty(o.champs, texte), ...(filtres || []).map((f) => filtreTwenty(parNom.get(f?.champ), f || {}, { membreId }))].filter(Boolean);
   const lignes = [];
   let apres = null;
   while (lignes.length < 5000) {

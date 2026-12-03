@@ -34,6 +34,9 @@ const PAGES_CLIENT = new Set([
   'SimulateurRentabilite', 'TableauProjection', 'Ressources', 'Vision', 'Comparateur',
   'MonCompte', 'Feedback', 'Famille', 'Familles', 'Personnalisation', 'MesPresentations',
 ]);
+// Les pages d'un mandataire dont le nom ne commence pas par « Mandataire » : le CRM, dans Klocka depuis le 5 nov. 2026
+// (3 déc. 2026, Jules : « il clique sur Twenty et ça le laisse sur l'assistant ») ; le serveur lui donne les droits de K Partners.
+const PAGES_MANDATAIRE_EN_PLUS = new Set(['CrmTwenty']);
 const Portail2Fois = lazy(() => import('@/pages/Portail2Fois'));
 const SimulateurPublic = lazy(() => import('@/pages/SimulateurPublic'));
 const ProjetPublic = lazy(() => import('@/pages/ProjetPublic'));
@@ -261,7 +264,7 @@ const AuthenticatedApp = () => {
     const autorisee =
       pageOuverte === '' ||
       PAGES_CLIENT.has(pageOuverte) ||
-      (currentUser.role === 'mandataire' && pageOuverte.toLowerCase().startsWith('mandataire'));
+      (currentUser.role === 'mandataire' && (pageOuverte.toLowerCase().startsWith('mandataire') || PAGES_MANDATAIRE_EN_PLUS.has(pageOuverte)));
     if (!autorisee) return <Navigate to={createPageUrl('Dashboard')} replace />;
   }
 

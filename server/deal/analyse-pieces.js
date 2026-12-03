@@ -26,6 +26,7 @@
 import { Records } from '../db.js';
 import { GRILLES, warnings } from './grilles.js';
 import { CATEGORIE_PAR_TYPE, typeDepuisCategorie } from './grille.js';
+import { repriseAutorisee, MESSAGE_REPRISES } from './reprises.js';
 
 // --- Deux grilles de plus, pour les pièces que l'ancienne lecture ignorait --------------------
 export const GRILLES_EN_PLUS = {
@@ -509,7 +510,10 @@ export function reprendreEnAttente(uploadDir) {
   let n = 0;
   for (const d of Records.list('Deal')) {
     for (const [docId, x] of Object.entries(d.analyse_pieces?.docs || {})) {
-      if (['en_attente', 'en_cours'].includes(x.extraction?.statut)) { enfiler(d.deal_id, docId, { uploadDir }); n += 1; }
+      if (!['en_attente', 'en_cours'].includes(x.extraction?.statut)) continue;
+      if (!repriseAutorisee('pieces', d.deal_id, docId)) { marquer(d.deal_id, docId, x.type, { statut: 'erreur', le: new Date().toISOString(), erreur: MESSAGE_REPRISES }); continue; }
+      enfiler(d.deal_id, docId, { uploadDir });
+      n += 1;
     }
   }
   return n;

@@ -125,13 +125,14 @@ function DetailJour({ jour, facture }) {
 }
 
 // La prévision du soir (3 déc. 2026, Jules : « calculé par rapport à notre utilisation, pas aux 24 heures » ; « à
-// 9 heures, on sait combien on va faire à peu près ») : le serveur la tire de la forme de nos dernières journées.
-function detailPrevision(p, b) {
-  if (p.plafond_vers === "atteint") return "Plafond atteint : l'IA reprend à minuit";
+// 9 heures, on sait combien on va faire à peu près »). Elle se lit sur la facture (même chiffre que la dépense du jour,
+// pas le seul compteur de ce serveur), heure par heure, à l'heure où la facture a été lue.
+const heureLue = (iso) => new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+function detailPrevision(p) {
   const base = p.methode === "rythme"
     ? `À ce rythme, d'après nos ${p.jours} dernières journées`
-    : `Trop tôt pour le rythme du jour : ce qui est dépensé, plus une journée habituelle (${eurosBudget(p.habituelle)})`;
-  return p.plafond_vers ? `${base} · le plafond de ${b.plafond} € coupera vers ${p.plafond_vers}` : base;
+    : `Trop tôt pour le rythme du jour : ce qui est dépensé, plus une journée habituelle (${dollars(p.habituelle)})`;
+  return p.lue_a ? `${base} · facture lue à ${heureLue(p.lue_a)}` : base;
 }
 
 function exporterCsv(f) {
@@ -167,7 +168,9 @@ function FactureAnthropic() {
   };
   const f = data?.facture;
   const b = data?.budget;
-  const prevision = b?.prevision?.prevue != null ? b.prevision : null;
+  const prevision = f?.prevision?.prevue != null ? f.prevision : null;
+  // L'heure où le plafond de ce serveur coupera, d'après son propre compteur.
+  const coupeVers = b?.prevision?.plafond_vers && b.prevision.plafond_vers !== "atteint" ? b.prevision.plafond_vers : null;
   const lue = f?.configure && !f?.erreur && f?.jours;
 
   // La période et celle d'avant, en jours complets.
@@ -219,8 +222,8 @@ function FactureAnthropic() {
             </p>
             {prevision && (
               <p className="m-0 mt-2 text-[17px] text-encre">
-                Prévu ce soir : <span className={`tabular-nums ${prevision.prevue > b.plafond ? "text-alerte" : ""}`}>{eurosBudget(prevision.prevue)}</span>
-                <span className="text-ardoise">{prevision.methode === "rythme" ? " à ce rythme" : " pour une journée habituelle"}{prevision.plafond_vers && prevision.plafond_vers !== "atteint" ? `, plafond vers ${prevision.plafond_vers}` : ""}</span>
+                Prévu ce soir : <span className="tabular-nums">{dollars(prevision.prevue)}</span>
+                <span className="text-ardoise">{prevision.methode === "rythme" ? " à ce rythme" : " pour une journée habituelle"}</span>
               </p>
             )}
           </>
@@ -251,16 +254,13 @@ function FactureAnthropic() {
             <div className={`${CARTE} py-2`}>
               {b && (
                 <>
-                  <Ligne Icone={Wallet} titre="Compteur du plafond" detail={b.depense >= b.plafond ? "Plafond atteint : l'IA reprend à minuit" : `En direct, l'app en ligne · plafond ${b.plafond} € par jour`}
+                  <Ligne Icone={Wallet} titre="Compteur du plafond" detail={b.depense >= b.plafond ? "Plafond atteint : l'IA reprend à minuit" : `${b.facture && b.facture >= (b.compteur || 0) ? "D'après la facture, toute l'app" : "En direct, l'app en ligne"} · plafond ${b.plafond} € par jour${coupeVers ? `, atteint vers ${coupeVers}` : ""}`}
                     alerte={b.depense >= b.plafond * 0.8} valeur={eurosBudget(b.depense)} />
                   <Ligne Icone={Moon} titre="Dont tâches de fond" detail={b.fond >= b.plafond_fond ? "Arrêtées jusqu'à minuit" : `Arrêtées à ${b.plafond_fond} €`}
                     alerte={b.fond >= b.plafond_fond} valeur={eurosBudget(b.fond)} />
-                  {prevision && (
-                    <Ligne Icone={TrendingUp} titre="Prévu ce soir" detail={detailPrevision(prevision, b)}
-                      alerte={prevision.prevue > b.plafond} valeur={eurosBudget(prevision.prevue)} />
-                  )}
                 </>
               )}
+              {prevision && <Ligne Icone={TrendingUp} titre="Prévu ce soir" detail={detailPrevision(prevision)} valeur={dollars(prevision.prevue)} />}
               {calc?.enCours && <Ligne Icone={Clock} titre="Facture du jour" detail="Incomplète : 4 à 24 h de retard" valeur={dollars(calc.enCours.total)} />}
             </div>
           </div>

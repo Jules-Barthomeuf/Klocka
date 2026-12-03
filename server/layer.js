@@ -23,6 +23,7 @@ import { auditer, requetesDepuis } from './layer-schema.js';
 import { enfiler, enregistrer } from './layer-taches.js';
 import { indexer } from './layer-recherche.js';
 import { ficheChangee } from './layer-syntheses.js';
+import { MODELE_LEGER } from './modeles.js';
 
 export const SOURCE = 'CerveauSource';
 export const FAIT = 'CerveauFait';
@@ -292,7 +293,9 @@ export async function extraire(sourceId, { valideD_office = null } = {}) {
     const cout = { entree: 0, sortie: 0, usd: 0 };
     for (let k = 0; k < morceaux.length; k += 1) {
       const tranche = morceaux.length > 1 ? { rang: k + 1, total: morceaux.length } : null;
-      const { resultat, consommation } = await mesurer({ operation: 'cerveau', sur: source.id, par: source.auteur }, () => invokeLLM({ prompt: consigne(source, morceaux[k], tranche), response_json_schema: SCHEMA }));
+      // Sur le modèle léger, compté en tâche de fond (3 déc. 2026, Jules : « 10 $ par jour ») : chaque mail gardé, chaque
+      // appel, chaque note du CRM passe ici, et personne n'attend la réponse.
+      const { resultat, consommation } = await mesurer({ operation: 'cerveau', sur: source.id, par: source.auteur, fond: true }, () => invokeLLM({ prompt: consigne(source, morceaux[k], tranche), response_json_schema: SCHEMA, modele: MODELE_LEGER }));
       faits.push(...(resultat?.faits || []));
       cout.entree += consommation?.entree || 0; cout.sortie += consommation?.sortie || 0; cout.usd += consommation?.cout || 0;
     }
@@ -585,3 +588,6 @@ export function importerAppelsGardes({ jours = 92 } = {}) {
   }
   return { ok: true, importes: n };
 }
+
+// Pour comparer les modèles sur de vraies sources sans rien écrire (3 déc. 2026).
+export { consigne as consigneDuCerveau, SCHEMA as SCHEMA_DU_CERVEAU };

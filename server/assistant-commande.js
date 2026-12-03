@@ -1113,7 +1113,7 @@ export async function commander(historique, user, contexte = null, { surEtape = 
   // Tous les outils appelés, y compris ceux qui n'ont fait que lire : le
   // journal doit pouvoir dire ce que l'assistant a consulté.
   const outils = [];
-  const { text } = await runAgent({
+  const { text } = await runAgent({ cache: true,
     system: consigne() + consigneContexte(contexte) + SANS_MARKDOWN,
     messages: historique.map((m) => ({ role: m.role, content: m.contenu })),
     tools: OUTILS,

@@ -6,6 +6,7 @@
 import { Records } from '../db.js';
 import { ficheVue } from './modele.js';
 import { prenomDe } from '../prospection/equipe.js';
+import { MODELE_LEGER } from '../modeles.js';
 
 const val = (x) => (x && typeof x === 'object' && 'valeur' in x ? x.valeur : x);
 const nombre = (x) => { const n = Number(String(val(x) ?? '').replace(/[^\d.,-]/g, '').replace(',', '.')); return Number.isFinite(n) && n > 0 ? n : null; };
@@ -77,7 +78,7 @@ export function plancheDeLaFiche(cle) {
 // Le résumé en points (1er déc. 2026, Jules : « le résumé IA plus court, avec plus de structure, moins un bloc »)
 // ---------------------------------------------------------------------------
 
-const MODELE_RAPIDE = 'claude-haiku-4-5';
+const MODELE_RAPIDE = MODELE_LEGER;
 const SCHEMA = {
   type: 'object',
   properties: {

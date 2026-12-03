@@ -13,8 +13,11 @@
 import 'dotenv/config';
 import { corrigerKlocka, VOCABULAIRE } from './klocka-nom.js';
 import Anthropic from '@anthropic-ai/sdk';
-import { enregistrerUsage, mesurer, personneCourante } from './llm-couts.js';
+import { enregistrerUsage, mesurer, tacheDeFond } from './llm-couts.js';
 import { verifierBudget } from './budget-ia.js';
+import { createHash } from 'node:crypto';
+import { Records } from './db.js';
+import { MODELE_LEGER } from './modeles.js';
 
 const GEMINI_KEY = process.env.GEMINI_API_KEY || process.env.GOOGLE_AI_API_KEY || '';
 const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.6-flash';
@@ -58,7 +61,7 @@ const anthropic =
 // Le plafond du jour devant chaque appel (3 déc. 2026, budget-ia.js) : posé sur le client lui-même, il vaut
 // pour tous les appels, même ceux qu'aucune mesure n'enveloppe. Une personne connectée passe jusqu'au
 // plafond du jour ; sans personne, c'est une tâche de fond, arrêtée plus tôt.
-function garderBudget() { verifierBudget({ fond: !personneCourante() }); }
+function garderBudget() { verifierBudget({ fond: tacheDeFond() }); }
 function sousPlafond(client) {
   const m = client.messages;
   const creer = m.create.bind(m);
@@ -262,8 +265,10 @@ function geminiParts(data) {
 
 // Le nombre de recherches d'un appel : 5 par défaut (RECHERCHE_WEB_MAX), moins quand l'appelant le dit (3 déc. 2026 :
 // la préparation des cartes de la Prospection en demande 2 ; le 2 déc., 1 245 recherches en ligne, 12,45 $ à elles seules).
+// Deux par défaut depuis le 3 déc. 2026 au soir (Jules : « que l'application marche avec 10 $ par jour ») : une recherche
+// de plus, ce sont ses pages lues qui entrent dans la question.
 function plafondRecherches(voulu) {
-  const defaut = Math.max(1, Number(process.env.RECHERCHE_WEB_MAX) || 5);
+  const defaut = Math.max(1, Number(process.env.RECHERCHE_WEB_MAX) || 2);
   const n = Number(voulu);
   return Number.isFinite(n) && n >= 1 ? Math.min(Math.floor(n), defaut) : defaut;
 }
@@ -273,11 +278,15 @@ function plafondRecherches(voulu) {
 // Sonnet. Essayé le même jour : Haiku 5.5 accepte la version actuelle de l'outil mais n'y lance aucune recherche ; avec
 // la version de base (web_search_20250305), il cherche et répond. RECHERCHE_LEGERE_MODELE règle le modèle.
 export const MODELE_RECHERCHE_LEGERE = (process.env.RECHERCHE_LEGERE_MODELE || 'claude-haiku-5-5').trim();
+// Le modèle des tâches mécaniques : server/modeles.js.
+export { MODELE_LEGER };
 const outilRecherche = (modele) => (/haiku/.test(modele) ? 'web_search_20250305' : 'web_search_20260209');
 
 /** Recherche web côté Anthropic : outil serveur, exécuté chez eux. */
 async function rechercheAnthropic(prompt, { recherches = null, modele = null } = {}) {
-  const choisi = modele || ANTHROPIC_MODEL;
+  // Toutes les recherches sur le modèle léger (3 déc. 2026) : les pages lues entrent dans la question, vingt fois moins
+  // chères qu'avec Sonnet. Un appelant peut encore demander un autre modèle.
+  const choisi = modele || MODELE_RECHERCHE_LEGERE;
   const message = await anthropic.messages.create({
     model: choisi,
     max_tokens: 16000,
@@ -365,7 +374,31 @@ export async function invokeLLMGrounded({ operation = null, sur = null, ...opts 
   return (await mesurer({ operation, sur }, () => rechercheWeb(opts))).resultat;
 }
 
-async function rechercheWeb({ prompt, via = null, recherches = null, modele = null } = {}) {
+// Une même question cherchée deux fois en un mois rend la réponse gardée (3 déc. 2026) : avis, société, presse, liens
+// d'un locataire se redemandaient à chaque ouverture. RECHERCHE_WEB_GARDE_JOURS=0 la coupe.
+const GARDE_RECHERCHE_JOURS = Number(process.env.RECHERCHE_WEB_GARDE_JOURS ?? 30);
+function cleRecherche(prompt, recherches, modele, via) {
+  return createHash('sha256').update(JSON.stringify([String(prompt || ''), recherches || null, modele || null, via || null])).digest('hex').slice(0, 40);
+}
+
+async function rechercheWeb(opts = {}) {
+  if (!GARDE_RECHERCHE_JOURS || process.env.NODE_TEST_CONTEXT) return rechercheWebFraiche(opts);
+  const cle = cleRecherche(opts.prompt, opts.recherches, opts.modele, opts.via);
+  try {
+    const garde = Records.findBy('RechercheWeb', 'cle', cle);
+    if (garde?.resultat && Date.now() - Date.parse(garde.le || 0) < GARDE_RECHERCHE_JOURS * 86400000) return { ...garde.resultat, garde: true };
+  } catch { /* la garde ne doit jamais empêcher de chercher */ }
+  const r = await rechercheWebFraiche(opts);
+  if (r?.text) {
+    try {
+      Records.create('RechercheWeb', { cle, resultat: r, le: new Date().toISOString() });
+      Records.elaguer('RechercheWeb', 3000);
+    } catch { /* idem */ }
+  }
+  return r;
+}
+
+async function rechercheWebFraiche({ prompt, via = null, recherches = null, modele = null } = {}) {
   const voulu = String(via || process.env.RECHERCHE_WEB || provider || '').trim().toLowerCase();
   if (voulu === 'gemini' && GEMINI_KEY) {
     try {
@@ -392,6 +425,8 @@ function compter(modele, usage) {
     sortie: usage.output_tokens ?? usage.candidatesTokenCount ?? 0,
     cache_lecture: usage.cache_read_input_tokens ?? usage.cachedContentTokenCount ?? 0,
     cache_ecriture: usage.cache_creation_input_tokens ?? 0,
+    // Une écriture gardée une heure coûte deux fois l'entrée, pas 1,25 fois (3 déc. 2026) : le compteur sous-estimait.
+    cache_ecriture_1h: usage.cache_creation?.ephemeral_1h_input_tokens ?? 0,
     recherches: usage.server_tool_use?.web_search_requests ?? 0,
   });
 }
@@ -456,7 +491,9 @@ async function signalerErreurIA(message, { prompt = '', texte = '', modele = nul
   return new ErreurIA(message);
 }
 
-export async function invokeLLM({ prompt, response_json_schema, file_urls, resolveFileText, effort = null, modele = null, max_tokens = 16000 } = {}) {
+// L'effort « low » par défaut (3 déc. 2026, Jules : « le plus lean possible ») : la réflexion se paie au prix de la
+// sortie, et la plupart des appels mettent en forme, trient ou résument. Une lecture de pièce demande « high ».
+export async function invokeLLM({ prompt, response_json_schema, file_urls, resolveFileText, effort = 'low', modele = null, max_tokens = 16000 } = {}) {
   const wantsJson = !!response_json_schema;
 
   if (!llmEnabled) {
@@ -568,8 +605,13 @@ async function texteDuPdf(buffer, mimetype) {
   }
 }
 
-const CACHE = { type: 'ephemeral', ttl: '1h' };
+// Le cache d'une heure coûte deux fois l'entrée ; celui de cinq minutes, 1,25 fois, et chaque relecture le prolonge
+// (3 déc. 2026). Une pièce lue par plusieurs grilles à la suite tient en cinq minutes ; l'heure reste au chat des
+// documents, où l'on revient poser une question.
+const CACHE = { type: 'ephemeral' };
+const CACHE_LONG = { type: 'ephemeral', ttl: '1h' };
 const enCache = (bloc) => ({ ...bloc, cache_control: CACHE });
+const enCacheLong = (bloc) => ({ ...bloc, cache_control: CACHE_LONG });
 
 async function texteDeLaPiece({ buffer, mimetype, nom }) {
   // Import différé : ingest.js dépend de vision.js, qui dépend de ce fichier.
@@ -1188,7 +1230,7 @@ export async function chatDocuments({ system, messages = [], documents = [], pro
   // gardé une heure. Les pièces sont donc placées en TÊTE de la conversation
   // et n'en bougent plus — attachées au dernier message, elles changeaient de
   // place à chaque tour et le cache ne retenait jamais rien.
-  if (pieces.length) pieces[pieces.length - 1] = enCache(pieces[pieces.length - 1]);
+  if (pieces.length) pieces[pieces.length - 1] = enCacheLong(pieces[pieces.length - 1]);
 
   // La conversation doit commencer par un message utilisateur.
   const fenetre = [...derniers];

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ajouterDepense, verifierBudget, etatBudget, jourDeParis, remettreAZeroPourTests, ErreurBudget, prevoirLeSoir, minutesDeParis } from './budget-ia.js';
+import { ajouterDepense, verifierBudget, etatBudget, jourDeParis, remettreAZeroPourTests, ErreurBudget, prevoirLeSoir, minutesDeParis, poserFacture } from './budget-ia.js';
 import { coutDe } from './llm-couts.js';
 
 test('budget IA : le fond s\'arrête à 10 €, les personnes à 15 €', () => {
@@ -70,4 +70,27 @@ test('prévision du soir : trop tôt, une journée habituelle ; plafond atteint 
 test('prévision du soir : minutes depuis minuit, heure de Paris', () => {
   assert.equal(minutesDeParis(new Date('2026-12-03T08:30:00Z')), 9 * 60 + 30);
   assert.equal(minutesDeParis(new Date('2026-07-03T08:30:00Z')), 10 * 60 + 30);
+});
+
+test('plafond : la facture compte quand elle dépasse le compteur, au jour de Paris seulement', () => {
+  remettreAZeroPourTests();
+  ajouterDepense(2);
+  const aujourdhui = jourDeParis();
+  poserFacture({ jour: aujourdhui, euros: 15.2 });
+  assert.equal(Math.round(etatBudget().depense * 10), 152);
+  assert.throws(() => verifierBudget(), (e) => e instanceof ErreurBudget && e.palier === 'jour');
+  // Une facture d'un autre jour (la veille UTC, entre minuit et une heure) ne compte pas.
+  poserFacture({ jour: '2000-01-01', euros: 99 });
+  verifierBudget();
+  assert.equal(Math.round(etatBudget().depense), 2);
+  // Débranchée.
+  poserFacture({ jour: aujourdhui, euros: 99 });
+  process.env.BUDGET_IA_FACTURE = '0';
+  try { verifierBudget(); } finally { delete process.env.BUDGET_IA_FACTURE; }
+  remettreAZeroPourTests();
+});
+
+test('une écriture en cache d\'une heure coûte deux fois l\'entrée', () => {
+  assert.equal(coutDe('claude-sonnet-5-5', { cache_ecriture: 1e6, cache_ecriture_1h: 1e6 }), 4);
+  assert.equal(coutDe('claude-sonnet-5-5', { cache_ecriture: 1e6 }), 2.5);
 });

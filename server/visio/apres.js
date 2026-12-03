@@ -7,9 +7,10 @@
 import { Records } from '../db.js';
 import { FICHE_SORTIE } from './questionnaire.js';
 import { jourDit } from './seance.js';
+import { MODELE_LEGER } from '../modeles.js';
 
 const ENTITE = 'SeanceVisio';
-const MODELE_RAPIDE = 'claude-haiku-4-5';
+const MODELE_RAPIDE = MODELE_LEGER;
 export const ACTIONS = ['twenty', 'mail', 'relance'];
 const texte = (v, max = 2000) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
 

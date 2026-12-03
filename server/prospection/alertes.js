@@ -88,16 +88,18 @@ export function candidatsDesAnnonces(annonces, site) {
 
 /** Lit les alertes en attente (au plus `max`) et rend les agences qu'elles citent. */
 export async function candidatsDesAlertes({ max = 20 } = {}) {
-  const { invokeLLM, llmEnabled } = await import('../llm.js');
+  const { invokeLLM, llmEnabled, MODELE_LEGER } = await import('../llm.js');
   const aLire = Records.filter(ENTITE, { etat: 'a_lire' }).slice(0, max);
   if (!aLire.length || !llmEnabled) return { candidats: [], lues: 0 };
   const candidats = [];
   for (const al of aLire) {
     try {
       const r = await invokeLLM({
-        prompt: `Voici une alerte d'annonces immobilières envoyée par ${al.site}. Liste chaque annonce qu'elle contient : titre, ville, prix, surface, vente ou location, et le professionnel qui la publie (agence, mail, téléphone) quand l'alerte le donne. N'invente rien : un champ absent reste vide.\n\nObjet : ${al.objet}\n\n${al.texte}`,
+        prompt: `Voici une alerte d'annonces immobilières envoyée par ${al.site}. Liste chaque annonce qu'elle contient : titre, ville, prix, surface, vente ou location, et le professionnel qui la publie (agence, mail, téléphone) quand l'alerte le donne. N'invente rien : un champ absent reste vide.\n\nObjet : ${al.objet}\n\n${String(al.texte || '').slice(0, 30000)}`,
         response_json_schema: SCHEMA,
         effort: 'low',
+        // Recopier des annonces d'une alerte : le modèle léger, le texte borné (3 déc. 2026).
+        modele: MODELE_LEGER,
       });
       const annonces = (r?.annonces || []).slice(0, 60);
       const c = candidatsDesAnnonces(annonces, al.site);

@@ -14,9 +14,10 @@
 // Sans nom, la page équipe ou le LinkedIn de la fiche, sans recherche (on ne cherche pas une agence comme une personne).
 
 import { Records } from '../db.js';
+import { MODELE_LEGER } from '../modeles.js';
 
 const EQUIPE = /(equipe|équipe|team|nos-?conseillers|nos-?agents|nos-?collaborateurs|conseillers|collaborateurs|qui-sommes|a-propos|about)/i;
-const MODELE_RAPIDE = 'claude-haiku-4-5';
+const MODELE_RAPIDE = MODELE_LEGER;
 
 /** Pure : la page équipe parmi les pages lues d'un site (la plus parlante d'abord : équipe, puis qui sommes-nous). */
 export function pageEquipe(pages = []) {

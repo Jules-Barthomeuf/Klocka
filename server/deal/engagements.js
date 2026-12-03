@@ -201,7 +201,7 @@ export async function extraireDepuisMail(mail) {
     return { crees: 0 };
   }
 
-  const { invokeLLM } = await import('../llm.js');
+  const { invokeLLM, MODELE_LEGER } = await import('../llm.js');
   const { mesurer } = await import('../llm-couts.js');
   const attendus = engagementsOuverts(mail.deal_id)
     .map((e) => e.quoi)
@@ -221,8 +221,9 @@ De : ${mail.de || mail.de_email || 'inconnu'}
 
 ${String(mail.texte).slice(0, 6000)}`,
       response_json_schema: SCHEMA_PROMESSES,
-      // Relever une promesse datée dans un mail : lecture littérale.
+      // Relever une promesse datée dans un mail : lecture littérale, sur le modèle léger (3 déc. 2026).
       effort: 'low',
+      modele: MODELE_LEGER,
     })
   );
 
@@ -250,13 +251,16 @@ ${String(mail.texte).slice(0, 6000)}`,
 
 /** Passe sur les mails rattachés dont les promesses n'ont pas été relevées. */
 export async function extraireEnAttente() {
-  const aLire = Records.list('MailRecu').filter((m) => m.deal_id && m.texte && !m.engagements_extraits);
+  // Deux essais par mail (3 déc. 2026) : un mail qui faisait échouer la lecture était relu à chaque passage de la veille,
+  // sans fin. Le plafond du jour ne compte pas comme un essai : le mail repasse le lendemain.
+  const aLire = Records.list('MailRecu').filter((m) => m.deal_id && m.texte && !m.engagements_extraits && (m.engagements_essais || 0) < 2);
   let crees = 0;
   const erreurs = [];
   for (const mail of aLire) {
     try {
       crees += (await extraireDepuisMail(mail)).crees;
     } catch (e) {
+      if (!e?.budget) Records.update('MailRecu', mail.id, { engagements_essais: (mail.engagements_essais || 0) + 1 });
       erreurs.push(`Engagements de « ${mail.objet || mail.id} » : ${e?.message || e}`);
     }
   }

@@ -11,9 +11,10 @@
 import { Records } from '../db.js';
 import { corrigerKlocka, NOTE_KLOCKA } from '../klocka-nom.js';
 import { SUIVIES, QUESTIONS, PAR_CODE, INDISPENSABLES, FICHE_SORTIE, VERSION, enTexte } from './questionnaire.js';
+import { MODELE_LEGER } from '../modeles.js';
 
 const ENTITE = 'SeanceVisio';
-const MODELE_RAPIDE = 'claude-haiku-4-5';
+const MODELE_RAPIDE = MODELE_LEGER;
 // Une relecture au plus toutes les quatre secondes, et seulement s'il s'est dit quelque chose de nouveau (28 nov. 2026,
 // Jules : « c'est très lent, on a l'impression que ça ne marche pas » ; c'était vingt secondes). Un bout court (« Oui. »)
 // attend la suite, cinq secondes au plus.

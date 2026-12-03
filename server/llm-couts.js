@@ -53,7 +53,9 @@ export function coutDe(modele, u) {
   if (!t || !u) return null;
   const entree = (u.entree || 0) * t.entree;
   const lecture = (u.cache_lecture || 0) * (t.lecture ?? t.entree * PART_CACHE_LECTURE);
-  const ecriture = (u.cache_ecriture || 0) * (t.ecriture ?? t.entree * PART_CACHE_ECRITURE);
+  // Une écriture gardée une heure coûte deux fois l'entrée (3 déc. 2026) : la facture la compte à part.
+  const uneHeure = Math.min(u.cache_ecriture_1h || 0, u.cache_ecriture || 0);
+  const ecriture = ((u.cache_ecriture || 0) - uneHeure) * (t.ecriture ?? t.entree * PART_CACHE_ECRITURE) + uneHeure * t.entree * 2;
   const sortie = (u.sortie || 0) * t.sortie;
   return (entree + lecture + ecriture + sortie) / 1_000_000 + (u.recherches || 0) * PRIX_RECHERCHE_WEB;
 }
@@ -68,7 +70,7 @@ export function enregistrerUsage(modele, usage) {
   const cout = coutDe(modele, usage);
   const courant = contexte.getStore();
   // Le plafond du jour (budget-ia.js) : sans personne nommée, la dépense compte pour le fond.
-  ajouterDepense((cout || 0) * EUR_PAR_USD, { fond: !courant?.par });
+  ajouterDepense((cout || 0) * EUR_PAR_USD, { fond: !courant?.par || !!courant?.fond });
   // La requête a déjà répondu et écrit sa ligne (3 déc. 2026) : ce qu'elle a lancé en tâche de fond (la préparation des
   // cartes d'appel, par exemple) se perdait. Il s'écrit maintenant à part, à son nom, suivi de « (suite) ».
   if (courant?.ferme) {
@@ -97,7 +99,9 @@ export async function mesurer(quoi, fn) {
   // Sans personne nommée, la mesure hérite de celle de la requête qui l'a lancée.
   const parent = contexte.getStore();
   const par = quoi.par || parent?.par || null;
-  const compteur = { ...nouveauCompteur(), par };
+  // `fond` (3 déc. 2026) : une lecture attribuée à quelqu'un (sa boîte lue par la Mémoire) mais que personne n'attend
+  // compte au plafond des tâches de fond.
+  const compteur = { ...nouveauCompteur(), par, fond: !!(quoi.fond || parent?.fond) };
   const debut = Date.now();
   const resultat = await contexte.run(compteur, fn);
   if (compteur.appels) ecrire(ligneDe({ ...quoi, par }, compteur, Date.now() - debut));
@@ -108,6 +112,8 @@ const nouveauCompteur = () => ({ appels: 0, entree: 0, sortie: 0, cache_lecture:
 
 /** La personne à qui l'appel en cours est attribué, ou null pour une tâche de fond. */
 export const personneCourante = () => contexte.getStore()?.par || null;
+/** Vrai quand personne n'attend la réponse : sans personne nommée, ou une mesure marquée `fond`. */
+export const tacheDeFond = () => { const c = contexte.getStore(); return !c?.par || !!c?.fond; };
 
 const ligneDe = (quoi, c, duree_ms) => ({
   operation: quoi.operation,
@@ -485,10 +491,10 @@ export const LEVIERS = [
   {
     cle: 'modele_moins_cher',
     etat: 'pose',
-    titre: 'Sonnet partout, le chat compris',
-    effet: 'Sonnet 5.5 partout, le chat compris (13 octobre), au prix de Sonnet 5',
+    titre: 'Sonnet pour lire et parler, Haiku 5.5 pour le reste',
+    effet: 'Sonnet 5.5 pour la lecture des pièces, l\'analyse et les chats ; Haiku 5.5 (MODELE_LEGER, server/modeles.js) pour les recherches web, le Cerveau, la Mémoire et les tâches mécaniques (3 décembre)',
     ou: `Posé le 24 septembre, revu les 12 et 13 octobre · ANTHROPIC_MODEL ${process.env.ANTHROPIC_MODEL || 'claude-sonnet-5'} · AK_MODELE ${process.env.AK_MODELE || 'le même'}`,
-    texte: "Le 24 septembre, tout est passé sur Sonnet 5 : Opus 5 consommait trop. Le 12 octobre, Jules met le chat (AK et le chat des mandataires) sur Opus 5.5, à 4 $ et 20 $ le million de jetons, pour le rapprocher de Claude ; le reste passe sur Sonnet 5.5, au prix de Sonnet 5. Estimé sur septembre : environ 2 € de plus par mois pour le chat d'AK, un peu plus avec les mandataires. C'est ici que se lira l'écart réel. Le 13 octobre, Jules repasse le chat sur Sonnet, en Sonnet 5.5 (AK_MODELE=claude-sonnet-5-5, sur Render aussi).",
+    texte: "Le 24 septembre, tout est passé sur Sonnet 5 : Opus 5 consommait trop. Le 12 octobre, Jules met le chat (AK et le chat des mandataires) sur Opus 5.5, à 4 $ et 20 $ le million de jetons, pour le rapprocher de Claude ; le reste passe sur Sonnet 5.5, au prix de Sonnet 5. Estimé sur septembre : environ 2 € de plus par mois pour le chat d'AK, un peu plus avec les mandataires. C'est ici que se lira l'écart réel. Le 13 octobre, Jules repasse le chat sur Sonnet, en Sonnet 5.5 (AK_MODELE=claude-sonnet-5-5, sur Render aussi). Le 3 décembre (Jules : « que l'application marche avec 10 $ par jour, en gardant toutes les fonctionnalités »), la facture faisait 46 $ par jour, dont 13 $ de recherches web et 22 $ d'entrée Sonnet : toutes les recherches passent sur Haiku 5.5 (2 par appel, réponses gardées 30 jours), le Cerveau, la lecture des boîtes par la Mémoire et les tâches mécaniques aussi, l'effort « low » devient la règle hors lecture de pièce, et le plafond de 15 € coupe sur la facture.",
   },
 ];
 

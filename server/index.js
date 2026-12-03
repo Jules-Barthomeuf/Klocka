@@ -1609,6 +1609,10 @@ import('./deal/crm-sync.js').then(({ synchroniserAgents }) => {
   if (crees || completes) console.log(`  ▸ CRM : ${crees} agent(s) créé(s), ${completes} complété(s)`);
 }).catch((e) => console.warn(`[démarrage] synchronisation CRM : ${e?.message || e}`));
 
+// Le plafond IA lit la facture Anthropic toutes les quinze minutes (3 déc. 2026) : il coupe sur la vraie dépense de
+// toute l'organisation, pas sur le seul compteur de ce serveur (server/couts-anthropic.js, server/budget-ia.js).
+import('./couts-anthropic.js').then((m) => { if (m.suivreLaFacture()) console.log('  ▸ Plafond IA calé sur la facture Anthropic'); }).catch((e) => console.warn(`[démarrage] facture : ${e?.message || e}`));
+
 // Veille des boîtes mail : relève périodique et rattachement des réponses aux
 // dossiers. Sans portée de lecture Gmail accordée, elle ne démarre pas.
 import('./deal/veille-mails.js').then(({ demarrerVeille }) => {

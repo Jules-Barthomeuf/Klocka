@@ -21,9 +21,10 @@ import { fileURLToPath } from 'node:url';
 import db, { Records } from './db.js';
 import './layer-schema.js';
 import { enfiler, enregistrer } from './layer-taches.js';
+import { MODELE_LEGER } from './modeles.js';
 
 export const TAILLE_BANC = 30;
-const MODELE_RAPIDE = 'claude-haiku-4-5';
+const MODELE_RAPIDE = MODELE_LEGER;
 const maintenant = () => new Date().toISOString();
 const norm = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const lireQ = (r) => (r ? { ...r, faits_attendus: JSON.parse(r.faits_attendus || '[]'), actif: !!r.actif } : null);

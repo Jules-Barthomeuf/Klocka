@@ -8,6 +8,7 @@
 // de l'agence (`agents`, source « page équipe du site ») ; le reste nourrit le résumé IA (resume-agence.js).
 
 import { Records } from '../db.js';
+import { MODELE_LEGER } from '../modeles.js';
 
 const AGENCE = 'AgenceProspect';
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
@@ -15,7 +16,7 @@ const GARDE_MS = 60 * 86400000;
 const EQUIPE = /(equipe|équipe|team|nos-?conseillers|nos-?agents|nos-?collaborateurs|conseillers|collaborateurs|negociateurs|trombi)/i;
 const QUI = /(qui-sommes|quisommes|a-propos|apropos|about|notre-agence|l-agence|le-cabinet|cabinet|presentation|histoire)/i;
 const OFFRES = /(offre|annonce|vente|location|a-vendre|a-louer|biens|catalogue|nos-biens|immobilier\/)/i;
-const MODELE_RAPIDE = 'claude-haiku-4-5';
+const MODELE_RAPIDE = MODELE_LEGER;
 const CHEMINS_EQUIPE = ['/equipe', '/notre-equipe', '/l-equipe', '/equipe/', '/team', '/nos-collaborateurs', '/nos-conseillers', '/qui-sommes-nous', '/fr/equipe', '/agence/equipe'];
 
 /** Pure : le texte d'une page HTML (numéros et mails des liens gardés), sans scripts ni balises. */

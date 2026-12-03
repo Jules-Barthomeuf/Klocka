@@ -214,7 +214,7 @@ export async function repondre(question, contexte = {}) {
   const consignes = rapide
     ? `${CONSIGNES}\n\nMODE RAPIDITÉ : Equimmox et l'étude d'implantation ne sont pas disponibles pour cette question. Réponds avec ce que la valeur locative du secteur et Le Figaro donnent, et dis en une ligne ce qui manque de ce fait.`
     : CONSIGNES;
-  const { text } = await runAgent({ system: consignes, messages, tools: outilsOfferts, onTool });
+  const { text } = await runAgent({ cache: true, system: consignes, messages, tools: outilsOfferts, onTool });
   return { reponse: text || 'Je n’ai pas de réponse.', sources, outils };
 }
 

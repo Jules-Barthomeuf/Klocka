@@ -12,9 +12,10 @@
 
 import { Records } from '../db.js';
 import { biensDe, chiffresAgent } from '../memoire/agents.js';
+import { MODELE_LEGER } from '../modeles.js';
 
 const LECTURE = 'FicheContactLecture';
-const MODELE_RAPIDE = 'claude-haiku-4-5';
+const MODELE_RAPIDE = MODELE_LEGER;
 const UNE_HEURE = 3600000;
 
 export const ISSUES = {

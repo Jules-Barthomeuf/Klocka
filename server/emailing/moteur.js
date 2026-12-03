@@ -77,10 +77,10 @@ async function phraseHaka(p, a, c) {
   const cr = String(p.contexte?.compte_rendu || '').trim();
   if (!cr || process.env.NODE_TEST_CONTEXT) return '';
   try {
-    const { invokeLLM } = await import('../llm.js');
+    const { invokeLLM, MODELE_LEGER } = await import('../llm.js');
     const { mesurer } = await import('../llm-couts.js');
     const prompt = `Tu écris pour Klocka, qui achète des murs commerciaux pour ses investisseurs. Voici le compte rendu d'un appel avec un agent immobilier :\n${cr.slice(0, 1500)}\n\nÉcris UNE phrase de relance (vingt mots au plus, vouvoiement, sans formule de politesse) qui reprend un détail précis de cet échange. Si rien de précis n'y figure, rends une chaîne vide.`;
-    const r = (await mesurer({ operation: 'emailing : phrase de relance', par: p.boite }, () => invokeLLM({ prompt, response_json_schema: { type: 'object', properties: { phrase: { type: 'string' } }, required: ['phrase'] } }))).resultat;
+    const r = (await mesurer({ operation: 'emailing : phrase de relance', par: p.boite }, () => invokeLLM({ prompt, modele: MODELE_LEGER, response_json_schema: { type: 'object', properties: { phrase: { type: 'string' } }, required: ['phrase'] } }))).resultat;
     return String(r?.phrase || '').trim();
   } catch (e) {
     console.warn('[emailing] phrase de relance :', e?.message || e);

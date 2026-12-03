@@ -5,10 +5,11 @@
 
 import { createHash } from 'node:crypto';
 import { Records } from '../db.js';
+import { MODELE_LEGER } from '../modeles.js';
 
 const AGENCE = 'AgenceProspect';
 const APPEL = 'AppelAgent';
-const MODELE_RAPIDE = 'claude-haiku-4-5';
+const MODELE_RAPIDE = MODELE_LEGER;
 
 const SCHEMA = { type: 'object', properties: { texte: { type: 'string' } }, required: ['texte'] };
 

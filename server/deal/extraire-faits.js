@@ -13,11 +13,14 @@ export const OPERATION = 'mémoire : fiche';
  * @param {{ par?: string|null }} [o] qui paie la lecture (la boîte lue)
  * @returns {Promise<{ lots: object[], agent: object|null, incidents: object[], ia: boolean, texte: string, cout_eur: number }>}
  */
-export async function extraireFaits(entree, { par = null } = {}) {
-  const { resultat, consommation } = await mesurer({ operation: OPERATION, par }, async () => {
+// `masse` (3 déc. 2026, Jules : « 10 $ par jour ») : la lecture des boîtes par la Mémoire, sans personne qui attend,
+// passe sur le modèle léger, réflexion courte, et compte au plafond des tâches de fond.
+export async function extraireFaits(entree, { par = null, masse = false } = {}) {
+  const { MODELE_LEGER } = await import('../llm.js');
+  const { resultat, consommation } = await mesurer({ operation: OPERATION, par, fond: masse }, async () => {
     const source = await ingerer(entree);
     const texte = source?.texte || '';
-    const r = await extraire(texte);
+    const r = await extraire(texte, masse ? { modele: MODELE_LEGER, effort: 'low' } : {});
     return { lots: r.lots || [], agent: r.agent || null, incidents: r.incidents || [], ia: !!r.ia, texte, biens_annonces: r.biens_annonces ?? null, source: source?.source || null };
   });
   // Le compteur est en dollars (le prix des modèles) ; le budget de la nuit se compte en euros.

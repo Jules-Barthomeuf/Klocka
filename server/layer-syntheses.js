@@ -18,6 +18,7 @@
 
 import db, { Records } from './db.js';
 import { enfiler, enregistrer } from './layer-taches.js';
+import { MODELE_LEGER } from './modeles.js';
 
 export const TYPES_FICHE = ['agent', 'agence', 'dossier', 'investisseur', 'ville'];
 export const RUBRIQUES = [
@@ -29,7 +30,7 @@ export const RUBRIQUES = [
   ['dernier_contact', 'Dernier contact'],
 ];
 export const UNE_HEURE_MS = 3600000;
-const MODELE_RAPIDE = 'claude-haiku-4-5';
+const MODELE_RAPIDE = MODELE_LEGER;
 const FAIT = 'CerveauFait';
 const LIEN = 'CerveauLien';
 const SOURCE = 'CerveauSource';

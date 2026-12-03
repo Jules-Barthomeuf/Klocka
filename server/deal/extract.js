@@ -337,7 +337,9 @@ export function verifierAgent(brut, texteSource) {
  * @param {string} texteSource
  * @returns {Promise<{lots: object[], incidents: object[], ia: boolean}>}
  */
-export async function extraire(texteSource, { cible = null } = {}) {
+// `modele` et `effort` (3 déc. 2026) : la lecture d'un dossier garde Sonnet et sa réflexion pleine ; la Mémoire, qui
+// lit en masse l'historique des boîtes, passe sur le modèle léger.
+export async function extraire(texteSource, { cible = null, modele = null, effort = 'high' } = {}) {
   if (!texteSource || !texteSource.trim()) {
     return { lots: [lotVide()], incidents: [], ia: false };
   }
@@ -350,6 +352,8 @@ export async function extraire(texteSource, { cible = null } = {}) {
   const brut = await invokeLLM({
     prompt: `${CONSIGNES}${cible ? `\n\n${consigneCible(cible)}` : ''}\n\n--- DOCUMENT ---\n${texteSource}\n--- FIN DU DOCUMENT ---`,
     response_json_schema: SCHEMA_REPONSE,
+    modele,
+    effort,
   });
 
   // Une cellule lue seule : un lot, sans ses voisines.

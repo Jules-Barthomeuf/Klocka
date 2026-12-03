@@ -15,6 +15,7 @@
 
 import crypto from 'crypto';
 import { Records } from '../db.js';
+import { MODELE_LEGER } from '../modeles.js';
 
 export const ENTITE = 'LancementOutil';
 const val = (c) => (c && typeof c === 'object' && 'valeur' in c ? (c.absent === false || c.absent === undefined ? c.valeur : null) : c);
@@ -995,7 +996,7 @@ export async function fixerSirenLocataire(deal, index, siren, user = null) {
 // nous après on peut checker ») : deux phrases au plus, écrites d'après les seuls points lus ; plus de liste « À vérifier ».
 // Débranchée le soir même (Jules : « supprime complètement le truc note de l'IA ») : plus d'appel au modèle après un
 // lancement ; la consigne et `noterParIA` restent, pour la rebrancher d'un mot si besoin.
-const MODELE_NOTE = 'claude-haiku-4-5';
+const MODELE_NOTE = MODELE_LEGER;
 const SCHEMA_NOTE = {
   type: 'object',
   properties: { avis: { type: 'string', description: "Deux phrases au plus : ce que l'analyste doit en retenir." } },

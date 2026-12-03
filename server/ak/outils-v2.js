@@ -133,6 +133,7 @@ export function versAncien({ name, input = {} } = {}) {
 /** Les outils d'Anthropic de la v2 : le bac à sable, la recherche web simple (la récente a son propre bac à sable), la recherche d'outils. */
 export const SERVEURS_V2 = [
   { type: 'code_execution_20260521', name: 'code_execution' },
-  { type: 'web_search_20250305', name: 'web_search', max_uses: 5 },
+  // Deux recherches par question (3 déc. 2026, Jules : « 10 $ par jour ») : chaque page lue entre dans la question, au prix de Sonnet.
+  { type: 'web_search_20250305', name: 'web_search', max_uses: Math.max(1, Number(process.env.RECHERCHE_WEB_MAX) || 2) },
   { type: 'tool_search_tool_bm25_20251119', name: 'tool_search_tool_bm25' },
 ];

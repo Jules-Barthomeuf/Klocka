@@ -15,9 +15,10 @@
 
 import { Records } from '../db.js';
 import { memePersonne } from './page-personne.js';
+import { MODELE_LEGER } from '../modeles.js';
 
 const AGENCE = 'AgenceProspect';
-const MODELE_RAPIDE = 'claude-haiku-4-5';
+const MODELE_RAPIDE = MODELE_LEGER;
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
 const MAX_BIENS = 8;
 

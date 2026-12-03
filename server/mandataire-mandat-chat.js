@@ -493,7 +493,7 @@ export async function discuterMandat({ historique = [], texte, user, surEtape = 
     .filter((m) => (m.role === 'user' || m.role === 'assistant') && typeof m.contenu === 'string' && m.contenu.trim())
     .slice(-24)
     .map((m) => ({ role: m.role, content: m.contenu }));
-  const { text } = await runAgent({ model: process.env.AK_MODELE?.trim() || null, effort: effortDuChat(), journal: { chat: 'mandataire-mandat', par: user?.email || null },
+  const { text } = await runAgent({ cache: true, model: process.env.AK_MODELE?.trim() || null, effort: effortDuChat(), journal: { chat: 'mandataire-mandat', par: user?.email || null },
     system: `${consigneMandat(location)}\n\nNous sommes le ${new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' })}.${contexte}${marche.cadre}`,
     messages,
     tools: [...OUTILS, ...marche.tools],

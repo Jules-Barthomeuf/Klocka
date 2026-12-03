@@ -11,6 +11,7 @@
 
 import { Records } from '../db.js';
 import { lireDepots, pagesDuTexte, trouverPage, ZONES_SANS_LECTURE } from './analyse-pieces.js';
+import { repriseAutorisee, MESSAGE_REPRISES } from './reprises.js';
 
 const dealDe = (dealId) => Records.findBy('Deal', 'deal_id', dealId) || null;
 // Coupé sous les tests (aucun modèle branché) : un test l'appelle directement, avec sa lecture simulée.
@@ -133,7 +134,10 @@ export function reprendreLibres(uploadDir) {
   let n = 0;
   for (const d of Records.list('Deal')) {
     for (const [docId, x] of Object.entries(d.analyse_pieces?.docs || {})) {
-      if (['en_attente', 'en_cours'].includes(x.libre?.statut)) { enfilerLibre(d.deal_id, docId, { uploadDir }); n += 1; }
+      if (!['en_attente', 'en_cours'].includes(x.libre?.statut)) continue;
+      if (!repriseAutorisee('libre', d.deal_id, docId)) { majLibre(d.deal_id, docId, (p) => { p.libre = { ...(p.libre || {}), statut: 'erreur', erreur: MESSAGE_REPRISES, le: new Date().toISOString() }; }); continue; }
+      enfilerLibre(d.deal_id, docId, { uploadDir });
+      n += 1;
     }
   }
   return n;

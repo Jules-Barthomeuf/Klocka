@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nomDuModele, tableauParJour, coutsAnthropic } from './couts-anthropic.js';
+import { nomDuModele, tableauParJour, coutsAnthropic, previsionDeLaFacture } from './couts-anthropic.js';
 
 test('nom du modèle lisible', () => {
   assert.equal(nomDuModele('claude-sonnet-5-5'), 'Claude Sonnet 5.5');
@@ -65,4 +65,19 @@ test('les cinq plus gros postes d\'un jour, nommés et décrits', async () => {
   } finally {
     for (const id of poses) Records.delete('CoutIA', id);
   }
+});
+
+test('prévision du soir sur la facture : rapportée à l\'heure où la facture a été lue', () => {
+  // Cinq jours de semaine : 2 $ par heure de 8 h à 18 h UTC (20 $ par jour). Aujourd'hui, 10 $ à 13 h : la moitié
+  // d'une journée habituelle, donc 20 $ ce soir, même si la page est ouverte à 16 h.
+  const ligne = (jour, h, dollars) => ({ starting_at: `${jour}T${String(h).padStart(2, '0')}:00:00Z`, cost: { amount: String(dollars * 100) } });
+  const lignes = [];
+  for (const jour of ['2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27']) for (let h = 8; h < 18; h += 1) lignes.push(ligne(jour, h, 2));
+  for (let h = 8; h < 13; h += 1) lignes.push(ligne('2026-12-02', h, 2));
+  const p = previsionDeLaFacture(lignes, { aujourdhui: '2026-12-02', lue_a: '2026-12-02T13:00:00Z' });
+  assert.equal(Math.round(p.depense * 100), 1000);
+  assert.equal(p.methode, 'rythme');
+  assert.equal(Math.round(p.prevue * 100), 2000);
+  // Jamais moins que ce qui est déjà dépensé.
+  assert.ok(previsionDeLaFacture(lignes, { aujourdhui: '2026-12-02', lue_a: '2026-12-01T23:00:00Z' }).prevue >= 10);
 });

@@ -38,7 +38,7 @@ export async function traiterFichier(compte, f, deps = {}) {
   const { buffer, nom, mime } = await D.telechargerFichier(compte, f.id);
   const hash = hashDe(buffer);
   if (Records.findBy(ENTITE, 'hash_piece', hash)) return { fiche: false, raison: 'même pièce déjà lue' };
-  const faits = await E({ buffer, filename: nom, mimetype: mime }, { par: compte });
+  const faits = await E({ buffer, filename: nom, mimetype: mime }, { par: compte, masse: true });
   const bien = bienDepuisLot(faits.lots?.[0], faits.agent || {}, { recu_le: f.cree_le || new Date().toISOString(), compte, hash_piece: hash, origine: 'drive', statut: 'memoire' });
   if (!bien.cle_adresse && !bien.prix && !bien.loyer_annuel) return { fiche: false, raison: 'fiche illisible', cout_eur: faits.cout_eur };
   if (bien.cle_adresse && Records.findBy(ENTITE, 'cle_adresse', bien.cle_adresse)) return { fiche: false, raison: 'adresse déjà en Mémoire', cout_eur: faits.cout_eur };

@@ -20,11 +20,12 @@
 import { Records, Meta } from '../db.js';
 import * as R from './regles.js';
 import { fichier as fichierEcranDe } from '../enregistrements-ecran.js';
+import { MODELE_LEGER } from '../modeles.js';
 
 const ENTITE = 'QuestionAppel';
 const APPEL = 'AppelAgent';
 const ECRAN = 'EnregistrementEcran';
-const MODELE_RAPIDE = 'claude-haiku-4-5';
+const MODELE_RAPIDE = MODELE_LEGER;
 const CLE_SYNTHESE = 'questions-appels.synthese';
 
 /** Seuils (Jules, 16 oct. 2026 : « valider en 2 min 47, c'est trop »). */

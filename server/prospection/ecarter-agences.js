@@ -13,11 +13,12 @@
 // Pur pour la lecture des cartes et les règles ; `supprimerAgence` et `reglesActives` lisent et écrivent la base.
 
 import { Records } from '../db.js';
+import { MODELE_LEGER } from '../modeles.js';
 
 export const ENTITE_REGLE = 'RegleAgenceEcartee';
 const AGENCE = 'AgenceProspect';
 const PART_MAX = 0.25;
-const MODELE_RAPIDE = 'claude-haiku-4-5';
+const MODELE_RAPIDE = MODELE_LEGER;
 
 export const norm = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 

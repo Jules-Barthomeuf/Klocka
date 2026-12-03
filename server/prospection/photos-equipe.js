@@ -216,9 +216,10 @@ async function estUnPortrait(url, lire) {
     const type = String(r.headers.get('content-type') || '').split(';')[0];
     if (!r.ok || !/^image\/(jpeg|png|webp|gif)$/.test(type)) return false;
     const buffer = Buffer.from(await r.arrayBuffer());
-    const { generateFromDocument } = await import('../llm.js');
+    const { generateFromDocument, MODELE_LEGER } = await import('../llm.js');
     const { mesurer } = await import('../llm-couts.js');
-    const { resultat } = await mesurer({ operation: 'tête trouvée sur Google Images' }, () => generateFromDocument({ buffer, mimetype: type, nom: 'image', prompt: "Cette image est-elle le portrait d'une seule personne (photo ou dessin, visage bien visible) ? Pas un logo, une bannière, un document, un bâtiment, un groupe. Réponds par OUI ou NON, rien d'autre." }));
+    // Oui ou non sur une vignette : le modèle léger (3 déc. 2026).
+    const { resultat } = await mesurer({ operation: 'tête trouvée sur Google Images' }, () => generateFromDocument({ buffer, mimetype: type, nom: 'image', modele: MODELE_LEGER, prompt: "Cette image est-elle le portrait d'une seule personne (photo ou dessin, visage bien visible) ? Pas un logo, une bannière, un document, un bâtiment, un groupe. Réponds par OUI ou NON, rien d'autre." }));
     return /^\s*oui/i.test(String(resultat || ''));
   } catch { return false; }
 }

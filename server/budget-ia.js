@@ -27,7 +27,23 @@ export const plafondFond = () => Math.min(nombre(process.env.BUDGET_IA_FOND_EUR,
 /** Le jour de Paris d'un instant, en AAAA-MM-JJ. */
 export const jourDeParis = (d = new Date()) => new Date(d).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
 
-const etat = { jour: null, total: 0, fond: 0, prevenu: new Set() };
+const etat = { jour: null, total: 0, fond: 0, prevenu: new Set(), facture: null };
+
+// Le plafond sur la facture (3 déc. 2026, Jules : 13,40 $ sur la facture à 13 h 48, quand le compteur de Render n'en
+// voyait qu'une part) : la dépense du jour lue sur la facture Anthropic (toute l'organisation : Render et le poste),
+// relue toutes les quinze minutes par couts-anthropic.js. Le plafond coupe sur le plus haut du compteur et de la
+// facture. La facture compte au jour UTC : entre minuit et une heure à Paris, elle parle encore de la veille et ne
+// compte pas. BUDGET_IA_FACTURE=0 la débranche.
+/** La dépense de la facture pour un jour UTC, en euros. */
+export function poserFacture({ jour, euros: montant, le = new Date().toISOString() } = {}) {
+  if (!jour || !Number.isFinite(Number(montant))) return;
+  etat.facture = { jour, euros: Number(montant), le };
+}
+function factureDuJour(maintenant = new Date()) {
+  if (process.env.BUDGET_IA_FACTURE === '0' || !etat.facture) return 0;
+  return etat.facture.jour === jourDeParis(maintenant) ? etat.facture.euros : 0;
+}
+const depenseDuJour = () => Math.max(etat.total, factureDuJour());
 
 // Ce que le journal a déjà compté aujourd'hui : un redémarrage ne remet pas le compteur à zéro.
 function relireLeJournal(jour) {
@@ -81,8 +97,9 @@ const euros = (n) => `${n.toFixed(2).replace('.', ',')} €`;
 export function verifierBudget({ fond = false } = {}) {
   aJour();
   const jour = plafondJour();
-  if (etat.total >= jour) {
-    prevenir('jour', `[budget ia] plafond du jour atteint : ${euros(etat.total)} sur ${euros(jour)}, plus rien ne part avant minuit.`);
+  const depense = depenseDuJour();
+  if (depense >= jour) {
+    prevenir('jour', `[budget ia] plafond du jour atteint : ${euros(depense)} sur ${euros(jour)}${depense > etat.total ? ' (facture Anthropic)' : ''}, plus rien ne part avant minuit.`);
     throw new ErreurBudget(`Le budget IA du jour est atteint (${euros(jour)}). L'IA reprend à minuit.`, { palier: 'jour' });
   }
   if (fond && etat.fond >= plafondFond()) {
@@ -100,7 +117,8 @@ function prevenir(palier, message) {
 /** Où en est le jour : pour un écran ou l'état de la plateforme. */
 export function etatBudget() {
   aJour();
-  return { jour: etat.jour, depense: etat.total, fond: etat.fond, plafond: plafondJour(), plafond_fond: plafondFond() };
+  const facture = factureDuJour();
+  return { jour: etat.jour, depense: depenseDuJour(), compteur: etat.total, facture: facture || null, facture_le: facture ? etat.facture.le : null, fond: etat.fond, plafond: plafondJour(), plafond_fond: plafondFond() };
 }
 
 // La prévision du soir (3 déc. 2026, Jules : « pas calculé par rapport aux 24 heures, mais par rapport à notre
@@ -131,29 +149,30 @@ const heure = (min) => `${Math.floor(min / 60)} h ${String(min % 60).padStart(2,
 /**
  * Pure. La dépense prévue ce soir.
  * @param {{ depense: number, minutes: number, plafond: number, aujourdhui: string,
- *   passes: Array<{ jour: string, creneaux: number[] }> }} p  passes : la dépense de chaque jour passé, en euros,
- *   par tranche de dix minutes (heure de Paris).
+ *   passes: Array<{ jour: string, creneaux: number[] }>, pas?: number }} p  passes : la dépense de chaque jour passé
+ *   par tranche de `pas` minutes (dix par défaut, heure de Paris ; une heure pour la facture Anthropic, en UTC).
  */
-export function prevoirLeSoir({ depense, minutes, plafond, aujourdhui, passes }) {
+export function prevoirLeSoir({ depense, minutes, plafond = Infinity, aujourdhui, passes, pas = CRENEAU_MIN }) {
+  const n = Math.round((24 * 60) / pas);
   let jours = (passes || []).map((p) => ({ ...p, total: p.creneaux.reduce((s, x) => s + x, 0) })).filter((p) => p.total >= JOUR_MINIMUM_EUR);
   // Un jour de semaine se prévoit sur les jours de semaine, un samedi sur les fins de semaine, s'il y en a assez.
   const memes = jours.filter((p) => finDeSemaine(p.jour) === finDeSemaine(aujourdhui));
   if (memes.length >= 3) jours = memes;
   if (!jours.length) return { prevue: null, methode: 'aucune', jours: 0 };
 
-  // forme[i] : la part d'une journée habituelle dépensée avant i tranches de dix minutes (forme[0] = 0, forme[144] = 1).
-  const forme = new Array(CRENEAUX + 1).fill(0);
+  // forme[i] : la part d'une journée habituelle dépensée avant i tranches (forme[0] = 0, forme[n] = 1).
+  const forme = new Array(n + 1).fill(0);
   for (const p of jours) {
     let cumul = 0;
-    for (let i = 0; i < CRENEAUX; i += 1) {
+    for (let i = 0; i < n; i += 1) {
       cumul += p.creneaux[i] || 0;
       forme[i + 1] += cumul / p.total / jours.length;
     }
   }
   const partA = (min) => {
-    const x = Math.min(Math.max(min, 0), 24 * 60) / CRENEAU_MIN;
+    const x = Math.min(Math.max(min, 0), 24 * 60) / pas;
     const i = Math.floor(x);
-    return i >= CRENEAUX ? 1 : forme[i] + (forme[i + 1] - forme[i]) * (x - i);
+    return i >= n ? 1 : forme[i] + (forme[i + 1] - forme[i]) * (x - i);
   };
   const part = partA(minutes);
   // La médiane : un jour hors norme (le 18 nov., 410 €) ne fait pas une journée habituelle.
@@ -195,7 +214,7 @@ export function previsionDuJour(maintenant = new Date()) {
     console.warn('[budget ia] prévision illisible :', e?.message || e);
   }
   return prevoirLeSoir({
-    depense: etat.total,
+    depense: depenseDuJour(),
     minutes: minutesDeParis(maintenant),
     plafond: plafondJour(),
     aujourdhui,
@@ -209,4 +228,5 @@ export function remettreAZeroPourTests() {
   etat.total = 0;
   etat.fond = 0;
   etat.prevenu = new Set();
+  etat.facture = null;
 }

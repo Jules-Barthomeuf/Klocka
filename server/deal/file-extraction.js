@@ -16,6 +16,7 @@ import { chargerPiece, extraireUnePiece, enregistrerExtraction } from './espace.
 import { remplirMatrice } from './matrice.js';
 import { CATEGORIE_PAR_TYPE } from './grille.js';
 import { generateFromDocument } from '../llm.js';
+import { repriseAutorisee, MESSAGE_REPRISES } from './reprises.js';
 
 const attente = [];
 let enMarche = false;
@@ -172,7 +173,12 @@ export function reprendreEnAttente(uploadDir) {
   for (const deal of Records.list('Deal')) {
     const aReprendre = (deal.documents_espace || [])
       .filter((d) => ['en_attente', 'en_cours'].includes(d.extraction?.statut))
-      .map((d) => d.id);
+      .map((d) => d.id)
+      .filter((id) => {
+        if (repriseAutorisee('extraction', deal.deal_id, id)) return true;
+        marquer(deal.deal_id, id, { statut: 'erreur', le: new Date().toISOString(), erreur: MESSAGE_REPRISES });
+        return false;
+      });
     if (!aReprendre.length) continue;
     enfiler(deal.deal_id, aReprendre, { uploadDir, user: null });
     reprises += aReprendre.length;

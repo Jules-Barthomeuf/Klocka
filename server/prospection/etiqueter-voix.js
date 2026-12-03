@@ -1,10 +1,11 @@
+import { MODELE_LEGER } from '../modeles.js';
 // Qui parle, lu au sens (16 nov. 2026, Jules : « la transcription s'affiche normale, sans étiqueter les voix, puis toutes les
 // trois secondes ça les étiquette ; on entend la transcription, ça process, et ça étiquette ensuite »). Un seul micro capte
 // les deux voix : le volume ne suffit pas. Un modèle rapide relit la conversation et dit, phrase par phrase, si c'est
 // l'analyste de Klocka (« vous ») ou l'agent immobilier appelé (« autre ») : l'analyste se présente, explique la recherche
 // de ses investisseurs, épelle son nom et son mail ; l'agent répond, demande la ville, le nom, le numéro, le mail.
 
-const MODELE_RAPIDE = 'claude-haiku-4-5';
+const MODELE_RAPIDE = MODELE_LEGER;
 
 /** Pure : la consigne, avec les phrases numérotées et celles déjà étiquetées pour le contexte. */
 export function consigneEtiquettes(lignes, { analyste = null, interlocuteur = null } = {}) {

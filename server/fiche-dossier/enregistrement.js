@@ -7,6 +7,7 @@
 import { Records } from '../db.js';
 import { invokeLLM } from '../llm.js';
 import { mesurer } from '../llm-couts.js';
+import { MODELE_LEGER } from '../modeles.js';
 
 const ETATS = ['en_cours', 'termine', 'abandonne'];
 
@@ -64,7 +65,7 @@ export function lisible(texte, limite = 40000) {
 // point utile aux fiches vient de se clore. Oui : les fiches se mettent à jour ; non : on attend la suite.
 // ---------------------------------------------------------------------------
 
-const MODELE_RAPIDE = 'claude-haiku-4-5';
+const MODELE_RAPIDE = MODELE_LEGER;
 const SCHEMA_SUJET = { type: 'object', properties: { clos: { type: 'boolean' }, raison: { type: 'string' } }, required: ['clos'] };
 
 export function consigneSujet(passage) {

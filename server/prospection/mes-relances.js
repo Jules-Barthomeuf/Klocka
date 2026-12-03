@@ -17,12 +17,13 @@
 import { Records } from '../db.js';
 import * as R from './regles.js';
 import { EQUIPE, prenomDe } from './equipe.js';
+import { MODELE_LEGER } from '../modeles.js';
 
 export const PAR_JOUR = 5;
 const LOT = 'LotRelances';
 const APPEL = 'AppelAgent';
 const AGENCE = 'AgenceProspect';
-const MODELE_RAPIDE = 'claude-haiku-4-5';
+const MODELE_RAPIDE = MODELE_LEGER;
 /** L'ordre des cinq du jour (1er déc. 2026). */
 export const ORDRE = ['engagement', 'bien_retenu', 'bien_refuse', 'fiche_non_recue', 'retenter', 'point_mensuel'];
 

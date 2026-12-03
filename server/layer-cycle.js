@@ -26,6 +26,7 @@ import { Records } from './db.js';
 import { auditer } from './layer-schema.js';
 import { enfiler, enregistrer } from './layer-taches.js';
 import { ficheChangee } from './layer-syntheses.js';
+import { MODELE_LEGER } from './modeles.js';
 
 const FAIT = 'CerveauFait';
 const LIEN = 'CerveauLien';
@@ -33,7 +34,7 @@ const SOURCE = 'CerveauSource';
 export const SEUIL_CONFIANCE = 0.9;
 // Au-delà de ce cosinus, deux faits parlent du même sujet (vecteurs mistral-embed de norme 1).
 export const SEUIL_MEME_SUJET = 0.82;
-export const MODELE_RAPIDE = 'claude-haiku-4-5';
+export const MODELE_RAPIDE = MODELE_LEGER;
 // Les sources dont l'auteur valide lui-même ses faits ; les autres vont à Jules.
 const PAR_L_AUTEUR = ['appel', 'debrief'];
 

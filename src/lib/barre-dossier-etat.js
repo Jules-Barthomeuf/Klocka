@@ -28,6 +28,9 @@ export function publierBarre(donnees, nouveauxGestes = null) {
 
 export const gestesBarre = gestes;
 
+/** Ce que la barre montre en ce moment, lu sans s'abonner (le projet : les parties sont-elles celles de son dossier ?). */
+export const etatBarre = () => etat;
+
 // En quittant une page à la barre, on attend un peu avant de dire qu'il n'y en a plus : la page suivante (du dossier au
 // projet) la reprend sans qu'elle disparaisse entre les deux.
 let sortie = null;

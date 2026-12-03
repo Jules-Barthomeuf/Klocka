@@ -92,11 +92,12 @@ const REPERAGE = new Map();
 const nomDeLaFiche = (agent) => (agent.nom && cleNom(agent.nom) !== cleNom(agent.agence) ? agent.nom : null);
 
 async function chercherSurLeWeb(agent, agence, { nom, fonction = null, email = null }) {
-  const { invokeLLMGrounded } = await import('../llm.js');
+  const { invokeLLMGrounded, MODELE_RECHERCHE_LEGERE } = await import('../llm.js');
   const ville = agent.ville || agence?.ville || '';
   const nomAgence = agent.agence || agence?.nom || '';
   const r = await invokeLLMGrounded({
     via: 'anthropic',
+    recherches: 2, modele: MODELE_RECHERCHE_LEGERE,
     prompt: [
       `Trouve la page web qui présente ${nom}${fonction ? `, ${fonction},` : ''} de l'agence immobilière ${nomAgence}${ville ? ` à ${ville}` : ''}${agence?.site ? ` (site ${agence.site})` : ''}${email ? ` (mail ${email})` : ''}.`,
       `Une seule page, sur cette personne : sa page de conseiller sur le site de l'agence ou de son réseau, son profil LinkedIn, la page équipe où elle figure, ou toute autre page qui la montre avec ses coordonnées ou ses biens.`,

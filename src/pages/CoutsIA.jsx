@@ -1,230 +1,300 @@
-/* eslint-disable no-restricted-syntax -- palette de données.
-   Les couleurs de ce fichier ne sont pas des choix de design : ce sont des
-   échelles qui portent un sens (classes DPE, séries d'un graphique, teintes
-   d'une carte). Elles ne suivent pas la marque et ne doivent pas la suivre. */
-import React, { useState } from "react";
-import OngletsSuivi from "@/components/OngletsSuivi";
+import React, { useMemo, useState } from "react";
 import { base44 } from "@/api/base44Client";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Area, AreaChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bulle, useCouleurs } from "@/components/monitoring/GraphesAppels";
+import { TitrePage } from "@/components/mandataire/elements";
 import { useUser } from "@/components/providers/UserProvider";
-import { Check, Clock, Loader2, Sparkles } from "lucide-react";
-import { J } from "@/design/jetons";
+import { Clock, Cpu, Download, Feather, Gauge, Gem, Loader2, Moon, RefreshCw, Search, Sparkles, Wallet } from "lucide-react";
 
-// Ce que coûte un geste, et non une opération technique.
-//
-// Le journal des coûts dit « matrice : 25 € ». Personne ne travaille en ces
-// termes, et ce total ne se compare à rien. Ici chaque coût est ramené à SON
-// unité — lire une pièce, rédiger un mail, poser une question — parce qu'on
-// sait combien de pièces on dépose par semaine, pas combien de « matrices ».
-//
-// En face, les leviers, avec leur état réel : ce qui est en place, ce qui
-// attend un réglage, ce qui demande une décision.
+// La page Coûts IA, ouverte depuis la carte du profil (super admins). Le 3 déc. 2026, Jules retire « Ce que coûte
+// chaque geste » (le journal de ce serveur, ses gestes, ses leviers) : la page ne montre plus que la facture Anthropic.
+// Le journal reste lu par l'état de la plateforme (docs/etat-plateforme.md) et par /api/monitoring/couts-par-action.
 
-// Le journal compte en dollars (tarifs publics du modèle) ; on affiche en
-// euros, comme la page Suivi, avec le même taux.
-const EUR_PAR_USD = 0.92;
-const euros = (n, precis = false) => {
-  if (n == null) return "—";
-  const e = n * EUR_PAR_USD;
-  if (e === 0) return "0 €";
-  if (e < 0.01 || precis) return `${e.toFixed(e < 0.01 ? 4 : 3).replace(".", ",")} €`;
-  return `${e.toFixed(2).replace(".", ",")} €`;
-};
-const pourcent = (x) => `${Math.round((x || 0) * 100)} %`;
-const duree = (ms) => (!ms ? "—" : ms < 1000 ? `${Math.round(ms)} ms` : ms < 60000 ? `${(ms / 1000).toFixed(0)} s` : `${Math.floor(ms / 60000)} min`);
+// La facture Anthropic (3 déc. 2026, Jules : « mets ce tableau dans la partie coûts, accessible depuis la carte du
+// profil », puis deux captures : « voici le design que je veux pour cette page »). En tête, la dépense moyenne par jour
+// en grand, centrée, et son évolution face à la période d'avant ; trois gestes en ronds ; à gauche, la dépense par poste
+// et la journée en cours ; à droite, la courbe jour par jour. En dollars, comme la console. La journée en cours est
+// incomplète (4 à 24 h de retard) et sort des moyennes.
+const nombreFr = (n, d = 2) => new Intl.NumberFormat("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d }).format(n || 0);
+const dollars = (n) => (n == null ? "—" : `${nombreFr(n)} $`);
+const eurosBudget = (n) => `${nombreFr(n)} €`;
+const jourCourt = (iso) => new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
+const jourAxe = (iso) => new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
+const PERIODES = [[7, "7J"], [14, "14J"], [30, "30J"]];
+const PRIX_RECHERCHE = 0.01;
+const CONSOLE_LIMITES = "https://platform.claude.com/usage/limits";
 
-const FENETRES = [
-  // Une journée : ce qu'on regarde après avoir touché un réglage, pour voir
-  // l'effet tout de suite au lieu de l'attendre noyé dans une semaine.
-  { jours: 1, mot: "1 jour" },
-  { jours: 7, mot: "7 jours" },
-  { jours: 30, mot: "30 jours" },
-  { jours: 90, mot: "90 jours" },
-];
+const iconeDuPoste = (nom) => (/recherche/i.test(nom) ? Search : /haiku/i.test(nom) ? Feather : /opus|fable/i.test(nom) ? Gem : /sonnet/i.test(nom) ? Sparkles : Cpu);
 
-// L'état d'un levier : ce qui est fait, ce qui attend, ce qui se décide.
-const ETATS = {
-  pose: { mot: "En place", fond: "#2f7a5a", Icone: Check },
-  regler: { mot: "À régler", fond: "#a8752a", Icone: Clock },
-  decider: { mot: "À décider", fond: "#5a8db5", Icone: Sparkles },
-};
-
-function Levier({ etat, titre, effet, ou, texte }) {
-  const e = ETATS[etat] || ETATS.pose;
+/** Un montant en grand, les centimes plus petits (comme la maquette). */
+function Montant({ valeur, taille = "text-[44px]", petit = "text-[26px]", unite = "$" }) {
+  if (valeur == null) return <span className={`${taille} font-normal leading-none tracking-[-0.03em] text-encre`}>—</span>;
+  const [ent, dec] = nombreFr(valeur).split(",");
   return (
-    <div className="border border-trait rounded-[16px] bg-fond px-5 py-4 max-md:px-4">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-white px-2.5 py-0.5 rounded-full" style={{ background: e.fond }}>
-          <e.Icone className="w-3 h-3" /> {e.mot}
-        </span>
-        <h3 className="m-0 text-[15px] font-semibold text-encre">{titre}</h3>
-        {effet && <span className="text-[12.5px] text-menthe tabular-nums">{effet}</span>}
-      </div>
-      <p className="m-0 mt-2 text-[13.5px] leading-[1.65] text-craie max-w-[70ch]">{texte}</p>
-      {ou && <p className="m-0 mt-1.5 font-mono text-[11px] text-brume max-md:break-all">{ou}</p>}
+    <span className={`${taille} font-normal leading-none tracking-[-0.035em] tabular-nums text-encre`}>
+      {ent}<span className={petit}>,{dec} {unite}</span>
+    </span>
+  );
+}
+
+/** L'évolution face à la période d'avant : une dépense qui monte est une mauvaise nouvelle. */
+function Evolution({ variation, jours, className = "" }) {
+  if (variation == null) return <p className={`m-0 text-[15px] text-brume ${className}`}>pas encore de période à comparer</p>;
+  const monte = variation > 0;
+  return (
+    <p className={`m-0 text-[15px] ${className}`}>
+      <span className={monte ? "text-alerte" : "text-menthe"}>{monte ? "▲" : "▼"} {nombreFr(Math.abs(variation) * 100, 0)} %</span>
+      <span className="text-ardoise"> sur {jours} jours</span>
+    </p>
+  );
+}
+
+function BoutonRond({ Icone, mot, plein = false, onClick = null, href = null, occupe = false }) {
+  const rond = `grid h-[70px] w-[70px] place-items-center rounded-full transition-transform group-hover:scale-[1.04] ${plein ? "bg-encre text-fond" : "bg-surface-pleine text-encre"}`;
+  const corps = (
+    <>
+      <span className={rond}>{occupe ? <Loader2 className="h-5 w-5 animate-spin" /> : <Icone className="h-5 w-5" strokeWidth={1.8} />}</span>
+      <span className="max-w-[120px] text-center text-[15px] leading-[1.35] text-encre">{mot}</span>
+    </>
+  );
+  const cls = "group flex w-[120px] flex-col items-center gap-2.5";
+  return href
+    ? <a href={href} target="_blank" rel="noreferrer" className={cls}>{corps}</a>
+    : <button type="button" onClick={onClick} className={cls} style={{ background: "transparent" }}>{corps}</button>;
+}
+
+function EnteteBloc({ titre, droite = null }) {
+  return (
+    <div className="mb-3 flex items-baseline justify-between gap-3 px-1">
+      <h2 className="m-0 text-[24px] font-normal tracking-[-0.01em] text-encre">{titre}</h2>
+      {droite && <span className="text-[15px] text-ardoise">{droite}</span>}
     </div>
   );
 }
 
-function Chiffre({ label, valeur, note, teinte = J["encre"] }) {
+function Ligne({ Icone, titre, detail, valeur, alerte = false }) {
   return (
-    <div className="px-5 py-4 border border-trait rounded-[16px] bg-fond min-w-0">
-      <p className="m-0 font-mono text-[11px] tracking-[.18em] uppercase text-brume">{label}</p>
-      <p className="m-0 mt-1.5 text-[24px] font-light tabular-nums leading-none" style={{ color: teinte }}>{valeur}</p>
-      {note && <p className="m-0 mt-1.5 text-[12.5px] text-ardoise">{note}</p>}
+    <div className="flex items-center gap-4 px-6 py-4">
+      <span className="grid h-12 w-12 flex-none place-items-center rounded-full bg-relief text-encre"><Icone className="h-[18px] w-[18px]" strokeWidth={1.7} /></span>
+      <div className="min-w-0 flex-1">
+        <p className="m-0 text-[16px] leading-[1.3] text-encre">{titre}</p>
+        {detail && <p className={`m-0 mt-0.5 text-[13.5px] leading-[1.4] ${alerte ? "text-alerte" : "text-ardoise"}`}>{detail}</p>}
+      </div>
+      <span className="flex-none text-[18px] tabular-nums text-encre">{valeur}</span>
     </div>
+  );
+}
+
+const CARTE = "rounded-[16px] bg-surface-pleine";
+
+function exporterCsv(f) {
+  const tete = ["Jour", ...f.colonnes, "Total"];
+  const lignes = f.jours.map((j) => [j.jour, ...f.colonnes.map((c) => (j.montants[c] || 0).toFixed(2)), j.total.toFixed(2)]);
+  const csv = [tete, ...lignes].map((l) => l.join(";")).join("\n");
+  const url = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `couts-ia-${f.jours[0]?.jour || ""}-${f.jours.at(-1)?.jour || ""}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function FactureAnthropic() {
+  const [periode, setPeriode] = useState(7);
+  const qc = useQueryClient();
+  const c = useCouleurs();
+  const cle = ["couts-anthropic", periode];
+  const { data, isLoading, isError, error, isFetching } = useQuery({
+    queryKey: cle,
+    queryFn: () => base44.request("GET", `/api/monitoring/couts-anthropic?jours=${periode * 2}`),
+    staleTime: 5 * 60 * 1000,
+  });
+  const actualiser = async () => {
+    const frais = await base44.request("GET", `/api/monitoring/couts-anthropic?jours=${periode * 2}&forcer=1`);
+    qc.setQueryData(cle, frais);
+  };
+  const f = data?.facture;
+  const b = data?.budget;
+  const lue = f?.configure && !f?.erreur && f?.jours;
+
+  // La période et celle d'avant, en jours complets.
+  const calc = useMemo(() => {
+    if (!lue) return null;
+    const complets = f.jours.filter((j) => !j.en_cours);
+    const courant = complets.slice(-periode);
+    const avant = complets.slice(-periode * 2, -periode);
+    const moy = (l) => (l.length ? l.reduce((s, j) => s + j.total, 0) / l.length : null);
+    const moyenne = moy(courant);
+    const moyAvant = moy(avant);
+    const total = courant.reduce((s, j) => s + j.total, 0);
+    const postes = f.colonnes.map((col) => ({ col, parJour: courant.length ? courant.reduce((s, j) => s + (j.montants[col] || 0), 0) / courant.length : 0 }))
+      .filter((p) => p.parJour > 0).sort((x, y) => y.parJour - x.parJour);
+    const pire = courant.reduce((m, j) => (!m || j.total > m.total ? j : m), null);
+    const recherches = postes.find((p) => /recherche/i.test(p.col));
+    return {
+      courant, moyenne, total, postes, pire,
+      variation: moyenne != null && moyAvant ? (moyenne - moyAvant) / moyAvant : null,
+      recherchesParJour: recherches ? recherches.parJour / PRIX_RECHERCHE : 0,
+      enCours: f.jours.find((j) => j.en_cours) || null,
+    };
+  }, [lue, f, periode]);
+
+  return (
+    <>
+      {/* La dépense moyenne par jour, en grand, au centre. */}
+      <section className="flex flex-col items-center pb-14 pt-16 text-center max-md:pt-10">
+        <p className="m-0 text-[17px] text-ardoise">Dépense moyenne par jour</p>
+        <p className="m-0 mt-3"><Montant valeur={calc?.moyenne ?? null} taille="text-[clamp(64px,9vw,112px)]" petit="text-[clamp(34px,4.4vw,56px)]" /></p>
+        {calc && <Evolution variation={calc.variation} jours={periode} className="mt-5" />}
+        <div className="mt-12 flex flex-wrap justify-center gap-x-6 gap-y-5">
+          <BoutonRond Icone={RefreshCw} mot="Actualiser" plein onClick={actualiser} occupe={isFetching} />
+          <BoutonRond Icone={Download} mot="Exporter" onClick={() => lue && exporterCsv(f)} />
+          <BoutonRond Icone={Gauge} mot="Limite de dépense" href={CONSOLE_LIMITES} />
+        </div>
+      </section>
+
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,9fr)]">
+        {/* À gauche : par poste, puis la journée en cours. */}
+        <div className="min-w-0">
+          <EnteteBloc titre="Par poste" droite={calc ? `${calc.postes.length} poste${calc.postes.length > 1 ? "s" : ""}` : null} />
+          <div className={`${CARTE} py-2`}>
+            {!calc ? (
+              <p className="m-0 px-6 py-5 text-[13.5px] text-brume">{isLoading ? "Lecture de la facture…" : "La facture n'est pas lue."}</p>
+            ) : calc.postes.map((p) => (
+              <Ligne key={p.col} Icone={iconeDuPoste(p.col)} titre={p.col}
+                detail={/recherche/i.test(p.col) ? `≈ ${nombreFr(calc.recherchesParJour, 0)} recherches par jour` : `${nombreFr(calc.moyenne ? (p.parJour / calc.moyenne) * 100 : 0, 0)} % de la dépense`}
+                valeur={dollars(p.parJour)} />
+            ))}
+          </div>
+
+          <div className="mt-8">
+            <EnteteBloc titre="Aujourd'hui" droite="plafond" />
+            <div className={`${CARTE} py-2`}>
+              {b && (
+                <>
+                  <Ligne Icone={Wallet} titre="Dépensé sur ce serveur" detail={b.depense >= b.plafond ? "Plafond atteint : l'IA reprend à minuit" : `Plafond ${b.plafond} € par jour`}
+                    alerte={b.depense >= b.plafond * 0.8} valeur={eurosBudget(b.depense)} />
+                  <Ligne Icone={Moon} titre="Dont tâches de fond" detail={b.fond >= b.plafond_fond ? "Arrêtées jusqu'à minuit" : `Arrêtées à ${b.plafond_fond} €`}
+                    alerte={b.fond >= b.plafond_fond} valeur={eurosBudget(b.fond)} />
+                </>
+              )}
+              {calc?.enCours && <Ligne Icone={Clock} titre="Facture du jour" detail="Incomplète : 4 à 24 h de retard" valeur={dollars(calc.enCours.total)} />}
+            </div>
+          </div>
+        </div>
+
+        {/* À droite : la dépense jour par jour. */}
+        <div className="min-w-0">
+          <EnteteBloc titre="Dépense" droite="facture Anthropic" />
+          <div className={`${CARTE} p-7 max-md:p-5`}>
+            {isLoading ? (
+              <p className="m-0 py-10 text-[13.5px] text-ardoise inline-flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Lecture de la facture…</p>
+            ) : isError ? (
+              <p className="m-0 py-6 text-[13.5px] text-alerte">{error?.message || "Facture illisible."}</p>
+            ) : f && !f.configure ? (
+              <p className="m-0 py-6 text-[15px] leading-[1.6] text-ardoise max-w-[60ch]">
+                La facture se lit avec une clé d'administration Anthropic. Créez-la dans la Console (Settings, Admin keys), puis
+                posez-la en <code className="text-menthe">ANTHROPIC_ADMIN_KEY</code> sur le serveur. Elle ne sert qu'à lire les coûts.
+              </p>
+            ) : f?.erreur ? (
+              <p className="m-0 py-6 text-[13.5px] text-alerte">{f.erreur}</p>
+            ) : calc && (
+              <>
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div>
+                    <Montant valeur={calc.total} />
+                    <Evolution variation={calc.variation} jours={periode} className="mt-2.5" />
+                  </div>
+                  <div className="inline-flex rounded-full bg-relief p-1">
+                    {PERIODES.map(([n, mot]) => (
+                      <button key={n} type="button" onClick={() => setPeriode(n)} aria-pressed={periode === n}
+                        className={`h-9 rounded-full px-4 text-[14px] transition-colors ${periode === n ? "bg-surface-pleine text-encre shadow-sm" : "text-ardoise hover:text-encre"}`}
+                        style={periode === n ? undefined : { background: "transparent" }}>{mot}</button>
+                    ))}
+                  </div>
+                </div>
+                <div className="mt-6 h-[300px]">
+                  <ResponsiveContainer>
+                    <AreaChart data={calc.courant} margin={{ top: 8, right: 4, left: 4, bottom: 0 }}>
+                      <defs>
+                        <linearGradient id="k-couts-degrade" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor={c.menthe} stopOpacity={0.28} />
+                          <stop offset="100%" stopColor={c.menthe} stopOpacity={0} />
+                        </linearGradient>
+                      </defs>
+                      <XAxis dataKey="jour" tickFormatter={jourAxe} tick={{ fill: c.ardoise, fontSize: 13 }} tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={24} dy={8} />
+                      <YAxis hide domain={[0, "auto"]} />
+                      <Tooltip cursor={{ stroke: c.ardoise, strokeWidth: 1 }}
+                        content={({ active, payload }) => active && payload?.length ? <Bulle titre={jourCourt(payload[0].payload.jour)} lignes={[{ nom: "Dépense", valeur: dollars(payload[0].payload.total), couleur: c.menthe }]} /> : null} />
+                      {calc.moyenne != null && <ReferenceLine y={calc.moyenne} stroke={c.brume} strokeDasharray="4 4" />}
+                      <Area dataKey="total" type="monotone" stroke={c.menthe} strokeWidth={2} fill="url(#k-couts-degrade)" isAnimationActive={false} />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+                <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  {[
+                    ["Moyenne par jour", dollars(calc.moyenne)],
+                    ["Jour le plus cher", calc.pire ? `${dollars(calc.pire.total)} · ${jourAxe(calc.pire.jour)}` : "—"],
+                    ["Recherches web", `≈ ${nombreFr(calc.recherchesParJour, 0)} / jour`],
+                  ].map(([l, v]) => (
+                    <div key={l} className="rounded-[14px] bg-relief px-4 py-3">
+                      <p className="m-0 text-[13.5px] text-ardoise">{l}</p>
+                      <p className="m-0 mt-1 text-[18px] tabular-nums text-encre">{v}</p>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Le détail jour par jour, poste par poste. */}
+      {calc && (
+        <section className="mt-12">
+          <EnteteBloc titre="Jour par jour" droite={`${calc.courant.length} jours complets`} />
+          <div className={`${CARTE} overflow-x-auto`}>
+            <table className="w-full min-w-[640px] border-collapse text-[14px]">
+              <thead>
+                <tr>
+                  <th className="px-6 pb-2 pt-5 text-left text-[13.5px] font-normal text-ardoise">Jour</th>
+                  {f.colonnes.map((col) => <th key={col} className="px-4 pb-2 pt-5 text-right text-[13.5px] font-normal text-ardoise">{col}</th>)}
+                  <th className="px-6 pb-2 pt-5 text-right text-[13.5px] font-normal text-ardoise">Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...calc.courant].reverse().map((j) => (
+                  <tr key={j.jour} className="border-t border-trait">
+                    <td className="whitespace-nowrap px-6 py-3 text-encre">{jourCourt(j.jour)}</td>
+                    {f.colonnes.map((col) => <td key={col} className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-ardoise">{j.montants[col] ? dollars(j.montants[col]) : "–"}</td>)}
+                    <td className="whitespace-nowrap px-6 py-3 text-right tabular-nums text-encre">{dollars(j.total)}</td>
+                  </tr>
+                ))}
+                <tr className="border-t border-bord-doux">
+                  <td className="whitespace-nowrap px-6 pb-5 pt-3 text-encre">Moyenne par jour</td>
+                  {f.colonnes.map((col) => <td key={col} className="whitespace-nowrap px-4 pb-5 pt-3 text-right tabular-nums text-encre">{dollars(calc.courant.reduce((s, j) => s + (j.montants[col] || 0), 0) / (calc.courant.length || 1))}</td>)}
+                  <td className="whitespace-nowrap px-6 pb-5 pt-3 text-right tabular-nums text-encre">{dollars(calc.moyenne)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+    </>
   );
 }
 
 export default function CoutsIA() {
   const user = useUser();
-  const [jours, setJours] = useState(30);
-
-  const { data, isLoading, isError, error } = useQuery({
-    queryKey: ["couts-par-action", jours],
-    queryFn: () => base44.request("GET", `/api/monitoring/couts-par-action?jours=${jours}`),
-    enabled: user?.role === "admin",
-    staleTime: 60 * 1000,
-  });
-
   if (user && user.role !== "admin") {
-    return <div className="min-h-screen bg-fond text-ardoise px-6 py-16 text-center text-[13.5px]">Réservé aux administrateurs.</div>;
+    return <div className="min-h-screen px-6 py-16 text-center text-[13.5px] text-ardoise">Réservé aux administrateurs.</div>;
   }
-
-  const actions = data?.actions || [];
-  const gestes = actions.filter((a) => !a.fond);
-  const fonds = actions.filter((a) => a.fond);
-  const plusCher = gestes[0] || null;
-
-  const Tableau = ({ titre, sous, lignes }) => (
-    <section className="mt-8">
-      <div className="flex items-baseline gap-3 flex-wrap mb-3">
-        <h2 className="m-0 text-[18px] font-semibold text-encre">{titre}</h2>
-        <span className="text-[12.5px] text-brume">{sous}</span>
-      </div>
-      {lignes.length === 0 ? (
-        <p className="m-0 py-6 text-[13.5px] text-brume">Aucun geste de ce type sur la période.</p>
-      ) : (
-        <div className="overflow-x-auto border border-trait rounded-[16px]">
-          <table className="w-full border-collapse text-[13.5px] min-w-[720px]">
-            <thead>
-              <tr className="bg-surface">
-                {["Geste", "Coût courant", "Moyenne", "Le plus cher", "Volume", "Durée"].map((h, i) => (
-                  <th key={h} className={`text-left font-normal font-mono text-[11px] tracking-[.16em] uppercase text-brume px-4 py-2.5 border-b border-trait ${i > 0 ? "text-right" : ""}`}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {lignes.map((a) => (
-                <tr key={a.cle} className="align-top border-b border-trait last:border-b-0">
-                  <td className="px-4 py-3">
-                    <p className="m-0 text-encre">{a.libelle}</p>
-                    <p className="m-0 mt-0.5 text-[11px] text-brume">{a.ou}</p>
-                  </td>
-                  {/* La médiane d'abord : une moyenne se fait emporter par un
-                      dossier hors norme, et c'est le cas courant qu'on veut. */}
-                  <td className="px-4 py-3 text-right tabular-nums text-encre whitespace-nowrap">
-                    {euros(a.mediane)}
-                    <span className="block text-[11px] text-brume">{a.unite}</span>
-                  </td>
-                  <td className="px-4 py-3 text-right tabular-nums text-ardoise whitespace-nowrap">{euros(a.moyenne)}</td>
-                  <td className="px-4 py-3 text-right tabular-nums text-ardoise whitespace-nowrap">{euros(a.maxi)}</td>
-                  <td className="px-4 py-3 text-right tabular-nums text-ardoise whitespace-nowrap">
-                    {a.unites}
-                    <span className="block text-[11px] text-brume">{euros(a.cout)} au total</span>
-                  </td>
-                  <td className="px-4 py-3 text-right tabular-nums text-brume whitespace-nowrap">{duree(a.duree_moyenne_ms)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </section>
-  );
-
   return (
-    <div className="min-h-screen bg-fond text-encre px-5 md:px-10 py-8 md:py-12">
-      <div className="max-w-[1180px] mx-auto">
-
-        <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
-          <div>
-            <OngletsSuivi className="mb-3.5" />
-            <h1 className="m-0 text-[34px] max-md:text-[24px] font-light tracking-[-0.02em] leading-[1.05]">Ce que coûte chaque geste</h1>
-          </div>
-          <div className="inline-flex rounded-full border border-bord-doux p-0.5">
-            {FENETRES.map((f) => (
-              <button
-                key={f.jours}
-                onClick={() => setJours(f.jours)}
-                className={`px-3.5 py-1.5 rounded-full text-[12.5px] transition-colors ${jours === f.jours ? "bg-menthe rounded-full text-sur-menthe font-semibold" : "text-ardoise hover:text-encre"}`}
-              >
-                {f.mot}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {isLoading ? (
-          <p className="m-0 py-16 text-center text-[13.5px] text-ardoise inline-flex items-center gap-2 w-full justify-center">
-            <Loader2 className="w-4 h-4 animate-spin" /> Lecture du journal…
-          </p>
-        ) : isError ? (
-          <p className="m-0 py-16 text-center text-[13.5px] text-alerte">{error?.message || "Journal illisible."}</p>
-        ) : (
-          <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              <Chiffre label={`Dépensé sur ${FENETRES.find((f) => f.jours === jours)?.mot || `${jours} jours`}`} valeur={euros(data.total)} note={`${actions.reduce((n, a) => n + a.gestes, 0)} gestes mesurés`} />
-              <Chiffre
-                label="Le geste le plus cher"
-                valeur={plusCher ? euros(plusCher.mediane) : "—"}
-                note={plusCher ? `${plusCher.libelle.toLowerCase()}, ${plusCher.unite}` : "aucun geste sur la période"}
-                teinte={J["ambre"]}
-              />
-              <Chiffre
-                label="Part en tâche de fond"
-                valeur={pourcent(data.part_fond)}
-                note="dépensé sans que personne clique"
-                teinte={data.part_fond > 0.4 ? J["alerte"] : J["encre"]}
-              />
-              <Chiffre
-                label="Servi par le cache"
-                valeur={pourcent(data.part_cache)}
-                note={data.part_cache < 0.05 ? "le cache n'a pas encore mordu" : "à un dixième du prix plein"}
-                teinte={data.part_cache < 0.05 ? J["ardoise"] : J["menthe"]}
-              />
-            </div>
-
-            <Tableau titre="Ce que vous déclenchez" sous="un geste, une unité, son prix courant" lignes={gestes} />
-            <Tableau titre="Ce qui tourne sans vous" sous="personne ne clique, la dépense part quand même" lignes={fonds} />
-
-            {data.non_classees?.length > 0 && (
-              <p className="m-0 mt-4 text-[12.5px] text-brume">
-                Non rangé dans un geste : {data.non_classees.map((n) => `${n.operation} (${euros(n.cout)})`).join(" · ")}. À classer dans <code className="text-menthe-clair">server/llm-couts.js</code>.
-              </p>
-            )}
-
-            {/* ---- Ce qu'on peut faire, avec l'état réel de chaque levier ---- */}
-            <section className="mt-12">
-              <div className="flex items-baseline gap-3 flex-wrap mb-1">
-                <h2 className="m-0 text-[18px] font-semibold text-encre">Ce qu'on peut faire</h2>
-                <span className="text-[12.5px] text-brume">chaque levier, son effet mesuré, et où il se règle</span>
-              </div>
-              {/* Les leviers viennent du serveur (server/llm-couts.js) :
-                  l'état de la plateforme les lit aussi, et deux listes qui
-                  divergent valent moins qu'une. */}
-              <div className="mt-4 flex flex-col gap-2.5">
-                {(data.leviers || []).map((l) => <Levier key={l.cle} {...l} />)}
-              </div>
-            </section>
-
-            <p className="m-0 mt-10 pt-5 border-t border-trait text-[12.5px] text-brume max-w-[76ch]">
-              Les montants viennent du journal des coûts, converti en euros au taux de {String(EUR_PAR_USD).replace(".", ",")}.
-              Le coût courant est la médiane, pas la moyenne : un dossier hors norme ne doit pas fausser ce que vous payez d'habitude.
-              Le détail appel par appel reste sur la page Suivi.
-            </p>
-          </>
-        )}
+    <div className="min-h-screen text-encre">
+      <div className="mx-auto max-w-[1500px] px-5 py-[22px] md:px-8">
+        <TitrePage titre="Coûts IA" />
+        <FactureAnthropic />
       </div>
     </div>
   );

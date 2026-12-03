@@ -13,7 +13,8 @@
 import 'dotenv/config';
 import { corrigerKlocka, VOCABULAIRE } from './klocka-nom.js';
 import Anthropic from '@anthropic-ai/sdk';
-import { enregistrerUsage } from './llm-couts.js';
+import { enregistrerUsage, personneCourante } from './llm-couts.js';
+import { verifierBudget } from './budget-ia.js';
 
 const GEMINI_KEY = process.env.GEMINI_API_KEY || process.env.GOOGLE_AI_API_KEY || '';
 const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.6-flash';
@@ -51,8 +52,23 @@ const anthropic =
     ? // Le SDK réessaie lui-même les 429, les 5xx et les coupures réseau ; on
       // lui laisse plus de tentatives que les deux par défaut, l'extraction
       // arrivant par rafales. Le délai couvre les réponses longues.
-      new Anthropic({ apiKey: ANTHROPIC_KEY, maxRetries: 4, timeout: 10 * 60 * 1000 })
+      sousPlafond(new Anthropic({ apiKey: ANTHROPIC_KEY, maxRetries: 4, timeout: 10 * 60 * 1000 }))
     : null;
+
+// Le plafond du jour devant chaque appel (3 déc. 2026, budget-ia.js) : posé sur le client lui-même, il vaut
+// pour tous les appels, même ceux qu'aucune mesure n'enveloppe. Une personne connectée passe jusqu'au
+// plafond du jour ; sans personne, c'est une tâche de fond, arrêtée plus tôt.
+function garderBudget() { verifierBudget({ fond: !personneCourante() }); }
+function sousPlafond(client) {
+  const m = client.messages;
+  const creer = m.create.bind(m);
+  m.create = (...args) => { garderBudget(); return creer(...args); };
+  if (typeof m.stream === 'function') {
+    const flot = m.stream.bind(m);
+    m.stream = (...args) => { garderBudget(); return flot(...args); };
+  }
+  return client;
+}
 
 /** Pure : un résultat d'outil qui est un échec (refus ok:false, erreur levée, champ error ou erreur). */
 const estResultatEnEchec = (r) => !!(r && typeof r === 'object' && (r.ok === false || r.error || r.erreur));
@@ -165,6 +181,7 @@ function delaiRetryDe(data) {
 }
 
 async function geminiGenerate({ systemInstruction, contents, tools, json, tentatives = null }) {
+  garderBudget();
   const body = {
     contents,
     ...(systemInstruction ? { systemInstruction: { parts: [{ text: systemInstruction }] } } : {}),
@@ -243,15 +260,33 @@ function geminiParts(data) {
 // n'est configuré : l'appelant traite l'étape comme simplement absente.
 // ---------------------------------------------------------------------------
 
+// Le nombre de recherches d'un appel : 5 par défaut (RECHERCHE_WEB_MAX), moins quand l'appelant le dit (3 déc. 2026 :
+// la préparation des cartes de la Prospection en demande 2 ; le 2 déc., 1 245 recherches en ligne, 12,45 $ à elles seules).
+function plafondRecherches(voulu) {
+  const defaut = Math.max(1, Number(process.env.RECHERCHE_WEB_MAX) || 5);
+  const n = Number(voulu);
+  return Number.isFinite(n) && n >= 1 ? Math.min(Math.floor(n), defaut) : defaut;
+}
+
+// La recherche légère (3 déc. 2026, Jules : « le max utile sans être aussi coûteux ») : les cartes de la Prospection
+// (noms, photos, page de la personne, site d'une agence) cherchent avec Haiku 5.5, vingt fois moins cher au jeton que
+// Sonnet. Essayé le même jour : Haiku 5.5 accepte la version actuelle de l'outil mais n'y lance aucune recherche ; avec
+// la version de base (web_search_20250305), il cherche et répond. RECHERCHE_LEGERE_MODELE règle le modèle.
+export const MODELE_RECHERCHE_LEGERE = (process.env.RECHERCHE_LEGERE_MODELE || 'claude-haiku-5-5').trim();
+const outilRecherche = (modele) => (/haiku/.test(modele) ? 'web_search_20250305' : 'web_search_20260209');
+
 /** Recherche web côté Anthropic : outil serveur, exécuté chez eux. */
-async function rechercheAnthropic(prompt) {
+async function rechercheAnthropic(prompt, { recherches = null, modele = null } = {}) {
+  const choisi = modele || ANTHROPIC_MODEL;
   const message = await anthropic.messages.create({
-    model: ANTHROPIC_MODEL,
+    model: choisi,
     max_tokens: 16000,
-    tools: [{ type: 'web_search_20260209', name: 'web_search' }],
+    // Cinq recherches au plus par appel (3 déc. 2026) : sans limite, le modèle cherchait tant qu'il voulait et chaque
+    // page lue entrait dans la question (90 000 jetons par appel le 18 novembre). RECHERCHE_WEB_MAX règle le nombre.
+    tools: [{ type: outilRecherche(choisi), name: 'web_search', max_uses: plafondRecherches(recherches) }],
     messages: [{ role: 'user', content: prompt }],
   });
-  compter(ANTHROPIC_MODEL, message.usage);
+  compter(choisi, message.usage);
 
   const blocs = message.content || [];
   const text = blocs
@@ -286,6 +321,7 @@ async function rechercheAnthropic(prompt) {
 
 /** Recherche web côté Gemini : la recherche Google intégrée (google_search). */
 async function rechercheGemini(prompt) {
+  garderBudget();
   const body = {
     contents: [{ role: 'user', parts: [{ text: prompt }] }],
     tools: [{ google_search: {} }],
@@ -322,7 +358,7 @@ async function rechercheGemini(prompt) {
  * l'envoie à Gemini et sa recherche Google, quel que soit LLM_PROVIDER ; si Gemini ne répond pas (panne, quota), elle repasse
  * par Claude. `via` force un fournisseur (comparaison).
  */
-export async function invokeLLMGrounded({ prompt, via = null } = {}) {
+export async function invokeLLMGrounded({ prompt, via = null, recherches = null, modele = null } = {}) {
   const voulu = String(via || process.env.RECHERCHE_WEB || provider || '').trim().toLowerCase();
   if (voulu === 'gemini' && GEMINI_KEY) {
     try {
@@ -330,11 +366,11 @@ export async function invokeLLMGrounded({ prompt, via = null } = {}) {
     } catch (e) {
       if (via || !ANTHROPIC_KEY) throw e;
       console.warn(`[recherche web] Gemini : ${e?.message || e} ; repli sur Claude.`);
-      return { ...(await rechercheAnthropic(prompt)), via: 'anthropic' };
+      return { ...(await rechercheAnthropic(prompt, { recherches, modele })), via: 'anthropic' };
     }
   }
   if ((voulu === 'anthropic' || voulu === 'claude' || provider === 'anthropic') && ANTHROPIC_KEY) {
-    const r = await rechercheAnthropic(prompt);
+    const r = await rechercheAnthropic(prompt, { recherches, modele });
     return r ? { ...r, via: 'anthropic' } : r;
   }
   if (GEMINI_KEY) return rechercheGemini(prompt);
@@ -349,6 +385,7 @@ function compter(modele, usage) {
     sortie: usage.output_tokens ?? usage.candidatesTokenCount ?? 0,
     cache_lecture: usage.cache_read_input_tokens ?? usage.cachedContentTokenCount ?? 0,
     cache_ecriture: usage.cache_creation_input_tokens ?? 0,
+    recherches: usage.server_tool_use?.web_search_requests ?? 0,
   });
 }
 

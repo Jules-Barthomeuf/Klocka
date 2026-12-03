@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from "react";
+import React from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, ChevronRight, Sparkles } from "lucide-react";
+import { Check, Sparkles } from "lucide-react";
 import { LARGEUR_BARRE_DOSSIER, MARGE_BARRE_DOSSIER } from "@/lib/barre-dossier";
 import { gestesBarre, publierBarre, useEtatBarre } from "@/lib/barre-dossier-etat";
 import { ETAPES_MENU } from "@/lib/dossiers-architecture";
@@ -42,16 +42,15 @@ function Titre({ p }) {
 export default function BarreEtapesDossier({ vueParDefaut = null }) {
   const { vue: vuePubliee, faites, groupes, partie, occupe, ia, iaOuverte } = useEtatBarre();
   const vue = vuePubliee || vueParDefaut;
-  // L'Analyse se déplie quand on y est ; un clic sur son nom la replie.
-  const [deplie, setDeplie] = useState(true);
-  useEffect(() => { if (vue === "analyse") setDeplie(true); }, [vue]);
-
+  // L'Analyse reste toujours dépliée, à toutes les étapes, et ne se replie nulle part (2 déc. 2026, Jules : « laisse
+  // toujours ouverte la partie Analyse, on ne peut la fermer nulle part ; dans Projet, on la voit quand même »).
   const aller = (id) => {
     if (id === vue) return;
     publierBarre({ vue: id });
     gestesBarre.onAller?.(id);
   };
-  const choisirPartie = (cle) => { publierBarre({ partie: cle }); gestesBarre.onPartie?.(cle); };
+  // Une partie choisie depuis une autre étape mène à l'Analyse, sur cette partie.
+  const choisirPartie = (cle) => { publierBarre({ partie: cle, vue: "analyse" }); gestesBarre.onPartie?.(cle); };
 
   return (
     <motion.div initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={DOUX}
@@ -61,23 +60,17 @@ export default function BarreEtapesDossier({ vueParDefaut = null }) {
         {ETAPES.map((e) => {
           const analyse = e.id === "analyse";
           const ouverte = vue === e.id;
-          const depliee = analyse && ouverte && deplie && groupes.some((g) => g.length);
-          // Une étape sans parties, ouverte, s'éclaire ; l'Analyse ouverte s'éclaire par sa partie (repliée : par son nom).
+          const depliee = analyse && groupes.some((g) => g.length);
+          // Une étape sans parties, ouverte, s'éclaire ; l'Analyse ouverte s'éclaire par sa partie (sans parties : par son nom).
           const eclairee = ouverte && (!analyse || !depliee);
           return (
             <div key={e.id} className="mb-0.5">
-              <button type="button" disabled={occupe} aria-expanded={analyse ? depliee : undefined} aria-current={eclairee ? "page" : undefined}
-                onClick={() => {
-                  if (analyse && ouverte) { setDeplie((d) => !d); return; }
-                  if (analyse) setDeplie(true);
-                  aller(e.id);
-                }}
+              <button type="button" disabled={occupe} aria-current={eclairee ? "page" : undefined} onClick={() => aller(e.id)}
                 className="relative flex h-9 w-full items-center gap-2 rounded-[8px] px-2.5 text-left text-[14px] text-encre transition-colors hover:bg-relief"
                 style={{ background: "transparent" }}>
                 {eclairee && <Surlignage />}
                 <span className="relative min-w-0 flex-1 truncate">{e.label}</span>
                 {faites.includes(e.id) && <Check className="relative h-3.5 w-3.5 flex-none text-menthe" strokeWidth={2} aria-label="faite" />}
-                {analyse && <ChevronRight className={`relative h-3.5 w-3.5 flex-none text-brume transition-transform duration-200 ${depliee ? "rotate-90" : ""}`} />}
               </button>
               <AnimatePresence initial={false}>
                 {depliee && (
@@ -87,7 +80,8 @@ export default function BarreEtapesDossier({ vueParDefaut = null }) {
                         <React.Fragment key={i}>
                           {i > 0 && <span aria-hidden="true" className="block h-3" />}
                           {g.map((p) => {
-                            const choisie = partie === p.cle;
+                            // La partie s'éclaire quand on est dans l'Analyse ; ailleurs, la liste reste là, sans choix.
+                            const choisie = vue === "analyse" && partie === p.cle;
                             return (
                               <button key={p.cle} type="button" onClick={() => choisirPartie(p.cle)} aria-current={choisie ? "page" : undefined}
                                 className={`relative flex h-8 w-full items-center rounded-[8px] px-2.5 text-left text-[14px] transition-colors ${choisie ? "text-encre" : "text-craie hover:bg-relief hover:text-encre"}`}

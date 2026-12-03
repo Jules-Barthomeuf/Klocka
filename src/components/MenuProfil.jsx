@@ -4,7 +4,8 @@ import { ArrowUp, Loader2 } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/avis";
 import { useLocation, useNavigate } from "react-router-dom";
-import { ChartColumn, CircleUser, Lightbulb, LogOut, Mail, MapPin, Mic, Settings, ShieldCheck, TrendingUp } from "lucide-react";
+import { ChartColumn, ChevronDown, CircleUser, Coins, Ellipsis, Lightbulb, LogOut, Mail, MapPin, Mic, Settings, ShieldCheck, UserRoundSearch } from "lucide-react";
+import { FenetreEnTantQue } from "@/components/auth/EnTantQue";
 import { usePersonnalisation } from "@/components/providers/PersonnalisationProvider";
 import { VERRE } from "@/lib/verre";
 import { createPageUrl } from "@/utils";
@@ -16,7 +17,7 @@ import { GROUPE_PARAMETRES, masquesDe } from "@/lib/menu";
 // #apparence…) ; depuis le même jour, une rangée des seules entrées du Compte, et « Voir plus » vers les Paramètres. Les
 // sections suivent celles de la page, telles que la session des Paramètres les a posées le même jour.
 
-const ICONES = { profil: CircleUser, mails: Mail, agent: MapPin, habilitations: ShieldCheck, suivi: ChartColumn, statistiques: TrendingUp, feedback: Lightbulb };
+const ICONES = { profil: CircleUser, mails: Mail, agent: MapPin, habilitations: ShieldCheck, suivi: ChartColumn, feedback: Lightbulb };
 
 const initiales = (nom) => String(nom || "").trim().split(/[\s.@_-]+/).filter(Boolean).slice(0, 2).map((m) => m[0].toUpperCase()).join("") || "?";
 
@@ -39,8 +40,8 @@ export function entreesDuMenu({ user, vue }) {
     equipe && ["mails", "Mails", "Personnalisation", "mails"],
     ["apparence", "Apparence", "Personnalisation", "apparence"],
     mandataire && ["habilitations", "Habilitations", "Personnalisation", "habilitations"],
-    // Statistiques, sortie de la barre de gauche, et le Feedback (25 nov. 2026, Jules : « mets feedback dans la carte compte »).
-    equipe && !fermees.includes("Statistiques") && ["statistiques", "Statistiques", "Statistiques", null],
+    // Le Feedback (25 nov. 2026, Jules : « mets feedback dans la carte compte »). Statistiques est passée dans les onglets du
+    // Suivi le 3 déc. 2026 (Jules : « Statistiques mets dans Suivi »).
     equipe && !fermees.includes("Monitoring") && ["suivi", "Suivi", "Monitoring", null],
     // Toujours là : le champ s'ouvre dans la carte et envoie la remarque, sans passer par la page des remarques.
     ["feedback", "Feedback", equipe ? "AdminSuggestions" : "Feedback", null],
@@ -73,7 +74,10 @@ function ChampFeedback({ user, texte, setTexte, onEnvoye }) {
   });
   const pret = texte.trim().length > 0 && !envoyer.isPending;
   return (
-    <div className="px-2.5 pb-2 pt-1 duration-150 animate-in fade-in slide-in-from-top-1">
+    // Hors de la carte, à gauche de l'entrée Feedback (3 déc. 2026, Jules : « la fenêtre de feedback qui s'ouvre, mets-la
+    // à gauche de Feedback en dehors de la card ») : une petite carte du même gris, à sa hauteur. Au téléphone, la carte
+    // du profil occupe déjà la largeur : le champ reste dessous, dans la carte.
+    <div className="k-verre-menu rounded-[16px] px-2.5 pb-2 pt-1 duration-150 animate-in fade-in sm:absolute sm:right-[calc(100%+20px)] sm:top-[-8px] sm:w-[300px] sm:p-2.5 sm:slide-in-from-right-1 max-sm:!shadow-none">
       <div className="rounded-[12px] border border-trait px-3 pb-1.5 pt-2 transition-colors focus-within:border-bord-vif">
         <textarea autoFocus value={texte} onChange={(e) => setTexte(e.target.value)} rows={3} placeholder="Une remarque, un bug, une idée…" aria-label="Votre remarque"
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (pret) envoyer.mutate(); } }}
@@ -99,9 +103,13 @@ export default function MenuProfil({ user, vue = "admin", onDeconnexion = null, 
   const { prefs, changer } = usePersonnalisation();
   const [ouvert, setOuvert] = useState(false);
   const [feedback, setFeedback] = useState(false);
+  const [enTantQue, setEnTantQue] = useState(false);
+  // « Autre » (3 déc. 2026, Jules : « un truc Autre avec dedans Mails, Se connecter en tant que et Paramètres ») : replié
+  // par défaut, il s'ouvre au survol ou d'un clic, sous lui.
+  const [autre, setAutre] = useState(false);
   // Le brouillon reste si la carte se ferme (un clic ailleurs) : on le retrouve en revenant sur Feedback.
   const [brouillon, setBrouillon] = useState("");
-  useEffect(() => { if (!ouvert) setFeedback(false); }, [ouvert]);
+  useEffect(() => { if (!ouvert) { setFeedback(false); setAutre(false); } }, [ouvert]);
   // Le champ suit la souris (25 nov. 2026, Jules : « on passe la souris ça ouvre le feedback, on bouge la souris autre
   // part ça ferme le champ de texte ») : il se replie dès qu'elle quitte l'entrée Feedback et son champ.
   const replier = useRef(null);
@@ -138,11 +146,21 @@ export default function MenuProfil({ user, vue = "admin", onDeconnexion = null, 
         className={`grid place-items-center rounded-full border-[1.5px] p-[3px] transition-colors ${ouvert ? "border-encre/70" : "border-bord-vif hover:border-encre/60"}`} style={{ background: "transparent" }}>
         <Avatar user={user} taille={40} />
       </button>
+      {user.gere_les_acces && <FenetreEnTantQue ouvert={enTantQue} onFermer={() => setEnTantQue(false)} />}
       {/* La carte sur le modèle de Jules (25 nov. 2026, une capture : « une carte un peu comme ça, ce ne sont pas les bons
           menus ») : la photo, le nom en gras et l'espace ; les entrées du Compte, une par ligne avec son icône ; l'apparence
           et le halo réglés sur place ; « Paramètres » pour le reste ; « Se déconnecter » en rouge, en bas. Sur du verre. */}
       {ouvert && (() => {
-        const compte = (groupes.find(([titre]) => titre === "Compte")?.[1] || []).filter(([k]) => k !== "apparence");
+        const tout = (groupes.find(([titre]) => titre === "Compte")?.[1] || []).filter(([k]) => k !== "apparence");
+        const compte = tout.filter(([k]) => k !== "mails");
+        const mails = tout.find(([k]) => k === "mails");
+        const enTantQuePossible = user.gere_les_acces && !user.incarne_par;
+        // Les entrées rangées dans « Autre » ; seule, Paramètres reste à sa place (un mandataire n'a qu'elle).
+        const dansAutre = [
+          mails && { cle: "mails", mot: "Mails", Icone: Mail, faire: () => aller(mails[2], mails[3]) },
+          enTantQuePossible && { cle: "en-tant-que", mot: "Se connecter en tant que…", Icone: UserRoundSearch, faire: () => { setOuvert(false); setEnTantQue(true); } },
+          { cle: "parametres", mot: "Paramètres", Icone: Settings, faire: () => aller("Personnalisation", null) },
+        ].filter(Boolean);
         return (
           <div role="menu" className={`${VERRE} absolute right-0 top-[calc(100%+8px)] z-50 k-verre-menu w-[320px] max-w-[calc(100vw-32px)] p-2`}>
             {/* Plus la photo dans la carte (26 nov. 2026, Jules : « je ne veux pas revoir ma tête ») : le nom et l'espace seuls. */}
@@ -168,11 +186,14 @@ export default function MenuProfil({ user, vue = "admin", onDeconnexion = null, 
                 // pas, comme ça je vais sur Paramètres directement ; si elle monte, ça ferme ») : replié, il remontait
                 // Paramètres sous la souris. Il se replie en repassant dessus puis en sortant par le haut, ou à la fermeture.
                 if (k === "feedback") return (
-                  <div key={k} onMouseEnter={() => { clearTimeout(replier.current); setFeedback(true); }}
+                  <div key={k} className="sm:relative" onMouseEnter={() => { clearTimeout(replier.current); setFeedback(true); }}
                     onMouseLeave={(e) => {
                       clearTimeout(replier.current);
-                      if (e.clientY >= e.currentTarget.getBoundingClientRect().bottom - 1) return;
-                      replier.current = setTimeout(() => setFeedback(false), 120);
+                      // Le champ est hors de la carte depuis le 3 déc. 2026 : il ne pousse plus rien, il se replie dès que la
+                      // souris s'en va, sauf vers la gauche (le temps d'y arriver) ou quand une remarque est en cours.
+                      if (brouillon.trim()) return;
+                      const versLeChamp = e.clientX <= e.currentTarget.getBoundingClientRect().left + 1;
+                      replier.current = setTimeout(() => setFeedback(false), versLeChamp ? 400 : 120);
                     }}>
                     <button type="button" role="menuitem" onClick={() => aller(page, section)} aria-expanded={feedback} className={`${ligne} ${feedback ? "!text-encre" : ""}`} style={{ background: "transparent" }}>
                       <Icone className="h-4 w-4 flex-none text-ardoise" strokeWidth={1.7} />{mot}
@@ -186,9 +207,32 @@ export default function MenuProfil({ user, vue = "admin", onDeconnexion = null, 
                   </button>
                 );
               })}
-              <button type="button" role="menuitem" onClick={() => aller("Personnalisation", null)} className={ligne} style={{ background: "transparent" }}>
-                <Settings className="h-4 w-4 flex-none text-ardoise" strokeWidth={1.7} />Paramètres
-              </button>
+              {/* Les coûts de l'IA (3 déc. 2026, Jules : « accessible directement sur la carte du profil ») : les super admins seuls. */}
+              {user.gere_les_acces && !user.incarne_par && (
+                <button type="button" role="menuitem" onClick={() => aller("CoutsIA", null)} className={ligne} style={{ background: "transparent" }}>
+                  <Coins className="h-4 w-4 flex-none text-ardoise" strokeWidth={1.7} />Coûts IA
+                </button>
+              )}
+              {/* Se connecter en tant que n'importe qui (3 déc. 2026, Jules) : les super admins seuls, hors d'un onglet déjà
+                  « en tant que » ; rangé dans « Autre » avec Mails et Paramètres le même jour. */}
+              {dansAutre.length === 1 ? (
+                <button type="button" role="menuitem" onClick={dansAutre[0].faire} className={ligne} style={{ background: "transparent" }}>
+                  <Settings className="h-4 w-4 flex-none text-ardoise" strokeWidth={1.7} />Paramètres
+                </button>
+              ) : (
+                <div onMouseEnter={() => setAutre(true)}>
+                  <button type="button" role="menuitem" onClick={() => setAutre((x) => !x)} aria-expanded={autre} className={`${ligne} ${autre ? "!text-encre" : ""}`} style={{ background: "transparent" }}>
+                    <Ellipsis className="h-4 w-4 flex-none text-ardoise" strokeWidth={1.7} />
+                    <span className="flex-1">Autre</span>
+                    <ChevronDown className={`h-4 w-4 flex-none text-ardoise transition-transform ${autre ? "rotate-180" : ""}`} strokeWidth={1.7} />
+                  </button>
+                  {autre && dansAutre.map(({ cle, mot, Icone, faire }) => (
+                    <button key={cle} type="button" role="menuitem" onClick={faire} className={`${ligne} pl-9`} style={{ background: "transparent" }}>
+                      <Icone className="h-4 w-4 flex-none text-ardoise" strokeWidth={1.7} />{mot}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
             {/* L'apparence, réglée sur place : elle s'applique et s'enregistre comme dans les Paramètres. */}
             <div className="flex items-center justify-between gap-3 border-t border-trait px-2.5 py-2.5">

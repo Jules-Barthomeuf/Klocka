@@ -617,7 +617,7 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
   const faitesBarre = barreDossier ? ETAPES_MENU.filter((e) => faite(e.id)).map((e) => e.id) : null;
   useEffect(() => {
     if (!barreDossier) return;
-    Object.assign(gestesBarre, { onAller: allerA, onPartie: choisirOnglet, onIA: onOuvrirAssistant ? () => (onBasculerAssistant ? onBasculerAssistant() : onOuvrirAssistant()) : null });
+    Object.assign(gestesBarre, { onAller: allerA, onPartie: (cle) => { if (vue !== "analyse") allerA("analyse"); choisirOnglet(cle); }, onIA: onOuvrirAssistant ? () => (onBasculerAssistant ? onBasculerAssistant() : onOuvrirAssistant()) : null });
   });
   const cleBarre = JSON.stringify([groupesBarre, faitesBarre]);
   useEffect(() => {
@@ -655,7 +655,10 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
   );
   // En haut, le nom de l'étape et non celui du dossier (2 déc. 2026, Jules : « dans un dossier, on a le nom de l'étape en
   // haut, pas le nom du dossier ») : Pré-analyse, Analyse (« Data Room » sur son onglet), Vidéo, Projet, Offre…
-  const nomEtape = dataRoomOuverte ? "Data Room" : (ETAPES_MENU.find((e) => e.id === vue) || FRISE.find((e) => e.id === vue))?.label || null;
+  // Dans l'Analyse, la bande du haut porte le nom de l'onglet ouvert, pas « Analyse » (2 déc. 2026, Jules : « si on va dans
+  // un onglet, en haut on voit le titre de l'onglet ; enlève le titre en haut à gauche dans la page »).
+  const nomOnglet = vue === "analyse" ? (grillesVues.find((g) => g.id === grilleAnalyse)?.titre || ongletsKData.find((k) => k.cle === grilleAnalyse)?.titre || null) : null;
+  const nomEtape = dataRoomOuverte ? "Data Room" : nomOnglet || (ETAPES_MENU.find((e) => e.id === vue) || FRISE.find((e) => e.id === vue))?.label || null;
   const titreSeul = dossier && (
     <>
       {nomEtape
@@ -856,8 +859,9 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
             {/* La Data Room porte son nom en haut, à la place de celui du dossier (2 déc. 2026) : pas de second titre ici. */}
             {/* Plus de titre d'onglet au-dessus des tableaux des pièces, chacun porte le sien (2 déc. 2026, Jules : « enlève
                 Diagnostics en haut »). */}
-            <div className={`flex min-h-9 items-center justify-between gap-3 ${(grilleAnalyse === "marche" || grilleAnalyse === "data_room" || ongletDeTableaux) && bande ? "lg:hidden" : ""}`}>
-              {grilleAnalyse !== "marche" && grilleAnalyse !== "data_room" && !ongletDeTableaux && <h2 className="m-0 text-[20px] font-normal text-encre max-lg:hidden">{grillesVues.find((g) => g.id === grilleAnalyse)?.titre}</h2>}
+            {/* Plus aucun titre d'onglet dans la page : la bande du haut le porte (2 déc. 2026, Jules). Sans bande, la ligne
+                garde ses gestes. */}
+            <div className={`flex min-h-9 items-center justify-between gap-3 ${bande ? "lg:hidden" : ""}`}>
               {/* Aligné sur le bord droit des tableaux (12 nov. 2026, Jules) : sans k-actions-dossier, qui décale de 16 px. */}
               <span className="ml-auto flex flex-wrap items-center justify-end gap-2">
                 {/* L'en-tête centré caché, ses gestes viennent ici : ceux de la Data Room, Mode IA / Normal, les versions. */}

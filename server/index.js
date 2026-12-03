@@ -29,7 +29,7 @@ import { llmEnabled, llmStatus } from './llm.js';
 import { sendEmail, listAccounts } from './email.js';
 import { ensureMailTemplates } from './mail.js';
 import { googleEnabled, googleStatus, buildAuthUrl, handleCallback, redirectUriPour } from './google-oauth.js';
-import { createSession, sessionEmail, destroySession, purgeExpiredSessions, prolongerSession } from './sessions.js';
+import { createSession, sessionEmail, destroySession, purgeExpiredSessions, prolongerSession, incarnePar } from './sessions.js';
 import {
   hacherMotDePasse,
   verifierMotDePasse,
@@ -334,7 +334,31 @@ app.get('/api/auth/me', wrap(async (req, res) => {
   if (!AUTH_DESACTIVEE) prolongerSession(req, res);
   // Dans une famille, chacun voit le dossier du titulaire sous son propre nom.
   // Les pages fermées par Jules, et s'il est celui qui gère les accès.
-  ok(res, { ...sansSecret(vueDuCompte(user)), pages_fermees: pagesFermees(user), gere_les_acces: estSuperAdmin(user), domaines: await domainesDe(req) });
+  ok(res, { ...sansSecret(vueDuCompte(user)), pages_fermees: pagesFermees(user), gere_les_acces: estSuperAdmin(user), domaines: await domainesDe(req), incarne_par: incarnePar(req) });
+}));
+
+// « Se connecter en tant que » (3 déc. 2026, Jules : « je dois pouvoir me connecter sur chaque personne : un mandataire,
+// ou un admin pour voir ce que voit Maxime »). Les super admins seuls. Une session de fenêtre au nom de la personne,
+// rendue au navigateur qui l'ouvre dans un nouvel onglet : l'onglet de Jules garde son compte. Douze heures, jamais
+// prolongée, sans cookie ; ni la dernière connexion de la personne ni son usage n'en sont touchés.
+app.get('/api/auth/en-tant-que', wrap((req, res) => {
+  const user = currentUser(req);
+  if (!estSuperAdmin(user) || incarnePar(req)) return res.status(403).json({ error: 'Réservé à Jules.' });
+  const ordre = { admin: 0, mandataire: 1 };
+  const comptes = Records.list('User')
+    .filter((u) => u.email && u.email.toLowerCase() !== user.email.toLowerCase())
+    .map((u) => ({ email: u.email, nom: u.full_name || null, role: u.role || 'user', aussi_mandataire: !!u.aussi_mandataire, derniere_connexion: u.derniere_connexion || null }))
+    .sort((a, b) => (ordre[a.role] ?? 2) - (ordre[b.role] ?? 2) || String(a.nom || a.email).localeCompare(String(b.nom || b.email), 'fr'));
+  ok(res, { comptes });
+}));
+app.post('/api/auth/en-tant-que', wrap((req, res) => {
+  const user = currentUser(req);
+  if (!estSuperAdmin(user) || incarnePar(req)) return res.status(403).json({ error: 'Réservé à Jules.' });
+  const cible = Records.findBy('User', 'email', String(req.body?.email || '').trim().toLowerCase());
+  if (!cible) return res.status(404).json({ error: 'Compte introuvable.' });
+  const jeton = createSession(res, cible.email, { sansCookie: true, incarnePar: user.email });
+  console.log(`[auth] en tant que : ${user.email} ouvre ${cible.email} (${cible.role || 'user'})`);
+  ok(res, { jeton_session: jeton, email: cible.email, role: cible.role || 'user' });
 }));
 
 // Les deux domaines (12 nov. 2026, Jules) : app.klocka.immo et app.kpartners.immo (server/domaines.js). `domaines` dit
@@ -351,6 +375,8 @@ async function domainesDe(req) {
 app.post('/api/auth/passage', wrap(async (req, res) => {
   const user = currentUser(req);
   if (!user) return res.status(401).json({ error: 'Not authenticated' });
+  // Un onglet « en tant que » ne passe pas d'un domaine à l'autre : le passage pose un cookie de trois mois.
+  if (incarnePar(req)) return res.status(409).json({ error: 'Pas de changement de domaine dans un onglet « en tant que ».' });
   const D = await import('./domaines.js');
   const vers = req.body?.vers === 'kpartners' ? 'kpartners' : 'klocka';
   const base = (await domainesDe(req))[vers];
@@ -984,6 +1010,10 @@ app.use((req, res, next) => {
 // concernent que l'équipe. Sans ce filtre, un compte client — il y en a
 // soixante-quinze — pouvait lire les verdicts, les prix et les adresses des
 // agents, et déclencher des actions en son nom.
+// Un onglet « en tant que » ne laisse aucune trace d'usage au nom de la personne (pages ouvertes, temps de chargement,
+// enregistrements d'écran) : les chiffres de Maxime restent ceux de Maxime.
+app.use('/api/journal', (req, res, next) => (req.method === 'POST' && incarnePar(req) ? ok(res, { consigne: false }) : next()));
+
 const PREFIXES_EQUIPE = /^\/api\/(preanalyse|alexis|mails|assistant|haka|socle|monday|monitoring|alx|marche|kzoning|kexpertise|kestimation|kvaleurlocative|kfoncier|kprospective|leadmagnets|ktransactions|kvacance|kdata)\b/;
 
 app.use((req, res, next) => {

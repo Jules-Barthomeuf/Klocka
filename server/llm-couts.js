@@ -10,6 +10,7 @@
 
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { Records } from './db.js';
+import { ajouterDepense } from './budget-ia.js';
 
 const contexte = new AsyncLocalStorage();
 
@@ -30,6 +31,9 @@ const TARIFS = {
 
 const PART_CACHE_LECTURE = 0.1;
 const PART_CACHE_ECRITURE = 1.25;
+// Une recherche web se paie en plus de ses jetons : 10 $ les 1 000 (tarifs publics, vérifiés le 3 déc. 2026).
+// Le journal ne la comptait pas : le 18 novembre coûtait donc plus que les 410 € affichés.
+const PRIX_RECHERCHE_WEB = 0.01;
 
 // Le journal compte en dollars, les écrans affichent des euros. Un seul taux,
 // ici, pour que la page des coûts et l'état de la plateforme disent le même
@@ -51,7 +55,7 @@ export function coutDe(modele, u) {
   const lecture = (u.cache_lecture || 0) * (t.lecture ?? t.entree * PART_CACHE_LECTURE);
   const ecriture = (u.cache_ecriture || 0) * (t.ecriture ?? t.entree * PART_CACHE_ECRITURE);
   const sortie = (u.sortie || 0) * t.sortie;
-  return (entree + lecture + ecriture + sortie) / 1_000_000;
+  return (entree + lecture + ecriture + sortie) / 1_000_000 + (u.recherches || 0) * PRIX_RECHERCHE_WEB;
 }
 
 /**
@@ -63,12 +67,15 @@ export function enregistrerUsage(modele, usage) {
   if (!usage) return;
   const cout = coutDe(modele, usage);
   const courant = contexte.getStore();
+  // Le plafond du jour (budget-ia.js) : sans personne nommée, la dépense compte pour le fond.
+  ajouterDepense((cout || 0) * EUR_PAR_USD, { fond: !courant?.par });
   if (courant) {
     courant.appels += 1;
     courant.entree += usage.entree || 0;
     courant.sortie += usage.sortie || 0;
     courant.cache_lecture += usage.cache_lecture || 0;
     courant.cache_ecriture += usage.cache_ecriture || 0;
+    courant.recherches += usage.recherches || 0;
     courant.cout += cout || 0;
     courant.modele = modele;
     return;
@@ -91,7 +98,10 @@ export async function mesurer(quoi, fn) {
   return { resultat, consommation: compteur };
 }
 
-const nouveauCompteur = () => ({ appels: 0, entree: 0, sortie: 0, cache_lecture: 0, cache_ecriture: 0, cout: 0, modele: null });
+const nouveauCompteur = () => ({ appels: 0, entree: 0, sortie: 0, cache_lecture: 0, cache_ecriture: 0, recherches: 0, cout: 0, modele: null });
+
+/** La personne à qui l'appel en cours est attribué, ou null pour une tâche de fond. */
+export const personneCourante = () => contexte.getStore()?.par || null;
 
 const ligneDe = (quoi, c, duree_ms) => ({
   operation: quoi.operation,
@@ -105,6 +115,7 @@ const ligneDe = (quoi, c, duree_ms) => ({
   sortie: c.sortie,
   cache_lecture: c.cache_lecture,
   cache_ecriture: c.cache_ecriture,
+  recherches: c.recherches,
   cout: c.cout,
   duree_ms,
 });
@@ -321,7 +332,9 @@ const ACTIONS = [
   { cle: 'assistant_appel',libelle: "Parler à l'assistant après un appel", unite: 'par demande', parAppel: false, operations: ['assistant appel'], ou: 'Prospection et Rappel, à gauche des actions proposées' },
   { cle: 'mandataire', libelle: "Demander quelque chose à l'assistant (mandataire)", unite: 'par demande', parAppel: false, operations: ['mandataire'], ou: 'Dashboard de l’espace mandataire' },
   { cle: 'mail', libelle: 'Rédiger un mail', unite: 'par mail', parAppel: false, operations: ['mail du dossier', 'mails', 'rédaction'], ou: 'Étape Mail, décision Oui/Non, relance' },
-  { cle: 'boite', libelle: 'Trier ce qu’on colle dans la boîte', unite: 'par dépôt', parAppel: false, operations: ['boîte', 'boîte : tri'], ou: 'Chat du tableau de bord' },
+  // Le chat de l'Assistant Klocka passe par /api/assistant/boite (3 déc. 2026 : l'ancien libellé, « Trier ce qu'on colle
+  // dans la boîte », faisait croire à un tri ; c'est chaque message du chat, offres et présentations bancaires comprises).
+  { cle: 'boite', libelle: 'Demander quelque chose à l\'Assistant Klocka', unite: 'par message', parAppel: false, operations: ['boîte', 'boîte : tri'], ou: 'Chat du tableau de bord, éditeurs de l\'offre et de la présentation bancaire' },
   { cle: 'assistant_extension', libelle: "Demander quelque chose à l'assistant de l'extension", unite: 'par demande', parAppel: false, operations: ["assistant de l'extension"], ou: 'Extension Klocka, la saisie du chat : le moteur du chat de la plateforme, la conversation ou le mail ouvert en contexte' },
   { cle: 'reponse_extension', libelle: 'Écrire une réponse depuis l’extension', unite: 'par réponse', parAppel: false, operations: ["répondre depuis l'extension"], ou: 'Extension Klocka, dans Gmail ou WhatsApp Web : « Écrire la réponse » pose un brouillon dans la case de réponse' },
   { cle: 'fiche_dossier', libelle: 'Ranger une note sur les fiches', unite: 'par note', parAppel: false, operations: ['ranger une note'], ou: "Page de l'assistant : une note liée à un bien, un agent ou un client, lue avant le OK" },
@@ -422,6 +435,14 @@ export const LEVIERS = [
     effet_defaut: 'quelques centimes par passage',
     ou: `Posé le 18 octobre · MAIL_VEILLE_MINUTES ${process.env.MAIL_VEILLE_MINUTES || 15}`,
     texte: "Le 18 octobre, Jules demande de limiter ce qu'on ne déclenche pas : la veille passe de cinq à quinze minutes par défaut (un mail reçu à 9 h 02 entre à 9 h 15). Le même jour, une fiche analysée sans clic (veille, l'Assistant Klocka) ne lance plus le point de marché par recherche web, et l'annonce en ligne ne se cherche plus que quand quelqu'un pousse le bien dans Twenty CRM.",
+  },
+  {
+    cle: 'plafond_jour',
+    etat: 'pose',
+    titre: 'Un plafond de 15 € par jour',
+    effet: 'le fond arrêté à 10 €, tout à 15 €, reprise à minuit',
+    ou: `Posé le 3 décembre · server/budget-ia.js · BUDGET_IA_JOUR_EUR ${process.env.BUDGET_IA_JOUR_EUR || 15} · BUDGET_IA_FOND_EUR ${process.env.BUDGET_IA_FOND_EUR || 10} · RECHERCHE_WEB_MAX ${process.env.RECHERCHE_WEB_MAX || 5}`,
+    texte: "Le 3 décembre, après les 410 € du 18 novembre (les listes Apollo, deux mille recherches web sans limite), Jules fixe 15 € par jour pour toute l'application. Chaque appel au modèle vérifie le compte du jour avant de partir : les tâches de fond s'arrêtent à 10 €, les demandes des personnes à 15 €. Les recherches web sont comptées (un centime chacune) et limitées à cinq par appel. Chaque serveur a son compte : la limite du workspace dans la Console Anthropic est le filet commun.",
   },
   {
     cle: 'differe',

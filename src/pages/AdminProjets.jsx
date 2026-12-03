@@ -55,8 +55,8 @@ import { travauxDuProjet, travauxParDefautListe } from "@/components/simulator/C
 import { BoutonOutil, BoutonPrincipal, Filtres, Recherche, TitrePage, LigneTitre } from "@/components/mandataire/elements";
 import TitreDossiersProjets from "@/components/preanalyse/TitreDossiersProjets";
 import { MenuEtapesDroite } from "@/components/preanalyse/EtapesDossier";
-import { NOUVELLE_BARRE } from "@/lib/barre-dossier";
-import { entrerBarre, gestesBarre, publierBarre, quitterBarre } from "@/lib/barre-dossier-etat";
+import { GROUPES_ANALYSE_PAR_DEFAUT, NOUVELLE_BARRE } from "@/lib/barre-dossier";
+import { entrerBarre, etatBarre, gestesBarre, publierBarre, quitterBarre } from "@/lib/barre-dossier-etat";
 import { ETAPES_MENU } from "@/lib/dossiers-architecture";
 import { ETAPES_PROJET, statutLabels } from "@/components/projet/CarteProjet";
 import Chargement from "@/components/ui/Chargement";
@@ -1293,7 +1293,11 @@ export default function AdminProjets() {
       return undefined;
     }
     const rang = ETAPES_MENU.findIndex((x) => x.id === "projet");
-    entrerBarre({ dealId: editingProject.deal_id, projetId: editingProject.id, vue: "projet", faites: ETAPES_MENU.slice(0, rang).map((e) => e.id), occupe: false, ia: false, iaOuverte: false });
+    // Les parties de l'Analyse restent celles du dossier quand on en vient ; sinon (ou celles d'un autre dossier), la liste
+    // habituelle, pour qu'elles se voient aussi au Projet (2 déc. 2026, Jules).
+    const avant = etatBarre();
+    const siennes = avant.dealId === editingProject.deal_id && avant.groupes.some((g) => g.length);
+    entrerBarre({ dealId: editingProject.deal_id, projetId: editingProject.id, vue: "projet", faites: ETAPES_MENU.slice(0, rang).map((e) => e.id), occupe: false, ...(siennes ? {} : { groupes: GROUPES_ANALYSE_PAR_DEFAUT, partie: null }) });
     return () => (pageProjetsMontee.current ? publierBarre({ actif: false }) : quitterBarre());
   }, [barreProjet, editingProject?.id, editingProject?.deal_id]);
   useEffect(() => { setElementChoisi(null); }, [vueProjet, ongletPage, champsOuverts, editingProject?.id]);
@@ -1361,6 +1365,11 @@ export default function AdminProjets() {
   // l'Analyse depuis le 12 nov., le projet prend toute la largeur ; l'icône en tête de la barre le rouvre, la
   // conversation reste montée. Un point menthe sur l'icône quand l'assistant a des questions sur le projet rentré.
   const [chatReduit, setChatReduit] = useState(true);
+  // L'entrée IA de la barre au Projet aussi (2 déc. 2026, Jules : « dans la partie Projet, garde IA dans la barre de nav ») :
+  // elle ouvre et ferme l'assistant du projet, à gauche, comme dans le dossier.
+  useEffect(() => {
+    if (barreProjet) publierBarre({ ia: scindeProjet, iaOuverte: scindeProjet && !chatReduit });
+  }, [barreProjet, scindeProjet, chatReduit]);
   const [sourcesChat, setSourcesChat] = useState([]);
   const [sourcesOuvert, setSourcesOuvert] = useState(false);
   const reglagesChat = useMemo(() => ({
@@ -1933,6 +1942,12 @@ export default function AdminProjets() {
       try { sessionStorage.setItem(`klocka_vue_${dealDuProjet}`, JSON.stringify({ vue: id, le: new Date().toISOString() })); } catch { /* sans mémoire : le dossier s'ouvre sur son étape */ }
       navigate(`/Dossiers?deal_id=${encodeURIComponent(dealDuProjet)}&vue=analyse`);
     };
+    // Une partie de l'Analyse cliquée au Projet : le dossier s'ouvre sur l'Analyse, à cette partie (l'onglet que le dossier
+    // relit en arrivant, klocka_grille_analyse). Une analyse K s'ouvre depuis le dossier.
+    const allerAPartie = (cle) => {
+      if (!cle.startsWith("kdata:")) { try { localStorage.setItem("klocka_grille_analyse", cle); } catch { /* sans mémoire : l'Analyse s'ouvre sur son onglet */ } }
+      allerAEtape("analyse");
+    };
     // La nouvelle barre du dossier, à l'essai (1er déc. 2026, src/lib/barre-dossier.js) : les étapes à gauche de l'éditeur,
     // comme dans la Pré-analyse et l'Analyse ; le menu de droite ne reste que sur un écran étroit.
     const barreDossier = NOUVELLE_BARRE && !!dealDuProjet;
@@ -1946,7 +1961,7 @@ export default function AdminProjets() {
     // La barre est dessinée par le Layout, qui reste monté du dossier au projet (BarreEtapesDossier) : on lui dit qu'on est
     // au Projet, et ce qu'un clic sur une autre étape doit faire. Elle garde les parties de l'Analyse du dossier.
     // Les gestes se posent ici, sans rendu ; l'étape, elle, est dite par l'effet du haut de la page (barreProjet).
-    if (barreDossier) Object.assign(gestesBarre, { onAller: allerAEtape, onPartie: null, onIA: null });
+    if (barreDossier) Object.assign(gestesBarre, { onAller: allerAEtape, onPartie: allerAPartie, onIA: scindeProjet ? () => setChatReduit((r) => !r) : null });
     const avecBarre = (contenu) => contenu;
     if (scindeProjet) {
       return (

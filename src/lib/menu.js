@@ -168,7 +168,7 @@ const HORS_MENU_MANDATAIRE = ["Feedback", "Personnalisation", "MandataireOffMark
 export const GROUPE_PARAMETRES = { groupe: "Paramètres", cle: "Parametres", label: "Paramètres", entrees: [
   { cle: "Personnalisation", label: "Paramètres" },
   { cle: "AdminModeles", label: "Modèles" },
-  { cle: "Monitoring", label: "Suivi", aussi: ["SuiviHaka", "CoutsIA", "SuiviAppels", "SuiviMandataires", "SuiviTesteur", "SuiviChat"] },
+  { cle: "Monitoring", label: "Suivi", aussi: ["SuiviHaka", "CoutsIA", "Statistiques", "SuiviAppels", "SuiviMandataires", "SuiviTesteur", "SuiviChat"] },
   { cle: "Cerveau", label: "Intelligence" },
   { cle: "Automatismes", label: "Automatismes" },
   // La sauvegarde de Monday (25 nov. 2026, Jules : « pour couper Monday une fois pour toutes ») : chaque tableau gardé.

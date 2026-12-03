@@ -7,6 +7,7 @@ import { couleursDouces, useCouleurs } from "@/components/monitoring/GraphesAppe
 import { CarteRecordPage } from "@/components/RecordEquipe";
 import AgentsFavoris from "@/components/monitoring/AgentsFavoris";
 import { Filtres, TitrePage } from "@/components/mandataire/elements";
+import OngletsSuivi from "@/components/OngletsSuivi";
 import { useUser } from "@/components/providers/UserProvider";
 
 // Statistiques (20 nov. 2026, Jules : « des statistiques de fiches, par analyste, global », puis « ajoute un menu
@@ -34,7 +35,8 @@ export default function Statistiques() {
   return (
     <div className="min-h-screen text-encre">
       <div className="mx-auto max-w-[1500px] px-5 py-[22px] md:px-8">
-        <TitrePage titre="Statistiques" className="mb-4" />
+        <TitrePage titre="Statistiques" className="mb-3" />
+        <OngletsSuivi className="mb-4" />
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5">
           <p className="m-0 max-w-[760px] text-[13.5px] leading-[1.55] text-ardoise">Les fiches reçues par l'équipe, et ce qu'elles deviennent. Une fiche compte ses biens : un PDF de trois biens en vaut trois.</p>
           <Filtres label="Période" valeur={jours} onChange={setJours} options={PERIODES} />

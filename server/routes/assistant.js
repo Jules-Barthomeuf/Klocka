@@ -61,6 +61,15 @@ export function monterAssistant(app) {
     ok(res, coutsParAction(Number(req.query.jours) || 30));
   }));
 
+  // La facture Anthropic jour par jour, et la dépense du jour face au plafond (3 déc. 2026) : la page Coûts IA, ouverte
+  // depuis la carte du profil.
+  app.get('/api/monitoring/couts-anthropic', wrap(async (req, res) => {
+    if (currentUser(req)?.role !== 'admin') return res.status(403).json({ error: 'Réservé aux administrateurs.' });
+    const { coutsAnthropic } = await import('../couts-anthropic.js');
+    const { etatBudget } = await import('../budget-ia.js');
+    ok(res, { facture: await coutsAnthropic({ jours: Number(req.query.jours) || 7, forcer: req.query.forcer === '1' }), budget: etatBudget() });
+  }));
+
   app.get('/api/monitoring/couts', wrap(async (req, res) => {
     if (currentUser(req)?.role !== 'admin') return res.status(403).json({ error: 'Réservé aux administrateurs.' });
     const { syntheseCouts } = await import('../llm-couts.js');

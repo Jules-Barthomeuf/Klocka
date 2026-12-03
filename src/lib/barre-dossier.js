@@ -31,3 +31,14 @@ export const ENTREES_DOSSIER = [
   { cle: "SimulateurRentabilite", label: "Simulateur" },
   { cle: "CRM", label: "CRM" },
 ];
+
+/**
+ * Les parties de l'Analyse quand le dossier ne les a pas encore dites à la barre : un projet ouvert depuis la liste des
+ * projets, sans passer par son dossier (2 déc. 2026, Jules : « laisse toujours ouverte la partie Analyse ; dans Projet on la
+ * voit quand même »). Les onglets de GRILLES_ANALYSE (WorkflowDeal.jsx) sans les types ajoutés ni les analyses K, que le
+ * dossier ajoute dès qu'on y passe ; le Simulateur à part, en dessous.
+ */
+export const GROUPES_ANALYSE_PAR_DEFAUT = [
+  [["data_room", "Data Room"], ["bail", "Bail"], ["quittances", "Quittances"], ["copropriete", "Copropriété"], ["diagnostics", "Diagnostics"], ["fiche", "Bien/Contexte"], ["marche", "Marché"], ["presse", "Presse"]],
+  [["simulateur", "Simulateur"]],
+].map((g) => g.map(([cle, titre]) => ({ cle, titre })));

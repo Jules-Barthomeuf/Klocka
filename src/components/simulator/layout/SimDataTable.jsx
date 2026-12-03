@@ -22,6 +22,9 @@ function Pli({ ouverte, droite = false, children }) {
 export default function SimDataTable({ calculs, anneeRevente, formatCurrency }) {
   // An 1 jusqu'à cinq ans après la fin du crédit : 25 ans pour un prêt de 20.
   const rows = calculs.tableauAnnuel.slice(1, (calculs.horizonAffichage || 25) + 1);
+  // Le cash-flow cumulé depuis l'an 1 (2 déc. 2026, Jules : « une ligne cashflow cumulés au-dessus de capital remboursé »).
+  const cumuls = new Map();
+  rows.reduce((somme, r) => { const s = somme + (r.cashFlowAnnuel || 0); cumuls.set(r.annee, s); return s; }, 0);
 
   const fmtCur = (v) => formatCurrency(v || 0);
   const fmtAbs = (v) => formatCurrency(Math.abs(v || 0));
@@ -38,7 +41,7 @@ export default function SimDataTable({ calculs, anneeRevente, formatCurrency }) 
         { label: "Coût vacance", get: (r) => fmtAbs(r.coutVacance) },
         { label: "Charges copropriété", get: (r) => fmtAbs(r.chargesCopro) },
         { label: "Taxe foncière", get: (r) => fmtAbs(r.taxeFonciere) },
-        { label: "Loyers nets", get: (r) => fmtCur(r.loyersNets), fort: true, fond: true },
+        { label: "Loyers nets", get: (r) => fmtCur(r.loyersNets), fort: true },
         { label: "Rendement locatif net", get: (r) => fmtPct(r.rendementLocatifNet) },
       ],
     },
@@ -49,7 +52,7 @@ export default function SimDataTable({ calculs, anneeRevente, formatCurrency }) 
         { label: "Intérêts", get: (r) => fmtAbs(r.interetsAnnuels) },
         { label: "Capital remboursé", get: (r) => fmtAbs(r.capitalRembourse) },
         { label: "Échéance annuelle", get: (r) => fmtCur(r.echeanceAnnuelle), fort: true },
-        { label: "Capital restant dû", get: (r) => fmtCur(r.capitalRestantDu), fond: true },
+        { label: "Capital restant dû", get: (r) => fmtCur(r.capitalRestantDu) },
         { label: "IRA", get: (r) => dashZero(r.ira) },
         { label: "Assurance crédit", get: (r) => fmtAbs(r.assuranceCredit) },
       ],
@@ -72,7 +75,7 @@ export default function SimDataTable({ calculs, anneeRevente, formatCurrency }) 
       rows: [
         { label: "Amortissement", get: (r) => fmtAbs(r.amortissement) },
         { label: "Bénéfice imposable", get: (r) => fmtCur(r.beneficeImposable) },
-        { label: "Impôt IS", get: (r) => fmtAbs(r.impot), fort: true, fond: true },
+        { label: "Impôt IS", get: (r) => fmtAbs(r.impot), fort: true },
       ],
     },
     {
@@ -87,10 +90,13 @@ export default function SimDataTable({ calculs, anneeRevente, formatCurrency }) 
     },
     {
       title: "Cash-flow et patrimoine",
+      // Ouverte, sa ligne de tête devient « Cash-flow / an », qui n'est donc plus répétée dessous (2 déc. 2026, Jules :
+      // « fermée, Cash-flow et patrimoine avec la ligne actuelle ; ouverte, à la place la ligne cf par an »).
+      titreOuvert: "Cash-flow / an",
       summaryKey: "cashFlowAnnuel",
       rows: [
-        { label: "Cash-flow / an", get: (r) => fmtCur(r.cashFlowAnnuel), fort: true, fond: true },
         { label: "Cash-flow / mois", get: (r) => fmtCur(r.cashFlowMensuel) },
+        { label: "Cash-flow cumulé", get: (r) => fmtCur(cumuls.get(r.annee)) },
         { label: "Capital remb. cumulé", get: (r) => fmtCur(r.capitalRembourseCumule) },
       ],
     },
@@ -104,10 +110,8 @@ export default function SimDataTable({ calculs, anneeRevente, formatCurrency }) 
   const basculer = (t) => setOuvertes((s) => { const n = new Set(s); if (n.has(t)) n.delete(t); else n.add(t); return n; });
 
   const revente = (r) => anneeRevente && r.annee === Number(anneeRevente);
-  // La ligne qu'on vient lire dans une partie (Loyers nets, Capital restant dû…) sur un fond de l'accent, pour la voir d'un coup
-  // d'œil (10 nov. 2026, Jules). Une ombre intérieure plutôt qu'un fond : la première colonne, collée, garde le sien.
-  // En mode clair, l'accent plein et son texte de contraste, comme les boutons du CRM (`.k-sim-surligne`, index.css).
-  const surligne = "k-sim-surligne";
+  // Plus de fond sur les lignes qu'on vient lire (2 déc. 2026, Jules : « enlève la couleur de fond des lignes cf/an,
+  // capital remboursé cumulé etc. ») : elles se distinguent par leur texte en `encre` (fort).
   const premiere = "sticky left-0 z-10 bg-rail border-r border-b border-trait";
   // Des colonnes d'année plus larges (17 nov. 2026, Jules) : « 1 097 295 € » tenait mal et se lisait « 097 295 € ».
   const COL = "min-w-[124px] px-5";
@@ -143,7 +147,7 @@ export default function SimDataTable({ calculs, anneeRevente, formatCurrency }) 
                     <td className={`${premiere} px-4 whitespace-nowrap max-md:min-w-[140px] max-md:whitespace-normal`}>
                       <span className="inline-flex items-center gap-2 font-medium text-encre">
                         <ChevronRight className={`h-3.5 w-3.5 flex-none text-ardoise transition-transform duration-300 ${ouverte ? "rotate-90" : ""}`} />
-                        {sec.title}
+                        {ouverte && sec.titreOuvert ? sec.titreOuvert : sec.title}
                       </span>
                     </td>
                     {rows.map((r) => {
@@ -154,7 +158,7 @@ export default function SimDataTable({ calculs, anneeRevente, formatCurrency }) 
                   </tr>
                   {sec.rows.map((row) => (
                     <tr key={row.label} aria-hidden={!ouverte} className={`hover:bg-encre/[0.03] ${ouverte ? "border-b border-trait" : ""}`}>
-                      <td className={`${premiere} ${ouverte ? "" : "!border-b-0"} py-0 pl-[38px] pr-4 whitespace-nowrap max-md:min-w-[140px] max-md:whitespace-normal${row.fond ? ` ${surligne}` : ""}`}>
+                      <td className={`${premiere} ${ouverte ? "" : "!border-b-0"} py-0 pl-[38px] pr-4 whitespace-nowrap max-md:min-w-[140px] max-md:whitespace-normal`}>
                         <Pli ouverte={ouverte}>
                           <span className={`${row.fort ? "text-encre" : "text-ardoise"}`}>
                             {row.label}
@@ -164,7 +168,7 @@ export default function SimDataTable({ calculs, anneeRevente, formatCurrency }) 
                       {rows.map((r) => {
                         const v = row.get(r);
                         return (
-                          <td key={r.annee} className={`${COL} py-0 text-right tabular-nums whitespace-nowrap ${signe(sec, v) || (row.fort ? "text-encre" : "text-craie")}${row.fond ? ` ${surligne}` : ""}`}>
+                          <td key={r.annee} className={`${COL} py-0 text-right tabular-nums whitespace-nowrap ${signe(sec, v) || (row.fort ? "text-encre" : "text-craie")}`}>
                             <Pli ouverte={ouverte} droite>{v}</Pli>
                           </td>
                         );

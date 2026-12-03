@@ -64,7 +64,8 @@ let enPassage = false;
 export function allerAuBonDomaine(user, vue, demander) {
   const d = user?.domaines;
   const voulu = espaceDeVue(vue);
-  if (!d || d.ici === voulu || !d[voulu] || enPassage) return false;
+  // Un onglet « en tant que » reste sur son domaine : le passage poserait un cookie au nom de la personne.
+  if (!d || user?.incarne_par || d.ici === voulu || !d[voulu] || enPassage) return false;
   enPassage = true;
   const p = new URLSearchParams(window.location.search);
   p.set("vue", vue);

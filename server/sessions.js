@@ -22,6 +22,8 @@ const SESSION_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 // prolongation vaut pour la visite, pas pour chaque requête.
 const RENOUVELLEMENT_MIN_MS = 24 * 60 * 60 * 1000;
 const SECURE = (process.env.APP_URL || '').startsWith('https://');
+// « Se connecter en tant que » (3 déc. 2026, Jules) : douze heures, puis l'onglet revient à la connexion.
+const INCARNATION_TTL_MS = 12 * 60 * 60 * 1000;
 
 export function parseCookies(req) {
   const header = req.headers?.cookie;
@@ -69,14 +71,16 @@ export function tokenDe(req) {
  * @param {boolean} [opts.sansCookie] - session de fenêtre : pas de cookie, le
  *   jeton est rendu à l'appelant qui le garde dans sa fenêtre.
  */
-export function createSession(res, userEmail, { sansCookie = false } = {}) {
+export function createSession(res, userEmail, { sansCookie = false, incarnePar = null } = {}) {
   const token = randomBytes(32).toString('hex');
   Records.create('Session', {
     token,
     user_email: String(userEmail).toLowerCase(),
-    expires_at: new Date(Date.now() + SESSION_TTL_MS).toISOString(),
+    // « En tant que » : une session de fenêtre courte, jamais prolongée, qui garde qui l'a ouverte.
+    expires_at: new Date(Date.now() + (incarnePar ? INCARNATION_TTL_MS : SESSION_TTL_MS)).toISOString(),
     renouvelee_le: new Date().toISOString(),
     fenetre: !!sansCookie,
+    ...(incarnePar ? { incarne_par: String(incarnePar).toLowerCase() } : {}),
   });
   if (!sansCookie) poserCookie(res, token);
   return token;
@@ -91,7 +95,7 @@ export function prolongerSession(req, res) {
   const { token, fenetre } = tokenDe(req);
   if (!token) return false;
   const session = Records.findBy('Session', 'token', token);
-  if (!session) return false;
+  if (!session || session.incarne_par) return false;
   const depuis = session.renouvelee_le || session.created_date;
   if (depuis && Date.now() - new Date(depuis).getTime() < RENOUVELLEMENT_MIN_MS) return false;
   Records.update('Session', session.id, {
@@ -113,6 +117,13 @@ export function sessionEmail(req) {
     return null;
   }
   return session.user_email || null;
+}
+
+/** Qui a ouvert cette session « en tant que » (son adresse), ou null pour une session ordinaire. */
+export function incarnePar(req) {
+  const { token } = tokenDe(req);
+  if (!token) return null;
+  return Records.findBy('Session', 'token', token)?.incarne_par || null;
 }
 
 export function destroySession(req, res) {

@@ -135,9 +135,9 @@ export async function trouverSite(agenceId, { chercher = null } = {}) {
   let texte;
   if (chercher) texte = await chercher(prompt);
   else {
-    const { invokeLLMGrounded } = await import('../llm.js');
+    const { invokeLLMGrounded, MODELE_RECHERCHE_LEGERE } = await import('../llm.js');
     const { mesurer } = await import('../llm-couts.js');
-    const r = (await mesurer({ operation: 'site d\'une agence (recherche web)', sur: agenceId }, () => invokeLLMGrounded({ prompt, via: 'anthropic' }))).resultat;
+    const r = (await mesurer({ operation: 'site d\'une agence (recherche web)', sur: agenceId }, () => invokeLLMGrounded({ prompt, via: 'anthropic', recherches: 2, modele: MODELE_RECHERCHE_LEGERE }))).resultat;
     texte = r?.final || r?.text;
   }
   const site = siteDeLaReponse(texte);

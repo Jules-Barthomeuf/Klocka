@@ -147,9 +147,9 @@ export function chercherPhotosWeb(agenceId, personnes, { lire = fetch } = {}) {
     const trouvees = {};
     if (sans.length && !process.env.NODE_TEST_CONTEXT) {
       try {
-        const { invokeLLMGrounded } = await import('../llm.js');
+        const { invokeLLMGrounded, MODELE_RECHERCHE_LEGERE } = await import('../llm.js');
         const liste = sans.map((x, i) => `${i + 1}. ${x.nom}${x.poste ? `, ${x.poste}` : ''}`).join('\n');
-        const r = await invokeLLMGrounded({ via: 'anthropic', prompt: `Ces personnes travaillent à l'agence immobilière « ${a.nom} »${a.ville ? ` à ${a.ville}` : ''}${a.site ? ` (site ${a.site})` : ''}. Pour chacune, trouve une ou deux pages web publiques qui la présentent avec sa photo : sa fiche de conseiller sur le site de l'agence ou de son réseau (iad, Capifrance, Century 21, Orpi…), un annuaire professionnel, un article. Évite LinkedIn et Facebook (pages fermées).\n${liste}\n\nRéponds seulement par des lignes numérotées « 1. https://… https://… », une par personne, dans le même ordre ; « 1. aucune » si tu ne trouves pas.` });
+        const r = await invokeLLMGrounded({ via: 'anthropic', recherches: 2, modele: MODELE_RECHERCHE_LEGERE, prompt: `Ces personnes travaillent à l'agence immobilière « ${a.nom} »${a.ville ? ` à ${a.ville}` : ''}${a.site ? ` (site ${a.site})` : ''}. Pour chacune, trouve une ou deux pages web publiques qui la présentent avec sa photo : sa fiche de conseiller sur le site de l'agence ou de son réseau (iad, Capifrance, Century 21, Orpi…), un annuaire professionnel, un article. Évite LinkedIn et Facebook (pages fermées).\n${liste}\n\nRéponds seulement par des lignes numérotées « 1. https://… https://… », une par personne, dans le même ordre ; « 1. aucune » si tu ne trouves pas.` });
         const adresses = adressesParPersonne(r?.final || r?.text, sans.length);
         await Promise.all(sans.map(async (x, i) => {
           for (const url of adresses[i]) {

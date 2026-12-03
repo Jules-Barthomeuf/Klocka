@@ -92,6 +92,11 @@ export function TableauLibre({ dealId, piece, gestes, onSource, etroit = false }
  * avec les documents en petites icônes ; on clique sur le nom, on voit en grand le document à gauche et le résumé de l'IA à
  * droite ; dessous, un tableau par document, comme les PV d'AG, dont les lignes sont construites par l'IA à partir des
  * résumés »). `zone` : le type ; sans lui, toutes les pièces sans grille.
+ *
+ * La mise en page de la planche /PlancheAutres (2 déc. 2026, Jules : « mets ça en place dans la plateforme, c'est top ») :
+ * en haut, la première page de chaque document en vignette ; un clic l'ouvre en grand, ce qu'il faut en retenir et son
+ * tableau à droite, des flèches pour passer au suivant ; dessous, les tableaux tout de suite. Une pièce jamais lue part
+ * seule à la lecture en arrivant sur l'onglet.
  */
 export default function AutresPieces({ dossier, zone = null, apercu = false }) {
   const dealId = dossier?.deal_id;
@@ -104,45 +109,39 @@ export default function AutresPieces({ dossier, zone = null, apercu = false }) {
     onSuccess: () => { toast.success("Tableau refait à partir des résumés"); queryClient.invalidateQueries({ queryKey: ["autres-pieces", dealId] }); },
     onError: (e) => toast.error(e?.message || "Le tableau ne se refait pas"),
   });
+  const pieces = (data?.pieces || []).filter((p) => !zone || p.zone === zone);
+  // En arrivant, chaque pièce jamais lue part à la lecture, une seule fois : le tableau se remplit sans rien demander.
+  const lancees = useRef(new Set());
+  const aLire = pieces.filter((p) => !p.libre && !lancees.current.has(p.id)).map((p) => p.id).join(",");
+  useEffect(() => {
+    if (apercu || !aLire) return;
+    for (const id of aLire.split(",")) { lancees.current.add(id); gestes.lire.mutate(id); }
+  }, [aLire, apercu]);
   if (apercu) return <p className="m-0 py-8 text-[13.5px] text-brume">Les pièces se lisent sur un vrai dossier.</p>;
   if (isLoading) return <Chargement titre="Les pièces" etats={["Les pièces sans grille", "Leurs tableaux", "Presque prêt"]} />;
   if (isError || !data) return <p className="m-0 py-8 text-[13.5px] text-alerte">Les pièces ne se chargent pas. Rechargez la page.</p>;
-  const pieces = data.pieces.filter((p) => !zone || p.zone === zone);
   if (!pieces.length) {
     return <p className="m-0 py-8 text-[13.5px] text-brume">Aucune pièce de ce type. Les pièces rangées dans la Data Room hors Bail, Quittances, Copropriété et Diagnostics (un type ajouté, Sans type, les plans) se lisent ici.</p>;
   }
   const z = zone ? (data.zones || []).find((x) => x.id === zone) : null;
   const toutesLues = pieces.every((p) => p.libre?.statut === "fait" || p.libre?.statut === "erreur");
-  const piece = ouverte ? data.pieces.find((p) => p.id === ouverte.id) : null;
   return (
-    <div className="space-y-6">
-      {/* Résumé des documents : une vignette par pièce ; un clic ouvre la pièce et son résumé. */}
-      <section className="rounded-[16px] bg-surface-pleine px-4 py-3.5">
-        <div className="mb-2.5 flex items-center gap-2">
-          <p className="m-0 flex-1 text-[13.5px] text-encre">Résumé des documents</p>
-          {zone && pieces.length >= 2 && toutesLues && (
-            <button type="button" onClick={() => refaire.mutate()} disabled={refaire.isPending} title="Refaire le tableau commun à partir des résumés ; vos lignes vérifiées ou écrites restent"
-              className="inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[12.5px] text-ardoise hover:text-encre disabled:opacity-50" style={{ background: "transparent" }}>
-              <RefreshCw className={`h-3.5 w-3.5 ${refaire.isPending ? "animate-spin" : ""}`} /> Refaire le tableau
-            </button>
-          )}
+    <div className="flex flex-col gap-7">
+      <ApercusDocuments pieces={pieces} onOuvrir={(p) => setOuverte({ id: p.id })} />
+      {zone && pieces.length >= 2 && toutesLues && (
+        <div className="-mt-4 flex flex-wrap items-center justify-end gap-3 px-1">
+          {z?.en_attente_commun && <span className="inline-flex flex-1 items-center gap-2 text-[12.5px] text-ardoise"><Loader2 className="h-3.5 w-3.5 animate-spin" /> L'IA construit le tableau commun à partir des résumés…</span>}
+          <button type="button" onClick={() => refaire.mutate()} disabled={refaire.isPending} title="Refaire le tableau commun à partir des résumés ; vos lignes vérifiées ou écrites restent"
+            className="inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[12.5px] text-ardoise hover:text-encre disabled:opacity-50" style={{ background: "transparent" }}>
+            <RefreshCw className={`h-3.5 w-3.5 ${refaire.isPending ? "animate-spin" : ""}`} /> Refaire le tableau
+          </button>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {pieces.map((p) => (
-            <button key={p.id} type="button" onClick={() => setOuverte({ id: p.id })} title={`Voir « ${p.nom} » et son résumé`}
-              className="inline-flex h-10 max-w-[280px] items-center gap-2 rounded-[12px] border border-trait px-3 text-left text-[13px] text-craie transition-colors hover:border-menthe hover:text-encre" style={{ background: "transparent" }}>
-              {enLecture(p) ? <Loader2 className="h-4 w-4 flex-none animate-spin text-ardoise" /> : <FileText className="h-4 w-4 flex-none text-ardoise" strokeWidth={1.7} />}
-              <span className="truncate">{p.nom}</span>
-            </button>
-          ))}
-        </div>
-        {z?.en_attente_commun && toutesLues && <p className="m-0 mt-2.5 inline-flex items-center gap-2 text-[12.5px] text-ardoise"><Loader2 className="h-3.5 w-3.5 animate-spin" /> L'IA construit le tableau commun à partir des résumés…</p>}
-      </section>
+      )}
       {pieces.map((p) => (
-        <section key={p.id}>
-          <div className="mb-2.5 flex flex-wrap items-center gap-2 px-2 lg:px-0">
+        <section key={p.id} className="flex flex-col gap-2.5">
+          <div className="flex items-center gap-2 px-1">
             <div className="min-w-0 flex-1">
-              <p className="m-0 truncate text-[14px] text-encre" title={p.nom}>{p.nom}</p>
+              <h3 className="m-0 truncate text-[17px] font-medium text-encre" title={p.nom}>{p.libre?.titre || p.nom}</h3>
               {!zone && <p className="m-0 text-[12.5px] text-brume">{p.zone_titre}</p>}
             </div>
             {enLecture(p) && <Loader2 className="h-3.5 w-3.5 animate-spin text-ardoise" aria-label="Lecture en cours" />}
@@ -154,72 +153,18 @@ export default function AutresPieces({ dossier, zone = null, apercu = false }) {
           <TableauLibre dealId={dealId} piece={p} gestes={gestes} onSource={(x, l) => setOuverte({ id: x.id, page: l.page, citation: l.citation })} />
         </section>
       ))}
-      {piece && <VueResume dealId={dealId} piece={piece} page={ouverte.page} citation={ouverte.citation} gestes={gestes}
-        onSource={(x, l) => setOuverte({ id: x.id, page: l.page, citation: l.citation })} onFermer={() => setOuverte(null)} />}
+      {ouverte && pieces.some((p) => p.id === ouverte.id) && (
+        <VueDocument dealId={dealId} pieces={pieces} id={ouverte.id} page={ouverte.page || null} citation={ouverte.citation || null}
+          gestes={gestes} onChanger={(id) => setOuverte({ id })} onFermer={() => setOuverte(null)} />
+      )}
     </div>
-  );
-}
-
-/**
- * Comme Gemini (1er déc. 2026, Jules) : la pièce à gauche, le résumé et le tableau à droite, sans rien demander. Une
- * pièce jamais lue part à la lecture à l'ouverture. Une source du tableau mène la pièce de gauche à sa page.
- */
-export function VueResume({ dealId, piece, page = null, citation = null, gestes, onSource, onFermer }) {
-  const lance = useRef(false);
-  useEffect(() => {
-    if (!lance.current && !piece.libre) { lance.current = true; gestes.lire.mutate(piece.id); }
-  }, [piece.id, piece.libre]);
-  useEffect(() => {
-    const k = (e) => { if (e.key === "Escape") onFermer(); };
-    window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
-  }, [onFermer]);
-  const libre = piece.libre;
-  return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={`Résumé de ${piece.nom}`}
-      className="animate-in fade-in fixed inset-0 z-[70] flex flex-col bg-fond duration-200 md:left-[var(--k-barre-largeur,0px)]">
-      <header className="flex items-center gap-3 border-b border-trait px-5 py-3 max-md:pt-[max(12px,env(safe-area-inset-top))]">
-        <button type="button" onClick={onFermer} className="grid h-8 w-8 flex-none place-items-center rounded-full text-ardoise hover:text-encre" style={{ background: "transparent" }} aria-label="Fermer" title="Fermer (Échap)"><X className="h-4 w-4" /></button>
-        <div className="min-w-0 flex-1">
-          <p className="m-0 truncate text-[15px] text-encre" title={piece.nom}>{piece.nom}</p>
-          <p className="m-0 text-[12.5px] text-brume">{piece.zone_titre}</p>
-        </div>
-        {libre?.statut === "fait" && (
-          <button type="button" onClick={() => gestes.lire.mutate(piece.id)} disabled={gestes.lire.isPending}
-            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-trait px-3.5 text-[13px] text-craie hover:border-menthe hover:text-encre disabled:opacity-50" style={{ background: "transparent" }}><RefreshCw className="h-3.5 w-3.5" /> Relire</button>
-        )}
-      </header>
-      <div className="grid min-h-0 flex-1 lg:grid-cols-2">
-        <div className="min-h-[50vh] border-trait lg:border-r">
-          <Visionneuse key={`${piece.id}:${page}:${citation}`} dealId={dealId} sansCadre sansEnTete hauteur="h-full"
-            extraction={{ document_id: piece.id, document_url: piece.url, document_mime: piece.mime, document_nom: piece.nom }}
-            ligne={{ page, citation }} />
-        </div>
-        <div className="min-h-0 space-y-5 overflow-y-auto overscroll-contain p-5 max-md:p-4">
-          <div>
-            <p className="m-0 mb-2 text-[11px] uppercase tracking-[.16em] text-brume">Résumé</p>
-            {libre?.resume ? (
-              <div className="space-y-1.5">
-                {libre.resume.split("\n").filter(Boolean).map((t, i) => <p key={i} className="m-0 text-[14px] leading-[1.55] text-craie">{t.replace(/^-\s*/, "")}</p>)}
-              </div>
-            ) : enLecture(piece) || gestes.lire.isPending || !libre ? (
-              <p className="m-0 inline-flex items-center gap-2 text-[13.5px] text-ardoise"><Loader2 className="h-4 w-4 animate-spin" /> L'IA lit la pièce…</p>
-            ) : libre.statut === "erreur" ? (
-              <p className="m-0 text-[13.5px] text-alerte">La lecture a échoué : {libre.erreur || "réessayez"}</p>
-            ) : null}
-          </div>
-          {libre && <TableauLibre dealId={dealId} piece={piece} gestes={gestes} onSource={onSource} />}
-        </div>
-      </div>
-    </div>,
-    document.body,
   );
 }
 
 // --- La nouvelle mise en page de l'onglet d'un type (2 déc. 2026, Jules : « dans Résumé des documents, la preview du
 // document ; on clique dessus ; le document prend plus de place, là il est trop resserré ; à droite le résumé, je n'aime
 // pas comment c'est fait ; en arrivant, le tableau directement, l'analyse se fait directement »). Essayée sur la planche
-// /PlancheAutres avant de remplacer l'onglet.
+// /PlancheAutres, puis mise dans l'onglet (même jour, Jules : « mets ça en place dans la plateforme »).
 
 const enLectureP = (p) => ["en_attente", "en_cours"].includes(p?.libre?.statut);
 

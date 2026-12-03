@@ -20,6 +20,7 @@ import SequenceActions from "@/components/prospection/SequenceActions";
 import ToutPrepare, { lignesDuRecu } from "@/components/prospection/ToutPrepare";
 import { ChaineEtapes, ChaineRepliee, useEtapesVives } from "@/components/prospection/ChaineEtapes";
 import { EVT_APPEL_MICRO, appelMicroEnAttente } from "@/lib/appel-micro";
+import { SCENARIOS_RAPPEL } from "@/components/prospection/scenarios-rappel";
 
 // L'appel enregistré depuis le micro de l'assistant (2 déc. 2026, Jules : « je veux que ça fonctionne exactement comme le
 // mode appel, avec la carte et la suite de l'appel ») et depuis le micro de l'extension (« une grande pop-up, comme un
@@ -93,6 +94,12 @@ export default function AppelMicro({ fenetre = false }) {
   const [secondes, setSecondes] = useState(0);
   const [notes, setNotes] = useState("");
   const [microKo, setMicroKo] = useState(false);
+  // Le mode essai (2 déc. 2026, Jules : « mets un mode essai ») : la liste fictive du mode Essai, ni Twenty CRM, ni mail,
+  // ni carnet réel ; l'appel est joué phrase par phrase (un scénario), ou dit soi-même au micro.
+  const [essai, setEssai] = useState(false);
+  const essaiRef = useRef(false);
+  essaiRef.current = essai;
+  const lecture = useRef(null);
   const [micEnPause, setMicEnPause] = useState(false);
   const [quiOuvert, setQuiOuvert] = useState(false);
   const [nouveau, setNouveau] = useState(null);
@@ -129,7 +136,7 @@ export default function AppelMicro({ fenetre = false }) {
   const voix = useRef({ niveau: 0, qui: null, historique: [], seuil: null, arrivees: [], derniere: null });
   const [voixIA, setVoixIA] = useState({});
   const [voixCorrigees, setVoixCorrigees] = useState({});
-  const montrer = () => setDirect(morceaux.current.map((x) => ({ i: x.i, texte: x.texte, etat: x.etat })));
+  const montrer = () => setDirect(morceaux.current.map((x) => ({ i: x.i, texte: x.texte, etat: x.etat, qui: x.qui || null })));
 
   const transcrireMorceau = async (x) => {
     try {
@@ -212,6 +219,7 @@ export default function AppelMicro({ fenetre = false }) {
   const couper = async ({ garder = true } = {}) => {
     seance.current += 1;
     clearInterval(chrono.current);
+    clearInterval(lecture.current);
     const r0 = rec.current;
     rec.current = null;
     if (r0) { r0.actif = false; clearTimeout(r0.minuterie); clearInterval(r0.niveaux); if (r0.m?.state === "recording") r0.m.stop(); }
@@ -243,7 +251,7 @@ export default function AppelMicro({ fenetre = false }) {
         enCours: enCours.texte ? { texte: enCours.texte, qui: null } : null,
       };
     }
-    return { lignes: direct.filter((x) => x.texte).map((x) => ({ cle: `m${x.i}`, texte: x.texte, qui: voixCorrigees[`m${x.i}`] ?? voixIA[`m${x.i}`] ?? null, main: !!voixCorrigees[`m${x.i}`] })), enCours: null };
+    return { lignes: direct.filter((x) => x.texte).map((x) => ({ cle: `m${x.i}`, texte: x.texte, qui: voixCorrigees[`m${x.i}`] ?? x.qui ?? voixIA[`m${x.i}`] ?? null, main: !!voixCorrigees[`m${x.i}`] })), enCours: null };
   }, [texteDirect, direct, voixIA, voixCorrigees]);
   const lignesRef = useRef(lignesVoix);
   lignesRef.current = lignesVoix;
@@ -282,17 +290,55 @@ export default function AppelMicro({ fenetre = false }) {
     setCle(null); setRecu(null); setAnnonce(null); setVoirTranscription(false); setEtapesFinies([]); chaine.reinitialiser();
     setRappel(null); idRef.current = null;
   };
-  const demarrer = () => {
-    if (ouvert && ecranRef.current) { toast("Un appel est déjà ouvert."); return; }
-    reinitialiser();
-    setOuvert(true); setEcran("appel");
+  const corpsRappel = () => (essaiRef.current ? { sens: "sortant", essai: true } : { sens: "sortant" });
+  const lancerAppel = ({ scenario = null } = {}) => {
+    setEcran("appel");
     debut.current = Date.now();
     clearInterval(chrono.current);
     chrono.current = setInterval(() => setSecondes(Math.round((Date.now() - debut.current) / 1000)), 1000);
-    ecouter();
-    base44.request("POST", API, { body: { sens: "sortant" } })
-      .then((r) => { idRef.current = r.rappel.id; setRappel(r.rappel); })
-      .catch(() => { /* créé au raccrochage */ });
+    if (scenario) jouer(scenario); else ecouter();
+    if (!idRef.current) {
+      base44.request("POST", API, { body: corpsRappel() })
+        .then((r) => { if (!idRef.current) { idRef.current = r.rappel.id; setRappel(r.rappel); } })
+        .catch(() => { /* créé au raccrochage */ });
+    }
+  };
+  const demarrer = () => {
+    if (ouvert && ecranRef.current) { toast("Un appel est déjà ouvert."); return; }
+    reinitialiser();
+    setEssai(false); essaiRef.current = false;
+    setOuvert(true);
+    lancerAppel();
+  };
+  // Un essai : l'appel en cours s'efface sans rien noter, puis le choix de l'essai.
+  const passerEnEssai = async () => {
+    const ancien = idRef.current;
+    await couper({ garder: false });
+    if (ancien) base44.request("POST", `${API}/${ancien}/abandonner`).catch(() => {});
+    reinitialiser();
+    setEssai(true); essaiRef.current = true;
+    setOuvert(true); setEcran("essai");
+  };
+  // Un scénario d'essai : une phrase toutes les deux secondes, l'agent puis vous, comme une vraie transcription.
+  const jouer = (sc) => {
+    morceaux.current = []; montrer();
+    voix.current.simule = true;
+    let n = 0;
+    clearInterval(lecture.current);
+    lecture.current = setInterval(() => {
+      if (n >= sc.phrases.length) { clearInterval(lecture.current); return; }
+      const qui = n % 2 === 0 ? "autre" : "vous";
+      morceaux.current.push({ i: n, texte: sc.phrases[n], etat: "ok", qui });
+      voix.current.niveau = 0.12; voix.current.qui = qui;
+      n += 1; montrer();
+    }, 2000);
+  };
+  const choisirEssai = async (scenario) => {
+    try {
+      const r = await base44.request("POST", API, { body: { sens: "sortant", essai: true } });
+      idRef.current = r.rappel.id; setRappel(r.rappel);
+    } catch (e) { toast.error(e?.message || "L'essai n'a pas pu démarrer"); return; }
+    lancerAppel({ scenario });
   };
   const fermer = () => {
     couper({ garder: false });
@@ -332,7 +378,7 @@ export default function AppelMicro({ fenetre = false }) {
 
   const rappelPret = async () => {
     if (idRef.current) return idRef.current;
-    const r = await base44.request("POST", API, { body: { sens: "sortant" } });
+    const r = await base44.request("POST", API, { body: corpsRappel() });
     idRef.current = r.rappel.id; setRappel(r.rappel);
     return r.rappel.id;
   };
@@ -471,7 +517,10 @@ export default function AppelMicro({ fenetre = false }) {
       <div className="flex flex-col items-center gap-4">
         <p className="m-0 text-[24px] text-encre">L'appel est terminé.</p>
         <p className="m-0 text-[15px] text-ardoise">Vous pouvez fermer cette fenêtre.</p>
-        <button type="button" onClick={demarrer} className="inline-flex h-10 items-center rounded-full bg-menthe px-5 text-[14px] text-sur-menthe hover:bg-menthe-survol">Enregistrer un autre appel</button>
+        <span className="flex flex-wrap justify-center gap-2">
+          <button type="button" onClick={demarrer} className="inline-flex h-10 items-center rounded-full bg-menthe px-5 text-[14px] text-sur-menthe hover:bg-menthe-survol">Enregistrer un autre appel</button>
+          <button type="button" onClick={passerEnEssai} className="inline-flex h-10 items-center rounded-full border border-bord-doux px-5 text-[14px] text-encre hover:border-bord-vif" style={{ background: "transparent" }}>Essai, sans appel</button>
+        </span>
       </div>
     </div>
   ) : null;
@@ -499,6 +548,7 @@ export default function AppelMicro({ fenetre = false }) {
         <div className="flex flex-col gap-3 duration-500 animate-in fade-in-0">
           <CarteEnLigne titre={agent?.nom || dit?.nom || "Appel"}
             personne={agent ? agent.agence || null : dit?.agence ? `${dit.agence} · à confirmer` : null}
+            sur={essai ? "Essai · rien ne part, ni Twenty CRM, ni mail" : null}
             alertes={microKo ? ["Le micro n'a pas démarré : autorisez-le dans le navigateur, ou écrivez l'essentiel dans les notes."] : []}
             duree={secondes} onRaccrocher={() => raccrocher.mutate()} onAnnuler={annulerAppel} occupe={raccrocher.isPending || abandonner.isPending}
             raccrocher={microKo ? "Terminer" : "Raccrocher"}
@@ -522,17 +572,21 @@ export default function AppelMicro({ fenetre = false }) {
             )}
             pied={(
               <>
-                <span className="text-[13.5px] text-ardoise">{[microKo ? "Sans enregistrement" : "Appel enregistré", !microKo ? `${motsTranscrits} mot${motsTranscrits > 1 ? "s" : ""} transcrit${motsTranscrits > 1 ? "s" : ""}` : null].filter(Boolean).join(" · ")}</span>
+                <span className="text-[13.5px] text-ardoise">{[essai ? "Essai" : microKo ? "Sans enregistrement" : "Appel enregistré", !microKo ? `${motsTranscrits} mot${motsTranscrits > 1 ? "s" : ""} transcrit${motsTranscrits > 1 ? "s" : ""}` : null].filter(Boolean).join(" · ")}</span>
                 {/* Qui est au bout du fil, dit sans attendre (25 nov. 2026, Jules : « ensuite on lie un agent ») ; sinon
                     l'assistant le retrouve dans l'appel au raccrochage. */}
-                {agent ? (
-                  <button type="button" onClick={() => reidentifier.mutate()} disabled={reidentifier.isPending} className={lien} style={{ background: "transparent" }}>Pas la bonne personne</button>
-                ) : (
-                  <button type="button" onClick={() => setQuiOuvert((o) => !o)} aria-expanded={quiOuvert}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-full border border-bord-doux px-3.5 text-[13.5px] text-craie transition-colors hover:border-bord-vif hover:text-encre" style={{ background: "transparent" }}>
-                    <UserRound className="h-3.5 w-3.5" strokeWidth={1.8} />Qui est-ce ?
-                  </button>
-                )}
+                <span className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                  {/* L'essai (2 déc. 2026, Jules) : l'appel en cours s'efface, rien n'est noté. */}
+                  {!essai && <button type="button" onClick={passerEnEssai} className={lien} style={{ background: "transparent" }}>Essai, sans appel</button>}
+                  {agent ? (
+                    <button type="button" onClick={() => reidentifier.mutate()} disabled={reidentifier.isPending} className={lien} style={{ background: "transparent" }}>Pas la bonne personne</button>
+                  ) : (
+                    <button type="button" onClick={() => setQuiOuvert((o) => !o)} aria-expanded={quiOuvert}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-full border border-bord-doux px-3.5 text-[13.5px] text-craie transition-colors hover:border-bord-vif hover:text-encre" style={{ background: "transparent" }}>
+                      <UserRound className="h-3.5 w-3.5" strokeWidth={1.8} />Qui est-ce ?
+                    </button>
+                  )}
+                </span>
               </>
             )} />
           {quiOuvert && !agent && (
@@ -541,6 +595,31 @@ export default function AppelMicro({ fenetre = false }) {
               <ChercherCarnet rappelId={rappel?.id} onChoisir={choisir} occupe={identifier.isPending} autoFocus max={4} placeholder="Dès qu'il dit son nom ou son agence" />
             </div>
           )}
+        </div>
+      )}
+
+      {/* Le choix de l'essai : un appel joué phrase par phrase, ou dit soi-même au micro. Tout reste dans la liste fictive. */}
+      {ecran === "essai" && (
+        <div className="mx-auto flex w-full max-w-[680px] flex-col gap-4 duration-500 animate-in fade-in-0 slide-in-from-bottom-2">
+          <h2 className="m-0 text-center text-[24px] font-normal leading-[1.2] tracking-[-0.01em] text-encre">Essai, sans appel</h2>
+          <p className="m-0 text-center text-[15px] leading-[1.55] text-ardoise">L'assistant lit l'appel pour de vrai. Tout reste dans la liste fictive du mode Essai : ni Twenty CRM, ni mail, ni carnet réel.</p>
+          <div className="k-verre flex flex-col px-4 py-1">
+            {SCENARIOS_RAPPEL.map((sc) => (
+              <button key={sc.cle} type="button" onClick={() => choisirEssai(sc)}
+                className="flex flex-col gap-0.5 border-t border-trait py-3 text-left first:border-t-0 hover:opacity-80" style={{ background: "transparent" }}>
+                <span className="text-[15px] text-encre">{sc.titre}</span>
+                <span className="text-[13px] leading-[1.45] text-ardoise">{sc.aide}</span>
+              </button>
+            ))}
+            <button type="button" onClick={() => choisirEssai(null)}
+              className="flex flex-col gap-0.5 border-t border-trait py-3 text-left hover:opacity-80" style={{ background: "transparent" }}>
+              <span className="text-[15px] text-encre">Je parle moi-même</span>
+              <span className="text-[13px] leading-[1.45] text-ardoise">Le micro écoute comme pour un vrai appel ; citez une agence de la liste fictive (Agence Essai Commerces, Riviera Test Immobilier…) ou créez le contact à la fin.</span>
+            </button>
+          </div>
+          <span className="flex flex-wrap justify-center gap-x-5 gap-y-2">
+            <button type="button" onClick={fermer} className={lien} style={{ background: "transparent" }}>Fermer</button>
+          </span>
         </div>
       )}
 
@@ -571,7 +650,7 @@ export default function AppelMicro({ fenetre = false }) {
             </button>
           </div>
           <span className="flex flex-wrap justify-center gap-x-5 gap-y-2">
-            <button type="button" onClick={versAssistant} className={lien} style={{ background: "transparent" }}>Pas un agent : le ranger dans l'assistant</button>
+            {!essai && <button type="button" onClick={versAssistant} className={lien} style={{ background: "transparent" }}>Pas un agent : le ranger dans l'assistant</button>}
             <button type="button" onClick={() => abandonner.mutate()} disabled={abandonner.isPending} className={lien} style={{ background: "transparent" }}>Abandonner l'appel</button>
           </span>
         </div>

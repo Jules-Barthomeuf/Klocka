@@ -307,9 +307,9 @@ export function chercherNomsComplets(agenceId) {
     const reste = gens.filter((g) => !g.nom_complet && g.prenom && g.masque);
     if (reste.length && !process.env.NODE_TEST_CONTEXT) {
       try {
-        const { invokeLLMGrounded } = await import('../llm.js');
+        const { invokeLLMGrounded, MODELE_RECHERCHE_LEGERE } = await import('../llm.js');
         const liste = reste.map((g, i) => `${i + 1}. ${g.prenom}, nom de famille commençant par « ${g.masque.split('*')[0]} » et finissant par « ${g.masque.split('*').pop()} », ${g.poste || 'poste inconnu'}`).join('\n');
-        const r = await invokeLLMGrounded({ via: 'anthropic', prompt: `Agence immobilière « ${a.nom} »${a.ville ? ` à ${a.ville}` : ''}${a.site ? ` (site ${a.site})` : ''}. Trouve le nom complet de chacune de ces personnes qui y travaillent (site de l'agence, LinkedIn, pages d'annuaire) :\n${liste}\n\nRéponds seulement par les lignes numérotées « 1. Prénom Nom », une par personne, dans le même ordre ; écris « 1. inconnu » quand tu ne trouves pas. N'invente aucun nom.` });
+        const r = await invokeLLMGrounded({ via: 'anthropic', recherches: 2, modele: MODELE_RECHERCHE_LEGERE, prompt: `Agence immobilière « ${a.nom} »${a.ville ? ` à ${a.ville}` : ''}${a.site ? ` (site ${a.site})` : ''}. Trouve le nom complet de chacune de ces personnes qui y travaillent (site de l'agence, LinkedIn, pages d'annuaire) :\n${liste}\n\nRéponds seulement par les lignes numérotées « 1. Prénom Nom », une par personne, dans le même ordre ; écris « 1. inconnu » quand tu ne trouves pas. N'invente aucun nom.` });
         const trouves = nomsDeLaReponse(r?.final || r?.text, reste);
         for (const g of gens) if (trouves[g.apollo_id]) g.nom_complet = trouves[g.apollo_id];
       } catch (e) { console.warn(`[apollo noms] ${a.nom} : ${e?.message || e}`); }

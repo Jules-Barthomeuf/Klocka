@@ -14,6 +14,8 @@ const PAGES = [
   { to: "/SuiviAppels", page: "SuiviAppels", mot: "Appels" },
   // L'extension (29 nov. 2026, Jules) : adoption, qualité (les pouces), impact.
   { to: "/SuiviExtension", page: "SuiviExtension", mot: "Extension" },
+  // Statistiques, sortie de la carte du profil (3 déc. 2026, Jules : « Statistiques mets dans Suivi »).
+  { to: "/Statistiques", page: "Statistiques", mot: "Statistiques" },
   // Réunion et Corrections retirées le 25 nov. 2026 (Jules : « dans Suivi, enlève Corrections ; Réunion, je veux qu'elle
   // soit dans le mode Enregistrement de l'assistant ») : la Réunion s'ouvre depuis « Mode » dans le chat de l'Assistant ;
   // les deux pages restent à leur adresse.

@@ -125,7 +125,7 @@ const OUTILS_AK = [
         mail_id: { type: 'string', description: 'le mail, de boite_recue' },
         mail_ids: { type: 'array', items: { type: 'string' }, description: 'plusieurs mails : celui qui porte la fiche fait le dossier, les autres y déposent leurs pièces (bail, PV, diagnostics)' },
         chemins: { type: 'array', items: { type: 'string' }, description: 'les pièces jointes du message, à défaut de mail : la première PDF est la fiche' },
-        outils: { type: 'array', items: { type: 'string', enum: CLES_OUTILS }, description: 'les Outils (ex-K-Data), seulement si la personne en nomme ; sinon Data-B' },
+        outils: { type: 'array', items: { type: 'string', enum: CLES_OUTILS }, description: 'les Outils (ex-K-Data), seulement si la personne en nomme ; sinon les cessions de fonds Data-B (le loyer se lit sur Equimmox par le Marché, lancé à la création du dossier)' },
       },
     },
   },

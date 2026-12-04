@@ -813,14 +813,14 @@ async function executerOutilMandataireBrut({ name, input = {} }, user, { piece: 
   }
   if (name === 'loyers_marche') {
     // La même lecture que l'avis (3 nov. 2026, Jules : le chat citait Equimmox, l'avis Data-B, deux fourchettes) :
-    // celle gardée sur une estimation de cette adresse, sinon Data-B, Equimmox en repli.
+    // celle gardée sur une estimation de cette adresse, sinon Equimmox (3 déc. 2026, plus de Data-B).
     const A = await import('./mandataire-avis.js');
     const adresse = String(input.adresse || '');
     const gardee = Records.list('EstimationMandataire').find((e) => e.mandataire_email === user?.email && A.lectureFraiche(e.valeur_locative_lue, adresse));
     const x = gardee?.valeur_locative_lue?.resultat || await A.lireValeurLocative(adresse, user, { bavard: false });
-    if (!x) return { ok: false, error: 'Aucune valeur locative lisible ici : ni Data-B ni Equimmox n\'ont répondu.' };
+    if (!x) return { ok: false, error: 'Aucune valeur locative lisible ici : Equimmox n\'a rien rendu.' };
     const niveau = (n) => (n ? { bas: n.basse ?? null, moyenne: n.moyenne ?? null, haut: n.haute ?? null } : null);
-    return { ok: true, source: x.source || 'Data-B', unite: '€ HT HC/m²/an', rue: niveau(x.rue), quartier: niveau(x.quartier), ville: niveau(x.ville), note: "La même lecture que la valeur locative de l'avis : cite-la telle quelle, ne la contredis pas." };
+    return { ok: true, source: x.source || 'Equimmox', unite: '€ HT HC/m²/an', rue: niveau(x.rue), quartier: niveau(x.quartier), ville: niveau(x.ville), note: "La même lecture que la valeur locative de l'avis : cite-la telle quelle, ne la contredis pas." };
   }
   if (name === 'prix_murs') {
     if (!(await import('./adresse-ban.js')).adresseAvecRue(input.adresse)) return { ok: false, error: "Equimmox cherche autour d'une adresse : demande la rue (une ville seule ne se cherche pas)." };

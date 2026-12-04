@@ -128,6 +128,17 @@ export function loyerDataBDe(d, nomRue = null) {
 }
 
 /**
+ * La valeur locative d'Equimmox à trois échelles, quand il n'a rien constaté à surface comparable : le quartier
+ * (500 m), sinon la rue (200 m), sinon la ville (1 km), tous locaux confondus, et l'écran le dit.
+ */
+export function loyerSecteurDe(d, nomRue = null) {
+  const l = loyerDataBDe(d, nomRue);
+  if (!l) return null;
+  const niveau = d[l.maille];
+  return { ...l, loyer_source: 'Equimmox', rayon: niveau?.rayon || null, tous_locaux: true };
+}
+
+/**
  * Le loyer autour tel que la partie Marché du dossier l'a lu (13 nov. 2026, Jules : « le loyer autour, il faut que ça
  * soit vraiment pareil que dans la partie Marché ») : la même lecture Equimmox, la même échelle (rue, 500 m, ville), la
  * même moyenne. Rend null sans lecture finie qui donne un chiffre.
@@ -276,7 +287,7 @@ export async function calculerSecteur(projet, {
   },
   // Equimmox à 500 m (son rayon par défaut), la surface du bien à ±20 %.
   // `forcerLoyer` : l'équipe relance l'analyse du loyer, sans le cache de
-  // trente jours d'Equimmox ni celui de Data-B.
+  // trente jours d'Equimmox.
   forcerLoyer = false,
   loyer = async (t, surface, forcer = false) => {
     const { analyseLoyer, equimmoxConfigure } = await import('./equimmox.js');
@@ -284,10 +295,11 @@ export async function calculerSecteur(projet, {
     const r = await analyseLoyer(t, { surface, forcer });
     return r.ok ? r.resultat : null;
   },
-  dataB = async (t, forcer = false) => {
-    const { valeurLocative, dataBConfigure } = await import('./data-b.js');
-    if (!dataBConfigure()) return null;
-    const r = await valeurLocative(t, { forcer });
+  // Quand Equimmox n'a rien à surface comparable : sa valeur locative du secteur, tous locaux confondus (3 déc. 2026,
+  // Jules : « le maximum sur Equimmox » ; Data-B tenait ce repli).
+  secteur = async (t, forcer = false) => {
+    const { valeurLocativePartagee } = await import('./valeur-locative.js');
+    const r = await valeurLocativePartagee(t, { forcer });
     return r.ok ? r.resultat : null;
   },
   // Les études internes d'abord ; les anciennes études (DataBImplantation) restent lisibles.
@@ -321,7 +333,7 @@ export async function calculerSecteur(projet, {
     residentiel: residentielDe(residentiel),
     rue: duMarche
       || loyerDe(equimmox, adresse?.rue || null)
-      || (adresse ? loyerDataBDe(await dataB(adresse.label, forcerLoyer).catch(() => null), adresse.rue || null) : null),
+      || (adresse ? loyerSecteurDe(await secteur(adresse.label, forcerLoyer).catch(() => null), adresse.rue || null) : null),
     flux: fluxDe(implantation),
   };
 }

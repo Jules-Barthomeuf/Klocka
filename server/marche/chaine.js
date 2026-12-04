@@ -27,10 +27,10 @@ export const BESOINS_DEFAUT = [
     cle: 'loyer_commercial',
     titre: 'les loyers commerciaux',
     indicateurs: ['loyer_commercial_m2_an'],
-    chaine: ['equimmox', 'data-b-valeur-locative', 'valeur-locative'],
-    // Les trois lectures sont faites, pas l'une puis l'autre en secours :
-    // Equimmox constate des baux signés, Data-B estime la rue, le quartier et
-    // la ville, et le loyer déduit des ventes sert d'étalon.
+    // Equimmox seul (3 déc. 2026, Jules : « passe le maximum de choses sur Equimmox ») : les baux à surface comparable
+    // à 500 m, puis la rue, le quartier et la ville. Data-B n'y est plus ; ses anciennes lectures restent lisibles.
+    chaine: ['equimmox', 'valeur-locative'],
+    // Les deux lectures sont faites, pas l'une puis l'autre en secours.
     // Le bien à surface comparable, puis la rue, le quartier et la ville, et le
     // loyer déduit des ventes : quand ils s'écartent, ce n'est pas un détail,
     // c'est le signal qu'il faut aller voir. Un repli silencieux le masquait.

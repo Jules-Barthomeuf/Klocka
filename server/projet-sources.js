@@ -24,8 +24,8 @@ function sourcesParDefaut(p, rue) {
     : rue?.loyer_m2_an
     ? rue.loyer_source === 'Data-B'
       ? { nature: 'donnee', origine: 'Data-B', detail: `Estimation Data-B ${rue.maille === 'rue' ? 'de la rue' : rue.maille === 'ville' ? 'de la ville' : 'du quartier'}, tous locaux confondus : ${rue.loyer_bas ?? '?'} à ${rue.loyer_haut ?? '?'} €/m²/an.` }
-      : { nature: 'donnee', origine: 'Equimmox', detail: `Baux constatés à ${rue.rayon || '500 m'}${rue.surface_min && rue.surface_max ? `, locaux de ${rue.surface_min} à ${rue.surface_max} m²` : ''} : ${rue.loyer_bas ?? '?'} à ${rue.loyer_haut ?? '?'} €/m²/an.` }
-    : { nature: 'a_remplir', origine: 'Aucune source pour l\'instant', detail: 'Ni Equimmox ni Data-B n\'ont rendu de loyer pour cette adresse. Demandez à AK de le chercher, ou saisissez-le.' };
+      : { nature: 'donnee', origine: 'Equimmox', detail: `Baux constatés à ${rue.rayon || '500 m'}${rue.surface_min && rue.surface_max ? `, locaux de ${rue.surface_min} à ${rue.surface_max} m²` : rue.tous_locaux ? ', tous locaux confondus' : ''} : ${rue.loyer_bas ?? '?'} à ${rue.loyer_haut ?? '?'} €/m²/an.` }
+    : { nature: 'a_remplir', origine: 'Aucune source pour l\'instant', detail: 'Equimmox n\'a pas rendu de loyer pour cette adresse. Demandez à AK de le chercher, ou saisissez-le.' };
   const simu = (quoi) => ({ nature: 'calcul', origine: 'Simulateur du projet', detail: `${quoi}, calculé par le simulateur d'après ses réglages (onglet Simulateur).` });
   return {
     marche_loyer_autour: loyer,

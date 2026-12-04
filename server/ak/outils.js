@@ -623,7 +623,9 @@ export async function faireTout({ mail_id = null, mail_ids = [], chemins = [], o
       } else etapes.push(`${prefixe}K-Data non lancé : ${r.error}`);
     } else if (adresse) {
       const { lectureDataB } = await import('../data-b-assistant.js');
-      for (const [quoi, mot] of [['valeur_locative', 'valeur locative'], ['cessions_fonds', 'cessions de fonds']]) {
+      // Le loyer se lit chez Equimmox par les outils du Marché, lancés à la création du dossier (3 déc. 2026, Jules :
+      // « le maximum sur Equimmox ») ; Data-B ne garde que les cessions de fonds, qu'Equimmox n'a pas.
+      for (const [quoi, mot] of [['cessions_fonds', 'cessions de fonds']]) {
         try {
           const r = await lectureDataB({ quoi, deal_id: idDossier }, user);
           etapes.push(prefixe + (r.ok ? `Data-B : ${mot} rangée dans le dossier` : `Data-B, ${mot} non lue : ${r.message}`));

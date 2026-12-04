@@ -8,7 +8,7 @@ import path from 'path';
 
 process.env.KLOCKA_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'klocka-secteur-'));
 const {
-  communeParente, agglomerationDe, distanceM, residentielDe, loyerDe, loyerDataBDe, fluxDe,
+  communeParente, agglomerationDe, distanceM, residentielDe, loyerDe, loyerDataBDe, loyerSecteurDe, fluxDe,
   implantationEnCache, lotDuProjet, calculerSecteur, lireSecteur, attendreSecteur, dureeDeGarde, JOURS_GARDE, secteurGarde,
 } = await import('./projet-secteur.js');
 
@@ -71,6 +71,12 @@ test("sans bail Equimmox, Data-B répond : le quartier d'abord, et il le dit", (
   assert.equal(loyerDataBDe({ rue: { basse: 300, haute: null } }).loyer_m2_an, 300);
   assert.equal(loyerDataBDe({ rue: null, quartier: null, ville: null }), null);
   assert.equal(loyerDataBDe(null), null);
+});
+
+test("sans bail à surface comparable, la valeur locative Equimmox du secteur répond (3 déc. 2026, plus de Data-B)", () => {
+  const d = loyerSecteurDe({ rue: { basse: 300, haute: 400, rayon: '200 m' }, quartier: { basse: 200, haute: 260, rayon: '500 m' }, ville: null }, 'Rue X');
+  assert.deepEqual([d.loyer_m2_an, d.loyer_source, d.maille, d.rayon, d.tous_locaux, d.nom], [230, 'Equimmox', 'quartier', '500 m', true, 'Rue X']);
+  assert.equal(loyerSecteurDe(null), null);
 });
 
 test("les étoiles : un flux indisponible n'a pas de note, un tronçon sans flux compte", () => {
@@ -199,7 +205,7 @@ test('un projet venu d’un dossier prend le loyer autour de la partie Marché, 
       mairie: async () => null,
       figaro: async () => null,
       loyer: async () => { equimmoxLu = true; return { moyenne: 236, bas: 155, haut: 220, rayon: '500m' }; },
-      dataB: async () => null,
+      secteur: async () => null,
       etudes: () => [],
       dealDe: () => ({ lots: [{}] }),
       marche: async () => lancement,

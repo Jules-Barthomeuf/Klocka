@@ -11,10 +11,10 @@ import { J } from "@/design/jetons";
 // Tout est coché d'entrée : le cas courant reste la lecture complète, et
 // décocher est un geste délibéré.
 
+// Le loyer se lit chez Equimmox seul (3 déc. 2026, Jules) : Data-B · Valeurs locatives n'est plus proposé.
 export const SOURCES = [
   { cle: "equimmox", nom: "Equimmox", note: "baux comparables · environ une minute" },
   { cle: "equimmox-prix", nom: "Equimmox · Prix des murs", note: "offres de murs de commerce autour · environ une minute" },
-  { cle: "data-b-valeur-locative", nom: "Data-B · Valeurs locatives", note: "rue, quartier, ville estimés · quelques secondes" },
   { cle: "valeur-locative", nom: "Equimmox · Valeur locative du secteur", note: "rue, quartier, ville · quatre minutes" },
   { cle: "data-b-transactions", nom: "Data-B · Cessions de fonds", note: "prix et activité autour du bien" },
   { cle: "bodacc-cessions", nom: "BODACC · Cessions de fonds", note: "en secours de Data-B · gratuit" },

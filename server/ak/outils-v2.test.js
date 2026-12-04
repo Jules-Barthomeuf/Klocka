@@ -16,10 +16,11 @@ test('chaque ancien outil est couvert par la v2', () => {
   const couverts = new Set(GROUPES.flatMap(ciblesDe));
   const manquants = OUTILS.map((o) => o.name).filter((n) => n !== 'lancer_design' && !couverts.has(n));
   assert.deepEqual(manquants, []);
-  // data_b porte quatre actions (valeur locative, cessions, propriétaire, implantation) : c'est le seul outil partagé.
+  // data_b porte trois actions (cessions, propriétaire, implantation) ; loyers_equimmox deux (valeur_locative et
+  // loyers_equimmox, depuis que le loyer se lit sur Equimmox, 3 déc. 2026) : ce sont les seuls outils partagés.
   const compte = {};
   for (const n of GROUPES.flatMap(ciblesDe)) compte[n] = (compte[n] || 0) + 1;
-  assert.deepEqual(Object.entries(compte).filter(([n, c]) => c > 1 && n !== 'data_b'), []);
+  assert.deepEqual(Object.entries(compte).filter(([n, c]) => c > 1 && !['data_b', 'loyers_equimmox'].includes(n)), []);
 });
 
 test('28 outils au plus, les noms uniques, les rares chargés à la demande, lire_procedure en dernier', () => {
@@ -39,7 +40,9 @@ test('28 outils au plus, les noms uniques, les rares chargés à la demande, lir
 
 test('un appel v2 redevient exactement l\'ancien appel', () => {
   assert.deepEqual(versAncien({ name: 'presentation', input: { action: 'modifier', presentation_id: 'p', changements: [] } }), { name: 'modifier_presentation', input: { presentation_id: 'p', changements: [] } });
-  assert.deepEqual(versAncien({ name: 'marche', input: { action: 'valeur_locative', projet_id: 'x' } }), { name: 'data_b', input: { projet_id: 'x', quoi: 'valeur_locative' } });
+  // Le loyer passe par Equimmox (3 déc. 2026), les cessions restent à Data-B.
+  assert.deepEqual(versAncien({ name: 'marche', input: { action: 'valeur_locative', projet_id: 'x' } }), { name: 'loyers_equimmox', input: { projet_id: 'x' } });
+  assert.deepEqual(versAncien({ name: 'marche', input: { action: 'cessions', projet_id: 'x' } }), { name: 'data_b', input: { projet_id: 'x', quoi: 'cessions_fonds' } });
   assert.deepEqual(versAncien({ name: 'etude_implantation', input: { projet_id: 'x' } }), { name: 'data_b', input: { projet_id: 'x', quoi: 'etude_implantation' } });
   assert.deepEqual(versAncien({ name: 'trouver_bien', input: { recherche: 'Libourne' } }), { name: 'trouver_bien', input: { recherche: 'Libourne' } });
   assert.deepEqual(versAncien({ name: 'creer_projet', input: { deal_id: 'd' } }), { name: 'creer_projet_depuis_dossier', input: { deal_id: 'd' } });

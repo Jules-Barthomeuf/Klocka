@@ -386,9 +386,11 @@ export async function rediger(user, { surEtape = null, aLaMain = false, conversa
     }).then((lu) => ({ ...emplacementGarde, ...lu })).catch((err) => { console.warn(`[avis] emplacement : ${err?.message || err}`); emplacementSuite(null); return emplacementGarde; })
     : Promise.resolve(emplacementGarde);
 
-  // La valeur locative de marché vient de Data-B (1er nov. 2026, Jules : celle d'Equimmox, des baux existants toutes
-  // surfaces confondues, sous-évaluait). Equimmox ne sert plus que si Data-B ne répond pas, et l'avis le dit.
-  surEtape?.('Lecture de la valeur locative de marché (Data-B)');
+  // La valeur locative de marché vient d'Equimmox (3 déc. 2026, Jules : « passe le maximum de choses sur Equimmox ;
+  // dans la partie Marché, c'est avec cette source qu'on fait toutes nos analyses ») : la même lecture que la partie
+  // Marché d'un dossier, la rue (200 m), le quartier (500 m) et la ville (1 km). Elle remplace Data-B, mis devant le
+  // 1er nov. parce qu'Equimmox sous-évaluait.
+  surEtape?.('Lecture de la valeur locative de marché (Equimmox)');
   const marcheP = marcheGarde ? Promise.resolve(marcheGarde) : lireValeurLocative(q.adresse, user, { surEtape, bavard: !rapide });
   const marche = rapide ? await avant(marcheP, 8000, null) : await marcheP;
   if (rapide && !marche) {
@@ -426,25 +428,15 @@ export async function rediger(user, { surEtape = null, aLaMain = false, conversa
       surEtape?.(`Taux de rendement : ${rendement.lecture}`);
     } else surEtape?.(q.occupe ? 'Pas de loyer pour capitaliser : la comparaison prend le relais' : 'Pas de loyer de marché pour ce local : la comparaison prend le relais');
   }
-  let dataB = null;
+  // Plus de barème Data-B pour les murs sans taux de base validé (3 déc. 2026, Jules : « le maximum sur Equimmox ») :
+  // l'estimation Equimmox ci-dessous fait la valeur ; sa capitalisation prend le taux médian validé dans la ville.
+  const dataB = null;
+  let tauxVille = null;
   if (q.type_bien === 'murs_commerce' && !rendement) {
-    surEtape?.('Data-B : taux de rendement des murs pour ce secteur et cette activité');
     try {
-      const { rendementDeBase, estimerMurs } = await import('./data-b-murs.js');
-      const r = await rendementDeBase(q.adresse, { activite: q.activite_data_b || q.activite_locataire || q.activite || null, user });
-      const loyerRetenu = q.occupe ? Number(q.loyer_annuel_hc) || null : (loyerMarcheM2 && Number(q.surface_utile) ? loyerMarcheM2 * Number(q.surface_utile) : null);
-      if (r.ok) {
-        const criteres = { ...Object.fromEntries(['etat_immeuble', 'etat_local', 'angle', 'extraction', 'parking', 'pmr', 'franchise', 'anciennete_locataire', 'retards_paiement', 'licence_4'].map((k) => [k, q[k]])), date_renouvellement: q.echeance || null };
-        const est = estimerMurs({ base: r.resultat.taux_base, loyer: loyerRetenu, criteres });
-        if (est) {
-          dataB = { ...est, activite: r.resultat.activite, source: r.resultat.source, loyer: loyerRetenu, loyer_de_marche: !q.occupe };
-          surEtape?.(`Data-B : ${String(est.taux_base).replace('.', ',')} % pour ${r.resultat.activite}, ajusté à ${String(est.taux).replace('.', ',')} %`);
-        } else surEtape?.('Data-B : pas de loyer pour calculer, la comparaison prend le relais');
-      } else {
-        console.warn(`[avis] Data-B murs : ${r.error}`);
-        surEtape?.('Data-B indisponible : le taux se choisit sur les références');
-      }
-    } catch (err) { console.warn(`[avis] Data-B murs : ${err?.message || err}`); }
+      const { reperesAppris } = await import('./taux-rendement.js');
+      tauxVille = reperesAppris(Records.list('TauxBaseValide'), villeDuTexte(q.adresse))?.taux_valides_ville?.mediane || null;
+    } catch { /* sans taux de la ville, Equimmox estime sans capitalisation */ }
   }
   // L'estimation multicritères d'Equimmox (26 oct. 2026, Jules) : offres actuelles, offres anciennes, transactions DVF
   // et capitalisation, pondérées 2-1-1-2 ; son rapport fait la valeur, la fourchette et les comparables de l'avis (et
@@ -458,8 +450,8 @@ export async function rediger(user, { surEtape = null, aLaMain = false, conversa
       const params = {
         classe, adresse: q.adresse, surface: Number(q.surface_utile) || null, etat: X.etatEquimmox(q),
         annee: Number(q.annee_construction) || null, occupe: !!q.occupe, loyer: q.occupe ? Number(q.loyer_annuel_hc) || null : null,
-        // Le taux moyen du secteur : celui de Data-B pour l'activité, avant les ajustements du bien (Jules, 26 oct. 2026).
-        taux: dataB?.taux_base || null, investissement: Number(q.investissement_a_prevoir) || null,
+        // Le taux du secteur : la médiane des taux validés dans la ville (3 déc. 2026 ; Data-B le donnait avant).
+        taux: tauxVille, investissement: Number(q.investissement_a_prevoir) || null,
       };
       surEtape?.('Equimmox : estimation multicritères (offres, transactions, capitalisation)');
       const r = await X.estimerSurEquimmox(e.id, params, { surEtape, user });
@@ -773,7 +765,7 @@ async function redigerLocation(e, user, { surEtape = null, aLaMain = false } = {
     : Promise.resolve(emplacementGarde);
 
   // Le loyer se fait sur la valeur locative de marché : on l'attend (une minute au plus, Equimmox en repli est lent).
-  surEtape?.('Lecture de la valeur locative de marché (Data-B)');
+  surEtape?.('Lecture de la valeur locative de marché (Equimmox)');
   const marche = marcheGarde || await avant(lireValeurLocative(q.adresse, user, { surEtape }), 60000, null);
   const surfaces = surfacesDe(q);
   const surfacePonderee = surfaces.reduce((t, s) => t + (Number(s.ponderee) || 0), 0) || Number(q.surface_utile) || null;
@@ -1096,26 +1088,19 @@ const FRAIS_JOURS = 7;
 export const lectureFraiche = (garde, adresse, maintenant = Date.now()) =>
   !!(garde && adresse && garde.adresse === adresse && maintenant - Date.parse(garde.le || 0) < FRAIS_JOURS * 86400000);
 
-/** La valeur locative de marché : Data-B (cache compris), Equimmox en repli, jamais un modèle ni DVF. */
+/**
+ * La valeur locative de marché : Equimmox (3 déc. 2026, Jules), la lecture de la partie Marché, jamais un modèle ni
+ * DVF. Une adresse déjà lue depuis moins de trente jours (par l'équipe ou un autre avis) ne relance pas Equimmox.
+ */
 export async function lireValeurLocative(adresse, user, { surEtape = null, bavard = true } = {}) {
-  let lu = null;
   try {
-    const D = await import('./data-b.js');
-    if (D.dataBConfigure()) {
-      const r = await D.valeurLocative(adresse, { user });
-      if (r.ok) lu = r.resultat;
-      else console.warn(`[avis] Data-B valeur locative : ${r.error}`);
-    }
-  } catch (err) { console.warn(`[avis] Data-B valeur locative : ${err?.message || err}`); }
-  if (!lu) {
-    if (bavard) surEtape?.('Data-B indisponible : la valeur locative se lit chez Equimmox (baux existants)');
-    try {
-      const { valeurLocative } = await import('./valeur-locative.js');
-      const r = await valeurLocative(adresse, { user });
-      if (r.ok) lu = { ...r.resultat, source: 'Equimmox · baux existants (Data-B indisponible)' };
-    } catch (err) { console.warn(`[avis] marché : ${err?.message || err}`); }
-  }
-  return lu;
+    const { valeurLocativePartagee } = await import('./valeur-locative.js');
+    const r = await valeurLocativePartagee(adresse, { user });
+    if (r.ok) return r.resultat;
+    console.warn(`[avis] Equimmox valeur locative : ${r.error}`);
+    if (bavard) surEtape?.('Equimmox ne rend pas de valeur locative pour cette adresse');
+  } catch (err) { console.warn(`[avis] marché : ${err?.message || err}`); }
+  return null;
 }
 
 const enFond = new Map();
@@ -1218,7 +1203,7 @@ const OUTILS = [
     description:
       "Enregistre les réponses du mandataire (et ce qu'on lit dans une pièce jointe, un bail par exemple). Clés possibles : occupe (booléen), adresse, demandeur (le propriétaire des murs : le BAILLEUR du bail, souvent une SCI), surface_utile (m²), reserve, zones ([{zone, surface, coef}]), etat (texte libre), date_visite (« 28 septembre 2026 »), visite_avec, " +
       "pour les murs de commerce, les critères du taux de rendement, une valeur parmi la liste, « nc » si on ne sait pas : rang_rue (n1 | n1bis | n2), profil_locataire (enseigne : enseigne nationale | solide : indépendant installé | fragile), charges_refacturees (oui | non), taxe_fonciere_refacturee (oui | non) ; vacance_rue_pct (nombre, si on le connaît) ; taux_base (nombre, en %, celui que le mandataire a validé après proposer_taux_base) avec taux_base_propose (le taux que tu avais proposé en premier) ; ou, pour rédiger tout de suite, ton taux proposé avec taux_base_a_valider: true (il n'apprend rien tant que le mandataire ne l'a pas validé) ; " +
-      "les critères Data-B, facultatifs : etat_immeuble (parfait | usage | travaux | renover | grosoeuvre), etat_local (parfait | usage | travaux | brut), angle, extraction, parking, franchise (locataire sous enseigne), retards_paiement, licence_4 (oui | non | nc), pmr (locaux_aux_normes | adap_en_cours | travaux_a_realiser | local_sans_public), anciennete_locataire (moins1an | de1a3ans | de3a6ans | de6a9ans | plus9ans) ; activite_data_b (le métier du locataire en un ou deux mots, « boulangerie », « assurance », « pharmacie ») ; " +
+      "les critères du bien, facultatifs : etat_immeuble (parfait | usage | travaux | renover | grosoeuvre), etat_local (parfait | usage | travaux | brut), angle, extraction, parking, franchise (locataire sous enseigne), retards_paiement, licence_4 (oui | non | nc), pmr (locaux_aux_normes | adap_en_cours | travaux_a_realiser | local_sans_public), anciennete_locataire (moins1an | de1a3ans | de3a6ans | de6a9ans | plus9ans) ; activite_data_b (le métier du locataire en un ou deux mots, « boulangerie », « assurance », « pharmacie ») ; " +
       "pour un fonds de commerce : activite_fonds (le métier exploité, « restauration rapide », « pharmacie », « tabac-presse »), ca_n, ca_n1, ca_n2 (chiffre d'affaires HT des trois derniers exercices, en €, du plus récent au plus ancien), ebe_n, ebe_n1, ebe_n2 (EBE retraité, en €), et, seulement si le mandataire les dit, bareme_ca_pct (« 60 à 90 », en % du CA) et multiple_ebe (« 3 à 4 ») ; le loyer et l'échéance du bail du fonds dans loyer_annuel_hc et echeance ; " +
       "pour un local À LOUER (avis de valeur locative) : destination (les activités permises, « tous commerces sauf restauration »), extraction (oui | non), etat_local (a_rafraichir | bon | refait), disponible_le (« 1er janvier 2027 », « immédiatement »), franchise_mois (seulement si le mandataire la dit), rang_rue, facade, angle ; ni occupe, ni loyer_annuel_hc, ni echeance, ni taux_base ; " +
       "annee_construction, investissement_a_prevoir (€, travaux à la charge de l'acquéreur, presque toujours vide), puis facade, emplacement, flux, environnement, vacance, acces, configuration, equipements, etage, stationnement, hauteur, acces_poids_lourds, nb_lots, composition, description, locataire, activite_locataire, bail_type, date_effet, echeance, loyer_annuel_hc (€), indexation, taxe_fonciere, charges, depot_garantie, paiements, ca_locataire, travaux_locataire, copropriete, travaux_votes, urbanisme, diagnostics, servitudes ; juridique (la réponse à la question juridique et technique, telle quelle : copropriété, travaux votés ou à prévoir, procédure, autre ; « non » s'il n'y a rien). Les valeurs telles quelles, sans étiquette de source entre parenthèses ni « à confirmer ». « Je ne sais pas » : n'enregistre rien. Rend ce qui manque encore.",
@@ -1241,7 +1226,7 @@ const OUTILS = [
   },
   {
     name: 'rediger_avis',
-    description: "Rédige l'avis : pour un local à louer, le loyer (valeur locative de marché Data-B ou Equimmox au m², sur la surface pondérée, ajustée) et les conditions conseillées ; pour des murs de commerce, la valeur par le taux de rendement (loyer ÷ taux) ; pour un fonds de commerce, barème, rentabilité et cessions comparables croisés ; pour les autres biens, l'estimation Equimmox (une à deux minutes) ; le marché, la fourchette. L'éditeur s'ouvre ensuite tout seul. Normalement quand plus rien d'obligatoire ne manque ; avec a_la_main: true, il se rédige tout de suite et ce qui manque reste « [à compléter] » dans l'éditeur.",
+    description: "Rédige l'avis : pour un local à louer, le loyer (valeur locative de marché Equimmox au m², sur la surface pondérée, ajustée) et les conditions conseillées ; pour des murs de commerce, la valeur par le taux de rendement (loyer ÷ taux) ; pour un fonds de commerce, barème, rentabilité et cessions comparables croisés ; pour les autres biens, l'estimation Equimmox (une à deux minutes) ; le marché, la fourchette. L'éditeur s'ouvre ensuite tout seul. Normalement quand plus rien d'obligatoire ne manque ; avec a_la_main: true, il se rédige tout de suite et ce qui manque reste « [à compléter] » dans l'éditeur.",
     input_schema: { type: 'object', properties: { a_la_main: { type: 'boolean', description: 'Rédiger malgré les manques, que le mandataire complétera dans l\'éditeur' } } },
   },
 ];
@@ -1286,7 +1271,7 @@ Puis pose, EN UN SEUL MESSAGE, seulement l'ESSENTIEL qui manque encore (noter_re
 4. À chaque réponse : noter_reponses. « Je ne sais pas » vaut « nc » : ça ne bloque pas.
 5. DÈS QUE L'ESSENTIEL EST LÀ, rédige sans attendre qu'on te le demande : rediger_avis, avec a_la_main: true s'il manque des cases secondaires. Si seul le taux n'est pas validé, note ton taux proposé avec taux_base_a_valider: true et rédige quand même ; demande ensuite en une ligne s'il convient (« plus haut, plus bas ? ») : à sa réponse, noter_reponses taux_base (validé, sans taux_base_a_valider) puis rediger_avis. Après la rédaction, cite en une ligne les cases encore « à compléter » qu'il peut dicter quand il veut.
 6. MODIFIER L'AVIS (il est affiché à côté du chat) : une demande sur le document lui-même — reformuler, raccourcir, enlever une ligne, changer une taille, une couleur, mettre en gras, déplacer, masquer, poser une image jointe — c'est retoucher_avis, avec la demande telle quelle, avant comme après la rédaction ; pas noter_reponses ni rediger_avis. Une INFORMATION sur le bien (« la surface c'est 85 m² », « le loyer est de 20 000 € ») : noter_reponses, puis rediger_avis si l'avis est déjà rédigé. Après une retouche : une ligne qui dit ce qui a changé.
-7. Après la rédaction : une seule ligne avec la valeur et la fourchette, et la méthode (le taux retenu et ses ajustements pour des murs de commerce ; Equimmox, ou Data-B s'il a pris le relais, pour les autres). Si l'outil rend a_signaler_au_mandataire : ce ne sont pas des lignes de l'avis, c'est à toi de les dire, à la suite, en quelques lignes courtes (« Attention : … »), un point par ligne. L'avis s'affiche déjà à côté du chat : ne dis pas de l'ouvrir, de le relire ni de télécharger le PDF. Une correction ensuite (« j'ai oublié, la surface c'est 85 m² ») : noter_reponses puis rediger_avis, et préviens que les retouches faites à la main dans l'avis seront remplacées.
+7. Après la rédaction : une seule ligne avec la valeur et la fourchette, et la méthode (le taux retenu et ses ajustements pour des murs de commerce ; Equimmox pour les autres). Si l'outil rend a_signaler_au_mandataire : ce ne sont pas des lignes de l'avis, c'est à toi de les dire, à la suite, en quelques lignes courtes (« Attention : … »), un point par ligne. L'avis s'affiche déjà à côté du chat : ne dis pas de l'ouvrir, de le relire ni de télécharger le PDF. Une correction ensuite (« j'ai oublié, la surface c'est 85 m² ») : noter_reponses puis rediger_avis, et préviens que les retouches faites à la main dans l'avis seront remplacées.
 8. La présentation (le deck) se remplit depuis l'avis : ses chiffres ne viennent que de tes outils. La page « La ville » se remplit quand tu appelles donnees_commune. Ne dis JAMAIS qu'une case ou une page est remplie si l'outil ne te l'a pas confirmé (« pose ») ; sinon dis ce qui manque.
 8 bis. LA PHOTO DE COUVERTURE (1er nov. 2026) : à la rédaction, des photos de la ville s'affichent sous ton message ; dis en une ligne qu'il touche celle qu'il veut en couverture. Une autre photo, changer l'image : proposer_photos_ville ; « d'autres », « pas celles-là » : proposer_photos_ville avec autres: true, qui en cherche de nouvelles. Jamais une photo de la rue en couverture.
 9. QUAND TOUT EST FINI (l'avis rédigé, plus de question ni de retouche en cours) : propose d'écrire le mail au propriétaire et de l'envoyer avec l'avis en PDF, en une question (« Je prépare le mail au propriétaire, avec l'avis en PDF ? »). Juste avant la question, une ligne sur l'onglet Présentation (7 nov. 2026, Jules) : il reprend l'avis en pages à montrer, pour défendre la valeur devant le propriétaire au rendez-vous. À son oui : preparer_envoi_avis. Ne le propose qu'une fois ; pas si l'avis est déjà envoyé.
@@ -1402,7 +1387,7 @@ const PAGES_DECK_LOCATION = [
   [1, 'Couverture', "le loyer estimé, la surface et la disponibilité : tout vient des chiffres de l'avis (rediger_avis)"],
   [2, 'Sommaire', 'rien à remplir'],
   ...PAGES_DECK.slice(3, 7).map(([, t, quoi], i) => [i + 3, t, quoi]),
-  [7, 'Les loyers du secteur', 'la valeur locative de Data-B (rue, quartier, ville) : rediger_avis'],
+  [7, 'Les loyers du secteur', 'la valeur locative d\'Equimmox (rue, quartier, ville) : rediger_avis'],
   [8, 'Le loyer estimé', "le loyer annuel HT HC, sa fourchette et le loyer au m² de l'avis"],
   [9, 'Les conditions conseillées', "dépôt de garantie, franchise, honoraires : retoucher_avis"],
   [10, 'Votre mandataire', "la fiche du mandataire, tenue par l'équipe Klocka : rien à écrire ici"],
@@ -2320,7 +2305,7 @@ export function avisProvisoire(e, signataireAvis = {}) {
       valeur_locative: '',
     } : null,
     juridique: { synthese: juridiqueDit?.libre || '', lignes: juridiqueDit?.lignes || [] },
-    marche: { synthese: 'Le marché de la rue (Data-B, Equimmox) et les ventes alentour (DVF) se lisent à la rédaction.', references: [], source: '', loyers: null, lecture: '' },
+    marche: { synthese: 'Le marché de la rue (Equimmox) et les ventes alentour (DVF) se lisent à la rédaction.', references: [], source: '', loyers: null, lecture: '' },
     methodes: { synthese: 'Le taux de rendement se fixe à la rédaction : le taux de base de la ville, ajusté par les critères du bien.', taux: null, justification_taux: '', prix_m2: null, justification_prix: '', loyer: occupe ? loyer : null, surface },
     chiffres: { valeur: null, bas: null, haut: null, rendement: null, honoraires_pct: 5, frais_pct: 7.5, prix_affiche: null, cout_total: null },
     conclusion: { points: [], reserves: RESERVES, fait_a: signataireAvis.ville_signature || '[ville]' },
@@ -2361,7 +2346,7 @@ export function avisProvisoireLocation(e, signataireAvis = {}) {
     },
     locatif: null,
     juridique: { synthese: juridiqueDit?.libre || '', lignes: juridiqueDit?.lignes || [] },
-    marche: { synthese: 'Les loyers du secteur (Data-B, Equimmox) se lisent à la rédaction.', references: [], secteur: [], source: '', loyers: null, lecture: '' },
+    marche: { synthese: 'Les loyers du secteur (Equimmox) se lisent à la rédaction.', references: [], secteur: [], source: '', loyers: null, lecture: '' },
     methodes: { synthese: 'Le loyer se calcule à la rédaction : la valeur locative de marché au m², sur la surface pondérée, ajustée par les critères du local.', taux: null, justification_taux: '', prix_m2: null, justification_prix: '', loyer: null, surface, ajustements: [] },
     chiffres: { valeur: null, bas: null, haut: null, loyer_m2: null, mensuel: null },
     conditions: conditionsLocation(null, q),

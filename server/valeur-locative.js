@@ -13,10 +13,8 @@
 // Jules) : les loyers viennent d'Equimmox et de Data-B, nos sources, et de
 // rien d'autre. Sans eux, la valeur locative reste vide et le dit.
 //
-// Data-B revient à côté (29 septembre 2026) : sa fourchette estimée de la
-// rue, du quartier et de la ville, lue en HTTP en quelques secondes. Elle
-// remplit une échelle qu'Equimmox n'a pas pu lire, et reste toujours visible
-// à part (`data_b`) pour le recoupement.
+// Data-B n'est plus lu ici (18 oct. 2026 : plus affiché ; 3 déc. 2026, Jules : « passe le maximum de choses sur
+// Equimmox ») : la valeur locative est celle d'Equimmox, comme dans la partie Marché.
 //
 // La forme rendue est celle que lisaient déjà les écrans et le projet :
 // { rue, quartier, ville } × { nom, basse, haute }.
@@ -24,12 +22,11 @@
 import { Records } from './db.js';
 import { resoudreAdresse } from './adresse-ban.js';
 import { analyseLoyerRayons, equimmoxConfigure } from './equimmox.js';
-import { valeurLocative as valeurLocativeDataB, dataBConfigure } from './data-b.js';
 import { referencesKlocka } from './loyers-klocka.js';
 import { referencesMemoire } from './memoire/comparables.js';
 import { actualiserReferences, indicesIlc } from './ilc.js';
 import { sourceActive, poidsSource } from './socle/registre-sources.js';
-import { valeurParComparables, ecartDataB, distanceM } from './valeur-locative-comparables.js';
+import { valeurParComparables, distanceM } from './valeur-locative-comparables.js';
 
 // --- Les loyers Klocka autour d'une adresse (18 oct. 2026) -----------------------------------
 // Les références du même département, géocodées une fois et gardées (AdresseResolue) : une
@@ -218,13 +215,9 @@ export async function valeurLocative(texte, { forcer = false, user = null, surJa
   }
 
   const erreurs = [];
-  // Data-B en parallèle, pour la comparaison seulement (18 oct. 2026, plan de la boîte à outils) :
-  // son chiffre n'est jamais affiché, l'écart à la valeur retenue est gardé avec la recherche.
-  const dataBEnCours = dataBConfigure() && sourceActive('data_b')
-    ? valeurLocativeDataB(adresse.label, { forcer, user }).then((d) => (d.ok ? d.resultat : null)).catch(() => null)
-    : Promise.resolve(null);
-
-  // Puis Equimmox : les trois rayons dans une seule session (12 nov. 2026, « rapide »), chaque lecture gardée à part.
+  // Plus de Data-B en parallèle (3 déc. 2026, Jules : « passe le maximum de choses sur Equimmox ») : sa lecture,
+  // jamais affichée, ne servait qu'à une comparaison gardée à part.
+  // Equimmox : les trois rayons dans une seule session (12 nov. 2026, « rapide »), chaque lecture gardée à part.
   // Un rayon qui échoue est repris une fois, dans une session neuve, dix secondes plus tard ; si Equimmox n'a proposé
   // aucune adresse, la rue est tapée sans son numéro (« fiable à 100 % », Jules).
   const equimmox = {};
@@ -279,11 +272,22 @@ export async function valeurLocative(texte, { forcer = false, user = null, surJa
   if (!resultat.rue && !resultat.quartier && !resultat.ville && !resultat.valeur) {
     return { ok: false, error: `Aucune valeur locative lisible ici : ${erreurs.join(' ; ') || 'aucune source n\'a répondu'}.` };
   }
-  const dataB = await dataBEnCours;
-  const ecart_data_b = ecartDataB(resultat.valeur, dataB);
-  const record = Records.create(ENTITE, { cle, version: VERSION, adresse: adresse.label, point: { lat: adresse.lat, lon: adresse.lon, code_insee: adresse.code_insee, ville: adresse.ville }, resultat, ecart_data_b, data_b_lu: dataB ? { rue: dataB.rue || null, quartier: dataB.quartier || null, ville: dataB.ville || null, le: dataB.le || null } : null, le: resultat.le, par: resultat.par }, user?.email);
+  const record = Records.create(ENTITE, { cle, version: VERSION, adresse: adresse.label, point: { lat: adresse.lat, lon: adresse.lon, code_insee: adresse.code_insee, ville: adresse.ville }, resultat, le: resultat.le, par: resultat.par }, user?.email);
   console.log(`[valeur-locative] ${adresse.label} : ${resultat.valeur ? `${resultat.valeur.source}, confiance ${resultat.valeur.confiance}` : resultat.source}${user?.email ? ` — ${user.email}` : ''}`);
   return { ok: true, id: record.id, resultat };
+}
+
+/**
+ * La valeur locative d'une adresse, une seule lecture Equimmox à la fois par adresse : l'avis, sa lecture de fond et
+ * le chat qui demandent la même adresse en même temps attendent la même réponse (Equimmox n'a qu'un navigateur).
+ */
+const enVol = new Map();
+export function valeurLocativePartagee(texte, opts = {}) {
+  const cle = cleDe(texte);
+  if (!opts.forcer && enVol.has(cle)) return enVol.get(cle);
+  const p = valeurLocative(texte, opts).finally(() => { if (enVol.get(cle) === p) enVol.delete(cle); });
+  enVol.set(cle, p);
+  return p;
 }
 
 // --- La recherche en fond --------------------------------------------------

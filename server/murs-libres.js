@@ -293,7 +293,7 @@ export async function ficheMurLibre(user, id) {
       if (s) societe = { nom: s.nom, forme: s.forme, creation: s.creation || null, gerants: (s.gerants || []).slice(0, 3).map((g) => ({ nom: g.nom, qualite: g.qualite || null, tranche_age: g.tranche_age || null })) };
     } catch { /* l'annuaire indisponible n'empêche pas la fiche */ }
   }
-  // La valeur locative du secteur : Data-B, Equimmox en repli, gardée une semaine sur le local.
+  // La valeur locative du secteur : Equimmox (3 déc. 2026), gardée une semaine sur le local.
   let marche = lu.valeur_locative?.le && Date.now() - Date.parse(lu.valeur_locative.le) < 7 * 86400000 ? lu.valeur_locative.resultat : null;
   if (!marche) {
     try {

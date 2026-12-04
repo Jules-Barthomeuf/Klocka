@@ -76,6 +76,9 @@ function resume(quoi, r) {
 export async function lectureDataB(demande, user = null) {
   const { quoi, projet_id = null, deal_id = null, activite = null, rayon = null, forcer = false } = demande || {};
   const index = Number(demande?.lot) || 0;
+  // Le loyer se lit sur Equimmox (3 déc. 2026, Jules : « le maximum sur Equimmox ») ; Data-B garde les cessions de
+  // fonds, l'étude d'implantation et le propriétaire, qu'Equimmox n'a pas.
+  if (quoi === 'valeur_locative') return { ok: false, message: "Le loyer et la valeur locative se lisent sur Equimmox : appelle loyers_equimmox (avec le projet_id, le deal_id ou l'adresse), pas Data-B." };
   if (!dataBConfigure()) return { ok: false, message: "Data-B n'est pas configuré : DATAB_EMAIL et DATAB_MOT_DE_PASSE manquent." };
   if (!LECTURES.includes(quoi)) return { ok: false, message: `Lecture inconnue. Possibles : ${LECTURES.join(', ')}.` };
 

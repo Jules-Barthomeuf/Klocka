@@ -1,6 +1,5 @@
 import React, { useState } from "react";
-import { ArrowUpRight, ChevronDown, X } from "lucide-react";
-import { Depliant } from "@/components/haka/ReglagesDemande";
+import { ArrowUpRight, X } from "lucide-react";
 import MiniaturePiece from "@/components/preanalyse/MiniaturePiece";
 import { PanneauPiece } from "@/components/projet/CasesProjet";
 import { Bloc } from "@/components/projet/EditionEnPlace";
@@ -247,22 +246,17 @@ export function typeDePiece(f) {
 }
 
 /**
- * La carte d'une partie en lecture : son nom en gras sur l'accent, sa pile ; dessous, la ligne qui l'ouvre.
- * Une partie ouverte montre tous ses documents en lignes (3 déc. 2026, Jules, retour d'un client : « lorsque je clique sur
- * Autres documents, je n'arrive pas à voir tous les documents de la catégorie » ; « pouvoir ouvrir chaque catégorie et à
- * l'intérieur y trouver une liste des documents contenus »). Avant, la pile n'en montrait que trois et la ligne du bas
- * n'ouvrait que le premier : au-delà du troisième, une pièce n'était plus atteignable. Une partie d'un seul document
- * l'ouvre directement.
+ * La carte d'une partie en lecture : son nom en gras sur l'accent, sa pile ; dessous, la liste de tous ses documents,
+ * montrée d'emblée (3 déc. 2026, Jules, retour d'un client : « lorsque je clique sur Autres documents, je n'arrive pas
+ * à voir tous les documents de la catégorie » ; puis Jules : « ça affiche directement les documents, il n'y a pas
+ * besoin de faire voir les 3 documents pour voir les documents »). Avant, la pile n'en montrait que trois et la ligne
+ * du bas n'ouvrait que le premier : au-delà du troisième, une pièce n'était plus atteignable.
  */
 function CartePartie({ partie, onOuvrir }) {
-  const [ouvert, setOuvert] = useState(false);
   const n = partie.fichiers.length;
-  const premier = partie.fichiers[0];
-  const plusieurs = n > 1;
-  const basculer = () => (plusieurs ? setOuvert((o) => !o) : onOuvrir(premier));
   return (
     <div className="k-carte group relative overflow-visible transition-colors hover:z-30 hover:border-bord-vif">
-      <div onClick={basculer} className="relative h-[176px] cursor-pointer rounded-t-[16px] border-b border-trait text-black">
+      <div onClick={() => onOuvrir(partie.fichiers[0])} className="relative h-[176px] cursor-pointer rounded-t-[16px] text-black">
         <div className="absolute inset-0 overflow-hidden rounded-t-[16px] bg-menthe" />
         <div className="absolute left-6 top-1/2 z-10 max-w-[48%] -translate-y-1/2">
           <p className="m-0 line-clamp-2 text-[28px] font-bold leading-[1.05] tracking-[-0.02em]">{partie.nom}</p>
@@ -270,36 +264,23 @@ function CartePartie({ partie, onOuvrir }) {
         </div>
         <PileDocuments fichiers={partie.fichiers} onOuvrir={onOuvrir} type={typeDePartie(partie.nom)} />
       </div>
-      <button type="button" onClick={basculer} aria-expanded={plusieurs ? ouvert : undefined}
-        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left" style={{ background: "transparent" }}>
-        <span className="min-w-0 truncate text-[14px] text-encre">
-          {plusieurs ? (ouvert ? "Masquer les documents" : `Voir les ${n} documents`) : premier?.nom}
-        </span>
-        {plusieurs
-          ? <ChevronDown className={`h-4 w-4 flex-none text-ardoise transition-transform ${ouvert ? "rotate-180" : ""}`} />
-          : <ArrowUpRight className="h-4 w-4 flex-none text-ardoise" />}
-      </button>
-      {plusieurs && (
-        <Depliant ouvert={ouvert}>
-          <ul className="m-0 list-none p-0">
-            {partie.fichiers.map((f) => {
-              const type = typeDePiece(f);
-              return (
-                <li key={f.idx} className="border-t border-trait">
-                  <button type="button" onClick={() => onOuvrir(f)} title={f.nom}
-                    className="group/ligne flex w-full items-center gap-3 px-4 py-2.5 text-left" style={{ background: "transparent" }}>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[14px] text-craie transition-colors group-hover/ligne:text-encre">{f.nom}</span>
-                      {type && <span className="block text-[12.5px] text-brume">{type}</span>}
-                    </span>
-                    <ArrowUpRight className="h-4 w-4 flex-none text-ardoise transition-colors group-hover/ligne:text-encre" />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </Depliant>
-      )}
+      <ul className="m-0 list-none p-0">
+        {partie.fichiers.map((f) => {
+          const type = typeDePiece(f);
+          return (
+            <li key={f.idx} className="border-t border-trait">
+              <button type="button" onClick={() => onOuvrir(f)} title={f.nom}
+                className="group/ligne flex w-full items-center gap-3 px-4 py-2.5 text-left" style={{ background: "transparent" }}>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[14px] text-craie transition-colors group-hover/ligne:text-encre">{f.nom}</span>
+                  {type && <span className="block text-[12.5px] text-brume">{type}</span>}
+                </span>
+                <ArrowUpRight className="h-4 w-4 flex-none text-ardoise transition-colors group-hover/ligne:text-encre" />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

@@ -1,18 +1,18 @@
 # État de la plateforme
 
-Écrit le 03/12/2026 par `npm run etat`, sur les 30 derniers jours. Ne le modifiez pas à la main : il est réécrit.
+Écrit le 04/12/2026 par `npm run etat`, sur les 30 derniers jours. Ne le modifiez pas à la main : il est réécrit.
 
 Ce fichier existe pour qu'une session de travail connaisse l'usage réel avant de proposer quoi que ce soit. Les écrans Suivi et Coûts IA disent la même chose, en plus détaillé.
 
 ## Qui travaille
 
-6 personnes, 5 045 pages ouvertes, 0 demandes à l'assistant, 26 actions exécutées.
+6 personnes, 5 015 pages ouvertes, 0 demandes à l'assistant, 26 actions exécutées.
 
 | Personne | Pages | IA | Actions | Vu le |
 | --- | ---: | ---: | ---: | --- |
-| jules.b@klocka.immo (équipe) | 3 697 | 0 | 23 | 03/12/2026 |
+| jules.b@klocka.immo (équipe) | 3 664 | 0 | 23 | 04/12/2026 |
 | admin.stress@test.local (équipe) | 1 020 | 0 | 2 | 30/11/2026 |
-| test.mandataire@kpartners.fr | 167 | 0 | 0 | 03/12/2026 |
+| test.mandataire@kpartners.fr | 170 | 0 | 0 | 03/12/2026 |
 | admin@klocka.local (équipe) | 156 | 0 | 0 | 27/11/2026 |
 | jules.btmf@gmail.com (équipe) | 5 | 0 | 0 | 08/11/2026 |
 | nora.l@klocka.immo | 0 | 0 | 1 | — |
@@ -21,29 +21,29 @@ Ce fichier existe pour qu'une session de travail connaisse l'usage réel avant d
 
 L'ordre est celui de l'usage, pas celui du menu. Une page en tête mérite le soin qu'on donne à ce qui sert tous les jours ; une page absente de cette liste n'est pas ouverte.
 
-- **Analyse** — 1 200 (24 %)
-- **Dashboard** — 697 (14 %)
+- **Analyse** — 1 203 (24 %)
+- **Dashboard** — 705 (14 %)
 - **CrmTwenty** — 568 (11 %)
-- **AdminProjets** — 425 (8 %)
+- **AdminProjets** — 428 (9 %)
 - **Prospection** — 424 (8 %)
-- **MandataireBiens** — 412 (8 %)
+- **MandataireBiens** — 367 (7 %)
 - **ProjetDetail** — 177 (4 %)
 - **Personnalisation** — 127 (3 %)
-- **Home** — 117 (2 %)
+- **Home** — 118 (2 %)
 - **Statistiques** — 73 (1 %)
-- **SimulateurRentabilite** — 71 (1 %)
-- **MandataireProspection** — 45 (1 %)
-- Le reste, sous 1 % : Monitoring, Outils, KVacance, Productivite, PlancheAnalyse, KData, KPatrimoine, PlancheDossiers, AdminUtilisateurs, Jeux, MandataireClients, SuiviAppels, AdminSuggestions, Emailing, MandataireTableauDeBord, PlancheVerre, AdminModeles, Offres, AdminPresentations, KTransactions, PlancheJeux, KZoning, public, CoutsIA, PlancheFiche, PlancheAppel, MemoireKlocka, PlancheVacance, PlancheDossier, PlancheChronologie, KExpertise, SimulateurPublic, MandatsMandataires, AdminBanque, MandataireDocuments, KProspective, Cerveau, Tokimo, AdminClients, KFoncier, AccesPages, PlancheMarche, KEstimation, PlancheDataRoom, VisioEssai, Nouveautes, PlancheAttente, MandataireDossier, AdminMandataires, tokimo, Productivit%C3%A9, Producitivt%C3%A9, Semaine, MandataireMarche, MandataireEstimation, PlancheLocataire, ValeurLocative, SuiviAudience, PlancheApresAppel, MandataireProjets, MandataireMandat, PlancheProjets, Agents, AdminAccesCrm, PlancheAutres, PlancheSuiviPieces, PlancheCartes, Users, SuiviExtension, Assistant, ALX, SuiviReunion, PlancheCarte, MandataireOffMarket, SuiviCorrections, SignerBon, klocka.immo, SuiviMandataires, Automatismes
+- **SimulateurRentabilite** — 72 (1 %)
+- **MandataireProspection** — 44 (1 %)
+- Le reste, sous 1 % : Monitoring, Outils, Productivite, KVacance, PlancheAnalyse, KData, KPatrimoine, PlancheDossiers, AdminUtilisateurs, Jeux, AdminSuggestions, MandataireClients, SuiviAppels, Emailing, PlancheVerre, MandataireTableauDeBord, AdminModeles, Offres, AdminPresentations, KTransactions, PlancheJeux, KZoning, public, CoutsIA, PlancheFiche, PlancheAppel, MemoireKlocka, PlancheVacance, PlancheDossier, PlancheChronologie, KExpertise, SimulateurPublic, AdminBanque, MandataireDocuments, KProspective, Cerveau, Tokimo, AdminClients, KFoncier, AccesPages, PlancheMarche, KEstimation, MandatsMandataires, PlancheDataRoom, VisioEssai, Nouveautes, PlancheAttente, MandataireDossier, AdminMandataires, tokimo, Productivit%C3%A9, Producitivt%C3%A9, Semaine, MandataireMarche, MandataireEstimation, PlancheLocataire, ValeurLocative, SuiviAudience, PlancheApresAppel, MandataireProjets, MandataireMandat, PlancheProjets, Agents, AdminAccesCrm, PlancheAutres, PlancheSuiviPieces, PlancheCartes, Users, SuiviExtension, Assistant, ALX, SuiviReunion, PlancheCarte, MandataireOffMarket, SuiviCorrections, SignerBon, klocka.immo, SuiviMandataires, Automatismes
 
 ## Ce que l'IA coûte
 
-463,08 € sur la période, 5 535 appels, 231 271 k jetons. 93 % part en tâche de fond, sans que personne clique. 5 % des jetons d'entrée sont servis par le cache, à un dixième du prix.
+462,97 € sur la période, 5 531 appels, 231 256 k jetons. 93 % part en tâche de fond, sans que personne clique. 5 % des jetons d'entrée sont servis par le cache, à un dixième du prix.
 
 | Geste | Prix courant | Volume | Total | Durée |
 | --- | ---: | ---: | ---: | ---: |
 | Non attribué (fond) | 0,09 € par appel | 2 472 | 430,38 € | — |
 | Lire le site d'une agence (et le trouver s'il manque) | 0,0061 € par agence | 897 | 6,25 € | 4 s |
-| Demander quelque chose à l'assistant (mandataire) | 0,03 € par demande | 157 | 5,62 € | 16 s |
+| Demander quelque chose à l'assistant (mandataire) | 0,03 € par demande | 155 | 5,54 € | 16 s |
 | Chercher la page web de la personne appelée | 0,09 € par personne | 39 | 4,14 € | 28 s |
 | Ranger une note sur les fiches | 0,02 € par note | 170 | 3,65 € | 5 s |
 | Demander quelque chose à l'Assistant Klocka | 0,12 € par message | 28 | 2,36 € | 11 s |

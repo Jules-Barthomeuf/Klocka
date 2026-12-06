@@ -11,11 +11,11 @@ import { J } from "@/design/jetons";
 // Jules trois fois et oubliait Maxime.
 
 const EQUIPE = [
-  { prenom: "Jules", email: "jules.b@klocka.immo", photo: "https://media.base44.com/images/public/68f0bd18555df3520e1740ca/03bb5f5c4_Capturedecran2026-06-24a120022.png" },
-  { prenom: "Maxime", email: "maxime.p@klocka.immo", photo: "https://media.base44.com/images/public/68f0bd18555df3520e1740ca/e92131b8c_Capturedecran2026-02-18a164304.png" },
-  { prenom: "Coralie", email: "coralie.g@klocka.immo", photo: null },
-  { prenom: "Nora", email: "nora.l@klocka.immo", photo: null },
-  { prenom: "Paul", email: "paul.dz@klocka.immo", photo: "https://media.base44.com/images/public/68f0bd18555df3520e1740ca/db402bc1f_Capturedecran2026-06-24a122246.png" },
+  { prenom: "Jules", email: "jules.b@klocka.immo", photo: "/equipe/jules.jpg" },
+  { prenom: "Maxime", email: "maxime.p@klocka.immo", photo: "/equipe/maxime.jpg" },
+  { prenom: "Coralie", email: "coralie.g@klocka.immo", photo: "/equipe/coralie.jpg" },
+  { prenom: "Nora", email: "nora.l@klocka.immo", photo: "/equipe/nora.jpg" },
+  { prenom: "Paul", email: "paul.dz@klocka.immo", photo: "/equipe/paul.jpg" },
 ];
 
 const fieldWrap = "k-verre p-4";

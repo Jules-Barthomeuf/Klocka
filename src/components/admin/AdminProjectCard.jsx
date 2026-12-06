@@ -16,10 +16,12 @@ import ShadowReportDialog from "./ShadowReport";
 // « Projets », vue Givré) et le rapport shadow en dessous.
 
 const ADMIN_AVATARS = {
-  "jules.b@klocka.immo": "https://media.base44.com/images/public/68f0bd18555df3520e1740ca/03bb5f5c4_Capturedecran2026-06-24a120022.png",
+  "jules.b@klocka.immo": "/equipe/jules.jpg",
   "alexis.p@klocka.immo": "https://media.base44.com/images/public/68f0bd18555df3520e1740ca/b8c3065fa_1000031171.jpg",
-  "maxime.p@klocka.immo": "https://media.base44.com/images/public/68f0bd18555df3520e1740ca/e92131b8c_Capturedecran2026-02-18a164304.png",
-  "paul.dz@klocka.immo": "https://media.base44.com/images/public/68f0bd18555df3520e1740ca/db402bc1f_Capturedecran2026-06-24a122246.png",
+  "maxime.p@klocka.immo": "/equipe/maxime.jpg",
+  "coralie.g@klocka.immo": "/equipe/coralie.jpg",
+  "nora.l@klocka.immo": "/equipe/nora.jpg",
+  "paul.dz@klocka.immo": "/equipe/paul.jpg",
 };
 
 const avatarDe = (email) => (email ? ADMIN_AVATARS[email.toLowerCase()] || null : null);

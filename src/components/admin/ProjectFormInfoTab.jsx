@@ -12,10 +12,12 @@ const flabel = "text-[11px] uppercase tracking-[.16em] text-ardoise mb-2";
 
 
 const ADMINS = [
-  { email: "jules.b@klocka.immo", url: "https://media.base44.com/images/public/68f0bd18555df3520e1740ca/03bb5f5c4_Capturedecran2026-06-24a120022.png" },
+  { email: "jules.b@klocka.immo", url: "/equipe/jules.jpg" },
   { email: "alexis.p@klocka.immo", url: "https://media.base44.com/images/public/68f0bd18555df3520e1740ca/e5f3e9394_Capturedecran2026-02-18a163239.png" },
-  { email: "maxime.p@klocka.immo", url: "https://media.base44.com/images/public/68f0bd18555df3520e1740ca/e92131b8c_Capturedecran2026-02-18a164304.png" },
-  { email: "paul.dz@klocka.immo", url: "https://media.base44.com/images/public/68f0bd18555df3520e1740ca/db402bc1f_Capturedecran2026-06-24a122246.png" },
+  { email: "maxime.p@klocka.immo", url: "/equipe/maxime.jpg" },
+  { email: "coralie.g@klocka.immo", url: "/equipe/coralie.jpg" },
+  { email: "nora.l@klocka.immo", url: "/equipe/nora.jpg" },
+  { email: "paul.dz@klocka.immo", url: "/equipe/paul.jpg" },
 ];
 
 const AVATAR_COLORS = ["#3A4560", "#4A3A56", "#3A564B", "#564A3A", "#4A4A56"];

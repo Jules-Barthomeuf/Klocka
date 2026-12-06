@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 
 // Un chiffre qui glisse vers sa valeur (19 oct. 2026, Jules : « des effets soft partout »). À l'arrivée il monte de
-// zéro (0,7 s), puis, quand la valeur change (un curseur qu'on déplace), il glisse de l'ancienne à la nouvelle (0,4 s).
+// zéro (0,7 s), puis, quand la valeur change (un curseur qu'on déplace), il glisse de l'ancienne à la nouvelle (0,7 s
+// depuis le 6 déc. 2026, 0,4 s avant).
 // Le format reste celui de la page : `format` reçoit le nombre en cours de route. En mouvement réduit, le chiffre
 // s'affiche tout de suite à sa valeur.
 
@@ -22,7 +23,7 @@ export default function ChiffreDoux({ valeur, format = (n) => String(n), classNa
     if (!valide) return undefined;
     if (reduit()) { courant.current = cible; setAffiche(cible); return undefined; }
     const de = courant.current;
-    const duree = premiere.current ? 700 : 400;
+    const duree = 700; // 400 ms au changement jusqu'au 6 déc. 2026 (Jules : « beaucoup plus smooth, partout »)
     premiere.current = false;
     if (de === cible) return undefined;
     const t0 = performance.now();

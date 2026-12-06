@@ -609,6 +609,7 @@ export function monterPreanalyse(app) {
     const page = Math.max(0, Number.parseInt(req.query?.page, 10) || 0);
     const PAR_PAGE = 20;
     let total = null;
+    let groupes = null;
     if (page) {
       const t = String(req.query?.q || '').trim().toLowerCase();
       // Les dossiers ouverts le plus récemment par l'équipe d'abord (26 nov. 2026, Jules), puis les autres, les plus
@@ -618,9 +619,15 @@ export function monterPreanalyse(app) {
       // Un dossier qui vient d'être créé compte comme ouvert à sa création (27 nov. 2026, Jules : « une fiche extraite, le
       // dossier n'est pas en haut de la liste, j'ai dû le chercher ») : il passe devant, jusqu'à ce qu'on en ouvre un autre.
       const cle = (d) => [String(ouverts.get(d.deal_id) || ''), String(d.cree_le || '')].sort().at(-1);
-      const gardes = dossiers
+      const cherches = dossiers
         .filter((d) => !d.archived && (!t || `${d.titre || ''} ${d.nom_fichier || ''} ${d.ville || ''} ${(d.lots || []).map((l) => l.ville || '').join(' ')} ${d.responsable || ''}`.toLowerCase().includes(t)))
         .sort((a, b) => cle(b).localeCompare(cle(a)) || String(b.maj_le || '').localeCompare(String(a.maj_le || '')));
+      // Le segmented Tous / Pré-analyse / Analyse / Proposé et le tri de la refonte (4 déc. 2026, src/lib/liste-dossiers.js) :
+      // les compteurs portent sur la recherche, le filtre et le tri sur la page.
+      const { groupeDe, trier, compterGroupes } = await import('../../src/lib/liste-dossiers.js');
+      groupes = compterGroupes(cherches);
+      const groupe = String(req.query?.groupe || '');
+      const gardes = trier(['preanalyse', 'analyse', 'propose'].includes(groupe) ? cherches.filter((d) => groupeDe(d) === groupe) : cherches, String(req.query?.tri || 'activite'));
       total = gardes.length;
       dossiers = gardes.slice((page - 1) * PAR_PAGE, page * PAR_PAGE);
       // Dans cet ordre-ci, jamais la photo d'une des quatre cartes d'avant (26 nov. 2026, Jules) : la photo de ville en recours.
@@ -654,7 +661,10 @@ export function monterPreanalyse(app) {
       compteurs[d.statut] = (compteurs[d.statut] || 0) + 1;
       if (d.a_relancer) aRelancerTotal++;
     }
-    ok(res, { dossiers, compteurs, a_relancer: aRelancerTotal, libelles: LIBELLES_STATUTS, ...(page ? { page, par_page: PAR_PAGE, total, nb_dossiers: tousLesDossiers.filter((d) => !d.archived).length } : {}) });
+    // Les photos de l'équipe par prénom (6 déc. 2026, Jules : « la personne d'abord, avec sa photo ») : celles de la
+    // Prospection (photo du compte, public/equipe, puis Google), pour la colonne Personne de la liste.
+    const photos_equipe = page ? Object.fromEntries((await import('../prospection/agent-ia.js')).equipe().filter((m) => m.photo).map((m) => [String(m.nom).toLowerCase(), m.photo])) : undefined;
+    ok(res, { dossiers, compteurs, a_relancer: aRelancerTotal, libelles: LIBELLES_STATUTS, ...(page ? { page, par_page: PAR_PAGE, total, groupes, nb_dossiers: tousLesDossiers.filter((d) => !d.archived).length, photos_equipe } : {}) });
   }));
 
   // Brouillon de mail d'intention (refus, demande de documents, relance,

@@ -4,30 +4,30 @@ import { kEuros } from "@/lib/clients-commerces";
 // Les clients du CRM qui correspondent à un projet, sous sa carte de la page Projets.
 
 const somme = (n) => (typeof n === "number" ? kEuros(n) : null);
+const initiales = (nom) => (String(nom || "").match(/\p{L}+/gu) || []).slice(0, 2).map((m) => m[0]).join("").toUpperCase() || "?";
+const ROND = "box-border flex h-[30px] w-[30px] items-center justify-center rounded-full border-2 border-panel-solid bg-encre/[0.14] text-[11px] font-semibold";
 
-
-// Les noms seuls, sous la carte (14 nov. 2026, Jules, après la planche « Projets sans clients possibles » : « intègre avec
-// les clients, tu mets juste les noms dessous ») : une ligne, le nombre puis trois noms ; le budget et le pourquoi
-// restent au survol de chaque nom. Rien quand aucun client ne correspond, que Twenty ne répond pas ou que le rapprochement
-// se fait encore : la carte reste nette.
-// Sous la carte de verre givré (même jour, planche « Projets », vue Givré) : un point à l'accent, « N clients possibles »
-// à l'encre, puis les trois premiers noms.
+// À la maquette Projets (4 déc. 2026, Jules, Klocka-page-projets.html) : les initiales des deux premiers clients en ronds
+// de 30 px qui se chevauchent, « +N » pour les autres, puis « N clients possibles » à l'encre ; le nom, le budget et le
+// pourquoi au survol de chaque rond. Sans client : « Aucun client positionné » en `ardoise`. Rien pendant le
+// rapprochement, quand le CRM ne répond pas ou n'est pas branché.
 export default function ClientsCorrespondants({ clients, chargement, configure, erreur }) {
-  if (erreur || chargement || configure === false || !clients?.length) return null;
-  const visibles = clients.slice(0, 3);
+  if (erreur || chargement || configure === false) return null;
+  if (!clients?.length) return <p className="m-0 truncate pl-2 text-ardoise">Aucun client positionné</p>;
+  const visibles = clients.slice(0, 2);
+  const reste = clients.length - visibles.length;
   return (
-    <p className="m-0 flex min-w-0 items-center gap-2.5 text-[13px] text-ardoise">
-      <span aria-hidden className="h-1.5 w-1.5 flex-none rounded-full bg-menthe" />
-      <span className="min-w-0 truncate">
-        <span className="text-encre">{clients.length} client{clients.length > 1 ? "s" : ""} possible{clients.length > 1 ? "s" : ""}</span>
-        {" · "}
+    <div className="flex min-w-0 items-center gap-2.5">
+      <span className="inline-flex flex-none">
         {visibles.map((c, i) => (
-          <span key={c.nom}>
-            <span title={[somme(c.budget), c.statut, ...(c.raisons || [])].filter(Boolean).join(" · ")}>{c.nom}</span>
-            {i < visibles.length - 1 ? ", " : ""}
-          </span>
+          <span key={c.nom} title={[c.nom, somme(c.budget), c.statut, ...(c.raisons || [])].filter(Boolean).join(" · ")}
+            className={`${ROND} text-encre ${i ? "-ml-2" : ""}`}>{initiales(c.nom)}</span>
         ))}
+        {reste > 0 && <span title={`${reste} autre${reste > 1 ? "s" : ""} client${reste > 1 ? "s" : ""}`} className={`${ROND} -ml-2 text-ardoise`}>+{reste}</span>}
       </span>
-    </p>
+      <span className="min-w-0 truncate text-encre" title={clients.map((c) => c.nom).join(", ")}>
+        {clients.length} client{clients.length > 1 ? "s" : ""} possible{clients.length > 1 ? "s" : ""}
+      </span>
+    </div>
   );
 }

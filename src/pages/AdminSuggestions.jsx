@@ -1,18 +1,13 @@
-/* eslint-disable no-restricted-syntax -- palette de données.
-   Les couleurs de ce fichier ne sont pas des choix de design : ce sont des
-   échelles qui portent un sens (classes DPE, séries d'un graphique, teintes
-   d'une carte). Elles ne suivent pas la marque et ne doivent pas la suivre. */
 import React, { useRef, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useUser } from "@/components/providers/UserProvider";
-import { Check, ChevronDown, Copy, Image as ImageIcon, Loader2, Mic, Pencil, Square, Trash2, X } from "lucide-react";
+import { ChevronDown, Image as ImageIcon, Loader2, Mic, Pencil, Square, Trash2, X } from "lucide-react";
 import { useDictee } from "@/lib/dictee";
 import { toast } from "@/components/ui/avis";
 import BoiteSaisie, { BoutonBarre } from "@/components/BoiteSaisie";
 import BordureEcoute from "@/components/BordureEcoute";
 import { TitrePage } from "@/components/mandataire/elements";
-import { J } from "@/design/jetons";
 
 // Le feedback : un chat, une capture d'écran si on veut, rien d'autre. Chaque
 // remarque a un état qu'on change d'un clic : à faire, en cours, fait, refusé.
@@ -20,11 +15,13 @@ import { J } from "@/design/jetons";
 // L'urgence retirée (16 nov. 2026, Jules : « enlève Urgence Normal dans les feedback ») : ni à la saisie, ni sur les
 // remarques, ni en tri.
 
+// Au dessin du simulateur (6 déc. 2026, Jules : « redesigne la partie Feedback ») : chaque état est une pastille ronde,
+// l'état retenu sur `seg-on`, son mot dans la couleur de son rôle (jetons, plus d'hexadécimal).
 const STATUTS = [
-  { id: "nouveau", label: "À faire", fond: J["bord-doux"] },
-  { id: "en_cours", label: "En cours", fond: "#a8752a" },
-  { id: "termine", label: "Fait", fond: "#2f7a5a" },
-  { id: "refuse", label: "Refusé", fond: "#9b3b32" },
+  { id: "nouveau", label: "À faire", texte: "text-encre" },
+  { id: "en_cours", label: "En cours", texte: "text-ambre" },
+  { id: "termine", label: "Fait", texte: "text-pos" },
+  { id: "refuse", label: "Refusé", texte: "text-neg" },
 ];
 // Les anciens états « accepté » se lisent comme « en cours ».
 const normaliser = (s) => (STATUTS.some((x) => x.id === s) ? s : s === "accepte" ? "en_cours" : "nouveau");
@@ -47,27 +44,26 @@ function PromptCorrection({ r }) {
   };
   const bas = r.pouce === "bas";
   return (
-    <div className="mt-3 k-verre px-4 py-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <p className="m-0 text-[11px] tracking-[.18em] uppercase" style={{ color: bas ? J["alerte"] : J["menthe"] }}>
-          {bas ? "À corriger" : "À préserver"} — prompt pour Claude
+    // Une carte du panneau du simulateur (`k-sim-carte`, blanche en clair), sans liseré qui double son fond.
+    <div className="k-sim-carte mt-3 rounded-[18px] bg-encre/[0.055] px-4 py-3.5 shadow-[inset_0_0_0_1px_rgb(var(--k-encre-rgb)/0.06)]">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className={`m-0 text-[14px] font-medium ${bas ? "text-neg" : "text-pos"}`}>
+          {bas ? "À corriger" : "À préserver"}<span className="font-normal text-ardoise"> · prompt pour Claude</span>
         </p>
-        <button onClick={copier} className="inline-flex items-center gap-1.5 text-[12.5px] px-3 py-1 rounded-full border border-bord-doux text-craie hover:text-encre hover:border-bord-vif">
-          {copie ? <Check className="w-3 h-3 text-menthe" /> : <Copy className="w-3 h-3" />}{copie ? "Copié" : "Copier"}
-        </button>
+        <button type="button" onClick={copier} className="k-btn !h-8 bg-ctl !px-3.5 !text-[14px] font-medium text-encre hover:bg-encre/[0.1]">{copie ? "Copié" : "Copier"}</button>
       </div>
       {voirPrompt
-        ? <p className="m-0 mt-2 text-[12.5px] leading-[1.6] text-craie whitespace-pre-wrap max-h-[240px] overflow-y-auto">{r.prompt_correction}</p>
-        : <button type="button" onClick={() => setVoirPrompt(true)} className="mt-1.5 p-0 text-[12.5px] text-ardoise hover:text-encre" style={{ background: "transparent" }}>Voir le prompt</button>}
+        ? <p className="m-0 mt-2 max-h-[240px] overflow-y-auto whitespace-pre-wrap text-[13.5px] leading-[1.6] text-craie">{r.prompt_correction}</p>
+        : <button type="button" onClick={() => setVoirPrompt(true)} className="mt-1.5 border-0 p-0 text-[13.5px] text-ardoise hover:text-encre" style={{ background: "transparent" }}>Voir le prompt</button>}
       {r.echange?.reponse && (
         <>
-          <button onClick={() => setEchange((o) => !o)} className="mt-2 inline-flex items-center gap-1.5 text-[12.5px] text-brume hover:text-craie">
-            <ChevronDown className={`w-3 h-3 transition-transform ${echange ? "rotate-180" : ""}`} /> {echange ? "Replier l'échange" : "Voir l'échange"}
+          <button type="button" onClick={() => setEchange((o) => !o)} className="ml-5 mt-1.5 inline-flex items-center gap-1 border-0 p-0 text-[13.5px] text-ardoise hover:text-encre" style={{ background: "transparent" }}>
+            {echange ? "Replier l'échange" : "Voir l'échange"}<ChevronDown className={`h-3.5 w-3.5 transition-transform ${echange ? "rotate-180" : ""}`} />
           </button>
           {echange && (
-            <div className="mt-2 space-y-2 border-t border-trait pt-2">
-              {r.echange.question && <p className="m-0 text-[12.5px] leading-[1.6] text-ardoise whitespace-pre-wrap"><span className="text-brume">Question — </span>{r.echange.question}</p>}
-              <p className="m-0 text-[12.5px] leading-[1.6] text-craie whitespace-pre-wrap"><span className="text-brume">Réponse — </span>{r.echange.reponse}</p>
+            <div className="mt-2 space-y-2 border-t border-divider pt-2">
+              {r.echange.question && <p className="m-0 whitespace-pre-wrap text-[13.5px] leading-[1.6] text-ardoise"><span className="text-brume">Question · </span>{r.echange.question}</p>}
+              <p className="m-0 whitespace-pre-wrap text-[13.5px] leading-[1.6] text-craie"><span className="text-brume">Réponse · </span>{r.echange.reponse}</p>
             </div>
           )}
         </>
@@ -175,8 +171,8 @@ export default function AdminSuggestions() {
             <>
               {apercu && (
                 <div className="relative inline-block mb-3">
-                  <img src={apercu} alt="Capture" className="max-h-[160px] rounded-lg border border-bord" />
-                  <button onClick={retirerCapture} className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-surface border border-bord-doux text-ardoise hover:text-encre flex items-center justify-center" aria-label="Retirer la capture"><X className="w-3.5 h-3.5" /></button>
+                  <img src={apercu} alt="Capture" className="max-h-[160px] rounded-[10px] bg-ctl" />
+                  <button type="button" onClick={retirerCapture} className="k-btn k-btn--verre absolute -right-2 -top-2 !h-6 !w-6 !p-0 text-ardoise hover:text-encre" aria-label="Retirer la capture"><X className="h-3.5 w-3.5" /></button>
                 </div>
               )}
               {/* La boîte de saisie n'a pas de marge sous son contenu : cet espace l'écarte du filet de la barre du bas. */}
@@ -194,77 +190,88 @@ export default function AdminSuggestions() {
         />
         </BordureEcoute>
 
-        {/* Filtres par état */}
-        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 mt-10 mb-4 border-b border-trait">
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+        {/* Les remarques au dessin des tableaux de l'Analyse (6 déc. 2026, Jules : « redesigne la partie Feedback ») : le titre
+            en DM Sans 17, les états en pastilles rondes séparées comme Graphiques / Revente, puis des lignes sans carte, un
+            filet `divider` entre elles, l'en-tête en `ardoise`, le survol `encre/0.05`. */}
+        <div className="mt-10 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-1 pb-3">
+          <h2 className="m-0 font-titre text-[17px] font-medium leading-6 text-encre">Remarques</h2>
+          <div role="group" aria-label="Filtrer par état" className="flex flex-wrap items-center gap-1.5">
             {[{ id: "tous", label: "Tout" }, ...STATUTS].map((s) => (
-              <button key={s.id} onClick={() => setFiltre(s.id)} className={`relative pb-3 text-[13.5px] transition-colors after:absolute after:left-0 after:right-0 after:-bottom-px after:h-[2px] after:bg-menthe rounded-full after:origin-left after:scale-x-0 after:transition-transform after:duration-300 ${filtre === s.id ? "text-encre font-semibold after:scale-x-100" : "text-brume hover:text-craie"}`}>
-                {s.label}<span className="ml-1.5 text-brume font-normal tabular-nums">{s.id === "tous" ? remarques.length : compte(s.id)}</span>
+              <button key={s.id} type="button" onClick={() => setFiltre(s.id)} aria-pressed={filtre === s.id} className="k-pastille-ronde k-pastille-ronde--texte">
+                {s.label}<span className="font-normal tabular-nums text-ardoise">{s.id === "tous" ? remarques.length : compte(s.id)}</span>
               </button>
             ))}
           </div>
         </div>
 
         {isLoading ? (
-          <p className="m-0 py-8 text-[12.5px] text-ardoise inline-flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Chargement…</p>
+          <p className="m-0 inline-flex items-center gap-2 border-t border-divider px-2 py-8 text-[14px] text-ardoise"><Loader2 className="h-4 w-4 animate-spin" /> Chargement…</p>
         ) : visibles.length === 0 ? (
-          <p className="m-0 py-8 text-[13.5px] text-brume">Rien ici pour l'instant.</p>
+          <p className="m-0 border-t border-divider px-2 py-8 text-[15px] text-ardoise">Rien ici pour l'instant.</p>
         ) : (
           <div>
+            <div className="flex items-center gap-5 py-2.5 pl-2 pr-2 text-[15px] text-ardoise max-md:hidden">
+              <span className="flex-1">Remarque</span>
+              <span className="w-[372px] flex-none">État</span>
+            </div>
             {visibles.map((r) => {
               const statut = normaliser(r.statut);
               return (
-                <div key={r.id} className="flex gap-5 py-5 border-b border-relief group max-md:flex-wrap max-md:gap-3">
+                <div key={r.id} className="group/ligne relative flex gap-5 border-t border-divider py-[15px] pl-2 pr-2 max-md:flex-wrap max-md:gap-3">
+                  <span aria-hidden className="pointer-events-none absolute inset-0 transition-colors group-hover/ligne:bg-encre/[0.05]" />
                   {r.capture_url && (
-                    <button onClick={() => setZoom(r.capture_url)} className="flex-none w-[120px] h-[80px] rounded-lg border border-bord overflow-hidden bg-fond max-md:w-[88px] max-md:h-[60px]" aria-label="Agrandir" title="Agrandir">
-                      <img src={r.capture_url} alt="" className="w-full h-full object-cover" />
+                    <button type="button" onClick={() => setZoom(r.capture_url)} className="relative h-[80px] w-[120px] flex-none overflow-hidden rounded-[10px] border-0 bg-ctl p-0 max-md:h-[60px] max-md:w-[88px]" aria-label="Agrandir" title="Agrandir">
+                      <img src={r.capture_url} alt="" className="h-full w-full object-cover" />
                     </button>
                   )}
-                  <div className="min-w-0 flex-1">
+                  <div className="relative min-w-0 flex-1">
                     {edition?.id === r.id ? (
                       <div>
-                        <textarea autoFocus value={edition.texte} onChange={(e) => setEdition({ id: r.id, texte: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); modifier.mutate({ id: r.id, contenu: edition.texte.trim() }); } if (e.key === "Escape") setEdition(null); }} rows={Math.min(8, Math.max(2, edition.texte.split("\n").length))} className="w-full bg-transparent border border-bord-vif focus:border-encre rounded-md px-3 py-2 outline-none text-[15px] leading-[1.6] text-encre resize-y max-md:text-[16px]" />
-                        <div className="mt-1.5 flex items-center gap-2">
-                          <button onClick={() => modifier.mutate({ id: r.id, contenu: edition.texte.trim() })} disabled={modifier.isPending || !edition.texte.trim()} className="inline-flex items-center gap-1 text-[12.5px] px-2.5 py-1 bg-menthe rounded-full text-sur-menthe font-semibold rounded-md disabled:opacity-40"><Check className="w-3 h-3" /> Enregistrer</button>
-                          <button onClick={() => setEdition(null)} className="text-[12.5px] text-ardoise hover:text-encre">Annuler</button>
+                        <textarea autoFocus value={edition.texte} onChange={(e) => setEdition({ id: r.id, texte: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); modifier.mutate({ id: r.id, contenu: edition.texte.trim() }); } if (e.key === "Escape") setEdition(null); }} rows={Math.min(8, Math.max(2, edition.texte.split("\n").length))} className="w-full resize-y rounded-[12px] border-0 bg-ctl px-3 py-2 text-[15px] leading-[22px] text-encre outline-none focus:ring-1 focus:ring-inset focus:ring-bord-vif max-md:text-[16px]" />
+                        <div className="mt-2 flex items-center gap-1.5">
+                          <button type="button" onClick={() => modifier.mutate({ id: r.id, contenu: edition.texte.trim() })} disabled={modifier.isPending || !edition.texte.trim()} className="k-btn k-btn--principal !h-8 !px-3.5 !text-[14px] font-medium disabled:opacity-40">Enregistrer</button>
+                          <button type="button" onClick={() => setEdition(null)} className="k-btn k-btn--verre !h-8 !px-3.5 !text-[14px] font-medium">Annuler</button>
                         </div>
                       </div>
                     ) : (
-                      <p className="m-0 text-[15px] leading-[1.65] text-encre whitespace-pre-wrap">{r.contenu}</p>
+                      <p className="m-0 whitespace-pre-wrap text-[15px] leading-[22px] text-encre">{r.contenu}</p>
                     )}
                     {/* La note du design d'une présentation, donnée par un client (16 oct. 2026) : cinq étoiles. */}
                     {r.note_design ? (
-                      <p className="m-0 mt-1 flex items-center gap-2 text-[12.5px] text-craie" aria-label={`Design noté ${r.note_design} sur 5`}>
+                      <p className="m-0 mt-1 flex items-center gap-2 text-[13.5px] text-craie" aria-label={`Design noté ${r.note_design} sur 5`}>
                         <span className="text-[16px] tracking-[2px] text-ambre">{"★".repeat(r.note_design)}<span className="text-brume">{"★".repeat(5 - r.note_design)}</span></span>
                         Design de la présentation · {r.note_design}/5
                       </p>
                     ) : null}
                     {r.prompt_correction && <PromptCorrection r={r} />}
-                    <p className="m-0 mt-1.5 text-[12.5px] text-brume flex flex-wrap items-center gap-x-2">
+                    <p className="m-0 mt-1.5 flex flex-wrap items-center gap-x-2 text-[13.5px] text-ardoise">
                       <span>{r.client_name || r.client_email}{r.created_date ? ` · ${quand(r.created_date)}` : ""}</span>
                       {/* D'où part la remarque : « ça ne marche pas » ne dit
                           pas où, l'adresse de la page le dit. */}
                       {r.page && (
                         <>
-                          <span className="text-bord-vif">·</span>
-                          <a href={r.page} className="text-brume hover:text-menthe underline decoration-bord underline-offset-2 max-md:break-all" aria-label="Ouvrir la page d'où vient la remarque" title="Ouvrir la page d'où vient la remarque">{r.page}</a>
+                          <span className="text-brume">·</span>
+                          <a href={r.page} className="text-ardoise underline decoration-divider underline-offset-2 hover:text-encre max-md:break-all" aria-label="Ouvrir la page d'où vient la remarque" title="Ouvrir la page d'où vient la remarque">{r.page}</a>
                         </>
                       )}
                     </p>
                   </div>
-                  <div className="flex-none flex items-start gap-1.5 max-md:w-full max-md:flex-wrap max-md:items-center">
+                  <div className="relative flex w-[372px] flex-none items-start gap-1.5 max-md:w-full max-md:flex-wrap max-md:items-center">
                     {STATUTS.map((s) => (
                       <button
                         key={s.id}
+                        type="button"
+                        aria-pressed={statut === s.id}
                         onClick={() => statut !== s.id && changerStatut.mutate({ id: r.id, statut: s.id })}
-                        className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors max-md:py-1.5 ${statut === s.id ? "text-white" : "text-brume hover:text-craie border border-bord"}`}
-                        style={statut === s.id ? { background: s.fond } : undefined}
+                        className={`k-pastille-ronde k-pastille-ronde--texte ${statut === s.id ? s.texte : "!bg-transparent text-ardoise hover:!bg-seg-on hover:text-encre"}`}
                       >
                         {s.label}
                       </button>
                     ))}
-                    <button onClick={() => setEdition({ id: r.id, texte: r.contenu || "" })} className="ml-2 text-brume hover:text-encre opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity max-md:ml-auto max-md:p-2 max-md:opacity-100" aria-label="Modifier" title="Modifier"><Pencil className="w-4 h-4" /></button>
-                    <button onClick={() => window.confirm("Supprimer cette remarque ?") && supprimer.mutate(r.id)} className="text-brume hover:text-red-400 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity max-md:p-2 max-md:opacity-100" aria-label="Supprimer" title="Supprimer"><Trash2 className="w-4 h-4" /></button>
+                    <span className="ml-auto flex items-center gap-0.5 max-md:ml-auto">
+                      <button type="button" onClick={() => setEdition({ id: r.id, texte: r.contenu || "" })} className="grid h-[30px] w-[30px] place-items-center rounded-full border-0 p-0 text-ardoise bg-transparent opacity-0 transition hover:bg-ctl hover:text-encre focus-visible:opacity-100 group-hover/ligne:opacity-100 max-md:opacity-100" aria-label="Modifier" title="Modifier"><Pencil className="h-4 w-4" /></button>
+                      <button type="button" onClick={() => window.confirm("Supprimer cette remarque ?") && supprimer.mutate(r.id)} className="grid h-[30px] w-[30px] place-items-center rounded-full border-0 p-0 text-ardoise bg-transparent opacity-0 transition hover:bg-ctl hover:text-neg focus-visible:opacity-100 group-hover/ligne:opacity-100 max-md:opacity-100" aria-label="Supprimer" title="Supprimer"><Trash2 className="h-4 w-4" /></button>
+                    </span>
                   </div>
                 </div>
               );
@@ -273,8 +280,8 @@ export default function AdminSuggestions() {
         )}
 
         {zoom && (
-          <div onClick={() => setZoom(null)} className="animate-in fade-in duration-200 fixed inset-0 z-[80] bg-black/85 flex items-center justify-center p-8 cursor-zoom-out max-md:p-3">
-            <img src={zoom} alt="Capture" className="max-w-full max-h-full rounded-lg border border-bord" />
+          <div onClick={() => setZoom(null)} className="fixed inset-0 z-[80] flex cursor-zoom-out items-center justify-center bg-fond/90 p-8 backdrop-blur-sm duration-200 animate-in fade-in max-md:p-3">
+            <img src={zoom} alt="Capture" className="max-h-full max-w-full rounded-[12px]" />
           </div>
         )}
       </div>

@@ -39,22 +39,23 @@ export default function SauvegardeBase() {
   };
 
   return (
-    <section className="mt-10 border-t border-trait pt-7">
+    <section className="mt-12 border-t border-divider pt-8">
       <input ref={fichier} type="file" accept=".json" className="hidden" onChange={restaurer} />
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
         <div>
-          <div className="text-[11px] tracking-[.16em] uppercase text-ardoise mb-2">Maintenance</div>
-          <h2 className="m-0 text-[18px] font-normal text-encre">Sauvegarde de la base</h2>
-          <p className="mt-2 mb-0 max-w-[62ch] text-[12.5px] leading-[1.65] text-ardoise">
+          <div className="mb-1 text-[12.5px] text-ardoise">Maintenance</div>
+          <h2 className="m-0 font-titre text-[17px] font-medium leading-6 text-encre">Sauvegarde de la base</h2>
+          <p className="mb-0 mt-2 max-w-[62ch] text-[13.5px] leading-[1.6] text-ardoise">
             Emportez-la avant de déployer, ramenez-la après. La restauration fusionne par
             identifiant : elle n’efface rien. Les fichiers déposés (documents, photos) ne
             voyagent pas ici, seul un disque persistant les garde.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        {/* En pastilles rondes (6 déc. 2026), comme Graphiques ou Revente du simulateur : plus de petites capitales encadrées. */}
+        <div className="flex flex-wrap gap-1.5">
           <a
             href="/api/admin/sauvegarde"
-            className="inline-flex items-center gap-2 px-3.5 py-2 border border-bord text-[11px] tracking-[.16em] uppercase text-craie hover:border-bord-vif transition-colors"
+            className="k-pastille-ronde no-underline"
           >
             <Download className="w-3.5 h-3.5" />
             Télécharger
@@ -62,7 +63,7 @@ export default function SauvegardeBase() {
           <button
             onClick={() => fichier.current?.click()}
             disabled={enCours}
-            className="inline-flex items-center gap-2 px-3.5 py-2 border border-bord text-[11px] tracking-[.16em] uppercase text-craie hover:border-bord-vif transition-colors disabled:opacity-50"
+            className="k-pastille-ronde disabled:opacity-50"
           >
             <Upload className="w-3.5 h-3.5" />
             {enCours ? "Restauration…" : "Restaurer"}

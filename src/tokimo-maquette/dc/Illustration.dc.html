@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Tokimo — Illustration de projet</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.il-root svg{transition:transform .8s cubic-bezier(.22,.8,.24,1);transform-origin:50% 85%}
+button:hover .il-root svg,a:hover .il-root svg,.dz-card:hover .il-root svg,.il-hover:hover .il-root svg{transform:scale(1.05) translateY(-2px)}
+.il-car,.il-cary,.il-cloud,.il-cloud2,.il-cloud3,.il-bird,.il-bird2,.il-bird3,.il-snow1,.il-snow2,.il-snow3,.il-smoke,.il-smoke2{transform-box:fill-box}
+.il-cloud,.il-cloud2,.il-cloud3,.il-bird,.il-bird2,.il-bird3,.il-snow1,.il-snow2,.il-snow3,.il-smoke,.il-smoke2{opacity:0}
+.il-glow,.il-rays{opacity:.85}
+button:hover .il-car,a:hover .il-car,.dz-card:hover .il-car,.il-hover:hover .il-car{animation:ilDrive 3.6s linear infinite}
+button:hover .il-cary,a:hover .il-cary,.dz-card:hover .il-cary,.il-hover:hover .il-cary{animation:ilDriveY 3.6s linear infinite}
+button:hover .il-cloud,a:hover .il-cloud,.dz-card:hover .il-cloud,.il-hover:hover .il-cloud{animation:ilCloud 7s linear infinite}
+button:hover .il-cloud2,a:hover .il-cloud2,.dz-card:hover .il-cloud2,.il-hover:hover .il-cloud2{animation:ilCloud 9s linear -3s infinite}
+button:hover .il-cloud3,a:hover .il-cloud3,.dz-card:hover .il-cloud3,.il-hover:hover .il-cloud3{animation:ilCloud 11s linear -6s infinite}
+button:hover .il-bird,a:hover .il-bird,.dz-card:hover .il-bird,.il-hover:hover .il-bird{animation:ilBird 4.2s ease-in-out infinite}
+button:hover .il-bird2,a:hover .il-bird2,.dz-card:hover .il-bird2,.il-hover:hover .il-bird2{animation:ilBird 4.2s ease-in-out .5s infinite}
+button:hover .il-bird3,a:hover .il-bird3,.dz-card:hover .il-bird3,.il-hover:hover .il-bird3{animation:ilBird 4.2s ease-in-out 1s infinite}
+button:hover .il-rays,a:hover .il-rays,.dz-card:hover .il-rays,.il-hover:hover .il-rays{animation:ilSpin 9s linear infinite}
+button:hover .il-glow,a:hover .il-glow,.dz-card:hover .il-glow,.il-hover:hover .il-glow{animation:ilGlow 2.6s ease-in-out infinite}
+button:hover .il-beacon,a:hover .il-beacon,.dz-card:hover .il-beacon,.il-hover:hover .il-beacon{animation:ilBlink 1s steps(2,jump-none) infinite}
+.il-sway,.il-sway2{transform-box:fill-box;transform-origin:50% 100%}
+button:hover .il-sway,a:hover .il-sway,.dz-card:hover .il-sway,.il-hover:hover .il-sway{animation:ilSway 2.6s ease-in-out infinite}
+button:hover .il-sway2,a:hover .il-sway2,.dz-card:hover .il-sway2,.il-hover:hover .il-sway2{animation:ilSway 2.6s ease-in-out .6s infinite}
+button:hover .il-lit,a:hover .il-lit,.dz-card:hover .il-lit,.il-hover:hover .il-lit{animation:ilLight 3s ease-in-out infinite}
+button:hover .il-lit2,a:hover .il-lit2,.dz-card:hover .il-lit2,.il-hover:hover .il-lit2{animation:ilLight 3s ease-in-out 1s infinite}
+button:hover .il-lit3,a:hover .il-lit3,.dz-card:hover .il-lit3,.il-hover:hover .il-lit3{animation:ilLight 3s ease-in-out 2s infinite}
+button:hover .il-water,a:hover .il-water,.dz-card:hover .il-water,.il-hover:hover .il-water{animation:ilWater 2.2s ease-in-out infinite}
+button:hover .il-ripple,a:hover .il-ripple,.dz-card:hover .il-ripple,.il-hover:hover .il-ripple{animation:ilRipple 2.2s ease-in-out infinite}
+.il-smoke,.il-smoke2{transform-origin:50% 50%}
+button:hover .il-smoke,a:hover .il-smoke,.dz-card:hover .il-smoke,.il-hover:hover .il-smoke{animation:ilSmoke 2.8s ease-out infinite}
+button:hover .il-smoke2,a:hover .il-smoke2,.dz-card:hover .il-smoke2,.il-hover:hover .il-smoke2{animation:ilSmoke 2.8s ease-out 1.4s infinite}
+button:hover .il-snow1,a:hover .il-snow1,.dz-card:hover .il-snow1,.il-hover:hover .il-snow1{animation:ilSnow 3.2s linear infinite}
+button:hover .il-snow2,a:hover .il-snow2,.dz-card:hover .il-snow2,.il-hover:hover .il-snow2{animation:ilSnow 4s linear -1.3s infinite}
+button:hover .il-snow3,a:hover .il-snow3,.dz-card:hover .il-snow3,.il-hover:hover .il-snow3{animation:ilSnow 4.8s linear -2.6s infinite}
+@keyframes ilDrive{0%{opacity:0;transform:translate(-14px,-8px)}12%{opacity:1}82%{opacity:1}100%{opacity:0;transform:translate(24px,14px)}}
+@keyframes ilDriveY{0%{opacity:0;transform:translate(10px,-6px)}12%{opacity:1}82%{opacity:1}100%{opacity:0;transform:translate(-18px,10px)}}
+@keyframes ilCloud{0%{opacity:0;transform:translateX(-22px)}15%{opacity:.95}85%{opacity:.95}100%{opacity:0;transform:translateX(26px)}}
+@keyframes ilBird{0%{opacity:0;transform:translate(-20px,6px)}15%{opacity:.9}50%{transform:translate(8px,-4px) scaleY(.6)}85%{opacity:.9}100%{opacity:0;transform:translate(36px,2px)}}
+@keyframes ilSpin{to{transform:rotate(360deg)}}
+@keyframes ilGlow{0%,100%{transform:scale(1);opacity:.6}50%{transform:scale(1.25);opacity:1}}
+@keyframes ilBlink{0%,100%{opacity:1}50%{opacity:.15}}
+@keyframes ilLight{0%,100%{opacity:1}45%{opacity:.25}55%{opacity:.25}}
+@keyframes ilSway{0%,100%{transform:rotate(0)}30%{transform:rotate(-3.5deg)}70%{transform:rotate(3deg)}}
+@keyframes ilWater{0%,100%{opacity:1}50%{opacity:.7}}
+@keyframes ilRipple{0%,100%{transform:translateX(0)}50%{transform:translateX(5px)}}
+@keyframes ilSmoke{0%{opacity:0;transform:translate(0,0) scale(.5)}25%{opacity:.85}100%{opacity:0;transform:translate(6px,-20px) scale(1.7)}}
+@keyframes ilSnow{0%{opacity:0;transform:translate(0,-14px)}15%{opacity:1}85%{opacity:1}100%{opacity:0;transform:translate(5px,34px)}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div class="il-root" style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: {{line}}">
+<sc-if value="{{isIso}}" hint-placeholder-val="{{ true }}"><svg viewBox="{{vb}}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" aria-hidden="true" style="display: block; overflow: visible"><sc-for list="{{shapes}}" as="sh" hint-placeholder-count="40"><path class="{{sh.cls}}" style="{{sh.style}}" d="{{sh.d}}" fill="{{sh.fill}}" stroke="{{sh.stroke}}" stroke-width="{{sh.sw}}" stroke-dasharray="{{sh.dash}}" opacity="{{sh.op}}" stroke-linejoin="round" stroke-linecap="round"></path></sc-for></svg></sc-if>
+<sc-if value="{{isTrait}}" hint-placeholder-val="{{ false }}">
+<svg viewBox="0 0 240 120" width="100%" height="100%" preserveAspectRatio="xMidYMax meet" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="display: block; overflow: visible">
+
+<sc-if value="{{isImmeuble}}" hint-placeholder-val="{{ true }}">
+<g>
+<circle cx="52" cy="84" r="13" fill="{{soft}}"></circle><path d="M52 108V90"></path>
+<rect x="84" y="16" width="66" height="92" fill="{{paper}}"></rect><path d="M80 16h74"></path>
+<rect x="94" y="27" width="9" height="11" fill="{{glass}}"></rect><rect x="108" y="27" width="9" height="11"></rect><rect x="122" y="27" width="9" height="11"></rect><rect x="136" y="27" width="6" height="11" fill="{{glass}}"></rect>
+<rect x="94" y="45" width="9" height="11"></rect><rect x="108" y="45" width="9" height="11" fill="{{lit}}"></rect><rect x="122" y="45" width="9" height="11"></rect><rect x="136" y="45" width="6" height="11"></rect>
+<rect x="94" y="63" width="9" height="11" fill="{{glass}}"></rect><rect x="108" y="63" width="9" height="11"></rect><rect x="122" y="63" width="9" height="11" fill="{{lit}}"></rect><rect x="136" y="63" width="6" height="11"></rect>
+<rect x="94" y="81" width="9" height="9"></rect><rect x="136" y="81" width="6" height="9" fill="{{glass}}"></rect>
+<path d="M110 108V88h14v20"></path>
+<rect x="150" y="50" width="38" height="58" fill="{{paper}}"></rect><path d="M146 50h46"></path>
+<rect x="158" y="60" width="8" height="10"></rect><rect x="172" y="60" width="8" height="10" fill="{{glass}}"></rect><rect x="158" y="78" width="8" height="10" fill="{{lit}}"></rect><rect x="172" y="78" width="8" height="10"></rect>
+<path d="M200 108v-10M200 98c-6-2-8-10-2-14 2-6 10-6 12 0 6 4 4 12-2 14z" fill="{{soft}}"></path>
+<path d="M14 108h212"></path>
+</g>
+</sc-if>
+
+<sc-if value="{{isResidence}}" hint-placeholder-val="{{ false }}">
+<g>
+<rect x="46" y="44" width="72" height="64" fill="{{paper}}"></rect><path d="M42 44h80"></path>
+<path d="M54 62h22M86 62h22M54 80h22M86 80h22"></path>
+<rect x="56" y="52" width="18" height="8" fill="{{glass}}"></rect><rect x="88" y="52" width="18" height="8"></rect><rect x="56" y="70" width="18" height="8"></rect><rect x="88" y="70" width="18" height="8" fill="{{lit}}"></rect>
+<rect x="56" y="88" width="18" height="10"></rect><path d="M90 108V90h14v18"></path>
+<rect x="124" y="30" width="74" height="78" fill="{{paper}}"></rect><path d="M120 30h82"></path>
+<path d="M132 50h22M166 50h22M132 68h22M166 68h22M132 86h22M166 86h22"></path>
+<rect x="134" y="40" width="18" height="8"></rect><rect x="168" y="40" width="18" height="8" fill="{{glass}}"></rect><rect x="134" y="58" width="18" height="8" fill="{{lit}}"></rect><rect x="168" y="58" width="18" height="8"></rect><rect x="134" y="76" width="18" height="8"></rect><rect x="168" y="76" width="18" height="8" fill="{{glass}}"></rect>
+<rect x="134" y="94" width="18" height="10"></rect><rect x="168" y="94" width="18" height="10"></rect>
+<circle cx="28" cy="88" r="11" fill="{{soft}}"></circle><path d="M28 108V94"></path>
+<circle cx="214" cy="90" r="10" fill="{{soft}}"></circle><path d="M214 108V96"></path>
+<path d="M12 108h216"></path>
+</g>
+</sc-if>
+
+<sc-if value="{{isVilla}}" hint-placeholder-val="{{ false }}">
+<g>
+<rect x="58" y="62" width="96" height="46" fill="{{paper}}"></rect>
+<path d="M50 62h112" stroke-width="3"></path>
+<rect x="96" y="34" width="66" height="28" fill="{{paper}}"></rect><path d="M90 34h78" stroke-width="3"></path>
+<rect x="104" y="40" width="50" height="16" fill="{{glass}}"></rect><path d="M120 40v16M137 40v16"></path>
+<rect x="66" y="72" width="40" height="36" fill="{{glass}}"></rect><path d="M86 72v36"></path>
+<rect x="116" y="74" width="28" height="16" fill="{{lit}}"></rect>
+<rect x="150" y="102" width="62" height="6" rx="2" fill="{{pool}}"></rect>
+<path d="M206 108c0-18 2-30 8-44"></path>
+<path d="M214 64c-10-4-18 0-22 6M214 64c8-8 18-8 22-2M214 64c-2-10-10-14-18-12M214 64c8 0 14 6 14 12M214 64c-6 4-8 12-6 18" fill="none"></path>
+<path d="M30 108v-8M30 100c-5-1-7-8-2-11 1-5 8-5 9 0 5 3 3 10-2 11z" fill="{{soft}}"></path>
+<path d="M12 108h216"></path>
+</g>
+</sc-if>
+
+<sc-if value="{{isMaisons}}" hint-placeholder-val="{{ false }}">
+<g>
+<rect x="34" y="66" width="46" height="42" fill="{{paper}}"></rect><path d="M28 68l29-24 29 24"></path><rect x="44" y="76" width="12" height="10" fill="{{glass}}"></rect><path d="M62 108V90h10v18"></path>
+<rect x="97" y="60" width="46" height="48" fill="{{paper}}"></rect><path d="M91 62l29-26 29 26"></path><path d="M131 46v-10h7v16"></path><rect x="106" y="70" width="12" height="10" fill="{{lit}}"></rect><rect x="124" y="70" width="12" height="10"></rect><path d="M114 108V90h12v18"></path>
+<rect x="160" y="66" width="46" height="42" fill="{{paper}}"></rect><path d="M154 68l29-24 29 24"></path><rect x="186" y="76" width="12" height="10" fill="{{glass}}"></rect><path d="M168 108V90h10v18"></path>
+<path d="M18 108v-9M18 99c-5-1-6-8-2-10 1-5 8-5 9 0 4 2 3 9-2 10z" fill="{{soft}}"></path>
+<path d="M222 108v-9M222 99c-5-1-6-8-2-10 1-5 8-5 9 0 4 2 3 9-2 10z" fill="{{soft}}"></path>
+<path d="M8 108h224"></path>
+</g>
+</sc-if>
+
+<sc-if value="{{isChalet}}" hint-placeholder-val="{{ false }}">
+<g>
+<path d="M8 92l44-46 30 30 34-44 46 52 26-22 44 40" stroke-opacity="0.45"></path>
+<path d="M104 38l8 8 8-6" stroke-opacity="0.45"></path>
+<rect x="88" y="66" width="66" height="42" fill="{{paper}}"></rect>
+<path d="M78 70l43-36 43 36" stroke-width="2.4"></path>
+<path d="M88 82h66M92 82v8M100 82v8M108 82v8M116 82v8M124 82v8M132 82v8M140 82v8M148 82v8"></path>
+<rect x="114" y="52" width="14" height="10" fill="{{lit}}"></rect>
+<rect x="96" y="92" width="12" height="10" fill="{{glass}}"></rect><path d="M126 108V92h12v16"></path>
+<path d="M44 108V98M44 70l-12 16h7l-9 12h28l-9-12h7z" fill="{{soft}}"></path>
+<path d="M196 108V98M196 74l-10 13h6l-8 11h24l-8-11h6z" fill="{{soft}}"></path>
+<path d="M8 108h224"></path>
+</g>
+</sc-if>
+
+</svg>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"kind":{"editor":"enum","default":"immeuble","options":["immeuble","residence","villa","maisons","chalet"],"section":"Général"},"look":{"editor":"enum","default":"iso","options":["iso","trait"],"section":"Général"},"dark":{"editor":"boolean","default":false,"section":"Général"},"accent":{"editor":"color","default":"#7F84F6","section":"Général"},"$preview":{"width":420,"height":400}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const PR = this.props;
+    const kind = PR.kind || 'immeuble';
+    const dark = !!PR.dark;
+    const accent = PR.accent || '#7F84F6';
+    const look = PR.look || 'iso';
+    // ======== Moteur isométrique détaillé ========
+    const A = (a) => accent + Math.round(Math.max(0, Math.min(1, a)) * 255).toString(16).padStart(2, '0');
+    const C = dark
+      ? { gTop: '#2C2F34', gL: '#1D1F23', gR: '#232529', top: '#43474F', right: '#363A41', left: '#2A2D33', top2: '#3D4149', right2: '#31353B', left2: '#26292E', roofA: '#565B66', roofB: '#454952', edge: 'rgba(255,255,255,0.2)', pave: '#383B42', asphalt: '#1A1C1F', line: 'rgba(255,255,255,0.55)', glass: A(0.42), glassD: A(0.6), lit: A(0.95), vegA: A(0.5), vegB: A(0.3), trunk: '#6B6F79', shadow: 'rgba(0,0,0,0.35)', smoke: 'rgba(255,255,255,0.45)', cloud: 'rgba(255,255,255,0.16)', snow: '#C9CDD6', mount: 'rgba(255,255,255,0.06)', car: A(0.8), carTop: '#2A2D33' }
+      : { gTop: '#DDE1E7', gL: '#AEB3BF', gR: '#C5CAD3', top: '#FFFFFF', right: '#E9ECF1', left: '#C8CDD7', top2: '#F7F8FA', right2: '#E1E5EB', left2: '#BEC4CF', roofA: '#A9AFBE', roofB: '#959CAD', edge: 'rgba(25,28,31,0.48)', pave: '#F3F4F6', asphalt: '#ADB2BD', line: '#FFFFFF', glass: A(0.5), glassD: A(0.68), lit: accent, vegA: A(0.72), vegB: A(0.4), trunk: '#7E8492', shadow: 'rgba(25,28,31,0.16)', smoke: 'rgba(25,28,31,0.18)', cloud: '#FFFFFF', snow: '#FFFFFF', mount: 'rgba(25,28,31,0.05)', car: A(0.75), carTop: '#FFFFFF' };
+    const S = [];
+    const P = (x, y, z) => [120 + (x - y) * 0.866, 58 + (x + y) * 0.5 - z];
+    const f1 = (n) => (Math.round(n * 10) / 10);
+    const pts = (a) => a.map((p) => f1(p[0]) + ' ' + f1(p[1])).join('L');
+    const add = (d, fill, stroke, sw, op) => S.push({ d, fill: fill || 'none', stroke: stroke || 'none', sw: String(sw || 0), dash: 'none', op: String(op == null ? 1 : op), cls: '', style: '' });
+    const tagFrom = (n0, cls) => { for (let i = n0; i < S.length; i++) S[i].cls = cls; };
+    let litN = 0;
+    const quad = (a, fill, stroke, sw, op) => add('M' + pts(a) + 'Z', fill, stroke, sw, op);
+    const ln = (a, stroke, sw, op, dash) => { S.push({ d: 'M' + pts(a), fill: 'none', stroke, sw: String(sw), dash: dash || 'none', op: String(op == null ? 1 : op), cls: '', style: '' }); };
+    const ell = (c, rx, ry, fill, op) => add('M' + f1(c[0] - rx) + ' ' + f1(c[1]) + 'a' + rx + ' ' + ry + ' 0 1 0 ' + 2 * rx + ' 0a' + rx + ' ' + ry + ' 0 1 0 ' + (-2 * rx) + ' 0Z', fill, 'none', 0, op);
+    const box = (x, y, z, w, d, h, c) => {
+      c = c || { top: C.top, right: C.right, left: C.left };
+      quad([P(x, y + d, z), P(x + w, y + d, z), P(x + w, y + d, z + h), P(x, y + d, z + h)], c.left, C.edge, 0.65);
+      quad([P(x + w, y, z), P(x + w, y + d, z), P(x + w, y + d, z + h), P(x + w, y, z + h)], c.right, C.edge, 0.65);
+      quad([P(x, y, z + h), P(x + w, y, z + h), P(x + w, y + d, z + h), P(x, y + d, z + h)], c.top, C.edge, 0.65);
+    };
+    const litTag = (fill) => { if (fill === C.lit) { S[S.length - 1].cls = ['il-lit', 'il-lit2', 'il-lit3'][litN++ % 3]; } };
+    const winL = (Y, x0, z0, w, h, fill) => { quad([P(x0, Y, z0), P(x0 + w, Y, z0), P(x0 + w, Y, z0 + h), P(x0, Y, z0 + h)], fill || C.glass, C.edge, 0.45); litTag(fill); };
+    const winR = (X, y0, z0, w, h, fill) => { quad([P(X, y0, z0), P(X, y0 + w, z0), P(X, y0 + w, z0 + h), P(X, y0, z0 + h)], fill || C.glass, C.edge, 0.45); litTag(fill); };
+    const flat = (x, y, w, d, z, fill, op) => quad([P(x, y, z), P(x + w, y, z), P(x + w, y + d, z), P(x, y + d, z)], fill, 'none', 0, op);
+    const shadowBox = (x, y, w, d, h) => quad([P(x + w, y, 0.05), P(x + w + h * 0.45, y + h * 0.2, 0.05), P(x + w + h * 0.45, y + d + h * 0.2, 0.05), P(x + w, y + d, 0.05)], C.shadow, 'none', 0, 1);
+    const tree = (x, y, h, r) => { const b = P(x, y, 0); ell([b[0] + r * 0.6, b[1] + 1], r * 1.0, r * 0.45, C.shadow); ln([b, P(x, y, h)], C.trunk, 1.6); const c = P(x, y, h + r * 0.55); const n0 = S.length; ell(c, r, r, C.vegA); ell([c[0] + r * 0.28, c[1] - r * 0.3], r * 0.58, r * 0.58, C.vegB); tagFrom(n0, (Math.round(x + y) % 2) ? 'il-sway2' : 'il-sway'); };
+    const pine = (x, y, h) => { const b = P(x, y, 0); ell([b[0] + 4, b[1] + 1], 6, 2.6, C.shadow); ln([b, P(x, y, 4)], C.trunk, 1.4); const n0 = S.length; for (let k = 0; k < 3; k++) { const base = P(x, y, 3 + k * h * 0.26); const top = P(x, y, 3 + k * h * 0.26 + h * 0.42); const w = 7.5 - k * 1.9; quad([[base[0] - w, base[1]], top, [base[0], base[1] + 1]], C.vegA); quad([[base[0], base[1] + 1], top, [base[0] + w, base[1]]], C.vegB); } tagFrom(n0, (Math.round(x + y) % 2) ? 'il-sway2' : 'il-sway'); };
+    const palm = (x, y, h) => { const b = P(x, y, 0); ell([b[0] + 3, b[1] + 1], 5, 2, C.shadow); const t = P(x + 1.5, y - 1.5, h); S.push({ d: 'M' + f1(b[0]) + ' ' + f1(b[1]) + 'Q' + f1(b[0] - 3) + ' ' + f1((b[1] + t[1]) / 2) + ' ' + f1(t[0]) + ' ' + f1(t[1]), fill: 'none', stroke: C.trunk, sw: '1.8', dash: 'none', op: '1', cls: '', style: '' }); [[-11, 3], [-8, -5], [0, -8], [8, -5], [11, 3], [4, 6], [-4, 6]].forEach(([dx, dy]) => S.push({ d: 'M' + f1(t[0]) + ' ' + f1(t[1]) + 'q' + f1(dx * 0.5) + ' ' + f1(dy - 4) + ' ' + dx + ' ' + dy, fill: 'none', stroke: C.vegA, sw: '2.4', dash: 'none', op: '1', cls: 'il-sway', style: '' })); };
+    const car = (x, y, along) => { const n0 = S.length; if (along === 'y') { box(x, y, 0.4, 5, 9, 2.6, { top: C.car, right: C.car, left: C.car }); box(x + 0.6, y + 2.2, 3, 3.8, 4.4, 1.8, { top: C.carTop, right: C.glassD, left: C.glassD }); } else { box(x, y, 0.4, 9, 5, 2.6, { top: C.car, right: C.car, left: C.car }); box(x + 2.2, y + 0.6, 3, 4.4, 3.8, 1.8, { top: C.carTop, right: C.glassD, left: C.glassD }); } tagFrom(n0, along === 'y' ? 'il-cary' : 'il-car'); };
+    const gableX = (x, y, z, w, d, rh, o, c) => {
+      quad([P(x - o, y - o, z), P(x + w + o, y - o, z), P(x + w + o, y + d / 2, z + rh), P(x - o, y + d / 2, z + rh)], C.roofB, C.edge, 0.5);
+      quad([P(x + w, y, z), P(x + w, y + d, z), P(x + w, y + d / 2, z + rh)], c.right, C.edge, 0.5);
+      quad([P(x - o, y + d + o, z), P(x + w + o, y + d + o, z), P(x + w + o, y + d / 2, z + rh), P(x - o, y + d / 2, z + rh)], C.roofA, C.edge, 0.5);
+    };
+    const gableY = (x, y, z, w, d, rh, o, c, snow) => {
+      quad([P(x - o, y - o, z), P(x - o, y + d + o, z), P(x + w / 2, y + d + o, z + rh), P(x + w / 2, y - o, z + rh)], C.roofB, C.edge, 0.5);
+      quad([P(x, y + d, z), P(x + w, y + d, z), P(x + w / 2, y + d, z + rh)], c.left, C.edge, 0.5);
+      quad([P(x + w + o, y - o, z), P(x + w + o, y + d + o, z), P(x + w / 2, y + d + o, z + rh), P(x + w / 2, y - o, z + rh)], snow ? C.snow : C.roofA, C.edge, 0.5);
+      ln([P(x + w / 2, y - o, z + rh), P(x + w / 2, y + d + o, z + rh)], C.edge, 0.8);
+    };
+    const plate = (top) => { box(0, 0, -5, 90, 90, 5, { top: top || C.gTop, right: C.gR, left: C.gL }); };
+
+    const SCENES = {
+      immeuble: () => {
+        plate();
+        flat(0, 60, 90, 12, 0.05, C.pave); ln([P(0, 66, 0.1), P(90, 66, 0.1)], C.line, 0.6, 0.8, '3 3');
+        tree(8, 8, 9, 6); tree(20, 4, 8, 5);
+        shadowBox(52, 8, 26, 24, 34); box(52, 8, 0, 26, 24, 34, { top: C.top2, right: C.right2, left: C.left2 });
+        for (let z = 5; z <= 27; z += 7.5) { [11, 18, 25].forEach((y0) => winR(78, y0, z, 4.5, 4.6)); [55, 62, 69].forEach((x0) => winL(32, x0, z, 4.5, 4.6, (z + x0) % 3 === 0 ? C.lit : C.glass)); }
+        box(52, 8, 34, 26, 24, 1.4, { top: C.top, right: C.right2, left: C.left2 }); box(60, 13, 35.4, 8, 7, 4, { top: C.top, right: C.right2, left: C.left2 });
+        shadowBox(14, 22, 34, 32, 74); box(14, 22, 0, 34, 32, 74);
+        winL(54, 16, 1, 30, 7.5, C.glassD); [22, 29, 36].forEach((x0) => ln([P(x0, 54.05, 1), P(x0, 54.05, 8.5)], C.edge, 0.5));
+        for (let z = 12; z <= 66; z += 9) { [17.5, 25, 32.5, 40].forEach((x0, i) => winL(54, x0, z, 5, 5.6, (z * 3 + i * 7) % 11 === 0 ? C.lit : C.glass)); [25, 32, 39, 46].forEach((y0, i) => winR(48, y0, z, 4.6, 5.6, (z + i * 5) % 13 === 0 ? C.lit : C.glass)); }
+        for (let z = 11; z <= 65; z += 18) { box(16, 54, z, 30, 3, 0.9, { top: C.top, right: C.right, left: C.left }); quad([P(16, 57, z + 0.9), P(46, 57, z + 0.9), P(46, 57, z + 4.4), P(16, 57, z + 4.4)], C.glass, C.edge, 0.4, 0.75); }
+        box(26, 54, 9, 10, 5, 0.9);
+        box(14, 22, 74, 34, 32, 1.6, { top: C.top2, right: C.right, left: C.left }); flat(16, 24, 30, 28, 75.7, C.top);
+        [[18, 26], [18, 33], [18, 40]].forEach(([x0, y0]) => quad([P(x0, y0, 75.8), P(x0 + 9, y0, 75.8), P(x0 + 9, y0 + 5, 77.6), P(x0, y0 + 5, 77.6)], C.glassD, C.edge, 0.4));
+        box(32, 30, 75.6, 10, 10, 6, { top: C.top2, right: C.right2, left: C.left2 }); ln([P(40, 26, 75.6), P(40, 26, 90)], C.trunk, 0.9);
+        car(58, 62, 'x'); tree(10, 76, 8, 5.5); tree(70, 78, 9, 6); tree(84, 76, 7, 5);
+      },
+      residence: () => {
+        plate();
+        quad([P(40, 0, 0.05), P(48, 0, 0.05), P(48, 90, 0.05), P(40, 90, 0.05)], C.pave);
+        tree(60, 6, 8, 5.5); tree(76, 8, 7, 5);
+        const blk = (x, y, w, d, floors, alt) => {
+          const h = floors * 9 + 2; const c = alt ? { top: C.top2, right: C.right2, left: C.left2 } : undefined;
+          shadowBox(x, y, w, d, h); box(x, y, 0, w, d, h, c);
+          for (let f = 0; f < floors; f++) { const z = 2.5 + f * 9; for (let i = 0; i < Math.floor(w / 7); i++) winL(y + d, x + 2 + i * 7, z, 4.4, 5.2, (f + i) % 5 === 2 ? C.lit : C.glass); for (let i = 0; i < Math.floor(d / 7); i++) winR(x + w, y + 2 + i * 7, z, 4.4, 5.2); if (f > 0) { box(x + 1.5, y + d, z - 1.6, w - 3, 2.6, 0.8); quad([P(x + 1.5, y + d + 2.6, z - 0.8), P(x + w - 1.5, y + d + 2.6, z - 0.8), P(x + w - 1.5, y + d + 2.6, z + 2.4), P(x + 1.5, y + d + 2.6, z + 2.4)], C.glass, C.edge, 0.35, 0.7); } }
+          box(x, y, h, w, d, 1.3, { top: C.top, right: c ? c.right : C.right, left: c ? c.left : C.left });
+          [[x + 4, y + 4], [x + w - 10, y + d - 10]].forEach(([px, py]) => box(px, py, h + 1.3, 6, 6, 1.6, { top: C.vegA, right: C.right2, left: C.left2 }));
+        };
+        blk(56, 18, 26, 34, 5, true);
+        blk(8, 20, 28, 38, 4, false);
+        box(6, 66, 0, 30, 2.5, 3, { top: C.vegA, right: C.vegB, left: C.vegA }); box(52, 62, 0, 32, 2.5, 3, { top: C.vegA, right: C.vegB, left: C.vegA });
+        car(62, 74, 'x'); tree(20, 80, 8, 5.5); tree(76, 84, 7, 5); tree(4, 6, 9, 6);
+      },
+      villa: () => {
+        plate();
+        flat(48, 16, 38, 58, 0.05, C.pave);
+        quad([P(54, 24, 0.1), P(80, 24, 0.1), P(80, 64, 0.1), P(54, 64, 0.1)], C.right2, C.edge, 0.4);
+        quad([P(56, 26, 0.12), P(78, 26, 0.12), P(78, 62, 0.12), P(56, 62, 0.12)], A(0.55), 'none', 0); S[S.length - 1].cls = 'il-water';
+        [[60, 34], [66, 46], [62, 54]].forEach(([x0, y0]) => { ln([P(x0, y0, 0.15), P(x0 + 8, y0, 0.15)], '#FFFFFF', 0.8, 0.7); S[S.length - 1].cls = 'il-ripple'; });
+        palm(84, 10, 26); palm(86, 22, 21);
+        shadowBox(8, 18, 42, 38, 24); box(8, 18, 0, 42, 38, 13);
+        winL(56, 11, 1.2, 36, 10.5, C.glassD); for (let x0 = 17; x0 < 47; x0 += 6) ln([P(x0, 56.05, 1.2), P(x0, 56.05, 11.7)], C.edge, 0.6);
+        winR(50, 22, 1.2, 9, 10.5, C.glass); winR(50, 36, 4, 12, 7, C.lit);
+        box(4, 14, 13, 50, 46, 1.2, { top: C.top, right: C.right, left: C.left });
+        box(6, 16, 14.2, 32, 32, 11, { top: C.top2, right: C.right2, left: C.left2 });
+        winL(48, 9, 16, 26, 7, C.glass); for (let x0 = 15; x0 < 35; x0 += 6.5) ln([P(x0, 48.05, 16), P(x0, 48.05, 23)], C.edge, 0.6); winR(38, 20, 16, 22, 7, C.glassD);
+        box(4, 14, 25.2, 36, 36, 1.2, { top: C.top, right: C.right, left: C.left });
+        [[58, 66], [67, 66]].forEach(([x0, y0]) => box(x0, y0, 0.2, 7, 3, 1.4, { top: C.top, right: C.right2, left: C.left2 }));
+        box(56, 4, 0.1, 6, 6, 3, { top: C.vegA, right: C.vegB, left: C.vegA });
+        tree(14, 74, 6, 5); tree(30, 80, 7, 5.5); tree(4, 64, 5, 4.5); car(14, 64, 'x');
+      },
+      maisons: () => {
+        plate();
+        flat(0, 72, 90, 16, 0.05, C.asphalt); ln([P(0, 80, 0.1), P(90, 80, 0.1)], C.line, 0.8, 0.9, '4 4');
+        flat(0, 66, 90, 6, 0.06, C.pave);
+        tree(10, 8, 9, 6); tree(40, 6, 8, 5.5); tree(70, 10, 9, 6);
+        [[6, 1], [34, 2], [62, 1]].forEach(([x, k], i) => {
+          const c = i === 1 ? { top: C.top2, right: C.right2, left: C.left2 } : { top: C.top, right: C.right, left: C.left };
+          shadowBox(x, 28, 20, 18, 22); box(x, 28, 0, 20, 18, 13, c);
+          winL(46, x + 2.5, 0, 4.5, 8.5, C.right2); winL(46, x + 10, 4.5, 7, 5, i === 1 ? C.lit : C.glass); winR(x + 20, 31, 4.5, 5, 5); winR(x + 20, 39, 4.5, 4, 5, C.glass);
+          box(x + 13, 31, 16, 3, 3, 9, { top: C.right2, right: C.left, left: C.left2 });
+          if (i === 1) { const sm = P(x + 14.5, 32.5, 27); ell(sm, 2.4, 2.4, C.smoke); S[S.length - 1].cls = 'il-smoke'; ell([sm[0] + 1, sm[1] - 2], 2, 2, C.smoke); S[S.length - 1].cls = 'il-smoke2'; }
+          gableX(x, 28, 13, 20, 18, 10, 1.6, c);
+          flat(x + 13, 46, 6, 20, 0.07, C.pave);
+          box(x, 56, 0, 11, 1.2, 2.4, { top: C.vegA, right: C.vegB, left: C.vegA });
+        });
+        car(48, 52, 'y'); tree(84, 56, 6, 4.5);
+      },
+      chalet: () => {
+        quad([[30, 44], [70, -8], [96, 22], [128, -18], [176, 30], [212, 6], [214, 50], [26, 56]], C.mount, 'none', 0);
+        plate(C.snow);
+        flat(38, 56, 10, 34, 0.05, C.pave);
+        pine(10, 14, 26); pine(26, 6, 22); pine(74, 10, 28);
+        shadowBox(24, 22, 34, 30, 32); box(24, 22, 0, 34, 30, 18, { top: C.top, right: C.right, left: C.left });
+        for (let z = 2; z < 18; z += 2.6) { ln([P(24, 52.05, z), P(58, 52.05, z)], C.edge, 0.35); ln([P(58.05, 22, z), P(58.05, 52, z)], C.edge, 0.35); }
+        winL(52, 27, 1, 6, 8, C.right2); winL(52, 37, 3, 7, 6, C.lit); winL(52, 47, 3, 7, 6, C.glass); winR(58, 26, 3, 6, 6); winR(58, 38, 3, 6, 6, C.glass);
+        box(24, 52, 10, 34, 4, 0.9); for (let x0 = 25; x0 <= 57; x0 += 2.4) ln([P(x0, 56, 10.9), P(x0, 56, 14.5)], C.edge, 0.6); ln([P(24, 56, 14.5), P(58, 56, 14.5)], C.edge, 0.8);
+        winL(52, 36, 10.9, 10, 5, C.glassD);
+        box(30, 28, 28, 4, 4, 10, { top: C.right2, right: C.left, left: C.left2 });
+        { const sm = P(32, 30, 40); ell(sm, 2.6, 2.6, C.smoke); S[S.length - 1].cls = 'il-smoke'; ell([sm[0] + 1, sm[1] - 2], 2.2, 2.2, C.smoke); S[S.length - 1].cls = 'il-smoke2'; }
+        gableY(24, 22, 18, 34, 30, 20, 3, { left: C.left2, right: C.right }, true);
+        winL(52, 38, 21, 6, 6, C.lit);
+        pine(68, 60, 24); pine(80, 40, 20); pine(12, 66, 22); pine(84, 74, 18);
+      }
+    };
+    (SCENES[kind] || SCENES.immeuble)();
+    let bx0 = 1e9, bx1 = -1e9, by0 = 1e9, by1 = -1e9;
+    S.forEach((sh2) => { if (!/^M[\d.\- ]+(L[\d.\- ]+)*Z?$/.test(sh2.d)) return; const n = sh2.d.replace(/[MLZ]/g, ' ').trim().split(/\s+/).map(Number); for (let i = 0; i + 1 < n.length; i += 2) { bx0 = Math.min(bx0, n[i]); bx1 = Math.max(bx1, n[i]); by0 = Math.min(by0, n[i + 1]); by1 = Math.max(by1, n[i + 1]); } });
+    const VB = (bx0 - 10) + ' ' + (by0 - 16) + ' ' + (bx1 - bx0 + 20) + ' ' + (by1 - by0 + 26);
+    const cloud = (cx, cy, k, cls) => { const n0 = S.length; ell([cx, cy], 9 * k, 4.2 * k, C.cloud); ell([cx - 7 * k, cy + 1.5 * k], 6 * k, 3.2 * k, C.cloud); ell([cx + 7 * k, cy + 1.2 * k], 6.5 * k, 3.4 * k, C.cloud); tagFrom(n0, cls); };
+    const sun = (cx, cy, r) => { const n0 = S.length; ell([cx, cy], r * 1.9, r * 1.9, A(0.14)); S[S.length - 1].cls = 'il-glow'; S[S.length - 1].style = 'transform-box: view-box; transform-origin: ' + f1(cx) + 'px ' + f1(cy) + 'px;'; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; S.push({ d: 'M' + f1(cx + Math.cos(a) * r * 1.35) + ' ' + f1(cy + Math.sin(a) * r * 1.35) + 'L' + f1(cx + Math.cos(a) * r * 1.85) + ' ' + f1(cy + Math.sin(a) * r * 1.85), fill: 'none', stroke: A(0.8), sw: '1.4', dash: 'none', op: '1', cls: 'il-rays', style: 'transform-box: view-box; transform-origin: ' + f1(cx) + 'px ' + f1(cy) + 'px;' }); } ell([cx, cy], r, r, A(0.85)); return n0; };
+    const bird = (x, y, k, cls) => S.push({ d: 'M' + f1(x - 4 * k) + ' ' + f1(y) + 'q' + f1(2 * k) + ' ' + f1(-2.6 * k) + ' ' + f1(4 * k) + ' 0q' + f1(2 * k) + ' ' + f1(-2.6 * k) + ' ' + f1(4 * k) + ' 0', fill: 'none', stroke: C.trunk, sw: '1.1', dash: 'none', op: '1', cls, style: '' });
+    const flake = (x, y, r, cls) => { ell([x, y], r, r, dark ? 'rgba(255,255,255,0.85)' : A(0.55)); S[S.length - 1].cls = cls; };
+    const EXTRAS = {
+      immeuble: () => { bird(bx0 + 26, by0 + 18, 1, 'il-bird'); bird(bx0 + 36, by0 + 12, 0.8, 'il-bird2'); bird(bx0 + 20, by0 + 8, 0.7, 'il-bird3'); const b = P(40, 26, 90.5); ell(b, 1.8, 1.8, accent); S[S.length - 1].cls = 'il-beacon'; },
+      residence: () => { sun(bx1 - 26, by0 + 16, 6.5); bird(bx0 + 30, by0 + 14, 0.9, 'il-bird'); },
+      villa: () => { sun(bx0 + 30, by0 + 14, 7); },
+      maisons: () => { cloud(bx0 + 28, by0 + 8, 1, 'il-cloud'); cloud(bx1 - 40, by0 + 18, 0.8, 'il-cloud2'); cloud(bx0 + 90, by0 + 2, 0.65, 'il-cloud3'); },
+      chalet: () => { for (let i = 0; i < 18; i++) { const x = bx0 + 12 + ((i * 37) % Math.max(20, bx1 - bx0 - 24)); const y = by0 + 6 + ((i * 23) % 70); flake(x, y, 0.9 + (i % 3) * 0.35, 'il-snow' + (1 + i % 3)); } }
+    };
+    (EXTRAS[kind] || (() => {}))();
+    return {
+      isIso: look === 'iso', isTrait: look !== 'iso', shapes: look === 'iso' ? S : [],
+      vb: VB,
+      isImmeuble: kind === 'immeuble', isResidence: kind === 'residence', isVilla: kind === 'villa', isMaisons: kind === 'maisons', isChalet: kind === 'chalet',
+      line: dark ? 'rgba(255,255,255,0.78)' : 'rgba(25,28,31,0.72)',
+      paper: dark ? 'rgba(255,255,255,0.06)' : '#FFFFFF',
+      soft: dark ? 'rgba(255,255,255,0.10)' : 'rgba(25,28,31,0.06)',
+      glass: accent + '30', lit: accent + '80', pool: accent + '66'
+    };
+  }
+}
+</script>
+</body>
+</html>

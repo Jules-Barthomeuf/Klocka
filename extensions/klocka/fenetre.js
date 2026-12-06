@@ -325,9 +325,8 @@ function ouverture(occupe) {
 // `mode:<onglet>` vaut le mode choisi, ou « accueil » après la flèche (l'ouverture directe ne repasse pas par-dessus).
 const cleMode = () => `mode:${onglet?.id}`;
 let ouBrut = null;
-// Le mode du site (le panneau visio, le mode Message) ouvert d'office au premier dessin de la fenêtre seulement : ensuite,
-// la flèche ramène à l'accueil et il y reste.
-let autoVisioFait = false;
+// L'accueil affiché (sa sorte de page et son site), pour la saisie : écrire y part à l'Assistant, ou nomme le client d'une visio.
+let accueilGenre = null;
 let modeCourant = null;
 
 const CAMERA = ["m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5", "M4 6h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"];
@@ -350,6 +349,8 @@ async function choisirMode(k, site) {
 }
 const retourAccueil = async () => { await etats.set({ [cleMode()]: "accueil" }); liens = []; $("lier").hidden = true; dessiner(); };
 $("retour").addEventListener("click", retourAccueil);
+// « Klocka » dans le titre ramène à l'accueil (6 déc. 2026, Jules).
+$("fil-klocka").addEventListener("click", retourAccueil);
 // « Un problème ? », tout en bas de chaque écran de l'extension (29 nov. 2026, Jules) : la page Feedback de Klocka.
 $("feedback").addEventListener("click", async () => {
   const { base } = await reglages();
@@ -358,16 +359,58 @@ $("feedback").addEventListener("click", async () => {
 });
 $("nouveau").addEventListener("click", () => envoyer("effacer"));
 
-/** L'accueil : les quatre modes, celui de la page en couleur d'accent (sans case « Ouvrir directement » : Jules, 29 nov.). */
-function accueil(genre, site) {
-  const conseille = genre === "message" ? "message" : genre === "visio" ? "visio" : "assistant";
-  const lignes = MODES.map(([k, nom, chemins, aide]) => el("button", { type: "button", classe: `mode-accueil${k === conseille ? " conseille" : ""}`, onclick: () => choisirMode(k, site) },
-    el("span", { classe: "icone-mode" }, icone(chemins, 18, 1.8)),
-    el("span", { classe: "textes-mode" }, el("span", { classe: "nom-mode" }, nom), el("span", { classe: "aide-mode" }, aide)),
-    k === "visio" && !site?.tardif && genre === "visio" ? el("kbd", {}, raccourci()) : el("span", { classe: "fleche" }, icone(CHEVRON_DROITE, 14, 2))));
-  return el("div", { classe: "accueil" },
-    el("div", { classe: "accueil-milieu" }, el("h1", { classe: "accueil-titre balayage" }, "Que veux-tu faire\u00a0?"), el("div", { classe: "liste-modes" }, lignes)));
+/**
+ * L'accueil (6 déc. 2026, Jules, prototype validé : « le chat d'abord ») : c'est l'Assistant (« Klocka › Assistant »),
+ * « Bonjour Prénom. », une phrase qui dit ce que l'extension voit, les raccourcis dessous (le premier, celui de la page,
+ * allumé), la saisie en bas. Écrire envoie à l'Assistant ; sur une visio, la saisie demande avec qui, et le nom tapé
+ * ouvre le panneau sur ce client. Plus d'ouverture d'office du panneau visio ni du mode Message.
+ */
+function accueil(genre, site, brut) {
+  const raccs = [];
+  let ici;
+  const nomSite = site?.nom || (() => { try { return new URL(onglet?.url || "").hostname.replace(/^www\./, ""); } catch { return "cette page"; } })();
+  if (genre === "message") {
+    const actif = !!(brut?.cle && r?.lieux?.[brut.cle]);
+    const qui = prenom(brut?.dernier);
+    if (actif) {
+      ici = brut.site === "gmail" ? ["Je lis le mail ", el("b", {}, brut.sujet || brut.libelle || "ouvert"), "."] : ["Je lis la conversation avec ", el("b", {}, brut.libelle), "."];
+      const libelle = qui ? `Répondre à ${qui}` : "Écrire la réponse";
+      raccs.push([libelle, () => repondreDepuisAccueil(libelle)]);
+    } else {
+      ici = brut?.cle ? ["Je ne lis pas encore cette conversation sur ", el("b", {}, nomSite), "."] : ["Tu es sur ", el("b", {}, nomSite), "."];
+      raccs.push(["Message", () => choisirMode("message", site)]);
+    }
+    raccs.push(["Visio", () => ouvrirVisio(site)], ["Notes", () => choisirMode("notes", site)]);
+  } else if (genre === "visio") {
+    ici = ["Une visio sur ", el("b", {}, nomSite), "."];
+    raccs.push(["Lancer la découverte", () => ouvrirVisio(site, { type: "decouverte" })], ["Présentation", () => ouvrirVisio(site, { type: "presentation" })], ["Notes", () => choisirMode("notes", site)]);
+  } else {
+    ici = ["Tu es sur ", el("b", {}, nomSite), "."];
+    raccs.push(["Visio", () => ouvrirVisio(site)], ["Notes", () => choisirMode("notes", site)]);
+  }
+  return el("div", { classe: "accueil-chat" },
+    el("div", { classe: "accueil-centre" },
+      el("h1", { classe: "salut" }, prenomCompte ? `Bonjour ${prenomCompte}.` : "Bonjour."),
+      el("p", { classe: "ici" }, ...ici),
+      el("div", { classe: "raccourcis" }, raccs.map(([t, faire], i) => el("button", { type: "button", classe: `raccourci${i === 0 ? " premier" : ""}`, onclick: faire }, t)))));
 }
+/** « Répondre à … » depuis l'accueil : le mode Message, puis la réponse demandée, comme sa pilule. */
+async function repondreDepuisAccueil(libelle) {
+  await etats.set({ [cleMode()]: "message" });
+  await dessiner();
+  envoyer("repondre", { libelle });
+}
+/** Le prénom du compte Klocka, pour « Bonjour … » : lu une fois, gardé dans le navigateur. */
+let prenomCompte = null;
+(async () => {
+  try {
+    const { prenom_compte: garde } = await api.storage.local.get("prenom_compte");
+    if (garde) { prenomCompte = garde; return; }
+    const moi = await klockaIci("/api/auth/me");
+    const p = String(moi?.full_name || "").trim().split(/\s+/)[0];
+    if (p) { prenomCompte = p; await api.storage.local.set({ prenom_compte: p }); const h = document.querySelector(".salut"); if (h) h.textContent = `Bonjour ${p}.`; }
+  } catch { /* pas connecté : « Bonjour. » */ }
+})();
 const CHEVRON_DROITE = "m9 18 6-6-6-6";
 
 // --- Notes (29 nov. 2026, Jules : « juste du texte libre, on n'écrit pas dans un chat ; vraiment comme l'onglet Note de
@@ -398,17 +441,25 @@ async function vueNotes(m) {
     const z = champ;
     const passage = z.selectionEnd > z.selectionStart ? z.value.slice(z.selectionStart, z.selectionEnd) : z.value;
     if (!passage.trim()) return;
-    await copierTexte(passage.trim(), e.target, "Copier");
+    await navigator.clipboard.writeText(passage.trim());
+    const b = e.currentTarget;
+    const avant = [...b.childNodes];
+    b.replaceChildren(icone("M20 6 9 17l-5-5", 16, 2));
+    setTimeout(() => b.replaceChildren(...avant), 1500);
   } }, "Copier");
+  // Sans titre ni bouton Copier (6 déc. 2026, Jules) : la carte prend la hauteur, l'icône de copie sans fond en haut à
+  // droite, l'état de l'enregistrement en petit en bas.
+  boutonCopier.className = "copier-icone";
+  boutonCopier.title = "Copier la note";
+  boutonCopier.setAttribute("aria-label", "Copier la note");
+  boutonCopier.replaceChildren(icone(["M8 8h11a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1z", "M16 8V5a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h3"], 16, 1.7));
   m.push(el("div", { classe: "note-libre" },
-    el("div", { classe: "tete-note" }, el("span", { classe: "titre-note" }, "Note"), el("span", { classe: "etat-note" + (note.erreur ? " rate" : "") }, note.erreur || ""), boutonCopier),
-    el("div", { classe: "carte-note" }, champ)));
+    el("div", { classe: "carte-note" }, champ, boutonCopier, el("span", { classe: "etat-note" + (note.erreur ? " rate" : "") }, note.erreur || ""))));
   setTimeout(() => { champ.focus(); champ.setSelectionRange(champ.value.length, champ.value.length); }, 30);
   return { ouverte: false, occupe: false };
 }
 // Fermer la fenêtre n'attend pas la seconde : ce qui est tapé part tout de suite.
 window.addEventListener("pagehide", () => { if (modeCourant === "notes" && note.texte !== note.garde) enregistrerNote(); });
-const copierTexte = (t, bouton, mot) => copier(t, bouton, mot);
 
 /** Klocka, appelé de la fenêtre même (la session du navigateur suffit). */
 async function klockaIci(chemin, { methode = "GET", corps = null } = {}) {
@@ -464,7 +515,7 @@ $("bouton-lier").addEventListener("click", () => basculerLier());
  * page ouverte avant l'extension, il s'y pose au clic (l'accès à l'onglet est donné par ce clic). Posé tard, il prend le
  * son que la page joue et le micro de Paul.
  */
-async function ouvrirVisio(site, { auto = false } = {}) {
+async function ouvrirVisio(site, { auto = false, type = null, client = null } = {}) {
   // Firefox n'accorde pas seul l'accès à Meet ou Teams : la demande part dans le clic, avant toute attente. Ouvert
   // d'office (« Ouvrir directement »), pas de clic : l'accès doit déjà être là.
   const demande = site?.origine && !auto && api.permissions ? api.permissions.request({ origins: [site.origine] }).catch(() => false) : Promise.resolve(true);
@@ -474,7 +525,7 @@ async function ouvrirVisio(site, { auto = false } = {}) {
       await api.scripting.executeScript({ target: { tabId: onglet.id }, files: ["visio-page.js"], world: "MAIN" });
       await api.scripting.executeScript({ target: { tabId: onglet.id }, files: ["apparence.js", "etoiles.js", "visio.js"] });
     }
-    await onglets.sendMessage(onglet.id, { quoi: "visio:ouvrir" });
+    await onglets.sendMessage(onglet.id, { quoi: "visio:ouvrir", ...(type ? { type } : {}), ...(client ? { client } : {}) });
     // Le panneau latéral reste ouvert, sur l'accueil ; la fenêtre surgissante ou à part se ferme.
     // Dans la page, le panneau reprend sa place tout seul ; sinon la fenêtre s'efface, puis se ferme, pendant que le
     // panneau glisse dans la page (29 nov. 2026, Jules : « une transition smooth »).
@@ -506,6 +557,7 @@ async function dessiner() {
       $("saisie").classList.toggle("cachee", !saisie.ouverte);
       $("texte").disabled = saisie.occupe;
       if (modeCourant === "assistant") dessinerLiens();
+      else if (accueilGenre) zone.placeholder = accueilGenre.genre === "visio" ? "Avec qui ? Dis-moi son nom…" : accueilGenre.genre === "message" ? "Demande-moi, ou dis « réponds-lui »…" : "Demande-moi : un dossier, une fiche, un rappel…";
       else zone.placeholder = "Dis-moi quoi faire, ex. plus court";
       majEnvoi();
       if (enBas || saisie.occupe) fil.scrollTop = fil.scrollHeight;
@@ -529,29 +581,18 @@ async function construire(m, lieu) {
   const messagerie = brut && ["whatsapp", "gmail", "gchat"].includes(brut.site);
   const genre = messagerie || site?.messagerie ? "message" : brut?.site === "visio" || site?.visio ? "visio" : "page";
   let { [cleMode()]: mode } = await etats.get(cleMode());
-  // Sur un site de visio, un clic sur l'extension ouvre le panneau visio d'office (30 nov. 2026, Jules : « lorsqu'on va
-  // dans un site de visio, ça doit automatiquement ouvrir le truc visio lorsqu'on clique sur notre extension »). Pas
-  // quand on revient exprès à l'accueil (la flèche du panneau, ou « accueil » choisi), pour pouvoir changer de mode.
-  // L'accueil choisi exprès ne vaut que pour la fenêtre ouverte : au clic suivant sur l'extension, le mode du site revient.
-  const premier = !autoVisioFait;
-  autoVisioFait = true;
-  const libre = !mode || mode === "accueil" || mode === "visio";
-  if (genre === "visio" && !dansPage && premier && libre) {
-    if (await ouvrirVisio(site, { auto: true })) return ferme;
-  }
-  // Dans une messagerie, pareil (30 nov. 2026, Jules : « si je vais dans message, pareil ; un clic en moins ») : le mode
-  // Message d'office, la flèche ramène à l'accueil.
-  if (genre === "message" && !dansPage && premier && libre) { mode = "message"; await etats.set({ [cleMode()]: "message" }); }
   if (mode === "visio") mode = null;
   if (mode === "accueil") mode = null;
   modeCourant = mode;
   $("retour").hidden = !mode;
+  $("fil-mode").textContent = { message: "Message", notes: "Notes" }[mode] || "Assistant";
   $("nouveau").hidden = true;
   document.body.classList.toggle("dans-un-mode", !!mode);
   $("bouton-lier").hidden = mode !== "assistant";
   if (mode !== "assistant") { liens = []; $("lier").hidden = true; }
   dessinerLiens();
-  if (!mode) { m.push(accueil(genre, site)); return ferme; }
+  if (!mode) { accueilGenre = { genre, site }; m.push(accueil(genre, site, brut)); return { ouverte: true, occupe: false }; }
+  accueilGenre = null;
   if (mode === "notes") return vueNotes(m);
   if (mode === "assistant") {
     ou = { site: "libre", cle: "libre", libelle: "Assistant Klocka" };
@@ -615,6 +656,15 @@ $("saisie").addEventListener("submit", (e) => {
   e.preventDefault();
   const texte = zone.value.trim();
   if (!texte || zone.disabled) return;
+  // Depuis l'accueil : sur une visio, le nom ouvre le panneau sur ce client ; ailleurs, la question part à l'Assistant.
+  if (accueilGenre) {
+    const { genre, site } = accueilGenre;
+    zone.value = "";
+    ajuster();
+    if (genre === "visio") { ouvrirVisio(site, { client: texte }); return; }
+    etats.set({ [cleMode()]: "assistant" }).then(dessiner).then(() => envoyer("dire", { texte }));
+    return;
+  }
   envoyer("dire", { texte, ...(modeCourant === "assistant" && liens.length ? { liens } : {}) });
   liens = [];
   $("lier").hidden = true;

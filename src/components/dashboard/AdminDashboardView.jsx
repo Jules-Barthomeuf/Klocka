@@ -1,4 +1,5 @@
 import { createPageUrl } from "@/utils";
+import RechercheDossiers from "@/components/socle/RechercheDossiers";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { motion } from "framer-motion";
@@ -223,6 +224,13 @@ export default function AdminDashboardView() {
       {/* Le haut de la pilule à 16 px, sur celui des pilules de droite et du logo de la barre (19 nov. 2026, Jules). */}
       {/* 22 nov. 2026, Jules : « Fiches » rejoint « À faire », à sa gauche, en haut à droite ; plus rien en haut à gauche. */}
       <PanneauEpingle choisi={liste ? epingle : null} />
+      {/* La recherche de dossiers en haut à gauche (5 déc. 2026, Jules : « dans le dashboard de l'assistant, juste en haut à
+          gauche, une barre de recherche ») : au bord des titres de page (45 px), centrée sur la pilule de droite. */}
+      {!conversation && (
+        <div className="k-entete absolute left-[45px] top-[22px] z-20 flex w-[320px] max-md:hidden">
+          <RechercheDossiers className="!min-w-0 !flex-1" />
+        </div>
+      )}
       {/* Le sélecteur reste dans le coin en conversation, pour retirer ou changer le panneau ; pas sur l'écran scindé. */}
       {coin && !scinde && createPortal(<ChoixEpingle />, coin)}
       {/* Le chat garde sa place dans l'arbre d'un mode à l'autre, sinon il perdrait son fil. */}

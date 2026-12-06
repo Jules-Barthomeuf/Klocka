@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Tokimo Admin — Navigation</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300..700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font-family:inherit}
+html{scrollbar-gutter:stable}
+.sb-row{transition:background-color .3s cubic-bezier(.22,.8,.24,1),transform .25s cubic-bezier(.22,.8,.24,1);cursor:pointer}
+.sb-row:hover{background-color:var(--tk-hover)}
+.sb-row:active{transform:scale(.99);transition-duration:.15s}
+.sb-row a,.sb-row button{background:transparent}
+.sb-kid{transition:background-color .3s cubic-bezier(.22,.8,.24,1),color .3s cubic-bezier(.22,.8,.24,1)}
+.sb-kid:hover{background-color:var(--tk-hover)}
+nav a:focus{outline:none}
+nav a:focus-visible,nav button:focus-visible{outline:2px solid var(--tk-ring);outline-offset:1px}
+.sb-anim{animation:sbReveal .42s cubic-bezier(.22,.8,.24,1) both;transform-origin:top}
+.sb-anim > a,.sb-anim > span{animation:sbItem .45s cubic-bezier(.22,.8,.24,1) both}
+.sb-anim > :nth-child(2){animation-delay:.025s}
+.sb-anim > :nth-child(3){animation-delay:.05s}
+.sb-anim > :nth-child(4){animation-delay:.075s}
+.sb-anim > :nth-child(5){animation-delay:.1s}
+.sb-anim > :nth-child(n+6){animation-delay:.12s}
+@keyframes sbReveal{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@keyframes sbItem{from{opacity:0;transform:translateX(-4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</helmet>
+<nav aria-label="Navigation principale" style="box-sizing: border-box; width: 100%; min-height: 100%; padding: 24px 14px 32px 16px; display: flex; flex-direction: column; gap: 4px; font-family: 'DM Sans', system-ui, sans-serif; color: {{t.text}}; --tk-hover: {{t.hover}}; --tk-ring: {{t.ring}}">
+<div style="display: flex; align-items: center; padding: 0 12px 28px">
+<span role="img" aria-label="Tokimo" style="width: 40px; height: 46px; display: flex; align-items: center; justify-content: center; color: {{t.logo}}"><svg width="40" height="46" viewBox="104 78 345 397" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M276.5 82 L445 179 L445 375 L276.5 471 L108 375 L108 179Z M276.5 96 L433 187 L433 367 L276.5 458 L120 367 L120 187Z M148 250 L183 231 L183 372 L148 352Z M277 128 L405 202 L405 352 L369 372 L369 236 L319 212 L319 402 L276.5 426 L235 402 L235 222 L277 199Z"></path></svg></span>
+</div>
+<sc-for list="{{items}}" as="it" hint-placeholder-count="4">
+<div style="{{it.wrapStyle}}">
+<div class="sb-row" onClick="{{it.rowGo}}" style="{{it.rowStyle}}">
+<a href="#" onClick="{{it.go}}" aria-current="{{it.current}}" style="{{it.linkStyle}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 auto"><path d="{{it.d}}"></path></svg><span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{it.label}}</span><span style="{{it.badgeStyle}}">{{it.badge}}</span></a>
+<sc-if value="{{it.hasKids}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{it.toggle}}" aria-expanded="{{it.expanded}}" aria-label="{{it.toggleLabel}}" style="{{it.chevStyle}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="{{it.chevIcon}}"><path d="M9 6l6 6-6 6"></path></svg></button></sc-if>
+</div>
+<sc-if value="{{it.open}}" hint-placeholder-val="{{ false }}">
+<div class="{{it.listCls}}" style="display: flex; flex-direction: column; gap: 2px; margin: 4px 0 8px 22px; padding-left: 14px; border-left: 1px solid {{t.line}}">
+<sc-for list="{{it.kids}}" as="k" hint-placeholder-count="6"><sc-if value="{{k.isHead}}" hint-placeholder-val="{{ false }}"><span style="{{k.style}}">{{k.label}}</span></sc-if><sc-if value="{{k.isLink}}" hint-placeholder-val="{{ true }}"><a href="#" class="sb-kid" onClick="{{k.go}}" aria-current="{{k.current}}" style="{{k.style}}"><span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{k.label}}</span><span style="{{k.badgeStyle}}">{{k.badge}}</span></a></sc-if></sc-for>
+</div>
+</sc-if>
+</div>
+</sc-for>
+</nav>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"page":{"editor":"enum","default":"Souscriptions","options":["Tableau de bord","Utilisateurs","Documents KYC","Souscriptions","Configuration du site"],"section":"Général"},"dark":{"editor":"boolean","default":false,"section":"Général"},"onGo":{"editor":null},"$preview":{"width":260,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    let mem = {}; try { mem = window.__tkNavOpen || {}; } catch (e) { mem = {}; }
+    this.state = { open: mem, anim: null };
+  }
+  renderVals() {
+    const P = this.props, st = this.state;
+    const dark = !!P.dark;
+    const ink = '#191C1F';
+    const t = dark
+      ? { text: '#FFFFFF', sub: '#8B8E94', on: 'rgba(255,255,255,0.09)', hover: 'rgba(255,255,255,0.05)', ring: 'rgba(255,255,255,0.55)', line: 'rgba(255,255,255,0.10)', logo: '#FFFFFF', badgeBg: 'rgba(255,255,255,0.12)', badgeFg: '#FFFFFF' }
+      : { text: ink, sub: '#6E6E73', on: '#FFFFFF', hover: 'rgba(25,28,31,0.04)', ring: 'rgba(25,28,31,0.45)', line: 'rgba(25,28,31,0.10)', logo: '#000000', badgeBg: ink, badgeFg: '#FFFFFF' };
+    const SECTIONS = [
+      ['Tableau de bord', 'M4 20V10M10 20V4M16 20v-8M21 20H3', []],
+      ['Utilisateurs', 'M16 20v-1a4 4 0 00-4-4H6a4 4 0 00-4 4v1M9 11a4 4 0 100-8 4 4 0 000 8M22 20v-1a4 4 0 00-3-3.9M16 3.1a4 4 0 010 7.8',
+        [['Utilisateurs', ''], ['Documents KYC', '67'], ['Comptes bancaires', '41'], ['Opérations financières', ''], ['Porteurs de projet', '']]],
+      ['Projets', 'M4 21V8l8-5 8 5v13M9 21v-6h6v6',
+        [['Projets', ''], ['Souscriptions', '38'], ['Échéances obligataires', ''], ['Bonus', '1 219'], ['Actualités', '']]],
+      ['CRM', 'M16 20v-1a4 4 0 00-4-4H6a4 4 0 00-4 4v1M9 11a4 4 0 100-8 4 4 0 000 8M19 8v6M22 11h-6', []],
+      ['Site', 'M12 21a9 9 0 100-18 9 9 0 000 18zM3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 010 18M12 3a14 14 0 000 18', []],
+      ['Lemonway', 'M3 7a2 2 0 012-2h14a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2zM3 10h18M7 15h3', []],
+      ['Gestion de la plateforme', 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M16 4v4M10 10v4M16 16v4',
+        [['Configuration du site', ''], ['Configurations des bonus', ''], ['Configurations parrainage', ''], ['Codes promo', ''], ['Fiscalité', '']]],
+      ['Autre', 'M5 12h.01M12 12h.01M19 12h.01',
+        [['§Utilisateurs', ''], ['Profils', ''], ['Mandats SEPA', ''], ['Apporteurs d\u2019affaires', ''], ['Commissions', '22'], ['Administrateurs', ''], ['§Projets', ''], ['Intentions de souscription', ''], ['Autoréservation', ''], ['Parrainages', ''], ['§Plateforme', ''], ['Catégories FAQ', ''], ['Pages statiques', ''], ['Historique des exports', ''], ['Synchronisations CRM', '162']]]
+    ];
+    const ALIAS = { 'Commissions mensuelles': 'Commissions', 'Échéances obligataires investisseur': 'Échéances obligataires', 'Plateforme': 'Configuration du site', 'Exports': 'Historique des exports', 'Tags': 'Synchronisations CRM', 'Lemonway backfills': 'Synchronisations CRM' };
+    const page = ALIAS[P.page] || P.page || 'Tableau de bord';
+    const sectionOf = (p) => { for (const [label, , kids] of SECTIONS) { if (label === p || kids.some(([k]) => k === p)) return label; } return 'Tableau de bord'; };
+    const curSection = sectionOf(page);
+    const go = (target) => (e) => { if (e && e.preventDefault) e.preventDefault(); if (typeof P.onGo === 'function') P.onGo(target === 'Historique des exports' ? 'Exports' : target); };
+    const badge = (b, strong) => b ? 'flex: 0 0 auto; min-width: 22px; height: 22px; padding: 0 7px; box-sizing: border-box; border-radius: 11px; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; ' + (strong ? 'background: ' + t.badgeBg + '; color: ' + t.badgeFg + ';' : 'color: ' + t.sub + ';') : 'display: none;';
+    const setOpen = (label, val) => { const nx = { ...st.open, [label]: val }; try { window.__tkNavOpen = nx; } catch (e) {} this.setState({ open: nx, anim: val ? label : null }); };
+    const items = SECTIONS.map(([label, d, kids]) => {
+      const isCur = label === curSection;
+      const open = kids.length > 0 && (st.open[label] !== undefined ? st.open[label] : isCur);
+      const active = isCur && (kids.length === 0 || !open);
+      const rowGo = () => { if (kids.length) { if (!open) setOpen(label, true); if (typeof P.onGo === 'function') P.onGo(kids.find(([k]) => !k.startsWith('§'))[0]); } else if (typeof P.onGo === 'function') P.onGo(label); };
+      const total = kids.reduce((n, [k, b]) => n + (k === 'Bonus' ? 0 : (parseInt(String(b).replace(/\s/g, ''), 10) || 0)), 0);
+      return {
+        wrapStyle: 'display: flex; flex-direction: column;' + (label === 'Autre' ? ' margin-top: 24px; padding-top: 16px; border-top: 1px solid ' + t.line + ';' : ''),
+        label, d, hasKids: kids.length > 0, open, expanded: String(open), current: active ? 'page' : 'false',
+        badge: !open && total ? String(total).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00A0') : '', badgeStyle: !open && total ? badge(String(total), false).replace('flex: 0 0 auto;', 'flex: 0 0 auto; margin-right: 2px;') : 'display: none;',
+        rowStyle: 'display: flex; align-items: center; border-radius: 14px; ' + (active || (isCur && open) ? 'background: ' + t.on + ';' : ''),
+        linkStyle: 'flex: 1; min-width: 0; height: 48px; padding: 0 ' + (kids.length ? '4px' : '14px') + ' 0 14px; display: flex; align-items: center; gap: 14px; font-size: 16px; text-decoration: none; ' + (isCur ? 'color: ' + t.text + '; font-weight: 500;' : 'color: ' + t.sub + ';'),
+        go: (e) => { if (e && e.preventDefault) e.preventDefault(); if (e && e.stopPropagation) e.stopPropagation(); rowGo(); },
+        rowGo: () => rowGo(),
+        listCls: st.anim === label ? 'sb-anim' : '',
+        toggle: (e) => { if (e && e.stopPropagation) e.stopPropagation(); setOpen(label, !open); },
+        toggleLabel: (open ? 'Replier ' : 'Déplier ') + label,
+        chevStyle: 'flex: 0 0 auto; width: 44px; height: 48px; margin-right: 2px; border: 0; border-radius: 12px; background: transparent; color: ' + t.sub + '; display: flex; align-items: center; justify-content: center; cursor: pointer;',
+        chevIcon: 'transition: transform .38s cubic-bezier(.22,.8,.24,1); transform: rotate(' + (open ? '90deg' : '0deg') + ');',
+        kids: kids.map(([k, b]) => {
+          if (k.startsWith('§')) return { label: k.slice(1), isHead: true, isLink: false, badge: '', badgeStyle: 'display: none;', go: () => {}, current: 'false', style: 'display: block; padding: 12px 12px 4px; font-size: 12px; font-weight: 600; letter-spacing: 0.3px; text-transform: uppercase; color: ' + t.sub + '; opacity: 0.8;' };
+          const cur = k === page;
+          return { label: ({ Utilisateurs: 'Tous les utilisateurs', Projets: 'Tous les projets' })[k] || k, isHead: false, isLink: true, badge: b, go: go(k), current: cur ? 'page' : 'false', badgeStyle: badge(b, false),
+            style: 'height: 38px; padding: 0 10px 0 12px; border-radius: 10px; display: flex; align-items: center; gap: 10px; font-size: 15px; text-decoration: none; ' + (cur ? 'background: ' + t.on + '; color: ' + t.text + '; font-weight: 500;' : 'color: ' + t.sub + ';') };
+        })
+      };
+    });
+    return { t, items };
+  }
+}
+</script>
+</body>
+</html>

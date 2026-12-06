@@ -171,7 +171,7 @@ function PageRendue({ doc, n, largeur, taille, marques, premiere, onRef }) {
 
 // `unePage` : la page du passage seule, entière dans le cadre (26 nov. 2026, Jules : « on ne doit voir qu'une page, là
 // c'est beaucoup trop long ») ; le zoom reste.
-export function PagePdfSurlignee({ url, page: pageDite = null, citation = null, unePage = false }) {
+export function PagePdfSurlignee({ url, page: pageDite = null, citation = null, unePage = false, transparent = false }) {
   const cadre = useRef(null);
   const pages = useRef([]);
   const premiere = useRef(null);
@@ -322,14 +322,16 @@ export function PagePdfSurlignee({ url, page: pageDite = null, citation = null, 
 
   const boutonZoom = "grid h-7 w-7 place-items-center rounded-full text-ardoise hover:text-encre disabled:opacity-40";
   return (
-    <div ref={cadre} onScroll={surDefilement} className="relative flex-1 overflow-auto bg-fond">
+    <div ref={cadre} onScroll={surDefilement} className={`relative flex-1 overflow-auto ${transparent ? "bg-transparent" : "bg-fond"}`}>
       {/* Le zoom et la page lue, en haut à gauche ; plus de flèches pour changer de page : on fait défiler. */}
       <div className="sticky left-0 top-0 z-10 flex h-0 items-start gap-2 px-3 pt-3">
-        <span className="flex items-center gap-0.5 rounded-full bg-surface-pleine/90 px-1 py-0.5 text-[12px] text-ardoise shadow-[0_6px_18px_rgb(0_0_0/0.18)]">
+        {/* Sur fond transparent (la pièce ouverte à côté du tableau), un verre (5 déc. 2026) ; sombre depuis le 6 déc., le
+            verre clair disparaissait sur la page blanche (`.k-verre-doc`). */}
+        <span className={`flex items-center gap-0.5 rounded-full px-1 py-0.5 text-[12px] ${transparent ? "k-verre-doc h-9" : "bg-surface-pleine/90 text-ardoise shadow-[0_6px_18px_rgb(0_0_0/0.18)]"}`}>
           <button type="button" onClick={() => zoomer(-1)} disabled={zoom <= ZOOMS[0]} className={boutonZoom} style={{ background: "transparent" }} aria-label="Dézoomer" title="Dézoomer"><Minus className="h-3.5 w-3.5" /></button>
           <button type="button" onClick={() => setZoom(1)} className="min-w-[42px] rounded-full px-1 tabular-nums hover:text-encre" style={{ background: "transparent" }} title="Largeur du panneau">{Math.round(zoom * 100)} %</button>
           <button type="button" onClick={() => zoomer(1)} disabled={zoom >= ZOOMS[ZOOMS.length - 1]} className={boutonZoom} style={{ background: "transparent" }} aria-label="Zoomer" title="Zoomer"><Plus className="h-3.5 w-3.5" /></button>
-          {tailles.length > 1 && !unePage && <span className="border-l border-trait pl-2 pr-2 tabular-nums">{courante} / {tailles.length}</span>}
+          {tailles.length > 1 && !unePage && <span className={`border-l pl-2 pr-2 tabular-nums ${transparent ? "border-white/20" : "border-trait"}`}>{courante} / {tailles.length}</span>}
         </span>
         {cible.ocr && <span className="grid h-8 w-8 place-items-center rounded-full bg-surface-pleine/90 shadow-[0_6px_18px_rgb(0_0_0/0.18)]" title="Lecture du scan pour retrouver le passage"><Loader2 className="h-4 w-4 animate-spin text-ambre" /></span>}
       </div>
@@ -350,7 +352,7 @@ export function PagePdfSurlignee({ url, page: pageDite = null, citation = null, 
 }
 
 /** Une source seule : la page du PDF et son passage surligné, sans barre ni citation ; le texte surligné pour le reste. */
-export function SourceSeule({ dealId, doc, page = null, citation = null }) {
+export function SourceSeule({ dealId, doc, page = null, citation = null, transparent = false }) {
   const { data: local, isLoading, isError } = useQuery({
     queryKey: ["fichier-source", doc.url],
     queryFn: async () => {
@@ -365,7 +367,7 @@ export function SourceSeule({ dealId, doc, page = null, citation = null }) {
   const estPdf = /pdf/i.test(local?.type || doc.mime || doc.url || "");
   if (isLoading) return <div className="grid flex-1 place-items-center"><Loader2 className="h-5 w-5 animate-spin text-brume" /></div>;
   if (isError || !local) return <PasAffichable />;
-  if (estPdf) return <PagePdfSurlignee url={local.url} page={page} citation={citation} />;
+  if (estPdf) return <PagePdfSurlignee url={local.url} page={page} citation={citation} transparent={transparent} />;
   // Une photo ou une image : l'image elle-même, jamais son texte (29 oct. 2026, Jules : « même si c'est une photo
   // je veux voir la photo »). Le texte lu ne reste que pour ce qu'un navigateur ne sait pas montrer (Word, Excel).
   if (/^image\//i.test(local.type || doc.mime || "") || /\.(png|jpe?g|webp|gif|bmp)$/i.test(doc.nom || doc.url || "")) return <ImageSurlignee url={local.url} citation={citation} />;

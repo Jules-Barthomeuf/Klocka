@@ -1634,7 +1634,7 @@ export default function CrmTwenty() {
               {/* Le titre de la page, puis ses vues en onglets soulignés (le … de la vue ouverte, + pour une nouvelle vue). */}
               <div className="flex flex-wrap items-center gap-3 px-10 pb-1 pt-[18px] max-md:px-4">
                 {panneauReplie && <button type="button" onClick={() => replier(false)} aria-label="Ouvrir le panneau" title="Espace de travail" className="grid h-8 w-8 place-items-center rounded-[8px] text-ardoise hover:bg-relief hover:text-encre" style={{ background: "transparent" }}><ChevronsRight className="h-4 w-4" /></button>}
-                <h1 className="m-0 truncate text-[25px] font-normal leading-[1.2] tracking-[-0.01em] text-encre">{objet.nom}</h1>
+                <h1 className="k-titre-page m-0 truncate text-encre">{objet.nom}</h1>
                 {total != null && <span className="text-[13px] tabular-nums text-ardoise">{total}</span>}
                 {objet.niveau === "lecture" && <span className="rounded-full bg-relief px-2.5 py-1 text-[12px] text-ardoise">En lecture</span>}
                 {equipe && (objet.singulier === "utilisateurs" || objet.singulier === "clients") && (

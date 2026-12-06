@@ -27,6 +27,7 @@ export const ADRESSES = {
   AValider: "AValider",
   SuiviReunion: "SuiviReunion",
   SuiviCorrections: "SuiviCorrections",
+  SuiviSimulateur: "SuiviSimulateur",
   Statistiques: "Statistiques",
   Jeux: "Jeux",
   Productivite: "Productivite",
@@ -68,6 +69,8 @@ export const ADRESSES = {
   AdminLeadMagnets: "LeadMagnets",
   AdminRessources: "GestionRessources",
   Ressources: "Ressources",
+  // Se former (5 déc. 2026, Jules) : les exercices des clients.
+  Formation: "SeFormer",
   AdminPortail: "Portails",
   AdminMandataires: "Mandataires",
   AdminEquipe: "Equipe",

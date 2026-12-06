@@ -5,7 +5,7 @@ import { toast } from "@/components/ui/avis";
 import Chargement from "@/components/ui/Chargement";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { Check, ChevronDown, ExternalLink, FolderInput, HardDrive, Loader2, Monitor, MoreHorizontal, Plus, Sparkles, X } from "lucide-react";
+import { Check, ChevronDown, ExternalLink, FileText, FolderInput, HardDrive, Loader2, Monitor, MoreHorizontal, Plus, Sparkles, X } from "lucide-react";
 import { useFermerAuClicAilleurs } from "@/components/preanalyse/GrilleCriteres";
 import MiniaturePiece from "@/components/preanalyse/MiniaturePiece";
 import TexteEnPlace from "@/components/ui/texte-en-place";
@@ -24,7 +24,8 @@ const arreter = (ev) => ev.stopPropagation();
 
 // `seules` : n'afficher que ces cases, sans la case « + » (la Pré-analyse ne montre que « Fiche du bien », 1er déc. 2026,
 // src/lib/barre-dossier.js). Les pièces y sont les mêmes que dans la Data Room entière.
-export default function DepotsDossier({ dossier, apercu = false, onRefresh = null, seules = null }) {
+// `titreSeules` : le titre de la case quand elle est seule (« Source » sur la Pré-analyse, 4 déc. 2026).
+export default function DepotsDossier({ dossier, apercu = false, onRefresh = null, seules = null, titreSeules = null }) {
   const dealId = dossier?.deal_id;
   const queryClient = useQueryClient();
   const { data, isLoading, isError } = useQuery({
@@ -71,11 +72,12 @@ export default function DepotsDossier({ dossier, apercu = false, onRefresh = nul
   if (isError || !data) return <p className="m-0 py-8 text-center text-[13.5px] text-alerte">La Data Room ne se charge pas. Rechargez la page.</p>;
 
   return (
-    // Le style Revolut, validé sur la planche (2 déc. 2026, Jules : « applique-le ») : cartes pleines, titres au-dessus ;
-    // un peu plus d'air entre les rangées, pour les titres.
-    <div className={seules ? "grid max-w-[560px] gap-3" : "grid gap-x-3 gap-y-5 sm:grid-cols-2 xl:grid-cols-3"}>
+    // Le style Revolut, validé sur la planche (2 déc. 2026, Jules : « applique-le ») : cartes pleines, titres au-dessus.
+    // À la maquette Data room (4 déc. 2026, Jules, 02 Data room.html) : des colonnes d'au moins 280 px, 28 px entre les
+    // rangées, 16 entre les colonnes ; les cases d'une rangée ont la même hauteur.
+    <div className={seules ? `grid gap-3 ${titreSeules ? "" : "max-w-[560px]"}` : "grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] items-stretch gap-x-4 gap-y-7"}>
       {data.emplacements.filter((e) => !seules || seules.includes(e.id)).map((e) => (
-        <Depot key={e.id} e={e} style="pleine" occupe={enCours === e.id} infos={e.id === "fiche" ? <InfosDuBien dealId={dealId} onFait={rafraichir} /> : null}
+        <Depot key={e.id} e={titreSeules ? { ...e, titre: titreSeules } : e} style="pleine" occupe={enCours === e.id} infos={e.id === "fiche" ? <InfosDuBien dealId={dealId} onFait={rafraichir} /> : null}
           onDeposer={(fichiers) => fichiers.length && deposer.mutate({ type: e.id, fichiers })}
           onDrive={() => drive.ouvrir({ type: e.id === "autre" ? null : e.id, titreType: e.titre })} onVoir={setVue}
           onRetirer={setARetirer}
@@ -116,7 +118,7 @@ function MenuGestes({ gestes, pastille }) {
   return (
     <div ref={zone} className="relative flex-none">
       <button type="button" onClick={() => setOuvert((o) => !o)} aria-haspopup="menu" aria-expanded={ouvert} aria-label="Autres gestes de la Data Room" title="Autres gestes"
-        className="relative grid h-9 w-9 place-items-center rounded-full border border-trait text-ardoise hover:text-encre" style={{ background: "transparent" }}>
+        className="k-btn k-btn--verre k-btn--rond relative text-encre">
         <MoreHorizontal className="h-4 w-4" />
         {pastille && <span aria-hidden className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-menthe" />}
       </button>
@@ -390,7 +392,130 @@ export function Depot({ e, occupe, infos = null, onDeposer, onDrive, onVoir, onR
       )}
     </section>
   );
-  return dehors ? <div className="flex flex-col gap-2.5">{entete}{carte}</div> : carte;
+  if (!dehors) return carte;
+  // À la maquette Data room (4 déc. 2026, Jules, 02 Data room.html) : le titre en `.k-section-titre` au-dessus, « N fichier(s) »
+  // à droite ; la carte `k-card` de 28 px de rayon ; chaque pièce sur une ligne (icône dans un carré de 36 px, le nom, l'état
+  // et le poids dessous, un ⋯ qui garde voir, contexte, analyser et retirer) ; « Ajouter un fichier » sous les pièces, ou
+  // « Cliquez ou glissez un fichier » au milieu d'une case vide. On y glisse toujours un fichier.
+  const sansAjout = !!infos && n > 0;
+  return (
+    <div className="flex min-w-0 flex-col gap-3">
+      <div className="flex items-baseline justify-between gap-3 px-1">
+        <h2 className="k-section-titre truncate">{e.titre}</h2>
+        <span className="flex flex-none items-center gap-1">
+          {n > 0 && <span className="text-[13px] text-ardoise">{n} fichier{n > 1 ? "s" : ""}</span>}
+          {e.perso && !n && <button type="button" onClick={onRetirerType} className="grid h-6 w-6 place-items-center rounded-full text-ardoise hover:text-encre" style={{ background: "transparent" }} aria-label={`Retirer le type ${e.titre}`} title="Retirer ce type"><X className="h-3 w-3" /></button>}
+        </span>
+      </div>
+      <section ref={zone} aria-label={e.titre}
+        onDragOver={(ev) => { ev.preventDefault(); setSurvol(true); }}
+        onDragLeave={() => setSurvol(false)}
+        onDrop={(ev) => { ev.preventDefault(); setSurvol(false); onDeposer([...ev.dataTransfer.files]); }}
+        className={`k-card relative flex min-w-0 flex-1 flex-col gap-2 !overflow-visible p-2.5 transition-shadow ${survol ? "ring-2 ring-encre/40" : ""}`}>
+        {vues.map((d) => <LignePiece key={d.id} d={d} lisible={e.lue || e.libre} onVoir={onVoir} onRetirer={onRetirer} onContexte={onContexte} onAnalyser={onAnalyser} />)}
+        {n > PREMIERES && (
+          <button type="button" onClick={() => setTout((v) => !v)} className="px-2.5 text-left text-[12.5px] text-ardoise hover:text-encre" style={{ background: "transparent" }}>
+            {tout ? "Voir moins" : `Tout voir (${n})`}
+          </button>
+        )}
+        {!sansAjout && (choix ? (
+          // Le choix de la source dans la case même (5 déc. 2026, Jules : « redesign pour que ce soit en accord avec notre
+          // système de design ») : deux tuiles au dessin d'une pièce (carré d'icône `ctl`, nom, mot dessous), à la place de
+          // « Cliquez ou glissez » ; plus de menu bordé posé sur les pièces. Un clic ailleurs ou Échap referme.
+          <div role="menu" aria-label={`Ajouter à ${e.titre}`} className={`grid flex-auto grid-cols-2 gap-2 duration-200 animate-in fade-in-0 zoom-in-[0.98] ${n ? "" : "min-h-24 content-center"}`}>
+            <ChoixSource icone={Monitor} titre="Ordinateur" detail="Choisir un fichier" autoFocus onClick={() => { setChoix(false); ref.current?.click(); }} />
+            <ChoixSource icone={HardDrive} titre="Google Drive" detail="Dans votre Drive" onClick={() => { setChoix(false); onDrive(); }} />
+          </div>
+        ) : (
+          <button type="button" onClick={ouvrir} disabled={occupe}
+            className={`flex w-full flex-auto items-center justify-center gap-1.5 px-3.5 text-[14px] text-ardoise transition-colors hover:text-encre ${n ? "min-h-11" : "min-h-24"}`}
+            style={{ background: "transparent" }}>
+            {occupe && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            {occupe ? "Import…" : n ? "Ajouter un fichier" : "Cliquez ou glissez un fichier"}
+          </button>
+        ))}
+        {infos && (
+          <>
+            <button type="button" onClick={() => setChamps((v) => !v)} aria-expanded={champs}
+              className="flex h-11 w-full items-center justify-between rounded-[16px] px-3.5 text-left text-[14px] text-encre transition-colors hover:bg-ctl"
+              style={{ background: "transparent" }}>
+              <span>{champs ? "Masquer les champs" : "Voir les champs"}</span>
+              <ChevronDown className={`h-4 w-4 transition-transform ${champs ? "rotate-180" : ""}`} />
+            </button>
+            {champs && <div className="px-2.5 pb-1">{infos}</div>}
+          </>
+        )}
+        <input ref={ref} type="file" multiple className="hidden" onChange={(ev) => { onDeposer([...ev.target.files]); ev.target.value = ""; }} />
+      </section>
+    </div>
+  );
+}
+
+/** Une source d'import, au dessin d'une pièce : le carré d'icône, le nom, un mot dessous. */
+function ChoixSource({ icone: Icone, titre, detail, onClick, autoFocus = false }) {
+  return (
+    <button type="button" role="menuitem" autoFocus={autoFocus} onClick={onClick}
+      className="group/source flex min-w-0 items-center gap-3 rounded-[18px] bg-encre/[0.04] p-2.5 text-left transition-colors hover:bg-encre/[0.08] focus-visible:bg-encre/[0.08] focus-visible:outline-none">
+      <span className="grid h-9 w-9 flex-none place-items-center rounded-[10px] bg-ctl text-encre transition-transform duration-200 group-hover/source:scale-105">
+        <Icone className="h-[18px] w-[18px]" strokeWidth={1.6} />
+      </span>
+      <span className="min-w-0">
+        <span className="block truncate text-[14px] leading-5 text-encre">{titre}</span>
+        <span className="block truncate text-[12px] leading-4 text-ardoise">{detail}</span>
+      </span>
+    </button>
+  );
+}
+
+/** Une pièce dans sa case (maquette Data room, 4 déc. 2026) : l'icône et le nom ouvrent la pièce ; le reste est sous le ⋯. */
+function LignePiece({ d, lisible, onVoir, onRetirer, onContexte, onAnalyser }) {
+  const [menu, setMenu] = useState(false);
+  const [contexte, setContexte] = useState(false);
+  const zoneMenu = useFermerAuClicAilleurs(menu, () => setMenu(false));
+  const nom = d.nom_propose || d.nom;
+  const etat = ["en_attente", "en_cours"].includes(d.lecture) ? <span className="inline-flex items-center gap-1"><Loader2 className="h-3 w-3 animate-spin" />Lecture…</span>
+    : d.lecture === "fait" ? <span className="text-pos">Analysée</span>
+      : d.lecture === "erreur" ? <button type="button" onClick={() => onAnalyser(d)} className="text-alerte hover:underline" style={{ background: "transparent" }}>Lecture en échec · Réessayer</button>
+        : lisible ? <button type="button" onClick={() => onAnalyser(d)} className="text-encre hover:underline" style={{ background: "transparent" }}>Analyser</button> : null;
+  const gestes = [
+    { texte: "Voir la pièce", faire: () => onVoir(d) },
+    { texte: d.contexte ? "Modifier le contexte" : "Ajouter du contexte", faire: () => setContexte(true) },
+    lisible && d.lecture !== "fait" && !["en_attente", "en_cours"].includes(d.lecture) && { texte: "Analyser cette pièce", faire: () => onAnalyser(d) },
+    { texte: "Retirer", faire: () => onRetirer(d), alerte: true },
+  ].filter(Boolean);
+  return (
+    <div className="flex items-start gap-3 py-2 pl-2.5 pr-1">
+      <button type="button" onClick={() => onVoir(d)} aria-label={`Voir ${nom}`} title="Voir la pièce"
+        className="grid h-9 w-9 flex-none place-items-center rounded-[10px] bg-ctl text-encre">
+        <FileText className="h-[18px] w-[18px]" strokeWidth={1.6} />
+      </button>
+      <div className="min-w-0 flex-1">
+        <button type="button" onClick={() => onVoir(d)} title={d.nom_propose && d.nom_propose !== d.nom ? `${nom} · fichier importé : ${d.nom}` : nom}
+          className="block w-full truncate text-left text-[14px] leading-5 text-encre hover:underline" style={{ background: "transparent" }}>{nom}</button>
+        <p className="m-0 truncate text-[12px] leading-4 text-ardoise">{etat}{etat && d.taille ? " · " : ""}{taille(d.taille)}</p>
+        {(contexte || d.contexte) && (
+          <TexteEnPlace valeur={d.contexte || ""} placeholder="Le contexte de cette pièce" onEnregistrer={(t) => { onContexte(d.id, t); setContexte(false); }}
+            classeCase="mt-1" className="text-[12.5px] leading-[1.45] text-ardoise placeholder:text-brume focus:text-encre max-md:text-[16px]" />
+        )}
+      </div>
+      <div ref={zoneMenu} className="relative flex-none">
+        <button type="button" onClick={() => setMenu((m) => !m)} aria-haspopup="menu" aria-expanded={menu} aria-label="Options du fichier"
+          className="grid h-[30px] w-[30px] place-items-center rounded-full text-ardoise transition-colors hover:bg-ctl hover:text-encre" style={{ background: "transparent" }}>
+          <MoreHorizontal className="h-4 w-4" />
+        </button>
+        {menu && (
+          <div role="menu" className="absolute right-0 top-[calc(100%+4px)] z-30 min-w-[200px] rounded-[14px] border border-trait bg-surface-pleine py-1.5 shadow-xl duration-200 animate-in fade-in-0 zoom-in-95">
+            {gestes.map((g) => (
+              <button key={g.texte} role="menuitem" type="button" onClick={() => { setMenu(false); g.faire(); }}
+                className={`flex w-full px-3.5 py-2 text-left text-[13px] hover:bg-encre/[0.06] ${g.alerte ? "text-alerte" : "text-craie hover:text-encre"}`} style={{ background: "transparent" }}>
+                {g.texte}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
 }
 
 // Le « + » : on nomme le type de document, on peut dire son contexte, puis on choisit le fichier.
@@ -407,14 +532,20 @@ export function NouveauType({ occupe, onImporter, style = "verre" }) {
   };
   const dehors = style === "pleine";
   // Hors de la carte, le titre est posé au-dessus comme celui des autres cases ; la carte garde le « + ».
-  const avecTitre = (carte) => (dehors ? <div className="flex flex-col gap-2.5"><p className="m-0 px-1 text-[17px] font-medium text-encre">Autre type de document</p>{carte}</div> : carte);
+  const avecTitre = (carte) => (dehors ? <div className="flex min-w-0 flex-col gap-3"><h2 className="k-section-titre px-1">Autre type de document</h2>{carte}</div> : carte);
   if (!ouvert) {
     return avecTitre(
-      <button type="button" onClick={() => setOuvert(true)} className={`${cadre(false, false, style)} items-center justify-center gap-2 text-brume hover:text-encre`} style={dehors ? undefined : { background: "rgb(var(--k-rail-rgb))" }}>
-        <Plus className="h-5 w-5" />
-        {!dehors && <span className="text-[13.5px]">Autre type de document</span>}
-        {dehors && <span className="text-[13.5px]">Nommer le type, puis choisir le fichier</span>}
-      </button>,
+      dehors ? (
+        // Comme une case vide (maquette Data room, 4 déc. 2026) ; le clic demande d'abord le nom du type.
+        <button type="button" onClick={() => setOuvert(true)} className="k-card flex min-h-[116px] flex-1 items-center justify-center p-2.5 text-[14px] text-ardoise transition-colors hover:text-encre">
+          Cliquez ou glissez un fichier
+        </button>
+      ) : (
+        <button type="button" onClick={() => setOuvert(true)} className={`${cadre(false, false, style)} items-center justify-center gap-2 text-brume hover:text-encre`} style={{ background: "rgb(var(--k-rail-rgb))" }}>
+          <Plus className="h-5 w-5" />
+          <span className="text-[13.5px]">Autre type de document</span>
+        </button>
+      ),
     );
   }
   return avecTitre(

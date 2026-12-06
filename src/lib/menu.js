@@ -74,6 +74,8 @@ export const ENTREES_CLIENT = [
   { cle: "SimulateurRentabilite", label: "Simulateur" },
   { cle: "Vision", label: "Vision" },
   { cle: "Ressources", label: "Ressources" },
+  // Se former (5 déc. 2026, Jules) : des exercices pour apprendre l'immobilier commercial en jouant.
+  { cle: "Formation", label: "Se former" },
   { cle: "Personnalisation", label: "Personnalisation" },
 ];
 

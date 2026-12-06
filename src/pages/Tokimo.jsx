@@ -8,6 +8,7 @@ import { toast } from "@/components/ui/avis";
 import CarteParcelles from "@/components/kdata/CarteParcelles";
 import { Bulle, Cadre, Legende, axe, useCouleurs } from "@/components/monitoring/GraphesAppels";
 import { bilan, completer, prixM2Comparable, prixM2Dvf } from "@/lib/tokimo-bilan";
+import TokimoAdmin from "@/tokimo-maquette/TokimoAdmin";
 
 // Tokimo (6 nov. 2026, Jules) : le module d'analyse des opérations présentées à Tokimo, à part de tout le reste.
 // La grille de leur Excel, bloc par bloc : localisation, description, surfaces, avis, hypothèses de financement,
@@ -580,5 +581,8 @@ export default function Tokimo() {
   const [params, setParams] = useSearchParams();
   const id = params.get("analyse");
   const ouvrir = (x) => setParams(x ? { analyse: x } : {});
-  return id ? <Analyse key={id} id={id} onRetour={() => ouvrir(null)} /> : <Liste onOuvrir={ouvrir} />;
+  // Depuis le 5 déc. 2026 (Jules : « lorsqu'on clique sur le lien /Tokimo, on arrive direct sur la page admin »), /Tokimo
+  // ouvre la maquette Tokimo Admin. Les analyses déjà enregistrées restent ouvrables par leur lien (?analyse=…) ; leur
+  // liste (Liste, plus haut) n'est plus affichée.
+  return id ? <Analyse key={id} id={id} onRetour={() => ouvrir(null)} /> : <TokimoAdmin />;
 }

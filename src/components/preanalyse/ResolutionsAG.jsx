@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/avis";
 import { Filtres, Statut } from "@/components/mandataire/elements";
-import { CADRE_GRILLE, CELLULES, COLONNES, COLONNES_VOLET, ENTETE_GRILLE, LIGNE_GRILLE, LigneSource, prenom } from "@/components/preanalyse/AnalysePieces";
+import { CADRE_GRILLE, CELLULES, COLONNES, COLONNES_VOLET, ENTETE_GRILLE, LIGNE_GRILLE, LigneSource, TableauAnalyse, prenom } from "@/components/preanalyse/AnalysePieces";
 import NoteCellule, { useNotesTableaux } from "@/components/preanalyse/NoteCellule";
 import { SourceSeule, nomLisible } from "@/components/preanalyse/AnalyseDocuments";
 
@@ -42,8 +42,11 @@ function titres(assemblees) {
 // l'analyse, ce qui est logique »).
 // `serre` : le PV ouvert à droite, le tableau se range à sa gauche comme la grille du dessus, sans la colonne Note (30 nov.
 // 2026, Jules : « pb affichage dans l'analyse des PV d'AG » : les quatre colonnes fixes écrasaient Issue sous Source).
-export default function ResolutionsAG({ dealId, assemblees = [], onOuvrir, lectureSeule = false, onCacher = null, onReafficher = null, enCours = false, apercu = false, serre = false }) {
+export default function ResolutionsAG({ dealId, assemblees = [], onOuvrir, lectureSeule = false, onCacher = null, onReafficher = null, enCours = false, apercu = false, serre = false, ouverte = null }) {
   if (lectureSeule && apercu) return <ResolutionsEtSource dealId={dealId} assemblees={assemblees} onOuvrir={onOuvrir} onCacher={onCacher} onReafficher={onReafficher} enCours={enCours} />;
+  // Dans l'Analyse, le tableau de l'Analyse (5 déc. 2026, Jules : « le nouveau style de tableau partout ») ; en lecture
+  // seule (le projet), la grille d'avant.
+  if (!lectureSeule) return <ResolutionsTableau dealId={dealId} assemblees={assemblees} onOuvrir={onOuvrir} serre={serre} ouverte={ouverte} />;
   return <ResolutionsGrille dealId={dealId} assemblees={assemblees} onOuvrir={onOuvrir} lectureSeule={lectureSeule} onCacher={onCacher} onReafficher={onReafficher} enCours={enCours} serre={serre} />;
 }
 
@@ -107,7 +110,7 @@ function ResolutionsEtSource({ dealId, assemblees, onOuvrir, onCacher, onReaffic
             return (
               <div key={r.cle} onMouseEnter={() => survoler(r.cle)} onFocus={() => setSurvolee(r.cle)} onClick={() => appui(r)} tabIndex={0}
                 className={`grid ${colonnes} ${CELLULES} ${LIGNE_GRILLE} cursor-pointer outline-none max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:items-start ${active ? "bg-encre/[0.04]" : ""}`}>
-                <div className="group/res flex min-w-0 items-start justify-between gap-2 text-[13.5px] leading-[1.4] text-encre">
+                <div className="group/res flex min-w-0 items-start justify-between gap-2 text-encre">
                   <span className="min-w-0">{r.numero && <span>{r.numero}. </span>}{r.nom}</span>
                   {onCacher && (
                     <button type="button" disabled={enCours} onClick={(e) => { e.stopPropagation(); onCacher(r.cle); }}
@@ -174,11 +177,17 @@ function ResolutionsGrille({ dealId, assemblees = [], onOuvrir, lectureSeule = f
 
   return (
     <section>
-      {items.length > 1 ? <Filtres label="Les assemblées" className="mb-2.5" valeur={a.document_id} onChange={setChoisie} options={items.map((x) => [x.cle, x.titre])} /> : <p className="m-0 mb-2.5 text-[14px] text-encre">{items[0].titre}</p>}
+      {/* Au dessin du Bail (5 déc. 2026, Jules) : le titre en `.k-section-titre` et le nombre de résolutions, les assemblées
+          en pilules dessous, la carte `k-card`. */}
+      <div className="mb-3 flex items-baseline justify-between gap-3 px-1">
+        <h3 className="k-section-titre">{items.length > 1 ? "Résolutions des assemblées" : items[0].titre}</h3>
+        <span className="flex-none text-[13px] text-ardoise">{visibles.length} résolution{visibles.length > 1 ? "s" : ""}</span>
+      </div>
+      {items.length > 1 && <Filtres label="Les assemblées" className="mb-3" valeur={a.document_id} onChange={setChoisie} options={items.map((x) => [x.cle, x.titre])} />}
       <div className={CADRE_GRILLE}>
         <div className={`grid ${COL} ${CELLULES} ${ENTETE_GRILLE}`}>
           <div className="group/tete flex min-w-0 items-center justify-between gap-2">
-            <span className="text-[13.5px] text-encre">Résolution</span>
+            <span>Résolution</span>
             {cachees > 0 && (
               <button type="button" onClick={toutAfficher} disabled={statuer.isPending} className={`${oeil} -my-1.5 opacity-0 focus-visible:opacity-100 group-hover/tete:opacity-100`}
                 title={cachees > 1 ? `Réafficher les ${cachees} résolutions cachées` : "Réafficher la résolution cachée"} aria-label="Réafficher les résolutions cachées" style={{ background: "transparent" }}>
@@ -189,15 +198,15 @@ function ResolutionsGrille({ dealId, assemblees = [], onOuvrir, lectureSeule = f
           <span>Issue</span><span>Source</span>{!serre && <span>Note</span>}
         </div>
         {cachees > 0 && (
-          <button type="button" onClick={toutAfficher} disabled={statuer.isPending} className="flex w-full items-center gap-2 border-t border-trait px-2.5 py-3 text-left text-[13px] text-craie lg:hidden" style={{ background: "transparent" }}>
+          <button type="button" onClick={toutAfficher} disabled={statuer.isPending} className="flex w-full items-center gap-2 border-t border-trait px-[22px] py-3 text-left text-[14px] text-ardoise lg:hidden" style={{ background: "transparent" }}>
             <Eye className="h-4 w-4" /> Réafficher {cachees > 1 ? `les ${cachees} résolutions cachées` : "la résolution cachée"}
           </button>
         )}
         {enLecture && !lectureSeule ? (
-          <p className="m-0 flex items-center gap-2 border-t border-trait px-2.5 py-4 text-[13.5px] text-craie"><Loader2 className="h-3.5 w-3.5 animate-spin text-menthe" /> Lecture du PV en cours…</p>
+          <p className="m-0 flex items-center gap-2 border-t border-trait px-[22px] py-4 text-[14px] text-ardoise"><Loader2 className="h-3.5 w-3.5 animate-spin text-menthe" /> Lecture du PV en cours…</p>
         ) : !a.resolutions.length && !lectureSeule ? (
-          <div className="flex flex-wrap items-center gap-3 border-t border-trait px-2.5 py-4">
-            <p className="m-0 text-[13.5px] text-craie">{a.lu_sans_resolutions ? "Ce PV a été lu avant la liste des résolutions : relisez-le pour les avoir." : a.extraction ? "Aucune résolution lue dans ce PV." : "Ce PV n'est pas encore lu."}</p>
+          <div className="flex flex-wrap items-center gap-3 border-t border-trait px-[22px] py-4">
+            <p className="m-0 text-[14px] text-ardoise">{a.lu_sans_resolutions ? "Ce PV a été lu avant la liste des résolutions : relisez-le pour les avoir." : a.extraction ? "Aucune résolution lue dans ce PV." : "Ce PV n'est pas encore lu."}</p>
             <button type="button" onClick={() => relire.mutate(a.document_id)} disabled={relire.isPending}
               className="inline-flex h-9 items-center gap-1.5 rounded-full border border-trait px-4 text-[13px] text-craie hover:border-menthe hover:text-encre disabled:opacity-50" style={{ background: "transparent" }}>
               {relire.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />} {a.extraction ? "Relire le PV" : "Lire le PV"}
@@ -211,7 +220,7 @@ function ResolutionsGrille({ dealId, assemblees = [], onOuvrir, lectureSeule = f
           if (lectureSeule) {
             return (
               <div key={r.cle} className={`grid ${COL} ${CELLULES} ${LIGNE_GRILLE}`}>
-                <div className="group/res flex min-w-0 items-start justify-between gap-2 text-[13.5px] leading-[1.4] text-encre">
+                <div className="group/res flex min-w-0 items-start justify-between gap-2 text-encre">
                   <span className="min-w-0">{r.numero && <span>{r.numero}. </span>}{r.nom}</span>
                   {onCacher && (
                     <button type="button" disabled={enCours} onClick={() => onCacher(r.cle)}
@@ -222,10 +231,10 @@ function ResolutionsGrille({ dealId, assemblees = [], onOuvrir, lectureSeule = f
                 </div>
                 <div className="min-w-0">
                   <Statut couleur={teinte}>{issue}</Statut>
-                  {detail && <p className="m-0 mt-0.5 text-[12.5px] leading-[1.45] text-craie">{detail}</p>}
+                  {detail && <p className="m-0 mt-1 text-[13px] leading-[1.45] text-ardoise">{detail}</p>}
                 </div>
                 {onOuvrir && a.document_url
-                  ? <LigneSource titre={a.document_titre || "PV d'AG"} page={r.page} onClick={() => onOuvrir({ document_id: a.document_id, document_nom: a.document_nom, document_url: a.document_url, mime: a.mime, page: r.page, citation: r.citation, titre: r.nom })} />
+                  ? <LigneSource grande titre={a.document_titre || "PV d'AG"} page={r.page} onClick={() => onOuvrir({ document_id: a.document_id, document_nom: a.document_nom, document_url: a.document_url, mime: a.mime, page: r.page, citation: r.citation, titre: r.nom })} />
                   : <span className="min-w-0 text-[12.5px] text-brume">{r.page ? `PV p. ${r.page}` : "PV"}</span>}
                 {!serre && <div className="min-w-0"><NoteCellule lectureSeule note={r.note ? { texte: r.note } : null} /></div>}
               </div>
@@ -236,8 +245,12 @@ function ResolutionsGrille({ dealId, assemblees = [], onOuvrir, lectureSeule = f
               <div role="button" tabIndex={0} aria-pressed={ok} onClick={basculer}
                 onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); basculer(); } }}
                 title={ok ? `Vérifié${r.par ? ` par ${prenom(r.par)}` : ""} · cliquer pour revenir à « à vérifier »` : "À vérifier · cliquer quand c'est vérifié"}
-                className={`group/res flex min-w-0 cursor-pointer select-none items-start justify-between gap-2 text-[13.5px] leading-[1.4] text-encre transition-colors max-lg:rounded-[10px] max-lg:px-3 max-lg:py-2 ${ok ? "bg-menthe/15 hover:bg-menthe/25" : "bg-lu-ia/25 hover:bg-lu-ia/35"}`}>
-                <span className="min-w-0">{r.numero && <span>{r.numero}. </span>}{r.nom}</span>
+                className="group/res flex min-w-0 cursor-pointer select-none items-start justify-between gap-2 text-encre">
+                {/* La pastille d'état à la place de la case teintée : plein `pos` vérifié, contour `pos` à vérifier. */}
+                <span className="flex min-w-0 items-baseline gap-2.5">
+                  <span aria-hidden className={`h-2 w-2 flex-none -translate-y-px rounded-full transition-transform group-hover/res:scale-125 ${ok ? "bg-pos" : r.verifiee === false ? "bg-alerte" : "border-[1.5px] border-pos"}`} />
+                  <span className="min-w-0">{r.numero && <span>{r.numero}. </span>}{r.nom}</span>
+                </span>
                 <button type="button" disabled={statuer.isPending} onClick={(e) => { e.stopPropagation(); statuer.mutate({ cle: r.cle, cachee: true }); }}
                   className={`${oeil} -my-0.5 lg:opacity-0 lg:focus-visible:opacity-100 lg:group-hover/res:opacity-100`} title="Cacher cette résolution" aria-label="Cacher cette résolution" style={{ background: "transparent" }}>
                   <EyeOff className="h-4 w-4" />
@@ -245,15 +258,102 @@ function ResolutionsGrille({ dealId, assemblees = [], onOuvrir, lectureSeule = f
               </div>
               <div className="min-w-0">
                 <Statut couleur={teinte}>{issue}</Statut>
-                {detail && <p className="m-0 mt-0.5 text-[12.5px] leading-[1.45] text-craie">{detail}</p>}
+                {detail && <p className="m-0 mt-1 text-[13px] leading-[1.45] text-ardoise">{detail}</p>}
               </div>
-              <LigneSource titre={a.document_titre || "PV d'AG"} page={r.page} alerte={r.verifiee === false}
+              <LigneSource grande titre={a.document_titre || "PV d'AG"} page={r.page} alerte={r.verifiee === false}
                 onClick={() => onOuvrir?.({ document_id: a.document_id, document_nom: a.document_nom, document_url: a.document_url, mime: a.mime, page: r.page, citation: r.citation })} />
-              {!serre && <div className="min-w-0"><NoteCellule dealId={dealId} tableau="resolutions" ligne={r.cle} note={notesDossier[`resolutions.${r.cle}`]} /></div>}
+              {!serre && <div className="min-w-0"><NoteCellule grande dealId={dealId} tableau="resolutions" ligne={r.cle} note={notesDossier[`resolutions.${r.cle}`]} /></div>}
             </div>
           );
         })}
       </div>
+    </section>
+  );
+}
+
+/**
+ * Les résolutions des PV d'AG dans le tableau de l'Analyse (5 déc. 2026, Jules : « le nouveau style de tableau, partout
+ * dans les tableaux de l'analyse ») : Résolution (le trait d'état devant : vert vérifiée, rouge passage pas retrouvé, gris
+ * à vérifier ; un clic le fait tourner), Issue (Votée, Refusée…), Notes (tantièmes, montant, majorité, puis le passage du
+ * PV, puis les notes), et la colonne fixe : l'œil (le PV à sa page) et « ··· » (cacher la résolution).
+ */
+function ResolutionsTableau({ dealId, assemblees = [], onOuvrir, serre = false, ouverte = null }) {
+  const queryClient = useQueryClient();
+  const [choisie, setChoisie] = useState(null);
+  const notesDossier = useNotesTableaux(dealId);
+  const statuer = useMutation({
+    mutationFn: ({ cle, ...corps }) => base44.request("POST", `/api/preanalyse/dossiers/${dealId}/analyse-pieces/resolutions/${encodeURIComponent(cle)}`, { body: corps }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["analyse-pieces", dealId] }),
+    onError: (e) => toast.error(e?.message || "Statut non enregistré"),
+  });
+  const relire = useMutation({
+    mutationFn: (docId) => base44.request("POST", `/api/preanalyse/dossiers/${dealId}/analyse-pieces/documents/${docId}/relire`, { body: {} }),
+    onSuccess: () => { toast.success("Relecture lancée"); queryClient.invalidateQueries({ queryKey: ["analyse-pieces", dealId] }); },
+    onError: (e) => toast.error(e?.message || "Relecture impossible"),
+  });
+  if (!assemblees.length) return null;
+  const noms = titres(assemblees);
+  const items = assemblees.map((x, i) => ({ cle: x.document_id, titre: noms[i] }));
+  const a = assemblees.find((x) => x.document_id === choisie) || assemblees.at(-1);
+  const enLecture = ["en_attente", "en_cours"].includes(a.extraction?.statut);
+  const visibles = a.resolutions.filter((r) => !r.cachee);
+  const cachees = a.resolutions.length - visibles.length;
+  const source = (r) => ({ document_id: a.document_id, document_nom: a.document_nom, document_url: a.document_url, mime: a.mime, page: r.page, citation: r.citation });
+  const rangees = visibles.map((r) => {
+    const [issue] = ISSUE[r.issue] || ["Non dit"];
+    const chiffres = [r.tantiemes, r.montant != null ? euros(r.montant) : null, r.majorite].filter(Boolean).join(" · ");
+    const passage = r.citation ? `« ${String(r.citation).trim()} »` : null;
+    const ok = r.statut === "verifie";
+    const note = notesDossier[`resolutions.${r.cle}`];
+    const aUneNote = !!note?.texte;
+    const ton = ok ? "pos" : r.verifiee === false ? "neg" : "ia";
+    return {
+      id: r.cle,
+      intitule: `${r.numero ? `${r.numero}. ` : ""}${r.nom}`,
+      valeur: issue,
+      vide: "Non dit",
+      detail: [chiffres, passage].filter(Boolean).join("\n") || null,
+      aUneNote,
+      notes: (ouvrir, fermer) => (aUneNote || ouvrir ? <NoteCellule grande dealId={dealId} tableau="resolutions" ligne={r.cle} note={note} ouvrir={ouvrir && !aUneNote} onFerme={fermer} /> : null),
+      repere: {
+        ton,
+        mot: ok ? "Vérifiée" : r.verifiee === false ? "Passage pas retrouvé dans le PV" : "À vérifier",
+        title: ok ? `Vérifiée${r.par ? ` par ${prenom(r.par)}` : ""} · cliquer pour revenir à « à vérifier »` : "À vérifier · cliquer quand c'est vérifié",
+        onClick: statuer.isPending ? null : () => statuer.mutate({ cle: r.cle, statut: ok ? "a_verifier" : "verifie" }),
+      },
+      source: a.document_url ? {
+        titre: `${a.document_titre || "PV d'AG"}${r.page ? `, page ${r.page}` : ""}`,
+        onOuvrir: () => onOuvrir?.(source(r)),
+        ouverte: !!ouverte?.seul && ouverte?.doc?.id === a.document_id && ouverte?.page === r.page && (ouverte?.citation || null) === (r.citation || null),
+      } : null,
+      menu: [{ mot: "Cacher la résolution", icone: EyeOff, danger: true, onClick: () => statuer.mutate({ cle: r.cle, cachee: true }) }],
+    };
+  });
+  return (
+    <section>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3 px-1">
+        <h3 className="k-section-titre">{items.length > 1 ? "Résolutions des assemblées" : items[0].titre}</h3>
+        {cachees > 0 && (
+          <button type="button" onClick={() => statuer.mutate({ cle: a.document_id, cachee: false })} disabled={statuer.isPending}
+            className="inline-flex items-center gap-1.5 text-[14px] text-ardoise transition-colors hover:text-encre" style={{ background: "transparent" }}>
+            <Eye className="h-4 w-4" /> Réafficher {cachees > 1 ? `les ${cachees} résolutions cachées` : "la résolution cachée"}
+          </button>
+        )}
+      </div>
+      {items.length > 1 && <Filtres label="Les assemblées" className="mb-3" valeur={a.document_id} onChange={setChoisie} options={items.map((x) => [x.cle, x.titre])} />}
+      {enLecture ? (
+        <p className="m-0 flex items-center gap-2 px-2 py-4 text-[14px] text-ardoise"><Loader2 className="h-3.5 w-3.5 animate-spin text-menthe" /> Lecture du PV en cours…</p>
+      ) : !a.resolutions.length ? (
+        <div className="flex flex-wrap items-center gap-3 px-2 py-4">
+          <p className="m-0 text-[14px] text-ardoise">{a.lu_sans_resolutions ? "Ce PV a été lu avant la liste des résolutions : relisez-le pour les avoir." : a.extraction ? "Aucune résolution lue dans ce PV." : "Ce PV n'est pas encore lu."}</p>
+          <button type="button" onClick={() => relire.mutate(a.document_id)} disabled={relire.isPending} className="k-btn k-btn--verre !h-9 !text-[13.5px]">
+            {relire.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />} {a.extraction ? "Relire le PV" : "Lire le PV"}
+          </button>
+        </div>
+      ) : (
+        <TableauAnalyse lignes={rangees} serre={serre} contexte={`Résolutions · ${noms[assemblees.indexOf(a)]}`} garderOuvertes={!!ouverte}
+          colonnes={["Résolution", "Issue", "Notes"]} limite={20} />
+      )}
     </section>
   );
 }

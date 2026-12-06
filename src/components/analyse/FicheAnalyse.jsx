@@ -55,9 +55,9 @@ export default function FicheAnalyse({ dossier, onSaisie, onRefresh, enCours, ap
   if (!lot) return <p className="m-0 rounded-[12px] border border-trait px-5 py-8 text-center text-[13.5px] text-ardoise">Ce dossier n'a pas encore de fiche : déposez-la en Pré-analyse.</p>;
   return (
     <div className="space-y-4">
-      {dossier.deal_id && <BarreMarche dealId={dossier.deal_id} apercu={apercu} />}
+      {/* Plus de bandeau « N outils du Marché à relancer » (5 déc. 2026, Jules : « ça j'aime pas ») ; BarreMarche est gardée. */}
       {dossier.lots.map((l) => (
-        <CarteLot key={l.index} sansSimulateur sansCarte lot={l} dossier={dossier} onSaisie={(saisie) => onSaisie?.(l.index, saisie)} onRefresh={onRefresh} enCours={enCours} apercu={apercu} />
+        <CarteLot key={l.index} sansSimulateur sansCarte sansOutils lot={l} dossier={dossier} onSaisie={(saisie) => onSaisie?.(l.index, saisie)} onRefresh={onRefresh} enCours={enCours} apercu={apercu} />
       ))}
       {/* Le contexte de la vente, dicté et mis en forme pour les clients (25 nov. 2026, Jules). */}
       <div className="pt-4"><ContexteVenteDossier key={dossier.deal_id} dossier={dossier} apercu={apercu} /></div>

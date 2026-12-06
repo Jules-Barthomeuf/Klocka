@@ -152,7 +152,9 @@ function noter(liste, texte, ton = 'info') {
 }
 
 // Une ligne écartée (pas une agence) reste en base, cachée de la liste.
-const agencesDe = (listeId, { toutes = false } = {}) => Records.list(AGENCE).filter((a) => a.liste_id === listeId && (toutes || !a.hors_cible));
+// Les seules agences de la liste (6 déc. 2026) : `filter` trie dans la copie gardée et ne copie que celles-là, au lieu de
+// copier les 7 000 pour en garder quelques centaines.
+const agencesDe = (listeId, { toutes = false } = {}) => Records.filter(AGENCE, { liste_id: listeId }).filter((a) => toutes || !a.hors_cible);
 
 function resumeListe(l, agences = null) {
   const a = agences || agencesDe(l.id);
@@ -186,8 +188,10 @@ export function liste(id) {
     try { reparerListe(id); } catch (e) { console.warn('[agent-ia] doublons :', e?.message || e); }
     l = Records.update(LISTE, id, { doublons_le: new Date().toISOString() }) || Records.get(LISTE, id);
   }
-  // Un agent du carnet en cours d'appel (verrou tenu) : son agence porte un cadenas.
-  const carnet = new Map(Records.list('AgentImmo').map((x) => [x.id, x]));
+  // Un agent du carnet en cours d'appel (verrou tenu) : son agence porte un cadenas. Seuls les agents de la liste sont lus
+  // (6 déc. 2026) : tout le carnet était relu pour chaque liste.
+  const agences = agencesDe(id);
+  const carnet = new Map([...new Set(agences.map((a) => a.carnet_id).filter(Boolean))].map((cid) => [cid, Records.get('AgentImmo', cid)]));
   const enAppel = (a) => {
     const v = carnet.get(a.carnet_id)?.verrou;
     return v?.par && Date.now() - Date.parse(v.le) < 30 * 60000 ? v.par : null;
@@ -196,8 +200,8 @@ export function liste(id) {
   // pertinence ; l'ordre est celui du mode appel : relance due d'abord, le
   // commerce avant le résidentiel, les mortes à la fin.
   // L'ordre fixe (12 oct. 2026) : la liste ne se réordonne pas après un appel.
-  const lignes = MA.ordreStable(MA.annoter(agencesDe(id).map((a) => ({ ...a, en_appel_par: enAppel(a) }))));
-  return { ...resumeListe(l), lignes, chiffres: MA.chiffresDeLaVille(lignes) };
+  const lignes = MA.ordreStable(MA.annoter(agences.map((a) => ({ ...a, en_appel_par: enAppel(a) }))));
+  return { ...resumeListe(l, agences), lignes, chiffres: MA.chiffresDeLaVille(lignes) };
 }
 
 // --- Ranger une agence, sans doublon ---------------------------------------

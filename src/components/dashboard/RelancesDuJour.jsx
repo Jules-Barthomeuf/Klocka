@@ -73,7 +73,7 @@ export default function RelancesDuJour() {
   return (
     <>
       {(lot.length > 0 || toutesFaites || aCharger) && (
-        <section className="flex flex-col rounded-[16px] bg-barre px-4 pb-2 pt-3">
+        <section className="k-voile-carte flex flex-col rounded-[16px] px-4 pb-2 pt-3">
           <div className="flex items-center gap-2 pb-1">
             <button type="button" onClick={() => ouvrir()} disabled={fini} className="flex min-w-0 flex-1 items-center text-left disabled:cursor-default" style={{ background: "transparent" }}
               aria-label={fini ? "Relances du jour faites" : "Ouvrir le mode appel sur mes relances"}>
@@ -124,7 +124,7 @@ export default function RelancesDuJour() {
         </section>
       )}
       {questions.length > 0 && (
-        <section className="rounded-[16px] bg-barre px-4 pb-2 pt-3">
+        <section className="k-voile-carte rounded-[16px] px-4 pb-2 pt-3">
           <h3 className="m-0 pb-1 text-[12px] font-medium uppercase tracking-[0.08em] text-brume">Est-ce à toi ?{data.questions_total > questions.length ? <span className="ml-1.5 normal-case tracking-normal tabular-nums">{data.questions_total}</span> : null}</h3>
           <ul className="m-0 list-none p-0">
             {questions.map((q) => (

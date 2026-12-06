@@ -5,6 +5,7 @@ import { base44 } from "@/api/base44Client";
 import { Bulle, axe } from "@/components/monitoring/GraphesAppels";
 import { Ecart, pilule } from "@/components/monitoring/ApercuStatistiques";
 import Chargement from "@/components/ui/Chargement";
+import { TITRE_SECTION } from "@/components/monitoring/DessinSuivi";
 
 // « Mes statistiques » (22 nov. 2026, maquette de Jules) : une personne, par jour sur les 30 derniers jours (mois glissant),
 // comparés aux 30 jours d'avant, en pointillés. Quatre chiffres au choix ; la personne connectée d'abord, les autres d'un
@@ -28,34 +29,35 @@ export default function MesStatistiques({ equipe, moi, c }) {
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="m-0 text-[20px] font-normal text-encre">Mes statistiques</h2>
+          <h2 className={TITRE_SECTION}>Mes statistiques</h2>
           <p className="m-0 mt-1 text-[12.5px] text-ardoise">Par jour, sur les 30 derniers jours (mois glissant), comparés aux 30 jours d'avant.</p>
         </div>
         <div role="group" aria-label="Les statistiques de" className="flex flex-wrap gap-1.5">
           {equipe.map((a) => (
-            <button key={a.email} type="button" onClick={() => setQui(a.email)} aria-pressed={qui === a.email} className={pilule(qui === a.email)} style={{ background: qui === a.email ? undefined : "transparent" }}>
+            <button key={a.email} type="button" onClick={() => setQui(a.email)} aria-pressed={qui === a.email} className={pilule(qui === a.email)}>
               <span aria-hidden className="inline-block h-2 w-2 rounded-full" style={{ background: a.teinte }} />{a.prenom}
             </button>
           ))}
         </div>
       </div>
 
-      <div className="k-verre p-4">
+      {/* Sans carte autour (6 déc. 2026), le graphique posé sur la page comme ceux du simulateur. */}
+      <div className="mt-1">
         {!data && isLoading ? <Chargement /> : (
           <>
-            <div role="group" aria-label="Le chiffre" className="mb-3 flex flex-wrap gap-2">
+            <div role="group" aria-label="Le chiffre" className="mb-4 flex flex-wrap gap-1.5">
               {CHIFFRES.map(([k, mot]) => {
                 const t = data?.totaux?.[k] || { actuel: 0, avant: 0 };
                 const actif = chiffre === k;
                 return (
                   <button key={k} type="button" onClick={() => setChiffre(k)} aria-pressed={actif}
-                    className={`inline-flex h-10 items-center gap-2 rounded-[12px] border px-3.5 text-[13px] transition-colors ${actif ? "border-menthe bg-menthe/[0.1] text-encre" : "border-bord text-craie hover:border-bord-vif"}`} style={{ background: actif ? undefined : "transparent" }}>
-                    {mot}<span className="text-[15px] font-medium tabular-nums text-encre">{t.actuel}</span><Ecart actuel={t.actuel} avant={t.avant} />
+                    className="k-pastille-ronde k-pastille-ronde--texte gap-2 max-md:h-10">
+                    {mot}<span className="tabular-nums text-encre">{t.actuel}</span><Ecart actuel={t.actuel} avant={t.avant} />
                   </button>
                 );
               })}
             </div>
-            <div className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-craie">
+            <div className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] text-ardoise">
               <span className="inline-flex items-center gap-1.5"><svg aria-hidden width="18" height="4"><line x1="0" y1="2" x2="18" y2="2" stroke={couleur} strokeWidth="2" /></svg>30 derniers jours</span>
               <span className="inline-flex items-center gap-1.5"><svg aria-hidden width="18" height="4"><line x1="0" y1="2" x2="18" y2="2" stroke={c.ardoise} strokeWidth="1.5" strokeDasharray="3 3" /></svg>30 jours d'avant</span>
             </div>

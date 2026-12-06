@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planche : les cinq couleurs du halo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  /* Les valeurs de src/index.css, recopiées pour que la planche s'ouvre seule. */
+  :root {
+    --fond: 5 7 3; --encre: 242 242 240; --ardoise: 154 156 153;
+    --surface: rgb(255 255 255 / .045); --bord: rgb(255 255 255 / .08); --ctl: rgb(255 255 255 / .07);
+    --halo: 42 46 40; --force: 1;
+  }
+  :root[data-theme="clair"] {
+    --fond: 242 242 243; --encre: 20 20 20; --ardoise: 92 95 107;
+    --surface: rgb(255 255 255 / .75); --bord: rgb(0 0 0 / .07); --ctl: rgb(0 0 0 / .05);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: Inter, system-ui, sans-serif; font-size: 14px; color: rgb(var(--encre)); background: #0b0b0c; display: flex; }
+  h1, h2, .titre { font-family: "DM Sans", Inter, sans-serif; font-weight: 400; margin: 0; }
+
+  /* La page d'exemple : figée, rien n'y bouge. */
+  .scene { flex: 1; min-width: 0; position: relative; overflow: hidden; background: rgb(var(--fond)); pointer-events: none; user-select: none; }
+  .halo { position: absolute; inset: 0; z-index: 0;
+    background: radial-gradient(ellipse 980px 560px at 50% 0%, rgb(var(--halo) / calc(.95 * var(--force))) 0%, rgb(var(--halo) / calc(.55 * var(--force))) 35%, rgb(var(--halo) / calc(.22 * var(--force))) 65%, rgb(var(--halo) / 0) 100%); }
+  :root[data-theme="clair"] .halo {
+    background: radial-gradient(ellipse 980px 560px at 50% 0%, rgb(var(--halo) / calc(.7 * var(--force))) 0%, rgb(var(--halo) / calc(.38 * var(--force))) 35%, rgb(var(--halo) / calc(.14 * var(--force))) 65%, rgb(var(--halo) / 0) 100%); }
+  .page { position: relative; z-index: 1; padding: 28px 40px; display: flex; flex-direction: column; gap: 24px; }
+  .entete { display: flex; align-items: flex-end; gap: 10px; }
+  .entete h1 { font-size: 30px; flex: 1; }
+  .rond { width: 44px; height: 44px; border-radius: 999px; background: var(--ctl); border: 1px solid var(--bord); }
+  .recherche { width: 280px; height: 44px; border-radius: 999px; background: var(--ctl); border: 1px solid var(--bord); color: rgb(var(--ardoise)); display: flex; align-items: center; padding: 0 18px; }
+  .avatar { width: 48px; height: 48px; border-radius: 999px; background: linear-gradient(135deg, rgb(var(--ardoise)), rgb(var(--encre) / .4)); }
+  .onglets { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--ctl); align-self: flex-start; }
+  .onglets span { padding: 7px 14px; border-radius: 999px; color: rgb(var(--ardoise)); }
+  .onglets span.on { background: rgb(var(--encre) / .12); color: rgb(var(--encre)); }
+  .grille { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .carte { border-radius: 24px; background: var(--surface); border: 1px solid var(--bord); padding: 20px 22px; display: flex; flex-direction: column; gap: 10px; min-height: 150px; }
+  .carte .titre { font-size: 17px; }
+  .sous { color: rgb(var(--ardoise)); font-size: 13px; }
+  .chiffre { font-family: "DM Sans", sans-serif; font-size: 26px; margin-top: auto; }
+  .lignes { border-radius: 24px; background: var(--surface); border: 1px solid var(--bord); }
+  .ligne { display: flex; align-items: center; gap: 14px; padding: 14px 22px; border-top: 1px solid var(--bord); }
+  .ligne:first-child { border-top: 0; }
+  .ligne .pt { width: 34px; height: 34px; border-radius: 999px; background: var(--ctl); }
+  .ligne .nom { flex: 1; }
+
+  /* Le panneau de réglage. */
+  .reglages { width: 380px; flex: none; height: 100%; overflow-y: auto; background: #141416; color: #f2f2f0; border-left: 1px solid rgb(255 255 255 / .08); padding: 22px 20px 40px; display: flex; flex-direction: column; gap: 18px; }
+  .reglages h2 { font-size: 18px; }
+  .aide { color: #9a9c99; font-size: 12.5px; line-height: 1.45; margin: 0; }
+  .seg { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgb(255 255 255 / .06); }
+  .seg button { border: 0; background: none; color: #9a9c99; padding: 6px 14px; border-radius: 999px; font: inherit; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: rgb(255 255 255 / .14); color: #f2f2f0; }
+
+  .pastilles { display: flex; gap: 10px; padding: 14px; border-radius: 18px; background: rgb(255 255 255 / .04); align-items: center; }
+  .pastilles .lib { flex: 1; color: #c9c9d6; }
+  .pastille { width: 30px; height: 30px; padding: 3px; border: 2px solid transparent; border-radius: 999px; background: none; cursor: pointer; }
+  .pastille[aria-checked="true"] { border-color: #f2f2f0; }
+  .pastille span { display: block; width: 100%; height: 100%; border-radius: 999px; }
+
+  .bloc { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 18px; background: rgb(255 255 255 / .04); }
+  .bloc-tete { display: flex; align-items: center; gap: 10px; }
+  .bloc-tete input { flex: 1; background: none; border: 0; border-bottom: 1px solid rgb(255 255 255 / .12); color: #f2f2f0; font: 500 15px "DM Sans", sans-serif; padding: 4px 0; outline: none; }
+  .sous-titre { font-size: 12px; color: #9a9c99; text-transform: none; display: flex; justify-content: space-between; align-items: center; }
+  .sous-titre code { color: #c9c9d6; font-size: 11.5px; }
+  .curseur { display: grid; grid-template-columns: 78px 1fr 38px; align-items: center; gap: 10px; font-size: 12.5px; color: #c9c9d6; }
+  .curseur output { text-align: right; color: #9a9c99; font-variant-numeric: tabular-nums; }
+  input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 10px; border-radius: 999px; outline: none; cursor: pointer; }
+  input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 999px; background: #fff; border: 2px solid rgb(0 0 0 / .35); box-shadow: 0 1px 4px rgb(0 0 0 / .4); }
+  input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 999px; background: #fff; border: 2px solid rgb(0 0 0 / .35); }
+  .lier { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: #c9c9d6; cursor: pointer; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn { border: 0; border-radius: 999px; padding: 9px 16px; font: 500 13px Inter, sans-serif; cursor: pointer; background: rgb(255 255 255 / .08); color: #f2f2f0; }
+  .btn.principal { background: #f2f2f0; color: #000; }
+  .noms { display: flex; flex-wrap: wrap; gap: 6px; }
+  .nom-idee { border: 0; border-radius: 999px; padding: 5px 11px; font: 12.5px Inter, sans-serif; cursor: pointer; background: rgb(255 255 255 / .06); color: #c9c9d6; }
+  .nom-idee:hover { background: rgb(255 255 255 / .12); color: #f2f2f0; }
+  .nom-idee[aria-pressed="true"] { background: #f2f2f0; color: #000; }
+  .origine { align-self: flex-start; }
+  textarea { width: 100%; min-height: 190px; resize: vertical; background: #0b0b0c; color: #c9c9d6; border: 1px solid rgb(255 255 255 / .08); border-radius: 12px; padding: 10px; font: 11.5px/1.5 ui-monospace, Menlo, monospace; }
+</style>
+</head>
+<body>
+
+<main class="scene" aria-hidden="true">
+  <div class="halo"></div>
+  <div class="page">
+    <div class="entete">
+      <h1>Dossiers</h1>
+      <div class="rond"></div><div class="rond"></div>
+      <div class="recherche">Rechercher un dossier</div>
+      <div class="avatar"></div>
+    </div>
+    <div class="onglets"><span class="on">En cours</span><span>Pré-analyse</span><span>Analyse</span><span>Projet</span></div>
+    <div class="grille">
+      <div class="carte"><div class="titre">Murs, 12 rue Masséna</div><div class="sous">Nice · Analyse</div><div class="chiffre">1,24 M€</div></div>
+      <div class="carte"><div class="titre">Local, avenue Thiers</div><div class="sous">Nice · Pré-analyse</div><div class="chiffre">640 k€</div></div>
+      <div class="carte"><div class="titre">Boutique, rue d'Antibes</div><div class="sous">Cannes · Projet</div><div class="chiffre">2,1 M€</div></div>
+    </div>
+    <div class="lignes">
+      <div class="ligne"><div class="pt"></div><div class="nom">Relancer l'agence Riviera Commerces</div><div class="sous">Aujourd'hui</div></div>
+      <div class="ligne"><div class="pt"></div><div class="nom">Demander le bail du 8 place Garibaldi</div><div class="sous">Demain</div></div>
+      <div class="ligne"><div class="pt"></div><div class="nom">Envoyer l'avis de valeur à Mme Roux</div><div class="sous">Lundi</div></div>
+    </div>
+  </div>
+</main>
+
+<aside class="reglages">
+  <div>
+    <h2>Les cinq couleurs du halo</h2>
+    <p class="aide">La page de gauche est figée : seul le halo change. Chaque thème a ses cinq couleurs : Sombre et Clair se règlent à part. Choisissez une couleur, réglez-la, puis copiez les valeurs.</p>
+  </div>
+
+  <div class="seg" role="group" aria-label="Thème">
+    <button data-theme="sombre" aria-pressed="true">Sombre</button>
+    <button data-theme="clair" aria-pressed="false">Clair</button>
+  </div>
+
+  <div class="pastilles" role="radiogroup" aria-label="Couleur">
+    <span class="lib">Couleur</span>
+    <span id="pastilles" style="display:flex;gap:6px"></span>
+  </div>
+
+  <div class="bloc" id="edition"></div>
+
+  <div class="bloc">
+    <div class="curseur"><span>Intensité</span><input type="range" id="force" min="0" max="150" value="100"><output id="force-v">100 %</output></div>
+    <p class="aide">Vaut pour les cinq couleurs. À 100 %, c'est le halo d'aujourd'hui.</p>
+  </div>
+
+  <div class="actions">
+    <button class="btn principal" id="copier">Copier les valeurs</button>
+    <button class="btn" id="reinit">Revenir aux cinq couleurs d'origine de ce thème</button>
+  </div>
+  <textarea id="sortie" readonly></textarea>
+</aside>
+
+<script>
+  // Les cinq teintes d'aujourd'hui (src/index.css et src/lib/personnalisation.js, 4 déc. 2026).
+  // Le sombre : les valeurs choisies par Jules le 5 déc. 2026, posées dans l'app.
+  const DEPART = [
+    { id: "sauge",     nom: "Basalte",   halo: [46, 46, 40], pastille: [103, 112, 97] },
+    { id: "pervenche", nom: "Prusse",    halo: [35, 36, 67], pastille: [169, 171, 242] },
+    { id: "bleu",      nom: "Azur",      halo: [20, 38, 74], pastille: [138, 168, 234] },
+    { id: "klocka",    nom: "Émeraude",  halo: [39, 53, 50], pastille: [151, 180, 173] },
+    { id: "rose",      nom: "Framboise", halo: [43, 24, 37], pastille: [214, 159, 183] },
+  ];
+  // Le clair : les valeurs choisies par Jules le 5 déc. 2026, posées dans l'app.
+  const DEPART_CLAIR = [
+    { id: "sauge",     nom: "Basalte",   halo: [180, 186, 176], pastille: [103, 112, 97] },
+    { id: "pervenche", nom: "Prusse",    halo: [178, 180, 236], pastille: [110, 116, 216] },
+    { id: "bleu",      nom: "Azur",      halo: [168, 190, 236], pastille: [80, 120, 210] },
+    { id: "klocka",    nom: "Émeraude",  halo: [176, 200, 194], pastille: [90, 130, 120] },
+    { id: "rose",      nom: "Framboise", halo: [232, 201, 216], pastille: [190, 110, 150] },
+  ];
+  const ORIGINE = { sombre: DEPART, clair: DEPART_CLAIR };
+  // Des idées de noms, rangées par famille de teinte : on montre celles de la teinte du halo réglé.
+  const NOMS = {
+    neutre: ["Graphite", "Ardoise", "Fumée", "Basalte", "Encre", "Carbone", "Brume", "Silex", "Étain", "Cendre", "Onyx", "Minuit"],
+    rouge:  ["Bordeaux", "Grenat", "Rubis", "Cerise noire", "Brique", "Terracotta", "Pourpre", "Braise"],
+    ambre:  ["Ambre", "Cognac", "Miel", "Cuivre", "Caramel", "Ocre", "Bronze", "Safran", "Tabac"],
+    vert:   ["Sauge", "Olive", "Mousse", "Lichen", "Eucalyptus", "Cyprès", "Jade", "Forêt", "Thé vert", "Kaki"],
+    cyan:   ["Lagon", "Sarcelle", "Pétrole", "Céladon", "Menthe glacée", "Émeraude", "Riviera"],
+    bleu:   ["Nuit", "Abysse", "Marine", "Cobalt", "Saphir", "Azur", "Encre de Chine", "Prusse", "Glacier", "Atlantique"],
+    violet: ["Pervenche", "Lavande", "Iris", "Améthyste", "Indigo", "Glycine", "Violette", "Aubergine", "Crépuscule"],
+    rose:   ["Rose poudré", "Prune", "Mûre", "Orchidée", "Bruyère", "Magnolia", "Vieux rose", "Framboise", "Pivoine"],
+  };
+  const famille = ([h, s, l]) => {
+    if (s < 12 || l < 6) return "neutre";
+    if (h < 15 || h >= 345) return "rouge";
+    if (h < 50) return "ambre";
+    if (h < 150) return "vert";
+    if (h < 195) return "cyan";
+    if (h < 240) return "bleu";
+    if (h < 290) return "violet";
+    return "rose";
+  };
+  const CLE = "planche-halo-v2";
+  const copie = (x) => JSON.parse(JSON.stringify(x));
+  let etat = (() => { try { return JSON.parse(localStorage.getItem(CLE)) || null; } catch { return null; } })()
+    || { sombre: copie(DEPART), clair: copie(DEPART_CLAIR), force: { sombre: 95, clair: 100 }, choisie: 0, theme: "clair",
+         lier: { sombre: [false, false, false, false, false], clair: [false, false, false, false, false] } };
+  // Les couleurs, l'intensité et les liens du thème montré.
+  const jeu = () => etat[etat.theme];
+  const liens = () => etat.lier[etat.theme];
+
+  const rgbHsl = ([r, g, b]) => {
+    r /= 255; g /= 255; b /= 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2;
+    let h = 0, s = 0;
+    if (max !== min) {
+      const d = max - min;
+      s = l > .5 ? d / (2 - max - min) : d / (max + min);
+      h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      h *= 60;
+    }
+    return [Math.round(h), Math.round(s * 100), Math.round(l * 100)];
+  };
+  const hslRgb = ([h, s, l]) => {
+    s /= 100; l /= 100;
+    const k = (n) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+    const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
+    return [f(0), f(8), f(4)].map((v) => Math.round(v * 255));
+  };
+  const css = (t) => `rgb(${t.join(" ")})`;
+  const garder = () => localStorage.setItem(CLE, JSON.stringify(etat));
+
+  // Une couleur liée : la pastille est le halo, même teinte, plus claire et plus vive.
+  const pastilleDuHalo = (halo) => { const [h, s] = rgbHsl(halo); return hslRgb([h, Math.min(100, Math.max(s, 25) + 20), 72]); };
+
+  function peindre() {
+    const c = jeu()[etat.choisie];
+    if (liens()[etat.choisie]) { c.pastille = pastilleDuHalo(c.halo); c.pastilleTsl = rgbHsl(c.pastille); }
+    document.documentElement.dataset.theme = etat.theme;
+    document.documentElement.style.setProperty("--halo", c.halo.join(" "));
+    document.documentElement.style.setProperty("--force", etat.force[etat.theme] / 100);
+    document.getElementById("force-v").textContent = etat.force[etat.theme] + " %";
+    document.getElementById("force").value = etat.force[etat.theme];
+    document.querySelectorAll(".seg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.theme === etat.theme)));
+
+    const p = document.getElementById("pastilles");
+    p.innerHTML = "";
+    jeu().forEach((x, i) => {
+      const b = document.createElement("button");
+      b.className = "pastille"; b.setAttribute("role", "radio"); b.title = x.nom;
+      b.setAttribute("aria-checked", String(i === etat.choisie));
+      b.innerHTML = `<span style="background:${css(x.pastille)}"></span>`;
+      b.onclick = () => { etat.choisie = i; garder(); peindre(); editer(); };
+      p.appendChild(b);
+    });
+    ecrireSortie();
+  }
+
+  // La source de chaque couleur : teinte, saturation, luminosité (sans aller-retour par le RVB, qui ferait sauter les curseurs).
+  const tsl = (c, cle) => (c[cle + "Tsl"] ||= rgbHsl(c[cle]));
+  const fonds = ([h, s, l]) => [
+    Array.from({ length: 13 }, (_, i) => css(hslRgb([i * 30, s, l]))).join(","),
+    `${css(hslRgb([h, 0, l]))},${css(hslRgb([h, 100, l]))}`,
+    `${css(hslRgb([h, s, 0]))},${css(hslRgb([h, s, 50]))},${css(hslRgb([h, s, 100]))}`,
+  ];
+
+  function curseurs(cle, titre, code) {
+    const ligne = (nom, k, max) =>
+      `<label class="curseur"><span>${nom}</span><input type="range" data-cle="${cle}" data-k="${k}" min="0" max="${max}"><output></output></label>`;
+    return `<div class="sous-titre"><span>${titre}</span><code data-code="${cle}" data-nom="${code}"></code></div>
+      ${ligne("Teinte", 0, 360)}${ligne("Saturation", 1, 100)}${ligne("Luminosité", 2, 100)}`;
+  }
+
+  let toutes = false;
+  function idees() {
+    const c = jeu()[etat.choisie];
+    const zone = document.getElementById("noms");
+    if (!zone) return;
+    const liste = toutes ? Object.values(NOMS).flat() : NOMS[famille(tsl(c, "halo"))];
+    if (zone.dataset.liste === liste.join("|") && zone.dataset.nom === c.nom) return;
+    zone.dataset.liste = liste.join("|"); zone.dataset.nom = c.nom;
+    zone.innerHTML = "";
+    liste.forEach((n) => {
+      const b = document.createElement("button");
+      b.className = "nom-idee"; b.textContent = n; b.setAttribute("aria-pressed", String(n === c.nom));
+      b.onclick = () => { c.nom = n; document.getElementById("nom").value = n; garder(); peindre(); idees(); };
+      zone.appendChild(b);
+    });
+  }
+
+  function rafraichir(enMain) {
+    const c = jeu()[etat.choisie];
+    const e = document.getElementById("edition");
+    for (const cle of ["halo", "pastille"]) {
+      const v = tsl(c, cle), f = fonds(v);
+      const verrou = cle === "pastille" && liens()[etat.choisie];
+      e.querySelectorAll(`input[data-cle="${cle}"]`).forEach((r) => {
+        const k = +r.dataset.k;
+        if (r !== enMain) r.value = v[k];
+        r.disabled = verrou;
+        r.style.background = `linear-gradient(90deg,${f[k]})`;
+        r.nextElementSibling.textContent = v[k];
+      });
+      const code = e.querySelector(`code[data-code="${cle}"]`);
+      code.textContent = `${code.dataset.nom}: ${c[cle].join(" ")}`;
+    }
+    e.querySelector(".bloc-tete .pastille span").style.background = css(c.pastille);
+    idees();
+  }
+
+  function editer() {
+    const c = jeu()[etat.choisie];
+    const e = document.getElementById("edition");
+    e.innerHTML = `
+      <div class="bloc-tete"><span class="pastille" style="pointer-events:none"><span></span></span>
+        <input id="nom" value="${c.nom.replace(/"/g, "&quot;")}" aria-label="Nom de la couleur"></div>
+      <div class="sous-titre"><span>Idées de noms</span><button class="nom-idee" id="melanger" title="Les idées des autres teintes">Toutes</button></div>
+      <div class="noms" id="noms"></div>
+      ${curseurs("halo", "Le halo", "--k-halo-rgb")}
+      <label class="lier"><input type="checkbox" id="lier" ${liens()[etat.choisie] ? "checked" : ""}> Pastille tirée du halo</label>
+      ${curseurs("pastille", "La pastille de la carte profil", "--k-pastille-rgb")}
+      <button class="btn origine" id="origine">Revenir à la couleur d'origine (${ORIGINE[etat.theme][etat.choisie].nom})</button>`;
+    e.querySelector("#origine").onclick = () => {
+      jeu()[etat.choisie] = copie(ORIGINE[etat.theme][etat.choisie]);
+      liens()[etat.choisie] = false;
+      garder(); peindre(); editer();
+    };
+    e.querySelector("#melanger").onclick = (ev) => { toutes = !toutes; ev.target.setAttribute("aria-pressed", String(toutes)); idees(); };
+    e.querySelector("#melanger").setAttribute("aria-pressed", String(toutes));
+    e.querySelector("#nom").oninput = (ev) => { c.nom = ev.target.value; garder(); ecrireSortie(); idees(); document.querySelectorAll(".pastille[role=radio]")[etat.choisie].title = c.nom; };
+    e.querySelector("#lier").onchange = (ev) => { liens()[etat.choisie] = ev.target.checked; garder(); peindre(); rafraichir(); };
+    e.querySelectorAll("input[type=range]").forEach((r) => {
+      r.oninput = () => {
+        const cle = r.dataset.cle, v = [...tsl(c, cle)];
+        v[+r.dataset.k] = +r.value;
+        c[cle + "Tsl"] = v; c[cle] = hslRgb(v);
+        garder(); peindre(); rafraichir(r);
+      };
+    });
+    rafraichir();
+  }
+
+  function ecrireSortie() {
+    const ids = jeu().map((c, i) => DEPART[i].id);
+    const l = [];
+    l.push(`/* Thème ${etat.theme} */`, "", "/* Le halo (src/index.css) */");
+    jeu().forEach((c, i) => l.push(`:root[data-halo-teinte="${ids[i]}"] { --k-halo-rgb: ${c.halo.join(" ")}; } /* ${c.nom} */`));
+    l.push("", "/* Les pastilles de la carte profil (src/index.css) */");
+    jeu().forEach((c, i) => l.push(`.k-carte-profil-pastille[data-teinte="${ids[i]}"] { --k-pastille-rgb: ${c.pastille.join(" ")}; }`));
+    l.push("", "/* Les noms (src/lib/personnalisation.js, CHOIX.halo_teinte) */");
+    l.push("[" + jeu().map((c, i) => `["${ids[i]}", "${c.nom}"]`).join(", ") + "]");
+    if (etat.force[etat.theme] !== 100) l.push("", `/* Intensité : ${etat.force[etat.theme]} % (multiplier les quatre opacités de .k-halo-haut) */`);
+    document.getElementById("sortie").value = l.join("\n");
+  }
+
+  document.querySelectorAll(".seg button").forEach((b) => b.onclick = () => { etat.theme = b.dataset.theme; garder(); peindre(); editer(); });
+  document.getElementById("force").oninput = (e) => { etat.force[etat.theme] = +e.target.value; garder(); peindre(); };
+  document.getElementById("copier").onclick = async () => {
+    const t = document.getElementById("sortie");
+    try { await navigator.clipboard.writeText(t.value); } catch { t.select(); document.execCommand("copy"); }
+    const b = document.getElementById("copier"); b.textContent = "Copié"; setTimeout(() => (b.textContent = "Copier les valeurs"), 1400);
+  };
+  document.getElementById("reinit").onclick = () => { etat[etat.theme] = copie(ORIGINE[etat.theme]); etat.force[etat.theme] = etat.theme === "sombre" ? 95 : 100; etat.lier[etat.theme] = [false, false, false, false, false]; garder(); peindre(); editer(); };
+
+  peindre(); editer();
+</script>
+</body>
+</html>

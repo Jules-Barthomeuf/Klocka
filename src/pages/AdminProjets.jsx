@@ -52,8 +52,10 @@ import ShadowEditorDialog from "../components/admin/ShadowEditorDialog";
 import { FField, FInput, FTextarea } from "../components/admin/FormField";
 
 import { travauxDuProjet, travauxParDefautListe } from "@/components/simulator/CalculFinancier";
-import { BoutonOutil, BoutonPrincipal, Filtres, Recherche, TitrePage, LigneTitre } from "@/components/mandataire/elements";
 import TitreDossiersProjets from "@/components/preanalyse/TitreDossiersProjets";
+import MenuProfil from "@/components/MenuProfil";
+import { BoutonMicro, BoutonNotes } from "@/components/socle/BoutonsEnTete";
+import { useUser } from "@/components/providers/UserProvider";
 import { MenuEtapesDroite } from "@/components/preanalyse/EtapesDossier";
 import { GROUPES_ANALYSE_PAR_DEFAUT, NOUVELLE_BARRE } from "@/lib/barre-dossier";
 import { entrerBarre, etatBarre, gestesBarre, publierBarre, quitterBarre } from "@/lib/barre-dossier-etat";
@@ -162,7 +164,9 @@ export default function AdminProjets() {
   const [modifieDepuis, setModifieDepuis] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [showArchived, setShowArchived] = useState(false);
+  // Le sélecteur de la maquette Projets (4 déc. 2026) : Tous, Avec clients, Sans client, Archivés ; et le tri.
+  const [vueProjets, setVueProjets] = useState("tous");
+  const [triProjets, setTriProjets] = useState("recents");
   // Les filtres par étape (8 nov. 2026, Jules).
   const [etapeVue, setEtapeVue] = useState("tous");
   const [voirCarte, setVoirCarte] = useState(false);
@@ -370,10 +374,17 @@ export default function AdminProjets() {
     const t = setTimeout(() => setChercheProjets(searchTerm.trim()), 250);
     return () => clearTimeout(t);
   }, [searchTerm]);
-  useEffect(() => { setPageProjets(1); }, [chercheProjets, showArchived, statusFilter]);
+  useEffect(() => { setPageProjets(1); }, [chercheProjets, vueProjets, triProjets, statusFilter]);
+  // L'avatar dans la ligne d'en-tête de la liste, comme Dossiers : celui du coin de l'écran est masqué (pas dans l'éditeur).
+  useEffect(() => {
+    if (isDialogOpen) return undefined;
+    document.documentElement.classList.add("k-avatar-page");
+    return () => document.documentElement.classList.remove("k-avatar-page");
+  }, [isDialogOpen]);
+  const utilisateur = useUser();
   const { data: pageDeProjets, isLoading: chargementProjets, isError: erreurProjets, refetch: rechargerProjets } = useQuery({
-    queryKey: ['all-projects', 'page', pageProjets, chercheProjets, showArchived, statusFilter],
-    queryFn: () => base44.request("GET", `/api/projets/page?page=${pageProjets}&q=${encodeURIComponent(chercheProjets)}&archives=${showArchived ? 1 : 0}&statut=${encodeURIComponent(statusFilter)}`),
+    queryKey: ['all-projects', 'page', pageProjets, chercheProjets, vueProjets, triProjets, statusFilter],
+    queryFn: () => base44.request("GET", `/api/projets/page?page=${pageProjets}&q=${encodeURIComponent(chercheProjets)}&vue=${vueProjets}&tri=${triProjets}&statut=${encodeURIComponent(statusFilter)}`),
     placeholderData: (avant) => avant,
   });
   const projects = useMemo(() => pageDeProjets?.projets || [], [pageDeProjets]);
@@ -1481,16 +1492,18 @@ export default function AdminProjets() {
         : travailAK.enCours ? "L'assistant travaille, la page reste libre"
         : enregistreLe ? `Enregistré automatiquement à ${enregistreLe.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`
           : "Enregistré automatiquement";
-    const ICONE = "grid h-8 w-8 place-items-center rounded-full text-ardoise hover:text-encre disabled:opacity-30";
+    // 44 px, la hauteur de la recherche des en-têtes (5 déc. 2026, Jules).
+    const ICONE = "k-btn k-btn--verre k-btn--rond text-encre disabled:opacity-30";
     const changerOnglet = (o) => { setOngletPage(o); const f = FORM_PAR_ONGLET[o]; if (f) setActiveTab(f); };
     // Le modèle de la page éditeur (28 oct. 2026, Jules) : en écran scindé, la barre du haut du document est celle de
     // tous les éditeurs (BarreEditeur) : le nom et l'état d'enregistrement, puis Éditeur / Lecture / Sources, puis
     // Annuler, Rétablir, l'aperçu client, Enregistrer et « … ». Dessous, dans la page qui défile, le lien retour et
     // les onglets soulignés.
+    // Dans `k-entete` : à la hauteur des en-têtes, 36 px, sur le verre de la recherche (5 déc. 2026, Jules).
     const actionsProjet = (
-      <>
-        <button type="button" onClick={annulerDerniereModification} disabled={!historique.length} aria-label="Annuler" title="Annuler (⌘Z), une retouche d'AK comprise" className={ICONE} style={{ background: "transparent" }}><Annuler className="h-4 w-4" /></button>
-        <button type="button" onClick={refaireDerniereModification} disabled={!refaits.length} aria-label="Rétablir" title="Rétablir (⇧⌘Z)" className={ICONE} style={{ background: "transparent" }}><Redo2 className="h-4 w-4" /></button>
+      <div className="k-entete flex items-center gap-1.5">
+        <button type="button" onClick={annulerDerniereModification} disabled={!historique.length} aria-label="Annuler" title="Annuler (⌘Z), une retouche d'AK comprise" className={ICONE}><Annuler className="h-4 w-4" /></button>
+        <button type="button" onClick={refaireDerniereModification} disabled={!refaits.length} aria-label="Rétablir" title="Rétablir (⇧⌘Z)" className={ICONE}><Redo2 className="h-4 w-4" /></button>
         {/* L'œil a laissé sa place à « Voir comme un client », à droite de « Tous les projets » (26 nov. 2026, Jules). */}
         {/* Le lien public, qui s'ouvre sans connexion : le créer, le copier, le couper (25 nov. 2026, Jules). */}
         <LienPublic projectId={editingProject.id} />
@@ -1498,7 +1511,7 @@ export default function AdminProjets() {
             s'enregistre seul, l'état le dit ; garder une version passe dans le « … ». */}
         <div ref={zoneMenuProjet} className="relative">
           <button type="button" onClick={() => setMenuProjet((x) => !x)} aria-expanded={menuProjet} aria-label="Plus d'actions" title="Les versions, le dossier"
-            className="grid h-9 w-9 place-items-center rounded-full border border-trait text-ardoise hover:text-encre" style={{ background: "transparent" }}>
+            className="k-btn k-btn--verre k-btn--rond text-encre">
             <MoreHorizontal className="h-4 w-4" />
           </button>
           {menuProjet && (
@@ -1515,7 +1528,7 @@ export default function AdminProjets() {
             </div>
           )}
         </div>
-      </>
+      </div>
     );
     const barreHautProjet = (
       // Plus d'Éditeur / Lecture dans la barre (26 nov. 2026, Jules : « tu mets juste voir comme un client ») : la bascule
@@ -2007,52 +2020,56 @@ export default function AdminProjets() {
   // bandeau de chiffres et par la grille.
   // La page reçue est déjà filtrée par le serveur (recherche, statut, archivés).
   const projetsVisibles = etapeVue === "tous" ? projects : projects.filter((p) => (p.statut || "prospect") === etapeVue);
-  const nbArchives = pageDeProjets?.nb_archives || 0;
+  const groupesProjets = pageDeProjets?.groupes || {};
   const aucunProjet = !pageDeProjets?.nb_projets;
 
   return (
-    // Les marges de la page Dossiers (14 nov. 2026, Jules : « la ligne Projets plus haut, comme dans Dossiers ») : 36 px du
-    // haut, la même ligne au même endroit.
-    <div className="relative min-h-screen px-5 py-6 text-encre md:px-10 md:py-9">
-      <div className="relative mx-auto max-w-[1400px]">
-        {/* En-tête */}
-        {/* md:pr-14 : la marge du bouton Rappel, fixé dans le coin (9 oct. 2026). */}
-        {/* L'en-tête, celui de la page Dossiers (14 nov. 2026, Jules : « le même layout que la page Dossiers, le même écart
-            avec les cartes ») : le titre à gauche sans son nombre, la recherche au milieu, « Nouveau projet » à droite au bord
-            des cartes. Plus de filtres par étape ni de carte ; les archivés masqués. */}
-        <LigneTitre className="k-entree mb-5 grid grid-cols-1 items-center gap-3 md:grid-cols-[1fr_minmax(0,360px)_1fr]">
+    // La page à la maquette Projets (4 déc. 2026, Jules, Klocka-page-projets.html), les marges et l'en-tête de Dossiers :
+    // Dossiers / Projets en DM Sans 30, la recherche en verre de 44 px, « Nouveau projet » en blanc, le micro, Notes et
+    // l'avatar ; 72 px dessous, « Tous les projets », le sélecteur et le tri ; les cartes en colonnes de 340 px au moins.
+    <div className="relative min-h-screen px-5 py-6 text-encre md:px-10 md:pb-16 md:pt-5">
+      <div className="relative mx-auto max-w-[1240px]">
+        <header className="k-entete k-entree flex flex-wrap items-center gap-2.5">
           <TitreDossiersProjets actif="AdminProjets" />
-          <Recherche value={searchTerm} onChange={setSearchTerm} placeholder="Rechercher un projet" className="w-full" />
-          <div className="flex items-center justify-end gap-2">
-            {/* Les archivés à part (24 nov. 2026, Jules : « qu'on puisse voir les projets archivés ») : un clic montre
-                seulement eux, un second revient aux projets en cours. */}
-            {(nbArchives > 0 || showArchived) && (
-              <button type="button" onClick={() => setShowArchived((x) => !x)} aria-pressed={showArchived}
-                className={`inline-flex h-9 items-center gap-2 rounded-full border px-4 text-[13.5px] transition-colors ${showArchived ? "border-menthe/50 bg-menthe/10 text-encre" : "border-bord-doux text-craie hover:border-bord-vif hover:text-encre"}`}
-                style={showArchived ? undefined : { background: "transparent" }}>
-                <Archive className="h-4 w-4" strokeWidth={1.8} />Archivés<span className="tabular-nums text-ardoise">{nbArchives}</span>
-              </button>
-            )}
-            <BoutonPrincipal onClick={() => { resetForm(); setIsDialogOpen(true); }}><Plus className="w-4 h-4" strokeWidth={1.8} /> Nouveau projet</BoutonPrincipal>
-          </div>
-        </LigneTitre>
+          <label className="flex h-11 min-w-[220px] flex-[0_1_380px] items-center gap-2.5 rounded-full bg-panel px-[18px] text-ardoise shadow-[inset_0_0_0_1px_var(--k-bord-doux)] backdrop-blur-[18px] max-md:min-w-0 max-md:flex-1">
+            <Search className="h-[17px] w-[17px] flex-none" strokeWidth={1.8} />
+            <input type="search" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="Rechercher un projet" aria-label="Rechercher un projet"
+              className="min-w-0 flex-1 border-0 bg-transparent p-0 text-[15px] text-encre outline-none placeholder:text-brume max-md:text-[16px]" />
+          </label>
+          <button type="button" onClick={() => { resetForm(); setIsDialogOpen(true); }} className="k-btn k-btn--principal min-w-[156px] !pl-4 !text-[14px] !font-medium max-md:hidden"><Plus className="h-[17px] w-[17px]" strokeWidth={2} />Nouveau projet</button>
+          <button type="button" onClick={() => { resetForm(); setIsDialogOpen(true); }} aria-label="Nouveau projet" title="Nouveau projet" className="k-btn k-btn--principal k-btn--rond md:hidden"><Plus className="h-[17px] w-[17px]" strokeWidth={2} /></button>
+          <BoutonMicro />
+          <BoutonNotes />
+          <span className="-mt-1 flex max-md:hidden"><MenuProfil user={utilisateur} vue="admin" onDeconnexion={() => base44.auth.logout(window.location.origin + "/Connexion")} /></span>
+        </header>
 
-        {/* Grille */}
-        <div className="grid items-start gap-3 pt-3 md:grid-cols-2 xl:grid-cols-3">
-          {projetsVisibles.map((project, idx) => (
-            <motion.div
-              key={project.id}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.3, ease: "easeOut", delay: Math.min(idx * 0.02, 0.25) }}
-            >
-              <AdminProjectCard project={project} onEdit={handleEdit} onDuplicate={handleDuplicate} onDelete={handleDelete} onArchive={handleArchive} onShadow={handleShadow} onShadowWithNav={handleShadowWithNav} shadowRecord={getShadowForProject(project.id)} complement={<ClientsCorrespondants
-                clients={correspondances?.par_projet?.[project.id]}
-                chargement={chargementCorrespondances}
-                configure={correspondances?.configure}
-                erreur={erreurCorrespondances}
-              />} />
-            </motion.div>
+        <div className="k-entree mt-[72px] flex flex-wrap items-center gap-2.5 max-md:mt-10">
+          <h2 className="m-0 mr-auto font-titre text-[22px] font-medium leading-7 tracking-[-0.01em] text-encre">Tous les projets</h2>
+          <div className="k-seg k-seg--36 max-w-full overflow-x-auto" role="radiogroup" aria-label="Filtrer les projets">
+            {[["tous", "Tous"], ["avec", "Avec clients"], ["sans", "Sans client"], ["archives", "Archivés"]].map(([id, mot]) => (
+              <button key={id} type="button" role="radio" aria-checked={vueProjets === id} aria-pressed={vueProjets === id} onClick={() => setVueProjets(id)}>
+                {mot}<span className="k-seg-compte">{groupesProjets[id] ?? ""}</span>
+              </button>
+            ))}
+          </div>
+          <label className="relative flex h-9 items-center gap-1 rounded-full bg-ctl pl-4 pr-1.5 text-[14px] text-ardoise">
+            Trier par
+            <select value={triProjets} onChange={(e) => setTriProjets(e.target.value)} aria-label="Trier les projets"
+              className="h-[30px] cursor-pointer appearance-none rounded-full border-0 bg-transparent pl-2.5 pr-7 text-[14px] text-encre outline-none [&>option]:bg-panel-solid">
+              {[["recents", "Récents"], ["rendement", "Rendement"], ["prix", "Prix"], ["clients", "Clients possibles"]].map(([v, mot]) => <option key={v} value={v}>{mot}</option>)}
+            </select>
+            <ChevronDown className="pointer-events-none absolute right-3 h-4 w-4 text-encre" />
+          </label>
+        </div>
+
+        <div className="k-serie mt-4 grid items-start gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(min(340px, 100%), 1fr))" }}>
+          {projetsVisibles.map((project) => (
+            <AdminProjectCard key={project.id} project={project} onEdit={handleEdit} onDuplicate={handleDuplicate} onDelete={handleDelete} onArchive={handleArchive} onShadow={handleShadow} onShadowWithNav={handleShadowWithNav} shadowRecord={getShadowForProject(project.id)} complement={<ClientsCorrespondants
+              clients={correspondances?.par_projet?.[project.id]}
+              chargement={chargementCorrespondances}
+              configure={correspondances?.configure}
+              erreur={erreurCorrespondances}
+            />} />
           ))}
 
           {erreurProjets && (
@@ -2092,7 +2109,7 @@ export default function AdminProjets() {
                   <Plus className="w-4 h-4" /> Créer un projet
                 </button>
               ) : (
-                <button onClick={() => { setSearchTerm(""); setStatusFilter("all"); setShowArchived(false); }}
+                <button onClick={() => { setSearchTerm(""); setStatusFilter("all"); setVueProjets("tous"); }}
                   className="text-[11px] tracking-[0.16em] uppercase text-menthe-clair hover:text-encre transition-colors">
                   Réinitialiser les filtres
                 </button>

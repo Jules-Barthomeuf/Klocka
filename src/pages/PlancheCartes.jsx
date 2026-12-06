@@ -37,7 +37,7 @@ export default function PlancheCartes() {
       <FondHalo />
       <div className="relative z-10 mx-auto flex w-full max-w-[1280px] flex-col gap-5 px-6 py-8 max-md:px-4">
         <div className="flex flex-wrap items-center gap-4">
-          <h1 className="m-0 flex-1 text-[26px] font-normal text-encre">Planche des cartes</h1>
+          <h1 className="k-titre-page m-0 flex-1 text-encre">Planche des cartes</h1>
           <div className={`flex h-9 items-center gap-0.5 p-[3px] ${style === "pleine" ? "rounded-[12px] bg-surface-pleine" : "rounded-[12px] border border-bord-doux bg-[var(--k-surface)] backdrop-blur-xl"}`} role="group" aria-label="Style des cartes">
             {[["pleine", "Cartes pleines"], ["verre", "Verre"]].map(([v, mot]) => (
               <button key={v} type="button" onClick={() => setStyle(v)} aria-pressed={style === v}

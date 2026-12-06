@@ -14,12 +14,14 @@ import { TitrePage } from "@/components/mandataire/elements";
 // la page de l'équipe (texte, capture, dictée) et ses remarques en lignes, avec leur état. L'état se lit ici et se
 // change seulement dans la page de l'équipe. La remarque est enregistrée, rien de plus : plus de mail à l'envoi.
 
+// L'état en pastille ronde au dessin du simulateur (6 déc. 2026, Jules : « redesigne la partie Feedback »), son mot dans la
+// couleur de son rôle ; elle se lit, elle ne se clique pas.
 const STATUTS = {
-  nouveau: { label: "À faire", classe: "border border-bord text-brume" },
-  en_cours: { label: "En cours", classe: "bg-ambre/15 text-ambre" },
-  accepte: { label: "En cours", classe: "bg-ambre/15 text-ambre" },
-  termine: { label: "Fait", classe: "bg-menthe/15 text-menthe" },
-  refuse: { label: "Refusé", classe: "bg-alerte/15 text-alerte" },
+  nouveau: { label: "À faire", classe: "text-ardoise" },
+  en_cours: { label: "En cours", classe: "text-ambre" },
+  accepte: { label: "En cours", classe: "text-ambre" },
+  termine: { label: "Fait", classe: "text-pos" },
+  refuse: { label: "Refusé", classe: "text-neg" },
 };
 
 const quand = (iso) => {
@@ -105,8 +107,8 @@ export default function Feedback() {
           libelle="Envoyer"
           sous={apercu && (
             <div className="relative inline-block mb-3">
-              <img src={apercu} alt="Capture" className="max-h-[160px] rounded-lg border border-bord" />
-              <button onClick={retirerCapture} className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-surface border border-bord-doux text-ardoise hover:text-encre flex items-center justify-center" aria-label="Retirer la capture"><X className="w-3.5 h-3.5" /></button>
+              <img src={apercu} alt="Capture" className="max-h-[160px] rounded-[10px] bg-ctl" />
+              <button type="button" onClick={retirerCapture} className="k-btn k-btn--verre absolute -right-2 -top-2 !h-6 !w-6 !p-0 text-ardoise hover:text-encre" aria-label="Retirer la capture"><X className="h-3.5 w-3.5" /></button>
             </div>
           )}
           gauche={
@@ -120,30 +122,33 @@ export default function Feedback() {
         />
         </BordureEcoute>
 
-        <h2 className="m-0 mt-10 pb-3 border-b border-trait text-[13.5px] font-semibold text-encre">
-          Mes remarques<span className="ml-1.5 text-brume font-normal tabular-nums">{remarques.length}</span>
+        {/* Mes remarques au dessin des tableaux de l'Analyse (6 déc. 2026) : le titre en DM Sans 17, des lignes sans carte, un
+            filet `divider` entre elles, le survol `encre/0.05`. */}
+        <h2 className="m-0 mt-10 px-1 pb-3 font-titre text-[17px] font-medium leading-6 text-encre">
+          Mes remarques<span className="ml-2 font-sans text-[14px] font-normal tabular-nums text-ardoise">{remarques.length}</span>
         </h2>
 
         {isLoading ? (
-          <p className="m-0 py-8 text-[12.5px] text-ardoise inline-flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Chargement…</p>
+          <p className="m-0 inline-flex items-center gap-2 border-t border-divider px-2 py-8 text-[14px] text-ardoise"><Loader2 className="h-4 w-4 animate-spin" /> Chargement…</p>
         ) : remarques.length === 0 ? (
-          <p className="m-0 py-8 text-[13.5px] text-brume">Rien ici pour l'instant.</p>
+          <p className="m-0 border-t border-divider px-2 py-8 text-[15px] text-ardoise">Rien ici pour l'instant.</p>
         ) : (
           <div>
             {remarques.map((r) => {
               const statut = STATUTS[r.statut] || STATUTS.nouveau;
               return (
-                <div key={r.id} className="flex gap-5 py-5 border-b border-relief max-md:flex-wrap max-md:gap-3">
+                <div key={r.id} className="group/ligne relative flex gap-5 border-t border-divider py-[15px] pl-2 pr-2 max-md:flex-wrap max-md:gap-3">
+                  <span aria-hidden className="pointer-events-none absolute inset-0 transition-colors group-hover/ligne:bg-encre/[0.05]" />
                   {r.capture_url && (
-                    <button onClick={() => setZoom(r.capture_url)} className="flex-none w-[120px] h-[80px] rounded-lg border border-bord overflow-hidden bg-fond max-md:w-[88px] max-md:h-[60px]" aria-label="Agrandir" title="Agrandir">
-                      <img src={r.capture_url} alt="" className="w-full h-full object-cover" />
+                    <button type="button" onClick={() => setZoom(r.capture_url)} className="relative h-[80px] w-[120px] flex-none overflow-hidden rounded-[10px] border-0 bg-ctl p-0 max-md:h-[60px] max-md:w-[88px]" aria-label="Agrandir" title="Agrandir">
+                      <img src={r.capture_url} alt="" className="h-full w-full object-cover" />
                     </button>
                   )}
-                  <div className="min-w-0 flex-1">
-                    <p className="m-0 text-[15px] leading-[1.65] text-encre whitespace-pre-wrap break-words">{r.contenu}</p>
-                    {r.created_date && <p className="m-0 mt-1.5 text-[12.5px] text-brume">{quand(r.created_date)}</p>}
+                  <div className="relative min-w-0 flex-1">
+                    <p className="m-0 whitespace-pre-wrap break-words text-[15px] leading-[22px] text-encre">{r.contenu}</p>
+                    {r.created_date && <p className="m-0 mt-1.5 text-[13.5px] text-ardoise">{quand(r.created_date)}</p>}
                   </div>
-                  <span className={`flex-none self-start px-2.5 py-1 rounded-full text-[11px] font-medium ${statut.classe}`}>{statut.label}</span>
+                  <span className={`relative inline-flex h-[30px] flex-none items-center self-start rounded-full bg-ctl px-3 text-[14px] font-medium ${statut.classe}`}>{statut.label}</span>
                 </div>
               );
             })}
@@ -151,8 +156,8 @@ export default function Feedback() {
         )}
 
         {zoom && (
-          <div onClick={() => setZoom(null)} className="animate-in fade-in duration-200 fixed inset-0 z-[80] bg-black/85 flex items-center justify-center p-8 cursor-zoom-out max-md:p-3">
-            <img src={zoom} alt="Capture" className="max-w-full max-h-full rounded-lg border border-bord" />
+          <div onClick={() => setZoom(null)} className="fixed inset-0 z-[80] flex cursor-zoom-out items-center justify-center bg-fond/90 p-8 backdrop-blur-sm duration-200 animate-in fade-in max-md:p-3">
+            <img src={zoom} alt="Capture" className="max-h-full max-w-full rounded-[12px]" />
           </div>
         )}
       </div>

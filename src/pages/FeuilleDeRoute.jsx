@@ -322,7 +322,7 @@ function Resultat({ r, onRecommencer, onAppel }) {
   return (
     <div className="mx-auto max-w-[1280px] px-4 max-md:px-5 pb-24 pt-10 max-md:pt-7">
       <div className={`mb-8 text-center ${flou("titre")}`}>
-        <h1 className="m-0 text-[32px] max-md:text-[24px] font-light leading-[1.15] tracking-[-0.01em] text-encre">Votre parcours d&apos;investissement</h1>
+        <h1 className="k-titre-page m-0 text-encre">Votre parcours d&apos;investissement</h1>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
@@ -615,7 +615,7 @@ export default function FeuilleDeRoute() {
           <div className="mx-auto max-w-[680px] px-4 max-md:px-5 pb-24 pt-14 max-md:pt-8">
             <div className="mb-8 text-center">
               <img src="/logo-klocka.svg" alt="Klocka" className="mx-auto mb-6 h-10 w-10 rounded-[8px]" draggable={false} />
-              <h1 className="m-0 mb-3 text-[34px] max-md:text-[26px] font-light leading-[1.15] tracking-[-0.01em] text-encre">
+              <h1 className="k-titre-page m-0 mb-3 text-encre">
                 Construisez votre retraite dès maintenant
               </h1>
               <p className="mx-auto m-0 max-w-[520px] text-[15px] leading-[1.7] text-ardoise">

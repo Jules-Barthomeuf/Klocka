@@ -4,12 +4,15 @@
    d'une carte). Elles ne suivent pas la marque et ne doivent pas la suivre. */
 import { FOND, MOT, Th, teinteDe, useFermerAuClicAilleurs } from "@/components/preanalyse/GrilleCriteres";
 import { Depliant } from "@/components/haka/ReglagesDemande";
+import Chiffre from "@/components/socle/Chiffre";
+import { euros as eurosChiffre } from "@/lib/chiffres";
 
 // Les colonnes et les traits du tableau de l'Analyse (AnalysePieces.jsx), sans la colonne Source : Critère, Valeur, Notes.
 // Critère et Notes se règlent à la souris, gardés sur le poste (10 nov. 2026, Jules) ; Notes plus large par défaut.
-const COLONNES_FICHE = "grid-cols-[var(--k-col-critere,170px)_minmax(0,1fr)_var(--k-col-notes,340px)]";
+const COLONNES_FICHE = "grid-cols-[var(--k-col-critere,220px)_minmax(0,1fr)_var(--k-col-notes,260px)]";
 const CLE_COLONNES = "klocka:colonnes-preanalyse";
-const COLONNES_DEFAUT = { critere: 170, notes: 340 };
+// 220 et 260 depuis la maquette Pré-analyse (4 déc. 2026) : « Adresse et emplacement » tient sur une ligne.
+const COLONNES_DEFAUT = { critere: 220, notes: 260 };
 function lireColonnes() {
   try { return { ...COLONNES_DEFAUT, ...JSON.parse(localStorage.getItem(CLE_COLONNES) || "{}") }; } catch { return COLONNES_DEFAUT; }
 }
@@ -36,7 +39,8 @@ const Poignee = ({ onPointerDown, cote }) => (
 );
 // Au dessin du tableau du simulateur (27 nov. 2026, Jules : « plus comme le simulateur du bas ») : un seul filet, après la
 // première colonne, et 16 px de marge comme ses lignes. Un second filet entre la Valeur et les Notes (30 nov. 2026, Jules).
-const CELLULES_FICHE = "px-4 max-lg:gap-y-1.5 lg:px-0 lg:py-0 lg:[&>*]:px-4 lg:[&>*:nth-child(-n+2)]:border-r lg:[&>*:nth-child(-n+2)]:border-trait";
+// Sans traits entre les colonnes depuis la maquette Pré-analyse (4 déc. 2026) : seuls les filets entre les lignes restent.
+const CELLULES_FICHE = "px-[22px] max-lg:gap-y-1.5 lg:px-1.5 lg:py-0 lg:[&>*]:px-4";
 import React, { useEffect, useMemo, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import TexteEnPlace from "@/components/ui/texte-en-place";
@@ -50,14 +54,17 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
-  AlertTriangle, Archive, Check, ChevronDown, ChevronUp, Loader2, MapPin, Pencil, Quote, Send, Trash2, X,
+  AlertTriangle, Archive, ArrowUpRight, Check, ChevronDown, ChevronUp, Loader2, MapPin, Pencil, Quote, Send, Trash2, X,
+  Calculator, FileText,
 } from "lucide-react";
 import { createPortal } from "react-dom";
+import { GRILLE_TABLEAU, TableauAnalyse } from "@/components/preanalyse/AnalysePieces";
 import { prixFai as prixFaiCalcul, prixEtTva } from "../../../server/deal/prix.js";
 import { resteDuBail } from "../../../server/deal/reste-du-bail.js";
 import { FenetreCalculatrice } from "@/components/prospection/EcranEnLigne";
 import { toast } from "@/components/ui/avis";
 import SimulateurDossier, { indicateursSimulateur } from "@/components/preanalyse/SimulateurDossier";
+import { contexteDuLot } from "@/lib/contexte-ia-simulateur";
 import CarteGoogle from "@/components/CarteGoogle";
 import StreetViewRue from "@/components/projet/StreetViewRue";
 import FicheSource, { boutonFicheSource } from "@/components/preanalyse/FicheSource";
@@ -193,7 +200,7 @@ function MarcheSaisi({ dealId, index = 0, cle, marche, suffixe = "", apercu = fa
   );
 }
 
-function FaceAuMarche({ bien, marche, suffixe = "", libelleBien, libelleMarche, chargement, sourceOuverte = false, onSource, manque = null, adresseComparaison = null }) {
+function FaceAuMarche({ objet = "prix", bien, marche, suffixe = "", libelleBien, libelleMarche, chargement, sourceOuverte = false, onSource, manque = null, adresseComparaison = null }) {
   const [detail, setDetail] = useState(false);
   // Plus de « Lecture du marché autour… » (18 oct. 2026, Jules : « on arrive, on voit direct le contenu ») : la dernière comparaison gardée s'affiche, la nouvelle la remplace sans bruit.
   if (chargement && !marche) return null;
@@ -212,14 +219,15 @@ function FaceAuMarche({ bien, marche, suffixe = "", libelleBien, libelleMarche, 
       onClick={() => setDetail((v) => !v)}
       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setDetail((v) => !v); } }}
       aria-expanded={detail}
-      className="text-[13.5px] leading-[1.55] cursor-pointer"
+      className="cursor-pointer text-[13px] leading-[18px]"
     >
       {marche.kdata_en_cours && (
         <p className="m-0 mb-1 inline-flex items-center gap-1.5 text-[12.5px] text-ardoise"><Loader2 className="w-3 h-3 animate-spin" /> Valeur locative (Outils) interroge Equimmox : quelques minutes.</p>
       )}
-      <span className="flex items-center gap-1.5 font-medium text-encre" style={{ fontVariantNumeric: "tabular-nums" }}>
-        {ecart}
-        <ChevronDown className={`h-3.5 w-3.5 text-ardoise transition-transform duration-200 ${detail ? "rotate-180" : ""}`} />
+      {/* En phrase (maquette Pré-analyse, 4 déc. 2026) : « +74 % par rapport au prix de marché », en `alerte` au-dessus du
+          marché, en `ardoise` sinon ; un clic ouvre toujours le détail. */}
+      <span className={j?.sens === "haut" ? "text-alerte" : "text-ardoise"} style={{ fontVariantNumeric: "tabular-nums" }}>
+        {ecart}{j?.ecart != null ? ` par rapport au ${objet === "loyer" ? "loyer" : "prix"} de marché` : ""}
       </span>
       {detail && (
         <div className="mt-1.5">
@@ -341,42 +349,51 @@ function ResteDuBail({ echeance }) {
 /**
  * Les chiffres du bien en tuiles, au dessin des « Indicateurs clés » du simulateur (27 nov. 2026, Jules : « redesign le
  * tableau, plus comme le simulateur du bas ») : le prix de calcul, le loyer, le rendement brut, les prix au m².
+ * À la maquette Pré-analyse (4 déc. 2026, Jules, 01 Pre-analyse.html) : « Résumé », six cartes de 28 px de rayon sur trois
+ * colonnes, le libellé en `ardoise` 13 px, le chiffre en DM Sans 26 et son unité en gris 15 ; le rendement net en premier,
+ * avec « moyenne N ans » à côté du libellé, puis le brut, qui n'est plus sous le net.
  */
 function ChiffresCles({ fai, tva, loyer, surface, simulateur = null }) {
   // Le rendement net du simulateur (27 nov. 2026, Jules : « remplace le rendement brut par le rendement net, comme
   // l'indicateur clé du simulateur ») : le même calcul, sur les chiffres enregistrés du dossier.
   // C'est la moyenne des rendements nets de chaque année jusqu'à la revente, loyer indexé : elle peut passer le brut de
-  // la première année, d'où « moyenne sur 20 ans » dessous.
+  // la première année, d'où « moyenne sur N ans » dessous.
   const ind = useMemo(() => indicateursSimulateur(simulateur), [simulateur]);
   const net = Number(ind?.rendementLocatifGlobalNet);
-  const pc = (x) => `${x.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} %`;
+  const pc = (x, d) => x.toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d });
   const tuiles = [
-    { label: tva ? "Prix FAI TTC" : "Prix FAI", valeur: fai ? euros(fai) : "—", sous: tva ? `${euros(tva.ht)} HT sur la fiche` : null },
-    { label: "Loyer annuel HT HC", valeur: loyer ? euros(loyer) : "—" },
-    { label: "Rendement net", valeur: Number.isFinite(net) && net > 0 ? `${net.toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %` : "—", sous: [ind?.nbAnnees ? `moyenne sur ${ind.nbAnnees} ans` : null, fai && loyer ? `brut ${pc((loyer / fai) * 100)}` : null].filter(Boolean).join(" · ") || null, sousNeutre: true },
-    { label: "Prix au m²", valeur: fai && surface ? euros(fai / surface) : "—" },
-    { label: "Loyer au m² par an", valeur: loyer && surface ? euros(loyer / surface) : "—" },
+    { label: tva ? "Prix FAI TTC" : "Prix FAI", valeur: eurosChiffre(fai), sous: tva ? `${euros(tva.ht)} HT sur la fiche` : null, alerte: !!tva },
+    { label: "Loyer annuel HT HC", valeur: eurosChiffre(loyer) },
+    { label: "Rendement net", valeur: Number.isFinite(net) && net > 0 ? { nombre: pc(net, 1), unite: "%" } : null,
+      sous: [ind?.nbAnnees ? `moyenne sur ${ind.nbAnnees} ans` : null, fai && loyer ? `brut ${pc((loyer / fai) * 100, 2)} %` : null].filter(Boolean).join(" · ") || null },
+    { label: "Prix au m²", valeur: fai && surface ? eurosChiffre(fai / surface) : null },
+    { label: "Loyer au m² par an", valeur: loyer && surface ? eurosChiffre(loyer / surface) : null },
   ];
+  // Une seule carte, cinq colonnes séparées par un filet (4 déc. 2026, Jules, capture : « au lieu des différentes cartes,
+  // voici ce que je veux, avec le style actuel ») : « Chiffres clés » et la surface en tête, sous un filet.
+  // Au style du tableau de l'Analyse (5 déc. 2026, Jules : « on revoie le style de Chiffres clés ») : plus de carte ; le
+  // titre et la surface au-dessus, puis une bande entre deux filets `divider`, cinq cases séparées d'un filet vertical,
+  // une sur deux teintée comme les lignes du tableau ; le libellé en `ardoise` 14 px, le chiffre en 26.
   return (
-    <div className={`mb-4 overflow-hidden ${VERRE}`}>
-      <div className="flex h-10 items-center justify-between gap-3 border-b border-trait px-4">
-        <p className="m-0 text-[13.5px] text-encre">Chiffres clés</p>
-        {surface ? <p className="m-0 text-[12.5px] text-ardoise">{String(surface).replace(".", ",")} m²</p> : null}
+    <section aria-label="Chiffres clés" className="mb-8">
+      <div className="flex items-baseline justify-between gap-3 px-1 pb-3">
+        <h2 className="k-section-titre">Chiffres clés</h2>
+        {surface ? <span className="text-[14px] text-ardoise">{String(surface).replace(".", ",")} m²</span> : null}
       </div>
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 [&>div]:border-trait max-sm:[&>div:nth-child(n+3)]:border-t max-sm:[&>div:nth-child(2n)]:border-l sm:max-lg:[&>div:nth-child(n+4)]:border-t sm:max-lg:[&>div:not(:nth-child(3n+1))]:border-l lg:[&>div:not(:first-child)]:border-l">
-        {tuiles.map((t) => (
-          <div key={t.label} className="min-w-0 px-4 py-3.5 transition-colors duration-300 hover:bg-encre/[0.03]">
-            <p className="m-0 text-[13.5px] leading-snug text-ardoise">{t.label}</p>
-            <p className="m-0 mt-1.5 whitespace-nowrap text-[20px] font-normal leading-tight tracking-[-0.01em] tabular-nums text-encre">{t.valeur}</p>
-            {t.sous && <p className={`m-0 mt-1 text-[12.5px] ${t.sousNeutre ? "text-brume" : "text-ambre"}`}>{t.sous}</p>}
+      <div className="grid grid-cols-5 border-y border-divider max-lg:grid-cols-3 max-sm:grid-cols-2 [&>div]:border-divider lg:[&>div:not(:first-child)]:border-l max-lg:[&>div]:border-b">
+        {tuiles.map((t, i) => (
+          <div key={t.label} className={`min-w-0 px-5 pb-5 pt-4 ${i % 2 ? "bg-encre/[0.03]" : ""}`}>
+            <p className="m-0 truncate text-[14px] text-ardoise">{t.label}</p>
+            <Chiffre valeur={t.valeur} taille={26} unite={15} interligne={30} className="mt-1.5 block whitespace-nowrap" />
+            {t.sous && <p className={`m-0 mt-2 text-[13px] ${t.alerte ? "text-ambre" : "text-ardoise"}`}>{t.sous}</p>}
           </div>
         ))}
       </div>
-    </div>
+    </section>
   );
 }
 
-function TableauBien({ lot, emplacement = null, outils = null, dealId = null, verdictChoisi = "", verdictTexte = "", onSaisieDirecte = null, onSaisie, enCours, apercu, onVerifier = null, enVerification = null, onNoter = null, enNote = null, titre, sousTitre = null, actions = null }) {
+function TableauBien({ lot, emplacement = null, outils = null, info = null, adresseEmplacement = null, avecVerdict = true, dealId = null, verdictChoisi = "", verdictTexte = "", onSaisieDirecte = null, onSaisie, enCours, apercu, onVerifier = null, enVerification = null, onNoter = null, enNote = null, titre, sousTitre = null, actions = null }) {
   // Le marché autour : lu une fois par état du bien (prix, loyer, surface).
   const { data: marche, isLoading: marcheEnLecture } = useQuery({
     queryKey: ["marche-comparaison", dealId, lot.index ?? 0, valChamp(lot.lot?.prix_fai), valChamp(lot.lot?.loyer_annuel_ht_hc), valChamp(lot.lot?.surface_m2), texteBrut("adresse", lot.lot?.adresse)],
@@ -402,7 +419,7 @@ function TableauBien({ lot, emplacement = null, outils = null, dealId = null, ve
   const reel = ctx.rendement_net_moyen ?? lot.evaluation?.aem?.rendement_aem ?? null;
   const signature = SIGNATURES[ctx.signature] || (ctx.signature ? String(ctx.signature).replace(/_/g, " ") : null);
 
-  const champ = (c, taille = "text-[13.5px]") => <ChampFiche champ={c} lot={lot} onSaisie={direct} enCours={enCours} apercu={apercu} sansNote aGauche crayonADroite taille={taille} />;
+  const champ = (c, taille = "text-[15px]") => <ChampFiche champ={c} lot={lot} onSaisie={direct} enCours={enCours} apercu={apercu} sansNote aGauche crayonADroite taille={taille} />;
   // Toute case du tableau s'enregistre tout de suite (11 nov. 2026, Jules) : plus de brouillon ni de barre « OK ».
   const enDirect = false;
   const direct = onSaisieDirecte || onSaisie;
@@ -418,7 +435,7 @@ function TableauBien({ lot, emplacement = null, outils = null, dealId = null, ve
               // Un prix écrit hors taxe (27 nov. 2026, Jules : « il faut le signaler et recalculer ») : le TTC, sur lequel
               // tout se calcule, puis le HT de la fiche, qui se corrige ; « Pas hors taxe » si la lecture s'est trompée.
               <>
-                <span className="text-[13.5px] text-encre" style={{ fontVariantNumeric: "tabular-nums" }}>{euros(fai)} TTC</span>
+                <span className="text-[15px] text-encre" style={{ fontVariantNumeric: "tabular-nums" }}>{euros(fai)} TTC</span>
                 <span className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 text-[12.5px] text-ambre">
                   {hors ? <>net vendeur {champ("prix_fai", "text-[12.5px]")} HT + {champ("montant_honoraires", "text-[12.5px]")} d'honoraires</> : <>{champ("prix_fai", "text-[12.5px]")} HT sur la fiche</>}, + 20 % de TVA
                   {!apercu && direct && (
@@ -428,12 +445,12 @@ function TableauBien({ lot, emplacement = null, outils = null, dealId = null, ve
               </>
             ) : hors ? (
               <>
-                <span className="text-[13.5px] text-encre" style={{ fontVariantNumeric: "tabular-nums" }}>{euros(fai)}</span>
+                <span className="text-[15px] text-encre" style={{ fontVariantNumeric: "tabular-nums" }}>{euros(fai)}</span>
                 <span className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 text-[12.5px] text-brume">net vendeur {champ("prix_fai", "text-[12.5px]")} + {champ("montant_honoraires", "text-[12.5px]")} d'honoraires</span>
               </>
             ) : champ("prix_fai")}
-            <div className="mt-1.5">
-              <FaceAuMarche bien={marche?.bien?.prix_m2} marche={marche?.prix} libelleBien="le bien" libelleMarche={marche?.prix?.manuel ? "le marché saisi" : "ventes autour"} chargement={marcheEnLecture} sourceOuverte={source === "prix"} onSource={() => setSource(source === "prix" ? null : "prix")} manque={marche?.manque} adresseComparaison={marche?.adresse} />
+            <div className="mt-0.5">
+              <FaceAuMarche objet="prix" bien={marche?.bien?.prix_m2} marche={marche?.prix} libelleBien="le bien" libelleMarche={marche?.prix?.manuel ? "le marché saisi" : "ventes autour"} chargement={marcheEnLecture} sourceOuverte={source === "prix"} onSource={() => setSource(source === "prix" ? null : "prix")} manque={marche?.manque} adresseComparaison={marche?.adresse} />
               <MarcheSaisi dealId={dealId} index={lot.index ?? 0} cle="prix_m2" marche={marche?.prix} apercu={apercu} />
             </div>
           </div>
@@ -449,8 +466,8 @@ function TableauBien({ lot, emplacement = null, outils = null, dealId = null, ve
         return (
           <div>
             {champ("loyer_annuel_ht_hc")}
-            <div className="mt-1.5">
-            <FaceAuMarche bien={marche?.bien?.loyer_m2} marche={marche?.loyer} suffixe="/an" libelleBien="le bien" libelleMarche={marche?.loyer?.manuel ? "le marché saisi" : "le marché"} chargement={marcheEnLecture} sourceOuverte={source === "loyer"} onSource={() => setSource(source === "loyer" ? null : "loyer")} manque={marche?.manque} adresseComparaison={marche?.adresse} />
+            <div className="mt-0.5">
+            <FaceAuMarche objet="loyer" bien={marche?.bien?.loyer_m2} marche={marche?.loyer} suffixe="/an" libelleBien="le bien" libelleMarche={marche?.loyer?.manuel ? "le marché saisi" : "le marché"} chargement={marcheEnLecture} sourceOuverte={source === "loyer"} onSource={() => setSource(source === "loyer" ? null : "loyer")} manque={marche?.manque} adresseComparaison={marche?.adresse} />
             <MarcheSaisi dealId={dealId} index={lot.index ?? 0} cle="loyer_m2" marche={marche?.loyer} suffixe="/an" apercu={apercu} />
             </div>
           </div>
@@ -461,41 +478,41 @@ function TableauBien({ lot, emplacement = null, outils = null, dealId = null, ve
       // locataire ; mettre des liens ») : des recherches sur son nom et sa ville, rien d'enregistré.
       case "nom_locataire": return (
         <div>
-          <ChampFiche champ="locataire_nom" lot={lot} onSaisie={direct} enCours={enCours || enDirect} apercu={apercu} sansNote aGauche crayonADroite taille="text-[13.5px]" />
+          <ChampFiche champ="locataire_nom" lot={lot} onSaisie={direct} enCours={enCours || enDirect} apercu={apercu} sansNote aGauche crayonADroite taille="text-[15px]" />
           <LiensLocataire nom={valChamp(lot.lot?.locataire_nom)} adresse={valChamp(lot.lot?.adresse)} />
         </div>
       );
-      case "activite": return <ChampFiche champ="locataire_activite" lot={lot} onSaisie={direct} enCours={enCours || enDirect} apercu={apercu} sansNote aGauche crayonADroite taille="text-[13.5px]" />;
+      case "activite": return <ChampFiche champ="locataire_activite" lot={lot} onSaisie={direct} enCours={enCours || enDirect} apercu={apercu} sansNote aGauche crayonADroite taille="text-[15px]" />;
       // Qualité de l'enseigne écrite à la main (10 nov. 2026, Jules) ; sans saisie, la signature calculée s'y lit.
       case "enseigne": {
         const saisie = lot.lot?.qualite_enseigne;
         const vu = saisie && !saisie.absent ? lot : { ...lot, lot: { ...lot.lot, qualite_enseigne: signature ? { valeur: signature, absent: false } : { absent: true } } };
-        return <ChampFiche champ="qualite_enseigne" lot={vu} onSaisie={direct} enCours={enCours || enDirect} apercu={apercu} sansNote aGauche crayonADroite taille="text-[13.5px]" />;
+        return <ChampFiche champ="qualite_enseigne" lot={vu} onSaisie={direct} enCours={enCours || enDirect} apercu={apercu} sansNote aGauche crayonADroite taille="text-[15px]" />;
       }
       // L'adresse sous l'emplacement (17 oct. 2026, Jules) : la changer déplace Street View et le plan, et l'emplacement repasse à vérifier.
       // Enregistrée tout de suite, comme le nom et l'activité (11 nov. 2026).
       case "emplacement":
         return (
           <div>
-            <ChampFiche champ="adresse" lot={lot} onSaisie={direct} enCours={enCours || enDirect} apercu={apercu} sansNote aGauche crayonADroite taille="text-[13.5px]" />
+            <ChampFiche champ="adresse" lot={lot} onSaisie={direct} enCours={enCours || enDirect} apercu={apercu} sansNote aGauche crayonADroite taille="text-[15px]" />
             {/* Plus de « Emplacement à qualifier » (11 nov. 2026, Jules) : la ligne seulement quand il est qualifié. */}
             {EMPLACEMENTS.find((e) => e.code === enr.emplacement) && <span className="mt-1 block text-[12.5px] text-craie">Emplacement {EMPLACEMENTS.find((e) => e.code === enr.emplacement).libelle}</span>}
           </div>
         );
       case "surface": return champ("surface_m2");
-      case "equipements": return <ChampFiche champ="equipements" lot={lot} onSaisie={direct} enCours={enCours || enDirect} apercu={apercu} sansNote aGauche crayonADroite taille="text-[13.5px]" />;
+      case "equipements": return <ChampFiche champ="equipements" lot={lot} onSaisie={direct} enCours={enCours || enDirect} apercu={apercu} sansNote aGauche crayonADroite taille="text-[15px]" />;
       // Le bail en texte libre (11 nov. 2026, Jules : « 12 ans ferme ») : l'IA le lit et le projet prend ce qu'elle en tire.
       // Tant que rien n'est écrit, la case montre ce que la fiche disait (type, échéance).
       case "bail": {
         const ecrit = lot.lot?.bail_texte;
-        const fiche = [valChamp(lot.lot?.bail_type), valChamp(lot.lot?.bail_echeance) ? `échéance ${valChamp(lot.lot?.bail_echeance)}` : null].filter(Boolean).join(", ");
+        const fiche = [valChamp(lot.lot?.bail_type), valChamp(lot.lot?.bail_echeance) ? `échéance le ${valChamp(lot.lot?.bail_echeance)}` : null].filter(Boolean).join(", ");
         const vu = ecrit && !ecrit.absent ? lot : { ...lot, lot: { ...lot.lot, bail_texte: fiche ? { valeur: fiche, absent: false } : { absent: true } } };
         const lu = ecrit && !ecrit.absent ? lot.lot?.bail_lu : null;
         const jour = (iso) => (iso ? iso.split("-").reverse().join("/") : null);
         const compris = lu ? [lu.duree_ferme_ans ? `${String(lu.duree_ferme_ans).replace(".", ",")} ans ferme` : null, lu.date_debut ? `début ${jour(lu.date_debut)}` : null, lu.date_echeance ? `échéance ${jour(lu.date_echeance)}` : null].filter(Boolean) : [];
         return (
           <div>
-            <ChampFiche champ="bail_texte" lot={vu} onSaisie={direct} enCours={enCours || enDirect} apercu={apercu} sansNote aGauche crayonADroite taille="text-[13.5px]" />
+            <ChampFiche champ="bail_texte" lot={vu} onSaisie={direct} enCours={enCours || enDirect} apercu={apercu} sansNote aGauche crayonADroite taille="text-[15px]" />
             {lu && <span className="mt-1 block text-[12.5px] text-brume">Pour le projet : {lu.type_bail}{compris.length ? ` · ${compris.join(" · ")}` : " · sans date"}</span>}
             <ResteDuBail echeance={lu?.date_echeance || valChamp(lot.lot?.bail_echeance)} />
           </div>
@@ -548,8 +565,7 @@ function TableauBien({ lot, emplacement = null, outils = null, dealId = null, ve
   // de l'un à l'autre. Une ligne sans valeur reste neutre et ne se clique pas. Plus de légende des couleurs.
   // Le 27 nov. 2026 (Jules : « plus comme le simulateur ») : l'état n'est plus la case colorée, mais un point devant le nom de la
   // ligne, menthe une fois vérifiée, sable tant que l'IA seule l'a lue ; toujours un clic pour passer de l'un à l'autre.
-  const POINT_ETAT = { ok: "bg-menthe", a_verifier: "bg-lu-ia", warning: "bg-lu-ia", no_go: "bg-lu-ia" };
-  const aVerifier = lignes.filter((l) => l.st !== "ok" && l.st in POINT_ETAT).length;
+  const POINT_ETAT = { ok: "bg-pos", a_verifier: "bg-alerte", warning: "bg-alerte", no_go: "bg-alerte" };
   return (
     <section>
       {(sousTitre || actions) && (
@@ -561,68 +577,64 @@ function TableauBien({ lot, emplacement = null, outils = null, dealId = null, ve
       <div className="flex flex-col items-center gap-1 px-2 pb-4 text-center lg:hidden">
         <p className="m-0 text-[13.5px] text-encre">{titre}</p>
       </div>
-      {/* L'emplacement à part, au-dessus du tableau (11 nov. 2026, Jules : « pas dans le tableau, séparé ») : sa propre carte. */}
-      {emplacement ? (
-        <div className={`mb-4 overflow-hidden ${VERRE}`}>
-          {outils && <div className="flex flex-wrap items-center gap-2 border-b border-trait px-4 py-3">{outils}</div>}
+      {/* Sans les cartes Google, les outils restent en tête (l'onglet Fiche de l'Analyse). */}
+      {!emplacement && outils && <div className="flex flex-wrap items-center gap-2 pb-4">{outils}</div>}
+      {/* L'emplacement en premier (4 déc. 2026, Jules : « mets en premier l'emplacement avec les intégrations Maps ») : sa
+          carte, son titre et l'adresse à droite, Street View et le plan dedans. */}
+      {emplacement && (
+        // Plus de carte autour (6 déc. 2026, Jules : « enlève la carte autour ; laisse le titre, l'adresse à droite et les deux
+        // intégrations ») : le titre et l'adresse au retrait des autres titres de la page, Street View et le plan dessous.
+        <section aria-label="Emplacement" className="mb-6">
+          <div className="flex items-baseline justify-between gap-3 px-1 pb-3">
+            <h2 className="k-section-titre">Emplacement</h2>
+            {adresseEmplacement && <span className="truncate text-[14px] text-ardoise">{adresseEmplacement}</span>}
+          </div>
+          {outils && <div className="flex flex-wrap items-center gap-2 px-1 pb-3.5">{outils}</div>}
           {emplacement}
-        </div>
-      ) : outils && <div className="flex flex-wrap items-center gap-2 pb-4">{outils}</div>}
-      {/* Les chiffres en tête, comme les indicateurs clés du simulateur (27 nov. 2026, Jules). */}
+        </section>
+      )}
+      {/* Puis les chiffres, dans une seule carte (4 déc. 2026, Jules). */}
       <ChiffresCles fai={fai} tva={tva} loyer={loyerFiche} surface={valChamp(lot.lot?.surface_m2)} simulateur={lot.simulateur || null} />
-      <div className={`relative overflow-hidden ${VERRE}`} style={colonnes.style}>
-        {/* L'en-tête de la carte, comme « Tableau annuel détaillé » : le nom, et ce qui reste à vérifier. */}
-        <div className="flex h-10 items-center justify-between gap-3 border-b border-trait px-4">
-          <p className="m-0 text-[13.5px] text-encre">{titre}</p>
-          {aVerifier > 0 && <p className="m-0 flex items-center gap-1.5 text-[12.5px] text-ardoise"><span className="h-1.5 w-1.5 rounded-full bg-lu-ia" />{aVerifier} à vérifier</p>}
-        </div>
-        <div className={`grid h-[35px] items-center ${COLONNES_FICHE} ${CELLULES_FICHE} text-[12.5px] text-ardoise max-lg:hidden lg:[&>*]:flex lg:[&>*]:h-full lg:[&>*]:items-center`}>
-          <span className="relative">Ligne<Poignee cote="right" onPointerDown={colonnes.tirer("critere", 1)} /></span><span>Valeur</span><span className="relative">Notes<Poignee cote="left" onPointerDown={colonnes.tirer("notes", -1)} /></span>
-        </div>
-        <div className="k-cascade">
-          {lignes.map(({ id, element, c, cMarche, st, decision, avecMarche: cleMarche }) => {
-            const modifiable = !!(c && onVerifier) && st !== "vide" && st !== "info";
-            const enChangement = c && enVerification === cleLigne(c);
-            const etat = !modifiable ? null : st === "ok" ? `Vérifié${decision?.par ? ` par ${decision.par.split("@")[0]}` : ""} · cliquer pour revenir à « lu par l'IA »` : "Lu par l'IA · cliquer quand c'est vérifié";
-            const aide = [c?.critere ? `${c.critere}${c.groupe ? ` · ${c.groupe}` : ""}` : null, etat].filter(Boolean).join("\n");
-            return (
-              <React.Fragment key={id}>
-                <div className={`grid ${COLONNES_FICHE} ${CELLULES_FICHE} border-t border-trait py-2.5 transition-colors hover:bg-encre/[0.03] max-lg:grid-cols-1 max-lg:gap-y-1.5 lg:[&>*]:py-2.5`}>
-                  {/* Un clic sur la case fait tourner le statut : OK, À vérifier, Bloquant (18 oct. 2026, Jules). */}
-                  <button type="button" disabled={!modifiable || enChangement} title={aide || undefined}
-                    onClick={() => { if (!modifiable) return; const suivant = st === "ok" ? "a_verifier" : "ok"; onVerifier(cleLigne(c), suivant); if (cMarche) onVerifier(cleLigne(cMarche), suivant); }}
-                    className="group/etat m-0 flex select-none items-start justify-between gap-2 text-left text-[13.5px] font-normal leading-[1.4] text-encre transition-colors disabled:cursor-default"
-                    style={{ background: "transparent" }}>
-                    <span className="flex items-start gap-2.5">
-                      <span aria-hidden className={`mt-[6px] h-2 w-2 flex-none rounded-full transition-transform ${POINT_ETAT[st] || "border border-bord-doux"} ${modifiable ? "group-hover/etat:scale-125" : ""}`} />
-                      {element}
-                    </span>
-                    {enChangement && <Loader2 className="mt-1 h-3.5 w-3.5 flex-none animate-spin" aria-label="Changement en cours" />}
-                  </button>
-                  {/* Pas de crayon : le texte se clique pour le modifier (11 nov. 2026, Jules). Le repère group/val sert au mot du marché. */}
-                  <div className="group/val relative min-w-0 break-words text-[13.5px] leading-[1.4] [&_*]:whitespace-normal">{valeur(id)}</div>
-                  <div className="min-w-0">
-                    {/* Vérifiée (couleur du design), la ligne perd ses notes calculées, comme l'Analyse (5 nov. 2026, Jules) ; une
-                        note écrite à la main reste. */}
-                    <NotesLigne
-                      textes={st === "ok" ? [] : [...(lot.notes?.[id]?.textes || []), ...(cleMarche ? lot.notes?.[`${id}_marche`]?.textes || [] : []), ...(cleMarche && marche?.[cleMarche]?.jugement ? notesMarche(marche?.[cleMarche], marche) : [])]}
-                      manuelle={lot.notes_manuelles?.[id] || null}
-                      onNoter={onNoter ? (texte) => onNoter(id, texte) : null}
-                      enCours={enNote === id}
-                    />
-                  </div>
-                </div>
-                {cleMarche && marche?.[cleMarche] && (
-                  <Depliant ouvert={source === cleMarche}>
-                    <div className="border-t border-trait bg-fond/40"><SourceMarche marche={marche[cleMarche]} /></div>
-                  </Depliant>
-                )}
-              </React.Fragment>
-            );
-          })}
-          {dealId && <LigneVerdict dealId={dealId} initial={verdictChoisi} texteInitial={verdictTexte} apercu={apercu} />}
-        </div>
-      </div>
+      {/* Le tableau de l'Analyse (5 déc. 2026, Jules : « applique aussi à Bien et contexte le nouveau style de tableau ») :
+          Ligne (le trait d'état devant : vert vérifié, rouge à vérifier, gris lu ; un clic le fait tourner), Valeur (les
+          champs, le marché, les liens du locataire), Notes, et « ··· » à droite ; le Verdict en dernière ligne. */}
+      <TableauAnalyse titre={titre} limite={null} avecSource={false} colonnes={["Ligne", "Valeur", "Notes"]} contexte={titre}
+        // Plus de pastille « N à vérifier » à droite du titre (6 déc. 2026, Jules) : le trait rouge devant chaque ligne suffit.
+        lignes={lignes.map(({ id, element, c, cMarche, st, decision, avecMarche: cleMarche }) => {
+          const modifiable = !!(c && onVerifier) && st !== "vide" && st !== "info";
+          const enChangement = c && enVerification === cleLigne(c);
+          const etat = !modifiable ? null : st === "ok" ? `Vérifié${decision?.par ? ` par ${decision.par.split("@")[0]}` : ""} · cliquer pour revenir à « lu par l'IA »` : "Lu par l'IA · cliquer quand c'est vérifié";
+          const aide = [c?.critere ? `${c.critere}${c.groupe ? ` · ${c.groupe}` : ""}` : null, etat].filter(Boolean).join("\n");
+          return {
+            id,
+            intitule: element,
+            valeurNode: <div className="group/val relative min-w-0 break-words text-[15px] leading-[22px] [&_*]:whitespace-normal">{valeur(id)}</div>,
+            detail: null,
+            // Des valeurs courtes, avec liens et marché : pas de coupe à deux lignes.
+            sansLimite: true,
+            aUneNote: true,
+            notes: () => (
+              <NotesLigne
+                textes={st === "ok" ? [] : [...(lot.notes?.[id]?.textes || []), ...(cleMarche ? lot.notes?.[`${id}_marche`]?.textes || [] : []), ...(cleMarche && marche?.[cleMarche]?.jugement ? notesMarche(marche?.[cleMarche], marche) : [])]}
+                manuelle={lot.notes_manuelles?.[id] || null}
+                onNoter={onNoter ? (texte) => onNoter(id, texte) : null}
+                enCours={enNote === id}
+              />
+            ),
+            repere: {
+              ton: st === "ok" ? "pos" : POINT_ETAT[st] ? "neg" : "ia",
+              mot: st === "ok" ? "Vérifié" : POINT_ETAT[st] ? "À vérifier" : "Lu par l'IA",
+              title: aide || undefined,
+              onClick: modifiable && !enChangement ? () => { const suivant = st === "ok" ? "a_verifier" : "ok"; onVerifier(cleLigne(c), suivant); if (cMarche) onVerifier(cleLigne(cMarche), suivant); } : null,
+            },
+            sousLigne: cleMarche && marche?.[cleMarche] ? (
+              <Depliant ouvert={source === cleMarche}>
+                <div className="border-t border-divider"><SourceMarche marche={marche[cleMarche]} /></div>
+              </Depliant>
+            ) : null,
+          };
+        })}
+        pied={dealId && avecVerdict ? <LigneVerdict dealId={dealId} initial={verdictChoisi} texteInitial={verdictTexte} apercu={apercu} /> : null} />
     </section>
   );
 }
@@ -657,15 +669,16 @@ function LigneVerdict({ dealId, initial = "", texteInitial = "", apercu = false 
       .catch((e) => { setTexte(avant); toast.error(e?.message || "Commentaire non enregistré"); });
   };
   return (
-    <div className={`grid ${COLONNES_FICHE} ${CELLULES_FICHE} border-t border-trait py-2.5 max-lg:grid-cols-1 max-lg:gap-y-1.5 lg:[&>*]:py-[7px]`}>
-      <span className="text-[13.5px] leading-[1.4] text-encre">Verdict</span>
+    // Au dessin du tableau de l'Analyse (5 déc. 2026) : ses colonnes, son filet, l'intitulé en 15 px.
+    <div className="grid items-start gap-5 border-t border-divider py-[15px] pl-[28px] max-lg:grid-cols-1 max-lg:gap-y-1.5 lg:[grid-template-columns:var(--k-grille)]" style={{ "--k-grille": GRILLE_TABLEAU }}>
+      <span className="text-[15px] leading-[22px] text-encre">Verdict</span>
       <div className="min-w-0">
-        {/* Le verdict retenu en pervenche pleine, texte foncé dessus (30 nov. 2026, Jules), quel qu'il soit : plus la teinte de chaque verdict. */}
+        {/* Les verdicts en pastilles rondes, comme Graphiques, Revente, Négociation (6 déc. 2026, Jules : « exactement pareil, sauf
+            que c'est dans le tableau ») : le retenu sur `seg-on`. Avant : en pervenche pleine (30 nov.). */}
         <div role="group" aria-label="Verdict du dossier" className="flex flex-wrap gap-1.5">
           {Object.entries(VERDICTS).map(([cle, v]) => (
             <button key={cle} type="button" disabled={apercu} aria-pressed={choisi === cle} onClick={() => choisir(cle)}
-              className={`rounded-full border px-3 py-0.5 text-[12.5px] transition-colors disabled:cursor-default ${choisi === cle ? "border-pervenche bg-pervenche text-sur-pervenche" : "border-trait text-ardoise hover:text-encre"}`}
-              style={choisi === cle ? undefined : { background: "transparent" }}>
+              className="k-pastille-ronde k-pastille-ronde--texte disabled:cursor-default">
               {v.libelle}
             </button>
           ))}
@@ -1092,7 +1105,7 @@ export function JournalSuivi({ suivi }) {
 export function CarteEmplacement({ lot, dealId = null, apercu = false }) {
   if (!lot || apercu) return null;
   return (
-    <div className="p-2 lg:p-4">
+    <div>
       <VuesLieu lot={lot} enr={lot.enrichissement || {}} coteACote dealId={dealId} />
     </div>
   );
@@ -1308,9 +1321,9 @@ export function ChampFiche({ champ, lot, onSaisie, enCours, apercu = false, sans
       onClick={() => modifiable && setEdition(texteBrut(champ, c))}
       disabled={!modifiable || (enCours && !crayonADroite)}
       aria-label={modifiable ? "Modifier" : c?.citation || undefined} title={modifiable ? "Modifier" : c?.citation || undefined}
-      className={`group inline-flex min-w-0 items-baseline gap-2 tabular-nums disabled:cursor-default ${aGauche ? `text-left font-normal ${taille || "text-[15px]"}` : `text-right font-light ${taille || "text-[13.5px]"}`} ${absent && optimiste === null ? "text-brume" : teinte || "text-encre"}`}
+      className={`group inline-flex min-w-0 items-baseline gap-2 disabled:cursor-default ${aGauche ? `text-left font-normal ${taille || "text-[15px]"}` : `text-right font-light tabular-nums ${taille || "text-[13.5px]"}`} ${absent && optimiste === null ? (aGauche ? "text-ardoise" : "text-brume") : teinte || "text-encre"}`}
     >
-      <span className="truncate">{optimiste !== null ? (optimiste || "non renseigné") : absent ? "non renseigné" : afficherValeur(champ, c.valeur)}</span>
+      <span className="truncate">{optimiste !== null ? (optimiste || "Non renseigné") : absent ? "Non renseigné" : <AvecUnite texte={afficherValeur(champ, c.valeur)} />}</span>
       {!sansNote && !absent && c.confiance === "basse" && <span className="text-[11px] text-ambre font-normal">confiance basse</span>}
       {c?.en_attente ? <span className="text-[11px] text-menthe font-normal">modifié</span> : !sansNote && !absent && c.saisi_a_la_main && <span className="text-[11px] text-ambre font-normal">saisi à la main</span>}
       {/* Dans le tableau, pas de crayon : on clique le texte (11 nov. 2026, Jules). */}
@@ -1318,6 +1331,15 @@ export function ChampFiche({ champ, lot, onSaisie, enCours, apercu = false, sans
       {spinner}
     </button>
   );
+}
+
+/** Un montant affiché « 1 650 000 € » : l'euro en petit et en gris, comme les chiffres du design system (4 déc. 2026). */
+function AvecUnite({ texte }) {
+  // L'espace fine de toLocaleString se resserre hors chiffres tabulaires (« 1650 000 ») : une espace insécable pleine.
+  const t = String(texte ?? "").replace(/\u202f/g, "\u00a0");
+  const m = t.match(/^(.*\d)\s?(€(?:\/m²)?(?:\/an)?)$/);
+  if (!m) return t;
+  return <>{m[1]}<span className="text-[13px] text-ardoise"> {m[2]}</span></>;
 }
 
 // Un champ vient d'être changé : le verdict, les rendements et le simulateur
@@ -1332,8 +1354,55 @@ export function BandeauRecalcul({ actif }) {
   );
 }
 
+/**
+ * La fiche commerciale et la calculatrice ouvertes depuis l'en-tête du dossier (maquettes Pré-analyse et Data room, 4 déc.
+ * 2026) : posées une fois par WorkflowDeal, elles répondent à « klocka:outil-preanalyse » à toutes les étapes.
+ */
+export function OutilsDuDossier({ dossier }) {
+  const lot = dossier?.lots?.[0] || null;
+  const [ficheOuverte, setFicheOuverte] = useState(false);
+  const [calculatrice, setCalculatrice] = useState(false);
+  const [calculSaisi, setCalculSaisi] = useState({});
+  useEffect(() => {
+    const ouvrir = (e) => {
+      if (e.detail?.deal_id && e.detail.deal_id !== dossier?.deal_id) return;
+      if (e.detail?.outil === "fiche") setFicheOuverte(true);
+      if (e.detail?.outil === "calculatrice") setCalculatrice((x) => !x);
+    };
+    window.addEventListener("klocka:outil-preanalyse", ouvrir);
+    return () => window.removeEventListener("klocka:outil-preanalyse", ouvrir);
+  }, [dossier?.deal_id]);
+  return (
+    <>
+      {ficheOuverte && <PanneauFiche dossier={dossier} onFermer={() => setFicheOuverte(false)} />}
+      {calculatrice && (
+        <FenetreCalculatrice lu={{ prix: lot ? prixDuLot(lot).fai : null, loyer_an: lot ? valChamp(lot.lot?.loyer_annuel_ht_hc) : null }}
+          saisi={calculSaisi} setSaisi={setCalculSaisi} onFermer={() => setCalculatrice(false)} />
+      )}
+    </>
+  );
+}
+
+/** Pure : sous « Résumé », la date d'arrivée de la fiche et le nom du dossier (« Fiche reçue le 2 déc. · KFC Lyon »). */
+export function infoResume(dossier) {
+  const d = dossier?.cree_le ? new Date(dossier.cree_le) : null;
+  const date = d && !Number.isNaN(d.getTime()) ? `Fiche reçue le ${d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}` : null;
+  const nom = String(dossier?.nom || dossier?.titre || "").replace(/\s+[-–—]\s+/g, " ").trim();
+  return [date, nom].filter(Boolean).join(" · ") || null;
+}
+
+/** Pure : l'adresse du lot en une ligne (« 12 rue de la République, 69002 Lyon »). */
+export function adresseLisible(lot) {
+  const a = lot?.lot?.adresse?.valeur;
+  if (!a || typeof a !== "object") return null;
+  const ville = [a.code_postal, a.ville].filter(Boolean).join(" ");
+  return [a.rue, ville].filter(Boolean).join(", ") || null;
+}
+
 // `sansCarte` : sans la carte Google Maps de l'emplacement (l'onglet Fiche de l'Analyse, 13 nov. 2026, Jules).
-export function CarteLot({ lot, dossier, onSaisie, onRefresh, enCours, apercu = false, sansSimulateur = false, apresModes = null, sansCarte = false }) {
+// `outilsEnHaut` : « Voir la fiche » et « Calculatrice » sont dans l'en-tête du dossier (maquette Pré-analyse, 4 déc. 2026),
+// ouverts par OutilsDuDossier ; la carte ne montre plus les siens.
+export function CarteLot({ lot, dossier, onSaisie, onRefresh, enCours, apercu = false, sansSimulateur = false, apresModes = null, sansCarte = false, outilsEnHaut = false, sansOutils = false }) {
   // Vérifier un critère à la main : vert, jaune, ou retour au calcul.
   // Changer la couleur d'une ligne ne recalcule rien (5 nov. 2026, Jules : « juste on change la couleur ») : l'écran la
   // change tout de suite, le serveur l'enregistre derrière, le dossier n'est pas relu. Un échec la remet.
@@ -1369,22 +1438,27 @@ export function CarteLot({ lot, dossier, onSaisie, onRefresh, enCours, apercu = 
       <div>
         <main className="min-w-0">
           {/* La fiche du bien : un tableau au dessin des grilles du bail. */}
-          <section className="pb-8">
+          <section className={outilsEnHaut ? "" : "pb-8"}>
             <BandeauRecalcul actif={enCours} />
             <TableauBien
-              outils={(
+              info={infoResume(dossier)}
+              avecVerdict={!outilsEnHaut}
+              adresseEmplacement={adresseLisible(lot)}
+              outils={outilsEnHaut || sansOutils ? null : (
                 // « Voir la fiche » et « Calculatrice » en haut de la carte de Street View et du plan (27 nov. 2026, Jules :
                 // « mets Voir la fiche et tout dans la même carte que les trucs Maps ; Calculatrice écrit, pas juste l'icône »),
                 // à la place de l'interrupteur Fiche / Tableau ; la pilule Projet à leur droite (11 nov. 2026).
                 <>
                   {boutonFicheSource(dossier) && (
+                    // Les boutons en verre de l'en-tête de la Pré-analyse (5 déc. 2026, Jules : « dans Bien et contexte, Voir la
+                    // fiche et Calculatrice doivent avoir le bon style ») : `k-btn--verre`, l'icône devant le mot.
                     <button type="button" onClick={() => setFicheOuverte(true)} aria-expanded={ficheOuverte}
-                      className="k-verre-plein inline-flex h-9 w-fit items-center gap-2 rounded-full px-4 text-[13.5px] text-encre hover:!border-bord-vif">
+                      className="k-btn k-btn--verre w-fit !pl-3.5 !pr-4 !text-[14px] !font-medium">
                       Voir la fiche
                     </button>
                   )}
                   <button type="button" onClick={() => setCalculatrice((x) => !x)} aria-pressed={calculatrice}
-                    className={`k-verre-plein inline-flex h-9 w-fit items-center gap-2 rounded-full px-4 text-[13.5px] transition-colors ${calculatrice ? "!border-menthe/60 text-menthe" : "text-encre hover:!border-bord-vif"}`}>
+                    className={`k-btn k-btn--verre w-fit !pl-3.5 !pr-4 !text-[14px] !font-medium ${calculatrice ? "!bg-ctl" : ""}`}>
                     Calculatrice
                   </button>
                   {apresModes}
@@ -1424,7 +1498,7 @@ export function CarteLot({ lot, dossier, onSaisie, onRefresh, enCours, apercu = 
               <h2 className="m-0 text-[18px] font-semibold">Simulateur</h2>
               <span className="text-[12.5px] text-brume">pré-rempli avec ce dossier, tous les paramètres sont manipulables</span>
             </div>
-            <SimulateurDossier parametres={lot.simulateur} dealId={dossier?.deal_id || null} lotIndex={lot.index ?? 0} onEnregistre={onRefresh} />
+            <SimulateurDossier contexteIA={contexteDuLot(lot)} parametres={lot.simulateur} dealId={dossier?.deal_id || null} lotIndex={lot.index ?? 0} onEnregistre={onRefresh} />
           </section>
           )}
 
@@ -1451,9 +1525,11 @@ function LiensLocataire({ nom, adresse }) {
     ["Annuaire des entreprises", `https://annuaire-entreprises.data.gouv.fr/rechercher?terme=${q(n)}`],
   ];
   return (
-    <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
+    // En pastilles (maquette Pré-analyse, 4 déc. 2026) : 26 px, fond `ctl`, flèche en haut à droite.
+    <div className="mt-1.5 flex flex-wrap gap-1.5">
       {liens.map(([libelle, url]) => (
-        <a key={libelle} href={url} target="_blank" rel="noopener noreferrer" className="text-[12.5px] text-ardoise no-underline hover:text-encre">{libelle} ↗</a>
+        <a key={libelle} href={url} target="_blank" rel="noopener noreferrer"
+          className="inline-flex h-[26px] items-center gap-1 rounded-full bg-ctl px-2.5 text-[12px] text-encre no-underline transition-colors hover:bg-seg-on">{libelle}<ArrowUpRight className="h-2.5 w-2.5" strokeWidth={2.4} /></a>
       ))}
     </div>
   );

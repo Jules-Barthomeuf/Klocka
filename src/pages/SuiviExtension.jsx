@@ -5,7 +5,8 @@ import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/avis";
 import OngletsSuivi from "@/components/OngletsSuivi";
 import { axe, BarresHorizontales, Bulle, Cadre, Chiffre, useCouleurs } from "@/components/monitoring/GraphesAppels";
-import { Filtres, TitrePage } from "@/components/mandataire/elements";
+import { TitrePage } from "@/components/mandataire/elements";
+import { FiltresSuivi, PAGE_SUIVI, TABLEAU } from "@/components/monitoring/DessinSuivi";
 import Chargement from "@/components/ui/Chargement";
 
 // Le Suivi de l'extension (29 nov. 2026, Jules : « mesurer pour moi le taux d'adoption » ; « des petits pouces pour
@@ -19,7 +20,12 @@ const pct = (v) => (v == null ? "—" : `${v} %`);
 const prenom = (email) => String(email || "").split("@")[0].split(".")[0].replace(/^./, (c) => c.toUpperCase());
 const semaineCourte = (lundi) => new Date(`${lundi}T12:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
 const quand = (iso) => (iso ? new Date(iso).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
-const titrePartie = "m-0 mb-3 mt-8 text-[11px] uppercase tracking-[.14em] text-brume first:mt-2";
+// Les trois parties (Adoption, Qualité, Impact) en titres de section, au-dessus des titres de bloc (6 déc. 2026) :
+// plus de petites capitales grises ; la question en `ardoise` à la suite.
+const titrePartie = "m-0 mb-5 mt-16 font-titre text-[24px] font-medium leading-8 tracking-[-0.01em] text-encre";
+const Partie = ({ titre, question }) => <h2 className={titrePartie}>{titre}<span className="ml-2.5 font-sans text-[15px] font-normal tracking-normal text-ardoise">{question}</span></h2>;
+// Les rangées de blocs sans carte : plus d'air entre eux.
+const RANGEE = "mt-10 grid gap-x-12 gap-y-10 md:grid-cols-2";
 
 // Les notes en étoiles (1er déc. 2026, Jules : « cinq étoiles, des demies aussi ; le but, c'est qu'il ait de plus en
 // plus de bonnes notes ») : une note sur 5, à la virgule.
@@ -42,7 +48,7 @@ function NoteParSemaine({ semaines, c }) {
             </LineChart>
           </ResponsiveContainer>
         </div>
-      ) : <p className="m-0 text-[12.5px] text-brume">Aucune note sur la période.</p>}
+      ) : <p className="m-0 text-[13.5px] text-ardoise">Aucune note sur la période.</p>}
     </Cadre>
   );
 }
@@ -52,10 +58,10 @@ function Moyennes({ titre, lignes, c }) {
   return (
     <Cadre titre={titre}>
       {lignes.length ? (
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2.5">
           {lignes.map((l) => (
-            <div key={l.nom} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 text-[12.5px]" title={`${l.nom} : ${surCinq(l.moyenne)}`}>
-              <span className="truncate text-craie">{l.nom}</span>
+            <div key={l.nom} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 text-[14px] leading-5" title={`${l.nom} : ${surCinq(l.moyenne)}`}>
+              <span className="truncate text-encre">{l.nom}</span>
               <span className="tabular-nums text-encre">{surCinq(l.moyenne)}</span>
               <span className="col-span-2 mt-1 h-1.5 overflow-hidden rounded-full" style={{ background: c.trait }}>
                 <span className="block h-full rounded-full" style={{ width: `${((l.moyenne || 0) / 5) * 100}%`, background: c.menthe }} />
@@ -63,29 +69,30 @@ function Moyennes({ titre, lignes, c }) {
             </div>
           ))}
         </div>
-      ) : <p className="m-0 text-[12.5px] text-brume">Aucune note sur la période.</p>}
+      ) : <p className="m-0 text-[13.5px] text-ardoise">Aucune note sur la période.</p>}
     </Cadre>
   );
 }
 
 function Retention({ lignes }) {
-  const cellule = (v) => <td className="px-3 py-2 text-right tabular-nums">{v == null ? <span className="text-brume">·</span> : <span className={v >= 50 ? "text-encre" : "text-ardoise"}>{v} %</span>}</td>;
+  const cellule = (v) => <td className={`${TABLEAU.td} text-right`}>{v == null ? <span className="text-ardoise">·</span> : <span className={v >= 50 ? "text-encre" : "text-ardoise"}>{v} %</span>}</td>;
   return (
     <Cadre titre="Rétention" aide="Ceux qui ont commencé une semaine, encore là une, deux, trois semaines après. C'est ce qui sépare la curiosité de l'habitude.">
       {lignes.length ? (
-        <table className="w-full border-collapse text-[13.5px]">
-          <thead><tr className="text-[12.5px] text-ardoise"><th className="px-3 py-1.5 text-left font-normal">Première semaine</th><th className="px-3 py-1.5 text-right font-normal">Personnes</th><th className="px-3 py-1.5 text-right font-normal">S + 1</th><th className="px-3 py-1.5 text-right font-normal">S + 2</th><th className="px-3 py-1.5 text-right font-normal">S + 3</th></tr></thead>
+        // Au dessin des tableaux de l'Analyse (6 déc. 2026).
+        <table className={TABLEAU.table}>
+          <thead><tr><th className={`${TABLEAU.th} text-left`}>Première semaine</th><th className={`${TABLEAU.th} text-right`}>Personnes</th><th className={`${TABLEAU.th} text-right`}>S + 1</th><th className={`${TABLEAU.th} text-right`}>S + 2</th><th className={`${TABLEAU.th} text-right`}>S + 3</th></tr></thead>
           <tbody>
             {lignes.map((l) => (
-              <tr key={l.semaine} className="border-t border-trait text-craie">
-                <td className="px-3 py-2">Semaine du {semaineCourte(l.semaine)}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{l.personnes}</td>
+              <tr key={l.semaine} className={TABLEAU.ligne}>
+                <td className={`${TABLEAU.td} text-left !text-[15px]`}>Semaine du {semaineCourte(l.semaine)}</td>
+                <td className={`${TABLEAU.td} text-right`}>{l.personnes}</td>
                 {cellule(l.s1)}{cellule(l.s2)}{cellule(l.s3)}
               </tr>
             ))}
           </tbody>
         </table>
-      ) : <p className="m-0 text-[13.5px] text-brume">Personne ne s'en est encore servi.</p>}
+      ) : <p className="m-0 text-[13.5px] text-ardoise">Personne ne s'en est encore servi.</p>}
     </Cadre>
   );
 }
@@ -100,15 +107,16 @@ function Temps({ temps }) {
     onSuccess: () => { toast.success("Temps enregistrés"); qc.invalidateQueries({ queryKey: ["suivi-extension"] }); },
     onError: (e) => toast.error(e?.message || "Les temps n'ont pas été enregistrés."),
   });
-  const champ = "h-9 w-20 rounded-[10px] border border-bord-doux bg-transparent px-2.5 text-right text-[14px] tabular-nums text-encre outline-none focus:border-menthe";
+  // Les champs sur le fond des pastilles (`ctl`), sans liseré (6 déc. 2026).
+  const champ = "h-9 w-20 rounded-[10px] border-0 bg-ctl px-2.5 text-right text-[14px] tabular-nums text-encre outline-none focus:ring-1 focus:ring-encre/30";
   return (
     <Cadre titre="Le temps d'un mail" aide="Chronométré à la main : d'abord sans l'extension, sur une dizaine de mails clients, puis avec. C'est la base des heures gagnées.">
       <div className="flex flex-wrap items-end gap-4">
-        <label className="flex flex-col gap-1 text-[12.5px] text-ardoise">Sans l'extension<span className="flex items-center gap-2"><input className={champ} inputMode="decimal" value={sans} onChange={(e) => setSans(e.target.value)} placeholder="6" /> <span className="text-[13.5px] text-craie">min</span></span></label>
-        <label className="flex flex-col gap-1 text-[12.5px] text-ardoise">Avec l'extension<span className="flex items-center gap-2"><input className={champ} inputMode="decimal" value={avec} onChange={(e) => setAvec(e.target.value)} placeholder="2" /> <span className="text-[13.5px] text-craie">min</span></span></label>
+        <label className="flex flex-col gap-1 text-[13px] text-ardoise">Sans l'extension<span className="flex items-center gap-2"><input className={champ} inputMode="decimal" value={sans} onChange={(e) => setSans(e.target.value)} placeholder="6" /> <span className="text-[13.5px] text-craie">min</span></span></label>
+        <label className="flex flex-col gap-1 text-[13px] text-ardoise">Avec l'extension<span className="flex items-center gap-2"><input className={champ} inputMode="decimal" value={avec} onChange={(e) => setAvec(e.target.value)} placeholder="2" /> <span className="text-[13.5px] text-craie">min</span></span></label>
         <button type="button" onClick={() => garder.mutate()} disabled={garder.isPending} className="inline-flex h-9 items-center rounded-full bg-menthe px-4 text-[13.5px] text-sur-menthe hover:bg-menthe-survol disabled:opacity-50">Enregistrer</button>
       </div>
-      {temps?.le && <p className="m-0 mt-3 text-[12.5px] text-brume">Saisi le {quand(temps.le)}{temps.par ? ` par ${prenom(temps.par)}` : ""}.</p>}
+      {temps?.le && <p className="m-0 mt-3 text-[12.5px] text-ardoise">Saisi le {quand(temps.le)}{temps.par ? ` par ${prenom(temps.par)}` : ""}.</p>}
     </Cadre>
   );
 }
@@ -121,22 +129,22 @@ const PAR_PAGE = 30;
 
 function Message({ m }) {
   if (m.de === "moi") {
-    return <div className="flex justify-end"><div className="max-w-[80%] whitespace-pre-wrap rounded-[16px] rounded-br-[6px] bg-barre px-4 py-2.5 text-[13.5px] leading-[1.55] text-encre">{m.texte}</div></div>;
+    return <div className="flex justify-end"><div className="max-w-[80%] whitespace-pre-wrap rounded-[16px] rounded-br-[6px] bg-ctl px-4 py-2.5 text-[14px] leading-[1.55] text-encre">{m.texte}</div></div>;
   }
   const b = m.brouillon;
   return (
     <div className="flex max-w-[88%] flex-col gap-1.5">
-      {m.fait && <span className="text-[12.5px] text-brume">{m.fait}</span>}
-      {m.texte && <span className={`whitespace-pre-line text-[13.5px] leading-[1.55] ${m.erreur ? "text-corail" : "text-ardoise"}`}>{m.texte}</span>}
+      {m.fait && <span className="text-[12.5px] text-ardoise">{m.fait}</span>}
+      {m.texte && <span className={`whitespace-pre-line text-[14px] leading-[1.55] ${m.erreur ? "text-neg" : "text-craie"}`}>{m.texte}</span>}
       {b && (
-        <div className="rounded-[10px] bg-rail px-3.5 py-2.5">
-          <span className="block text-[12px] text-brume">
+        <div className="k-voile-carte rounded-[14px] px-3.5 py-2.5">
+          <span className="block text-[12.5px] text-ardoise">
             {b.pose ? `Écrit dans ${CANAUX[b.site] || "la case"}` : "À copier"}{b.a ? ` · À : ${b.a}` : ""}{b.objet ? ` · Objet : ${b.objet}` : ""}
           </span>
-          <span className="mt-1 block whitespace-pre-line text-[13.5px] leading-[1.55] text-craie">{b.texte}</span>
+          <span className="mt-1 block whitespace-pre-line text-[14px] leading-[1.55] text-encre">{b.texte}</span>
         </div>
       )}
-      {m.proposition && <span className="text-[12.5px] text-brume">Proposition de rangement · {m.proposition === "rangee" ? "rangée" : m.proposition === "laissee" ? "laissée" : "ouverte"}</span>}
+      {m.proposition && <span className="text-[12.5px] text-ardoise">Proposition de rangement · {m.proposition === "rangee" ? "rangée" : m.proposition === "laissee" ? "laissée" : "ouverte"}</span>}
       {typeof m.note === "number" && <span className="text-[12.5px] text-or">{etoilesTexte(m.note)}</span>}
     </div>
   );
@@ -145,9 +153,9 @@ function Message({ m }) {
 function Discussion({ id }) {
   const { data, isLoading, error } = useQuery({ queryKey: ["suivi-extension-discussion", id], queryFn: () => base44.request("GET", `/api/suivi/extension/discussions/${encodeURIComponent(id)}`), staleTime: 30_000 });
   if (isLoading) return <div className="py-3"><Chargement /></div>;
-  if (error || !data) return <p className="m-0 py-3 text-[13.5px] text-brume">{error?.message || "Discussion introuvable."}</p>;
+  if (error || !data) return <p className="m-0 py-3 text-[13.5px] text-ardoise">{error?.message || "Discussion introuvable."}</p>;
   return (
-    <div className="flex flex-col gap-3 pb-2 pt-3">
+    <div className="flex flex-col gap-3 px-2 pb-4 pt-3">
       {data.messages.map((m) => <Message key={m.id} m={m} />)}
     </div>
   );
@@ -164,17 +172,17 @@ function Discussions({ jours }) {
   const liste = data.discussions.filter((d) => qui === "tous" || d.par === qui);
   return (
     <>
-      <h2 className={titrePartie}>Discussions · ce qu'ils lui demandent</h2>
+      <Partie titre="Discussions" question="ce qu'ils lui demandent" />
       <Cadre titre="Les discussions de l'extension" aide="Ce que chacun a écrit à l'extension et ce qu'elle a répondu, en lecture. Seul le chat est gardé, pas le mail ni la conversation lus à l'écran."
-        droite={personnes.length > 1 ? <Filtres label="Personne" valeur={qui} onChange={(v) => { setQui(v); setN(PAR_PAGE); }} options={[["tous", "Tout le monde"], ...personnes]} /> : null}>
+        droite={personnes.length > 1 ? <FiltresSuivi label="Personne" valeur={qui} onChange={(v) => { setQui(v); setN(PAR_PAGE); }} options={[["tous", "Tout le monde"], ...personnes]} /> : null}>
         {liste.length ? (
           <div className="flex flex-col">
             {liste.slice(0, n).map((d) => (
-              <div key={d.id} className="border-t border-trait first:border-t-0">
+              <div key={d.id} className="border-t border-divider first:border-t-0">
                 <button type="button" onClick={() => setOuverte(ouverte === d.id ? null : d.id)} aria-expanded={ouverte === d.id}
-                  className="flex w-full flex-col gap-1 bg-transparent py-3 text-left">
-                  <span className="line-clamp-1 text-[13.5px] text-craie">{d.premiere || "Discussion"}</span>
-                  <span className="text-[12.5px] text-brume">
+                  className={`flex w-full flex-col gap-1 rounded-none border-0 px-2 py-3 text-left transition-colors hover:!bg-encre/[0.05] ${ouverte === d.id ? "!bg-encre/[0.05]" : ""}`} style={{ background: "transparent" }}>
+                  <span className="line-clamp-1 text-[15px] text-encre">{d.premiere || "Discussion"}</span>
+                  <span className="text-[12.5px] text-ardoise">
                     {nom(d)} · {MODES[d.mode] || d.mode}{d.canal ? ` · ${CANAUX[d.canal] || d.canal}` : ""}{d.titre ? ` · ${d.titre}` : ""} · {d.nb} message{d.nb > 1 ? "s" : ""} · {quand(d.maj_le)}
                     {d.moyenne != null && <> · <span className="text-or">{etoilesTexte(d.moyenne)}</span></>}
                   </span>
@@ -182,9 +190,9 @@ function Discussions({ jours }) {
                 {ouverte === d.id && <Discussion id={d.id} />}
               </div>
             ))}
-            {liste.length > n && <button type="button" onClick={() => setN(n + PAR_PAGE)} className="mt-2 self-start bg-transparent text-[13px] text-ardoise hover:text-encre">Voir les {Math.min(PAR_PAGE, liste.length - n)} suivantes</button>}
+            {liste.length > n && <button type="button" onClick={() => setN(n + PAR_PAGE)} className="k-pastille-ronde k-pastille-ronde--texte mt-3 self-start">Voir les {Math.min(PAR_PAGE, liste.length - n)} suivantes</button>}
           </div>
-        ) : <p className="m-0 text-[13.5px] text-brume">Aucune discussion sur la période.</p>}
+        ) : <p className="m-0 text-[13.5px] text-ardoise">Aucune discussion sur la période.</p>}
       </Cadre>
     </>
   );
@@ -199,61 +207,61 @@ export default function SuiviExtension() {
   const q = data?.qualite;
   const im = data?.impact;
   return (
-    <div className="min-h-screen text-encre">
+    <div className={`min-h-screen text-encre ${PAGE_SUIVI}`}>
       <div className="mx-auto max-w-[1200px] px-5 py-[22px] md:px-8">
         <TitrePage titre="Extension" className="mb-3" />
         <OngletsSuivi className="mb-4" />
-        <div className="flex justify-end"><Filtres label="Période" valeur={jours} onChange={setJours} options={PERIODES.map(([j, mot]) => [j, mot])} /></div>
+        <div className="flex justify-end"><FiltresSuivi label="Période" valeur={jours} onChange={setJours} options={PERIODES.map(([j, mot]) => [j, mot])} /></div>
         {isLoading || !data ? <Chargement taille="grand" /> : (
           <>
-            <h2 className={titrePartie}>Adoption · est-ce qu'ils l'utilisent ?</h2>
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            <Partie titre="Adoption" question="est-ce qu'ils l'utilisent ?" />
+            <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
               <Chiffre valeur={`${a.actifs_semaine}${data.equipe ? ` / ${data.equipe}` : ""}`} libelle="Actifs cette semaine" note={a.taux_semaine != null ? `${a.taux_semaine} % de l'équipe` : null} />
               <Chiffre valeur={a.penetration.avec_extension} libelle="Mails clients écrits avec l'extension" note={`sur ${jours} jours`} />
               <Chiffre valeur={pct(a.penetration.taux)} libelle="Part des mails clients" note="À brancher : le total des mails envoyés" />
               <Chiffre valeur={a.retention.at(-2)?.s1 != null ? `${a.retention.at(-2).s1} %` : "—"} libelle="Revenus la semaine d'après" note="La dernière semaine complète" />
             </div>
-            <div className="mt-3 grid gap-3 md:grid-cols-2">
+            <div className={RANGEE}>
               <BarresHorizontales titre="Utilisateurs actifs par semaine" c={c} aide={data.equipe ? `Rapportés à l'équipe (${data.equipe} personnes).` : null}
                 lignes={a.semaines.map((s) => ({ nom: `Semaine du ${semaineCourte(s.semaine)}${s.taux != null ? ` · ${s.taux} %` : ""}`, valeur: s.actifs }))} />
               <Retention lignes={a.retention} />
             </div>
-            <p className="m-0 mt-2 text-[12.5px] text-brume">{a.penetration.a_brancher}</p>
+            <p className="m-0 mt-4 text-[12.5px] text-ardoise">{a.penetration.a_brancher}</p>
 
-            <h2 className={titrePartie}>Qualité · est-ce que ça marche ?</h2>
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            <Partie titre="Qualité" question="est-ce que ça marche ?" />
+            <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
               <Chiffre valeur={pct(q.acceptation.taux)} libelle="Brouillons envoyés presque tels quels" note={q.acceptation.envoyes ? `${q.acceptation.acceptes} sur ${q.acceptation.envoyes} ; ${q.acceptation.reecrit_moyen} % réécrit en moyenne` : "Aucun brouillon envoyé"} />
               <Chiffre valeur={q.regeneration.par_brouillon ?? "—"} libelle="Régénérations par brouillon" note={q.regeneration.brouillons ? `${q.regeneration.regenerations} pour ${q.regeneration.brouillons} brouillons` : "Aucun brouillon"} />
               <Chiffre valeur={surCinq(q.avis.moyenne)} libelle="Note moyenne des réponses" note={q.avis.total ? `${q.avis.total} réponses notées ; ${q.avis.part_bonnes} % à 4 étoiles ou plus` : "Aucune note"} />
               <Chiffre valeur={q.avis.basses} libelle="Notes basses" note="2,5 étoiles ou moins : à lire pour corriger" />
             </div>
-            <div className="mt-3"><NoteParSemaine semaines={q.avis.par_semaine} c={c} /></div>
-            <div className="mt-3 grid gap-3 md:grid-cols-2">
+            <div className="mt-10"><NoteParSemaine semaines={q.avis.par_semaine} c={c} /></div>
+            <div className={RANGEE}>
               <Moyennes titre="Note moyenne par mode" c={c} lignes={q.avis.par_mode.map((m) => ({ nom: `${MODES[m.mode] || m.mode} · ${m.total} notes`, moyenne: m.moyenne }))} />
               <Moyennes titre="Note moyenne par personne" c={c} lignes={q.avis.par_personne.map((p) => ({ nom: `${prenom(p.par)} · ${p.total} notes`, moyenne: p.moyenne }))} />
             </div>
-            <Cadre className="mt-3" titre="Les dernières notes basses" aide="Ce qui a été demandé, ce que l'extension a répondu : de quoi corriger.">
+            <Cadre className="mt-10" titre="Les dernières notes basses" aide="Ce qui a été demandé, ce que l'extension a répondu : de quoi corriger.">
               {q.avis.dernieres_basses.length ? (
                 <div className="flex flex-col">
                   {q.avis.dernieres_basses.map((m) => (
-                    <div key={`${m.le}${m.par}`} className="flex flex-col gap-1 border-t border-trait py-3 first:border-t-0 first:pt-0">
-                      <span className="text-[12.5px] text-brume"><span className="text-or">{etoilesTexte(m.note)}</span> · {quand(m.le)} · {prenom(m.par)} · {MODES[m.mode] || m.mode}{m.canal && m.canal !== m.mode ? ` · ${m.canal}` : ""}</span>
-                      {m.demande && <span className="text-[13.5px] text-craie">« {m.demande} »</span>}
-                      {m.reponse && <span className="line-clamp-3 whitespace-pre-line text-[13.5px] text-ardoise">{m.reponse}</span>}
+                    <div key={`${m.le}${m.par}`} className="flex flex-col gap-1 border-t border-divider px-2 py-3 first:border-t-0 first:pt-0">
+                      <span className="text-[12.5px] text-ardoise"><span className="text-or">{etoilesTexte(m.note)}</span> · {quand(m.le)} · {prenom(m.par)} · {MODES[m.mode] || m.mode}{m.canal && m.canal !== m.mode ? ` · ${m.canal}` : ""}</span>
+                      {m.demande && <span className="text-[15px] text-encre">« {m.demande} »</span>}
+                      {m.reponse && <span className="line-clamp-3 whitespace-pre-line text-[14px] text-craie">{m.reponse}</span>}
                     </div>
                   ))}
                 </div>
-              ) : <p className="m-0 text-[13.5px] text-brume">Aucune note basse sur la période.</p>}
+              ) : <p className="m-0 text-[13.5px] text-ardoise">Aucune note basse sur la période.</p>}
             </Cadre>
 
-            <h2 className={titrePartie}>Impact · ce que ça rapporte</h2>
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            <Partie titre="Impact" question="ce que ça rapporte" />
+            <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
               <Chiffre valeur={im.heures_semaine != null ? `${String(im.heures_semaine).replace(".", ",")} h` : "—"} libelle="Gagnées par semaine" note={im.minutes_semaine != null ? `${im.minutes_semaine} min` : "Saisis les deux temps ci-dessous"} />
               <Chiffre valeur={String(im.mails_par_semaine).replace(".", ",")} libelle="Mails par semaine avec l'extension" note={`moyenne sur ${jours} jours`} />
               <Chiffre valeur={im.mails_semaine} libelle="Mails cette semaine" />
             </div>
-            <p className="m-0 mt-2 text-[12.5px] text-brume">Heures gagnées = mails par semaine × (temps sans l'extension − temps avec).</p>
-            <div className="mt-3"><Temps temps={im.temps} /></div>
+            <p className="m-0 mt-4 text-[12.5px] text-ardoise">Heures gagnées = mails par semaine × (temps sans l'extension − temps avec).</p>
+            <div className="mt-10"><Temps temps={im.temps} /></div>
 
             <Discussions jours={jours} />
           </>

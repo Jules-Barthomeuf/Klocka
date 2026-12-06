@@ -10,7 +10,8 @@ import { queryClientInstance } from '@/lib/query-client'
 import VisualEditAgent from '@/lib/VisualEditAgent'
 import NavigationTracker from '@/lib/NavigationTracker'
 import { pagesConfig } from './pages.config'
-import { BrowserRouter as Router, Route, Routes, Navigate, Outlet, useLocation } from 'react-router-dom';
+import { BrowserRouter as Router, Route, Routes, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { EN_APERCU, direPret } from '@/lib/apercu';
 import PageNotFound from './lib/PageNotFound';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
@@ -32,7 +33,7 @@ const Alexis = lazy(() => import('@/pages/Alexis'));
 const PAGES_CLIENT = new Set([
   'Home', 'Dashboard', 'Questionnaire', 'MesProjets', 'ProjetDetail',
   'SimulateurRentabilite', 'TableauProjection', 'Ressources', 'Vision', 'Comparateur',
-  'MonCompte', 'Feedback', 'Famille', 'Familles', 'Personnalisation', 'MesPresentations',
+  'MonCompte', 'Feedback', 'Famille', 'Familles', 'Personnalisation', 'MesPresentations', 'Formation',
 ]);
 // Les pages d'un mandataire dont le nom ne commence pas par « Mandataire » : le CRM, dans Klocka depuis le 5 nov. 2026
 // (3 déc. 2026, Jules : « il clique sur Twenty et ça le laisse sur l'assistant ») ; le serveur lui donne les droits de K Partners.
@@ -75,18 +76,25 @@ const SauvegardeMonday = lazy(() => import('@/pages/SauvegardeMonday'));
 const SuiviReunion = lazy(() => import('@/pages/SuiviReunion'));
 // Suivi > Corrections (13 nov. 2026, Jules) : ce que l'équipe corrige sur les projets rentrés, et ce qu'on en apprend.
 const SuiviCorrections = lazy(() => import('@/pages/SuiviCorrections'));
+const SuiviSimulateur = lazy(() => import('@/pages/SuiviSimulateur'));
 const Statistiques = lazy(() => import('@/pages/Statistiques'));
 // La planche de la carte des transactions (24 nov. 2026), pour l'équipe, hors menu.
 const PlancheCarte = lazy(() => import('@/pages/PlancheCarte'));
 const PlancheVacance = lazy(() => import('@/pages/PlancheVacance'));
+const PlancheRichesse = lazy(() => import('@/pages/PlancheRichesse'));
+const PlancheCashFlow = lazy(() => import('@/pages/PlancheCashFlow'));
+const PlancheTableau = lazy(() => import('@/pages/PlancheTableau'));
 const PlancheCartes = lazy(() => import('@/pages/PlancheCartes'));
 const PlancheSuiviPieces = lazy(() => import('@/pages/PlancheSuiviPieces'));
 const PlancheDataRoom = lazy(() => import('@/pages/PlancheDataRoom'));
 const PlancheAutres = lazy(() => import('@/pages/PlancheAutres'));
 const PlancheFiche = lazy(() => import('@/pages/PlancheFiche'));
 const PlancheDossier = lazy(() => import('@/pages/PlancheDossier'));
+const PlancheProjet = lazy(() => import('@/pages/PlancheProjet'));
 const AppelFenetre = lazy(() => import('@/pages/AppelFenetre'));
 const Jeux = lazy(() => import('@/pages/Jeux'));
+// Se former, l'espace de formation des clients (5 déc. 2026, Jules).
+const Formation = lazy(() => import('@/pages/Formation'));
 const Semaine = lazy(() => import('@/pages/Semaine'));
 // Productivité (28 nov. 2026, Jules) : sa journée, ses pauses et le temps qui reste avant la prochaine.
 const Productivite = lazy(() => import('@/pages/Productivite'));
@@ -192,7 +200,7 @@ const PAGES_PUBLIQUES = {
 };
 
 // Les pages déclarées à la main, hors de pages.config.
-const PAGES_MANUELLES = { Automatismes, AdminModeles, AdminAccesCrm, SauvegardeMonday, AdminPortail, AdminBrouillons, AdminBanque, Banque, Analyse, Monitoring, CoutsIA, SuiviAppels, SuiviExtension, VisioEssai, SuiviMandataires, SuiviActivite, MandataireTableauDeBord, SuiviTesteur, SuiviChat, AValider, SuiviHaka, SuiviReunion, SuiviCorrections, Statistiques, PlancheCarte, PlancheVacance, PlancheCartes, PlancheSuiviPieces, PlancheDataRoom, PlancheAutres, PlancheFiche, PlancheDossier, AppelFenetre, Jeux, Semaine, Productivite, Alexis, AdminPresentations, AdminModeleZone };
+const PAGES_MANUELLES = { Automatismes, AdminModeles, AdminAccesCrm, SauvegardeMonday, AdminPortail, AdminBrouillons, AdminBanque, Banque, Analyse, Monitoring, CoutsIA, SuiviAppels, SuiviExtension, VisioEssai, SuiviMandataires, SuiviActivite, MandataireTableauDeBord, SuiviTesteur, SuiviChat, AValider, SuiviHaka, SuiviReunion, SuiviCorrections, SuiviSimulateur, Statistiques, PlancheCarte, PlancheVacance, PlancheRichesse, PlancheCashFlow, PlancheTableau, PlancheCartes, PlancheSuiviPieces, PlancheDataRoom, PlancheAutres, PlancheFiche, PlancheDossier, PlancheProjet, AppelFenetre, Jeux, Formation, Semaine, Productivite, Alexis, AdminPresentations, AdminModeleZone };
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, isAuthenticated, navigateToLogin, checkAppState } = useAuth();
@@ -290,6 +298,22 @@ const AuthenticatedApp = () => {
 };
 
 
+// Le cadre d'aperçu de la page Dossiers change de dossier sans redémarrer (6 déc. 2026, Jules : « c'est très lent au
+// survol ») : la page lui dit quel dossier montrer, il y va comme un clic dans l'application, et se dit prêt.
+function PiloteApercu() {
+  const naviguer = useNavigate();
+  useEffect(() => {
+    const recu = (e) => {
+      if (e.origin !== window.location.origin || e.data?.klocka !== "apercu-aller" || !e.data.deal_id) return;
+      naviguer(`/Dossiers?deal_id=${encodeURIComponent(e.data.deal_id)}&apercu=1`);
+      direPret(e.data.deal_id, 700);
+    };
+    window.addEventListener("message", recu);
+    return () => window.removeEventListener("message", recu);
+  }, [naviguer]);
+  return null;
+}
+
 function App() {
 
   return (
@@ -298,6 +322,7 @@ function App() {
       <QueryClientProvider client={queryClientInstance}>
         <Router>
           <NavigationTracker />
+          {EN_APERCU && <PiloteApercu />}
           <PersonnalisationProvider>
             <AuthenticatedApp />
           </PersonnalisationProvider>

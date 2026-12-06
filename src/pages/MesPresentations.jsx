@@ -9,6 +9,8 @@ import { NoteDesign } from "@/components/presentations/ChatClient";
 import ChatDashboard from "@/components/dashboard/ChatDashboard";
 import { useQueryClient } from "@tanstack/react-query";
 import Chargement from "@/components/ui/Chargement";
+import ApercuPdf from "@/components/presentations/ApercuPdf";
+import { ArrowRight, Download, Play } from "lucide-react";
 
 // Présentations, côté client (13 oct. 2026, Jules) : les dossiers bancaires
 // que l'équipe Klocka lui a envoyés. Une présentation ouverte prend toute la
@@ -38,40 +40,119 @@ export default function MesPresentations() {
 
   if (ouverte) return <VueClient id={ouverte} onFermer={() => ouvrir(null)} />;
 
+  // La page à la maquette Présentations (5 déc. 2026, Jules) : le titre et sa phrase à gauche ; la dernière présentation
+  // en grand (la diapositive choisie dans un cadre `k-card`, les miniatures dessous), et à droite sa carte : « Prête à
+  // présenter », le nom, préparée par, mise à jour, diapositives, chiffres sourcés, puis « Présenter » et « Télécharger en
+  // PDF ». Pas d'« Envoyer à la banque » (Jules). Les autres présentations, s'il y en a, en lignes dessous.
+  const [premiere, ...autres] = presentations;
   return (
-    <div className="mx-auto w-full max-w-[1100px] px-5 py-6 md:px-10 md:py-9">
-      <header className="flex flex-col items-center pt-[6vh] text-center max-md:pt-4">
-        <h1 className="m-0 font-normal leading-[1.15] tracking-[-0.02em] text-encre" style={{ fontSize: "clamp(22px, 2.1vw, 30px)" }}>Vos présentations</h1>
-        <p className="m-0 mt-2 max-w-[56ch] text-[14px] text-ardoise">Les dossiers de financement préparés par Klocka : relisez-les, retouchez-les, vérifiez chaque chiffre et présentez-les depuis l'application.</p>
+    <div className="mx-auto w-full max-w-[1240px] px-5 py-6 md:px-10 md:py-9">
+      <header className="max-w-[640px]">
+        <h1 className="k-titre-page m-0 text-encre">Vos présentations</h1>
+        <p className="m-0 mt-2 text-[15px] leading-[1.6] text-ardoise">Les dossiers de financement préparés par Klocka : relisez-les, vérifiez chaque chiffre et présentez-les depuis l'application.</p>
       </header>
-      <div className="mt-[6vh]">
+      <div className="mt-8">
         {isLoading ? (
           <Chargement taille="grand" />
         ) : !presentations.length ? (
-          <p className="py-16 text-center text-[14px] text-brume">{equipe ? "Aucune présentation pour l'instant : elles apparaissent ici dès leur création." : "Aucune présentation pour l'instant : Klocka vous l'enverra ici dès qu'elle sera prête."}</p>
+          <p className="k-card m-0 px-7 py-10 text-center text-[14px] text-ardoise">{equipe ? "Aucune présentation pour l'instant : elles apparaissent ici dès leur création." : "Aucune présentation pour l'instant : Klocka vous l'enverra ici dès qu'elle sera prête."}</p>
         ) : (
-          <div className="mx-auto flex max-w-[960px] flex-col gap-10">
-            {presentations.map((p) => (
-              <div key={p.id}>
-                <button type="button" onClick={() => ouvrir(p.id)} aria-label={`Ouvrir ${p.titre}`}
-                  className="group relative block aspect-[16/9] w-full overflow-hidden rounded-[18px] border border-trait bg-rail text-left transition-[border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-bord-vif" style={{ padding: 0 }}>
-                  {p.premiere ? (
-                    <div className="pb-apercu pointer-events-none absolute inset-0">
-                      <Deck diapos={[p.premiere]} courante={p.premiere.id} onCourante={() => {}} mode="lecture" relief={0} onChange={() => {}} onPhoto={() => {}} />
-                    </div>
-                  ) : (
-                    <span className="grid h-full place-items-center text-[14px] text-brume">{p.titre}</span>
-                  )}
-                </button>
-                <div className="mt-3 flex items-baseline justify-between gap-4 px-1">
-                  <span className="min-w-0 truncate text-[15px] text-encre">{p.titre}</span>
-                  <span className="flex-none text-[12.5px] text-ardoise">{equipe ? (p.envoye_a?.length ? `envoyée à ${p.envoye_a.join(", ")}` : "pas encore envoyée") : `${p.diapos} diapositive${p.diapos > 1 ? "s" : ""}`}</span>
+          <>
+            <PresentationEnAvant p={premiere} equipe={equipe} onOuvrir={() => ouvrir(premiere.id)} />
+            {autres.length > 0 && (
+              <section className="mt-10 flex flex-col gap-3">
+                <h2 className="k-section-titre px-1">Les autres présentations</h2>
+                <div className="k-card">
+                  {autres.map((x, i) => (
+                    <button key={x.id} type="button" onClick={() => ouvrir(x.id)} className={`flex w-full items-center gap-4 px-[22px] py-4 text-left transition-colors hover:bg-encre/[0.03] ${i ? "border-t border-trait" : ""}`} style={{ background: "transparent" }}>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[15px] text-encre">{x.titre}</span>
+                        <span className="block truncate text-[13px] text-ardoise">{[x.adresse, `${x.diapos} diapositive${x.diapos > 1 ? "s" : ""}`].filter(Boolean).join(" · ")}</span>
+                      </span>
+                      <ArrowRight className="h-4 w-4 flex-none text-ardoise" />
+                    </button>
+                  ))}
                 </div>
-              </div>
-            ))}
+              </section>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// Le nom court d'une diapositive, sous sa miniature.
+const NOM_DIAPO = { couverture: "Couverture", sommaire: "Sommaire", ville: "La ville", emplacement: "L'emplacement", quartier: "Le quartier", local: "Le local", photos: "Photos", bail: "Le bail", enseignes: "Enseignes", marche: "Le marché", projection: "Projection", revenus: "Revenus", conditions: "Conditions", porteur: "Le porteur", structuration: "Structuration", merci: "Merci" };
+const jourCourt = (iso) => (iso ? new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "—");
+const prenomDe = (email) => { const t = String(email || "").split("@")[0].split(/[._-]/)[0]; return t ? t[0].toUpperCase() + t.slice(1) : "Klocka"; };
+
+/** Une diapositive dessinée à sa place, en lecture, mise à l'échelle de sa boîte. */
+function Diapo({ d }) {
+  return (
+    <div className="pb-apercu pointer-events-none absolute inset-0">
+      <Deck diapos={[d]} courante={d.id} onCourante={() => {}} mode="lecture" relief={0} onChange={() => {}} onPhoto={() => {}} />
+    </div>
+  );
+}
+
+function PresentationEnAvant({ p, equipe, onOuvrir }) {
+  const { data } = useQuery({ queryKey: ["presentation-client-apercu", p.id], queryFn: () => base44.request("GET", `/api/client/presentations/${p.id}`), staleTime: 60_000 });
+  const diapos = (data?.diapos || []).filter((d) => !d.masquee);
+  const [vue, setVue] = useState(null);
+  const [pdf, setPdf] = useState(false);
+  const montree = diapos.find((d) => d.id === vue) || p.premiere || diapos[0] || null;
+  const sources = Object.values(data?.sources_champs || {}).reduce((n, c) => n + Object.keys(c || {}).length, 0);
+  const lignes = [
+    ["Préparée par", prenomDe(p.cree_par)],
+    ["Mise à jour", jourCourt(p.maj_le || p.cree_le)],
+    ["Diapositives", String(p.diapos)],
+    ...(sources ? [["Chiffres sourcés", String(sources)]] : []),
+    ...(equipe ? [["Envoyée à", p.envoye_a?.length ? p.envoye_a.join(", ") : "pas encore"]] : []),
+  ];
+  return (
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="min-w-0">
+        <button type="button" onClick={onOuvrir} aria-label={`Ouvrir ${p.titre}`} className="k-card group block w-full p-2 text-left transition-colors hover:bg-encre/[0.03]" style={{ padding: 8 }}>
+          <span className="relative block aspect-[16/9] w-full overflow-hidden rounded-[20px] bg-rail">
+            {montree ? <Diapo key={montree.id} d={montree} /> : <span className="grid h-full place-items-center text-[14px] text-brume">{p.titre}</span>}
+          </span>
+        </button>
+        {diapos.length > 1 && (
+          <div className="mt-3 flex gap-3 overflow-x-auto pb-1 [scrollbar-width:none]">
+            {diapos.map((d) => {
+              const ici = montree?.id === d.id;
+              return (
+                <button key={d.id} type="button" onClick={() => setVue(d.id)} className="group flex w-[132px] flex-none flex-col gap-1.5 text-left" style={{ background: "transparent" }}>
+                  <span className={`relative block aspect-[16/9] w-full overflow-hidden rounded-[10px] bg-rail transition-[box-shadow,opacity] ${ici ? "shadow-[0_0_0_2px_var(--k-ink)]" : "opacity-70 group-hover:opacity-100"}`}>
+                    <Diapo d={d} />
+                  </span>
+                  <span className={`truncate text-[13px] ${ici ? "text-encre" : "text-ardoise"}`}>{NOM_DIAPO[d.id] || d.titre || "Diapositive"}</span>
+                </button>
+              );
+            })}
           </div>
         )}
       </div>
+      <aside className="k-card flex flex-col gap-5 p-5">
+        <span className="inline-flex w-fit items-center gap-2 rounded-full bg-pos/15 px-3 py-1 text-[13px] text-pos"><span className="h-1.5 w-1.5 rounded-full bg-pos" />Prête à présenter</span>
+        <div>
+          <h2 className="m-0 font-titre text-[24px] font-normal leading-[1.2] tracking-[-0.01em] text-encre">{p.titre}</h2>
+          <p className="m-0 mt-1 text-[14px] text-ardoise">Dossier de financement bancaire</p>
+        </div>
+        <dl className="m-0">
+          {lignes.map(([k, v]) => (
+            <div key={k} className="flex items-baseline justify-between gap-3 border-t border-trait py-3 text-[14px]">
+              <dt className="text-ardoise">{k}</dt><dd className="m-0 min-w-0 truncate text-right text-encre">{v}</dd>
+            </div>
+          ))}
+        </dl>
+        <div className="flex flex-col gap-2.5">
+          <button type="button" onClick={onOuvrir} className="k-btn k-btn--principal w-full !text-[15px] !font-medium"><Play className="h-4 w-4 fill-current" />Présenter</button>
+          <button type="button" onClick={() => setPdf(true)} className="k-btn k-btn--verre w-full !text-[15px]"><Download className="h-4 w-4" />Télécharger en PDF</button>
+        </div>
+      </aside>
+      {pdf && <ApercuPdf id={p.id} titre={p.titre} onFermer={() => setPdf(false)} api="/api/client/presentations" />}
     </div>
   );
 }

@@ -199,7 +199,7 @@ export default function Famille() {
             <ArrowLeft className="w-4 h-4 mr-2" />
             Retour
           </Button>
-          <h1 className="text-4xl max-md:text-[26px] font-montserrat text-encre mb-2">
+          <h1 className="k-titre-page text-encre mb-2">
             Comparaison Famille
           </h1>
           <div className="h-0.5 w-32 bg-menthe mb-4 rounded-full"></div>

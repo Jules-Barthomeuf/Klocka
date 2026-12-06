@@ -132,7 +132,7 @@ export default function SuiviChat() {
   const lignes = q.data?.echanges || [];
   return (
     <div className="mx-auto w-full max-w-[1200px] px-4 py-8 md:px-6">
-      <h1 className="m-0 text-[30px] font-normal leading-[1.1] tracking-[-0.02em] text-encre">Suivi</h1>
+      <h1 className="k-titre-page m-0 text-encre">Suivi</h1>
       <OngletsSuivi className="mt-4 mb-6" />
       {ouvert ? <Echange id={ouvert} onFerme={() => setOuvert(null)} /> : (
         <div className="flex flex-col gap-4">

@@ -130,12 +130,13 @@ export default function EditeurLoi({ id = null, dealId = null, titre = null, onF
   }), [mode, choisi, sources, styles]);
   const source = survol ? sources[survol.cible] : null;
 
-  const bouton = "inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] disabled:opacity-40 max-md:px-3";
+  // Les boutons de la bande à la hauteur de la recherche, 44 px (5 déc. 2026, Jules : « même hauteur que la barre de recherche, sur toutes les pages »).
+  const bouton = "inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-[14px] disabled:opacity-40 max-md:px-3";
   const actions = (
     <>
       {modele && mode === "edition" && (
         <button type="button" onClick={() => modifier.mutate({ modele: null })} disabled={modifier.isPending} aria-label="Changer de modèle" title="Changer de modèle"
-          className="grid h-8 w-8 place-items-center rounded-full text-ardoise hover:text-encre disabled:opacity-40" style={{ background: "transparent" }}>
+          className="k-btn k-btn--verre k-btn--rond text-encre disabled:opacity-40">
           <LayoutTemplate className="h-4 w-4" />
         </button>
       )}

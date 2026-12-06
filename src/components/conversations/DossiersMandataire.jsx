@@ -33,8 +33,9 @@ export function PointNouveau({ n = 0, grand = false, className = "" }) {
   const taille = grand ? "h-3 w-3" : "h-2.5 w-2.5";
   return (
     <span className={`relative inline-flex flex-none ${taille} ${className}`} aria-label={`${n} message${n > 1 ? "s" : ""} non lu${n > 1 ? "s" : ""}`}>
-      <span className="absolute inset-0 animate-ping rounded-full bg-menthe opacity-60" />
-      <span className={`relative rounded-full bg-menthe shadow-[0_0_12px_rgb(var(--k-menthe-rgb)/0.95)] ${taille}`} />
+      {/* Rouge des compteurs depuis la refonte (4 déc. 2026) : l'accent est devenu blanc. */}
+      <span className="absolute inset-0 animate-ping rounded-full bg-badge opacity-60" />
+      <span className={`relative rounded-full bg-badge ${taille}`} />
     </span>
   );
 }
@@ -112,7 +113,7 @@ export default function DossiersMandataire() {
             <input value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Rechercher un dossier…" aria-label="Rechercher un dossier"
               className="min-w-0 flex-1 border-0 bg-transparent text-[15px] text-encre outline-none placeholder:text-brume max-md:text-[16px]" />
           </label>
-          <h1 className="m-0 text-center text-[30px] font-medium tracking-[-0.01em] text-encre max-md:order-1 max-md:text-left max-md:text-[26px]">Vos dossiers</h1>
+          <h1 className="k-titre-page m-0 text-center text-encre max-md:order-1 max-md:text-left">Vos dossiers</h1>
           <div className="flex md:justify-end max-md:order-3">
             <button type="button" onClick={() => poser({ nouveau: "1" })}
               className="inline-flex h-11 items-center gap-2 rounded-full bg-encre px-5 text-[14px] font-medium text-fond hover:opacity-90">
@@ -140,7 +141,7 @@ export default function DossiersMandataire() {
   return (
     <div className="flex w-full flex-col gap-[22px] px-5 py-6 md:px-8 md:py-7 lg:h-[100dvh]">
       <header className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="m-0 text-[30px] font-medium tracking-[-0.01em] text-encre max-md:text-[26px]">Dossiers</h1>
+        <h1 className="k-titre-page m-0 text-encre">Dossiers</h1>
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col">

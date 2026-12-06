@@ -1,16 +1,18 @@
 import Pages from "@/components/ui/Pages";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { Depliant, PanneauSources } from "@/components/haka/ReglagesDemande";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { createPageUrl } from "@/utils";
+import MenuProfil from "@/components/MenuProfil";
+import { BoutonMicro, BoutonNotes, CLASSE_ICONE } from "@/components/socle/BoutonsEnTete";
 import useDupliquerDossier from "@/components/preanalyse/useDupliquerDossier";
 import { createPortal } from "react-dom";
-import { ArrowLeft, Loader2, Plus, MoreHorizontal, Pencil, ImagePlus, ImageOff, Archive, RotateCcw, Trash2, X, UserRound, Folder, Search, SlidersHorizontal, ChevronDown, MessagesSquare, ArrowRight, PanelLeftClose, PanelLeftOpen, Library, FileSignature, Copy } from "lucide-react";
+import { LayoutGrid, List, Columns2, FileSignature, ArrowLeft, Loader2, Plus, MoreHorizontal, Pencil, ImagePlus, ImageOff, Archive, RotateCcw, Trash2, X, UserRound, Folder, Search, SlidersHorizontal, ChevronDown, MessagesSquare, ArrowRight, PanelLeftClose, PanelLeftOpen, Library, Copy } from "lucide-react";
 import { toast } from "@/components/ui/avis";
 import WorkflowDeal from "@/components/preanalyse/WorkflowDeal";
-import { VERDICTS } from "@/components/preanalyse/DealResultat";
 import { PoigneeEditeur, useLargeurChat } from "@/components/editeur/Editeur";
 import { useFermerAuClicAilleurs } from "@/components/preanalyse/GrilleCriteres";
 import { Conversation, Resume } from "@/components/conversations/EspaceConversations";
@@ -24,11 +26,17 @@ import PenseeIA from "@/components/PenseeIA";
 import Chargement from "@/components/ui/Chargement";
 import { estEcarte, etapeEnCours } from "@/lib/dossiers-architecture";
 import { useLettres } from "@/components/preanalyse/ArchitectureDossier";
-import { BoutonPrincipal, Recherche, Statut, LigneTitre } from "@/components/mandataire/elements";
 import TitreDossiersProjets from "@/components/preanalyse/TitreDossiersProjets";
-import CarteDossier from "@/components/preanalyse/CarteDossier";
+import CarteChiffresDossier, { ListeDossiers } from "@/components/preanalyse/CarteChiffresDossier";
+import DossiersApercu from "@/components/preanalyse/DossiersApercu";
+import { EN_APERCU } from "@/lib/apercu";
+import { GROUPES, TRIS, compterGroupes, groupeDe, trier } from "@/lib/liste-dossiers";
+import { dossiersDemo } from "@/lib/dossiers-demo";
 import { ajouterAuBrouillon, champsEnAttente, dossierAvecBrouillon } from "@/lib/brouillon-fiche";
 import { VERRE } from "@/lib/verre";
+import BarreEtapesDossier from "@/components/preanalyse/BarreEtapesDossier";
+import { NOUVELLE_BARRE } from "@/lib/barre-dossier";
+import { useEtatBarre } from "@/lib/barre-dossier-etat";
 
 // Dossiers (architecture du 17 oct. 2026) : la liste en trois blocs de cartes,
 // À traiter (à toi d'agir, en attente d'un tiers), Pipeline (Tri, Qualification,
@@ -60,7 +68,8 @@ export default function Analyse() {
     onSuccess: (d) => { toast.success("Fiche analysée"); rafraichirListes(); montrerDeal(d.deal_id); },
     onError: (e) => toast.error(e?.message || "Analyse impossible"),
   });
-  const moi = useUser()?.email || "";
+  const utilisateur = useUser();
+  const moi = utilisateur?.email || "";
   // Création d'un dossier nommé : nom + responsables, avant toute analyse.
   const [creationOuverte, setCreationOuverte] = useState(false);
   const [nomDossier, setNomDossier] = useState("");
@@ -76,24 +85,43 @@ export default function Analyse() {
   // au serveur un quart de seconde après la dernière touche, et ramène à la première page.
   const [page, setPage] = useState(1);
   const [cherche, setCherche] = useState("");
+  // Le segmented, le tri et la vue de la refonte (4 déc. 2026) : le groupe et le tri partent au serveur, la vue reste ici.
+  const [groupe, setGroupe] = useState("tous");
+  const [tri, setTri] = useState(() => { try { return localStorage.getItem("klocka-dossiers-tri") || "activite"; } catch { return "activite"; } });
+  // La vue : « apercu » (la liste et l'aperçu côte à côte, par défaut depuis le 6 déc. 2026), « cartes » ou « liste ».
+  const [vue, setVue] = useState(() => { try { const v = localStorage.getItem("klocka-dossiers-vue2"); return ["apercu", "cartes", "liste"].includes(v) ? v : "apercu"; } catch { return "apercu"; } });
+  const vueListe = vue === "liste";
+  const choisirGroupe = (g) => { setGroupe(g); setPage(1); };
+  const choisirTri = (t) => { setTri(t); setPage(1); try { localStorage.setItem("klocka-dossiers-tri", t); } catch { /* stockage refusé */ } };
+  const choisirVue = (v) => { setVue(v); if (v === "apercu") choisirGroupe("tous"); try { localStorage.setItem("klocka-dossiers-vue2", v); } catch { /* stockage refusé */ } };
   useEffect(() => {
     const t = setTimeout(() => { setCherche(recherche.trim()); setPage(1); }, 250);
     return () => clearTimeout(t);
   }, [recherche]);
   const { data: pipeline, isLoading } = useQuery({
-    queryKey: ["preanalyse-pipeline", "page", page, cherche],
-    queryFn: () => base44.request("GET", `/api/preanalyse/pipeline?page=${page}&q=${encodeURIComponent(cherche)}`),
+    queryKey: ["preanalyse-pipeline", "page", page, cherche, groupe, tri],
+    queryFn: () => base44.request("GET", `/api/preanalyse/pipeline?page=${page}&q=${encodeURIComponent(cherche)}&groupe=${groupe}&tri=${tri}`),
     placeholderData: (avant) => avant,
     refetchOnWindowFocus: true,
   });
 
+  // Dans le cadre d'aperçu (6 déc. 2026) : le dossier dessiné, la page Dossiers est prévenue ; elle ne montre l'aperçu
+  // qu'une fois prêt, et garde le précédent jusque-là (pas d'écran de chargement au survol).
+  const dossierPret = EN_APERCU && !!dealId && dossier?.deal_id === dealId;
+  useEffect(() => {
+    if (!dossierPret) return undefined;
+    const t = setTimeout(() => window.parent?.postMessage({ klocka: "apercu-pret", deal_id: dealId }, window.location.origin), 250);
+    return () => clearTimeout(t);
+  }, [dossierPret, dealId]);
+
   // Un dossier ouvert entre dans « Dossiers récents », sous Projets dans la barre (17 oct. 2026).
   useEffect(() => {
-    if (!dealId) return;
+    if (!dealId || EN_APERCU) return;
     base44.request("POST", `/api/preanalyse/dossiers/${dealId}/ouvert`, { body: {} }).then(() => queryClient.invalidateQueries({ queryKey: ["dossiers-recents"] })).catch(() => {});
   }, [dealId, queryClient]);
 
   const montrerDeal = (id) => {
+    if (String(id || "").startsWith("demo-")) { toast("Dossier fictif du mode démo", { description: "Il n'existe pas en base : il sert à voir le rendu de la page." }); return; }
     const suivant = new URLSearchParams(params);
     suivant.delete("nouveau");
     if (id) suivant.set("deal_id", id);
@@ -169,7 +197,7 @@ export default function Analyse() {
     onError: (e) => toast.error(e?.message || "Suppression impossible"),
   });
 
-  const survolerDossier = (id) => queryClient.prefetchQuery({ queryKey: ["dossier-survole", id], queryFn: () => lireDossier(id), staleTime: 20_000 }).catch(() => {});
+  const survolerDossier = (id) => String(id).startsWith("demo-") ? undefined : queryClient.prefetchQuery({ queryKey: ["dossier-survole", id], queryFn: () => lireDossier(id), staleTime: 20_000 }).catch(() => {});
 
   const rafraichirListes = () => {
     queryClient.invalidateQueries({ queryKey: ["preanalyse-pipeline"] });
@@ -240,6 +268,12 @@ export default function Analyse() {
   });
 
   const enWorkflow = dealId || nouveau;
+  // La liste porte l'avatar dans sa ligne d'en-tête (maquette du 4 déc. 2026) : celui du Layout se cache le temps de la page.
+  useEffect(() => {
+    if (enWorkflow) return undefined;
+    document.documentElement.classList.add("k-avatar-page");
+    return () => document.documentElement.classList.remove("k-avatar-page");
+  }, [enWorkflow]);
   // Un dossier venu d'un mandataire s'ouvre sur sa conversation ; l'analyse est
   // une autre page (`vue=analyse`), d'où l'on revient à la conversation.
   const { data: conversationsK } = useQuery({ queryKey: ["k-conversations"], queryFn: () => base44.request("GET", "/api/mandataire/admin/conversations"), refetchInterval: 20_000 });
@@ -247,10 +281,41 @@ export default function Analyse() {
   const vueConversation = !!conversationDuDeal && params.get("vue") !== "analyse";
   const changerVue = (v) => { const suivant = new URLSearchParams(params); if (v === "analyse") suivant.set("vue", "analyse"); else suivant.delete("vue"); setParams(suivant); };
 
-  const nbDossiers = pipeline?.nb_dossiers ?? 0;
+  // Le mode démo (/Dossiers?demo=1, 4 déc. 2026) : des dossiers fictifs à la place des vrais, filtrés, comptés et triés
+  // ici avec les mêmes règles que le serveur. Rien n'est lu ni écrit en base.
+  const demo = params.get("demo") === "1";
+  const listeDemo = useMemo(() => {
+    if (!demo) return null;
+    const t = cherche.toLowerCase();
+    const cherches = dossiersDemo().filter((d) => !t || `${d.titre} ${d.lots[0].ville} ${d.lots[0].adresse} ${d.responsables.join(" ")}`.toLowerCase().includes(t));
+    const gardes = trier(groupe === "tous" ? cherches : cherches.filter((d) => groupeDe(d) === groupe), tri);
+    return { dossiers: gardes, groupes: compterGroupes(cherches), total: gardes.length, nb_dossiers: 12, par_page: 20 };
+  }, [demo, cherche, groupe, tri]);
+  const source = listeDemo || pipeline;
+  const nbDossiers = source?.nb_dossiers ?? 0;
   // Tous les dossiers, en une seule liste, du plus récemment modifié au plus ancien (18 oct. 2026, Jules).
   // La page reçue est déjà filtrée et triée par le serveur.
-  const tous = pipeline?.dossiers || [];
+  const tous = source?.dossiers || [];
+  // En vue aperçu, plus de pages (6 déc. 2026, Jules : « le tableau infini, qui charge au fur et à mesure ») : les pages
+  // déjà lues s'ajoutent les unes aux autres ; la suivante se demande quand on approche du bas de la liste.
+  const [cumul, setCumul] = useState([]);
+  useEffect(() => {
+    if (!source?.dossiers) return;
+    const n = source.page || 1;
+    setCumul((c) => (n <= 1 ? source.dossiers : [...c, ...source.dossiers.filter((d) => !c.some((x) => x.deal_id === d.deal_id))]));
+  }, [source]);
+  // La page ne défile plus en vue aperçu (6 déc. 2026, Jules : « on peut scroller dans la page, ça ne sert à rien ») :
+  // la liste défile dans sa moitié, l'aperçu tient la sienne.
+  const pageFixe = vue === "apercu" && !dealId;
+  useEffect(() => {
+    if (!pageFixe) return undefined;
+    const racine = document.documentElement;
+    const avant = racine.style.overflow;
+    racine.style.overflow = "hidden";
+    return () => { racine.style.overflow = avant; };
+  }, [pageFixe]);
+  const encoreDesDossiers = (source?.page || 1) * (source?.par_page || 20) < (source?.total || 0);
+  const pageSuivante = () => { if (encoreDesDossiers && !isLoading) setPage((p) => Math.max(p, (source?.page || 1) + 1)); };
   // Les trois derniers ouverts (modifiés) en cartes, les autres en lignes dans l'ordre choisi.
   const ouvrirResponsables = (d) => {
     const actuels = (d.responsables?.length ? d.responsables : [String(d.responsable || "").split("@")[0]]).map((x) => ADMINS.find((a) => a.toLowerCase() === String(x).split(/[.\s]/)[0].toLowerCase()) || x).filter(Boolean);
@@ -268,13 +333,13 @@ export default function Analyse() {
     <div ref={zone} className="contents">
     <button
       onClick={(e) => { e.stopPropagation(); const b = e.currentTarget.getBoundingClientRect(); setPosMenu({ bottom: b.bottom, right: b.right }); setMenuCarte(ouvert ? null : d.deal_id); }}
-      className={`absolute ${bouton} text-ardoise hover:text-encre transition-colors max-md:-m-2.5 max-md:p-2.5`}
+      className={`${bouton} text-ardoise hover:text-encre transition-colors`}
       aria-label="Actions" title="Actions" style={{ background: "transparent" }}
     >
       <MoreHorizontal className="w-4 h-4" />
     </button>
     {ouvert && r && createPortal(
-      <div onMouseDown={(e) => e.stopPropagation()} style={{ position: "fixed", top: r.bottom + 6, right: Math.max(8, window.innerWidth - r.right) }} className="z-[1000] rounded-[14px] border border-trait bg-surface-pleine py-1.5 min-w-[190px] shadow-[0_18px_40px_rgb(0_0_0/0.14)]">
+      <div onMouseDown={(e) => e.stopPropagation()} style={{ position: "fixed", top: r.bottom + 6, right: Math.max(8, window.innerWidth - r.right) }} className="z-[1000] min-w-[200px] rounded-interne border border-card-border bg-panel-solid p-1.5 shadow-[0_18px_40px_rgb(0_0_0/0.3)] [&>button]:rounded-[12px] [&>button]:text-[13px]">
         <button
           onClick={() => {
             setMenuCarte(null);
@@ -360,7 +425,8 @@ export default function Analyse() {
   // Le chat à gauche, l'analyse à droite (2 nov. 2026, Jules : « on arrive, le chat est ouvert ») : à toutes les étapes.
   // Il se réduit en une fine colonne et se rouvre, sans jamais disparaître (même jour : « pas une croix où on ne peut
   // plus voir le chat ») ; la conversation reste. L'Offre garde toujours le sien en grand.
-  const [chatReduit, setChatReduit] = useState(false);
+  // En aperçu (le cadre de la page Dossiers), le chat est replié : on voit le dossier seul.
+  const [chatReduit, setChatReduit] = useState(EN_APERCU);
   const [ongletAnalyse, setOngletAnalyse] = useState(null);
   // Chaque dossier s'ouvre chat ouvert, sauf sur sa Pré-analyse (5 nov. 2026, Jules : « lorsqu'on ouvre une fiche de
   // préanalyse, le chat de gauche doit être fermé de base ») : la première étape montrée décide, puis on choisit.
@@ -454,6 +520,21 @@ export default function Analyse() {
     return () => ro.disconnect();
   });
   const scinde = ecranLarge && !!dealId && !vueConversation && modeIA;
+  // Les étapes du dossier, posées dans la page sous l'en-tête (maquette Pré-analyse, 4 déc. 2026) : dès que le dossier
+  // ouvert les a dites (src/lib/barre-dossier-etat.js), comme le Layout, qui ne les dessine plus sur cette page.
+  const etatBarre = useEtatBarre();
+  const etapesDansLaPage = NOUVELLE_BARRE && etatBarre.actif && etatBarre.dealId === dealId && !vueConversation;
+  // L'Offre sans la barre des étapes (5 déc. 2026, Jules : « on arrive, on voit juste à gauche le chat et à droite
+  // l'offre ; un rond en haut à gauche de l'Offre qu'on peut ouvrir ») : la barre s'ouvre en carte flottante sous le rond.
+  const etapesEnRond = etapesDansLaPage && vueDossier === "offre";
+  const [etapesOffre, setEtapesOffre] = useState(false);
+  useEffect(() => { if (!etapesEnRond) setEtapesOffre(false); }, [etapesEnRond]);
+  useEffect(() => {
+    if (!etapesOffre) return undefined;
+    const k = (e) => { if (e.key === "Escape") setEtapesOffre(false); };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [etapesOffre]);
   // La largeur du chat, celle de l'Éditeur (components/editeur) : la ligne se tire, un double-clic la remet.
   const poignee = useLargeurChat("klocka.dossiers.largeur-chat");
   const { largeur: largeurChat, tire } = poignee;
@@ -470,6 +551,24 @@ export default function Analyse() {
     return () => { clearTimeout(fin); document.documentElement.classList.remove("k-sans-defilement", "k-sans-ak"); };
   }, [scinde]);
 
+  // Le tri et le choix de la vue, posés dans la ligne des filtres, ou au-dessus de la liste en vue aperçu (6 déc. 2026).
+  const triControle = (
+    <label className="relative flex h-9 items-center gap-1 rounded-full bg-ctl pl-4 pr-1.5 text-[14px] text-ardoise">
+      Trier par
+      <select value={tri} onChange={(e) => choisirTri(e.target.value)} aria-label="Trier par"
+        className="h-[30px] cursor-pointer appearance-none rounded-full border-0 bg-transparent pl-2.5 pr-7 text-[14px] text-encre outline-none [&>option]:bg-panel-solid">
+        {TRIS.map(([v, mot]) => <option key={v} value={v}>{mot}</option>)}
+      </select>
+      <ChevronDown className="pointer-events-none absolute right-3 h-4 w-4 text-encre" />
+    </label>
+  );
+  const vuesControle = (
+    <div className="k-seg k-seg--36" role="radiogroup" aria-label="Affichage">
+      <button type="button" role="radio" aria-checked={vue === "apercu"} aria-pressed={vue === "apercu"} onClick={() => choisirVue("apercu")} aria-label="Liste et aperçu" title="Liste et aperçu" className="!w-10 !justify-center !px-0"><Columns2 className="h-4 w-4" strokeWidth={1.8} /></button>
+      <button type="button" role="radio" aria-checked={vue === "cartes"} aria-pressed={vue === "cartes"} onClick={() => choisirVue("cartes")} aria-label="Vue cartes" title="Vue cartes" className="!w-10 !justify-center !px-0"><LayoutGrid className="h-4 w-4" strokeWidth={1.8} /></button>
+      <button type="button" role="radio" aria-checked={vueListe} aria-pressed={vueListe} onClick={() => choisirVue("liste")} aria-label="Vue liste" title="Vue liste" className="!w-10 !justify-center !px-0"><List className="h-4 w-4" strokeWidth={1.8} /></button>
+    </div>
+  );
   // Le dossier s'affiche ici avec sa propre ligne de titre (le retour y est).
   const dossierOuvertIci = !vueConversation && !(nouveau && !dealId) && dossier?.deal_id === dealId && !!dealId;
   // Le contenu d'un dossier ouvert : à droite du chat sur grand écran, seul au téléphone.
@@ -516,7 +615,11 @@ export default function Analyse() {
         <>
         {/* Plus de carte derrière le dossier (2 nov. 2026, Jules : « enlève la card derrière toute la partie analyse ») : il est
             posé sur le fond de la page, comme les autres pages. Remplace la carte du 29 oct. */}
-        <div>
+        {/* Les étapes du dossier dans la page, à gauche, sous l'en-tête (maquette Pré-analyse, 4 déc. 2026, Jules) ; la
+            barre du Layout ne les porte plus ici. */}
+        <div className={etapesDansLaPage && !etapesEnRond ? "flex items-start gap-8" : ""}>
+        {etapesDansLaPage && !etapesEnRond && <BarreEtapesDossier dansLaPage />}
+        <div className="min-w-0 flex-1">
         <WorkflowDeal
           dossier={dossierVu}
           enCours={majLot.isPending}
@@ -532,6 +635,7 @@ export default function Analyse() {
           onRetour={() => montrerDeal(null)}
           avantRetour={scinde && vueDossier !== "offre" ? basculePanneau : null}
         />
+        </div>
         </div>
         {enAttente > 0 && createPortal(
           <div role="status" className="k-entree fixed bottom-6 left-1/2 z-[45] flex -translate-x-1/2 items-center gap-3 rounded-full border border-bord-doux bg-surface-pleine py-2 pl-5 pr-2 shadow-[0_18px_40px_rgb(0_0_0/0.22)] max-md:bottom-4 max-md:w-[calc(100vw-2rem)] max-md:justify-between">
@@ -571,9 +675,29 @@ export default function Analyse() {
           icônes au bord gauche du dossier, le titre au milieu de la place qui reste, coupé par « … » s'il est trop long,
           les gestes et les flèches à droite. */}
       {/* La bande ne prend les clics que sur ce qu'elle porte : la barre du chat, dessous à gauche, reste cliquable. */}
-      <header ref={bandeRef} className="pointer-events-none relative flex h-20 flex-none items-center gap-4 border-b border-trait pr-[88px] [&>*]:pointer-events-auto"
-        style={{ paddingLeft: (reduit ? 0 : largeurChat) + 32, transition: tire ? undefined : "padding-left 520ms cubic-bezier(0.22, 1, 0.36, 1)" }}>
+      <header ref={bandeRef} className="k-entete pointer-events-none relative flex h-20 flex-none items-center gap-4 pr-[88px] [&>*]:pointer-events-auto"
+        style={{ paddingLeft: (reduit ? 0 : largeurChat) + (etapesDansLaPage && !etapesEnRond ? 20 : 32), transition: tire ? undefined : "padding-left 520ms cubic-bezier(0.22, 1, 0.36, 1)" }}>
         {/* Les deux icônes (assistant, tous les dossiers) au-dessus du panneau des parties : le bord gauche du dossier. */}
+        {etapesEnRond && (
+          <div className="relative flex-none">
+            <button type="button" onClick={() => setEtapesOffre((o) => !o)} aria-expanded={etapesOffre} aria-label={etapesOffre ? "Fermer les étapes du dossier" : "Ouvrir les étapes du dossier"}
+              title={etapesOffre ? "Fermer les étapes" : "Les étapes du dossier"} className={`k-btn k-btn--verre k-btn--rond text-encre ${etapesOffre ? "!bg-ctl" : ""}`}>
+              <PanelLeftOpen className="h-[18px] w-[18px]" strokeWidth={1.7} />
+            </button>
+            <AnimatePresence>
+              {etapesOffre && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setEtapesOffre(false)} aria-hidden />
+                  <motion.div initial={{ opacity: 0, y: -6, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6, scale: 0.98 }}
+                    transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }} style={{ transformOrigin: "top left" }}
+                    className="absolute left-0 top-[calc(100%+8px)] z-50 max-h-[calc(100dvh-110px)]" onClick={(e) => { if (e.target.closest("button, a")) setTimeout(() => setEtapesOffre(false), 120); }}>
+                    <BarreEtapesDossier flottante onFermer={() => setEtapesOffre(false)} />
+                  </motion.div>
+                </>
+              )}
+            </AnimatePresence>
+          </div>
+        )}
         <div ref={gaucheRef} id="bande-dossier-gauche" className="flex flex-none items-center gap-1" />
         <span aria-hidden className="flex-1" />
         {/* Les flèches au bord droit des tableaux (12 nov. 2026, Jules) : la marge du dossier (32 px) et celle de la colonne des étapes (56 px). */}
@@ -622,7 +746,7 @@ export default function Analyse() {
           </motion.div>
         </motion.div>
         {/* Le dossier comme en mode normal, à droite, séparé du chat par une fine ligne : plus de carte posée sur la page (18 oct. 2026, Jules). */}
-        <motion.div className={`relative z-10 h-full min-h-0 min-w-0 ${enEditeur ? "overflow-hidden pt-20" : `overflow-y-auto px-8 pb-8 ${vueDossier === "analyse" ? "pt-12" : "pt-[72px]"}`}`}
+        <motion.div className={`relative z-10 h-full min-h-0 min-w-0 ${enEditeur ? "overflow-hidden pt-20" : `overflow-y-auto pb-8 pr-8 ${etapesDansLaPage ? "pl-5 pt-[92px]" : `pl-8 ${vueDossier === "analyse" ? "pt-12" : "pt-[72px]"}`}`}`}
           onScroll={suivreDefilement}
           initial={glisse.current ? { x: -largeurChat } : { opacity: 0 }} animate={{ x: 0, opacity: 1 }}
           transition={{ duration: glisse.current ? 0.7 : 0.5, ease: [0.65, 0, 0.35, 1] }}>
@@ -641,12 +765,12 @@ export default function Analyse() {
       <div
         key={`${dealId || (nouveau ? "nouveau" : "accueil")}-${modeIA ? "ia" : "normal"}`}
         // À l'Analyse d'un dossier, le panneau des parties part du haut de l'écran (12 nov. 2026, Jules).
-        className={`px-5 py-6 md:px-10 md:py-9 ${enWorkflow && vueDossier === "analyse" ? "lg:!pt-0" : ""} animate-in fade-in slide-in-from-bottom-4 duration-700 ease-out`}
+        className={`px-5 py-6 md:px-10 md:py-9 ${enWorkflow ? "" : "md:!pb-16 md:!pt-5"} ${enWorkflow && vueDossier === "analyse" ? "lg:!pt-0" : ""} animate-in fade-in slide-in-from-bottom-4 duration-700 ease-out`}
       >
         {enWorkflow ? (
           contenuDossier
         ) : (
-          <div className="relative mx-auto max-w-[1400px]"
+          <div className={`relative mx-auto ${vue === "apercu" ? "max-w-[1720px]" : "max-w-[1240px]"}`}
             onDragOver={(e) => { if (e.dataTransfer?.types?.includes("Files")) { e.preventDefault(); setSurvol(true); } }}
             onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setSurvol(false); }}
             onDrop={(e) => { e.preventDefault(); setSurvol(false); const f = e.dataTransfer?.files?.[0]; if (f && !analyserFiche.isPending) analyserFiche.mutate(f); }}>
@@ -655,46 +779,79 @@ export default function Analyse() {
                 Lâche la fiche pour l'ajouter
               </div>
             )}
-            {/* Une ligne (14 nov. 2026, Jules) : le titre à gauche, la recherche au milieu, à droite Mandats et Mémoire en
-                petites icônes et « Nouveau dossier », au bord droit des cartes et de « Suivante ». Plus de flèches, de
-                compte des relances ni de phrase sur la fiche à glisser (le glisser marche toujours). */}
-            <LigneTitre className="k-entree mb-5 grid grid-cols-1 items-center gap-3 md:grid-cols-[1fr_minmax(0,360px)_1fr]">
+            {/* L'en-tête de la maquette Dossiers (4 déc. 2026, Jules, Klocka-page-dossiers.html) : Dossiers et Projets en DM Sans
+                30 ; à droite la recherche en verre, Mémoire, « Nouveau dossier » en blanc, Mandats (gardé : sa seule entrée),
+                le micro (dicter une note) et Notes ; l'avatar est celui du Layout. */}
+            <header className="k-entete k-entree flex flex-wrap items-center gap-2.5">
               <TitreDossiersProjets actif="Analyse" />
-              <Recherche value={recherche} onChange={setRecherche} placeholder="Adresse, agent, ville" className="w-full" />
-              <div className="flex items-center justify-end gap-2">
-                <LienMandats />
-                <LienMemoire />
-                <BoutonPrincipal onClick={() => setCreationOuverte(true)}><Plus className="w-4 h-4" /> Nouveau dossier</BoutonPrincipal>
-              </div>
-            </LigneTitre>
+              <label className="flex h-11 min-w-[220px] flex-[0_1_380px] items-center gap-2.5 rounded-full bg-panel px-[18px] text-ardoise shadow-[inset_0_0_0_1px_var(--k-bord-doux)] backdrop-blur-[18px] max-md:min-w-0 max-md:flex-1">
+                <Search className="h-[17px] w-[17px] flex-none" strokeWidth={1.8} />
+                <input type="search" value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Adresse, agent, ville" aria-label="Rechercher un dossier"
+                  className="min-w-0 flex-1 border-0 bg-transparent p-0 text-[15px] text-encre outline-none placeholder:text-brume max-md:text-[16px]" />
+              </label>
+              <LienMemoire />
+              <button type="button" onClick={() => setCreationOuverte(true)} className="k-btn k-btn--principal !pl-3.5 !text-[14px] !font-medium max-md:hidden"><Plus className="h-[17px] w-[17px]" strokeWidth={2} />Nouveau dossier</button>
+              <button type="button" onClick={() => setCreationOuverte(true)} aria-label="Nouveau dossier" title="Nouveau dossier" className="k-btn k-btn--principal k-btn--rond md:hidden"><Plus className="h-[17px] w-[17px]" strokeWidth={2} /></button>
+              <LienMandats />
+              <BoutonMicro />
+              <BoutonNotes />
+              {/* L'avatar dans la ligne d'en-tête, comme la maquette ; celui du coin de l'écran est masqué sur cette page. Ses
+                  48 px dépassent par le haut (-4 px) pour que son bas s'aligne sur celui des boutons de 44 px (4 déc. 2026,
+                  Jules : « le bas de la photo de profil doit s'aligner avec les petits boutons, la barre de recherche »). */}
+              <span className="-mt-1 flex max-md:hidden"><MenuProfil user={utilisateur} vue="admin" onDeconnexion={() => base44.auth.logout(window.location.origin + "/Connexion")} /></span>
+            </header>
             {/* La fiche en cours d'analyse : l'orbe d'AK et un reflet qui passe sur la phrase (19 oct. 2026). */}
             {analyserFiche.isPending && (
-              <p className="k-entree m-0 mb-2 inline-flex items-center gap-2.5 text-[13px]" role="status">
+              <p className="k-entree m-0 mt-4 inline-flex items-center gap-2.5 text-[13px]" role="status">
                 <PenseeIA etat="working" taille={22} />
                 <span className="k-scintille">L'Assistant Klocka analyse la fiche…</span>
               </p>
             )}
 
-            {/* Les cartes */}
-            <QuestionsMandataires />
-            {isLoading ? (
+            {/* Tous les dossiers, 72 px sous l'en-tête : le titre (DM Sans 22), le segmented des étapes, le tri, la vue. */}
+            {/* Hors vue aperçu : le titre, le filtre des étapes, le tri, la vue. En vue aperçu (6 déc. 2026, Jules : « Trier par
+                à la place de Tous les dossiers, les trois vues à la place de Trier par ») : le tri et la vue au-dessus de la liste. */}
+            {vue !== "apercu" && (
+            <div className="k-entree mt-[72px] flex flex-wrap items-center gap-2.5 max-md:mt-10">
+              <h2 className="m-0 mr-auto font-titre text-[22px] font-medium leading-7 tracking-[-0.01em] text-encre">Tous les dossiers</h2>
+              <div className="k-seg k-seg--36 max-w-full overflow-x-auto" role="radiogroup" aria-label="Filtrer par étape">
+                {[["tous", "Tous"], ...GROUPES.map((g) => [g.id, g.label])].map(([id, mot]) => (
+                  <button key={id} type="button" role="radio" aria-checked={groupe === id} aria-pressed={groupe === id} onClick={() => choisirGroupe(id)}>
+                    {mot}<span className="k-seg-compte">{source?.groupes?.[id] ?? ""}</span>
+                  </button>
+                ))}
+              </div>
+              {triControle}
+              {vuesControle}
+            </div>
+            )}
+
+            {isLoading && !demo ? (
               <div className="k-entree flex justify-center py-16">
                 <PenseeIA etat="searching" taille={40} />
               </div>
-            ) : nbDossiers === 0 ? (
-              <p className="text-brume text-sm text-center py-16">
-                Aucun dossier — créez le premier avec « Nouveau dossier ».
-              </p>
+            ) : !tous.length ? (
+              <div className="mt-4 rounded-carte border border-card-border bg-panel px-6 py-10 text-center text-[15px] text-ardoise">
+                {nbDossiers === 0 ? "Aucun dossier. Créez le premier avec « Nouveau dossier »." : "Aucun dossier ne correspond à ta recherche."}
+              </div>
+            ) : vue === "apercu" ? (
+              <div className="k-entree mt-10 max-md:mt-6">
+                <DossiersApercu dossiers={cumul.length ? cumul : tous} onFin={pageSuivante} pied={<div className="pt-6"><QuestionsMandataires /></div>} photos={source?.photos_equipe} entete={<div className="mb-3 flex items-center justify-between gap-2.5">{triControle}{vuesControle}</div>} onOuvrir={(d) => montrerDeal(d.deal_id)} onSurvol={(d) => survolerDossier(d.deal_id)} />
+              </div>
+            ) : vueListe ? (
+              <div className="k-entree mt-4">
+                <ListeDossiers dossiers={tous} onOuvrir={(d) => montrerDeal(d.deal_id)} onSurvol={(d) => survolerDossier(d.deal_id)} />
+              </div>
             ) : (
-              // Les dossiers en cartes de verre à page dessinée (27 nov. 2026, Jules, planche « Cartes de dossiers », variante
-              // Verre : components/preanalyse/CarteDossier.jsx). La page sort de la carte par le haut au survol : de l'air
-              // au-dessus de chaque rangée.
-              <div className="k-serie grid gap-x-4 gap-y-6 pt-6" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(272px, 1fr))" }}>
-                {tous.map((d, i) => <CarteDossier key={d.deal_id} d={d} qui={qui(d)} rang={i} onOuvrir={() => montrerDeal(d.deal_id)} onSurvol={() => survolerDossier(d.deal_id)} menu={<MenuDossier d={d} bouton="right-0 top-2 grid h-7 w-7 place-items-center rounded-[8px]" place="" />} />)}
-                {!tous.length && <p className="m-0 col-span-full py-12 text-center text-[14px] text-brume">Aucun dossier ne correspond.</p>}
+              // Les cartes de la maquette : 270 px au moins, 16 px entre elles, chacune à sa hauteur.
+              <div className="k-serie mt-4 grid items-start gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(270px, 1fr))" }}>
+                {tous.map((d) => <CarteChiffresDossier key={d.deal_id} d={d} onOuvrir={() => montrerDeal(d.deal_id)} onSurvol={() => survolerDossier(d.deal_id)}
+                  menu={d.demo ? null : <MenuDossier d={d} bouton="grid h-8 w-8 place-items-center rounded-full bg-panel-solid/80 hover:bg-ctl" />} />)}
               </div>
             )}
-            {!isLoading && <Pages page={page} total={pipeline?.total || 0} parPage={pipeline?.par_page || 20} onPage={setPage} />}
+            {!isLoading && vue !== "apercu" && <Pages page={page} total={source?.total || 0} parPage={source?.par_page || 20} onPage={setPage} />}
+            {/* Les mandataires qui écrivent sur un bien pas encore transféré : sous la liste, replié. */}
+            {vue !== "apercu" && <QuestionsMandataires />}
           </div>
         )}
 
@@ -796,14 +953,14 @@ export default function Analyse() {
 const lireDossier = (id) => base44.request("GET", `/api/preanalyse/dossiers/${id}`);
 
 // Mandats et Mémoire en petites icônes rondes (14 nov. 2026, Jules : « juste une petite icône, très sobre ») : le
-// nom au survol, le point des messages non lus des mandataires gardé sur Mandats.
-const CLASSE_ICONE = "relative grid h-8 w-8 flex-none place-items-center rounded-full border border-bord-doux text-ardoise transition-colors hover:border-bord-vif hover:text-encre";
+// nom au survol, le point des messages non lus des mandataires gardé sur Mandats. Ronds en verre de 44 px depuis la
+// refonte (4 déc. 2026) ; CLASSE_ICONE et les boutons Micro et Notes sont partagés avec Projets (socle/BoutonsEnTete).
 
 /** La Mémoire Klocka (30 oct. 2026) : les fiches des biens gardées, à côté des Mandats. */
 function LienMemoire() {
   return (
     <Link to="/Memoire" className={CLASSE_ICONE} aria-label="Mémoire" title="Mémoire">
-      <Library className="h-4 w-4" />
+      <Library className="h-[18px] w-[18px]" strokeWidth={1.8} />
     </Link>
   );
 }
@@ -812,9 +969,12 @@ function LienMemoire() {
 function LienMandats() {
   const { data } = useQuery({ queryKey: ["k-mandats"], queryFn: () => base44.request("GET", "/api/mandataire/admin/mandats"), refetchInterval: 60_000 });
   const nonLus = data?.non_lus || 0;
+  // Hors maquette : le bouton ne paraît que lorsqu'un mandat attend Klocka (4 déc. 2026) ; sinon la page Mandats reste à
+  // son adresse (/Mandats).
+  if (!nonLus) return null;
   return (
     <Link to="/Mandats" className={CLASSE_ICONE} aria-label="Mandats" title="Mandats">
-      <FileSignature className="h-4 w-4" />
+      <FileSignature className="h-[18px] w-[18px]" strokeWidth={1.7} />
       {nonLus > 0 && <span className="absolute -right-0.5 -top-0.5"><PointNouveau n={nonLus} /></span>}
     </Link>
   );

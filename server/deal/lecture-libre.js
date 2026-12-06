@@ -101,7 +101,7 @@ export async function lireLibre(dealId, docId, { uploadDir, user = null, lire = 
       // Une ligne décidée par l'analyste reste ; la lecture n'ajoute que ce qu'elle ne couvre pas déjà.
       const gardees = (d.libre?.lignes || []).filter((l) => l.statut === 'verifie' || l.main);
       const pris = new Set(gardees.map((l) => norm(l.libelle)));
-      d.libre = { statut: 'fait', le: new Date().toISOString(), par: user?.email || null, titre: lu.titre, resume: lu.resume, erreur: null, lignes: [...gardees, ...nouvelles.filter((l) => !pris.has(norm(l.libelle)))] };
+      d.libre = { statut: 'fait', le: new Date().toISOString(), par: user?.email || null, titre: lu.titre, titre_main: d.libre?.titre_main || null, resume: lu.resume, erreur: null, lignes: [...gardees, ...nouvelles.filter((l) => !pris.has(norm(l.libelle)))] };
     });
     // Les pièces du même type toutes lues : leur tableau commun se bâtit.
     if (!harmoniser_off) planifierHarmonisation(dealId, p.zone, { user });
@@ -160,12 +160,14 @@ export function lireAutres(dealId) {
 }
 
 /** Le geste de l'analyste sur une ligne : écrire la valeur, la vérifier ou revenir à la lecture, la renommer, l'ajouter, la retirer. */
-export function deciderLigneLibre(dealId, docId, ligneId, { action, valeur, libelle } = {}, user = null) {
+export function deciderLigneLibre(dealId, docId, ligneId, { action, valeur, libelle, titre } = {}, user = null) {
   if (!(piecesLibres(dealId) || []).some((p) => p.id === docId)) return { ok: false, error: 'Pièce introuvable' };
   let erreur = null;
   majLibre(dealId, docId, (d) => {
     d.libre = d.libre || { statut: null, lignes: [] };
     d.libre.lignes = d.libre.lignes || [];
+    // Le titre du tableau, changé à la main (5 déc. 2026, Jules) : il passe avant celui de l'IA, une relecture ne le touche pas ; vide, celui de l'IA revient.
+    if (action === 'titre') { d.libre.titre_main = court(titre, 120) || null; return; }
     if (action === 'ajouter') { d.libre.lignes.push({ id: `m${Date.now().toString(36)}`, libelle: court(libelle, 80) || '', valeur: '', page: null, citation: null, verifiee: null, statut: 'verifie', main: true, par: user?.email || null }); return; }
     const l = d.libre.lignes.find((x) => x.id === ligneId);
     if (!l) { erreur = 'Ligne introuvable'; return false; }

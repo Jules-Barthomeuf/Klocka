@@ -87,39 +87,27 @@ function StepProgressBar({ etapes, userEtape }) {
   );
 }
 
-function OnboardingCard({ icon: Icon, title, description, cta, onClick, delay = 0, numero, principal = false }) {
+/**
+ * Une prochaine étape, en ligne dans la carte « Vos prochaines étapes » (5 déc. 2026, Jules : « je n'aime pas
+ * Acculturez-vous et Définissons votre stratégie en deux cartes ; Votre parcours est très bien, le reste n'est pas
+ * pareil ») : le numéro en rond (`ctl`, plein `encre` pour l'étape à faire maintenant), l'icône, le titre en 17 px, la
+ * phrase en `ardoise`, le geste à droite (bouton principal ou en verre).
+ */
+function EtapeAFaire({ icon: Icon, title, description, cta, onClick, numero, principal = false, premiere = false }) {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay, duration: 0.4 }}
-      onClick={onClick}
-      className={`group cursor-pointer rounded-[18px] px-6 py-6 max-md:px-5 max-md:py-5 flex flex-col transition-colors ${
-        principal
-          ? "bg-menthe/[0.07] border border-menthe/40 hover:border-menthe"
-          : "bg-surface-pleine border border-trait hover:border-bord-vif"
-      }`}
-    >
-      <div className="flex items-center gap-2.5 mb-3">
-        {numero && (
-          <span className={`w-6 h-6 rounded-full flex-none flex items-center justify-center text-[11px] font-semibold ${
-            principal ? "bg-menthe text-sur-menthe" : "border border-bord-vif text-ardoise"
-          }`}>{numero}</span>
-        )}
-        <Icon className="w-4 h-4 text-menthe" />
-        <h3 className="text-encre text-[18px] font-medium m-0">{title}</h3>
-      </div>
-      <p className="text-ardoise text-[13.5px] leading-[1.7] mb-5 flex-1">{description}</p>
-      <span
-        className={`inline-flex items-center gap-2 self-start rounded-full transition-colors ${
-          principal
-            ? "px-6 py-3 bg-menthe text-sur-menthe text-[12.5px] font-semibold group-hover:bg-menthe-survol"
-            : "px-4 py-2 border border-bord-doux text-craie text-[12.5px] group-hover:border-menthe group-hover:text-menthe"
-        }`}
-      >
-        {cta} <ArrowRight className={principal ? "w-4 h-4" : "w-3 h-3"} />
+    <div className={`flex items-center gap-5 px-7 py-6 max-md:flex-col max-md:items-start max-md:gap-4 max-md:px-5 ${premiere ? "" : "border-t border-trait"}`}>
+      <span className={`grid h-9 w-9 flex-none place-items-center rounded-full font-titre text-[15px] ${principal ? "bg-encre text-fond" : "bg-ctl text-encre"}`}>{numero}</span>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-2.5">
+          <Icon className="h-4 w-4 flex-none text-ardoise" strokeWidth={1.7} />
+          <span className="text-[17px] leading-6 text-encre">{title}</span>
+        </span>
+        <span className="mt-1 block text-[14px] leading-[1.6] text-ardoise">{description}</span>
       </span>
-    </motion.div>
+      <button type="button" onClick={onClick} className={`k-btn flex-none !text-[14px] !font-medium ${principal ? "k-btn--principal" : "k-btn--verre"}`}>
+        {cta} <ArrowRight className="h-4 w-4" />
+      </button>
+    </div>
   );
 }
 
@@ -233,7 +221,7 @@ export default function ClientDashboardView({
         >
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div>
-              <h1 className="text-[30px] max-md:text-[24px] font-medium tracking-[-0.02em] leading-[1.1] text-encre m-0">
+              <h1 className="k-titre-page text-encre m-0">
                 Bonjour, {firstName}
               </h1>
             </div>
@@ -245,7 +233,7 @@ export default function ClientDashboardView({
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.05, duration: 0.4 }}
-          className="mb-5 k-verre p-7 max-md:p-5"
+          className="mb-8 k-card p-7 max-md:p-5"
         >
           <StepProgressBar etapes={etapes} userEtape={userEtape} />
         </motion.div>
@@ -253,29 +241,17 @@ export default function ClientDashboardView({
         {/* Étape 1 — les cartes disent le rendez-vous et l'acculturation ;
             aucune fenêtre ne s'impose à l'arrivée. */}
         {userEtape === 1 && (
-          <div className="space-y-4 mb-8">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <OnboardingCard
-                numero="1"
-                icon={BookOpen}
-                title="Acculturez-vous, à votre rythme"
-                description="Guides, vidéos et webinars : accédez à cette partie pour que l'immobilier commercial n'ait plus de secrets pour vous."
-                cta="Accéder aux ressources"
-                onClick={() => navigate(createPageUrl("Ressources"))}
-                delay={0.15}
-              />
-              <OnboardingCard
-                numero="2"
-                icon={Calendar}
-                title="Définissons votre stratégie"
+          <motion.section initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15, duration: 0.4 }} className="mb-8 flex flex-col gap-3">
+            <h2 className="k-section-titre px-1">Vos prochaines étapes</h2>
+            <div className="k-card">
+              <EtapeAFaire premiere numero="1" icon={BookOpen} title="Acculturez-vous, à votre rythme"
+                description="Guides, vidéos et webinars : pour que l'immobilier commercial n'ait plus de secrets pour vous."
+                cta="Accéder aux ressources" onClick={() => navigate(createPageUrl("Ressources"))} />
+              <EtapeAFaire numero="2" icon={Calendar} title="Définissons votre stratégie" principal
                 description="Planifiez dès à présent ce rendez-vous afin de bâtir ensemble votre cahier des charges."
-                cta={user?.rdv_strategique_le ? "Reprendre rendez-vous" : "Prendre rendez-vous"}
-                onClick={() => setRdvOuvert(true)}
-                principal
-                delay={0.2}
-              />
+                cta={user?.rdv_strategique_le ? "Reprendre rendez-vous" : "Prendre rendez-vous"} onClick={() => setRdvOuvert(true)} />
             </div>
-          </div>
+          </motion.section>
         )}
 
         {userEtape === 1 && <DashboardSuggestedResources user={user} />}

@@ -3,12 +3,11 @@ import { libelleProfil } from "@/lib/profils";
 import { base44 } from "@/api/base44Client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useUser } from "@/components/providers/UserProvider";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { User, Mail, Phone, Save, Loader2, Users, Trash2 } from "lucide-react";
+import { Mail, Phone, Loader2, Users } from "lucide-react";
+import { BOUTON_LIGNE, CARTE, Groupe } from "@/components/compte/Reglages";
 import LinkPartnerDialog from "../components/partner/LinkPartnerDialog";
 import { motion } from "framer-motion";
 import { toast } from "@/components/ui/avis";
@@ -55,250 +54,151 @@ export default function MonCompte() {
   const showAsClient = !isAdmin || previewClientMode;
 
 
+  // Au dessin du simulateur (6 déc. 2026, Jules : « redesigne la partie Feedback et Mon profil ») : des groupes titrés en
+  // DM Sans 17 au-dessus d'une carte du panneau des champs (`k-sim-carte`), des filets `divider` entre les lignes, les
+  // boutons en verre ou pleins, les couleurs par jetons seulement (plus de dégradé menthe, de violet ni de rouge brut).
+  const champ = "h-10 rounded-[10px] border-0 bg-ctl px-3 text-[15px] text-encre shadow-none placeholder:text-brume focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-bord-vif md:text-[15px] max-md:text-[16px]";
   return (
     <div className="min-h-screen bg-fond px-5 py-6 md:p-10">
-      <div className="max-w-4xl mx-auto">
+      <div className="mx-auto max-w-[760px]">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5 }}
         >
-          <div className="mb-8 flex items-start justify-between gap-4">
+          <div className="mb-8 flex items-center justify-between gap-4">
             <div>
-              <h1 className="text-4xl max-md:text-[26px] font-montserrat text-encre mb-2">Mon Compte</h1>
-              <div className="h-0.5 w-32 bg-menthe mb-2 rounded-full"></div>
-              <p className="text-ardoise text-lg max-md:text-base">
-                Gérez vos informations personnelles
-              </p>
+              <h1 className="k-titre-page m-0 text-encre">Mon Compte</h1>
+              <p className="m-0 mt-1.5 text-[15px] text-ardoise">Gérez vos informations personnelles</p>
             </div>
-
-            {/* User Avatar */}
             <div className="flex items-center gap-3">
-              <div className="text-right max-md:hidden">
-                <p className="text-sm font-montserrat text-encre">
-                  {user.full_name || user.email.split('@')[0]}
-                </p>
-              </div>
-              <div className="w-10 h-10 bg-gradient-to-br from-menthe to-menthe-clair rounded-full flex items-center justify-center">
-                <span className="text-encre font-montserrat text-lg">
-                  {(user.full_name || user.email).charAt(0).toUpperCase()}
-                </span>
+              <p className="m-0 text-[15px] text-encre max-md:hidden">{user.full_name || user.email.split('@')[0]}</p>
+              <div className="grid h-10 w-10 place-items-center rounded-full bg-ctl font-titre text-[17px] font-medium text-encre">
+                {(user.full_name || user.email).charAt(0).toUpperCase()}
               </div>
             </div>
           </div>
 
-          <div className="grid gap-6">
-            {/* Profil Card */}
-            <motion.div
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.5, delay: 0.1 }}
-            >
-              <Card className="bg-gradient-to-br from-fond to-black border-menthe/30 hover:border-menthe/60 transition-all duration-300">
-                <CardHeader>
-                  <CardTitle className="text-encre flex items-center gap-2">
-                    <User className="w-5 h-5 text-menthe" />
-                    Informations personnelles
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <form onSubmit={handleSubmit} className="space-y-6">
-                    <div className="space-y-2">
-                      <Label htmlFor="full_name" className="text-craie">Nom complet</Label>
-                      <Input
-                        id="full_name"
-                        value={formData.full_name}
-                        onChange={(e) => setFormData({ ...formData, full_name: e.target.value })}
-                        className="bg-surface border-bord text-encre"
-                        placeholder="Votre nom complet"
-                      />
-                    </div>
+          <div className="flex flex-col gap-8">
+            <Groupe nu titre="Informations personnelles">
+              <form onSubmit={handleSubmit} className={`${CARTE} flex flex-col gap-5 p-5`}>
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="full_name" className="text-[14px] font-normal text-ardoise">Nom complet</Label>
+                  <Input
+                    id="full_name"
+                    value={formData.full_name}
+                    onChange={(e) => setFormData({ ...formData, full_name: e.target.value })}
+                    className={champ}
+                    placeholder="Votre nom complet"
+                  />
+                </div>
 
-                    <div className="space-y-2">
-                      <Label htmlFor="email" className="text-craie">Email</Label>
-                      <div className="relative">
-                        <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ardoise" />
-                        <Input
-                          id="email"
-                          value={user.email}
-                          disabled
-                          className="bg-surface border-bord text-ardoise pl-10 cursor-not-allowed"
-                        />
-                      </div>
-                      <p className="text-xs text-ardoise">L'email ne peut pas être modifié</p>
-                    </div>
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="email" className="text-[14px] font-normal text-ardoise">Email</Label>
+                  <div className="relative">
+                    <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ardoise" />
+                    <Input
+                      id="email"
+                      value={user.email}
+                      disabled
+                      className={`${champ} cursor-not-allowed pl-10 text-ardoise disabled:opacity-100`}
+                    />
+                  </div>
+                  <p className="m-0 text-[13.5px] text-ardoise">L'email ne peut pas être modifié</p>
+                </div>
 
-                    <div className="space-y-2">
-                      <Label htmlFor="telephone" className="text-craie">Téléphone</Label>
-                      <div className="relative">
-                        <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ardoise" />
-                        <Input
-                          id="telephone"
-                          value={formData.telephone}
-                          onChange={(e) => setFormData({ ...formData, telephone: e.target.value })}
-                          className="bg-surface border-bord text-encre pl-10"
-                          placeholder="+33 6 12 34 56 78"
-                        />
-                      </div>
-                    </div>
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="telephone" className="text-[14px] font-normal text-ardoise">Téléphone</Label>
+                  <div className="relative">
+                    <Phone className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ardoise" />
+                    <Input
+                      id="telephone"
+                      value={formData.telephone}
+                      onChange={(e) => setFormData({ ...formData, telephone: e.target.value })}
+                      className={`${champ} pl-10`}
+                      placeholder="+33 6 12 34 56 78"
+                    />
+                  </div>
+                </div>
 
-                    <Button
-                      type="submit"
-                      disabled={updateMutation.isPending}
-                      className="w-full bg-gradient-to-r from-menthe to-menthe-clair hover:from-menthe/90 hover:to-menthe-clair/90 transition-all duration-300"
-                    >
-                      {updateMutation.isPending ? (
-                        <>
-                          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                          Enregistrement...
-                        </>
-                      ) : (
-                        <>
-                          <Save className="w-4 h-4 mr-2" />
-                          Enregistrer les modifications
-                        </>
-                      )}
-                    </Button>
-                  </form>
-                </CardContent>
-              </Card>
-            </motion.div>
+                <div className="flex justify-end">
+                  <button type="submit" disabled={updateMutation.isPending} className="k-btn k-btn--principal !h-10 !text-[14px] font-medium disabled:opacity-50">
+                    {updateMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+                    {updateMutation.isPending ? "Enregistrement..." : "Enregistrer les modifications"}
+                  </button>
+                </div>
+              </form>
+            </Groupe>
 
             {/* Partenaires liés */}
             {!user.est_compte_shadow && (
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, delay: 0.2 }}
-              >
-                <Card className="bg-gradient-to-br from-fond to-black border-menthe/30">
-                  <CardHeader>
-                    <CardTitle className="text-encre flex items-center gap-2">
-                      <Users className="w-5 h-5 text-menthe" />
-                      Investir à deux
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <p className="text-ardoise text-sm">
-                      Gérez les partenaires liés à votre compte d'investissement.
-                    </p>
-                    
-                    {user.comptes_lies && user.comptes_lies.length > 0 ? (
-                      <div className="space-y-2">
-                        {user.comptes_lies.map((email) => (
-                          <div key={email} className="p-3 bg-surface rounded-lg border border-bord flex items-center justify-between">
-                            <div className="flex min-w-0 items-center gap-2">
-                              <Mail className="w-4 h-4 text-menthe flex-shrink-0" />
-                              <span className="text-encre min-w-0 truncate">{email}</span>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="text-ardoise text-sm">Aucun partenaire lié pour le moment.</p>
-                    )}
-
-                    <Button
-                      onClick={() => setLinkDialogOpen(true)}
-                      className="w-full bg-menthe/20 text-menthe hover:bg-menthe/30 border border-menthe/50"
-                    >
-                      <Users className="w-4 h-4 mr-2" />
-                      Gérer les partenaires
-                    </Button>
-                  </CardContent>
-                </Card>
-              </motion.div>
+              <Groupe nu titre="Investir à deux" note="Gérez les partenaires liés à votre compte d'investissement.">
+                <div className={CARTE}>
+                  {user.comptes_lies && user.comptes_lies.length > 0 ? (
+                    <div className="divide-y divide-divider">
+                      {user.comptes_lies.map((email) => (
+                        <div key={email} className="flex min-w-0 items-center gap-2.5 px-5 py-[15px]">
+                          <Mail className="h-4 w-4 flex-shrink-0 text-ardoise" />
+                          <span className="min-w-0 truncate text-[15px] text-encre">{email}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="m-0 px-5 py-[15px] text-[15px] text-ardoise">Aucun partenaire lié pour le moment.</p>
+                  )}
+                  <div className="flex justify-end border-t border-divider px-5 py-3.5">
+                    <button type="button" onClick={() => setLinkDialogOpen(true)} className={BOUTON_LIGNE}>Gérer les partenaires</button>
+                  </div>
+                </div>
+              </Groupe>
             )}
 
             {user.est_compte_shadow && user.compte_maitre_email && (
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, delay: 0.2 }}
-              >
-                <Card className="bg-gradient-to-br from-purple-900/20 to-black border-purple-500/30">
-                  <CardContent className="p-6">
-                    <div className="flex items-center gap-3">
-                      <Users className="w-8 h-8 text-purple-400" />
-                      <div>
-                        <p className="text-encre font-medium">Compte lié</p>
-                        <p className="text-ardoise text-sm">Vous voyez les projets de {user.compte_maitre_email}</p>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              </motion.div>
+              <Groupe nu titre="Compte lié">
+                <div className={`${CARTE} flex items-center gap-3 px-5 py-[15px]`}>
+                  <Users className="h-5 w-5 flex-none text-ardoise" />
+                  <p className="m-0 text-[15px] text-craie">Vous voyez les projets de {user.compte_maitre_email}</p>
+                </div>
+              </Groupe>
             )}
 
-            {/* Profil investisseur Card */}
-            <motion.div
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.5, delay: 0.3 }}
-            >
-              <Card className="bg-gradient-to-br from-fond to-black border-menthe/30">
-                <CardHeader>
-                  <CardTitle className="text-encre">Votre profil investisseur</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  {user.profil_investisseur ? (
-                    <div className="p-4 bg-menthe/10 rounded-lg border border-menthe/30">
-                      <p className="text-lg font-semibold text-menthe capitalize">
-                        {libelleProfil(user.profil_investisseur)}
-                      </p>
-                    </div>
-                  ) : (
-                    <p className="text-ardoise">Profil non défini</p>
-                  )}
-                </CardContent>
-              </Card>
-            </motion.div>
+            <Groupe nu titre="Votre profil investisseur">
+              <div className={`${CARTE} px-5 py-[15px]`}>
+                {user.profil_investisseur ? (
+                  <p className="m-0 font-titre text-[20px] font-medium capitalize text-encre">{libelleProfil(user.profil_investisseur)}</p>
+                ) : (
+                  <p className="m-0 text-[15px] text-ardoise">Profil non défini</p>
+                )}
+              </div>
+            </Groupe>
 
             {/* Suppression du compte */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.4 }}
-            >
-              <Card className="bg-gradient-to-br from-fond to-black border-red-500/20">
-                <CardHeader>
-                  <CardTitle className="text-red-400 flex items-center gap-2">
-                    <Trash2 className="w-5 h-5" />
-                    Zone dangereuse
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-ardoise text-sm mb-4">
-                    La suppression de votre compte est irréversible. Toutes vos données seront définitivement effacées.
-                  </p>
-                  <AlertDialog>
-                    <AlertDialogTrigger asChild>
-                      <Button variant="outline" className="border-red-500/40 text-red-400 hover:bg-red-500/10 hover:border-red-500/60">
-                        <Trash2 className="w-4 h-4 mr-2" />
-                        Supprimer mon compte
-                      </Button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent className="bg-fond border-bord">
-                      <AlertDialogHeader>
-                        <AlertDialogTitle className="text-encre">Supprimer votre compte ?</AlertDialogTitle>
-                        <AlertDialogDescription className="text-ardoise">
-                          Cette action est irréversible. Votre compte et toutes vos données seront définitivement supprimés.
-                        </AlertDialogDescription>
-                      </AlertDialogHeader>
-                      <AlertDialogFooter>
-                        <AlertDialogCancel className="bg-surface border-bord text-encre hover:bg-bord">Annuler</AlertDialogCancel>
-                        <AlertDialogAction
-                          className="bg-red-600 hover:bg-red-700 text-encre"
-                          onClick={() => base44.auth.deleteMe()}
-                        >
-                          Supprimer définitivement
-                        </AlertDialogAction>
-                      </AlertDialogFooter>
-                    </AlertDialogContent>
-                  </AlertDialog>
-                </CardContent>
-              </Card>
-            </motion.div>
+            <Groupe nu titre="Supprimer le compte" note="La suppression de votre compte est irréversible. Toutes vos données seront définitivement effacées.">
+              <div>
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <button type="button" className="k-btn k-btn--verre !h-9 !text-[14px] font-medium !text-neg">Supprimer mon compte</button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent className="border-0 bg-surface-pleine">
+                    <AlertDialogHeader>
+                      <AlertDialogTitle className="font-titre text-[17px] font-medium text-encre">Supprimer votre compte ?</AlertDialogTitle>
+                      <AlertDialogDescription className="text-[15px] text-ardoise">
+                        Cette action est irréversible. Votre compte et toutes vos données seront définitivement supprimés.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel className="k-btn k-btn--verre !h-10 !border-0 !text-[14px] font-medium">Annuler</AlertDialogCancel>
+                      <AlertDialogAction
+                        className="k-btn !h-10 bg-neg/15 !text-[14px] font-medium text-neg hover:bg-neg/25"
+                        onClick={() => base44.auth.deleteMe()}
+                      >
+                        Supprimer définitivement
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+              </div>
+            </Groupe>
           </div>
         </motion.div>
       </div>

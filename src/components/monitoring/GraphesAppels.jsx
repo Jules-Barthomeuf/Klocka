@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ComposedChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import jetons from "@/design/jetons.json";
+import { ChiffreCle, TITRE_SECTION } from "@/components/monitoring/DessinSuivi";
 
 // Les graphiques du Suivi des appels (14 oct. 2026, Jules : « plein de courbes,
 // des graphiques »). Règles du skill dataviz : une seule échelle par graphique,
@@ -40,24 +41,28 @@ const jourLong = (j) => new Date(`${j}T12:00:00Z`).toLocaleDateString("fr-FR", {
 const duree = (s) => (s == null ? "—" : s < 60 ? `${Math.round(s)} s` : `${Math.floor(s / 60)} min ${String(Math.round(s % 60)).padStart(2, "0")}`);
 const JOURS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
 
-/** Le cadre d'un graphique : titre en petites capitales, une phrase qui dit quoi lire, le graphique. */
+/**
+ * Le cadre d'un graphique : un titre, une phrase qui dit quoi lire, le graphique. Sans carte ni contour depuis le 6 déc.
+ * 2026 (Jules : « toute la partie Suivi au design du simulateur ») : le titre en DM Sans 17 px medium, comme Budget
+ * total ou Création de richesse, l'aide en `ardoise` 12,5 px ; le graphique posé sur la page.
+ */
 export function Cadre({ titre, aide = null, droite = null, children, className = "" }) {
   return (
-    <section className={`k-verre p-4 ${className}`}>
-      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="m-0 text-[14px] font-normal text-encre">{titre}</h2>
+    <section className={`min-w-0 ${className}`}>
+      <div className="mb-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <h2 className={TITRE_SECTION}>{titre}</h2>
         {droite}
       </div>
-      {aide && <p className="m-0 -mt-1.5 mb-3 text-[12px] text-brume">{aide}</p>}
-      {children}
+      {aide && <p className="m-0 mb-3 text-[12.5px] leading-[18px] text-ardoise">{aide}</p>}
+      <div className={aide ? "" : "mt-3"}>{children}</div>
     </section>
   );
 }
 
-/** La légende : une pastille de la couleur, le nom en encre de texte. */
+/** La légende : une pastille de la couleur, le nom en `ardoise` 12,5 px, comme la légende du simulateur. */
 export function Legende({ items }) {
   return (
-    <div className="flex flex-wrap gap-x-3.5 gap-y-1 text-[12px] text-craie">
+    <div className="flex flex-wrap gap-x-3.5 gap-y-1 text-[12.5px] text-ardoise">
       {items.map((i) => (
         <span key={i.nom} className="inline-flex items-center gap-1.5">
           <span className="inline-block h-2 w-2 rounded-full" style={{ background: i.couleur }} />{i.nom}
@@ -261,18 +266,18 @@ export function BarresHorizontales({ titre, lignes, c, aide = null, vide = "Rien
   return (
     <Cadre titre={titre} aide={aide}>
       {lignes.length ? (
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2.5">
           {lignes.map((l) => (
-            <div key={l.nom} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 text-[12.5px]" title={`${l.nom} : ${l.valeur}${total ? ` (${Math.round((l.valeur / total) * 100)} %)` : ""}`}>
-              <span className="truncate text-craie">{l.nom}</span>
-              <span className="tabular-nums text-encre">{l.valeur}{total ? <span className="text-brume"> · {Math.round((l.valeur / total) * 100)} %</span> : null}</span>
+            <div key={l.nom} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 text-[14px] leading-5" title={`${l.nom} : ${l.valeur}${total ? ` (${Math.round((l.valeur / total) * 100)} %)` : ""}`}>
+              <span className="truncate text-encre">{l.nom}</span>
+              <span className="tabular-nums text-encre">{l.valeur}{total ? <span className="text-ardoise"> · {Math.round((l.valeur / total) * 100)} %</span> : null}</span>
               <span className="col-span-2 mt-1 h-1.5 overflow-hidden rounded-full" style={{ background: c.trait }}>
                 <span className="block h-full rounded-full" style={{ width: `${(l.valeur / max) * 100}%`, background: l.couleur || c.menthe }} />
               </span>
             </div>
           ))}
         </div>
-      ) : <p className="m-0 text-[12.5px] text-brume">{vide}</p>}
+      ) : <p className="m-0 text-[13.5px] text-ardoise">{vide}</p>}
     </Cadre>
   );
 }
@@ -316,13 +321,14 @@ export function PetitsMultiples({ analystes, parJour, c, onChoisir }) {
       {analystes.map((a) => {
         const data = parJour.map((j) => ({ jour: j.jour, n: j.par?.[a.email] || 0 }));
         return (
+          // Une petite carte d'indicateur (6 déc. 2026) : `k-kpi-carte`, le chiffre en DM Sans, sans liseré.
           <button key={a.email} type="button" onClick={() => onChoisir?.(a.prenom)} title="Voir les appels de cette personne"
-            className="k-verre p-3.5 text-left transition-colors hover:border-bord-vif">
-            <p className="m-0 flex items-center justify-between text-[14px] text-encre">
+            className="k-kpi-carte rounded-[14px] border-0 px-3.5 pb-2.5 pt-2.5 text-left !bg-encre/[0.03] hover:!bg-encre/[0.05]">
+            <p className="m-0 flex items-center justify-between text-[14px] text-ardoise">
               <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2 w-2 rounded-full" style={{ background: teinte[a.email] }} />{a.prenom}</span>
-              <span className="text-[20px] font-light">{a.appels}</span>
+              <span className="font-titre text-[26px] leading-8 tracking-[-0.02em] tabular-nums text-encre">{a.appels}</span>
             </p>
-            <p className="m-0 mt-0.5 text-[12px] text-brume">{a.appels ? `${a.joints_pct ?? "—"} % joints · ${a.par_jour_actif ?? "—"} par jour actif · ${duree(a.duree_moyenne_s)} en moyenne` : "Aucun appel sur la période"}</p>
+            <p className="m-0 mt-0.5 text-[12.5px] text-ardoise">{a.appels ? `${a.joints_pct ?? "—"} % joints · ${a.par_jour_actif ?? "—"} par jour actif · ${duree(a.duree_moyenne_s)} en moyenne` : "Aucun appel sur la période"}</p>
             <div className="mt-2 h-[52px]">
               <ResponsiveContainer>
                 <AreaChart data={data} margin={{ top: 2, right: 0, left: 0, bottom: 0 }}>
@@ -347,13 +353,13 @@ export function ClassementAnalystes({ analystes, c, titre, onChoisir }) {
       <div className="flex flex-col">
         {analystes.map((a) => (
           <button key={a.email} type="button" onClick={() => onChoisir?.(a.prenom)} title={`${a.prenom} : ${a.appels} appels, ${a.aboutis} joints`}
-            className="grid grid-cols-[100px_minmax(0,1fr)_44px] items-center gap-3 border-t border-trait py-2 text-left text-[13px] first:border-t-0 hover:bg-relief/30" style={{ background: "transparent" }}>
-            <span className={a.appels ? "text-encre" : "text-brume"}>{a.prenom}</span>
+            className="grid grid-cols-[100px_minmax(0,1fr)_44px] items-center gap-3 border-t border-divider px-1 py-2.5 text-left text-[14px] first:border-t-0 hover:!bg-encre/[0.05]" style={{ background: "transparent" }}>
+            <span className={a.appels ? "text-encre" : "text-ardoise"}>{a.prenom}</span>
             <span className="flex h-2.5 gap-[2px] overflow-hidden rounded-full" style={{ width: `${Math.max(a.appels ? 3 : 0, (a.appels / max) * 100)}%` }}>
               {a.aboutis > 0 && <span className="h-full rounded-l-full" style={{ flex: a.aboutis, background: c.menthe }} />}
               {a.appels - a.aboutis > 0 && <span className="h-full rounded-r-full" style={{ flex: a.appels - a.aboutis, background: c.brume }} />}
             </span>
-            <span className={`text-right tabular-nums ${a.appels ? "text-encre" : "text-brume"}`}>{a.appels}</span>
+            <span className={`text-right tabular-nums ${a.appels ? "text-encre" : "text-ardoise"}`}>{a.appels}</span>
           </button>
         ))}
       </div>
@@ -380,25 +386,19 @@ export function FaitsParJour({ parJour, c, titre = "Faits tirés des appels, par
   );
 }
 
-/** La carte d'un chiffre (déplacée de Suivi > Appels le 15 oct. 2026 pour servir aussi à la page Intelligence). */
+/**
+ * La carte d'un chiffre (déplacée de Suivi > Appels le 15 oct. 2026 pour servir aussi à la page Intelligence). Au dessin
+ * des indicateurs du simulateur depuis le 6 déc. 2026 : le libellé, le chiffre en DM Sans 26 px, la note dessous.
+ */
 export function Chiffre({ valeur, libelle, note = null }) {
-  return (
-    <div className="k-verre px-3.5 py-2.5">
-      <p className="m-0 text-[18px] font-medium tabular-nums text-encre">{valeur}</p>
-      <p className="m-0 text-[12.5px] text-ardoise">{libelle}</p>
-      {note && <p className="m-0 mt-0.5 text-[12px] text-brume">{note}</p>}
-    </div>
-  );
+  return <ChiffreCle libelle={libelle} valeur={valeur} note={note} />;
 }
 
 /** Un chiffre et sa courbe sur la période (page Intelligence, 15 oct. 2026) : la carte de Chiffre, la petite courbe de PetitsMultiples. */
 export function ChiffreCourbe({ valeur, libelle, note = null, serie = [], cle, c, format = (v) => v }) {
   const donnees = serie.map((d) => ({ jour: d.jour, v: d[cle] }));
   return (
-    <div className="k-verre px-3.5 pb-1.5 pt-2.5">
-      <p className="m-0 text-[18px] font-medium tabular-nums text-encre">{valeur}</p>
-      <p className="m-0 text-[12.5px] text-ardoise">{libelle}</p>
-      {note && <p className="m-0 mt-0.5 text-[12px] text-brume">{note}</p>}
+    <ChiffreCle libelle={libelle} valeur={valeur} note={note}>
       <div className="mt-2 h-[44px]">
         <ResponsiveContainer>
           <AreaChart data={donnees} margin={{ top: 2, right: 0, left: 0, bottom: 0 }}>
@@ -408,7 +408,7 @@ export function ChiffreCourbe({ valeur, libelle, note = null, serie = [], cle, c
           </AreaChart>
         </ResponsiveContainer>
       </div>
-    </div>
+    </ChiffreCle>
   );
 }
 
@@ -506,7 +506,7 @@ export function TempsPostAppel({ parJour, c }) {
     : "Depuis le raccrochage : la médiane du jour pour chaque étape.";
   return (
     <Cadre titre="Temps après l'appel" aide={aide} droite={<Legende items={ETAPES.map(([, mot], i) => ({ nom: mot, couleur: couleur(i) }))} />}>
-      {!data.some((d) => d.valide != null || d.pret != null) ? <p className="m-0 py-10 text-center text-[12.5px] text-brume">Pas encore d'appel mesuré sur la période.</p> : (
+      {!data.some((d) => d.valide != null || d.pret != null) ? <p className="m-0 py-10 text-center text-[13.5px] text-ardoise">Pas encore d'appel mesuré sur la période.</p> : (
         <div className="h-[240px]">
           <ResponsiveContainer>
             <LineChart data={data} margin={{ top: 6, right: 8, left: -6, bottom: 0 }}>

@@ -609,7 +609,13 @@ function lireGrille(gid, brut, docs, ctx) {
     // Une pièce lue après coup ne change pas une ligne qu'une autre pièce remplit déjà (10 nov. 2026, Jules : « analyser
     // ce document sans toucher aux autres lignes ») : elle remplit les lignes vides, et là où elle dit autre chose la
     // case demande un choix. Avant, la plus récente l'emportait (30 oct.).
-    const retenue = (humain?.source && sources.find((s) => s.document_id === humain.source)) || sources[0] || null;
+    let retenue = (humain?.source && sources.find((s) => s.document_id === humain.source)) || sources[0] || null;
+    // La page choisie à la main (menu « ··· », 5 déc. 2026) : l'œil ouvre la pièce retenue à cette page-là.
+    if (retenue && humain?.page_main) {
+      const i = sources.indexOf(retenue);
+      retenue = { ...retenue, page: humain.page_main, page_main: true };
+      sources[i] = retenue;
+    }
     // Deux sources ne disent autre chose que si ni leur valeur ni leur passage ne se rejoignent (1er déc. 2026, Jules) :
     // « 1 200 € » et « 1200 € », ou deux lectures du même passage tournées autrement, disent la même chose.
     const differentes = sources.some((a) => sources.some((b) => !memeTexte(a.valeur, b.valeur) && !(a.citation && b.citation && memeTexte(a.citation, b.citation))));
@@ -642,6 +648,8 @@ function lireGrille(gid, brut, docs, ctx) {
       par: humain?.par || null, le: humain?.le || null, introuvable_par: humain?.statut === 'introuvable' ? humain.par : null,
     };
   });
+  // Les lignes masquées depuis le menu « ··· » ne s'affichent plus (5 déc. 2026).
+  for (let i = lignes.length - 1; i >= 0; i--) if (etat.cases?.[lignes[i].cle]?.masquee) lignes.splice(i, 1);
   // Les lignes ajoutées à la main : une valeur et une note libres, l'intitulé modifiable, aucune source.
   for (const p of lignesPersoDe(etat, gid)) {
     const cle = `${gid}.${p.id}`;
@@ -655,7 +663,7 @@ function lireGrille(gid, brut, docs, ctx) {
       par: humain?.par || null, le: humain?.le || null,
     });
   }
-  return { id: gid, titre: grille.titre, pieces: pieces.map((d) => ({ id: d.id, nom: d.nom, type: d.type, extraction: d.extraction })), lignes };
+  return { id: gid, titre: etat?.titres?.[gid] || grille.titre, titre_defaut: grille.titre, pieces: pieces.map((d) => ({ id: d.id, nom: d.nom, type: d.type, extraction: d.extraction })), lignes };
 }
 
 // --- Les lignes ajoutées à la main sous un tableau ----------------------------------------------------------
@@ -671,6 +679,20 @@ export function ajouterLigne(dealId, grilleId, { libelle = '' } = {}) {
     etat.lignes_perso[grilleId] = [...(etat.lignes_perso[grilleId] || []), { id, libelle: String(libelle || '').slice(0, 200) }];
   });
   return fait ? { ok: true, id } : { ok: false, error: 'Dossier introuvable' };
+}
+
+/**
+ * Le titre d'un tableau, changé à la main (5 déc. 2026, Jules : « on doit pouvoir modifier le titre d'un tableau ») ;
+ * vide, il revient à celui de la grille.
+ */
+export function renommerTableau(dealId, grilleId, titre) {
+  if (!grillePersoOk(grilleId)) return { ok: false, error: 'Tableau inconnu.' };
+  const t = String(titre ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  const fait = majEtat(dealId, (etat) => {
+    etat.titres = etat.titres || {};
+    if (t) etat.titres[grilleId] = t; else delete etat.titres[grilleId];
+  });
+  return fait ? { ok: true, titre: t || null } : { ok: false, error: 'Dossier introuvable' };
 }
 
 /** Renomme l'intitulé d'une ligne ajoutée à la main. */
@@ -988,10 +1010,33 @@ export function deciderCase(dealId, grilleId, critereId, { action, valeur, sourc
         etat.cases[cle] = { ...avant, exclues: [...liste] };
         break;
       }
+      // Le menu « ··· » d'une ligne du tableau (5 déc. 2026, Jules : « on peut supprimer la ligne, modifier la page
+      // source ») : masquer retire la ligne du tableau (Annuler la rend) ; `page` change la page de la pièce retenue où
+      // l'œil ouvre, vide pour revenir à celle lue.
+      case 'masquer':
+        etat.cases[cle] = { ...avant, masquee: true };
+        break;
+      case 'afficher': {
+        const { masquee, ...reste } = avant;
+        void masquee;
+        if (Object.keys(reste).length) etat.cases[cle] = reste; else delete etat.cases[cle];
+        break;
+      }
+      case 'page': {
+        const brut = String(valeur ?? '').trim();
+        const n = Number.parseInt(brut, 10);
+        if (brut && !(n >= 1 && n <= 5000)) { erreur = 'Page inconnue.'; return false; }
+        const { page_main, ...reste } = avant;
+        void page_main;
+        const suite = brut ? { ...reste, page_main: n } : reste;
+        if (Object.keys(suite).length) etat.cases[cle] = suite; else delete etat.cases[cle];
+        break;
+      }
       case 'reinitialiser': {
         // La valeur saisie à la main reste de côté : un clic de plus sur l'état la remet (29 oct. 2026, Jules).
         const main = avant.statut === 'corrige' ? avant.valeur : avant.valeur_main || null;
-        if (avant.note || main) etat.cases[cle] = { note: avant.note || null, valeur_main: main, par: avant.par, le: avant.le };
+        // La page choisie à la main reste aussi (5 déc. 2026).
+        if (avant.note || main || avant.page_main) etat.cases[cle] = { note: avant.note || null, valeur_main: main, ...(avant.page_main ? { page_main: avant.page_main } : {}), par: avant.par, le: avant.le };
         else delete etat.cases[cle];
         break;
       }

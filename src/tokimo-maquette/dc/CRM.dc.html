@@ -1,0 +1,802 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Tokimo Admin — CRM</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300..700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button,input,select{font-family:inherit}
+@keyframes tkPulse{0%{box-shadow:0 0 0 0 rgba(97,206,166,0.55)}70%{box-shadow:0 0 0 8px rgba(97,206,166,0)}100%{box-shadow:0 0 0 0 rgba(97,206,166,0)}}
+@keyframes tkRollDown{from{transform:translateY(-1em)}to{transform:translateY(0)}}
+@keyframes tkRollUp{from{transform:translateY(0)}to{transform:translateY(-1em)}}
+@keyframes tkPop{0%{opacity:0;transform:translateY(6px)}20%{opacity:1;transform:translateY(0)}80%{opacity:1}100%{opacity:0;transform:translateY(-10px)}}
+*{-webkit-tap-highlight-color:transparent}
+::selection{background:rgba(127,132,246,0.22)}
+button,a,label,[role=switch],input{transition:background-color .28s cubic-bezier(.22,.8,.24,1),color .28s cubic-bezier(.22,.8,.24,1),border-color .28s cubic-bezier(.22,.8,.24,1),box-shadow .32s cubic-bezier(.22,.8,.24,1),transform .22s cubic-bezier(.22,.8,.24,1),filter .28s cubic-bezier(.22,.8,.24,1),opacity .28s cubic-bezier(.22,.8,.24,1)}
+button:hover,label:hover{filter:var(--tk-btn-hover)}
+button:active,a:active,label:active{transform:scale(.97);transition-duration:.12s}
+button[aria-disabled=true]:hover{filter:none}
+button[aria-disabled=true]:active{transform:none}
+a:hover{opacity:1}
+:focus{outline:none}
+:focus-visible{outline:2px solid var(--tk-ring);outline-offset:2px}
+input:focus-visible{outline:none;box-shadow:0 0 0 2px var(--tk-ring)}
+tbody tr{transition:background-color .25s cubic-bezier(.22,.8,.24,1)}
+tbody tr:hover{background-color:var(--tk-hover)}
+section a:hover,section > div > a:hover{background-color:var(--tk-hover)}
+button[style*="min-height: 210px"]:hover{transform:translateY(-3px);box-shadow:0 14px 34px var(--tk-shadow);filter:none}
+button[style*="min-height: 210px"]:active{transform:translateY(-1px) scale(.99)}
+[role=switch] span{transition:left .34s cubic-bezier(.22,.8,.24,1),background-color .3s cubic-bezier(.22,.8,.24,1)!important}
+aside{animation:tkSlideIn .46s cubic-bezier(.22,.8,.24,1) both}
+div[aria-hidden="true"][style*="inset: 0"]{animation:tkFade .36s cubic-bezier(.22,.8,.24,1) both}
+div[role=status]{animation:tkToast .42s cubic-bezier(.22,.8,.24,1) both}
+main > div{animation:tkPage .5s cubic-bezier(.22,.8,.24,1) both}
+main > div > div > div[style*="order:"]{animation:tkRise .55s cubic-bezier(.22,.8,.24,1) both}
+main > div > div > div[style*="order: 1;"]{animation-delay:.04s}
+main > div > div > div[style*="order: 2;"]{animation-delay:.08s}
+main > div > div > div[style*="order: 3;"]{animation-delay:.12s}
+main > div > div > div[style*="order: 4;"]{animation-delay:.16s}
+main > div > div > div[style*="order: 5;"]{animation-delay:.2s}
+main > div > div > div[style*="order: 6;"]{animation-delay:.24s}
+@keyframes tkSlideIn{from{opacity:0;transform:translateX(28px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes tkFade{from{opacity:0}to{opacity:1}}
+@keyframes tkToast{from{opacity:0;transform:translate(-50%,14px) scale(.98)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes tkPage{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes tkRise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}
+.hs-row{transition:background-color .2s}
+.hs-row:hover{background:var(--tk-hover)}
+.hs-row .hs-prev{opacity:0;transition:opacity .2s}
+.hs-row:hover .hs-prev,.hs-row:focus-within .hs-prev{opacity:1}
+.hs-card{transition:transform .25s cubic-bezier(.22,.8,.24,1),box-shadow .25s}
+.hs-card:hover{transform:translateY(-2px);box-shadow:0 12px 28px var(--tk-shadow)}
+.hs-col[data-over="1"]{box-shadow:inset 0 0 0 2px var(--tk-ring)}
+.hs-menu::-webkit-scrollbar{display:none}
+.hs-in{animation:hsIn .4s cubic-bezier(.22,.8,.24,1) both}
+@keyframes hsIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.hs-pop{animation:hsPop .25s cubic-bezier(.22,.8,.24,1) both}
+@keyframes hsPop{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.hs-nav-btn{transition:background-color .2s,color .2s}
+.hs-nav-btn:hover{background:var(--tk-hover)}
+.hs-rail-btn{position:relative}
+.hs-rail-btn .hs-tip{position:absolute;left:54px;top:50%;transform:translateY(-50%);white-space:nowrap;padding:6px 10px;border-radius:8px;background:#191C1F;color:#FFFFFF;font-size:12px;font-weight:500;opacity:0;pointer-events:none;transition:opacity .15s;z-index:50}
+.hs-rail-btn:hover .hs-tip,.hs-rail-btn:focus-visible .hs-tip{opacity:1}
+.hs-g2{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px;align-items:start}
+.hs-g4{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.hs-rep{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:16px;align-items:start}
+@media (max-width: 1100px){.hs-g2{grid-template-columns:1fr}}
+.hs-rec{display:grid;grid-template-columns:320px minmax(0,1fr) 320px;gap:16px;align-items:start}
+@media (max-width: 1280px){.hs-rec{grid-template-columns:300px minmax(0,1fr)}.hs-rec>.hs-right{grid-column:1 / -1}}
+</style>
+</helmet>
+<div style="zoom: {{t.zoom}}; min-height: {{t.minH}}; position: relative; overflow: hidden; display: flex; flex-wrap: wrap; font-family: 'DM Sans', system-ui, sans-serif; color: {{t.text}}; background: {{t.bg}}; transition: background .45s cubic-bezier(.22,.8,.24,1), color .45s cubic-bezier(.22,.8,.24,1); --tk-hover: {{t.hover}}; --tk-ring: {{t.ring}}; --tk-shadow: {{t.shadow}}; --tk-btn-hover: {{t.btnHover}}">
+<div aria-hidden="true" style="position: absolute; top: -280px; left: 50%; margin-left: -440px; width: 880px; height: 580px; border-radius: 50%; background: radial-gradient(closest-side, {{t.glow}}, transparent)"></div>
+<nav aria-label="Navigation" style="position: sticky; top: 0; align-self: flex-start; height: {{t.minH}}; flex: 0 0 auto; display: flex; z-index: 5">
+<div style="width: 80px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 22px 0 20px">
+<button type="button" onClick="{{goDash}}" aria-label="Tokimo · tableau de bord" style="width: 48px; height: 52px; margin-bottom: 14px; border: 0; background: transparent; color: {{t.text}}; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="36" height="42" viewBox="104 78 345 397" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M276.5 82 L445 179 L445 375 L276.5 471 L108 375 L108 179Z M276.5 96 L433 187 L433 367 L276.5 458 L120 367 L120 187Z M148 250 L183 231 L183 372 L148 352Z M277 128 L405 202 L405 352 L369 372 L369 236 L319 212 L319 402 L276.5 426 L235 402 L235 222 L277 199Z"></path></svg></button>
+<sc-for list="{{rail}}" as="rl" hint-placeholder-count="8"><button type="button" class="hs-rail-btn hs-nav-btn" onClick="{{rl.go}}" aria-label="{{rl.label}}" aria-current="{{rl.current}}" style="{{rl.style}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{rl.icon}}"></path></svg><span class="hs-tip" aria-hidden="true">{{rl.label}}</span></button></sc-for>
+</div>
+<div aria-hidden="true" style="width: 1px; margin: 24px 0; background: {{t.line2}}"></div>
+<div class="hs-menu" style="width: 236px; display: flex; flex-direction: column; padding: 22px 14px 20px 16px; overflow-y: auto; scrollbar-width: none">
+<div style="height: 52px; margin-bottom: 14px; padding: 0 8px; display: flex; align-items: center; gap: 10px"><span style="font-size: 26px; font-weight: 600; letter-spacing: -0.6px">CRM</span><span style="height: 22px; padding: 0 8px; border-radius: 11px; background: {{t.card}}; font-size: 11px; font-weight: 600; color: {{t.sub}}; display: inline-flex; align-items: center">Tokimo</span></div>
+<sc-for list="{{menu}}" as="mg" hint-placeholder-count="4">
+<div style="display: flex; flex-direction: column; gap: 2px; margin-bottom: 14px">
+<span style="{{mg.labelStyle}}">{{mg.label}}</span>
+<sc-for list="{{mg.items}}" as="mi" hint-placeholder-count="3"><button type="button" class="hs-nav-btn" onClick="{{mi.go}}" aria-current="{{mi.current}}" style="{{mi.style}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 auto"><path d="{{mi.icon}}"></path></svg><span style="flex: 1; text-align: left">{{mi.label}}</span><span style="{{mi.badgeStyle}}">{{mi.badge}}</span></button></sc-for>
+</div>
+</sc-for>
+</div>
+</nav>
+
+<main style="position: relative; flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 24px 32px 56px 24px">
+<div style="width: 100%">
+
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<sc-if value="{{inRecord}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{backToList}}" style="height: 44px; padding: 0 16px 0 10px; border: 0; border-radius: 22px; background: {{t.card}}; color: {{t.text}}; font-size: 15px; font-weight: 500; display: flex; align-items: center; gap: 6px; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>Contacts</button></sc-if>
+<sc-if value="{{inList}}" hint-placeholder-val="{{ true }}"><div style="display: flex; align-items: baseline; gap: 12px"><h1 style="margin: 0; font-size: 28px; font-weight: 500; letter-spacing: -0.4px">{{objTitle}}</h1><span style="font-size: 15px; color: {{t.sub}}">{{objCount}}</span></div></sc-if>
+<div style="margin-left: auto; display: flex; align-items: center; gap: 8px">
+<sc-if value="{{showImport}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{importIt}}" style="height: 44px; padding: 0 18px; border: 0; border-radius: 22px; background: {{t.soft}}; color: {{t.text}}; font-size: 15px; font-weight: 500; cursor: pointer">Importer</button></sc-if>
+<button type="button" onClick="{{create}}" style="height: 44px; padding: 0 18px 0 14px; border: 0; border-radius: 22px; background: {{t.invBg}}; color: {{t.invFg}}; font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>{{createLabel}}</button>
+<button type="button" onClick="{{toggle}}" aria-label="{{toggleLabel}}" aria-pressed="{{pressed}}" style="width: 44px; height: 44px; border: 0; border-radius: 22px; background: {{t.soft}}; color: {{t.text}}; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{themeIcon}}"></path></svg></button>
+<dc-import name="Profil" dark="{{dark}}" on-toggle-dark="{{toggle}}" hint-size="44px,44px"></dc-import>
+</div>
+</header>
+
+<!-- ============ CONTACTS : LISTE ============ -->
+<sc-if value="{{isContacts}}" hint-placeholder-val="{{ true }}">
+<div class="hs-in">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 24px">
+<sc-for list="{{views}}" as="vw" hint-placeholder-count="4"><button type="button" onClick="{{vw.pick}}" aria-pressed="{{vw.pressed}}" style="{{vw.style}}">{{vw.label}}<span style="{{vw.countStyle}}">{{vw.count}}</span></button></sc-for>
+<button type="button" onClick="{{addView}}" style="height: 38px; padding: 0 14px; border: 1px dashed {{t.sub}}; border-radius: 19px; background: transparent; color: {{t.sub}}; font-size: 14px; cursor: pointer">+ Ajouter une vue</button>
+</div>
+
+<section aria-label="Liste des contacts" style="margin-top: 14px; background: {{t.card}}; border-radius: 20px; padding: 14px 0 6px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 16px 14px; position: relative">
+<label style="flex: 0 1 300px; height: 40px; padding: 0 14px; border-radius: 20px; background: {{t.soft2}}; display: flex; align-items: center; gap: 8px; color: {{t.sub}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M21 21l-4.3-4.3"></path></svg><input type="search" value="{{query}}" onInput="{{onSearch}}" placeholder="Nom, e-mail ou téléphone" aria-label="Rechercher un contact" style="flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: {{t.text}}; font-size: 14px"></label>
+<sc-for list="{{filterPills}}" as="fp" hint-placeholder-count="3"><button type="button" onClick="{{fp.open}}" aria-expanded="{{fp.expanded}}" style="{{fp.style}}">{{fp.label}}<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button></sc-for>
+<button type="button" onClick="{{moreFilters}}" style="height: 40px; padding: 0 14px; border: 0; border-radius: 20px; background: transparent; color: {{t.text}}; font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; cursor: pointer"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"></path></svg>Filtres avancés</button>
+<sc-if value="{{hasActiveFilters}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{clearFilters}}" style="height: 40px; padding: 0 12px; border: 0; border-radius: 20px; background: transparent; color: {{t.sub}}; font-size: 14px; text-decoration: underline; cursor: pointer">Effacer</button></sc-if>
+<div style="margin-left: auto; display: flex; gap: 8px"><button type="button" onClick="{{exportIt}}" style="height: 40px; padding: 0 14px; border: 0; border-radius: 20px; background: {{t.soft}}; color: {{t.text}}; font-size: 14px; font-weight: 500; cursor: pointer">Exporter</button><button type="button" onClick="{{editCols}}" style="height: 40px; padding: 0 14px; border: 0; border-radius: 20px; background: {{t.soft}}; color: {{t.text}}; font-size: 14px; font-weight: 500; cursor: pointer">Modifier les colonnes</button></div>
+<sc-if value="{{menuOpen}}" hint-placeholder-val="{{ false }}"><div role="menu" class="hs-pop" style="{{menuPos}}"><sc-for list="{{menuOpts}}" as="mo" hint-placeholder-count="5"><button type="button" role="menuitemradio" aria-checked="{{mo.on}}" onClick="{{mo.pick}}" style="{{mo.style}}"><span style="{{mo.dot}}"></span>{{mo.label}}<span style="margin-left: auto; font-size: 12px; color: {{t.sub}}">{{mo.count}}</span></button></sc-for></div></sc-if>
+</div>
+
+<sc-if value="{{hasSel}}" hint-placeholder-val="{{ false }}"><div class="hs-pop" role="toolbar" aria-label="Actions groupées" style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 16px 12px; padding: 8px 8px 8px 18px; border-radius: 24px; background: {{t.invBg}}; color: {{t.invFg}}"><span style="font-size: 14px; margin-right: auto">{{selLabel}}</span><sc-for list="{{bulk}}" as="bk" hint-placeholder-count="4"><button type="button" onClick="{{bk.run}}" style="height: 34px; padding: 0 14px; border: 0; border-radius: 17px; background: {{t.toastBtn}}; color: {{t.invFg}}; font-size: 13px; font-weight: 500; cursor: pointer">{{bk.label}}</button></sc-for></div></sc-if>
+
+<div style="overflow-x: auto">
+<table style="width: 100%; min-width: 1180px; border-collapse: collapse; font-size: 15px">
+<thead><tr style="color: {{t.sub}}; font-size: 13px; text-align: left">
+<th scope="col" style="width: 50px; padding: 10px 0 10px 18px"><button type="button" role="checkbox" aria-checked="{{allChecked}}" onClick="{{toggleAll}}" aria-label="Tout sélectionner sur cette page" style="{{allBox}}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></button></th>
+<sc-for list="{{heads}}" as="h" hint-placeholder-count="8"><th scope="col" aria-sort="{{h.aria}}" style="{{h.thStyle}}"><button type="button" onClick="{{h.sort}}" style="{{h.btnStyle}}">{{h.label}}<span aria-hidden="true" style="{{h.arrowStyle}}">{{h.arrow}}</span></button></th></sc-for>
+</tr></thead>
+<tbody>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="10">
+<tr class="hs-row" style="border-top: 1px solid {{t.line}}">
+<td style="padding: 0 0 0 18px"><button type="button" role="checkbox" aria-checked="{{r.checked}}" onClick="{{r.check}}" aria-label="{{r.checkLabel}}" style="{{r.box}}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></button></td>
+<td style="padding: 9px 12px"><span style="display: flex; align-items: center; gap: 12px"><span aria-hidden="true" style="{{r.avStyle}}">{{r.ini}}</span><button type="button" onClick="{{r.openRec}}" style="border: 0; background: transparent; padding: 0; color: {{t.text}}; font: inherit; font-weight: 500; text-align: left; cursor: pointer; white-space: nowrap">{{r.name}}</button><button type="button" class="hs-prev" onClick="{{r.preview}}" style="margin-left: auto; height: 28px; padding: 0 10px; border: 0; border-radius: 14px; background: {{t.soft}}; color: {{t.text}}; font-size: 12px; font-weight: 500; cursor: pointer">Aperçu</button></span></td>
+<td style="padding: 9px 12px; color: {{t.sub}}; white-space: nowrap">{{r.email}}</td>
+<td style="padding: 9px 12px; color: {{t.sub}}; white-space: nowrap; font-variant-numeric: tabular-nums">{{r.phone}}</td>
+<td style="padding: 9px 12px; white-space: nowrap"><span style="display: inline-flex; align-items: center; gap: 8px"><span aria-hidden="true" style="{{r.ownerAv}}">{{r.ownerIni}}</span>{{r.owner}}</span></td>
+<td style="padding: 9px 12px"><span style="{{r.chip}}"><span style="{{r.chipDot}}"></span>{{r.status}}</span></td>
+<td style="padding: 9px 12px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap">{{r.inv}}</td>
+<td style="padding: 9px 12px; color: {{t.sub}}; white-space: nowrap">{{r.last}}</td>
+<td style="padding: 9px 18px 9px 12px; color: {{t.sub}}; white-space: nowrap; font-variant-numeric: tabular-nums">{{r.created}}</td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+<sc-if value="{{noRows}}" hint-placeholder-val="{{ false }}"><div style="padding: 44px 20px; text-align: center; color: {{t.sub}}">Aucun contact ne correspond à ces filtres.</div></sc-if>
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; padding: 14px 16px 10px; border-top: 1px solid {{t.line}}; font-size: 14px">
+<button type="button" onClick="{{prevPage}}" aria-disabled="{{prevDisabled}}" style="{{prevStyle}}">‹ Précédent</button>
+<sc-for list="{{pages}}" as="pg" hint-placeholder-count="2"><button type="button" onClick="{{pg.go}}" aria-current="{{pg.current}}" style="{{pg.style}}">{{pg.n}}</button></sc-for>
+<button type="button" onClick="{{nextPage}}" aria-disabled="{{nextDisabled}}" style="{{nextStyle}}">Suivant ›</button>
+<span style="margin-left: 14px; color: {{t.sub}}">{{pageInfo}}</span>
+</div>
+</section>
+</div>
+</sc-if>
+
+<!-- ============ FICHE CONTACT ============ -->
+<sc-if value="{{inRecord}}" hint-placeholder-val="{{ false }}">
+<div class="hs-rec hs-in" style="margin-top: 20px">
+<aside aria-label="Résumé du contact" style="display: flex; flex-direction: column; gap: 12px; animation: none">
+<div style="background: {{t.card}}; border-radius: 20px; padding: 22px 20px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center">
+<span aria-hidden="true" style="width: 72px; height: 72px; border-radius: 36px; background: {{t.soft}}; font-size: 24px; font-weight: 600; display: flex; align-items: center; justify-content: center">{{rc.ini}}</span>
+<span style="display: flex; align-items: center; gap: 8px; font-size: 22px; font-weight: 500; letter-spacing: -0.3px">{{rc.name}}<span style="{{rc.vipStyle}}">VIP</span></span>
+<span style="font-size: 14px; color: {{t.sub}}">{{rc.email}}</span>
+<div style="display: flex; gap: 10px; margin-top: 10px"><sc-for list="{{rc.acts}}" as="ra" hint-placeholder-count="5"><button type="button" onClick="{{ra.run}}" style="border: 0; background: transparent; padding: 0; color: {{t.text}}; display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; font-size: 12px"><span aria-hidden="true" style="{{ra.box}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="{{ra.icon}}"></path></svg></span>{{ra.label}}</button></sc-for></div>
+</div>
+<div style="background: {{t.card}}; border-radius: 20px; padding: 16px 18px 8px">
+<div style="display: flex; align-items: center; margin-bottom: 4px"><span style="font-size: 16px; font-weight: 500">À propos de ce contact</span><button type="button" onClick="{{rc.editProps}}" style="margin-left: auto; border: 0; background: transparent; color: {{t.sub}}; font-size: 13px; cursor: pointer">Modifier</button></div>
+<sc-for list="{{rc.props}}" as="pp" hint-placeholder-count="8"><div style="display: flex; flex-direction: column; gap: 2px; padding: 9px 0; border-top: {{pp.border}}"><span style="font-size: 12px; color: {{t.sub}}">{{pp.k}}</span><span style="font-size: 15px; font-variant-numeric: tabular-nums">{{pp.v}}</span></div></sc-for>
+</div>
+</aside>
+
+<section aria-label="Activités" style="display: flex; flex-direction: column; gap: 12px; min-width: 0">
+<div role="tablist" aria-label="Onglets de la fiche" style="display: flex; gap: 4px; padding: 3px; border-radius: 22px; background: {{t.soft}}; width: max-content"><sc-for list="{{rc.tabs}}" as="rt" hint-placeholder-count="2"><button type="button" role="tab" aria-selected="{{rt.selected}}" onClick="{{rt.pick}}" style="{{rt.style}}">{{rt.label}}</button></sc-for></div>
+<sc-if value="{{rc.isOverview}}" hint-placeholder-val="{{ true }}">
+<div style="background: {{t.card}}; border-radius: 20px; padding: 18px 20px">
+<span style="font-size: 16px; font-weight: 500">Points clés</span>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 12px"><sc-for list="{{rc.highlights}}" as="hl" hint-placeholder-count="4"><div style="background: {{t.soft2}}; border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 3px"><span style="font-size: 12px; color: {{t.sub}}">{{hl.k}}</span><span style="font-size: 18px; font-weight: 500; letter-spacing: -0.3px; font-variant-numeric: tabular-nums">{{hl.v}}</span></div></sc-for></div>
+</div>
+<div style="background: {{t.card}}; border-radius: 20px; padding: 8px 0">
+<div style="display: flex; align-items: center; padding: 12px 20px 8px"><span style="font-size: 16px; font-weight: 500">Activités récentes</span><button type="button" onClick="{{rc.allActs}}" style="margin-left: auto; border: 0; background: transparent; color: {{t.sub}}; font-size: 13px; cursor: pointer">Tout voir</button></div>
+<sc-for list="{{rc.recent}}" as="it" hint-placeholder-count="3"><div style="display: flex; gap: 12px; padding: 12px 20px; border-top: 1px solid {{t.line}}"><span aria-hidden="true" style="{{it.iconBox}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{it.icon}}"></path></svg></span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px">{{it.title}}</span><span style="font-size: 13px; color: {{t.sub}}; line-height: 1.45">{{it.body}}</span></span><span style="font-size: 13px; color: {{t.sub}}; white-space: nowrap">{{it.when}}</span></div></sc-for>
+</div>
+</sc-if>
+<sc-if value="{{rc.isActs}}" hint-placeholder-val="{{ false }}">
+<sc-if value="{{rc.hasComposer}}" hint-placeholder-val="{{ false }}"><div class="hs-pop" style="background: {{t.card}}; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 0 0 2px {{accent}}"><span style="font-size: 15px; font-weight: 500">{{rc.composerTitle}}</span><textarea value="{{draft}}" onInput="{{onDraft}}" rows="4" placeholder="{{rc.composerPh}}" aria-label="{{rc.composerTitle}}" style="width: 100%; box-sizing: border-box; border: 0; border-radius: 12px; background: {{t.soft2}}; color: {{t.text}}; font: inherit; font-size: 15px; line-height: 1.5; padding: 12px; resize: vertical"></textarea><div style="display: flex; gap: 8px; justify-content: flex-end"><button type="button" onClick="{{rc.cancelComposer}}" style="height: 38px; padding: 0 14px; border: 0; border-radius: 19px; background: {{t.soft}}; color: {{t.text}}; font-size: 14px; font-weight: 500; cursor: pointer">Annuler</button><button type="button" onClick="{{rc.saveComposer}}" style="height: 38px; padding: 0 16px; border: 0; border-radius: 19px; background: {{t.invBg}}; color: {{t.invFg}}; font-size: 14px; font-weight: 600; cursor: pointer">{{rc.composerCta}}</button></div></div></sc-if>
+<div style="display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{rc.actFilters}}" as="af" hint-placeholder-count="6"><button type="button" onClick="{{af.pick}}" aria-pressed="{{af.pressed}}" style="{{af.style}}">{{af.label}}</button></sc-for></div>
+<sc-for list="{{rc.months}}" as="mth" hint-placeholder-count="2">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 13px; font-weight: 600; color: {{t.sub}}; padding: 6px 4px 0">{{mth.label}}</span>
+<sc-for list="{{mth.items}}" as="it" hint-placeholder-count="3"><article style="background: {{t.card}}; border-radius: 18px; padding: 14px 16px; display: flex; gap: 12px"><span aria-hidden="true" style="{{it.iconBox}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{it.icon}}"></path></svg></span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px"><span style="display: flex; align-items: center; gap: 8px"><span style="font-size: 15px; font-weight: 500">{{it.title}}</span><span style="font-size: 12px; color: {{t.sub}}">{{it.by}}</span></span><span style="font-size: 14px; color: {{t.sub}}; line-height: 1.5; white-space: pre-line">{{it.body}}</span></span><span style="font-size: 13px; color: {{t.sub}}; white-space: nowrap">{{it.when}}</span></article></sc-for>
+</div>
+</sc-for>
+<sc-if value="{{rc.noActs}}" hint-placeholder-val="{{ false }}"><div style="background: {{t.card}}; border-radius: 18px; padding: 30px; text-align: center; color: {{t.sub}}">Aucune activité de ce type.</div></sc-if>
+</sc-if>
+</section>
+
+<aside aria-label="Éléments associés" class="hs-right" style="display: flex; flex-direction: column; gap: 12px; animation: none">
+<sc-for list="{{rc.assoc}}" as="as" hint-placeholder-count="4">
+<div style="background: {{t.card}}; border-radius: 20px; padding: 14px 18px 8px">
+<div style="display: flex; align-items: center; margin-bottom: 4px"><span style="font-size: 15px; font-weight: 500">{{as.title}}</span><span style="margin-left: 8px; font-size: 13px; color: {{t.sub}}">{{as.count}}</span><button type="button" onClick="{{as.add}}" style="margin-left: auto; border: 0; background: transparent; color: {{t.sub}}; font-size: 13px; cursor: pointer">{{as.addLabel}}</button></div>
+<sc-for list="{{as.items}}" as="ai" hint-placeholder-count="2"><button type="button" onClick="{{ai.go}}" style="width: 100%; border: 0; border-top: {{ai.border}}; background: transparent; padding: 10px 0; color: {{t.text}}; font: inherit; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 10px"><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 500">{{ai.title}}</span><span style="font-size: 12px; color: {{t.sub}}">{{ai.sub}}</span></span><span style="font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap">{{ai.right}}</span></button></sc-for>
+<sc-if value="{{as.empty}}" hint-placeholder-val="{{ false }}"><div style="padding: 8px 0 10px; font-size: 13px; color: {{t.sub}}">{{as.emptyText}}</div></sc-if>
+</div>
+</sc-for>
+</aside>
+</div>
+</sc-if>
+
+<!-- ============ ENTREPRISES ============ -->
+<sc-if value="{{isCompanies}}" hint-placeholder-val="{{ false }}">
+<section class="hs-in" aria-label="Entreprises" style="margin-top: 24px; background: {{t.card}}; border-radius: 20px; padding: 6px 0; overflow-x: auto">
+<table style="width: 100%; min-width: 980px; border-collapse: collapse; font-size: 15px">
+<thead><tr style="color: {{t.sub}}; font-size: 13px; text-align: left"><th scope="col" style="padding: 12px 12px 12px 20px; font-weight: 400">Nom de l’entreprise</th><th scope="col" style="padding: 12px; font-weight: 400">Propriétaire</th><th scope="col" style="padding: 12px; font-weight: 400">Type</th><th scope="col" style="padding: 12px; font-weight: 400">Ville</th><th scope="col" style="padding: 12px; font-weight: 400; text-align: right">Transactions</th><th scope="col" style="padding: 12px 20px 12px 12px; font-weight: 400">Date de création</th></tr></thead>
+<tbody><sc-for list="{{companies}}" as="co" hint-placeholder-count="8"><tr class="hs-row" style="border-top: 1px solid {{t.line}}; cursor: pointer" onClick="{{co.open}}"><td style="padding: 10px 12px 10px 20px"><span style="display: flex; align-items: center; gap: 12px"><span aria-hidden="true" style="width: 36px; height: 36px; flex: 0 0 auto; border-radius: 10px; background: {{t.soft}}; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center">{{co.ini}}</span><span style="display: flex; flex-direction: column; gap: 1px"><span style="font-weight: 500">{{co.name}}</span><span style="font-size: 13px; color: {{t.sub}}">{{co.domain}}</span></span></span></td><td style="padding: 10px 12px; white-space: nowrap">{{co.owner}}</td><td style="padding: 10px 12px"><span style="{{co.chip}}"><span style="{{co.chipDot}}"></span>{{co.type}}</span></td><td style="padding: 10px 12px; color: {{t.sub}}">{{co.city}}</td><td style="padding: 10px 12px; text-align: right; font-variant-numeric: tabular-nums">{{co.deals}}</td><td style="padding: 10px 20px 10px 12px; color: {{t.sub}}; font-variant-numeric: tabular-nums">{{co.created}}</td></tr></sc-for></tbody>
+</table>
+</section>
+</sc-if>
+
+<!-- ============ TRANSACTIONS ============ -->
+<sc-if value="{{isDeals}}" hint-placeholder-val="{{ false }}">
+<div class="hs-in">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 24px">
+<span style="height: 40px; padding: 0 16px; border-radius: 20px; background: {{t.card}}; display: inline-flex; align-items: center; gap: 8px; font-size: 14px"><span style="color: {{t.sub}}">Pipeline :</span><b style="font-weight: 500">Financement de projets</b></span>
+<span style="font-size: 14px; color: {{t.sub}}">{{dealSummary}} · glissez une carte pour changer d’étape</span>
+</div>
+<div style="display: flex; gap: 12px; overflow-x: auto; padding: 14px 0 10px; align-items: flex-start">
+<sc-for list="{{columns}}" as="col" hint-placeholder-count="6">
+<section class="hs-col" data-over="{{col.over}}" aria-label="{{col.name}}" onDragOver="{{col.dragOver}}" onDragLeave="{{col.dragLeave}}" onDrop="{{col.drop}}" style="flex: 0 0 272px; background: {{t.soft2}}; border-radius: 20px; padding: 12px; display: flex; flex-direction: column; gap: 10px; min-height: 440px">
+<div style="display: flex; align-items: center; gap: 8px; padding: 2px 4px"><span style="{{col.dot}}"></span><span style="font-size: 15px; font-weight: 500">{{col.name}}</span><span style="font-size: 13px; color: {{t.sub}}">{{col.count}}</span></div>
+<sc-for list="{{col.cards}}" as="d" hint-placeholder-count="2">
+<article class="hs-card" draggable="true" onDragStart="{{d.dragStart}}" onDragEnd="{{d.dragEnd}}" style="background: {{t.card}}; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 6px; cursor: grab">
+<button type="button" onClick="{{d.open}}" style="border: 0; background: transparent; padding: 0; color: {{t.text}}; font: inherit; font-size: 15px; font-weight: 500; text-align: left; line-height: 1.3; cursor: pointer">{{d.name}}</button>
+<span style="font-size: 13px; color: {{t.sub}}">Montant : <b style="font-weight: 500; color: {{t.text}}">{{d.amount}}</b></span>
+<span style="font-size: 13px; color: {{t.sub}}">Date de clôture : {{d.close}}</span>
+<div style="display: flex; align-items: center; gap: 8px; margin-top: 4px"><span aria-hidden="true" style="{{d.ownerAv}}">{{d.ownerIni}}</span><span style="font-size: 13px; color: {{t.sub}}">{{d.owner}}</span><sc-if value="{{d.canNext}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{d.next}}" aria-label="{{d.nextLabel}}" title="{{d.nextLabel}}" style="margin-left: auto; width: 30px; height: 30px; border: 0; border-radius: 15px; background: {{t.soft}}; color: {{t.text}}; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></button></sc-if></div>
+</article>
+</sc-for>
+<span style="margin-top: auto; padding: 8px 4px 0; border-top: 1px solid {{t.line}}; font-size: 13px; color: {{t.sub}}">Montant total : <b style="font-weight: 500; color: {{t.text}}">{{col.total}}</b></span>
+</section>
+</sc-for>
+</div>
+</div>
+</sc-if>
+
+<!-- ============ ACCUEIL ============ -->
+<sc-if value="{{isHome}}" hint-placeholder-val="{{ false }}">
+<div class="hs-in">
+<section aria-label="Chiffres clés" class="hs-g4" style="margin-top: 24px"><sc-for list="{{homeKpis}}" as="hk" hint-placeholder-count="4"><button type="button" onClick="{{hk.go}}" style="text-align: left; border: 0; border-radius: 20px; padding: 18px 20px; background: {{t.card}}; color: {{t.text}}; display: flex; flex-direction: column; gap: 6px; cursor: pointer; font: inherit"><span style="font-size: 14px; color: {{t.sub}}">{{hk.label}}</span><span style="font-size: 28px; font-weight: 500; letter-spacing: -0.6px; font-variant-numeric: tabular-nums">{{hk.value}}</span><span style="{{hk.subStyle}}">{{hk.sub}}</span></button></sc-for></section>
+<div class="hs-g2" style="margin-top: 16px">
+<section aria-label="Mes tâches du jour" style="background: {{t.card}}; border-radius: 20px; padding: 8px 0">
+<div style="display: flex; align-items: center; padding: 14px 20px 8px"><h2 style="margin: 0; font-size: 18px; font-weight: 500">Mes tâches du jour</h2><button type="button" onClick="{{goTasks}}" style="margin-left: auto; border: 0; background: transparent; color: {{t.sub}}; font-size: 14px; cursor: pointer">Toutes les tâches</button></div>
+<sc-for list="{{homeTasks}}" as="tk" hint-placeholder-count="5"><div class="hs-row" style="display: flex; align-items: center; gap: 14px; padding: 12px 20px; border-top: 1px solid {{t.line}}"><button type="button" role="checkbox" aria-checked="{{tk.done}}" onClick="{{tk.toggle}}" aria-label="{{tk.toggleLabel}}" style="{{tk.box}}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></button><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="{{tk.titleStyle}}">{{tk.title}}</span><button type="button" onClick="{{tk.openWho}}" style="align-self: flex-start; border: 0; background: transparent; padding: 0; color: {{t.sub}}; font: inherit; font-size: 13px; cursor: pointer">{{tk.who}} · {{tk.type}}</button></span><span style="{{tk.dueStyle}}">{{tk.due}}</span></div></sc-for>
+<sc-if value="{{homeTasksEmpty}}" hint-placeholder-val="{{ false }}"><div style="padding: 24px 20px; border-top: 1px solid {{t.line}}; color: {{t.sub}}; font-size: 14px">Tout est fait pour aujourd’hui.</div></sc-if>
+</section>
+<div style="display: flex; flex-direction: column; gap: 16px; min-width: 0">
+<section aria-label="Activité récente" style="background: {{t.card}}; border-radius: 20px; padding: 8px 0">
+<h2 style="margin: 0; padding: 14px 20px 8px; font-size: 18px; font-weight: 500">Activité récente</h2>
+<sc-for list="{{feed}}" as="fd" hint-placeholder-count="5"><button type="button" class="hs-row" onClick="{{fd.open}}" style="width: 100%; border: 0; border-top: 1px solid {{t.line}}; background: transparent; color: {{t.text}}; font: inherit; text-align: left; cursor: pointer; display: flex; gap: 12px; padding: 11px 20px"><span style="width: 44px; flex: 0 0 auto; font-size: 13px; color: {{t.sub}}; font-variant-numeric: tabular-nums">{{fd.time}}</span><span style="font-size: 14px; line-height: 1.5">{{fd.text}}</span></button></sc-for>
+</section>
+<section aria-label="Campagne en cours" style="background: {{t.card}}; border-radius: 20px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 13px; color: {{t.sub}}">Dernière campagne</span>
+<span style="font-size: 17px; font-weight: 500">Bellevue : la collecte est ouverte</span>
+<div style="display: flex; gap: 18px"><span style="display: flex; flex-direction: column"><span style="font-size: 12px; color: {{t.sub}}">Ouverture</span><b style="font-size: 18px; font-weight: 500">52 %</b></span><span style="display: flex; flex-direction: column"><span style="font-size: 12px; color: {{t.sub}}">Clics</span><b style="font-size: 18px; font-weight: 500">14 %</b></span><span style="display: flex; flex-direction: column"><span style="font-size: 12px; color: {{t.sub}}">Souscriptions générées</span><b style="font-size: 18px; font-weight: 500">96 400 €</b></span></div>
+<button type="button" onClick="{{goMail}}" style="align-self: flex-start; height: 38px; padding: 0 16px; border: 0; border-radius: 19px; background: {{t.soft}}; color: {{t.text}}; font-size: 14px; font-weight: 500; cursor: pointer">Voir l’e-mailing</button>
+</section>
+</div>
+</div>
+</div>
+</sc-if>
+
+<!-- ============ TÂCHES ============ -->
+<sc-if value="{{isTasks}}" hint-placeholder-val="{{ false }}">
+<div class="hs-in">
+<div role="group" aria-label="Filtrer les tâches" style="display: flex; gap: 8px; margin-top: 24px"><sc-for list="{{taskTabs}}" as="tt" hint-placeholder-count="3"><button type="button" onClick="{{tt.pick}}" aria-pressed="{{tt.pressed}}" style="{{tt.style}}">{{tt.label}}<span style="font-size: 12px; opacity: 0.6">{{tt.count}}</span></button></sc-for></div>
+<section aria-label="Tâches" style="margin-top: 14px; background: {{t.card}}; border-radius: 20px; padding: 6px 0; overflow-x: auto">
+<table style="width: 100%; min-width: 1000px; border-collapse: collapse; font-size: 15px">
+<thead><tr style="color: {{t.sub}}; font-size: 13px; text-align: left"><th scope="col" style="width: 50px; padding: 12px 0 12px 20px; font-weight: 400"><span class="sr-only" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Fait</span></th><th scope="col" style="padding: 12px; font-weight: 400">Tâche</th><th scope="col" style="padding: 12px; font-weight: 400">Associée à</th><th scope="col" style="padding: 12px; font-weight: 400">Type</th><th scope="col" style="padding: 12px; font-weight: 400">Échéance</th><th scope="col" style="padding: 12px; font-weight: 400">Propriétaire</th><th scope="col" style="padding: 12px 20px 12px 12px; font-weight: 400">Priorité</th></tr></thead>
+<tbody><sc-for list="{{tasks}}" as="tk" hint-placeholder-count="8"><tr class="hs-row" style="border-top: 1px solid {{t.line}}">
+<td style="padding: 0 0 0 20px"><button type="button" role="checkbox" aria-checked="{{tk.done}}" onClick="{{tk.toggle}}" aria-label="{{tk.toggleLabel}}" style="{{tk.box}}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></button></td>
+<td style="padding: 12px"><span style="{{tk.titleStyle}}">{{tk.title}}</span></td>
+<td style="padding: 12px"><button type="button" onClick="{{tk.openWho}}" style="border: 0; background: transparent; padding: 0; color: {{t.text}}; font: inherit; text-decoration: underline; text-decoration-color: {{t.line}}; text-underline-offset: 3px; cursor: pointer; white-space: nowrap">{{tk.who}}</button></td>
+<td style="padding: 12px; color: {{t.sub}}">{{tk.type}}</td>
+<td style="padding: 12px"><span style="{{tk.dueStyle}}">{{tk.due}}</span></td>
+<td style="padding: 12px; white-space: nowrap"><span style="display: inline-flex; align-items: center; gap: 8px"><span aria-hidden="true" style="{{tk.ownerAv}}">{{tk.ownerIni}}</span>{{tk.owner}}</span></td>
+<td style="padding: 12px 20px 12px 12px"><span style="{{chip}}"><span style="{{tk.prioDot}}"></span>{{tk.prio}}</span></td>
+</tr></sc-for></tbody>
+</table>
+<sc-if value="{{noTasks}}" hint-placeholder-val="{{ false }}"><div style="padding: 40px 20px; text-align: center; color: {{t.sub}}">Aucune tâche dans cette liste.</div></sc-if>
+</section>
+</div>
+</sc-if>
+
+<!-- ============ E-MAILING ============ -->
+<sc-if value="{{isMail}}" hint-placeholder-val="{{ false }}">
+<div class="hs-in">
+<div role="tablist" aria-label="E-mailing" style="display: flex; gap: 4px; margin-top: 24px; padding: 3px; border-radius: 22px; background: {{t.soft}}; width: max-content"><sc-for list="{{mailTabs}}" as="mt" hint-placeholder-count="2"><button type="button" role="tab" aria-selected="{{mt.selected}}" onClick="{{mt.pick}}" style="{{mt.style}}">{{mt.label}}</button></sc-for></div>
+<sc-if value="{{isCampaigns}}" hint-placeholder-val="{{ true }}">
+<section aria-label="Campagnes" style="margin-top: 14px; background: {{t.card}}; border-radius: 20px; padding: 6px 0; overflow-x: auto">
+<table style="width: 100%; min-width: 960px; border-collapse: collapse; font-size: 15px">
+<thead><tr style="color: {{t.sub}}; font-size: 13px; text-align: left"><th scope="col" style="padding: 12px 12px 12px 20px; font-weight: 400">Campagne</th><th scope="col" style="padding: 12px; font-weight: 400">Statut</th><th scope="col" style="padding: 12px; font-weight: 400; text-align: right">Destinataires</th><th scope="col" style="padding: 12px; font-weight: 400; text-align: right">Ouverture</th><th scope="col" style="padding: 12px; font-weight: 400; text-align: right">Clics</th><th scope="col" style="padding: 12px 20px 12px 12px; font-weight: 400; text-align: right">Souscriptions générées</th></tr></thead>
+<tbody><sc-for list="{{camps}}" as="cp" hint-placeholder-count="5"><tr class="hs-row" style="border-top: 1px solid {{t.line}}; cursor: pointer" onClick="{{cp.open}}"><td style="padding: 12px 12px 12px 20px"><span style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 500">{{cp.subject}}</span><span style="font-size: 13px; color: {{t.sub}}">{{cp.segment}}</span></span></td><td style="padding: 12px"><span style="{{chip}}"><span style="{{cp.dot}}"></span>{{cp.status}}</span></td><td style="padding: 12px; text-align: right; font-variant-numeric: tabular-nums">{{cp.to}}</td><td style="padding: 12px; text-align: right; font-variant-numeric: tabular-nums">{{cp.open_}}</td><td style="padding: 12px; text-align: right; font-variant-numeric: tabular-nums">{{cp.click}}</td><td style="padding: 12px 20px 12px 12px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 500">{{cp.money}}</td></tr></sc-for></tbody>
+</table>
+</section>
+</sc-if>
+<sc-if value="{{isTemplates}}" hint-placeholder-val="{{ false }}">
+<div class="hs-g4" style="margin-top: 14px"><sc-for list="{{templates}}" as="tp" hint-placeholder-count="5"><article style="background: {{t.card}}; border-radius: 20px; padding: 18px 20px; display: flex; flex-direction: column; gap: 8px"><span style="font-size: 16px; font-weight: 500">{{tp.name}}</span><span style="font-size: 14px; line-height: 1.5; color: {{t.sub}}; flex: 1">{{tp.desc}}</span><span style="font-size: 12px; color: {{t.sub}}">{{tp.used}}</span><button type="button" onClick="{{tp.use}}" style="align-self: flex-start; height: 36px; padding: 0 14px; border: 0; border-radius: 18px; background: {{t.soft}}; color: {{t.text}}; font-size: 14px; font-weight: 500; cursor: pointer">Utiliser ce modèle</button></article></sc-for></div>
+</sc-if>
+</div>
+</sc-if>
+
+<!-- ============ AUTOMATISATIONS ============ -->
+<sc-if value="{{isAuto}}" hint-placeholder-val="{{ false }}">
+<div class="hs-in" style="margin-top: 24px; display: flex; flex-direction: column; gap: 10px">
+<sc-for list="{{rules}}" as="r" hint-placeholder-count="6">
+<article style="background: {{t.card}}; border-radius: 20px; padding: 18px 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 16px; opacity: {{r.opacity}}">
+<div style="flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 15px"><span style="{{r.whenStyle}}">Quand</span><span style="font-weight: 500">{{r.when}}</span></div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 15px"><span style="{{r.thenStyle}}">Alors</span><span>{{r.then}}</span></div>
+</div>
+<div style="display: grid; grid-template-columns: 110px 160px; gap: 16px"><span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: {{t.sub}}">Déclenchée · 30 j</span><span style="font-size: 18px; font-weight: 500; font-variant-numeric: tabular-nums">{{r.runs}}</span></span><span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: {{t.sub}}">{{r.resLabel}}</span><span style="font-size: 18px; font-weight: 500; font-variant-numeric: tabular-nums">{{r.res}}</span></span></div>
+<button type="button" role="switch" aria-checked="{{r.on}}" aria-label="{{r.toggleLabel}}" onClick="{{r.toggle}}" style="width: 44px; height: 26px; flex: 0 0 auto; border: 0; padding: 0; border-radius: 13px; background: {{r.track}}; position: relative; cursor: pointer"><span style="{{r.knob}}"></span></button>
+</article>
+</sc-for>
+</div>
+</sc-if>
+
+<!-- ============ RAPPORTS ============ -->
+<sc-if value="{{isReports}}" hint-placeholder-val="{{ false }}">
+<div class="hs-rep hs-in" style="margin-top: 24px">
+<sc-for list="{{reports}}" as="rp" hint-placeholder-count="3">
+<section aria-label="{{rp.title}}" style="background: {{t.card}}; border-radius: 20px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: baseline; gap: 10px"><h2 style="margin: 0; font-size: 17px; font-weight: 500">{{rp.title}}</h2><span style="margin-left: auto; font-size: 13px; color: {{t.sub}}">{{rp.period}}</span></div>
+<sc-for list="{{rp.bars}}" as="b" hint-placeholder-count="4"><div style="display: grid; grid-template-columns: 170px 1fr 96px; align-items: center; gap: 12px; font-size: 14px"><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{b.label}}</span><span aria-hidden="true" style="height: 10px; border-radius: 5px; background: {{t.soft2}}; overflow: hidden"><span style="{{b.bar}}"></span></span><span style="text-align: right; font-variant-numeric: tabular-nums; font-weight: 500">{{b.v}}</span></div></sc-for>
+</section>
+</sc-for>
+<section aria-label="Activité de l’équipe" style="background: {{t.card}}; border-radius: 20px; padding: 18px 20px 8px">
+<div style="display: flex; align-items: baseline"><h2 style="margin: 0; font-size: 17px; font-weight: 500">Activité de l’équipe</h2><span style="margin-left: auto; font-size: 13px; color: {{t.sub}}">7 derniers jours</span></div>
+<table style="width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 10px"><thead><tr style="color: {{t.sub}}; font-size: 12px; text-align: right"><th scope="col" style="text-align: left; padding: 8px 0; font-weight: 400">Propriétaire</th><th scope="col" style="padding: 8px; font-weight: 400">Appels</th><th scope="col" style="padding: 8px; font-weight: 400">E-mails</th><th scope="col" style="padding: 8px; font-weight: 400">Notes</th><th scope="col" style="padding: 8px 0 8px 8px; font-weight: 400">Tâches faites</th></tr></thead>
+<tbody><sc-for list="{{team}}" as="tm" hint-placeholder-count="4"><tr style="border-top: 1px solid {{t.line}}; text-align: right; font-variant-numeric: tabular-nums"><td style="text-align: left; padding: 10px 0"><span style="display: inline-flex; align-items: center; gap: 8px"><span aria-hidden="true" style="{{tm.av}}">{{tm.ini}}</span>{{tm.name}}</span></td><td style="padding: 10px 8px">{{tm.calls}}</td><td style="padding: 10px 8px">{{tm.mails}}</td><td style="padding: 10px 8px">{{tm.notes}}</td><td style="padding: 10px 0 10px 8px">{{tm.tasks}}</td></tr></sc-for></tbody></table>
+</section>
+</div>
+</sc-if>
+
+<!-- ============ SYNCHRONISATIONS ============ -->
+<sc-if value="{{isSync}}" hint-placeholder-val="{{ false }}">
+<div class="hs-in" style="margin-top: 24px; display: flex; flex-direction: column; gap: 10px">
+<sc-for list="{{sources}}" as="so" hint-placeholder-count="6">
+<article style="background: {{t.card}}; border-radius: 20px; padding: 16px 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 16px">
+<span aria-hidden="true" style="width: 46px; height: 46px; flex: 0 0 auto; border-radius: 14px; background: {{t.soft}}; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{so.icon}}"></path></svg></span>
+<span style="flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 3px"><span style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><span style="font-size: 16px; font-weight: 500">{{so.name}}</span><span style="{{chip}}"><span style="{{so.dot}}"></span>{{so.status}}</span></span><span style="font-size: 14px; color: {{t.sub}}; line-height: 1.5">{{so.desc}}</span><span style="font-size: 13px; color: {{t.sub}}">{{so.meta}}</span></span>
+<div style="display: flex; gap: 8px"><sc-if value="{{so.hasSecondary}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{so.secondary}}" style="height: 38px; padding: 0 14px; border: 0; border-radius: 19px; background: {{t.soft}}; color: {{t.text}}; font-size: 14px; font-weight: 500; cursor: pointer">{{so.secondaryLabel}}</button></sc-if><button type="button" onClick="{{so.primary}}" style="{{so.primaryStyle}}">{{so.primaryLabel}}</button></div>
+</article>
+</sc-for>
+<div class="hs-g2" style="margin-top: 6px">
+<section aria-label="Doublons" style="background: {{t.card}}; border-radius: 20px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px"><h2 style="margin: 0; font-size: 17px; font-weight: 500">Doublons</h2><span style="font-size: 14px; color: {{t.sub}}; line-height: 1.5">{{dupText}}</span><sc-if value="{{hasDups}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{mergeDups}}" style="align-self: flex-start; height: 38px; padding: 0 16px; border: 0; border-radius: 19px; background: {{t.invBg}}; color: {{t.invFg}}; font-size: 14px; font-weight: 600; cursor: pointer">Fusionner les doublons</button></sc-if></section>
+<section aria-label="Journal de synchronisation" style="background: {{t.card}}; border-radius: 20px; padding: 8px 0"><h2 style="margin: 0; padding: 14px 20px 8px; font-size: 17px; font-weight: 500">Journal</h2><sc-for list="{{syncLog}}" as="lg" hint-placeholder-count="4"><div style="display: flex; gap: 12px; padding: 10px 20px; border-top: 1px solid {{t.line}}; font-size: 14px"><span style="width: 44px; flex: 0 0 auto; color: {{t.sub}}; font-variant-numeric: tabular-nums">{{lg.time}}</span><span>{{lg.text}}</span></div></sc-for></section>
+</div>
+</div>
+</sc-if>
+
+<!-- ============ PARAMÈTRES ============ -->
+<sc-if value="{{isSettings}}" hint-placeholder-val="{{ false }}">
+<div class="hs-in">
+<div role="tablist" aria-label="Paramètres" style="display: flex; gap: 4px; margin-top: 24px; padding: 3px; border-radius: 22px; background: {{t.soft}}; width: max-content"><sc-for list="{{setTabs}}" as="sx" hint-placeholder-count="4"><button type="button" role="tab" aria-selected="{{sx.selected}}" onClick="{{sx.pick}}" style="{{sx.style}}">{{sx.label}}</button></sc-for></div>
+<sc-if value="{{isProps}}" hint-placeholder-val="{{ true }}"><section aria-label="Propriétés" style="margin-top: 14px; background: {{t.card}}; border-radius: 20px; padding: 6px 0; overflow-x: auto"><table style="width: 100%; min-width: 820px; border-collapse: collapse; font-size: 15px"><thead><tr style="color: {{t.sub}}; font-size: 13px; text-align: left"><th scope="col" style="padding: 12px 12px 12px 20px; font-weight: 400">Propriété</th><th scope="col" style="padding: 12px; font-weight: 400">Type</th><th scope="col" style="padding: 12px; font-weight: 400">Objet</th><th scope="col" style="padding: 12px 20px 12px 12px; font-weight: 400">Source</th></tr></thead><tbody><sc-for list="{{props}}" as="pr" hint-placeholder-count="8"><tr style="border-top: 1px solid {{t.line}}"><td style="padding: 12px 12px 12px 20px; font-weight: 500">{{pr.name}}</td><td style="padding: 12px; color: {{t.sub}}">{{pr.type}}</td><td style="padding: 12px; color: {{t.sub}}">{{pr.obj}}</td><td style="padding: 12px 20px 12px 12px"><span style="{{chip}}"><span style="{{pr.dot}}"></span>{{pr.src}}</span></td></tr></sc-for></tbody></table></section></sc-if>
+<sc-if value="{{isPipes}}" hint-placeholder-val="{{ false }}"><section aria-label="Pipeline" style="margin-top: 14px; background: {{t.card}}; border-radius: 20px; padding: 8px 0; max-width: 720px"><div style="display: flex; align-items: center; padding: 14px 20px 8px"><h2 style="margin: 0; font-size: 17px; font-weight: 500">Financement de projets</h2><span style="margin-left: auto; font-size: 13px; color: {{t.sub}}">Probabilité de signature</span></div><sc-for list="{{pipeStages}}" as="ps" hint-placeholder-count="6"><div style="display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-top: 1px solid {{t.line}}"><span aria-hidden="true" style="color: {{t.sub}}; cursor: grab">⋮⋮</span><span style="{{ps.dot}}"></span><span style="flex: 1; font-size: 15px">{{ps.name}}</span><span style="font-size: 14px; color: {{t.sub}}; font-variant-numeric: tabular-nums">{{ps.prob}}</span></div></sc-for></section></sc-if>
+<sc-if value="{{isTeam}}" hint-placeholder-val="{{ false }}"><section aria-label="Équipe" style="margin-top: 14px; background: {{t.card}}; border-radius: 20px; padding: 6px 0; max-width: 860px"><sc-for list="{{teamRoles}}" as="tr2" hint-placeholder-count="4"><div style="display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-top: {{tr2.border}}"><span aria-hidden="true" style="{{tr2.av}}">{{tr2.ini}}</span><span style="flex: 1; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 15px; font-weight: 500">{{tr2.name}}</span><span style="font-size: 13px; color: {{t.sub}}">{{tr2.job}}</span></span><div role="group" aria-label="{{tr2.groupLabel}}" style="display: flex; padding: 3px; border-radius: 18px; background: {{t.soft}}"><sc-for list="{{tr2.roles}}" as="ro" hint-placeholder-count="3"><button type="button" aria-pressed="{{ro.pressed}}" onClick="{{ro.pick}}" style="{{ro.style}}">{{ro.label}}</button></sc-for></div></div></sc-for></section></sc-if>
+<sc-if value="{{isConsent}}" hint-placeholder-val="{{ false }}"><section aria-label="Consentements" style="margin-top: 14px; background: {{t.card}}; border-radius: 20px; padding: 6px 0; max-width: 860px"><sc-for list="{{consents}}" as="cs" hint-placeholder-count="4"><div style="display: flex; align-items: center; gap: 16px; padding: 14px 20px; border-top: {{cs.border}}"><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; font-weight: 500">{{cs.label}}</span><span style="font-size: 13px; color: {{t.sub}}; line-height: 1.5">{{cs.desc}}</span></span><button type="button" role="switch" aria-checked="{{cs.on}}" aria-label="{{cs.label}}" aria-disabled="{{cs.locked}}" onClick="{{cs.toggle}}" style="width: 44px; height: 26px; flex: 0 0 auto; border: 0; padding: 0; border-radius: 13px; background: {{cs.track}}; position: relative; cursor: pointer; opacity: {{cs.opacity}}"><span style="{{cs.knob}}"></span></button></div></sc-for></section></sc-if>
+</div>
+</sc-if>
+</div>
+</main>
+
+<!-- Aperçu (panneau) -->
+<sc-if value="{{previewOpen}}" hint-placeholder-val="{{ false }}">
+<div onClick="{{closePreview}}" aria-hidden="true" style="position: fixed; inset: 0; background: {{t.scrim}}; z-index: 20"></div>
+<aside aria-label="Aperçu" style="position: fixed; top: 16px; right: 16px; bottom: 16px; width: 480px; max-width: calc(100vw - 32px); box-sizing: border-box; overflow-y: auto; z-index: 21; background: {{t.panel}}; border-radius: 24px; padding: 22px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; gap: 12px"><span aria-hidden="true" style="width: 52px; height: 52px; border-radius: 26px; background: {{t.card}}; font-size: 17px; font-weight: 600; display: flex; align-items: center; justify-content: center">{{pv.ini}}</span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 21px; font-weight: 500; letter-spacing: -0.3px">{{pv.name}}</span><span style="font-size: 14px; color: {{t.sub}}">{{pv.sub}}</span></span><button type="button" onClick="{{closePreview}}" aria-label="Fermer" style="width: 40px; height: 40px; border: 0; border-radius: 20px; background: {{t.card}}; color: {{t.text}}; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+<div style="background: {{t.card}}; border-radius: 18px; padding: 6px 18px"><sc-for list="{{pv.props}}" as="pp" hint-placeholder-count="6"><div style="display: flex; justify-content: space-between; gap: 12px; padding: 11px 0; border-top: {{pp.border}}; font-size: 15px"><span style="color: {{t.sub}}">{{pp.k}}</span><span style="text-align: right; font-variant-numeric: tabular-nums">{{pp.v}}</span></div></sc-for></div>
+<sc-if value="{{pv.hasRecent}}" hint-placeholder-val="{{ true }}"><span style="font-size: 14px; color: {{t.sub}}; padding: 2px 4px 0">Dernières activités</span><div style="background: {{t.card}}; border-radius: 18px; padding: 4px 0"><sc-for list="{{pv.recent}}" as="it" hint-placeholder-count="3"><div style="display: flex; gap: 10px; padding: 11px 16px; border-top: {{it.border}}"><span style="flex: 1; font-size: 14px">{{it.title}}</span><span style="font-size: 13px; color: {{t.sub}}; white-space: nowrap">{{it.when}}</span></div></sc-for></div></sc-if>
+<div style="display: flex; gap: 8px; margin-top: auto"><sc-if value="{{pv.hasRecord}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{pv.openRec}}" style="flex: 1; height: 46px; border: 0; border-radius: 23px; background: {{t.invBg}}; color: {{t.invFg}}; font-size: 15px; font-weight: 600; cursor: pointer">Voir la fiche</button></sc-if><button type="button" onClick="{{pv.second}}" style="flex: 1; height: 46px; border: 0; border-radius: 23px; background: {{t.card}}; color: {{t.text}}; font-size: 15px; font-weight: 500; cursor: pointer">{{pv.secondLabel}}</button></div>
+</aside>
+</sc-if>
+
+
+<sc-if value="{{composerOpen}}" hint-placeholder-val="{{ false }}">
+<div onClick="{{closeCompose}}" aria-hidden="true" style="position: fixed; inset: 0; background: {{t.scrim}}; z-index: 20"></div>
+<aside aria-label="Nouvelle campagne" style="position: fixed; top: 16px; right: 16px; bottom: 16px; width: 620px; max-width: calc(100vw - 32px); box-sizing: border-box; overflow-y: auto; z-index: 21; background: {{t.panel}}; border-radius: 24px; padding: 22px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; gap: 12px"><span style="font-size: 22px; font-weight: 500; letter-spacing: -0.3px; margin-right: auto">Nouvelle campagne</span><button type="button" onClick="{{closeCompose}}" aria-label="Fermer" style="width: 40px; height: 40px; border: 0; border-radius: 20px; background: {{t.card}}; color: {{t.text}}; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500">Destinataires<select value="{{cmp.segment}}" onChange="{{cmp.setSegment}}" style="height: 44px; border: 0; border-radius: 12px; background: {{t.card}}; color: {{t.text}}; font: inherit; font-size: 15px; padding: 0 12px"><sc-for list="{{cmp.segOptions}}" as="so2" hint-placeholder-count="6"><option value="{{so2.value}}">{{so2.label}}</option></sc-for></select></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500">Objet<input type="text" value="{{cmp.subject}}" onInput="{{cmp.setSubject}}" placeholder="Ex. Bellevue : la collecte est ouverte" style="height: 44px; border: 0; border-radius: 12px; background: {{t.card}}; color: {{t.text}}; font: inherit; font-size: 15px; padding: 0 12px"></label>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="display: flex; align-items: center"><span style="font-size: 14px; font-weight: 500">Message</span><button type="button" onClick="{{cmp.ai}}" style="margin-left: auto; height: 32px; padding: 0 12px 0 10px; border: 0; border-radius: 16px; background: rgba(127,132,246,0.16); color: #6A3BD6; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; cursor: pointer"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10 3l1.7 4.6L16.3 9.3l-4.6 1.7L10 15.6 8.3 11 3.7 9.3l4.6-1.7z"></path></svg>Rédiger un brouillon</button></div>
+<textarea value="{{cmp.body}}" onInput="{{cmp.setBody}}" rows="10" placeholder="Bonjour {prénom}, …" aria-label="Message" style="width: 100%; box-sizing: border-box; border: 0; border-radius: 12px; background: {{t.card}}; color: {{t.text}}; font: inherit; font-size: 15px; line-height: 1.55; padding: 12px; resize: vertical"></textarea></div>
+<div style="display: flex; gap: 10px; padding: 12px 14px; border-radius: 14px; background: {{t.card}}; font-size: 13px; line-height: 1.5; color: {{t.sub}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 auto; margin-top: 1px"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"></path></svg><span>La mention de risque (perte en capital et illiquidité) et le lien de désinscription sont ajoutés automatiquement. Seuls les contacts qui ont accepté les e-mails le reçoivent.</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto"><button type="button" onClick="{{cmp.test}}" style="height: 46px; padding: 0 16px; border: 0; border-radius: 23px; background: {{t.card}}; color: {{t.text}}; font-size: 15px; font-weight: 500; cursor: pointer">M’envoyer un test</button><button type="button" onClick="{{cmp.schedule}}" style="height: 46px; padding: 0 16px; border: 0; border-radius: 23px; background: {{t.card}}; color: {{t.text}}; font-size: 15px; font-weight: 500; cursor: pointer">Programmer demain 9:00</button><button type="button" onClick="{{cmp.send}}" style="flex: 1; height: 46px; padding: 0 18px; border: 0; border-radius: 23px; background: {{t.invBg}}; color: {{t.invFg}}; font-size: 15px; font-weight: 600; cursor: pointer">{{cmp.sendLabel}}</button></div>
+</aside>
+</sc-if>
+<sc-if value="{{modalOpen}}" hint-placeholder-val="{{ false }}">
+<div onClick="{{closeModal}}" aria-hidden="true" style="position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,0.42)"></div>
+<div style="position: fixed; inset: 0; z-index: 41; display: flex; align-items: center; justify-content: center; padding: 16px; pointer-events: none"><div role="dialog" aria-modal="true" aria-label="{{md.title}}" class="hs-in" style="pointer-events: auto; width: 480px; max-width: 100%; box-sizing: border-box; background: {{t.card}}; color: {{t.text}}; border-radius: 26px; padding: 24px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 30px 80px rgba(0,0,0,0.3)">
+<span style="font-size: 21px; font-weight: 500; letter-spacing: -0.3px">{{md.title}}</span>
+<sc-for list="{{md.fields}}" as="mf" hint-placeholder-count="3"><label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500">{{mf.label}}<sc-if value="{{mf.isSelect}}" hint-placeholder-val="{{ false }}"><select value="{{mf.value}}" onChange="{{mf.set}}" style="height: 44px; border: 0; border-radius: 12px; background: {{t.soft2}}; color: {{t.text}}; font: inherit; font-size: 15px; padding: 0 12px"><sc-for list="{{mf.options}}" as="mo2" hint-placeholder-count="3"><option value="{{mo2}}">{{mo2}}</option></sc-for></select></sc-if><sc-if value="{{mf.isInput}}" hint-placeholder-val="{{ true }}"><input type="text" value="{{mf.value}}" onInput="{{mf.set}}" placeholder="{{mf.ph}}" style="height: 44px; border: 0; border-radius: 12px; background: {{t.soft2}}; color: {{t.text}}; font: inherit; font-size: 15px; padding: 0 12px"></sc-if></label></sc-for>
+<div style="display: flex; gap: 8px; margin-top: 4px"><button type="button" onClick="{{closeModal}}" style="flex: 1; height: 48px; border: 0; border-radius: 24px; background: {{t.soft}}; color: {{t.text}}; font-size: 15px; font-weight: 500; cursor: pointer">Annuler</button><button type="button" onClick="{{md.go}}" style="flex: 1.4; height: 48px; border: 0; border-radius: 24px; background: {{t.invBg}}; color: {{t.invFg}}; font-size: 15px; font-weight: 600; cursor: pointer">{{md.cta}}</button></div>
+</div></div>
+</sc-if>
+
+<sc-if value="{{toastOn}}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 50; display: flex; align-items: center; gap: 14px; height: 52px; padding: 0 8px 0 22px; border-radius: 26px; background: {{t.invBg}}; color: {{t.invFg}}; font-size: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); white-space: nowrap">{{toastText}}<button type="button" onClick="{{closeToast}}" style="height: 36px; padding: 0 14px; border: 0; border-radius: 18px; background: {{t.toastBtn}}; color: {{t.invFg}}; font-size: 14px; font-weight: 500; cursor: pointer">OK</button></div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false,"section":"Général"},"scale":{"editor":"range","default":80,"min":60,"max":100,"step":5,"unit":"%","section":"Général"},"onNavigate":{"editor":null},"onToggleDark":{"editor":null},"halo":{"editor":"range","default":35,"min":0,"max":100,"step":5,"unit":"%","section":"Général"},"accent":{"editor":"color","default":"#7F84F6","section":"Marque"},"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    let saved = {}; try { saved = JSON.parse(window.localStorage.getItem('tokimo-crm-hs') || '{}') || {}; } catch (e) { saved = {}; }
+    this.state = { dark: null, obj: 'home', view: 'all', query: '', fOwner: null, fStatus: null, fAct: null, menu: null, sort: { key: 'created', dir: 'desc' }, page: 1, sel: {},
+      preview: null, record: null, recTab: 'overview', actFilter: 'all', composer: null, draft: '', modal: null, toast: null, over: null,
+      acts: saved.acts || {}, owners: saved.owners || {}, stageOv: saved.stageOv || {}, extraContacts: saved.extraContacts || [], extraDeals: saved.extraDeals || [], taskDone: saved.taskDone || {}, extraTasks: saved.extraTasks || [], sentCamps: saved.sentCamps || [], rulesOn: saved.rulesOn || {}, synced: saved.synced || {}, dupsMerged: !!saved.dupsMerged, roles: saved.roles || {}, consentsOn: saved.consentsOn || {}, taskTab: 'todo', mailTab: 'camps', setTab: 'props', mailComp: null };
+  }
+  componentWillUnmount() { clearTimeout(this.timer); }
+  showToast(text) { clearTimeout(this.timer); this.setState({ toast: text }); this.timer = setTimeout(() => this.setState({ toast: null }), 3600); }
+  persist(patch) { const keys = ['acts', 'owners', 'stageOv', 'extraContacts', 'extraDeals', 'taskDone', 'extraTasks', 'sentCamps', 'rulesOn', 'synced', 'dupsMerged', 'roles', 'consentsOn']; const n = { ...this.state, ...patch }; const out = {}; keys.forEach((k) => { out[k] = n[k]; }); try { window.localStorage.setItem('tokimo-crm-hs', JSON.stringify(out)); } catch (e) {} this.setState(patch); }
+  renderVals() {
+    const P = this.props;
+    const st = this.state;
+    const accent = P.accent ?? '#7F84F6';
+    const ink = '#191C1F';
+    const dark = typeof P.onToggleDark === 'function' ? !!P.dark : (st.dark ?? (P.dark ?? false));
+    const halo = (P.halo ?? 35) / 100;
+    const a2 = (x) => Math.round(Math.max(0, Math.min(1, x)) * 255).toString(16).padStart(2, '0');
+    const t = dark
+      ? { bg: '#000000', card: ink, soft: '#2A2D31', soft2: '#22252A', panel: '#0E1012', text: '#FFFFFF', sub: '#8B8E94', invBg: '#FFFFFF', invFg: ink, toastBtn: 'rgba(0,0,0,0.10)', line: 'rgba(255,255,255,0.08)', scrim: 'rgba(0,0,0,0.55)' }
+      : { bg: '#F5F5F6', card: '#FFFFFF', soft: '#EBEBED', soft2: '#F5F5F6', panel: '#EFEFF1', text: ink, sub: '#6E6E73', invBg: ink, invFg: '#FFFFFF', toastBtn: 'rgba(255,255,255,0.16)', line: 'rgba(25,28,31,0.07)', scrim: 'rgba(25,28,31,0.25)' };
+    t.line2 = dark ? 'rgba(255,255,255,0.10)' : 'rgba(25,28,31,0.09)'; t.hover = dark ? 'rgba(255,255,255,0.045)' : 'rgba(25,28,31,0.028)'; t.ring = dark ? 'rgba(255,255,255,0.55)' : 'rgba(25,28,31,0.45)'; t.shadow = dark ? 'rgba(0,0,0,0.5)' : 'rgba(25,28,31,0.08)'; t.btnHover = dark ? 'brightness(1.14)' : 'brightness(0.955)';
+    t.zoom = String((P.scale ?? 80) / 100); t.minH = Math.round(10000 / (P.scale ?? 80)) + 'vh';
+    t.glow = accent + a2(halo * (dark ? 0.8 : 1));
+    const green = '#1E9E6A'; const amber = '#D98A12'; const red = '#DC575D';
+    const NB = ' ';
+    const eur = (n) => { const r = Math.round(n * 100) / 100; const [i, d] = r.toFixed(2).split('.'); return i.replace(/\B(?=(\d{3})+(?!\d))/g, NB) + (d === '00' ? '' : ',' + d) + NB + '€'; };
+    const meur = (n) => n >= 1e6 ? String((n / 1e6).toFixed(2)).replace('.', ',').replace(/,?0+$/, '') + NB + 'M€' : String(Math.round(n / 1000)) + NB + 'k€';
+    const nowHM = () => { const n = new Date(); return String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0'); };
+    const go = (target) => { if (typeof P.onNavigate === 'function') P.onNavigate(target); else this.showToast(target + ' · disponible dans la démo'); };
+    const pill = (on) => 'height: 36px; padding: 0 16px; border: 0; border-radius: 18px; font-size: 14px; font-weight: 500; cursor: pointer; white-space: nowrap; ' + (on ? 'background: ' + t.card + '; color: ' + t.text + ';' : 'background: transparent; color: ' + t.sub + ';');
+    const chip = 'display: inline-flex; height: 28px; padding: 0 12px 0 10px; gap: 7px; border-radius: 14px; align-items: center; font-size: 13px; font-weight: 500; white-space: nowrap; background: ' + t.soft2 + '; color: ' + t.text + ';';
+    const dotS = (c) => 'width: 7px; height: 7px; border-radius: 4px; flex: 0 0 auto; background: ' + c + ';';
+    const box = (on) => 'width: 20px; height: 20px; padding: 0; border-radius: 6px; display: flex; align-items: center; justify-content: center; cursor: pointer; ' + (on ? 'border: 0; background: ' + t.invBg + '; color: ' + t.invFg + ';' : 'border: 1.5px solid ' + (dark ? '#4A4E54' : '#C9C9CE') + '; background: transparent; color: transparent;');
+    const phone = (s) => { let h = 0; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) % 10000; const d = String(h).padStart(4, '0'); return '06' + NB + '39' + NB + '98' + NB + d.slice(0, 2) + NB + d.slice(2); };
+    const ini = (n) => n.startsWith('SCI') ? 'SCI' : n.split(/[\s–—-]+/).filter(Boolean).slice(0, 2).map((x) => x[0]).join('').toUpperCase();
+    const OWN = { JB: 'Jules B.', SN: 'Sarah N.', OP: 'Olivier P.', CM: 'Camille M.' };
+    const ownAv = (code) => 'width: 24px; height: 24px; flex: 0 0 auto; border-radius: 12px; font-size: 10px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; ' + (code ? 'background: ' + (code === 'JB' ? t.invBg : t.soft) + '; color: ' + (code === 'JB' ? t.invFg : t.text) + ';' : 'border: 1.5px dashed ' + t.sub + '; color: ' + t.sub + ';');
+    const STC = { 'Prospect': dark ? '#8B8E94' : '#A1A1A6', 'Investisseur': green, 'VIP': accent, 'Inactif': amber };
+    const ICON = { note: 'M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z', email: 'M4 4h16v16H4zM22 6l-10 7L2 6', call: 'M22 16.9v3a2 2 0 01-2.2 2 19.8 19.8 0 01-8.6-3.1 19.5 19.5 0 01-6-6A19.8 19.8 0 012.1 4.2 2 2 0 014.1 2h3a2 2 0 012 1.7c.1.9.4 1.8.7 2.7a2 2 0 01-.5 2.1L8 9.8a16 16 0 006 6l1.3-1.3a2 2 0 012.1-.4c.9.3 1.8.6 2.7.7a2 2 0 011.7 2z', task: 'M9 11l3 3L22 4M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11', meet: 'M3 5h18v16H3zM16 3v4M8 3v4M3 10h18', sub: 'M12 19V5M5 12l7-7 7 7', lw: 'M3 7a2 2 0 012-2h14a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2zM3 10h18' };
+
+    // ---------- Contacts (fictifs) ----------
+    // [nom, e-mail, propriétaire, statut, encours, solde, souscriptions, création (aaaammjj), dernière activité (jours), libellé, source, type]
+    const BASE = [
+      ['Bastien Quérand', 'bastien.querand@exemple.test', 'SN', 'VIP', 126800, 9650, 47, '20211014', 0, 'Demande de retrait', 'Parrainage', 'PP'],
+      ['Clara Vernisse', 'clara.vernisse@exemple.test', 'JB', 'VIP', 18400, 320, 14, '20231103', 0, 'Souscription Peypin', 'Site', 'PP'],
+      ['Maxence Druelle', 'maxence.druelle@exemple.test', 'JB', 'Investisseur', 300, 0, 1, '20261129', 0, '1re souscription', 'Site', 'PP'],
+      ['Lina Morvaux', 'lina.morvaux@exemple.test', 'OP', 'VIP', 41250, 2180.75, 22, '20221102', 0, 'Paiement refusé', 'Investir Day', 'PP'],
+      ['Clément Aubrac', 'clement.aubrac@exemple.test', 'OP', 'Inactif', 54200, 3800, 18, '20210305', 210, 'E-mail ouvert', 'Site', 'PP'],
+      ['Sabine Lethuillier', 'sabine.lethuillier@exemple.test', 'OP', 'Inactif', 33000, 1950, 12, '20220618', 240, 'Connexion', 'Apporteur LCDI', 'PP'],
+      ['Adrien Castelroc', 'a.castelroc@exemple.test', 'JB', 'Inactif', 87300, 4310, 31, '20231121', 41, 'KYC expiré', 'Parrainage', 'PP'],
+      ['Victor Saulnes', 'victor.saulnes@exemple.test', 'OP', 'Investisseur', 12000, 610, 9, '20261103', 5, 'Souscription Bellevue', 'Site', 'PP'],
+      ['Nora Belkadine', 'n.belkadine@exemple.test', 'SN', 'Investisseur', 2500, 85.40, 3, '20261201', 2, 'Connexion', 'Réseau', 'PP'],
+      ['Maëlle Dorsange', 'maelle.dorsange@exemple.test', 'SN', 'Investisseur', 6000, 142.30, 6, '20261125', 9, 'E-mail ouvert', 'Apporteur LCDI', 'PP'],
+      ['Théo Calmant', 'theo.calmant@exemple.test', 'JB', 'Prospect', 0, 0, 0, '20261202', 1, 'Justificatif refusé', 'Site', 'PP'],
+      ['Yanis Kervallec', 'yanis.k@exemple.test', null, 'Prospect', 0, 0, 0, '20261127', 6, 'Inscription', 'Site', 'PP'],
+      ['Gaspard Lanvière', 'gaspard.lanviere@exemple.test', null, 'Prospect', 0, 0, 0, '20261130', 3, 'RIB envoyé', 'Site', 'PP'],
+      ['SCI Les Arbousiers', 'gestion@sci-arbousiers.exemple.test', 'JB', 'Prospect', 0, 0, 0, '20261201', 1, 'Virement annoncé', 'Apporteur LCDI', 'PM'],
+      ['Romane Vallorée', 'romane.valloree@exemple.test', 'CM', 'Investisseur', 1500, 0, 2, '20261119', 12, 'Connexion', 'Apporteur LFDM', 'PP'],
+      ['Elsa Montravel', 'elsa.montravel@exemple.test', null, 'Prospect', 0, 0, 0, '20261109', 22, 'Inscription', 'Réseau', 'PP'],
+      ['Inès Pradeau', 'ines.pradeau@exemple.test', 'SN', 'Investisseur', 9400, 210, 7, '20251028', 4, 'Souscription Le Cannet', 'Site', 'PP'],
+      ['Hugo Ferrat', 'hugo.ferrat@exemple.test', 'SN', 'VIP', 22800, 1100, 16, '20241019', 1, 'Souscription Bellevue', 'Investir Day', 'PP'],
+      ['Lucie Marmion', 'lucie.marmion@exemple.test', 'OP', 'Investisseur', 4600, 0, 5, '20251004', 15, 'Coupon reçu', 'Site', 'PP'],
+      ['Arthur Vasseur', 'arthur.vasseur@exemple.test', 'CM', 'Investisseur', 15200, 760, 11, '20240921', 3, 'Connexion', 'Parrainage', 'PP'],
+      ['Manon Escoffier', 'manon.escoffier@exemple.test', 'CM', 'Investisseur', 3100, 90, 4, '20250912', 26, 'E-mail ouvert', 'Site', 'PP'],
+      ['Pauline Arnaudet', 'pauline.arnaudet@exemple.test', null, 'Prospect', 0, 0, 0, '20261202', 1, 'Guide téléchargé', 'Site · guide', 'PP'],
+      ['Rémi Fontanel', 'remi.fontanel@exemple.test', 'JB', 'Prospect', 0, 0, 0, '20261201', 2, 'Inscription', 'Parrainage', 'PP'],
+      ['Agathe Simoncini', 'agathe.simoncini@exemple.test', 'SN', 'Prospect', 0, 0, 0, '20261124', 9, 'Rendez-vous', 'Investir Day', 'PP'],
+      ['Karl Messaoudi', 'karl.messaoudi@exemple.test', 'JB', 'Prospect', 0, 0, 0, '20261120', 13, 'Appel', 'Apporteur LCDI', 'PP'],
+      ['Odile Fargette', 'odile.fargette@exemple.test', 'OP', 'Investisseur', 1000, 0, 1, '20261118', 15, 'Souscription Peypin', 'Site · simulateur', 'PP'],
+      ['Holding Montravel', 'e.montravel@holding-montravel.exemple.test', 'CM', 'Investisseur', 50000, 4200, 6, '20240305', 30, 'Coupon reçu', 'Apporteur VESTAP', 'PM'],
+      ['Basile Corentin', 'basile.corentin@exemple.test', 'JB', 'Investisseur', 7600, 300, 8, '20250214', 11, 'Connexion', 'Site', 'PP'],
+      ['Jeanne Ravelli', 'jeanne.ravelli@exemple.test', 'SN', 'VIP', 61000, 2900, 24, '20220511', 7, 'Appel', 'Parrainage', 'PP'],
+      ['Thibault Ormesson', 'thibault.ormesson@exemple.test', 'OP', 'Inactif', 12500, 1450, 9, '20230807', 190, 'E-mail non ouvert', 'Site', 'PP']
+    ];
+    const C = BASE.concat(st.extraContacts || []).map(([name, email, owner, status, inv, bal, subs, created, lastD, lastL, source, type]) => ({ name, email, owner: st.owners[email] !== undefined ? st.owners[email] : owner, status, inv, bal, subs, created, lastD, lastL, source, type }));
+    const fmtDate = (s) => s.slice(6, 8) + '/' + s.slice(4, 6) + '/' + s.slice(0, 4);
+    const ago = (d) => d === 0 ? 'Aujourd’hui' : d === 1 ? 'Hier' : d < 31 ? 'Il y a ' + d + ' j' : 'Il y a ' + Math.round(d / 30) + ' mois';
+
+    // ---------- Vues et filtres ----------
+    const VIEWS = [['all', 'Tous les contacts', () => true], ['mine', 'Mes contacts', (c) => c.owner === 'JB'], ['vip', 'VIP', (c) => c.status === 'VIP'], ['unassigned', 'Non assignés', (c) => !c.owner]];
+    const vCur = VIEWS.find((v) => v[0] === st.view) || VIEWS[0];
+    const q = (st.query || '').trim().toLowerCase();
+    const ACTS = [['today', 'Aujourd’hui', (d) => d === 0], ['7', '7 derniers jours', (d) => d <= 7], ['30', '30 derniers jours', (d) => d <= 30], ['old', 'Plus de 6 mois', (d) => d > 180]];
+    const visible0 = C.filter((c) => vCur[2](c) && (!st.fOwner || (st.fOwner === 'none' ? !c.owner : c.owner === st.fOwner)) && (!st.fStatus || c.status === st.fStatus) && (!st.fAct || ACTS.find((a) => a[0] === st.fAct)[2](c.lastD)) && (!q || c.name.toLowerCase().includes(q) || c.email.includes(q) || phone(c.email).replace(/\s/g, '').includes(q.replace(/\s/g, ''))));
+    const SK = { name: (c) => c.name.toLowerCase(), owner: (c) => c.owner ? OWN[c.owner] : '~', status: (c) => c.status, inv: (c) => c.inv, last: (c) => c.lastD, created: (c) => c.created };
+    const sk = st.sort;
+    const visible = visible0.slice().sort((a, b) => { const x = SK[sk.key](a), y = SK[sk.key](b); return (x < y ? -1 : x > y ? 1 : 0) * (sk.dir === 'asc' ? 1 : -1); });
+    const PER = 25; const nPages = Math.max(1, Math.ceil(visible.length / PER)); const page = Math.min(st.page, nPages);
+    const pageRows = visible.slice((page - 1) * PER, page * PER);
+    const views = VIEWS.map(([id, label, fn]) => { const on = id === vCur[0]; return { label, count: String(C.filter(fn).length), pressed: String(on), pick: () => this.setState({ view: id, page: 1, sel: {} }),
+      style: 'height: 38px; padding: 0 14px 0 16px; border: 0; border-radius: 19px; font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; ' + (on ? 'background: ' + t.invBg + '; color: ' + t.invFg + ';' : 'background: ' + t.card + '; color: ' + t.text + ';'),
+      countStyle: 'font-size: 12px; opacity: 0.6; font-variant-numeric: tabular-nums;' }; });
+    const FP = [['owner', 'Propriétaire', st.fOwner ? (st.fOwner === 'none' ? 'Non assigné' : OWN[st.fOwner]) : null, 16], ['status', 'Statut', st.fStatus, 520], ['act', 'Dernière activité', st.fAct ? ACTS.find((a) => a[0] === st.fAct)[1] : null, 640]];
+    const filterPills = FP.map(([id, label, val]) => ({ label: val ? label + ' : ' + val : label, expanded: String(st.menu === id), open: () => this.setState({ menu: st.menu === id ? null : id }),
+      style: 'height: 40px; padding: 0 12px 0 14px; border: 0; border-radius: 20px; font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; ' + (val ? 'background: ' + t.invBg + '; color: ' + t.invFg + ';' : 'background: ' + t.soft + '; color: ' + t.text + ';') }));
+    const mitem = (on) => 'width: 100%; height: 38px; padding: 0 12px; border: 0; border-radius: 10px; background: ' + (on ? t.soft : 'transparent') + '; color: ' + t.text + '; font-size: 14px; display: flex; align-items: center; gap: 10px; cursor: pointer; text-align: left;';
+    let menuOpts = [];
+    if (st.menu === 'owner') menuOpts = [[null, 'Tous'], ['JB', 'Jules B. (moi)'], ['SN', 'Sarah N.'], ['OP', 'Olivier P.'], ['CM', 'Camille M.'], ['none', 'Non assigné']].map(([v, label]) => ({ label, on: String(st.fOwner === v), count: String(C.filter((c) => v === null || (v === 'none' ? !c.owner : c.owner === v)).length), dot: 'display: none;', style: mitem(st.fOwner === v), pick: () => this.setState({ fOwner: v, menu: null, page: 1 }) }));
+    if (st.menu === 'status') menuOpts = [[null, 'Tous']].concat(Object.keys(STC).map((k) => [k, k])).map(([v, label]) => ({ label, on: String(st.fStatus === v), count: String(C.filter((c) => v === null || c.status === v).length), dot: v ? dotS(STC[v]) : 'display: none;', style: mitem(st.fStatus === v), pick: () => this.setState({ fStatus: v, menu: null, page: 1 }) }));
+    if (st.menu === 'act') menuOpts = [[null, 'Toutes']].concat(ACTS.map((a) => [a[0], a[1]])).map(([v, label]) => ({ label, on: String(st.fAct === v), count: '', dot: 'display: none;', style: mitem(st.fAct === v), pick: () => this.setState({ fAct: v, menu: null, page: 1 }) }));
+    const menuLeft = { owner: 330, status: 470, act: 570 }[st.menu] || 330;
+    const menuPos = 'position: absolute; left: ' + menuLeft + 'px; top: 46px; z-index: 30; width: 240px; padding: 6px; border-radius: 16px; background: ' + t.card + '; box-shadow: 0 18px 44px rgba(0,0,0,0.18), 0 0 0 1px ' + t.line + ';';
+    const HEADS = [['Nom', 'name', 'left'], ['E-mail', null, 'left'], ['Téléphone', null, 'left'], ['Propriétaire', 'owner', 'left'], ['Statut', 'status', 'left'], ['Encours', 'inv', 'right'], ['Dernière activité', 'last', 'left'], ['Date de création', 'created', 'left']];
+    const heads = HEADS.map(([label, key, al]) => { const on = key && sk.key === key; return { label, aria: on ? (sk.dir === 'asc' ? 'ascending' : 'descending') : 'none', arrow: key ? (on ? (sk.dir === 'asc' ? '↑' : '↓') : '↕') : '',
+      sort: () => { if (!key) return; this.setState({ sort: on ? { key, dir: sk.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: key === 'name' || key === 'owner' || key === 'status' || key === 'last' ? 'asc' : 'desc' }, page: 1 }); },
+      thStyle: 'padding: 10px 12px; font-weight: 400; white-space: nowrap; text-align: ' + al + ';',
+      btnStyle: 'border: 0; background: transparent; padding: 0; font: inherit; font-size: 13px; color: ' + (on ? t.text : t.sub) + '; display: inline-flex; align-items: center; gap: 4px; cursor: ' + (key ? 'pointer' : 'default') + ';',
+      arrowStyle: 'font-size: 11px; opacity: ' + (on ? '1' : '0.35') + ';' }; });
+    const sel = st.sel; const selN = Object.keys(sel).length;
+    const openRecord = (email) => this.setState({ obj: 'contacts', record: email, preview: null, recTab: 'overview', composer: null, draft: '', actFilter: 'all', menu: null });
+    const rows = pageRows.map((c) => ({ name: c.name, email: c.email, phone: phone(c.email), ini: ini(c.name), owner: c.owner ? OWN[c.owner] : 'Non assigné', ownerIni: c.owner || '?', ownerAv: ownAv(c.owner),
+      status: c.status, chip, chipDot: dotS(STC[c.status]), inv: c.inv ? eur(c.inv) : '—', last: ago(c.lastD) + ' · ' + c.lastL, created: fmtDate(c.created),
+      avStyle: 'width: 34px; height: 34px; flex: 0 0 auto; border-radius: ' + (c.type === 'PM' ? '10px' : '17px') + '; background: ' + t.soft + '; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center;',
+      checked: String(!!sel[c.email]), box: box(!!sel[c.email]), checkLabel: 'Sélectionner ' + c.name,
+      check: () => { const n = { ...sel }; if (n[c.email]) delete n[c.email]; else n[c.email] = true; this.setState({ sel: n }); },
+      openRec: () => openRecord(c.email), preview: () => this.setState({ preview: { kind: 'contact', id: c.email } }) }));
+    const allOn = pageRows.length > 0 && pageRows.every((c) => sel[c.email]);
+    const pgStyle = (on) => 'min-width: 34px; height: 34px; padding: 0 10px; border: 0; border-radius: 17px; font-size: 14px; font-weight: 500; cursor: pointer; ' + (on ? 'background: ' + t.invBg + '; color: ' + t.invFg + ';' : 'background: transparent; color: ' + t.text + ';');
+    const navStyle = (dis) => 'height: 34px; padding: 0 12px; border: 0; border-radius: 17px; background: transparent; font-size: 14px; cursor: ' + (dis ? 'default' : 'pointer') + '; color: ' + (dis ? t.sub : t.text) + '; opacity: ' + (dis ? '0.5' : '1') + ';';
+
+    // ---------- Fiche contact ----------
+    const rcC = st.record ? C.find((c) => c.email === st.record) : null;
+    const SUBS = { 'bastien.querand@exemple.test': [['Le Cannet – Terrefial', 3000, 'Aujourd’hui'], ['Tregunc – Finistère', 2500, '12/06/2025'], ['Revest les Eaux – Foche', 4000, '04/03/2025']], 'clara.vernisse@exemple.test': [['Peypin – Matelots', 500, 'Aujourd’hui'], ['Parc Bellevue sur Mer', 1000, '02/12/2026']], 'maxence.druelle@exemple.test': [['Parc Bellevue sur Mer', 300, 'Aujourd’hui']] };
+    const PROJS = ['Parc Bellevue sur Mer', 'Peypin – Matelots', 'Le Cannet – Terrefial', 'Tregunc – Finistère'];
+    const subsOf = (c) => SUBS[c.email] || Array.from({ length: Math.min(3, c.subs) }, (_, i) => [PROJS[(c.name.length + i) % PROJS.length], Math.max(100, Math.round(c.inv / Math.max(1, c.subs) / 100) * 100), ['28/11/2026', '14/10/2026', '02/09/2026'][i]]);
+    const BASEACT = {
+      'bastien.querand@exemple.test': [['lw', 'Demande de virement sortant · 2 000 €', 'Vers IBAN ···· 4821. Validation requise dans Lemonway.', 'Aujourd’hui 14:31', 'Décembre 2026', 'Lemonway'], ['sub', 'Souscription · 3 000 €', 'Le Cannet – Terrefial, avec le Bonus Invest de 2 %/an.', 'Aujourd’hui 11:08', 'Décembre 2026', 'Plateforme'], ['email', 'E-mail ouvert et cliqué', '« Bellevue : la collecte est ouverte »', '02/12', 'Décembre 2026', 'Campagne'], ['call', 'Appel · échange effectué', 'Intéressé par la Côte d’Azur, horizon 18 à 24 mois. Préfère être appelé en fin de journée.', '14/11', 'Novembre 2026', 'Sarah N.'], ['lw', 'Intérêts reçus · 37,50 €', 'Tregunc – Finistère', '05/11', 'Novembre 2026', 'Lemonway'], ['note', 'Note', 'Client historique, a parrainé 3 investisseurs.', '28/10', 'Octobre 2026', 'Sarah N.']],
+      'clara.vernisse@exemple.test': [['email', 'E-mail ouvert et cliqué sur Investir', '« Bellevue : la collecte est ouverte »', 'Aujourd’hui 15:12', 'Décembre 2026', 'Campagne'], ['sub', 'Souscription · 500 €', 'Peypin – Matelots', 'Aujourd’hui 14:52', 'Décembre 2026', 'Plateforme'], ['lw', 'Encaissement carte · 500 €', 'Carte ···· 2231', 'Aujourd’hui 14:49', 'Décembre 2026', 'Lemonway']]
+    };
+    const actsOf = (c) => ((st.acts || {})[c.email] || []).concat(BASEACT[c.email] || [['sub', c.lastL, 'Dernière activité enregistrée sur la plateforme.', ago(c.lastD), c.lastD < 31 ? 'Décembre 2026' : 'Plus ancien', 'Plateforme'], ['email', 'E-mail ouvert', '« Bellevue : la collecte est ouverte »', '02/12', 'Décembre 2026', 'Campagne'], ['note', 'Création du contact', 'Source : ' + c.source, fmtDate(c.created), 'Plus ancien', 'Plateforme']]);
+    const AF = [['all', 'Toutes'], ['note', 'Notes'], ['email', 'E-mails'], ['call', 'Appels'], ['task', 'Tâches'], ['sub', 'Souscriptions'], ['lw', 'Lemonway']];
+    const actItem = (a) => ({ title: a[1], body: a[2], when: a[3], by: a[5] || '', icon: ICON[a[0]] || ICON.note,
+      iconBox: 'width: 32px; height: 32px; flex: 0 0 auto; border-radius: 16px; display: flex; align-items: center; justify-content: center; background: ' + (a[0] === 'note' ? 'rgba(127,132,246,0.16)' : t.soft) + '; color: ' + (a[0] === 'note' ? '#6A3BD6' : t.text) + ';' });
+    const COMPOSE = { note: ['Nouvelle note', 'Écrivez une note…', 'Enregistrer la note', 'Note'], email: ['Nouvel e-mail', 'Bonjour {prénom}, …', 'Envoyer', 'E-mail envoyé'], call: ['Noter un appel', 'Résumé de l’échange…', 'Enregistrer l’appel', 'Appel · échange effectué'], task: ['Nouvelle tâche', 'Ex. Rappeler lundi pour Bellevue', 'Créer la tâche', 'Tâche · à faire'], meet: ['Planifier un rendez-vous', 'Ex. Visio jeudi 10:00 pour présenter Bellevue', 'Planifier', 'Rendez-vous planifié'] };
+    const openComposer = (k) => this.setState({ recTab: 'acts', composer: k, draft: k === 'email' && rcC ? 'Bonjour ' + rcC.name.split(' ')[0] + ',\n\n' : '' });
+    const rc = rcC ? (() => { const c = rcC; const all = actsOf(c); const filtered = all.filter((a) => st.actFilter === 'all' || a[0] === st.actFilter);
+      const months = []; filtered.forEach((a) => { let m = months.find((x) => x.label === a[4]); if (!m) { m = { label: a[4], items: [] }; months.push(m); } m.items.push(actItem(a)); });
+      const subs = subsOf(c); const comp = st.composer ? COMPOSE[st.composer] : null;
+      return { name: c.name, email: c.email, ini: ini(c.name), vipStyle: c.status === 'VIP' ? 'font-size: 11px; font-weight: 700; height: 20px; padding: 0 7px; border-radius: 10px; display: inline-flex; align-items: center; background: ' + t.soft + ';' : 'display: none;',
+        acts: [['note', 'Note'], ['email', 'E-mail'], ['call', 'Appel'], ['task', 'Tâche'], ['meet', 'Réunion']].map(([k, label]) => ({ label, icon: ICON[k], run: () => openComposer(k), box: 'width: 42px; height: 42px; border-radius: 21px; display: flex; align-items: center; justify-content: center; background: ' + t.soft + ';' })),
+        props: [['E-mail', c.email], ['Téléphone', phone(c.email)], ['Propriétaire du contact', c.owner ? OWN[c.owner] : 'Non assigné'], ['Statut', c.status], ['Type', c.type === 'PM' ? 'Personne morale' : 'Personne physique'], ['Source', c.source], ['Date de création', fmtDate(c.created)], ['Dernière activité', ago(c.lastD)]].map(([k, v], i) => ({ k, v, border: i ? '1px solid ' + t.line : '0' })),
+        editProps: () => this.setState({ modal: { kind: 'owner', email: c.email, values: { owner: c.owner ? OWN[c.owner] : 'Non assigné' } } }),
+        tabs: [['overview', 'Vue d’ensemble'], ['acts', 'Activités']].map(([id, label]) => ({ label, selected: String(st.recTab === id), pick: () => this.setState({ recTab: id }), style: pill(st.recTab === id) })),
+        isOverview: st.recTab === 'overview', isActs: st.recTab === 'acts',
+        highlights: [['Encours', c.inv ? eur(c.inv) : '0 €'], ['Solde disponible', c.bal ? eur(c.bal) : '0 €'], ['Souscriptions', String(c.subs)], ['Dernière activité', ago(c.lastD)]].map(([k, v]) => ({ k, v })),
+        recent: all.slice(0, 3).map(actItem), allActs: () => this.setState({ recTab: 'acts' }),
+        hasComposer: !!comp, composerTitle: comp ? comp[0] : '', composerPh: comp ? comp[1] : '', composerCta: comp ? comp[2] : '',
+        cancelComposer: () => this.setState({ composer: null, draft: '' }),
+        saveComposer: () => { const text = String(st.draft || '').trim(); if (!text) { this.showToast('Le champ est vide'); return; } const item = [st.composer === 'meet' ? 'task' : st.composer, comp[3], text, 'Aujourd’hui ' + nowHM(), 'Décembre 2026', 'Jules B.']; this.persist({ acts: { ...st.acts, [c.email]: [item].concat((st.acts || {})[c.email] || []) }, composer: null, draft: '', actFilter: 'all' }); this.showToast(comp[3] + ' · ajouté à l’historique de ' + c.name); },
+        actFilters: AF.map(([id, label]) => ({ label, pressed: String(st.actFilter === id), pick: () => this.setState({ actFilter: id }), style: 'height: 34px; padding: 0 14px; border: 0; border-radius: 17px; font-size: 13px; font-weight: 500; cursor: pointer; ' + (st.actFilter === id ? 'background: ' + t.invBg + '; color: ' + t.invFg + ';' : 'background: ' + t.card + '; color: ' + t.text + ';') })),
+        months, noActs: filtered.length === 0,
+        assoc: [
+          { title: 'Souscriptions', count: String(c.subs), addLabel: '+ Ajouter', add: () => go('Souscriptions'), items: subs.map(([p, a, d], i) => ({ title: p, sub: d, right: eur(a), border: i ? '1px solid ' + t.line : '0', go: () => go('Projets') })), empty: subs.length === 0, emptyText: 'Aucune souscription pour l’instant.' },
+          { title: 'Wallet Lemonway', count: '', addLabel: 'Ouvrir', add: () => go('Lemonway'), items: [{ title: c.bal ? eur(c.bal) + ' disponibles' : 'Solde nul', sub: c.status === 'Inactif' && c.email.startsWith('a.') ? 'Bloqué · pièce expirée' : c.status === 'Prospect' ? 'KYC en cours' : 'KYC 2 · validé', right: '', border: '0', go: () => go('Lemonway') }], empty: false, emptyText: '' },
+          { title: 'Tâches', count: '', addLabel: '+ Ajouter', add: () => openComposer('task'), items: (c.email === 'bastien.querand@exemple.test' ? [['Appeler avant de valider le retrait', 'Aujourd’hui · Jules B.']] : c.status === 'Prospect' ? [['Relancer pour finaliser l’inscription', 'Demain · ' + (c.owner ? OWN[c.owner] : 'Non assigné')]] : []).map(([ti, su], i) => ({ title: ti, sub: su, right: '', border: i ? '1px solid ' + t.line : '0', go: () => this.setState({ recTab: 'acts', actFilter: 'task' }) })), empty: !(c.email === 'bastien.querand@exemple.test' || c.status === 'Prospect'), emptyText: 'Aucune tâche ouverte.' },
+          { title: c.type === 'PM' ? 'Entreprise' : 'Apporteur d’affaires', count: '', addLabel: '', add: () => {}, items: c.source.startsWith('Apporteur') ? [{ title: c.source.replace('Apporteur ', ''), sub: 'Apporteur d’affaires', right: '', border: '0', go: () => go('Apporteurs d’affaires') }] : c.type === 'PM' ? [{ title: c.name, sub: 'Personne morale', right: '', border: '0', go: () => this.setState({ obj: 'companies', record: null }) }] : [], empty: !(c.source.startsWith('Apporteur') || c.type === 'PM'), emptyText: 'Aucun apporteur associé.' }
+        ] }; })() : null;
+
+    // ---------- Entreprises ----------
+    const COMPANIES = [['Azur Habitat Promotion', 'azur-habitat.exemple.test', 'SN', 'Porteur de projet', 'Saint-Raphaël', 1, '18/11/2026'], ['Cap Antibes Développement', 'cap-antibes.exemple.test', 'OP', 'Porteur de projet', 'Antibes', 1, '02/10/2026'], ['Calanques Rénovation', 'calanques-renovation.exemple.test', 'JB', 'Porteur de projet', 'Marseille', 1, '24/10/2026'], ['Riviera Patrimoine', 'riviera-patrimoine.exemple.test', 'SN', 'Porteur de projet', 'Nice', 1, '01/12/2026'], ['Bandol Investissement', 'bandol-invest.exemple.test', 'SN', 'Porteur de projet', 'Bandol', 1, '27/11/2026'], ['Matelots Habitat', 'matelots-habitat.exemple.test', 'JB', 'Porteur de projet', 'Peypin', 1, '13/11/2026'], ['SCI Les Arbousiers', 'sci-arbousiers.exemple.test', 'JB', 'Investisseur personne morale', 'Marseille', 0, '01/12/2026'], ['Holding Montravel', 'holding-montravel.exemple.test', 'CM', 'Investisseur personne morale', 'Toulon', 0, '05/03/2024'], ['Cabinet Orsenne Conseil', 'exemple.test', 'OP', 'Apporteur d’affaires', 'Aix-en-Provence', 0, '12/01/2024']];
+    const CTC = { 'Porteur de projet': '#4F8CF7', 'Investisseur personne morale': green, 'Apporteur d’affaires': amber };
+    const companies = COMPANIES.filter((r) => !q || r[0].toLowerCase().includes(q)).map(([name, domain, owner, type, city, deals, created]) => ({ name, domain, ini: ini(name), owner: OWN[owner], type, city, deals: String(deals), created, chip, chipDot: dotS(CTC[type]), open: () => this.setState({ preview: { kind: 'company', id: name } }) }));
+
+    // ---------- Transactions ----------
+    const STAGES = ['Nouveau dossier', 'Premier échange', 'Analyse', 'Comité', 'Signé', 'En collecte'];
+    const SCOL = ['#A1A1A6', accent, '#4F8CF7', amber, green, '#61CEA6'];
+    const DEALS = [['d1', 'Hôtel particulier – Nice', 650000, 0, '31/01/2027', 'SN', 'Riviera Patrimoine'], ['d2', 'Résidence seniors – Aix-en-Provence', 1200000, 0, '31/03/2027', 'OP', 'Provence Seniors Développement'], ['d3', 'Lot de 4 maisons – Fréjus', 420000, 1, '28/02/2027', 'SN', 'Estérel Bâtisseurs'], ['d4', 'Immeuble mixte – Toulon', 980000, 1, '31/03/2027', 'OP', 'Rade Immobilier'], ['d5', 'Villa Corniche – Saint-Raphaël', 540000, 2, '31/01/2027', 'SN', 'Azur Habitat Promotion'], ['d6', 'Plateau – Marseille 7e', 760000, 2, '15/02/2027', 'JB', 'Calanques Rénovation'], ['d7', 'Les Pins – Antibes', 830000, 3, '20/01/2027', 'OP', 'Cap Antibes Développement'], ['d8', 'Collines – Tourrette-Levens', 450000, 4, '10/01/2027', 'JB', 'Mercantour Immobilier'], ['d9', 'Parc Bellevue sur Mer', 785000, 5, '31/12/2026', 'SN', 'Bandol Investissement'], ['d10', 'Le Cannet – Terrefial', 377000, 5, '20/12/2026', 'OP', 'Terrefial Promotion'], ['d11', 'Peypin – Matelots', 476000, 5, '12/12/2026', 'JB', 'Matelots Habitat']]
+      .concat(st.extraDeals || []).map(([id, name, amount, stage, close, owner, company]) => ({ id, name, amount, stage: st.stageOv[id] != null ? st.stageOv[id] : stage, close, owner, company }));
+    const moveDeal = (id, to) => { const d = DEALS.find((x) => x.id === id); if (!d || to === d.stage || to < 0 || to > 5) { this.setState({ over: null }); return; } this.persist({ stageOv: { ...st.stageOv, [id]: to }, over: null }); this.showToast(d.name + ' → ' + STAGES[to]); };
+    const dealsF = DEALS.filter((d) => !q || (d.name + d.company).toLowerCase().includes(q));
+    const columns = STAGES.map((name, si) => { const cards = dealsF.filter((d) => d.stage === si); return { name, count: String(cards.length), total: cards.length ? meur(cards.reduce((a, d) => a + d.amount, 0)) : '0 €', over: st.over === si ? '1' : '0', dot: dotS(SCOL[si]),
+      dragOver: (e) => { if (e && e.preventDefault) e.preventDefault(); if (this.state.over !== si) this.setState({ over: si }); },
+      dragLeave: () => { if (this.state.over === si) this.setState({ over: null }); },
+      drop: (e) => { if (e && e.preventDefault) e.preventDefault(); const id = this.dragId; this.dragId = null; if (id) moveDeal(id, si); else this.setState({ over: null }); },
+      cards: cards.map((d) => ({ name: d.name, amount: eur(d.amount), close: d.close, owner: OWN[d.owner], ownerIni: d.owner, ownerAv: ownAv(d.owner), canNext: si < 5, nextLabel: si < 5 ? 'Passer à « ' + STAGES[si + 1] + ' »' : '', next: () => moveDeal(d.id, si + 1), open: () => this.setState({ preview: { kind: 'deal', id: d.id } }),
+        dragStart: (e) => { this.dragId = d.id; try { if (e && e.dataTransfer) { e.dataTransfer.setData('text/plain', d.id); e.dataTransfer.effectAllowed = 'move'; } } catch (er) {} }, dragEnd: () => { if (this.state.over != null) this.setState({ over: null }); } })) }; });
+    const openDeals = DEALS.filter((d) => d.stage < 5);
+    const dealSummary = openDeals.length + ' transactions ouvertes · ' + meur(openDeals.reduce((a, d) => a + d.amount, 0));
+
+    // ---------- Aperçu ----------
+    const pvS = st.preview;
+    let pv = null;
+    if (pvS && pvS.kind === 'contact') { const c = C.find((x) => x.email === pvS.id); if (c) pv = { name: c.name, sub: c.email, ini: ini(c.name), hasRecord: true, openRec: () => openRecord(c.email), secondLabel: 'Noter un appel', second: () => { openRecord(c.email); openComposer('call'); },
+      props: [['Téléphone', phone(c.email)], ['Propriétaire', c.owner ? OWN[c.owner] : 'Non assigné'], ['Statut', c.status], ['Encours', c.inv ? eur(c.inv) : '—'], ['Solde', c.bal ? eur(c.bal) : '—'], ['Date de création', fmtDate(c.created)]].map(([k, v], i) => ({ k, v, border: i ? '1px solid ' + t.line : '0' })),
+      hasRecent: true, recent: actsOf(c).slice(0, 3).map((a, i) => ({ title: a[1], when: a[3], border: i ? '1px solid ' + t.line : '0' })) }; }
+    if (pvS && pvS.kind === 'company') { const r = COMPANIES.find((x) => x[0] === pvS.id); if (r) pv = { name: r[0], sub: r[3] + ' · ' + r[4], ini: ini(r[0]), hasRecord: false, openRec: () => {}, secondLabel: 'Ouvrir dans l’admin', second: () => go(r[3] === 'Porteur de projet' ? 'Porteurs de projet' : r[3] === 'Apporteur d’affaires' ? 'Apporteurs d’affaires' : 'Utilisateurs'),
+      props: [['Domaine', r[1]], ['Propriétaire', OWN[r[2]]], ['Type', r[3]], ['Ville', r[4]], ['Transactions', String(r[5])], ['Date de création', r[6]]].map(([k, v], i) => ({ k, v, border: i ? '1px solid ' + t.line : '0' })), hasRecent: false, recent: [] }; }
+    if (pvS && pvS.kind === 'deal') { const d = DEALS.find((x) => x.id === pvS.id); if (d) pv = { name: d.name, sub: d.company, ini: ini(d.name), hasRecord: false, openRec: () => {}, secondLabel: d.stage < 5 ? 'Passer à « ' + STAGES[Math.min(5, d.stage + 1)] + ' »' : 'Ouvrir le projet dans l’admin', second: () => { if (d.stage < 5) moveDeal(d.id, d.stage + 1); else go('Projets'); this.setState({ preview: null }); },
+      props: [['Étape', STAGES[d.stage]], ['Montant', eur(d.amount)], ['Date de clôture', d.close], ['Propriétaire', OWN[d.owner]], ['Entreprise', d.company]].map(([k, v], i) => ({ k, v, border: i ? '1px solid ' + t.line : '0' })), hasRecent: false, recent: [] }; }
+
+    // ---------- Fenêtre de création ----------
+    const M = st.modal;
+    const MD = !M ? null : M.kind === 'contact' ? { title: 'Créer un contact', cta: 'Créer', fields: [['name', 'Nom', null, 'Ex. Camille Fournel'], ['email', 'E-mail', null, 'Ex. camille@exemple.test'], ['owner', 'Propriétaire du contact', ['Jules B.', 'Sarah N.', 'Olivier P.', 'Camille M.', 'Non assigné']], ['status', 'Statut', ['Prospect', 'Investisseur', 'VIP']]],
+        go: () => { const v = M.values || {}; if (!String(v.name || '').trim() || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.email || '')) { this.showToast('Indiquez un nom et un e-mail valide'); return; } const code = Object.keys(OWN).find((k) => OWN[k] === (v.owner || 'Jules B.')) || null; const d = new Date(); const created = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0'); this.persist({ extraContacts: [[String(v.name).trim(), v.email.trim(), code, v.status || 'Prospect', 0, 0, 0, created, 0, 'Contact créé', 'Ajout manuel', 'PP']].concat(st.extraContacts || []), modal: null, sort: { key: 'created', dir: 'desc' }, page: 1, view: 'all' }); this.showToast('Contact créé · ' + String(v.name).trim()); } }
+      : M.kind === 'deal' ? { title: 'Créer une transaction', cta: 'Créer', fields: [['name', 'Nom de la transaction', null, 'Ex. Résidence – Menton'], ['amount', 'Montant (€)', null, 'Ex. 600000'], ['owner', 'Propriétaire', ['Jules B.', 'Sarah N.', 'Olivier P.', 'Camille M.']]],
+        go: () => { const v = M.values || {}; if (!String(v.name || '').trim()) { this.showToast('Indiquez le nom de la transaction'); return; } const code = Object.keys(OWN).find((k) => OWN[k] === (v.owner || 'Jules B.')) || 'JB'; this.persist({ extraDeals: (st.extraDeals || []).concat([['n' + Date.now(), String(v.name).trim(), parseInt(String(v.amount || '').replace(/\D/g, ''), 10) || 0, 0, '—', code, 'Porteur à préciser']]), modal: null }); this.showToast('Transaction créée dans « Nouveau dossier »'); } }
+      : M.kind === 'task' ? { title: 'Créer une tâche', cta: 'Créer', fields: [['title', 'Tâche', null, 'Ex. Rappeler au sujet du virement'], ['who', 'Associée à', C.slice(0, 15).map((c) => c.name)], ['type', 'Type', ['Appel', 'E-mail', 'Réunion', 'Tâche']], ['due', 'Échéance', ['Aujourd’hui', 'Demain', 'Dans 3 jours', 'Dans 7 jours']], ['owner', 'Propriétaire', ['Jules B.', 'Sarah N.', 'Olivier P.', 'Camille M.']]],
+        go: () => { const v = M.values || {}; if (!String(v.title || '').trim()) { this.showToast('Indiquez la tâche'); return; } const due = { 'Aujourd’hui': 0, 'Demain': 1, 'Dans 3 jours': 3, 'Dans 7 jours': 7 }[v.due || 'Aujourd’hui']; const code = Object.keys(OWN).find((k) => OWN[k] === (v.owner || 'Jules B.')) || 'JB'; this.persist({ extraTasks: (st.extraTasks || []).concat([['x' + Date.now(), String(v.title).trim(), v.who || C[0].name, v.type || 'Appel', due, code, 'Moyenne']]), modal: null, taskTab: 'todo' }); this.showToast('Tâche créée'); } }
+      : M.kind === 'owner' ? { title: 'Modifier le propriétaire', cta: 'Enregistrer', fields: [['owner', 'Propriétaire du contact', ['Jules B.', 'Sarah N.', 'Olivier P.', 'Camille M.', 'Non assigné']]],
+        go: () => { const v = M.values || {}; const code = Object.keys(OWN).find((k) => OWN[k] === v.owner) || null; this.persist({ owners: { ...st.owners, [M.email]: code }, modal: null }); this.showToast('Propriétaire mis à jour'); } }
+      : { title: 'Assigner ' + selN + ' contact' + (selN > 1 ? 's' : ''), cta: 'Assigner', fields: [['owner', 'Nouveau propriétaire', ['Jules B.', 'Sarah N.', 'Olivier P.', 'Camille M.']]],
+        go: () => { const v = M.values || {}; const code = Object.keys(OWN).find((k) => OWN[k] === (v.owner || 'Jules B.')) || 'JB'; const o = { ...st.owners }; Object.keys(sel).forEach((e) => { o[e] = code; }); this.persist({ owners: o, modal: null, sel: {} }); this.showToast(selN + ' contact' + (selN > 1 ? 's' : '') + ' assigné' + (selN > 1 ? 's' : '') + ' à ' + OWN[code]); } };
+    const md = MD ? { ...MD, fields: MD.fields.map(([k, label, options, ph]) => ({ label, value: (M.values || {})[k] ?? (options ? options[0] : ''), options: options || [], isSelect: !!options, isInput: !options, ph: ph || '', set: (e) => this.setState({ modal: { ...M, values: { ...(M.values || {}), [k]: e && e.target ? e.target.value : '' } } }) })) } : { title: '', cta: '', fields: [], go: () => {} };
+
+    // ---------- Navigation : rail d'icônes admin + menu CRM ----------
+    const RAIL = [['Tableau de bord', 'Tableau de bord', 'M4 20V10M10 20V4M16 20v-8M21 20H3'], ['Utilisateurs', 'Tous les utilisateurs', 'M16 20v-1a4 4 0 00-4-4H6a4 4 0 00-4 4v1M9 11a4 4 0 100-8 4 4 0 000 8M22 20v-1a4 4 0 00-3-3.9M16 3.1a4 4 0 010 7.8'], ['Projets', 'Tous les projets', 'M4 21V8l8-5 8 5v13M9 21v-6h6v6'], ['CRM', null, 'M16 20v-1a4 4 0 00-4-4H6a4 4 0 00-4 4v1M9 11a4 4 0 100-8 4 4 0 000 8M19 8v6M22 11h-6'], ['Site', 'Site', 'M12 21a9 9 0 100-18 9 9 0 000 18zM3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 010 18M12 3a14 14 0 000 18'], ['Lemonway', 'Lemonway', 'M3 7a2 2 0 012-2h14a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2zM3 10h18M7 15h3'], ['Gestion de la plateforme', 'Configuration du site', 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M16 4v4M10 10v4M16 16v4'], ['Autre', 'Profils', 'M5 12h.01M12 12h.01M19 12h.01']];
+    const rail = RAIL.map(([label, target, icon]) => { const on = !target; return { label, icon, current: on ? 'page' : 'false', go: () => { if (target) go(target); else this.setState({ obj: 'home', record: null, preview: null, menu: null }); }, style: 'width: 48px; height: 48px; border: 0; border-radius: 16px; display: flex; align-items: center; justify-content: center; cursor: pointer; position: relative; ' + (on ? 'background: ' + t.invBg + '; color: ' + t.invFg + ';' : 'background: transparent; color: ' + t.sub + ';') }; });
+    const SEC = { home: 'Accueil', contacts: 'Contacts', companies: 'Entreprises', deals: 'Transactions', tasks: 'Tâches', mail: 'E-mailing', auto: 'Automatisations', reports: 'Rapports', sync: 'Synchronisations', settings: 'Paramètres' };
+    const SICON = { home: 'M3 11l9-8 9 8M5 9.5V21h14V9.5', contacts: 'M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M12 11a4 4 0 100-8 4 4 0 000 8', companies: 'M3 21h18M5 21V5l7-3v19M19 21V9l-7-3M9 9h.01M9 13h.01M9 17h.01M15 13h.01M15 17h.01', deals: 'M3 6h4v14H3zM10 6h4v9h-4zM17 6h4v5h-4z', tasks: ICON.task, mail: ICON.email, auto: 'M13 2L4 14h7l-1 8 9-12h-7z', reports: 'M4 20V10M10 20V4M16 20v-8M21 20H3', sync: 'M21 12a9 9 0 01-15.5 6.3L3 16M3 12a9 9 0 0115.5-6.3L21 8M21 3v5h-5M3 21v-5h5', settings: 'M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z' };
+    const pick = (id) => () => this.setState({ obj: id, record: null, preview: null, menu: null, query: '', sel: {} });
+
+    // ---------- Tâches ----------
+    const TD = st.taskDone || {};
+    const TASKS = [
+      ['t1', 'Rappeler au sujet de la demande de retrait', 'Bastien Quérand', 'Appel', 0, 'SN', 'Haute'],
+      ['t2', 'Relancer le justificatif de domicile refusé', 'Théo Calmant', 'E-mail', 0, 'JB', 'Haute'],
+      ['t3', 'Vérifier le virement annoncé de 25 000 €', 'SCI Les Arbousiers', 'Tâche', 0, 'JB', 'Haute'],
+      ['t4', 'Proposer le projet Bellevue', 'Clara Vernisse', 'Appel', 0, 'JB', 'Moyenne'],
+      ['t5', 'Renouveler le KYC expiré', 'Adrien Castelroc', 'E-mail', -2, 'JB', 'Haute'],
+      ['t6', 'Premier appel de bienvenue', 'Maxence Druelle', 'Appel', 1, 'JB', 'Moyenne'],
+      ['t7', 'Envoyer la grille de lecture des risques', 'Nora Belkadine', 'E-mail', 1, 'SN', 'Basse'],
+      ['t8', 'Réactiver après 7 mois sans connexion', 'Clément Aubrac', 'Appel', -5, 'OP', 'Moyenne'],
+      ['t9', 'Point trimestriel apporteur', 'Romane Vallorée', 'Réunion', 3, 'CM', 'Basse'],
+      ['t10', 'Comité : préparer la note Les Pins', 'Cap Antibes Développement', 'Tâche', 2, 'OP', 'Haute'],
+      ['t11', 'Confirmer la réception du RIB', 'Gaspard Lanvière', 'E-mail', -1, 'SN', 'Basse'],
+      ['t12', 'Accueillir le nouveau prospect', 'Yanis Kervallec', 'Appel', 0, null, 'Moyenne'],
+      ['t13', 'Envoyer l’attestation fiscale 2025', 'Lina Morvaux', 'E-mail', -9, 'OP', 'Basse', true],
+      ['t14', 'Valider le dossier de la holding', 'Holding Montravel', 'Tâche', -12, 'CM', 'Moyenne', true]
+    ].concat(st.extraTasks || []).map(([id, title, who, type, due, owner, prio, done0]) => ({ id, title, who, type, due, owner, prio, done: TD[id] !== undefined ? TD[id] : !!done0 }));
+    const dueTxt = (d) => d === 0 ? 'Aujourd’hui' : d === 1 ? 'Demain' : d < 0 ? 'En retard · ' + (-d) + ' j' : 'Dans ' + d + ' j';
+    const PRC = { Haute: red, Moyenne: amber, Basse: dark ? '#8B8E94' : '#A1A1A6' };
+    const openWho = (who) => { const c = C.find((x) => x.name === who); if (c) this.setState({ obj: 'contacts', record: c.email, preview: null, recTab: 'overview', composer: null, menu: null }); else if (COMPANIES.some((x) => x[0] === who)) this.setState({ obj: 'companies', record: null, preview: { kind: 'company', id: who } }); else this.showToast(who); };
+    const taskRow = (k) => ({ title: k.title, who: k.who, type: k.type, done: String(k.done), toggleLabel: (k.done ? 'Rouvrir : ' : 'Terminer : ') + k.title, box: box(k.done) + ' flex: 0 0 auto;', toggle: () => { this.persist({ taskDone: { ...TD, [k.id]: !k.done } }); if (!k.done) this.showToast('Tâche terminée · ' + k.who); },
+      titleStyle: 'font-size: 15px; ' + (k.done ? 'color: ' + t.sub + '; text-decoration: line-through;' : 'font-weight: 500;'), openWho: () => openWho(k.who),
+      due: k.done ? 'Terminée' : dueTxt(k.due), dueStyle: 'font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; ' + (!k.done && k.due < 0 ? 'color: ' + red + '; font-weight: 500;' : 'color: ' + t.sub + ';'),
+      owner: k.owner ? OWN[k.owner] : 'Non assigné', ownerIni: k.owner || '?', ownerAv: ownAv(k.owner), prio: k.prio, prioDot: dotS(PRC[k.prio]) });
+    const TT = [['todo', 'À faire', (k) => !k.done], ['late', 'En retard', (k) => !k.done && k.due < 0], ['done', 'Terminées', (k) => k.done]];
+    const ttCur = st.taskTab || 'todo';
+    const taskTabs = TT.map(([id, label, fn]) => ({ label, count: String(TASKS.filter(fn).length), pressed: String(ttCur === id), pick: () => this.setState({ taskTab: id }), style: 'height: 36px; padding: 0 14px; border: 0; border-radius: 18px; display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; cursor: pointer; ' + (ttCur === id ? 'background: ' + t.invBg + '; color: ' + t.invFg + ';' : 'background: ' + t.card + '; color: ' + t.text + ';') }));
+    const ttFn = TT.find((x) => x[0] === ttCur)[2];
+    const tasks = TASKS.filter(ttFn).sort((a, b) => a.due - b.due).map(taskRow);
+    const lateN = TASKS.filter((k) => !k.done && k.due < 0).length;
+    const todayN = TASKS.filter((k) => k.owner === 'JB' && !k.done && k.due <= 0).length;
+    const homeTasks = TASKS.filter((k) => k.owner === 'JB' && k.due <= 0 && (!k.done || TD[k.id])).sort((a, b) => a.due - b.due).slice(0, 6).map(taskRow);
+
+    // ---------- E-mailing ----------
+    const SEGS = [['vip', 'Investisseurs VIP · 2 812'], ['inv', 'Tous les investisseurs actifs · 20 874'], ['inact', 'Inactifs depuis plus de 6 mois · 5 682'], ['prosp', 'Prospects sans 1re souscription · 4 812'], ['news', 'Abonnés à la newsletter · 27 310'], ['test', 'Équipe interne (test) · 4']];
+    const CAMPS = [['Bellevue : la collecte est ouverte', 'Investisseurs VIP + actifs', 'Envoyée', '23 686', '52 %', '14 %', 96400], ['Votre récapitulatif de novembre', 'Abonnés à la newsletter', 'Envoyée', '27 310', '44 %', '6 %', 18200], ['Vous nous avez manqué', 'Inactifs depuis plus de 6 mois', 'Envoyée', '5 682', '31 %', '4 %', 7300], ['Comment fonctionne un investissement Tokimo', 'Prospects sans 1re souscription', 'Automatique', '412 / mois', '58 %', '19 %', 24900], ['Le Cannet – Terrefial : remboursement anticipé', 'Souscripteurs du projet', 'Programmée', '318', '—', '—', 0]];
+    const SCC = { 'Envoyée': green, 'Automatique': accent, 'Programmée': amber, 'Brouillon': dark ? '#8B8E94' : '#A1A1A6' };
+    const camps = (st.sentCamps || []).concat(CAMPS).map(([subject, segment, status, to, op, cl, money]) => ({ subject, segment, status, dot: dotS(SCC[status] || t.sub), to, open_: op, click: cl, money: money ? eur(money) : '—', open: () => this.showToast(subject + ' · statistiques détaillées (démo)') }));
+    const mailTab = st.mailTab || 'camps';
+    const mailTabs = [['camps', 'Campagnes'], ['tpl', 'Modèles']].map(([id, label]) => ({ label, selected: String(mailTab === id), pick: () => this.setState({ mailTab: id }), style: pill(mailTab === id) }));
+    const MC = st.mailComp;
+    const TEMPL = [['Nouveau projet ouvert', 'Annonce d’ouverture de collecte avec rendement, durée et note de risque.', 'Bellevue : la collecte est ouverte', 'Bonjour {prénom},\n\nUn nouveau projet est ouvert à la souscription : {projet}, à {ville}.\n\n• Rendement visé : {taux} par an\n• Durée : {durée} mois\n• Ticket minimum : 100 €\n\nLa note d’analyse complète est disponible sur votre espace.\n\nL’équipe Tokimo', 12], ['Relance KYC', 'Pièce manquante ou expirée, avec le lien direct vers le dépôt.', 'Une pièce est à mettre à jour sur votre compte', 'Bonjour {prénom},\n\nPour continuer à investir, merci de mettre à jour : {pièce}.\n\nCela prend 2 minutes depuis votre espace.\n\nL’équipe Tokimo', 38], ['Remboursement', 'Information de remboursement d’un projet, avec montant crédité.', '{projet} : remboursement effectué', 'Bonjour {prénom},\n\nLe projet {projet} a été remboursé. {montant} ont été crédités sur votre portefeuille.\n\nL’équipe Tokimo', 9], ['Bienvenue', 'Premier e-mail après inscription : comment investir, les risques.', 'Bienvenue chez Tokimo', 'Bonjour {prénom},\n\nBienvenue ! Voici comment fonctionne un investissement Tokimo, en 3 étapes…\n\nL’équipe Tokimo', 1], ['Réactivation', 'Pour les inactifs : derniers projets et performance de la plateforme.', 'Vous nous avez manqué', 'Bonjour {prénom},\n\nDepuis votre dernière visite, {n} projets ont été financés…\n\nL’équipe Tokimo', 4]];
+    const templates = TEMPL.map(([name, desc, subject, body, used]) => ({ name, desc, used: 'Utilisé ' + used + ' fois', use: () => this.setState({ mailComp: { segment: 'inv', subject, body } }) }));
+    const cmp = MC ? { segment: MC.segment, subject: MC.subject, body: MC.body, segOptions: SEGS.map(([value, label]) => ({ value, label })),
+      setSegment: (e) => this.setState({ mailComp: { ...MC, segment: e && e.target ? e.target.value : MC.segment } }), setSubject: (e) => this.setState({ mailComp: { ...MC, subject: e && e.target ? e.target.value : '' } }), setBody: (e) => this.setState({ mailComp: { ...MC, body: e && e.target ? e.target.value : '' } }),
+      ai: () => this.setState({ mailComp: { ...MC, subject: MC.subject || 'Peypin – Matelots : dernières places', body: 'Bonjour {prénom},\n\nLa collecte du projet Peypin – Matelots arrive à son terme : il reste 38 000 € à financer sur 476 000 €.\n\n• Rendement visé : 10 % par an\n• Durée : 18 mois\n• Ticket minimum : 100 €\n\nVous avez déjà investi dans {nb_projets} projets avec nous. La note d’analyse est disponible sur votre espace.\n\nL’équipe Tokimo' } }),
+      test: () => this.showToast('E-mail de test envoyé à jules.b@exemple.test'),
+      schedule: () => { if (!String(MC.subject || '').trim()) { this.showToast('Ajoutez un objet'); return; } const seg = SEGS.find((s) => s[0] === MC.segment); this.persist({ sentCamps: [[MC.subject.trim(), seg[1].split(' · ')[0], 'Programmée', seg[1].split(' · ')[1], '—', '—', 0]].concat(st.sentCamps || []), mailComp: null, mailTab: 'camps' }); this.showToast('Campagne programmée demain à 9:00'); },
+      send: () => { if (!String(MC.subject || '').trim() || !String(MC.body || '').trim()) { this.showToast('Ajoutez un objet et un message'); return; } const seg = SEGS.find((s) => s[0] === MC.segment); this.persist({ sentCamps: [[MC.subject.trim(), seg[1].split(' · ')[0], 'Envoyée', seg[1].split(' · ')[1], '—', '—', 0]].concat(st.sentCamps || []), mailComp: null, mailTab: 'camps' }); this.showToast('Campagne envoyée à ' + seg[1].split(' · ')[1] + ' contacts'); },
+      sendLabel: 'Envoyer à ' + (SEGS.find((s) => s[0] === MC.segment) || SEGS[0])[1].split(' · ')[1] + ' contacts' }
+      : { segment: '', subject: '', body: '', segOptions: [], setSegment: () => {}, setSubject: () => {}, setBody: () => {}, ai: () => {}, test: () => {}, schedule: () => {}, send: () => {}, sendLabel: '' };
+
+    // ---------- Automatisations ----------
+    const RON = st.rulesOn || {};
+    const RULES = [['r1', 'Un investisseur s’inscrit', 'Envoyer « Bienvenue » et créer une tâche d’appel pour son propriétaire', '412', 'Souscrivent sous 30 j', '23 %', true], ['r2', 'Une pièce KYC est refusée ou expire', 'Envoyer « Relance KYC », puis une tâche si rien sous 5 jours', '138', 'Dossiers régularisés', '71 %', true], ['r3', 'Un paiement par carte est refusé', 'Prévenir le propriétaire du contact et proposer le virement', '27', 'Paiements rattrapés', '63 %', true], ['r4', 'Un investisseur dépasse 10 000 € d’encours', 'Passer le statut en VIP et assigner un conseiller', '19', 'Contacts passés VIP', '19', true], ['r5', 'Aucune connexion depuis 6 mois', 'Ajouter à la campagne « Vous nous avez manqué »', '640', 'Reconnectés', '12 %', true], ['r6', 'Un projet est remboursé', 'Envoyer « Remboursement » aux souscripteurs avec le montant crédité', '3', 'E-mails envoyés', '1 284', false]];
+    const swKnob = (on) => 'position: absolute; top: 3px; left: ' + (on ? '21px' : '3px') + '; width: 20px; height: 20px; border-radius: 10px; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,0.25); transition: left .18s ease;';
+    const swTrack = (on) => on ? green : (dark ? '#3A3D42' : '#D4D4D8');
+    const tag = (bg, fg) => 'height: 26px; padding: 0 10px; border-radius: 13px; display: inline-flex; align-items: center; font-size: 12px; font-weight: 600; background: ' + bg + '; color: ' + fg + ';';
+    const rules = RULES.map(([id, when, then, runs, resLabel, res, def]) => { const on = RON[id] !== undefined ? RON[id] : def; return { when, then, runs, resLabel, res, on: String(on), opacity: on ? '1' : '0.6', track: swTrack(on), knob: swKnob(on), toggleLabel: (on ? 'Désactiver : ' : 'Activer : ') + when,
+      whenStyle: tag(t.soft, t.text), thenStyle: tag('rgba(127,132,246,0.16)', dark ? '#B5B8FF' : '#5A5FD6'), toggle: () => { this.persist({ rulesOn: { ...RON, [id]: !on } }); this.showToast((on ? 'Automatisation désactivée · ' : 'Automatisation activée · ') + when); } }; });
+
+    // ---------- Rapports ----------
+    const bars = (rows, col) => { const mx = Math.max(1, ...rows.map((r) => r[1])); return rows.map(([label, v, txt]) => ({ label, v: txt, bar: 'display: block; height: 100%; border-radius: 5px; width: ' + Math.max(2, Math.round(v / mx * 100)) + '%; background: ' + col + ';' })); };
+    const reports = [
+      { title: 'Souscriptions générées par campagne', period: '90 derniers jours', bars: bars([['Bellevue : collecte ouverte', 96400, '96 400 €'], ['Parcours de bienvenue', 24900, '24 900 €'], ['Récapitulatif de novembre', 18200, '18 200 €'], ['Vous nous avez manqué', 7300, '7 300 €']], accent) },
+      { title: 'Transactions par étape', period: 'Pipeline actuel', bars: bars(STAGES.map((s, i) => { const v = DEALS.filter((d) => d.stage === i).reduce((a, d) => a + d.amount, 0); return [s, v, meur(v)]; }), t.text) },
+      { title: 'Contacts par statut', period: 'Aujourd’hui', bars: bars([['Investisseur', 20874, '20 874'], ['Inactif', 5682, '5 682'], ['Prospect', 4812, '4 812'], ['VIP', 2812, '2 812']], green) },
+      { title: 'Nouveaux contacts par source', period: '30 derniers jours', bars: bars([['Site', 512, '512'], ['Parrainage', 138, '138'], ['Apporteurs d’affaires', 96, '96'], ['Investir Day', 41, '41']], '#4F8CF7') }
+    ];
+    const team = [['JB', 31, 58, 22, 19], ['SN', 44, 71, 30, 26], ['OP', 27, 39, 18, 15], ['CM', 12, 20, 9, 8]].map(([c, calls, mails, notes, tk]) => ({ ini: c, av: ownAv(c), name: OWN[c], calls: String(calls), mails: String(mails), notes: String(notes), tasks: String(tk) }));
+
+    // ---------- Synchronisations ----------
+    const SY = st.synced || {};
+    const SRC = [
+      ['tok', 'Plateforme Tokimo', 'Comptes, KYC, souscriptions et connexions. Natif : aucune saisie en double.', 'live', 'M4 21V8l8-5 8 5v13M9 21v-6h6v6', 'Mis à jour il y a 12 s · 34 180 contacts'],
+      ['lw', 'Lemonway', 'Portefeuilles, soldes, paiements et virements rattachés à chaque contact.', 'live', ICON.lw, 'Mis à jour il y a 8 s · 33 702 portefeuilles'],
+      ['mail', 'Messagerie de l’équipe', 'Les e-mails échangés avec un contact s’ajoutent à sa chronologie.', 'ok', ICON.email, '4 boîtes connectées'],
+      ['cal', 'Agenda', 'Les rendez-vous avec un contact apparaissent dans son activité.', 'ok', ICON.meet, '4 agendas connectés'],
+      ['send', 'Envoi des e-mails', 'Domaine d’envoi authentifié pour les campagnes et les automatisations.', 'ok', 'M22 2L11 13M22 2l-7 20-4-9-9-4z', 'Domaine vérifié · réputation bonne'],
+      ['tel', 'Téléphonie', 'Appels passés et reçus enregistrés automatiquement sur la fiche.', 'off', ICON.call, 'Non connecté'],
+      ['hs', 'HubSpot (import)', 'Historique importé une seule fois : contacts, notes, e-mails et transactions.', 'done', 'M12 3v12M7 10l5 5 5-5M5 21h14', 'Terminé le 18/11/2026 · 31 902 contacts, 8 410 notes']
+    ];
+    const SST = { live: ['Temps réel', green], ok: ['Connecté', green], off: ['Non connecté', dark ? '#8B8E94' : '#A1A1A6'], done: ['Import terminé', accent] };
+    const sources = SRC.map(([id, name, desc, s0, icon, meta]) => { const s = SY[id] === 'on' ? 'ok' : s0; const [status, col] = SST[s]; return { name, desc, icon, status, dot: dotS(col), meta: SY[id] && SY[id] !== 'on' ? 'Synchronisé à ' + SY[id] + (meta.includes(' · ') ? ' · ' + meta.split(' · ').slice(1).join(' · ') : '') : (SY[id] === 'on' ? 'Connecté à ' + nowHM() : meta),
+      hasSecondary: s !== 'off' && s !== 'done', secondaryLabel: 'Journal', secondary: () => this.showToast(name + ' · journal détaillé (démo)'),
+      primaryLabel: s === 'off' ? 'Connecter' : s === 'done' ? 'Voir le rapport' : 'Synchroniser maintenant',
+      primaryStyle: 'height: 38px; padding: 0 16px; border: 0; border-radius: 19px; font-size: 14px; font-weight: 600; cursor: pointer; ' + (s === 'off' ? 'background: ' + t.invBg + '; color: ' + t.invFg + ';' : 'background: ' + t.soft + '; color: ' + t.text + ';'),
+      primary: () => { if (s === 'off') { this.persist({ synced: { ...SY, [id]: 'on' } }); this.showToast(name + ' connectée'); } else if (s === 'done') this.showToast('Rapport d’import : 31 902 contacts, 0 erreur, 214 doublons fusionnés'); else { this.persist({ synced: { ...SY, [id]: nowHM() } }); this.showToast(name + ' · synchronisé'); } } }; });
+    const dupsMerged = !!st.dupsMerged;
+    const syncLog = [['10:42', 'Lemonway · 186 opérations rapprochées, 0 écart'], ['10:40', 'Plateforme · 12 nouveaux contacts, 3 KYC validés'], ['09:15', 'Messagerie · 64 e-mails ajoutés aux chronologies'], ['08:00', 'Agenda · 9 rendez-vous de la journée importés']].map(([time, text]) => ({ time, text }));
+
+    // ---------- Paramètres ----------
+    const setTab = st.setTab || 'props';
+    const setTabs = [['props', 'Propriétés'], ['pipes', 'Pipeline'], ['team', 'Équipe'], ['consent', 'Consentements']].map(([id, label]) => ({ label, selected: String(setTab === id), pick: () => this.setState({ setTab: id }), style: pill(setTab === id) }));
+    const PSRC = { 'Plateforme': green, 'Lemonway': '#4F8CF7', 'CRM': accent, 'Calculée': amber };
+    const props = [['Statut', 'Liste', 'Contact', 'Calculée'], ['Propriétaire du contact', 'Utilisateur', 'Contact', 'CRM'], ['Encours investi', 'Montant', 'Contact', 'Plateforme'], ['Solde du portefeuille', 'Montant', 'Contact', 'Lemonway'], ['Statut KYC', 'Liste', 'Contact', 'Plateforme'], ['Source d’acquisition', 'Liste', 'Contact', 'CRM'], ['Apporteur d’affaires', 'Association', 'Contact', 'Plateforme'], ['Nombre de souscriptions', 'Nombre', 'Contact', 'Plateforme'], ['Montant recherché', 'Montant', 'Transaction', 'CRM'], ['Porteur de projet', 'Association', 'Transaction', 'CRM']].map(([name, type, obj, src]) => ({ name, type, obj, src, dot: dotS(PSRC[src]) }));
+    const PROB = ['10 %', '25 %', '40 %', '70 %', '100 %', '100 %'];
+    const pipeStages = STAGES.map((name, i) => ({ name, prob: PROB[i], dot: dotS(SCOL[i]) }));
+    const RL = st.roles || {};
+    const teamRoles = [['JB', 'Produit et opérations', 'Admin'], ['SN', 'Relation investisseurs', 'Éditeur'], ['OP', 'Relation investisseurs', 'Éditeur'], ['CM', 'Partenariats', 'Lecture']].map(([c, job, def], i) => { const cur = RL[c] || def; return { ini: c, av: ownAv(c), name: OWN[c], job, border: i ? '1px solid ' + t.line : '0', groupLabel: 'Rôle de ' + OWN[c],
+      roles: ['Admin', 'Éditeur', 'Lecture'].map((label) => ({ label, pressed: String(cur === label), pick: () => { this.persist({ roles: { ...RL, [c]: label } }); this.showToast(OWN[c] + ' · rôle ' + label); }, style: 'height: 30px; padding: 0 12px; border: 0; border-radius: 15px; font-size: 13px; font-weight: 500; cursor: pointer; ' + (cur === label ? 'background: ' + t.card + '; color: ' + t.text + ';' : 'background: transparent; color: ' + t.sub + ';') })) }; });
+    const CO = st.consentsOn || {};
+    const consents = [['c1', 'Double validation de l’inscription aux e-mails', 'Les contacts confirment leur adresse avant de recevoir une campagne.', true, false], ['c2', 'Mention de risque obligatoire', 'Ajoutée en pied de chaque e-mail marketing : perte en capital et illiquidité.', true, true], ['c3', 'Lien de désinscription', 'Présent dans chaque campagne ; la désinscription est appliquée immédiatement.', true, true], ['c4', 'Suppression des prospects inactifs après 3 ans', 'Les prospects sans souscription ni connexion depuis 3 ans sont anonymisés.', true, false]].map(([id, label, desc, def, locked], i) => { const on = locked ? true : (CO[id] !== undefined ? CO[id] : def); return { label, desc, on: String(on), locked: String(locked), opacity: locked ? '0.55' : '1', track: swTrack(on), knob: swKnob(on), border: i ? '1px solid ' + t.line : '0',
+      toggle: () => { if (locked) { this.showToast('Obligatoire : ne peut pas être désactivé'); return; } this.persist({ consentsOn: { ...CO, [id]: !on } }); } }; });
+
+    // ---------- Accueil ----------
+    const homeKpis = [['Contacts', '34 180', '+ 787 sur 30 jours', 'contacts', green], ['Mes tâches du jour', String(TASKS.filter((k) => k.owner === 'JB' && !k.done && k.due <= 0).length), lateN + ' en retard dans l’équipe', 'tasks', lateN ? red : t.sub], ['Pipeline en cours', meur(DEALS.filter((d) => d.stage < 4).reduce((a, d) => a + d.amount, 0)), DEALS.filter((d) => d.stage < 4).length + ' transactions', 'deals', t.sub], ['Souscriptions via le CRM', '146 800 €', 'campagnes, 90 jours', 'reports', green]].map(([label, value, sub, to, col]) => ({ label, value, sub, subStyle: 'font-size: 13px; color: ' + col + ';', go: pick(to) }));
+    const feed = [['10:41', 'Bastien Quérand a demandé un retrait de 4 000 €', 'Bastien Quérand'], ['10:12', 'Clara Vernisse a souscrit 2 000 € à Peypin – Matelots', 'Clara Vernisse'], ['09:47', 'Lina Morvaux : paiement par carte refusé', 'Lina Morvaux'], ['09:30', 'Maxence Druelle a fait sa 1re souscription', 'Maxence Druelle'], ['08:55', 'Théo Calmant : justificatif de domicile refusé', 'Théo Calmant']].map(([time, text, who]) => ({ time, text, open: () => openWho(who) }));
+
+    const isS = (id) => st.obj === id;
+    const NAVG = [[null, ['home']], ['Données', ['contacts', 'companies', 'deals']], ['Engagement', ['tasks', 'mail', 'auto']], ['Pilotage', ['reports']], ['Système', ['sync', 'settings']]];
+    const BADGE = { tasks: todayN ? String(todayN) : '', sync: '' };
+    const menu = NAVG.map(([label, ids], gi) => ({ label: label || '', labelStyle: label ? 'display: block; padding: 0 12px; margin: ' + (gi ? '18px' : '0') + ' 0 6px; font-size: 12px; font-weight: 500; color: ' + t.sub + ';' : 'display: none;',
+      items: ids.map((id) => { const on = isS(id); const b = BADGE[id] || ''; return { label: SEC[id], icon: SICON[id], current: on ? 'page' : 'false', go: pick(id), badge: b, badgeStyle: b ? 'margin-left: auto; min-width: 22px; height: 22px; padding: 0 7px; box-sizing: border-box; border-radius: 11px; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; ' + (on ? 'background: ' + t.invBg + '; color: ' + t.invFg + ';' : 'background: ' + t.soft + '; color: ' + t.text + ';') : 'display: none;',
+        style: 'width: 100%; height: 42px; border: 0; border-radius: 12px; padding: 0 12px; display: flex; align-items: center; gap: 12px; font: inherit; font-size: 15px; text-align: left; cursor: pointer; ' + (on ? 'background: ' + t.card + '; color: ' + t.text + '; font-weight: 500;' : 'background: transparent; color: ' + t.text + ';') }; }) }));
+    const CREATE = { home: ['Créer un contact', () => this.setState({ modal: { kind: 'contact', values: {} } })], tasks: ['Créer une tâche', () => this.setState({ modal: { kind: 'task', values: {} } })], mail: ['Nouvelle campagne', () => this.setState({ mailComp: { segment: 'vip', subject: '', body: '' } })], auto: ['Nouvelle automatisation', () => this.showToast('Choisissez un déclencheur, puis une action · démo')], reports: ['Créer un rapport', () => this.showToast('Créer un rapport à partir d’une propriété · démo')], sync: ['Ajouter une source', () => this.showToast('Sources disponibles : Google Sheets, Calendly, Brevo, Aircall… · démo')], settings: ['Créer une propriété', () => this.showToast('Nouvelle propriété personnalisée · démo')] };
+    const COUNT = { home: 'Bonjour Jules', tasks: TASKS.filter((k) => !k.done).length + ' à faire', mail: camps.length + ' campagnes', auto: rules.filter((r) => r.on === 'true').length + ' actives sur ' + rules.length, reports: '5 rapports', sync: '7 sources', settings: '' };
+    const inRecord = st.obj === 'contacts' && !!rcC;
+    return {
+      t, dark, accent,
+      navTo: (target) => go(target),
+      inRecord, inList: !inRecord,
+      chip, rail, goDash: () => go('Tableau de bord'), menu, showImport: st.obj === 'contacts' || st.obj === 'companies',
+      isHome: isS('home'), isTasks: isS('tasks'), isMail: isS('mail'), isAuto: isS('auto'), isReports: isS('reports'), isSync: isS('sync'), isSettings: isS('settings'),
+      homeKpis, homeTasks, homeTasksEmpty: homeTasks.length === 0, feed, goTasks: pick('tasks'), goMail: pick('mail'),
+      taskTabs, tasks, noTasks: tasks.length === 0,
+      mailTabs, isCampaigns: mailTab === 'camps', isTemplates: mailTab === 'tpl', camps, templates, composerOpen: !!MC, cmp, closeCompose: () => this.setState({ mailComp: null }),
+      rules, reports, team, sources, dupText: dupsMerged ? 'Aucun doublon détecté. Dernière vérification à ' + nowHM() + '.' : '14 paires de contacts probables (même e-mail ou même téléphone). Les données de la plateforme sont conservées en priorité.', hasDups: !dupsMerged, mergeDups: () => { this.persist({ dupsMerged: true }); this.showToast('14 doublons fusionnés · historique conservé'); }, syncLog,
+      setTabs, isProps: setTab === 'props', isPipes: setTab === 'pipes', isTeam: setTab === 'team', isConsent: setTab === 'consent', props, pipeStages, teamRoles, consents,
+      objTitle: SEC[st.obj] || 'CRM',
+      objCount: st.obj === 'contacts' ? '34 180 enregistrements' : st.obj === 'companies' ? COMPANIES.length + ' enregistrements' : st.obj === 'deals' ? DEALS.length + ' enregistrements' : (COUNT[st.obj] || ''),
+      backToList: () => this.setState({ record: null }),
+      importIt: () => this.showToast('Import CSV · glissez un fichier de contacts (démo)'),
+      createLabel: CREATE[st.obj] ? CREATE[st.obj][0] : st.obj === 'deals' ? 'Créer une transaction' : st.obj === 'companies' ? 'Créer une entreprise' : 'Créer un contact',
+      create: () => { if (CREATE[st.obj]) CREATE[st.obj][1](); else if (st.obj === 'deals') this.setState({ modal: { kind: 'deal', values: {} } }); else if (st.obj === 'companies') this.showToast('Créer une entreprise · démo'); else this.setState({ modal: { kind: 'contact', values: {} } }); },
+      isContacts: st.obj === 'contacts' && !inRecord, isCompanies: st.obj === 'companies', isDeals: st.obj === 'deals',
+      views, addView: () => this.showToast('Vue enregistrée à partir des filtres actuels · démo'),
+      query: st.query, onSearch: (e) => this.setState({ query: e && e.target ? e.target.value : '', page: 1 }),
+      filterPills, menuOpen: !!st.menu && menuOpts.length > 0, menuOpts, menuPos,
+      moreFilters: () => this.showToast('Filtres avancés : encours, solde, source, apporteur… · démo'),
+      hasActiveFilters: !!(st.fOwner || st.fStatus || st.fAct || q), clearFilters: () => this.setState({ fOwner: null, fStatus: null, fAct: null, query: '', page: 1 }),
+      exportIt: () => this.showToast('Export de ' + visible.length + ' contacts · journalisé'), editCols: () => this.showToast('Choix des colonnes · démo'),
+      hasSel: selN > 0, selLabel: selN + ' sélectionné' + (selN > 1 ? 's' : ''),
+      bulk: [['Assigner', () => this.setState({ modal: { kind: 'assign', values: {} } })], ['Créer des tâches', () => { this.setState({ sel: {} }); this.showToast(selN + ' tâche' + (selN > 1 ? 's' : '') + ' créée' + (selN > 1 ? 's' : '') + ' pour demain'); }], ['Ajouter à une campagne', () => { this.setState({ sel: {} }); this.showToast('Ajoutés à la liste de la prochaine campagne'); }], ['Annuler', () => this.setState({ sel: {} })]].map(([label, run]) => ({ label, run })),
+      allChecked: String(allOn), allBox: box(allOn), toggleAll: () => { const n = { ...sel }; pageRows.forEach((c) => { if (allOn) delete n[c.email]; else n[c.email] = true; }); this.setState({ sel: n }); },
+      heads, rows, noRows: rows.length === 0,
+      pages: Array.from({ length: nPages }, (_, i) => ({ n: String(i + 1), current: i + 1 === page ? 'page' : 'false', go: () => this.setState({ page: i + 1 }), style: pgStyle(i + 1 === page) })),
+      prevDisabled: String(page <= 1), nextDisabled: String(page >= nPages), prevStyle: navStyle(page <= 1), nextStyle: navStyle(page >= nPages),
+      prevPage: () => { if (page > 1) this.setState({ page: page - 1 }); }, nextPage: () => { if (page < nPages) this.setState({ page: page + 1 }); },
+      pageInfo: (visible.length ? ((page - 1) * PER + 1) + '–' + Math.min(page * PER, visible.length) : '0') + ' sur ' + visible.length + ' · 25 par page',
+      rc: rc || { name: '', email: '', ini: '', vipStyle: '', acts: [], props: [], editProps: () => {}, tabs: [], isOverview: false, isActs: false, highlights: [], recent: [], allActs: () => {}, hasComposer: false, composerTitle: '', composerPh: '', composerCta: '', cancelComposer: () => {}, saveComposer: () => {}, actFilters: [], months: [], noActs: false, assoc: [] },
+      draft: st.draft, onDraft: (e) => this.setState({ draft: e && e.target ? e.target.value : '' }),
+      companies, columns, dealSummary,
+      previewOpen: !!pv, pv: pv || { name: '', sub: '', ini: '', props: [], hasRecent: false, recent: [], hasRecord: false, openRec: () => {}, secondLabel: '', second: () => {} }, closePreview: () => this.setState({ preview: null }),
+      modalOpen: !!M, md, closeModal: () => this.setState({ modal: null }),
+      toastOn: !!st.toast, toastText: st.toast || '', closeToast: () => { clearTimeout(this.timer); this.setState({ toast: null }); },
+      pressed: dark ? 'true' : 'false', toggleLabel: dark ? 'Passer en mode clair' : 'Passer en mode sombre',
+      themeIcon: dark ? 'M12 3v2M12 19v2M5 5l1.5 1.5M17.5 17.5L19 19M3 12h2M19 12h2M5 19l1.5-1.5M17.5 6.5L19 5M12 8a4 4 0 100 8 4 4 0 000-8z' : 'M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z',
+      toggle: () => { if (typeof P.onToggleDark === 'function') P.onToggleDark(); else this.setState({ dark: !dark }); }
+    };
+  }
+}
+
+</script>
+</body>
+</html>

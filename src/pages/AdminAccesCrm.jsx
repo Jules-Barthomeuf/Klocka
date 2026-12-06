@@ -82,7 +82,7 @@ export default function AdminAccesCrm() {
     <div className="relative min-h-screen w-full max-w-full overflow-x-hidden px-5 py-6 text-encre md:px-10 md:py-9">
       <div className="mx-auto max-w-[1200px]">
         <header className="flex flex-col items-center gap-2 text-center">
-          <h1 className="m-0 text-[30px] font-normal leading-[1.1] tracking-[-0.02em] text-encre max-md:text-[26px]">Accès CRM</h1>
+          <h1 className="k-titre-page m-0 text-encre">Accès CRM</h1>
           <p className="m-0 max-w-[64ch] text-[14px] text-ardoise">Qui voit quoi dans Twenty CRM. Chaque rôle en colonne, chaque tableau de la barre de gauche en ligne ; dépliez un tableau pour cacher un champ à un rôle. Un changement s&apos;applique tout de suite dans Twenty.</p>
         </header>
 

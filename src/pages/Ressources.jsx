@@ -4,8 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useUser } from "@/components/providers/UserProvider";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
-import { BookOpen, Play, FileText, CheckCircle2, ExternalLink, Video, ArrowRight, Clock } from "lucide-react";
-import { Progress } from "@/components/ui/progress";
+import { motion } from "framer-motion";
+import { BookOpen, Play, FileText, Check, Video, ArrowRight } from "lucide-react";
 import LecteurRessource, { estVideo } from "@/components/ressources/LecteurRessource";
 
 
@@ -24,6 +24,13 @@ const typeLabels = {
   guide: "Guide",
   webinar: "Webinar"
 };
+
+// Les fonds des vignettes, à tour de rôle : la couleur système, puis deux teintes voisines, très sombres.
+const TEINTES = [
+  "linear-gradient(150deg, rgb(var(--k-couleur-rgb) / 0.16), rgb(var(--k-surface-pleine-rgb)) 70%)",
+  "linear-gradient(150deg, rgb(var(--k-encre-rgb) / 0.08), rgb(var(--k-surface-pleine-rgb)) 70%)",
+  "linear-gradient(150deg, rgb(var(--k-couleur-rgb) / 0.08), rgb(var(--k-fond-rgb)) 75%)",
+];
 
 function ResourceImage({ src, alt }) {
   const [loaded, setLoaded] = useState(false);
@@ -46,6 +53,7 @@ function ResourceImage({ src, alt }) {
 
 export default function Ressources() {
   const [lue, setLue] = useState(null);
+  const [filtre, setFiltre] = useState("tout");
   const navigate = useNavigate();
   const user = useUser();
 
@@ -90,113 +98,111 @@ export default function Ressources() {
 
 
   const hasResources = resources.length > 0;
+  // Les familles du filtre : les vidéos (et webinars), les guides (et articles), les fiches (PDF).
+  const familleDe = (r) => (["video", "webinar"].includes(r.type) ? "videos" : r.type === "pdf" ? "fiches" : "guides");
+  const compte = (f) => resources.filter((r) => familleDe(r) === f).length;
+  const filtres = [["tout", "Tout", resources.length], ["videos", "Vidéos", compte("videos")], ["guides", "Guides", compte("guides")], ["fiches", "Fiches", compte("fiches")]].filter(([c, , n]) => c === "tout" || n > 0);
+  const vues = filtre === "tout" ? resources : resources.filter((r) => familleDe(r) === filtre);
+  const suivante = resources.find((r) => !viewedResources.includes(r.id)) || resources[0];
+  const vus = resources.filter((r) => viewedResources.includes(r.id)).length;
+  const detail = (r) => [typeLabels[r.type] || "Ressource", r.duree_minutes ? `${r.duree_minutes} min` : null].filter(Boolean).join(" · ");
 
+  // La page à la maquette Ressources (5 déc. 2026, Jules) : le titre seul (plus de « Formation » au-dessus) ; une carte
+  // « Progression » à segments, un par ressource, à gauche, et « Continuer » à droite (la prochaine ressource pas encore
+  // vue, un grand bouton de lecture) ; puis « Bibliothèque » avec son filtre en `k-seg` et des cartes : une vignette
+  // teintée, la durée en pastille, le numéro en grand chiffre, le bouton de lecture au milieu ; le type dans la couleur
+  // système, « vu » à côté, le titre dessous.
   return (
-    <div className="min-h-screen text-encre px-5 py-5 md:p-8">
+    <div className="min-h-screen px-5 py-5 text-encre md:p-8">
+      <div className="mx-auto max-w-[1180px]">
+        <h1 className="k-titre-page m-0 mb-8 text-encre md:mb-10">Ressources</h1>
 
-      <div className="max-w-5xl mx-auto">
-        {/* Header */}
-        <div className="mb-8 md:mb-10">
-          <p className="text-[11px] tracking-[0.2em] uppercase text-menthe-clair mb-2">Formation</p>
-          <h1 className="text-[34px] max-md:text-[24px] font-light tracking-[-0.02em] leading-[1.05] text-encre">Ressources</h1>
-        </div>
-
-        {/* Barre de progression */}
-        {hasResources && (
-          <div className="rounded-[16px] bg-surface border border-encre/[0.12] p-5 mb-6">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-encre/60 text-xs uppercase tracking-[0.2em]">Progression</span>
-              <span className="text-menthe text-sm font-medium">{progressPercent}%</span>
-            </div>
-            <Progress value={progressPercent} className="h-1.5 bg-encre/[0.04]" />
-            <p className="text-encre/30 text-xs mt-2">
-              {viewedResources.length} / {resources.length} ressources consultées
-            </p>
-          </div>
-        )}
-
-        {/* Contenu principal */}
         {hasResources ? (
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-3 md:gap-4">
-            {resources.map((resource) => {
-              const Icon = typeIcons[resource.type] || FileText;
-              const isViewed = viewedResources.includes(resource.id);
-
-              return (
-                <div
-                  key={resource.id}
-                  onClick={() => handleOpenResource(resource)}
-                  className={`group rounded-[16px] bg-surface border border-encre/[0.12] hover:border-menthe/30 transition-all duration-300 cursor-pointer overflow-hidden ${
-                    isViewed ? 'opacity-70' : ''
-                  }`}
-                >
-                  {/* Preview image */}
-                  <div className="relative aspect-square w-full overflow-hidden bg-encre/[0.02]">
-                    {resource.image_miniature ? (
-                      <ResourceImage src={resource.image_miniature} alt={resource.titre} />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center">
-                        <Icon className="w-12 h-12 text-menthe/40" />
-                      </div>
-                    )}
-                    {/* Play overlay for videos */}
-                    {(resource.type === 'video' || resource.type === 'webinar') && (
-                      <div className="absolute inset-0 flex items-center justify-center bg-fond/40 group-hover:bg-fond/30 transition-colors">
-                        <div className="w-12 h-12 rounded-full bg-encre/20 backdrop-blur-sm flex items-center justify-center group-hover:scale-110 transition-transform">
-                          <Play className="w-5 h-5 text-encre fill-white ml-0.5" />
-                        </div>
-                      </div>
-                    )}
-                    {/* Viewed badge */}
-                    {isViewed && (
-                      <div className="absolute top-2 right-2 w-6 h-6 rounded-full bg-menthe flex items-center justify-center">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-encre" />
-                      </div>
-                    )}
-                    {/* Duration badge */}
-                    {resource.duree_minutes && (
-                      <div className="absolute bottom-2 right-2 bg-fond/70 backdrop-blur-sm px-2 py-0.5 rounded-md flex items-center gap-1">
-                        <Clock className="w-2.5 h-2.5 text-encre/70" />
-                        <span className="text-[11px] text-encre/70">{resource.duree_minutes} min</span>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Info */}
-                  <div className="p-3">
-                    <div className="flex items-center gap-1.5 mb-1">
-                      <Icon className="w-3.5 h-3.5 text-menthe flex-shrink-0" />
-                      <span className="text-[11px] text-menthe uppercase tracking-wider">{typeLabels[resource.type]}</span>
-                    </div>
-                    <h3 className="text-encre font-medium text-xs md:text-sm line-clamp-2 group-hover:text-menthe transition-colors leading-snug">
-                      {resource.titre}
-                    </h3>
-                  </div>
+          <>
+            <section className="k-card mb-10 flex flex-wrap items-center gap-x-8 gap-y-6 px-7 py-6 max-md:px-5">
+              <div className="min-w-[260px] flex-[1_1_420px]">
+                <div className="flex items-end justify-between gap-3">
+                  <span className="text-[15px] text-ardoise">Progression</span>
+                  <span className="k-nombre leading-none" style={{ fontSize: 30 }}>{progressPercent}<span style={{ fontSize: 15, color: "var(--k-secondary)" }}> %</span></span>
                 </div>
-              );
-            })}
-          </div>
-        ) : (
-          /* État vide - bientôt disponible */
-          <div className="bg-surface border border-encre/[0.12] p-10 max-md:px-5 max-md:py-8 md:p-16 text-center">
-            <div className="w-16 h-16 bg-menthe/[0.07] rounded-md flex items-center justify-center mx-auto mb-6">
-              <BookOpen className="w-8 h-8 text-menthe" />
+                <div className="mt-3 flex gap-1.5" aria-hidden="true">
+                  {resources.map((r) => (
+                    <span key={r.id} className="h-[5px] flex-1 rounded-full transition-colors duration-500"
+                      style={{ background: viewedResources.includes(r.id) ? "rgb(var(--k-couleur-rgb))" : "var(--k-ctl)" }} />
+                  ))}
+                </div>
+                <p className="m-0 mt-3 text-[14px] text-ardoise">{vus} sur {resources.length} ressource{resources.length > 1 ? "s" : ""} consultée{vus === 1 ? "" : "s"}</p>
+              </div>
+              <span aria-hidden className="h-16 w-px bg-trait max-md:hidden" />
+              {suivante && (
+                <button type="button" onClick={() => handleOpenResource(suivante)} className="group flex min-w-0 flex-[1_1_340px] items-center gap-5 text-left" style={{ background: "transparent" }}>
+                  <span className="grid h-16 w-16 flex-none place-items-center rounded-full bg-encre text-fond transition-transform duration-300 group-hover:scale-105">
+                    <Play className="ml-0.5 h-5 w-5 fill-current" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-[14px] text-ardoise">{vus === resources.length ? "Revoir" : "Continuer"}</span>
+                    <span className="block truncate text-[19px] leading-7 text-encre">{suivante.titre}</span>
+                    <span className="block text-[14px]" style={{ color: "rgb(var(--k-couleur-rgb))" }}>{detail(suivante)}</span>
+                  </span>
+                </button>
+              )}
+            </section>
+
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <h2 className="k-section-titre">Bibliothèque</h2>
+              <div role="tablist" aria-label="Filtrer les ressources" className="k-seg max-w-full overflow-x-auto [scrollbar-width:none]">
+                {filtres.map(([cle, mot, n]) => {
+                  const ici = filtre === cle;
+                  return (
+                    <button key={cle} type="button" role="tab" aria-selected={ici} onClick={() => setFiltre(cle)} className={`relative !bg-transparent ${ici ? "!text-encre" : ""}`}>
+                      {ici && <motion.span layoutId="ressources-filtre" transition={{ type: "spring", stiffness: 420, damping: 40 }} className="absolute inset-0 rounded-full bg-seg-on" aria-hidden="true" />}
+                      <span className="relative">{mot} <span className="k-seg-compte">{n}</span></span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            <h2 className="text-xl md:text-2xl font-light text-encre mb-3">
-              Bientôt disponible
-            </h2>
-
-            <p className="text-encre/30 mb-8 text-sm max-w-md mx-auto">
-              Nous préparons du contenu exclusif pour vous accompagner dans votre parcours d'investissement.
-            </p>
-
-            <button
-              onClick={() => navigate(createPageUrl("Dashboard"))}
-              className="inline-flex items-center gap-2 px-6 py-2.5 bg-encre/[0.02] hover:bg-encre/[0.05] border border-relief rounded-full text-encre text-sm transition-all"
-            >
-              Retour au tableau de bord
-              <ArrowRight className="w-3.5 h-3.5" />
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {vues.map((resource) => {
+                const rang = resources.indexOf(resource);
+                const isViewed = viewedResources.includes(resource.id);
+                const video = ["video", "webinar"].includes(resource.type);
+                const Icon = typeIcons[resource.type] || FileText;
+                return (
+                  <button key={resource.id} type="button" onClick={() => handleOpenResource(resource)}
+                    className="k-card group flex flex-col p-2.5 text-left transition-colors hover:bg-encre/[0.03] duration-300 animate-in fade-in-0">
+                    <span className="relative block aspect-[16/10] overflow-hidden rounded-[20px]" style={{ background: TEINTES[rang % TEINTES.length] }}>
+                      {resource.image_miniature && <ResourceImage src={resource.image_miniature} alt={resource.titre} />}
+                      <span aria-hidden className="pointer-events-none absolute -bottom-[0.28em] right-2 font-titre leading-none tracking-[-0.04em] text-encre/[0.08] transition-transform duration-500 group-hover:-translate-y-1" style={{ fontSize: 150 }}>{String(rang + 1).padStart(2, "0")}</span>
+                      <span className="absolute left-4 top-4 rounded-full bg-fond/55 px-3 py-1 text-[13px] text-encre backdrop-blur-md">{detail(resource)}</span>
+                      {isViewed && (
+                        <span className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full" style={{ background: "rgb(var(--k-couleur-rgb))" }}>
+                          <Check className="h-4 w-4 text-fond" strokeWidth={2.4} />
+                        </span>
+                      )}
+                      <span className="absolute left-1/2 top-1/2 grid h-14 w-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-encre/90 text-fond shadow-[0_10px_30px_rgb(0_0_0/0.35)] transition-transform duration-300 group-hover:scale-110">
+                        {video ? <Play className="ml-0.5 h-5 w-5 fill-current" /> : <Icon className="h-5 w-5" strokeWidth={1.8} />}
+                      </span>
+                    </span>
+                    <span className="px-2.5 pb-3 pt-4">
+                      <span className="block text-[12.5px] uppercase tracking-[0.1em]" style={{ color: "rgb(var(--k-couleur-rgb))" }}>
+                        {typeLabels[resource.type] || "Ressource"}{isViewed && <span className="normal-case tracking-normal text-ardoise"> · vu</span>}
+                      </span>
+                      <span className="mt-1.5 block text-[17px] leading-6 text-encre">{resource.titre}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        ) : (
+          <div className="k-card px-8 py-14 text-center max-md:px-5">
+            <span className="mx-auto mb-5 grid h-14 w-14 place-items-center rounded-[16px] bg-ctl"><BookOpen className="h-6 w-6 text-encre" strokeWidth={1.7} /></span>
+            <h2 className="k-section-titre">Bientôt disponible</h2>
+            <p className="mx-auto mb-7 mt-2 max-w-md text-[14px] text-ardoise">Nous préparons du contenu exclusif pour vous accompagner dans votre parcours d'investissement.</p>
+            <button onClick={() => navigate(createPageUrl("Dashboard"))} className="k-btn k-btn--verre !text-[14px]">
+              Retour au tableau de bord <ArrowRight className="h-4 w-4" />
             </button>
           </div>
         )}

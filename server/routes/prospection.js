@@ -361,6 +361,13 @@ export function monterProspection(app) {
     if (!r.ok) return res.status(400).json({ error: r.error });
     ok(res, r);
   }));
+  app.post('/api/prospection/mes-relances/faite', wrap(async (req, res) => {
+    const user = admin(req, res);
+    if (!user) return;
+    const r = (await MR()).marquerFaite(String(req.body?.cle || ''), user);
+    if (!r.ok) return res.status(400).json({ error: r.error });
+    ok(res, r);
+  }));
   app.post('/api/prospection/mes-relances/remettre', wrap(async (req, res) => {
     const user = admin(req, res);
     if (!user) return;
@@ -527,6 +534,13 @@ export function monterProspection(app) {
     if (!user) return;
     const { annulerSuppression } = await import('../prospection/ecarter-agences.js');
     const r = annulerSuppression(req.body?.agence_id, req.body?.regle_id || null, user);
+    if (!r.ok) return refus(res, r);
+    ok(res, r);
+  }));
+  // La carte d'un client des recherches (4 déc. 2026) : où il vit, où il cherche.
+  app.get('/api/prospection/mode-appel/clients/:id/carte', wrap(async (req, res) => {
+    if (!admin(req, res)) return;
+    const r = await (await import('../prospection/carte-client.js')).carteDuClient(req.params.id);
     if (!r.ok) return refus(res, r);
     ok(res, r);
   }));

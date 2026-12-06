@@ -1,8 +1,12 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { RENDEZ_VOUS_URL, PARCOURS_RENDEZ_VOUS_URL } from "@/lib/rendezVous";
 import { Button } from "@/components/ui/button";
-import { Check, Link2, Download, RefreshCw, ArrowRight, ChevronLeft } from "lucide-react";
-import ExportExcelFullButton from "../components/simulator/ExportExcelFullButton";
+import { ArrowRight, ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { createPortal } from "react-dom";
+import RechercheDossiers from "@/components/socle/RechercheDossiers";
+import { BoutonMicro, BoutonNotes } from "@/components/socle/BoutonsEnTete";
+import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
+import MenuProfil from "@/components/MenuProfil";
 import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
 import { useUser } from "@/components/providers/UserProvider";
@@ -13,18 +17,14 @@ import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 
 import SimControlRail from "../components/simulator/layout/SimControlRail";
-import SimReglagesMobile from "../components/simulator/layout/SimReglagesMobile";
-import SimKpiRow from "../components/simulator/layout/SimKpiRow";
-import SimBudgetDonut from "../components/simulator/layout/SimBudgetDonut";
-import SimChartCarousel from "../components/simulator/layout/SimChartCarousel";
-import SimReventeSynthese from "../components/simulator/layout/SimReventeSynthese";
-import SimDataTable from "../components/simulator/layout/SimDataTable";
-import SimScenarios from "../components/simulator/layout/SimScenarios";
 import SimParametresAvances from "../components/simulator/layout/SimParametresAvances";
+import SimulateurCadre from "../components/simulator/layout/SimulateurCadre";
+import { lignesHypotheses } from "@/lib/simulateur-analyses";
+import { DEFAUTS_SIMULATEUR } from "@/lib/simulateur-defauts";
+import { contexteDuProjet } from "@/lib/contexte-ia-simulateur";
 import { calculerTVADeductible } from "../components/simulator";
 
 import { travauxDuProjet, travauxParDefaut } from "@/components/simulator/CalculFinancier";
-import { VERRE } from "@/lib/verre";
 import { useApportSuitPrixRevient, PART_APPORT_PAR_DEFAUT } from "@/lib/apport-suit-prix-revient";
 function PMT(rate, nper, pv) {
   if (rate === 0) return -pv / nper;
@@ -38,9 +38,14 @@ export default function SimulateurRentabilite() {
   const user = useUser();
   const [selectedProjectId, setSelectedProjectId] = useState(null);
   const [activeTab, setActiveTab] = useState("graphiques");
-  const [linkCopied, setLinkCopied] = useState(false);
   const [scenarioNegoPct, setScenarioNegoPct] = useState(0);
   const [animKey, setAnimKey] = useState(0);
+  // L'avatar dans la ligne d'en-tête, comme Dossiers (maquette du 4 déc. 2026) : celui du coin se cache le temps de la page.
+  useEffect(() => {
+    if (!["admin", "mandataire"].includes(vueDe(user))) return undefined;
+    document.documentElement.classList.add("k-avatar-page");
+    return () => document.documentElement.classList.remove("k-avatar-page");
+  }, [user]);
 
   const { data: projects = [] } = useQuery({
     queryKey: ['projects', user?.email, user?.compte_maitre_email],
@@ -432,32 +437,21 @@ export default function SimulateurRentabilite() {
     setTravauxBailleur(travauxParDefaut()); setVacancesLocatives(Array(25).fill(0));
   };
 
-  const handleCopyShareLink = () => {
-    const paramsToShare = { surface, loyerInitialHTHC, loyerSoumisTVA, tauxTVA, chargesCoproRefacturables, chargesCopropriete, taxeFonciereRefacturable, taxeFonciere, loyerRevalorise, anneeRevalorisation, revalorisationActive, gestionLocative, comptabilite, chargesDiverses, assurancePNE, fraisDossierBancaire, fraisCourtage, coutCreationSociete, vacancesLocatives, travauxBailleur, prixBienFAI, prixBienNegocie, tauxCommissionAgent, commissionAgentType, commissionAgentInclusFAI, tauxDroitsEnregistrement, tauxFeesKlocka, feesKlockaType, tauxIncentiveKlocka, apport, dureeCredit, tauxInteret, tauxAssuranceCredit, renegociationActive, anneeRenegociation, nouveauTauxRenegociation, iraRenegociation, indexation, anneeRevente, tauxCommissionAgentRevente, rendementBrutAcheteur, commissionAgentActive: selectedProject?.sim_commission_agent_active || false };
-    const url = window.location.origin + '/SimulateurPublic?data=' + encodeURIComponent(JSON.stringify(paramsToShare));
-    try { navigator.clipboard?.writeText(url).catch(() => {}); } catch { /* presse-papier indisponible : le lien reste affiché */ }
-    setLinkCopied(true);
-    setTimeout(() => setLinkCopied(false), 2000);
-  };
 
   const userEtape = user?.etape_actuelle || 1;
-  const isAdmin = user?.role === "admin";
   const isEtape2 = false;
 
   const setters = { prixBienFAI: setPrixBienFAI, surface: setSurface, prixBienNegocie: setPrixBienNegocie, loyerInitialHTHC: setLoyerInitialHTHC, indexation: setIndexation, chargesCopropriete: setChargesCopropriete, taxeFonciere: setTaxeFonciere, apport: setApport, dureeCredit: setDureeCredit, tauxInteret: setTauxInteret, tauxAssuranceCredit: setTauxAssuranceCredit, anneeRevente: setAnneeRevente, tauxCommissionAgentRevente: setTauxCommissionAgentRevente, rendementBrutAcheteur: setRendementBrutAcheteur, coutCreationSociete: setCoutCreationSociete, fraisDossierBancaire: setFraisDossierBancaire, fraisCourtage: setFraisCourtage, comptabilite: setComptabilite, assurancePNE: setAssurancePNE, gestionLocative: setGestionLocative, chargesDiverses: setChargesDiverses };
   const values = { prixBienFAI, surface, prixBienNegocie, loyerInitialHTHC, indexation, chargesCopropriete, taxeFonciere, apport, dureeCredit, tauxInteret, tauxAssuranceCredit, anneeRevente, tauxCommissionAgentRevente, rendementBrutAcheteur, coutCreationSociete, fraisDossierBancaire, fraisCourtage, comptabilite, assurancePNE, gestionLocative, chargesDiverses };
   const onChange = (key, val) => setters[key]?.(val);
+  // Les paramètres tels que les lit le moteur commun (calculerTableauAnnuel) : Revente et Négociation les rejouent par année
+  // et par prix (src/lib/simulateur-analyses.js, 5 déc. 2026).
+  const parametresCalcul = { surface, loyerInitialHTHC, loyerSoumisTVA, tauxTVA, chargesCoproRefacturables, chargesCopropriete, taxeFonciereRefacturable, taxeFonciere, loyerRevalorise, anneeRevalorisation, revalorisationActive, gestionLocative, comptabilite, chargesDiverses, assurancePNE, fraisDossierBancaire, fraisCourtage, coutCreationSociete, vacancesLocatives, travauxBailleur, prixBienFAI, prixBienNegocie, tauxCommissionAgent, commissionAgentType, commissionAgentInclusFAI, tauxDroitsEnregistrement, tauxFeesKlocka, feesKlockaType, tauxIncentiveKlocka, apport, dureeCredit, tauxInteret, tauxAssuranceCredit, renegociationActive, anneeRenegociation, nouveauTauxRenegociation, iraRenegociation, indexation, anneeRevente, tauxCommissionAgentRevente, rendementBrutAcheteur, pretInFine, sansCredit, commissionAgentActive: selectedProject?.sim_commission_agent_active || false };
   const advanced = { loyerSoumisTVA, setLoyerSoumisTVA, chargesCoproRefacturables, setChargesCoproRefacturables, taxeFonciereRefacturable, setTaxeFonciereRefacturable, sansCredit, setSansCredit, pretInFine, setPretInFine, revalorisationActive, setRevalorisationActive, anneeRevalorisation, setAnneeRevalorisation, loyerRevalorise, setLoyerRevalorise, renegociationActive, setRenegociationActive, anneeRenegociation, setAnneeRenegociation, nouveauTauxRenegociation, setNouveauTauxRenegociation, iraRenegociation, setIraRenegociation, vacancesLocatives, setVacancesLocatives, travauxBailleur, setTravauxBailleur };
 
   // Le projet d'où l'on vient, s'il y en a un : la flèche de retour y mène.
   const projetDOrigine = new URLSearchParams(window.location.search).get("projectId");
 
-  const tabs = [
-    { id: "graphiques", label: "Graphiques" },
-    { id: "revente", label: "Revente" },
-    { id: "scenarios", label: "Négociation" },
-    { id: "avance", label: "Paramètres avancés" },
-  ];
 
 
   // Le rail des curseurs : à gauche sur ordinateur, en plein écran au téléphone.
@@ -475,8 +469,14 @@ export default function SimulateurRentabilite() {
       formatCurrency={formatCurrency}
       advanced={advanced}
       activeTab={activeTab}
+      sansEntete
     />
   );
+
+  // Le titre de la carte de projet choisie, pour la pilule « Dossier » de l'en-tête.
+  const nomDossier = selectedProject?.titre || "Mode par défaut";
+  const vue = vueDe(user);
+  const avatarDansLaPage = vue === "admin" || vue === "mandataire";
 
   return (
     <div className="min-h-screen relative w-full max-w-full overflow-x-hidden">
@@ -493,107 +493,66 @@ export default function SimulateurRentabilite() {
         </div>
       )}
 
-      {/* Le cadre du simulateur d'un dossier (19 oct. 2026, Jules : « comme dans le simulateur dans le dossier ») : une carte
-          sur le fond, le rail à gauche derrière un filet, les onglets soulignés, un seul fond pour les cartes du dedans. */}
-      <div className={`mx-auto flex max-w-[1500px] flex-col px-5 pb-10 md:px-8 ${vueDe(user) === "mandataire" ? "pt-[22px]" : "pt-9 md:pt-12"} ${isEtape2 ? 'blur-md' : ''}`}>
-        {/* Le titre au milieu, balayé comme le titre de la page Assistant, deux fois plus lentement (10 nov. 2026, Jules :
-            « beaucoup trop rapide » sur un mot court) : 8 s de traversée, 12 s de pause. */}
-        <h1 className="k-balayage m-0 mb-6 text-center text-[34px] font-normal leading-[1.05] tracking-[-0.02em] max-md:mb-4 max-md:text-[26px]" style={{ animationDuration: "20s" }}>Simulateur</h1>
-        {/* Deux cartes posées sur le fond (10 nov. 2026, Jules, maquette) : les réglages à gauche, à la hauteur de leur
-            contenu, et le contenu à droite. */}
-        <div data-zone="listes" className={`k-sim k-sim-verre k-entree k-points flex min-h-0 items-start gap-4 ${vueDe(user) === "mandataire" ? "[&_table_:is(th,td)]:border-r [&_table_:is(th,td)]:border-trait [&_table_tr>*:last-child]:border-r-0" : ""} [&_.bg-surface]:!bg-transparent [&_:is(td,th).sticky]:!bg-rail`} style={{ "--k-delai": ".08s" }}>
-          <aside className={`k-glisse sticky top-4 hidden w-[250px] flex-shrink-0 overflow-hidden ${VERRE} md:block`} style={{ "--k-delai": ".18s" }}>
-            {rail}
-          </aside>
-          <SimReglagesMobile>{rail}</SimReglagesMobile>
+      {/* La page à la maquette de Jules (4 déc. 2026, Klocka-page-simulateur.html : « refais-la dans le bon style ») : l'en-tête
+          comme Dossiers (titre DM Sans 30 à gauche, la pilule du dossier simulé, « Nouvelle simulation » en blanc, l'avatar
+          dans la ligne) ; à 40 px dessous, le rail des réglages en carte à gauche (280 px) et, à droite, le segmented des
+          vues puis les blocs, chacun titré hors de sa carte. */}
+      {/* Exactement la page Simulateur d'un dossier (6 déc. 2026, Jules : « la largeur de la page ; KFC Lyon, le petit chevron,
+          puis Simulateur ; le même layout, ce sont les deux mêmes pages ») : 20 px après le menu, 32 px du bord droit, l'en-tête
+          de 80 px avec le fil « dossier › Simulateur », le filet vertical le long du menu. */}
+      {typeof document !== "undefined" && createPortal(<span aria-hidden className="pointer-events-none fixed inset-y-0 z-30 hidden w-px bg-divider md:block" style={{ left: "var(--k-rail-largeur, 56px)" }} />, document.body)}
+      <div className={`w-full pb-16 pl-5 pr-8 max-md:px-4 ${isEtape2 ? 'blur-md' : ''}`}>
+        <header className="k-entete k-entree relative z-40 flex h-20 flex-wrap items-center gap-2.5">
+          {/* Venu d'un projet (« Simulateur complet ») : la flèche y ramène, par l'historique d'abord. */}
+          {projetDOrigine && (
+            <button type="button" onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate(`${createPageUrl("ProjetDetail")}?id=${projetDOrigine}`))}
+              aria-label="Revenir au projet" title="Revenir au projet" className="k-btn k-btn--verre k-btn--rond flex-none text-encre">
+              <ChevronLeft className="h-[18px] w-[18px]" strokeWidth={1.8} />
+            </button>
+          )}
+          <h1 className="k-titre-page m-0 mr-auto flex min-w-0 items-center gap-2 text-encre">
+            {/* Le nom du dossier simulé, atténué, puis le chevron et « Simulateur », au dessin du fil du dossier (WorkflowDeal). */}
+            <span className="min-w-0 max-w-[30vw] truncate bg-clip-text pb-[0.08em] text-transparent" style={{ backgroundImage: "linear-gradient(180deg, rgb(var(--k-brume-rgb)) 28%, rgb(var(--k-brume-rgb) / var(--k-titre-fondu-dossier, 0.22)) 88%)" }}>{selectedProject ? nomDossier : "Simulation libre"}</span>
+            <ChevronRight aria-hidden className="h-5 w-5 flex-none text-brume" strokeWidth={1.8} />
+            <span className="min-w-0 truncate bg-clip-text pb-[0.08em] text-transparent" style={{ backgroundImage: "linear-gradient(180deg, rgb(var(--k-encre-rgb)) 28%, rgb(var(--k-encre-rgb) / var(--k-titre-fondu-etape, 0.3)) 88%)" }}>Simulateur</span>
+          </h1>
+          {/* Le choix du dossier simulé, à gauche de la recherche (6 déc. 2026, Jules : « à gauche de la barre de recherche, le
+              dossier, et on peut en changer ») ; puis les gestes de l'en-tête du dossier : la recherche, le micro, Notes. Tout à
+              36 px, la hauteur de la recherche du dossier (`k-entete`) ; plus d'Export complet ni de Partager (même jour, Jules). */}
+          <Select value={selectedProjectId || "default"} onValueChange={(v) => { if (v === "default") { handleReset(); setSelectedProjectId(null); } else setSelectedProjectId(v); }}>
+            <SelectTrigger aria-label="Choisir le dossier simulé" title="Choisir le dossier simulé"
+              className="h-11 w-auto max-w-[280px] gap-2 rounded-full border-0 bg-panel pl-4 pr-3.5 text-[14px] text-encre shadow-[inset_0_0_0_1px_var(--k-bord-doux)] backdrop-blur-[18px] focus:ring-0">
+              <span className="text-ardoise">Dossier</span><span className="truncate">{selectedProject ? nomDossier : "Simulation libre"}</span>
+            </SelectTrigger>
+            <SelectContent className="bg-fond text-encre border-encre/[0.1]">
+              <SelectItem value="default">Simulation libre</SelectItem>
+              {availableProjects.map((p) => <SelectItem key={p.id} value={p.id}>{p.titre}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <span className="max-md:hidden"><RechercheDossiers /></span>
+          <BoutonMicro />
+          <BoutonNotes />
+            <button type="button" onClick={() => { handleReset(); setSelectedProjectId(null); }} className="k-btn k-btn--principal !pl-4 !text-[14px] !font-medium max-md:hidden">
+            <Plus className="h-[17px] w-[17px]" strokeWidth={2} />Nouvelle simulation
+          </button>
+          {avatarDansLaPage && <span className="-mt-1 flex max-md:hidden"><MenuProfil user={user} vue={vue} onDeconnexion={() => base44.auth.logout(window.location.origin + "/Connexion")} /></span>}
+        </header>
 
-          <main className={`relative flex-1 w-0 min-w-0 overflow-hidden ${VERRE}`}>
-            {/* Tab bar + actions */}
-            <div className="flex items-center justify-between gap-3 border-b border-trait px-3 h-10 relative z-10 max-md:h-auto max-md:py-1 max-md:overflow-x-auto max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden">
-              <div className="flex items-center gap-2 min-w-0">
-              {/* Venu d'un projet (« Simulateur complet ») : la flèche y ramène.
-                  L'historique d'abord, pour retrouver la page telle qu'on l'a
-                  quittée ; l'adresse du projet si on est arrivé ici directement. */}
-              {projetDOrigine && (
-                <button
-                  onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate(`${createPageUrl("ProjetDetail")}?id=${projetDOrigine}`))}
-                  aria-label="Revenir au projet"
-                  className="flex flex-shrink-0 items-center gap-1 px-3 h-8 rounded-full border border-trait text-craie hover:text-encre hover:border-encre/[0.25] text-sm font-medium transition-colors"
-                >
-                  <ChevronLeft className="w-3.5 h-3.5" /> Projet
-                </button>
-              )}
-              <div className="flex h-10 min-w-0 flex-shrink-0 items-center gap-4 overflow-x-auto max-md:h-9 max-md:flex-shrink">
-                {tabs.map((t) => {
-                  const active = activeTab === t.id;
-                  return (
-                    <button
-                      key={t.id}
-                      onClick={() => { setActiveTab(t.id); if (t.id !== "scenarios") setScenarioNegoPct(0); }}
-                      className={`flex h-full items-center whitespace-nowrap border-b-2 text-sm font-medium transition-colors ${active ? "k-sim-onglet-actif border-menthe text-encre" : "border-transparent text-ardoise hover:text-craie"}`}
-                      style={{ background: "transparent" }}
-                    >
-                      <span className="k-sim-onglet">{t.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              </div>
-              {/* Au téléphone, ni Excel, ni Partager, ni Reset (14 oct. 2026, Jules) : les réglages se font par la pilule du bas. */}
-              <div className="flex items-center gap-2 max-md:hidden">
-                <ExportExcelFullButton params={{ surface, loyerInitialHTHC, loyerSoumisTVA, tauxTVA, chargesCoproRefacturables, chargesCopropriete, taxeFonciereRefacturable, taxeFonciere, loyerRevalorise, anneeRevalorisation, revalorisationActive, gestionLocative, comptabilite, chargesDiverses, assurancePNE, fraisDossierBancaire, fraisCourtage, coutCreationSociete, vacancesLocatives, travauxBailleur, prixBienFAI, prixBienNegocie, tauxCommissionAgent, commissionAgentType, commissionAgentInclusFAI, tauxDroitsEnregistrement, tauxFeesKlocka, feesKlockaType, tauxIncentiveKlocka, apport, dureeCredit, tauxInteret, tauxAssuranceCredit, renegociationActive, anneeRenegociation, nouveauTauxRenegociation, iraRenegociation, indexation, anneeRevente, tauxCommissionAgentRevente, rendementBrutAcheteur, commissionAgentActive: selectedProject?.sim_commission_agent_active || false }} calculs={calculs} anneeRevente={anneeRevente} formatCurrency={formatCurrency} />
-                {isAdmin && (
-                  <button onClick={handleCopyShareLink} className="flex items-center gap-1.5 px-3 h-8 rounded-full border border-bord text-craie hover:text-encre hover:border-encre/[0.25] text-sm font-medium transition-colors">
-                    {linkCopied ? <Check className="w-3.5 h-3.5 text-menthe-clair" /> : <Link2 className="w-3.5 h-3.5" />}
-                    {linkCopied ? 'Copié' : 'Partager'}
-                  </button>
-                )}
-                <button onClick={handleReset} className="flex items-center gap-1.5 px-3 h-8 rounded-full border border-bord text-craie hover:text-encre hover:border-encre/[0.25] text-sm font-medium transition-colors">
-                  <RefreshCw className="w-3.5 h-3.5" /> Reset
-                </button>
-              </div>
-            </div>
-
-            <div key={`${activeTab}-${animKey}`} className="k-serie k-serie-leve p-4 max-md:pb-24 space-y-4 max-w-full overflow-hidden">
-              {negoActive && (
-                <div className="flex items-center gap-2 text-xs text-menthe bg-menthe/10 border border-menthe/25 rounded-lg px-3 py-2 animate-in fade-in slide-in-from-top-2 duration-500 ease-out">
-                  Négociation -{scenarioNegoPct}% appliquée : le tableau détaillé ci-dessous reflète ce scénario.
-                </div>
-              )}
-              {activeTab === "scenarios" ? (
-                <SimScenarios
-                  params={{ prixBienFAI, prixBienNegocieRef: prixBienNegocie, apport, tauxDroitsEnregistrement, tauxFeesKlocka, feesKlockaType, tauxIncentiveKlocka, fraisDossierBancaire, coutCreationSociete, fraisCourtage, dureeCredit, tauxInteret, loyerInitialHTHC, indexation, anneeRevente, tauxCommissionAgentRevente, rendementBrutAcheteur }}
-                  formatCurrency={formatCurrency}
-                  selectedNiveau={scenarioNegoPct}
-                  onSelectNiveau={setScenarioNegoPct}
-                />
-              ) : activeTab === "avance" ? (
-                <SimParametresAvances
-                  values={values}
-                  advanced={advanced}
-                  calculs={calculs}
-                  formatCurrency={formatCurrency}
-                />
-              ) : (
-                <>
-                  {activeTab !== "revente" && (
-                    <SimBudgetDonut calculs={calculs} prixBienNegocie={prixBienNegocie} formatCurrency={formatCurrency} />
-                  )}
-                  <SimKpiRow calculs={calculs} anneeRevente={anneeRevente} formatCurrency={formatCurrency} />
-                  {activeTab === "revente" ? (
-                    <SimReventeSynthese calculs={calculs} anneeRevente={anneeRevente} formatCurrency={formatCurrency} />
-                  ) : (
-                    <SimChartCarousel calculs={calculs} anneeRevente={anneeRevente} formatCurrency={formatCurrency} />
-                  )}
-                </>
-              )}
-              {activeTab !== "avance" && (
-                <SimDataTable calculs={calculs} anneeRevente={anneeRevente} formatCurrency={formatCurrency} dureeCredit={values.dureeCredit} />
-              )}
-              <p className="text-[11px] text-brume italic px-1">Cet outil est utilisé dans une démarche de projection financière, il ne pourra être reproché à Klocka du non respect de ces projections en cas d'acquisition et d'exploitation.</p>
-            </div>
-          </main>
-        </div>
+        {/* Le cadre commun à tous les simulateurs (5 déc. 2026, Jules : « exactement pareil dans la pré-analyse ») :
+            SimulateurCadre. */}
+        {/* Exactement le simulateur du dossier (6 déc. 2026, Jules : « dans la page Simulateur, exactement comme dans la page
+            dossier ») : `k-sim-nu` (tableaux, graphiques, cartes au dessin du dossier), les vues à droite et « Budget total » sur
+            leur ligne. */}
+        <SimulateurCadre className="k-sim-nu k-entree mt-3 max-md:mt-6" idCadre="page" vuesADroite titreAGauche={activeTab === "graphiques" ? "Budget total" : null}
+          rail={rail} vue={activeTab} onVue={(v) => { setActiveTab(v); if (v !== "scenarios") setScenarioNegoPct(0); setAnimKey((k) => k + 1); }}
+          parametres={{ ...parametresCalcul, prixBienNegocie: prixBienNegocieEffectif }} calculs={calculs} anneeRevente={anneeRevente} prixBienNegocie={prixBienNegocieEffectif}
+          nego={{ prixRef: prixBienNegocie, niveau: scenarioNegoPct, onNiveau: setScenarioNegoPct }}
+          onChange={onChange} formatCurrency={formatCurrency} advanced={advanced} contexteIA={contexteDuProjet(selectedProject)} nomProjet={selectedProject?.titre || null}
+          bandeaux={negoActive && <span className="k-pastille self-start">Négociation −{scenarioNegoPct} % appliquée : le tableau ci-dessous suit ce scénario.</span>}
+          hypotheses={lignesHypotheses({ ...values, apport }, DEFAUTS_SIMULATEUR)}
+          avances={<SimParametresAvances values={values} advanced={advanced} calculs={calculs} formatCurrency={formatCurrency} />}
+          actions={null} />
+        <p className="m-0 mt-4 px-1 text-[12px] text-ardoise">Projection financière : hypothèses par défaut du simulateur là où le dossier est muet. Elle ne pourra être reprochée à Klocka en cas d'acquisition et d'exploitation.</p>
       </div>
     </div>
   );

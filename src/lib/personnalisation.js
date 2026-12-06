@@ -23,7 +23,8 @@ export const CLAIR = "clair";
 
 export const DEFAUT = Object.freeze({
   mode: "sombre", // sombre | clair | appareil
-  accent: "menthe",
+  // Le bouton principal blanc de la refonte « tableau de bord » (4 déc. 2026) : l'accent « blanc » par défaut.
+  accent: "blanc",
   // La couleur d'accent personnalisée, enregistrée (9 oct. 2026) : on la retrouve même après être revenu à une teinte proposée.
   accent_perso: null,
   fond_sombre: "noir", // noir (chaud, maquette) | profond (noir pur) | anthracite
@@ -34,7 +35,11 @@ export const DEFAUT = Object.freeze({
   barre_clair: "origine",
   halo: false,
   surfaces: "verre", // verre | plein
-  police: "instrument", // instrument | inter | figtree | montserrat | systeme
+  police: "inter", // inter (défaut depuis la refonte du 4 déc. 2026) | instrument | figtree | montserrat | systeme
+  // La teinte du halo en haut de l'écran (réglage « Couleur » de la carte profil, refonte du 4 déc. 2026).
+  halo_teinte: "sauge", // sauge (Basalte) | pervenche (Prusse) | bleu (Azur) | klocka (Émeraude) | rose (Framboise) | graphite (Graphite) | petrole (Pétrole)
+  // La version du design : 2 = refonte « tableau de bord ». Un réglage d'avant est remis une fois aux défauts visuels.
+  design: 2,
   boutons: "pilule", // pilule | arrondi | carre
   taille: 100, // 90 | 100 | 110 | 120
   animations: "normales", // normales | reduites
@@ -62,7 +67,8 @@ export const OPTIONS = {
   fond_clair: [["perle", "Gris perle"], ["blanc", "Blanc"]],
   halo: [[true, "Avec"], [false, "Sans"]],
   surfaces: [["verre", "Verre translucide"], ["plein", "Aplats opaques"]],
-  police: [["instrument", "Instrument Sans"], ["inter", "Inter"], ["figtree", "Figtree"], ["montserrat", "Montserrat"], ["systeme", "Celle du système"]],
+  halo_teinte: [["sauge", "Basalte"], ["pervenche", "Prusse"], ["bleu", "Azur"], ["klocka", "Émeraude"], ["rose", "Framboise"], ["graphite", "Graphite"], ["petrole", "Pétrole"]],
+  police: [["inter", "Inter"], ["instrument", "Instrument Sans"], ["figtree", "Figtree"], ["montserrat", "Montserrat"], ["systeme", "Celle du système"]],
   boutons: [["pilule", "Pilules"], ["arrondi", "Angles arrondis"], ["carre", "Carrés"]],
   taille: [[90, "90 %"], [100, "100 %"], [110, "110 %"], [120, "120 %"]],
   animations: [["normales", "Normales"], ["reduites", "Réduites"]],
@@ -82,7 +88,7 @@ export const PERSONNAGES_HAKA = { "haka-1": "/avatars/haka/haka-1.png", "haka-2"
 /** Les polices, telles que le CSS les lit. Toutes sont déjà chargées (index.html). */
 export const POLICES = {
   instrument: "'Instrument Sans', Inter, system-ui, sans-serif",
-  inter: "Inter, 'Instrument Sans', system-ui, sans-serif",
+  inter: "Inter, system-ui, sans-serif",
   figtree: "Figtree, 'Instrument Sans', system-ui, sans-serif",
   montserrat: "Montserrat, 'Instrument Sans', system-ui, sans-serif",
   systeme: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
@@ -93,6 +99,12 @@ const CHOIX = Object.fromEntries(Object.entries(OPTIONS).map(([k, liste]) => [k,
 /** Des préférences complètes et sûres : ce qui manque ou n'existe pas retombe sur le défaut. */
 export function normaliser(brut) {
   const p = { ...DEFAUT, ...(brut && typeof brut === "object" ? brut : {}) };
+  // La refonte « tableau de bord » (4 déc. 2026, Jules) : un réglage gardé d'avant reprend une fois l'accent blanc, Inter,
+  // le fond et les surfaces d'origine ; ce qu'on choisit ensuite reste.
+  if (brut && typeof brut === "object" && !(Number(brut.design) >= 2)) {
+    Object.assign(p, { accent: "blanc", police: "inter", fond_sombre: "noir", fond_clair: "perle", surfaces: "verre", barre_sombre: "origine", barre_clair: "origine", design: 2 });
+  }
+  p.design = 2;
   p.taille = Number(p.taille);
   p.halo = p.halo !== false && p.halo !== "false";
   for (const t of ["sombre", "clair"]) {
@@ -244,7 +256,8 @@ export function famille(cle, theme) {
   const clair = theme === CLAIR;
   const base = hexVersRgb(accentHex(cle, theme));
   // Un accent pâle en clair (la pervenche, 5 nov. 2026 : Jules ne veut pas d'indigo) porte un texte sombre, pas blanc.
-  const sur = clair && luminance(base) < 0.35 ? [255, 255, 255] : luminosite(base, -0.55);
+  // Un accent presque blanc (le « blanc » de la refonte) porte du noir.
+  const sur = clair && luminance(base) < 0.35 ? [255, 255, 255] : luminance(base) > 0.7 ? [0, 0, 0] : luminosite(base, -0.55);
   return {
     menthe: base,
     "menthe-clair": luminosite(base, clair ? -0.08 : 0.14),
@@ -347,7 +360,8 @@ export function appliquerPrefs(brut) {
   // menthe elle-même reste aux valeurs de la feuille de style.
   // En clair, la menthe aussi est recalculée : tous les accents y restent pastel, comme la pervenche (10 nov. 2026,
   // Jules), et la feuille de style garde l'ancienne menthe foncée pour le premier affichage.
-  const fam = p.accent === "menthe" && !clair ? null : famille(p.accent, theme);
+  // Le blanc est l'accent de la feuille de style, dans les deux thèmes : rien à poser.
+  const fam = p.accent === "blanc" ? null : famille(p.accent, theme);
   for (const nom of ["menthe", "menthe-clair", "menthe-survol", "menthe-fonce", "menthe-texte", "sur-menthe", "menthe-pale", "sur-menthe-pale", "ecrire"]) {
     poser(`--k-${nom}-rgb`, fam ? triplet(fam[nom]) : null);
   }
@@ -402,11 +416,12 @@ export function appliquerPrefs(brut) {
   poser("--k-barre-relief-rgb", barreChoisie ? cran(0.07) : null);
 
   // La police : la même partout, ALX compris, dès qu'on en choisit une.
-  const police = p.police === "instrument" ? null : POLICES[p.police];
+  const police = p.police === "inter" ? null : POLICES[p.police];
   poser("--k-police", police);
   poser("--k-police-alx", police);
 
   racine.dataset.halo = p.halo ? "1" : "0";
+  racine.dataset.haloTeinte = p.halo_teinte;
   racine.dataset.boutons = p.boutons;
   racine.dataset.animations = p.animations;
   racine.dataset.assistant = p.assistant;

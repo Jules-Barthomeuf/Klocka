@@ -1,5 +1,6 @@
 import React from "react";
 import { titreSansAdresse } from "@/lib/titre-projet";
+import { villeDuProjet } from "@/lib/adresse-projet";
 import { rendementGlobalNetDuProjet } from "@/components/simulator/CalculFinancier";
 import { Statut } from "@/components/mandataire/elements";
 import { nombreForce } from "./EditionEnPlace";
@@ -107,40 +108,41 @@ export default function CarteProjet({ project, onOuvrir, onEtapeSuivante = null,
   const rang = Math.max(0, ETAPES_PROJET.indexOf(project.statut || "prospect"));
   const derniere = rang >= ETAPES_PROJET.length - 1;
 
-  // La carte de la page Projets de l'équipe (14 nov. 2026, Jules, puis la planche « Projets », vue Givré : « voici le design
-  // des cards dans projets que je veux ») : une carte de verre givré, la photo posée dedans à 8 px du bord (rayon 10), le
-  // nom et l'adresse à gauche, le prix (FAI) et le rendement en pastille à droite, en blanc sous un voile. Sous la photo,
-  // une ligne : les clients possibles (le pied) et le menu ⋯ des gestes. L'avatar du conseiller en haut à droite.
+  // La carte de la page Projets de l'équipe, à la maquette (4 déc. 2026, Jules, Klocka-page-projets.html) : une carte
+  // `panel` de rayon 28 (marges 10), la photo de 220 px dedans (rayon 20) sous un voile qui fonce vers le bas ; sur la
+  // photo, le nom (DM Sans 22) et le prix FAI (DM Sans 22, € plus petit) sur une ligne, « Ville · rue » et le rendement net
+  // sur la suivante, le rendement en `pos` et gras à partir de 7 %. Dessous, une ligne : les clients possibles (le pied) et
+  // le menu ⋯ des gestes. Remplace la carte de verre givré du 14 nov.
   const prixFai = Number(project.sim_prix_bien_fai) || Number(project.prix_acquisition) || prixRevient;
-  if (compacte) return (
-    <div onClick={(e) => { if (onOuvrir && !e.target.closest("button, a, input, select, textarea, label, [role=menu]")) onOuvrir(); }}
-      className={`k-carte-givre group relative flex flex-col ${onOuvrir ? "cursor-pointer" : ""}`}>
-      <div className="k-sur-photo relative h-[230px] overflow-hidden rounded-[10px] max-md:h-[200px]">
-        {photo
-          ? <img src={photo} alt="" loading="lazy" onError={() => setPhotoKo(true)} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.02]" />
-          : <TramePhoto mot="" />}
-        <div className="pointer-events-none absolute inset-0" style={{ background: "linear-gradient(to top, rgba(10,11,11,0.92) 0%, rgba(10,11,11,0.6) 42%, rgba(10,11,11,0.1) 72%, rgba(10,11,11,0.2) 100%)" }} />
-        {/* L'avatar sans bord blanc (14 nov. 2026, Jules). */}
-        {avatar && <img src={avatar} alt="Conseiller" className="absolute right-3 top-3 h-7 w-7 rounded-full object-cover" />}
-        <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 px-4 pb-3.5">
-          <div className="min-w-0">
-            <h2 className="m-0 truncate text-[19px] font-normal leading-[1.2] tracking-[-0.01em] text-white">{titreSansAdresse(project.titre, project.adresse_complete)}</h2>
-            {project.adresse_complete && <p className="m-0 mt-0.5 truncate text-[13px] text-white/65">{project.adresse_complete}</p>}
+  if (compacte) {
+    const lieu = ligneLieu(project);
+    return (
+      <article onClick={(e) => { if (onOuvrir && !e.target.closest("button, a, input, select, textarea, label, [role=menu]")) onOuvrir(); }}
+        title={onOuvrir ? "Ouvrir le projet" : undefined}
+        className={`k-entree group flex flex-col rounded-carte border border-card-border bg-panel px-2.5 pb-3 pt-2.5 shadow-[inset_0_1px_0_rgb(255_255_255/0.06),0_20px_44px_rgb(0_0_0/0.5)] transition-colors hover:border-bord-vif ${onOuvrir ? "cursor-pointer" : ""}`}>
+        <div className="k-sur-photo relative h-[220px] overflow-hidden rounded-[20px] bg-ctl">
+          {photo
+            ? <img src={photo} alt="" loading="lazy" onError={() => setPhotoKo(true)} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]" />
+            : <TramePhoto mot="" />}
+          <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: "linear-gradient(0deg, rgb(0 0 0 / 0.78) 0%, rgb(0 0 0 / 0.45) 38%, rgb(0 0 0 / 0.08) 72%, rgb(0 0 0 / 0) 100%)" }} />
+          <div className="absolute inset-x-[18px] bottom-4 grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3.5 gap-y-0.5 text-white">
+            <h3 className="m-0 min-w-0 truncate font-titre text-[22px] font-medium leading-[26px] tracking-[-0.015em]" title={project.titre}>{titreSansAdresse(project.titre, project.adresse_complete)}</h3>
+            <PrixCarte valeur={prixFai} />
+            <p className={`m-0 min-w-0 truncate text-[14px] leading-5 ${lieu ? "text-white/[0.78]" : "text-white/60"}`}>{lieu || "Ville et adresse à compléter"}</p>
+            <p className={`m-0 justify-self-end whitespace-nowrap text-[14px] tabular-nums leading-5 ${rendement >= 7 ? "font-semibold text-pos" : "text-white/[0.78]"}`}>
+              {rendement > 0 ? `${Number(rendement).toFixed(1).replace(".", ",")} % net` : ""}
+            </p>
           </div>
-          <div className="flex flex-none flex-col items-end">
-            <p className="m-0 text-[17px] tabular-nums leading-[1.2] text-white">{formatPrix(prixFai)}</p>
-            {rendement > 0 && <p className="m-0 mt-0.5 rounded-full bg-menthe/[0.18] px-2 py-0.5 text-[13.5px] tabular-nums text-menthe">{Number(rendement).toFixed(1).replace(".", ",")} % net</p>}
-          </div>
+          {actions && <div className="absolute left-3 top-3 flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 max-md:hidden">{actions}</div>}
         </div>
-        {actions && <div className="absolute left-3 top-3 flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 max-md:hidden">{actions}</div>}
-      </div>
-      <div className="flex min-h-[44px] items-center gap-2.5 pl-2">
-        <div className="min-w-0 flex-1">{pied}</div>
-        {menu}
-      </div>
-      {dessous}
-    </div>
-  );
+        <div className="flex min-h-[44px] items-center gap-2.5 pl-2.5 pr-1.5 pt-3 text-[14px] leading-5">
+          <div className="min-w-0 flex-1">{pied}</div>
+          {menu}
+        </div>
+        {dessous}
+      </article>
+    );
+  }
 
   return (
     // Plus de boutons « Ouvrir le projet » ni « Étape suivante » sous la carte (19 oct. 2026, Jules) : la carte entière
@@ -197,4 +199,41 @@ export default function CarteProjet({ project, onOuvrir, onEtapeSuivante = null,
       </div>
     </div>
   );
+}
+
+/** Le prix de la carte Projets (maquette du 4 déc. 2026) : les milliers espacés, le € plus petit ; « Prix à définir » sans prix. */
+function PrixCarte({ valeur }) {
+  const n = Math.round(Number(valeur) || 0);
+  if (n <= 0) return <span className="justify-self-end whitespace-nowrap font-titre text-[14px] leading-[26px] text-white/[0.78]">Prix à définir</span>;
+  const groupes = n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ").split(" ");
+  return (
+    <span className="justify-self-end whitespace-nowrap font-titre text-[22px] leading-[26px] tracking-[-0.02em] tabular-nums">
+      {groupes.map((g, i) => <span key={i} className={i < groupes.length - 1 ? "mr-[0.3em]" : ""}>{g}</span>)}
+      <span className="text-[15px] opacity-80"> €</span>
+    </span>
+  );
+}
+
+/**
+ * « Ville · rue » sous le nom (maquette Projets) : la ville du projet, l'arrondissement de Paris, Lyon ou Marseille lu dans
+ * le code postal (75004 → Paris 4e), puis la rue (l'adresse avant sa virgule).
+ */
+export function ligneLieu(p) {
+  const adresse = String(p?.adresse_complete || "").trim();
+  // Sans adresse ni secteur, la fin du titre n'est pas une ville (« Boulangerie - Murs commerciaux »).
+  if (!adresse && !String(p?.ville_secteur_champ1 || "").trim()) return null;
+  let ville = villeDuProjet(p) || (adresse.match(/\b\d{5}\s+([^,]+)$/) || [])[1] || null;
+  const cp = (adresse.match(/\b(75|69|13)(\d{3})\b/) || []);
+  if (ville && cp[0]) {
+    const arr = Number(cp[2]) % 100;
+    const nomVille = { 75: "Paris", 69: "Lyon", 13: "Marseille" }[cp[1]];
+    if (arr >= 1 && arr <= 20 && ville.toLowerCase().startsWith(nomVille.toLowerCase())) ville = `${nomVille} ${arr}${arr === 1 ? "er" : "e"}`;
+  } else if (ville && /^(paris|lyon|marseille)$/i.test(ville)) {
+    // Sans code postal, l'arrondissement écrit dans le titre (« Paris 1er Arrondissement »).
+    const m = `${p?.titre || ""} ${p?.ville_secteur_champ1 || ""}`.match(new RegExp(`${ville}\\s+(\\d{1,2})\\s*(er|e|ème|eme)\\b`, "i"));
+    if (m && Number(m[1]) >= 1 && Number(m[1]) <= 20) ville = `${ville} ${m[1]}${m[1] === "1" ? "er" : "e"}`;
+  }
+  const rue = adresse.split(",")[0].trim();
+  const rueSeule = rue && (!ville || rue.toLowerCase() !== ville.toLowerCase()) ? rue : "";
+  return [ville, rueSeule].filter(Boolean).join(" · ") || null;
 }

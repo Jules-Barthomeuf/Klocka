@@ -535,7 +535,9 @@ export default function ProjetContent({ project, isAdmin = false, showAsClient =
           // Au téléphone, une seule rangée : les onglets défilent, le
           // simulateur garde sa place à droite sous un nom court.
           <div className={`${ongletsCollants ? `sticky top-0 ${isPublic ? "" : "max-md:top-[var(--k-haut-mobile,3.5rem)]"}` : "relative"} z-30 -mx-2 mb-10 max-md:mb-7 flex flex-wrap max-md:flex-nowrap items-center justify-between gap-4 max-md:gap-2 px-2 py-3`}>
-          <TabsList className="h-auto max-w-full max-md:min-w-0 max-md:flex-shrink inline-flex justify-start gap-1 overflow-x-auto rounded-full border border-trait bg-surface-pleine/60 backdrop-blur-xl p-[5px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ WebkitOverflowScrolling: 'touch' }}>
+          {/* Au dessin des onglets du simulateur (5 déc. 2026, Jules : « la navigation dans le projet, dans le bon style ») :
+              le `k-seg`, fond `ctl`, la pastille `seg-on` de l'onglet ouvert qui glisse d'un onglet à l'autre. */}
+          <TabsList className="h-10 max-w-full max-md:min-w-0 max-md:flex-shrink inline-flex items-center justify-start gap-[3px] overflow-x-auto rounded-full border-0 bg-ctl p-[3px] backdrop-blur-xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ WebkitOverflowScrolling: 'touch' }}>
             {[
               ...ongletsVisibles,
               // Onglets ajoutés par l'éditeur (simulateur…) : la barre les
@@ -543,13 +545,14 @@ export default function ProjetContent({ project, isAdmin = false, showAsClient =
               ...ongletsSupplementaires.map((o) => ({ v: o.value, l: o.label })),
             ].map(({ v, l }) => (
               // Au survol d'un onglet, en Éditeur, l'œil le masque ou le réaffiche pour le client (16 nov. 2026, Jules).
-              <TabsTrigger key={v} value={v} title={masquesOnglets.has(v) ? "Onglet masqué pour le client" : undefined} className={`group/onglet relative ${masquesOnglets.has(v) ? "[&>.k-nom]:line-through [&>.k-nom]:opacity-50 " : ""}h-9 rounded-full border-0 bg-transparent px-4 py-0 text-[14px] normal-case tracking-normal whitespace-nowrap text-craie shadow-none transition-colors duration-200 hover:text-encre data-[state=active]:bg-menthe data-[state=active]:text-sur-menthe data-[state=active]:shadow-none data-[state=active]:hover:bg-encre data-[state=active]:hover:text-fond after:hidden`}>
-                <span className="k-nom">{l}</span>
+              <TabsTrigger key={v} value={v} title={masquesOnglets.has(v) ? "Onglet masqué pour le client" : undefined} className={`group/onglet relative ${masquesOnglets.has(v) ? "[&>.k-nom]:line-through [&>.k-nom]:opacity-50 " : ""}h-[34px] rounded-full border-0 !bg-transparent px-3.5 py-0 text-[14px] normal-case tracking-normal whitespace-nowrap text-ardoise shadow-none transition-colors duration-300 hover:text-encre data-[state=active]:text-encre data-[state=active]:shadow-none after:hidden`}>
+                {ongletActif === v && <motion.span layoutId="projet-onglet-actif" transition={{ type: "spring", stiffness: 420, damping: 40 }} className="absolute inset-0 rounded-full bg-seg-on" aria-hidden="true" />}
+                <span className="k-nom relative">{l}</span>
                 {enEditionPage && ONGLETS_BASE.some((o) => o.v === v) && (
                   <span role="button" tabIndex={-1} aria-label={masquesOnglets.has(v) ? `Afficher l'onglet ${l}` : `Masquer l'onglet ${l}`} title={masquesOnglets.has(v) ? "Afficher l'onglet pour le client" : "Masquer l'onglet pour le client"}
                     onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
                     onClick={(e) => { e.preventDefault(); e.stopPropagation(); basculerOnglet(v); }}
-                    className={`ml-1.5 -mr-1.5 inline-grid h-5 w-5 place-items-center rounded-full transition-opacity hover:bg-encre/15 group-hover/onglet:opacity-100 ${masquesOnglets.has(v) ? "opacity-70" : "opacity-0"}`}>
+                    className={`relative ml-1.5 -mr-1.5 inline-grid h-5 w-5 place-items-center rounded-full transition-opacity hover:bg-encre/15 group-hover/onglet:opacity-100 ${masquesOnglets.has(v) ? "opacity-70" : "opacity-0"}`}>
                     {masquesOnglets.has(v) ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
                   </span>
                 )}
@@ -558,16 +561,16 @@ export default function ProjetContent({ project, isAdmin = false, showAsClient =
             {/* « IA » à droite de Documents, dans l'éditeur (16 nov. 2026, Jules) : un clic ouvre le chat du projet. */}
             {onIA && (
               <button type="button" onClick={onIA} aria-pressed={iaOuverte} title={iaOuverte ? "Fermer le chat" : "Ouvrir le chat"}
-                className={`inline-flex h-9 flex-none items-center gap-1.5 rounded-full px-4 text-[14px] transition-colors duration-200 ${iaOuverte ? "bg-encre/10 text-encre" : "text-craie hover:text-encre"}`} style={iaOuverte ? undefined : { background: "transparent" }}>
+                className={`inline-flex h-[34px] flex-none items-center gap-1.5 rounded-full px-3.5 text-[14px] transition-colors duration-300 ${iaOuverte ? "bg-seg-on text-encre" : "text-ardoise hover:text-encre"}`} style={iaOuverte ? undefined : { background: "transparent" }}>
                 <Sparkles className="h-3.5 w-3.5 text-menthe" strokeWidth={1.8} />IA
               </button>
             )}
           </TabsList>
-          <div className="max-md:flex-shrink-0 rounded-full border border-trait bg-surface-pleine/60 backdrop-blur-xl p-[5px]">
+          <div className="max-md:flex-shrink-0">
             <button
               onClick={isPublic ? openPublicSimulator : ouvrirSimulateur}
               aria-pressed={simulateurDansLaPage ? ongletActif === "simulateur" : undefined}
-              className="h-9 rounded-full bg-menthe px-4 max-md:px-3.5 text-[14px] text-sur-menthe transition-colors duration-200 hover:bg-encre hover:text-fond max-md:whitespace-nowrap"
+              className="k-btn k-btn--principal !h-10 !text-[14px] !font-medium max-md:!px-3.5 max-md:whitespace-nowrap"
             >
               <span className="max-md:hidden">Simulateur complet →</span>
               <span className="md:hidden">Simulateur</span>

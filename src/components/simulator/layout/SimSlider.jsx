@@ -1,21 +1,21 @@
 import React, { useState } from "react";
 
-// Les curseurs et leur ligne à la couleur système, l'accent du compte (10 nov. 2026, Jules).
+// Les curseurs de la maquette du simulateur (4 déc. 2026, Jules) : une piste de 2 px, vide en `--k-border`, remplie
+// à l'encre, et un pouce rond de 14 px à l'encre, sans liseré. Avant, à l'accent du compte (10 nov. 2026).
 const sliderStyle = `
 .sim-slider-input{
   -webkit-appearance:none; appearance:none;
-  height:4px; border-radius:9999px; outline:none; cursor:pointer;
+  height:2px; border-radius:9999px; outline:none; cursor:pointer;
 }
 .sim-slider-input::-webkit-slider-thumb{
   -webkit-appearance:none; appearance:none;
   width:14px; height:14px; border-radius:50%;
-  background:rgb(var(--k-menthe-rgb)); border:2px solid rgb(var(--k-fond-rgb));
-  cursor:pointer; margin-top:0;
-  box-shadow:0 0 0 1px rgb(var(--k-menthe-rgb));
+  background:var(--k-ink); border:0;
+  cursor:grab; margin-top:0;
 }
 .sim-slider-input::-moz-range-thumb{
   width:14px; height:14px; border-radius:50%;
-  background:rgb(var(--k-menthe-rgb)); border:2px solid rgb(var(--k-fond-rgb)); cursor:pointer;
+  background:var(--k-ink); border:0; cursor:grab;
 }
 .sim-slider-input:disabled{ opacity:0.4; cursor:not-allowed; }
 @media (max-width: 767px){
@@ -33,7 +33,10 @@ export default function SimSlider({ label, value, onChange, min, max, step = 1, 
   const [draft, setDraft] = useState("");
 
   const pct = max > min ? ((value - min) / (max - min)) * 100 : 0;
-  const display = typeof value === "number" ? new Intl.NumberFormat("fr-FR").format(value) : value;
+  // Le même format qu'à droite (5 déc. 2026) : « 295 000 » à espaces simples, puis l'unité en 12 px `ardoise`, détachée
+  // (« 3,9 % », « 20 ans ») ; avant, « 295000 € » et « 3,9% », l'unité à la taille du chiffre.
+  const display = typeof value === "number" ? new Intl.NumberFormat("fr-FR").format(value).replace(/[\u202f\u00a0]/g, " ") : value;
+  const u = String(unit || "").trim();
 
   const beginEdit = () => {
     if (disabled) return;
@@ -47,9 +50,11 @@ export default function SimSlider({ label, value, onChange, min, max, step = 1, 
   };
 
   return (
-    <div className="py-1.5 max-md:py-2.5">
-      <div className="flex items-center justify-between text-[12.5px] max-md:text-[13.5px] leading-tight">
-        <span className={`truncate pr-2 ${alerte ? "text-alerte" : "text-ardoise"}`}>{label}</span>
+    // Une ligne de la maquette (4 déc. 2026) : libellé 14 px gris à gauche, valeur en DM Sans 15 px à droite, la piste
+    // 10 px dessous.
+    <div className="pb-[11px] pt-[9px]">
+      <div className="flex items-baseline justify-between gap-2.5 text-[13px] leading-tight">
+        <span className={`truncate ${alerte ? "text-alerte" : "text-ardoise"}`}>{label}</span>
         {editing ? (
           <input
             autoFocus
@@ -58,15 +63,16 @@ export default function SimSlider({ label, value, onChange, min, max, step = 1, 
             onChange={(e) => setDraft(e.target.value)}
             onBlur={commit}
             onKeyDown={(e) => { if (e.key === "Enter") commit(); if (e.key === "Escape") setEditing(false); }}
-            className="sim-num-input bg-fond text-encre text-right text-[12.5px] max-md:text-[16px] w-24 px-1.5 py-0.5 rounded border border-menthe/40 outline-none tabular-nums transition-all duration-300 ease-out animate-in fade-in zoom-in-95"
+            className="sim-num-input w-28 rounded border border-trait bg-transparent px-1.5 py-0.5 text-right font-titre text-[14px] leading-5 text-encre outline-none tabular-nums transition-all duration-300 ease-out animate-in fade-in zoom-in-95 max-md:text-[16px]"
           />
         ) : (
           <button
             onClick={beginEdit}
-            className={`tabular-nums font-medium max-md:py-1 transition-all duration-300 ease-out ${alerte ? "text-alerte" : muted ? "text-craie" : "text-encre"} ${disabled ? "cursor-not-allowed opacity-60" : "cursor-text hover:underline hover:text-menthe"}`}
+            className={`whitespace-nowrap font-titre text-[14px] font-normal leading-5 tabular-nums transition-colors max-md:py-1 ${alerte ? "text-alerte" : muted ? "text-craie" : "text-encre"} ${disabled ? "cursor-not-allowed opacity-60" : "cursor-text hover:underline"}`}
+            style={{ background: "transparent" }}
             aria-label={alerte || "Cliquer pour modifier"} title={alerte || "Cliquer pour modifier"}
           >
-            {display}{unit}
+            {display}{u && <span className="ml-[0.25em] text-[12px] text-ardoise">{u}</span>}
           </button>
         )}
       </div>
@@ -78,8 +84,8 @@ export default function SimSlider({ label, value, onChange, min, max, step = 1, 
         value={value}
         disabled={disabled}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="sim-slider-input w-full mt-1.5 max-md:mt-3"
-        style={{ background: alerte ? `linear-gradient(to right, rgb(var(--k-alerte-rgb)) ${pct}%, rgb(var(--k-alerte-rgb) / 0.18) ${pct}%)` : `linear-gradient(to right, rgb(var(--k-menthe-rgb)) ${pct}%, rgb(var(--k-encre-rgb) / 0.14) ${pct}%)` }}
+        className="sim-slider-input mt-[16px] block w-full max-md:mt-4"
+        style={{ background: alerte ? `linear-gradient(to right, rgb(var(--k-alerte-rgb)) ${pct}%, rgb(var(--k-alerte-rgb) / 0.18) ${pct}%)` : `linear-gradient(to right, var(--k-ink) ${pct}%, var(--k-border) ${pct}%)` }}
       />
       {alerte && <p className="m-0 mt-1 text-[11px] text-alerte">{alerte}</p>}
       <style>{sliderStyle}</style>

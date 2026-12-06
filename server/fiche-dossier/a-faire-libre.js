@@ -30,8 +30,11 @@ export async function ajouterAFaire(texte, user, { suggerer = suggererPourLier, 
   const manuelle = echeance !== undefined;
   const quand = manuelle ? null : lireEcheance(texte);
   const jour = manuelle ? (/^\d{4}-\d{2}-\d{2}$/.test(String(echeance || '')) ? String(echeance) : null) : quand ? jourParis(quand) : null;
-  const proposes = await suggerer({ texte }, user).catch(() => []);
-  const bien = (proposes || []).find((x) => x.genre === 'bien' && /^(deal|projet):/.test(x.cle || ''));
+  // `suggererPourLier` rend { surs, choix } : seuls les biens sûrs se rattachent (4 déc. 2026, Jules : « Demander des
+  // documents pour Suez lundi » renvoyait « (proposes || []).find is not a function »).
+  const r = await suggerer({ texte }, user).catch(() => null);
+  const proposes = Array.isArray(r) ? r : r?.surs || [];
+  const bien = proposes.find((x) => x.genre === 'bien' && /^(deal|projet):/.test(x.cle || ''));
   const [genre, id] = bien ? bien.cle.split(':') : [null, null];
   return poserProchaineAction({ dealId: genre === 'deal' ? id : null, projetId: genre === 'projet' ? id : null, quoi: titre, echeance: jour, user });
 }

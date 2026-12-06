@@ -82,6 +82,8 @@ const instantane = (l) => ({ cle: l.cle, agence_id: l.agence_id || null, agent_i
 
 /** Pure : une relance du lot est faite si l'analyste a appelé l'agent ce jour-là, ou si elle n'est plus due. */
 export function estFaite(item, { appelsDuJour = [], duesCles = new Set() } = {}) {
+  // « Fait » à la main (4 déc. 2026, maquette Klocka-page-relances) : la relance faite autrement qu'au téléphone.
+  if (item?.faite_main) return true;
   if (appelsDuJour.some((x) => (item.agent_id && x.agent_id === item.agent_id) || (item.agence_id && x.agence_id === item.agence_id))) return true;
   return !duesCles.has(item.cle);
 }
@@ -150,6 +152,8 @@ export async function mesRelances(user, { maintenantD = new Date(), plus = false
     // Toutes celles du jour faites (ou supprimées) : « Bravo » et, s'il en reste, « 5 de plus ».
     terminees: items.length > 0 && faites === lignes.length,
     restantes: ordre.filter((l) => !dansLeLot.has(l.cle)).length,
+    // Les suivantes, hors du lot, pour « Tout voir » (4 déc. 2026, Jules : « voir d'autres relances qu'on peut faire »).
+    suivantes: ordre.filter((l) => !dansLeLot.has(l.cle)).slice(0, 15).map(instantane),
     questions: qs.slice(0, 5),
     questions_total: qs.length,
   };
@@ -351,6 +355,15 @@ export async function supprimerRelance(cle, user, { maintenantD = new Date() } =
   retirerDesRelances([cle], user, { maintenantD });
   Records.update(LOT, lot.id, { items: lot.items.map((x) => (x.cle === cle ? { ...x, supprimee: true } : x)) });
   return { ok: true, avant };
+}
+
+/** « Fait » : la relance compte comme faite dans le lot du jour, sans appel (un mail, un message, fait ailleurs). */
+export function marquerFaite(cle, user, { maintenantD = new Date() } = {}) {
+  const moi = bas(user?.email);
+  const lot = Records.filter(LOT, { par: moi, jour: R.jourDe(maintenantD) })[0];
+  if (!(lot?.items || []).some((x) => x.cle === cle && !x.supprimee)) return { ok: false, error: 'Cette relance n\'est pas dans les tiennes du jour.' };
+  Records.update(LOT, lot.id, { items: lot.items.map((x) => (x.cle === cle ? { ...x, faite_main: true } : x)) });
+  return { ok: true };
 }
 
 /** « Annuler » : la relance revient comme avant, dans le lot du jour. */

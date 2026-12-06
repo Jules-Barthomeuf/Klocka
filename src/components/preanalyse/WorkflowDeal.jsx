@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
+import { EN_APERCU } from "@/lib/apercu";
 import { ApercuGeorisques } from "@/components/projet/LocataireLiensSociaux";
 import { AnimatePresence, motion } from "framer-motion";
 import { createPortal } from "react-dom";
-import { X as IconeFermer, Home } from "lucide-react";
+import { X as IconeFermer, Home, Calculator, FileText } from "lucide-react";
+import { boutonFicheSource } from "@/components/preanalyse/FicheSource";
 import PanneauAssistant, { BarreAssistant } from "@/components/preanalyse/PanneauAssistant";
 import { base44 } from "@/api/base44Client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -16,7 +18,7 @@ import {
   Archive, ChevronDown, ChevronLeft, ChevronRight, Loader2, Lock, Mail, Send, Sparkles, Trash2, Upload, RefreshCw } from "lucide-react";
 import { toast } from "@/components/ui/avis";
 import {
-  Bandeau, CarteLot, DialogMailIntention, JournalSuivi, sansVerdict,
+  Bandeau, CarteLot, DialogMailIntention, JournalSuivi, OutilsDuDossier, sansVerdict,
 } from "@/components/preanalyse/DealResultat";
 import SectionDocumentsDeal from "@/components/preanalyse/SectionDocumentsDeal";
 import ChatDossier from "./ChatDossier";
@@ -40,6 +42,7 @@ import JournalQuestion from "@/components/preanalyse/JournalQuestion";
 import { adresseDe } from "@/components/preanalyse/marche-reel";
 import TracabiliteMarche from "@/components/preanalyse/TracabiliteMarche";
 import SimulateurDossier from "@/components/preanalyse/SimulateurDossier";
+import { contexteDuLot } from "@/lib/contexte-ia-simulateur";
 
 // Les parties de l'analyse : une par famille de pièces.
 // Une partie par famille de pièces ; chaque tableau d'une partie a son cadre.
@@ -59,7 +62,7 @@ const GRILLES_ANALYSE = [
 // L'analyse pièce par pièce (29 oct. 2026, Jules) : les pièces se rangent dans la Data Room, une zone par type ;
 // Bail, Quittances, Copropriété et Diagnostics lisent les grilles case par case (AnalysePieces.jsx), plus la matrice.
   // La Data Room aussi dans l'Analyse, en premier onglet (29 oct. 2026, Jules) : y déposer une pièce reçue après coup.
-  { id: "data_room", titre: "Data Room", grilles: null },
+  { id: "data_room", titre: "Data room", grilles: null },
   // L'onglet Synthèse retiré (29 oct. 2026, Jules).
   // L'onglet Bien retiré (29 oct. 2026, Jules).
   { id: "bail", titre: "Bail", grilles: null, parPiece: true },
@@ -71,13 +74,16 @@ const GRILLES_ANALYSE = [
   // Ce que les pièces ne disent pas (11 nov. 2026, Jules : « un seul onglet Marché ») : locataire, loyer, prix,
   // emplacement, ville, lancés seuls à la création du dossier (analyse/ControlesHorsDocuments.jsx).
   // La fiche du bien de la Pré-analyse, modifiable ici, avant le Marché qui la lit (13 nov. 2026, Jules).
-  { id: "fiche", titre: "Bien/Contexte", grilles: null },
+  { id: "fiche", titre: "Bien et contexte", grilles: null },
   { id: "marche", titre: "Marché", grilles: null },
   // Ce que la presse dit du commerce (30 nov. 2026, Jules) : des liens, rien d'autre (analyse/PresseDossier.jsx).
   { id: "presse", titre: "Presse", grilles: null },
   { id: "simulateur", titre: "Simulateur", grilles: null },
 ];
 import { Tiroir } from "@/components/preanalyse/MatriceDossier";
+import { BoutonEtapes } from "@/components/preanalyse/BarreEtapesDossier";
+import RechercheDossiers from "@/components/socle/RechercheDossiers";
+import { BoutonMicro, BoutonNotes } from "@/components/socle/BoutonsEnTete";
 import { Onglets } from "@/components/ui/kit";
 import MarcheAffine from "@/components/outils/MarcheAffine";
 import FicheAnalyse from "@/components/analyse/FicheAnalyse";
@@ -389,6 +395,8 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
   const [vue, setVueBrut] = useState(() => (apercu ? vueDeLaPorte(2, dossier) : vueDeDepart()));
   // `partager` : l'étape regardée est dite au serveur, pour la prochaine ouverture de quiconque dans l'équipe.
   const retenirVue = (v, partager = true) => {
+    // Regarder un dossier dans l'aperçu de la page Dossiers ne change pas sa dernière page vue (6 déc. 2026).
+    if (EN_APERCU) return;
     const le = new Date().toISOString();
     try { if (cleVue) sessionStorage.setItem(cleVue, JSON.stringify({ vue: v, le })); } catch { /* sans mémoire */ }
     if (partager && cleVue && VUES_PARTAGEES.has(v)) base44.request("POST", `/api/preanalyse/dossiers/${dossier.deal_id}/vue`, { body: { vue: v } }).catch(() => {});
@@ -658,7 +666,7 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
   // Dans l'Analyse, la bande du haut porte le nom de l'onglet ouvert, pas « Analyse » (2 déc. 2026, Jules : « si on va dans
   // un onglet, en haut on voit le titre de l'onglet ; enlève le titre en haut à gauche dans la page »).
   const nomOnglet = vue === "analyse" ? (grillesVues.find((g) => g.id === grilleAnalyse)?.titre || ongletsKData.find((k) => k.cle === grilleAnalyse)?.titre || null) : null;
-  const nomEtape = dataRoomOuverte ? "Data Room" : nomOnglet || (ETAPES_MENU.find((e) => e.id === vue) || FRISE.find((e) => e.id === vue))?.label || null;
+  const nomEtape = dataRoomOuverte ? "Data room" : nomOnglet || (ETAPES_MENU.find((e) => e.id === vue) || FRISE.find((e) => e.id === vue))?.label || null;
   const titreSeul = dossier && (
     <>
       {nomEtape
@@ -668,6 +676,73 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
         <Badge className="bg-red-500/15 text-red-300 border-red-500/30 flex items-center gap-1 flex-shrink-0">
           <Clock className="w-3 h-3" /> À relancer
         </Badge>
+      )}
+    </>
+  );
+  // L'en-tête de la maquette Pré-analyse (4 déc. 2026, Jules, 01 Pre-analyse.html), à toutes les étapes : « ‹ Dossiers » en
+  // pilule de verre, puis le fil « KFC · Lyon 2e › Pré-analyse » à la taille du titre de page, le dossier en `ardoise`,
+  // l'étape en `encre`. Les gestes restent à droite.
+  const filDossier = dossier && nomEtape && (
+    // Le nom de l'étape seul (5 déc. 2026, Jules : « j'aime pas KFC · Lyon 2e › Pré-analyse ; juste comme Tableau de bord en
+    // haut à gauche ») : plus de pilule « Dossiers » ni de fil ; le dossier se quitte par Dossiers dans la barre.
+    <span className="flex min-w-0 items-center gap-2.5">
+      {/* Le nom du dossier en tête, atténué, puis un chevron et la page (5 déc. 2026, Jules : « le titre du dossier en gris, un
+          peu plus atténué, un petit triangle, puis le nom de la page ») ; même place, même taille. */}
+      <h1 className="k-titre-page m-0 flex min-w-0 flex-none items-center gap-2 text-encre">
+        {/* Un léger dégradé, du haut vers le bas (5 déc. 2026, Jules) : chaque mot s'éclaircit en descendant. */}
+        <span className="min-w-0 max-w-[30vw] truncate bg-clip-text pb-[0.08em] text-transparent" style={{ backgroundImage: "linear-gradient(180deg, rgb(var(--k-brume-rgb)) 28%, rgb(var(--k-brume-rgb) / var(--k-titre-fondu-dossier, 0.22)) 88%)" }}>{nomCourtDossier(dossier)}</span>
+        <ChevronRight aria-hidden className="h-5 w-5 flex-none text-brume" strokeWidth={1.8} />
+        <span className="min-w-0 truncate bg-clip-text pb-[0.08em] text-transparent" style={{ backgroundImage: "linear-gradient(180deg, rgb(var(--k-encre-rgb)) 28%, rgb(var(--k-encre-rgb) / var(--k-titre-fondu-etape, 0.3)) 88%)" }}>{nomEtape}</span>
+      </h1>
+      <BoutonEtapes />
+      {aRelancer && (
+        <Badge className="bg-red-500/15 text-red-300 border-red-500/30 flex flex-none items-center gap-1">
+          <Clock className="w-3 h-3" /> À relancer
+        </Badge>
+      )}
+    </span>
+  );
+  // Les gestes de la Pré-analyse, en haut à droite (même maquette) : la fiche et la calculatrice s'ouvrent dans la carte
+  // du lot (CarteLot, « klocka:outil-preanalyse ») ; « Valider la pré-analyse » mène à l'Analyse, qu'il débloque au besoin.
+  const outilPreanalyse = (outil) => window.dispatchEvent(new CustomEvent("klocka:outil-preanalyse", { detail: { outil, deal_id: dossier?.deal_id } }));
+  // Voir la fiche et Calculatrice aussi sur la Data room (maquette du 4 déc. 2026), à gauche d'« Importer depuis Google Drive ».
+  // Les parties lues pièce par pièce (Bail, Quittances…) ont les mêmes outils en tête (maquette « Bail », 5 déc. 2026,
+  // Jules) ; « Valider le bail » passe à la partie suivante, comme « Valider la pré-analyse » ouvre l'Analyse.
+  const partiePiece = vue === "analyse" && GRILLES_ANALYSE.find((g) => g.id === grilleAnalyse)?.parPiece;
+  const VALIDER_PARTIE = { bail: "Valider le bail", quittances: "Valider les quittances", copropriete: "Valider la copropriété", diagnostics: "Valider les diagnostics" };
+  const partieSuivante = partiePiece ? grillesVues[grillesVues.findIndex((g) => g.id === grilleAnalyse) + 1]?.id : null;
+  // Dans l'Analyse (Data room, Bail, Quittances, Copropriété, Diagnostics, Marché, Presse, Simulateur ; pas Bien / contexte),
+  // la recherche de dossiers, le micro et Notes à la place de Voir la fiche et Calculatrice (5 déc. 2026, Jules : « comme
+  // dans le mode appel »). La Pré-analyse garde la fiche et la calculatrice ; Bien / contexte ne change pas.
+  const rechercheEnTete = dossier && (dataRoomOuverte || (vue === "analyse" && grilleAnalyse !== "fiche"));
+  const outilsPreanalyse = dossier && rechercheEnTete ? (
+    <>
+      <RechercheDossiers />
+      {/* Plus de « Valider le bail » (5 déc. 2026, Jules : « enlève le bouton Valider le bail ») ; les autres parties le gardent. */}
+      {!apercu && partiePiece && partieSuivante && grilleAnalyse !== "bail" && (
+        <button type="button" onClick={() => setGrilleAnalyse(partieSuivante)} className="k-btn k-btn--principal !text-[14px] !font-medium">
+          {VALIDER_PARTIE[grilleAnalyse] || "Valider"}
+        </button>
+      )}
+      <BoutonMicro />
+      <BoutonNotes />
+    </>
+  ) : dossier && lot && (vue === "preanalyse" || (vue === "analyse" && grilleAnalyse === "fiche")) && (
+    // Sans icône (6 déc. 2026, Jules : « enlève l'icône de Voir la fiche et de Calculatrice ») ; dans Bien et contexte aussi,
+    // dans la barre du haut au lieu de la page, du même dessin (même jour : « à gauche des flèches retour et avancer »).
+    <>
+      {boutonFicheSource(dossier) && (
+        <button type="button" onClick={() => outilPreanalyse("fiche")} className="k-btn k-btn--verre !px-4 !text-[14px] !font-medium">
+          Voir la fiche
+        </button>
+      )}
+      <button type="button" onClick={() => outilPreanalyse("calculatrice")} className="k-btn k-btn--verre !px-4 !text-[14px] !font-medium">
+        Calculatrice
+      </button>
+      {!apercu && vue === "preanalyse" && (
+        <button type="button" onClick={() => allerA("analyse")} disabled={deblocageEnCours} className="k-btn k-btn--principal !text-[14px] !font-medium">
+          {deblocageEnCours && <Loader2 className="h-4 w-4 animate-spin" />}Valider la pré-analyse
+        </button>
       )}
     </>
   );
@@ -736,12 +811,15 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
           {/* Avec la nouvelle barre, ni la maison ni l'assistant en haut (1er déc. 2026, Jules) : le menu en icônes mène aux
               dossiers, l'entrée IA de la barre ouvre l'assistant. */}
           {bande && !barreDossier && createPortal(iconesTitre, bande.g)}
-          {bande && createPortal(<span className="flex min-w-0 items-center gap-1.5">{titreSeul}</span>, bande.t)}
+          {bande && barreDossier && filDossier && createPortal(filDossier, bande.g)}
+          {bande && !(barreDossier && filDossier) && createPortal(<span className="flex min-w-0 items-center gap-1.5">{titreSeul}</span>, bande.t)}
           {bande && createPortal(<>
+            {outilsPreanalyse}
             {(vue === "documents" || (vue === "analyse" && grilleAnalyse === "data_room")) && !apercu && <ActionsDataRoom dossier={dossier} onRefresh={onRefresh} onAnalyse={(onglet) => { allerA("analyse"); if (onglet || grilleAnalyse === "data_room") setGrilleAnalyse(onglet || "bail"); }} />}
             {!dataRoomOuverte && actionsBarre}
-            {vue === "analyse" && !apercu && <FlechesVersions dealId={dossier.deal_id} />}
+            {vue === "analyse" && !apercu && !dataRoomOuverte && <FlechesVersions dealId={dossier.deal_id} />}
           </>, bande.d)}
+          {!apercu && <OutilsDuDossier dossier={dossier} />}
           {!enCarte && !bande && vue !== "offre" && <div className={`grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 md:pr-[112px] max-md:grid-cols-[1fr_auto] max-md:gap-3 ${enPanneau ? "lg:hidden" : ""}`}>
             <div className="max-md:hidden" aria-hidden />
             <div className="flex min-w-0 flex-wrap items-center justify-center gap-2.5 text-center max-md:col-span-2 max-md:row-start-2 max-md:justify-start">
@@ -755,6 +833,7 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
             {/* Annuler / rétablir : sur la ligne des onglets de l'Analyse, plus dans l'en-tête (11 nov. 2026, Jules). */}
             {/* Sur l'onglet Data Room, ni Mode IA / Normal ni « ⋯ » (29 oct. 2026, Jules), comme à l'étape Data Room. */}
             {!dataRoomOuverte && actionsBarre}
+            {outilsPreanalyse}
             {/* Plus de « ⋯ » à droite (30 oct. 2026, Jules) : abandonner et supprimer restent dans le « ⋯ » de la liste. */}
             </div>
           </div>}
@@ -787,12 +866,6 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
       <div key={dossier ? vue : etape} className="animate-in fade-in slide-in-from-bottom-2 duration-500 ease-out space-y-5">
         {!dossier && etape === 1 && <EtapeMail dossier={dossier} onSuivant={() => setEtape(2)} apercu={apercu} brouillon={brouillonMail} onBrouillon={setBrouillonMail} />}
         {/* La Pré-analyse s'ouvre sur la fiche du bien : la case de la Data Room, la même pièce des deux côtés. */}
-        {barreDossier && vue === "preanalyse" && dossier.lots?.length > 0 && (
-          <div className="space-y-4 pt-7">
-            {/* « Pré-analyse » est en haut, dans la bande (2 déc. 2026) : pas de second titre ici. */}
-            <DepotsDossier dossier={dossier} onRefresh={onRefresh} seules={["fiche"]} />
-          </div>
-        )}
         {montre("preanalyse") && (
           <EtapePreanalyse
             dossier={dossier}
@@ -805,6 +878,11 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
             onRefresh={onRefresh}
             apercu={apercu}
           />
+        )}
+        {/* La fiche reçue sous l'emplacement, dans la carte « Source » (maquette Pré-analyse, 4 déc. 2026) : elle ouvrait la
+            Pré-analyse depuis le 1er déc. ; c'est la même case que dans la Data Room. */}
+        {barreDossier && vue === "preanalyse" && dossier.lots?.length > 0 && (
+          <DepotsDossier dossier={dossier} onRefresh={onRefresh} seules={["fiche"]} titreSeules="Source" />
         )}
         {montre("analyse") && (
           <div id="tables-analyse" className="pt-6 lg:pt-0">
@@ -852,7 +930,7 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
               )}
             </nav>
             </div>
-            <div className={`min-h-[100dvh] min-w-0 flex-1 space-y-5 pt-7 ${grilleAnalyse !== "simulateur" ? "lg:pb-8" : ""}`}>
+            <div className={`min-h-[100dvh] min-w-0 flex-1 space-y-5 ${barreDossier ? "" : "pt-7"} ${grilleAnalyse !== "simulateur" ? "lg:pb-8" : ""}`}>
             {/* Le Marché n'a pas de titre : ses blocs portent chacun le leur, à la même taille (12 nov. 2026, Jules). Dans
                 l'écran scindé, la ligne resterait vide : elle disparaît, le premier bloc monte. */}
             {/* La Data Room : le titre centré, les gestes à droite (1er déc. 2026, Jules : « le titre reste centré au milieu »). */}
@@ -874,7 +952,7 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
             </div>
             {analyseKData && <FenetreAnalyseKData analyse={analyseKData} onFermer={() => setAnalyseKData(null)} />}
             {/* Changer d'onglet : le contenu entre en fondu en montant un peu (18 oct. 2026). */}
-            <motion.div key={grilleAnalyse} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }} className="space-y-5">
+            <motion.div key={grilleAnalyse} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }} className={`space-y-5 ${bande ? "lg:!mt-0" : ""}`}>
             {GRILLES_ANALYSE.find((g) => g.id === grilleAnalyse)?.parPiece && <GrillesPieces dossier={dossier} onglet={grilleAnalyse} apercu={apercu} />}
             {/* Géorisques sur l'adresse du bien, dans les diagnostics (26 nov. 2026, Jules). */}
             {grilleAnalyse === "diagnostics" && adresseDuDossier(dossier) && <div className="mt-6 max-w-[520px]"><ApercuGeorisques adresse={adresseDuDossier(dossier)} /></div>}
@@ -888,7 +966,7 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
             {/* L'onglet Historique retiré (29 oct. 2026, Jules). */}
             {grilleAnalyse === "simulateur" && (
               // Toujours là (29 oct. 2026, Jules) : les chiffres du dossier s'il en a, sinon vide ; ce qu'on tape s'enregistre seul.
-              <SimulateurDossier parametres={dossier?.lots?.[0]?.simulateur || {}} depuisAnalyse={analysePieces.data?.simulateur} dealId={apercu ? null : dossier?.deal_id} lotIndex={0} onEnregistre={onRefresh} />
+              <SimulateurDossier contexteIA={contexteDuLot(dossier?.lots?.[0])} parametres={dossier?.lots?.[0]?.simulateur || {}} depuisAnalyse={analysePieces.data?.simulateur} dealId={apercu ? null : dossier?.deal_id} lotIndex={0} onEnregistre={onRefresh} />
             )}
             {GRILLES_ANALYSE.filter((g) => g.id === grilleAnalyse && g.grilles).map((g) => (
               <GrilleCriteres key={g.id} grilles={g.grilles} dossier={dossier} apercu={apercu} onPreuve={(p) => setPreuveGrille(p)} />
@@ -935,8 +1013,13 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
       </div>
       {/* Le simulateur de la pré-analyse passe sous les deux colonnes : toute la largeur, la colonne de droite comprise. */}
       {dossier && vue === "preanalyse" && lot?.simulateur && (
-        <section className="mt-8">
-          <SimulateurDossier parametres={lot.simulateur} dealId={dossier.deal_id} lotIndex={lot.index ?? 0} onEnregistre={onRefresh} />
+        <section id="dossier-simulateur" className="mt-8 scroll-mt-5">
+          {/* Son titre, comme « Résumé » (maquette Pré-analyse, 4 déc. 2026). */}
+          <div className="mb-4 flex items-baseline justify-between gap-3">
+            <h2 className="m-0 font-titre text-[22px] font-medium leading-7 tracking-[-0.01em] text-encre">Simulateur</h2>
+            <span className="text-[14px] text-ardoise">Calculé à partir de la fiche</span>
+          </div>
+          <SimulateurDossier contexteIA={contexteDuLot(lot)} parametres={lot.simulateur} dealId={dossier.deal_id} lotIndex={lot.index ?? 0} onEnregistre={onRefresh} />
         </section>
       )}
       {/* Le chat à gauche sur ordinateur (Analyse.jsx) ; fermé, ou au téléphone, la barre du bas l'appelle. */}
@@ -1207,6 +1290,26 @@ function EtapeMail({ dossier, onSuivant, apercu, brouillon: brouillonExterne, on
 // Étape 2 — Pré-analyse : dépôt (nouveau deal) ou résultat, décision Oui/Non
 // ---------------------------------------------------------------------------
 
+/**
+ * Pure : le dossier en court dans le fil de l'en-tête (« KFC · Lyon 2e ») : le locataire lu sur la fiche, sinon le début
+ * du nom du dossier ; la ville, avec l'arrondissement à Paris, Lyon et Marseille.
+ */
+export function nomCourtDossier(dossier) {
+  const val = (x) => (x && typeof x === "object" && "valeur" in x ? x.valeur : x);
+  const l = dossier?.lots?.[0]?.lot || {};
+  const nom = String(dossier?.nom || dossier?.titre || "").trim();
+  const locataire = String(val(l.locataire_nom) || "").trim() || nom.split(/\s+[-–—·]\s+/)[0];
+  const a = val(l.adresse);
+  let ville = a && typeof a === "object" ? String(a.ville || "").trim() : "";
+  const cp = a && typeof a === "object" ? String(a.code_postal || "") : "";
+  const m = cp.match(/^(75|69|13)0(\d{2})$/);
+  const nomVille = m && { 75: "Paris", 69: "Lyon", 13: "Marseille" }[m[1]];
+  const arr = m ? Number(m[2]) : 0;
+  if (nomVille && arr >= 1 && arr <= 20 && (!ville || ville.toLowerCase().startsWith(nomVille.toLowerCase()))) ville = `${nomVille} ${arr}${arr === 1 ? "er" : "e"}`;
+  if (!ville) ville = nom.split(/\s+[-–—·]\s+/)[1] || "";
+  return [locataire, ville].filter(Boolean).join(" · ") || nom || "Dossier";
+}
+
 function EtapePreanalyse({ dossier, onSaisie, enCours, onRefresh, apercu, onAnalyserFichier, onAnalyserTexte, onArreterAnalyse = null, analyseEnCours = false }) {
   // Le titre « 01 Pré-analyse » ne reste que sans dossier : la frise le dit déjà (17 oct. 2026, Jules).
   const titre = dossier ? null : <TitreEtape n={1} titre="Pré-analyse" />;
@@ -1246,6 +1349,7 @@ function EtapePreanalyse({ dossier, onSaisie, enCours, onRefresh, apercu, onAnal
       {dossier.lots.map((lot) => (
         <CarteLot
           key={lot.index}
+          outilsEnHaut
           apresModes={null}
           sansSimulateur
           lot={lot}

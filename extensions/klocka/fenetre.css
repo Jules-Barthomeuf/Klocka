@@ -250,3 +250,65 @@ body.compact .lien-feedback { margin-top: 10px; }
 body { transition: opacity .16s ease; }
 body.sortie { opacity: 0; transform: translateY(-4px); transition: opacity .16s ease, transform .16s ease; }
 @media (prefers-reduced-motion: reduce) { body.sortie { transition: none; } }
+
+/* ---------------------------------------------------------------------------------------------------------------------
+   La refonte du 6 déc. 2026 (Jules, prototype validé : « très bien pour l'extension ») : les écrans gardent leur dessin,
+   ils prennent la plateforme. Le fond et le halo gris (apparence.js), « Klocka › mode » en dégradé à gauche, les cartes
+   sous le voile du simulateur (encre à 5,5 %, liseré encre à 6 %), la saisie et la Note au fond des cartes de la
+   plateforme (`--carte`, liseré `bord-doux`, rayon 24), les pastilles pleines en `ctl`, le blanc pour l'action principale.
+   Inter pour le texte, DM Sans pour les titres, livrées avec l'extension.
+   --------------------------------------------------------------------------------------------------------------------- */
+@font-face { font-family: "Inter"; src: url("polices/inter.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "DM Sans"; src: url("polices/dm-sans.woff2") format("woff2"); font-weight: 100 1000; font-display: swap; }
+body { font-family: Inter, system-ui, -apple-system, sans-serif; font-optical-sizing: auto; }
+
+/* L'en-tête : plus de filet ; le fil à gauche, la roue avec les autres outils à droite. */
+.entete { border-bottom: 0; }
+.barre { height: 52px; }
+.retour { display: none !important; }
+.marque { left: 16px; transform: none; display: flex; align-items: center; gap: 7px; font-family: "DM Sans", Inter, sans-serif; font-size: 21px; font-weight: 400; letter-spacing: -0.02em; }
+.fil-a, .fil-b { padding-bottom: .08em; -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
+.fil-a { font: inherit; letter-spacing: inherit; background-image: linear-gradient(var(--brume) 28%, color-mix(in srgb, var(--brume) 22%, transparent) 88%); transition: filter .15s; }
+.fil-a:hover { filter: brightness(1.35); }
+.fil-b { background-image: linear-gradient(rgb(var(--encre-rgb)) 28%, rgb(var(--encre-rgb) / .3) 88%); }
+.fil-chevron { flex: none; color: var(--brume); }
+.roue { position: static; }
+.menu { left: auto; right: 8px; top: 46px; border-radius: 18px; border-color: var(--bord-doux); background: var(--barre); }
+body.dans-un-mode .roue, body.dans-un-mode .menu { left: auto; }
+
+/* L'accueil : le salut et la phrase au milieu, les raccourcis dessous, la saisie en bas. */
+.accueil-chat { flex: 1; min-height: 100%; display: flex; flex-direction: column; animation: monte .25s ease-out both; }
+.accueil-centre { margin: auto 0; padding: 0 20px 24px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.salut { margin: 0; font-family: "DM Sans", Inter, sans-serif; font-size: 26px; font-weight: 400; line-height: 1.2; letter-spacing: -0.02em; padding-bottom: .08em; background-image: linear-gradient(rgb(var(--encre-rgb)) 28%, rgb(var(--encre-rgb) / .3) 88%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.ici { margin: 6px 0 0; max-width: 300px; font-size: 12.5px; line-height: 1.45; color: var(--ardoise); }
+.ici b { font-weight: 400; color: var(--encre); }
+.raccourcis { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 20px; }
+.raccourci { height: 30px; padding: 0 12px; border-radius: 999px; background: var(--ctl); font-size: 13.5px; color: var(--encre); transition: background-color .25s cubic-bezier(.22, 1, .36, 1); }
+.raccourci:hover, .raccourci.premier { background: var(--seg-on); }
+
+/* Les cartes sous le voile du simulateur. */
+.bulle, .brouillon, .carte { border: 0; background: rgb(var(--encre-rgb) / .055); box-shadow: inset 0 0 0 1px rgb(var(--encre-rgb) / .06); }
+.brouillon, .carte { border-radius: 20px; }
+.saisie { border: 0; border-radius: 24px; background: var(--carte); box-shadow: inset 0 0 0 1px var(--bord-doux); }
+.lier { background: var(--barre); border-radius: 18px; }
+.pilule { border: 0; background: var(--ctl); color: var(--encre); transition: background-color .15s; }
+.pilule:hover { background: var(--seg-on); }
+.pilule.principale { background: var(--pervenche); color: var(--pervenche-fonce); }
+.envoyer { background: var(--ctl); color: var(--encre); }
+.envoyer:not(:disabled) { background: var(--pervenche); color: var(--pervenche-fonce); }
+.lien-action { color: var(--encre); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgb(var(--encre-rgb) / .3); }
+.carte .choix button { border: 0; background: var(--ctl); color: var(--ardoise); }
+.carte .choix button[aria-pressed="true"] { background: var(--seg-on); color: var(--encre); }
+.segments-menu { background: var(--ctl); }
+.segments-menu button[aria-selected="true"] { background: var(--seg-on); color: var(--encre); }
+.bouton-menu { border: 0; background: var(--ctl); }
+.bouton-menu:hover { background: var(--seg-on); }
+.interrupteur input:checked + span { background: var(--pervenche); }
+
+/* Notes : la carte de l'en-tête au bas, l'icône de copie sans fond en haut à droite. */
+.note-libre { padding: 4px 12px 12px; }
+.carte-note { position: relative; border-radius: 24px; background: var(--carte); box-shadow: inset 0 0 0 1px var(--bord-doux); }
+.champ-note { padding: 16px 48px 28px 18px; }
+.copier-icone { position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: var(--ardoise); background: none; transition: color .15s; }
+.copier-icone:hover { color: var(--encre); }
+.carte-note .etat-note { position: absolute; left: 18px; bottom: 10px; font-size: 12px; color: var(--brume); }

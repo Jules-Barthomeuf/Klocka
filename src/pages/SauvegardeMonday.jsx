@@ -155,7 +155,7 @@ export default function SauvegardeMonday() {
         {ouvert ? <Tableau id={ouvert} onRetour={() => setOuvert(null)} /> : (
           <>
             <header className="flex flex-col items-center gap-2 text-center">
-              <h1 className="m-0 text-[30px] font-normal leading-[1.1] tracking-[-0.02em] text-encre max-md:text-[26px]">Sauvegarde Monday</h1>
+              <h1 className="k-titre-page m-0 text-encre">Sauvegarde Monday</h1>
               <p className="m-0 max-w-[64ch] text-[14px] text-ardoise">Chaque tableau de Monday, gardé dans Klocka avec ses fiches, leur fil et leurs fichiers : la dernière version, lisible même une fois Monday coupé. Le CRM, lui, est Twenty.</p>
             </header>
             {isLoading && <div className="mt-10"><Chargement /></div>}

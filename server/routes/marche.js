@@ -50,7 +50,7 @@ export function monterMarche(app) {
       // Le classement de La rue (27 nov. 2026, Jules) : les dix meilleures parties, et celle qu'on vient de finir
       // (?partie=) même plus bas. Chaque partie a sa ligne : une personne peut y être deux fois.
       const { prenomDe, photoDe } = await import('../prospection/agent-ia.js');
-      const tout = J.classement(Records.list(J.SCORE).filter((s) => s.jeu === 'rue'));
+      const tout = J.classement(Records.list(J.SCORE).filter((s) => s.jeu === 'rue' && s.equipe !== false));
       const qui = new Map();
       const ligne = (s) => {
         if (!qui.has(s.par)) qui.set(s.par, { prenom: prenomDe(s.par), photo: photoDe(Records.findBy('User', 'email', s.par) || { email: s.par }) });
@@ -91,7 +91,7 @@ export function monterMarche(app) {
     if (!u) return res.status(401).json({ error: 'Not authenticated' });
     if (u.role !== 'admin') return res.status(403).json({ error: 'Réservé à l\'équipe Klocka.' });
     const J = await import('../jeux-immo.js');
-    const r = J.garderScore(req.body || {}, u.email);
+    const r = J.garderScore(req.body || {}, u.email, { equipe: true });
     if (!r.ok) return res.status(400).json({ error: r.error });
     ok(res, { id: r.score.id });
   }));

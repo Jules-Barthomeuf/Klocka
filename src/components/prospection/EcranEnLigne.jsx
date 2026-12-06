@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import ActionRonde from "@/components/prospection/ActionRonde";
 import { createPortal } from "react-dom";
 import { Calculator, GripHorizontal, Mic, PhoneOff, X } from "lucide-react";
 import { chiffresEntendus } from "@/lib/chiffres-entendus";
@@ -240,7 +241,8 @@ export function FenetreCalculatrice({ lu, saisi, setSaisi, onFermer }) {
   );
 }
 
-export function CalculatriceEnLigne({ textes, avant = null }) {
+// `rond` : le bouton en action ronde de l'en-tête de l'appel (refonte « tableau de bord », 4 déc. 2026), `avant` à côté.
+export function CalculatriceEnLigne({ textes, avant = null, rond = false }) {
   const lu = useMemo(() => chiffresEntendus(textes), [textes.join("\n")]);
   const [saisi, setSaisi] = useState({});
   const [choix, setChoix] = useState(null);
@@ -248,6 +250,15 @@ export function CalculatriceEnLigne({ textes, avant = null }) {
   const cle = `${lu.loyer_an ?? ""}|${lu.prix ?? ""}|${lu.prix_base ?? ""}`;
   useEffect(() => { if (entendu) setChoix(null); }, [cle]);
   const ouverte = choix ?? entendu;
+  if (rond) {
+    return (
+      <>
+        <ActionRonde icone={Calculator} mot="Calculatrice" onClick={() => setChoix(!ouverte)} pressed={ouverte} titre="Calculatrice : elle s'ouvre seule dès qu'un loyer ou un prix est dit" />
+        {avant}
+        {ouverte && <FenetreCalculatrice lu={lu} saisi={saisi} setSaisi={setSaisi} onFermer={() => setChoix(false)} />}
+      </>
+    );
+  }
   return (
     <div className="flex justify-end gap-2">
       {avant}

@@ -8,17 +8,19 @@ export default {
   	extend: {
   		fontFamily: {
   			// La police choisie dans Personnalisation, sinon Instrument Sans.
-  			sans: ['var(--k-police, "Instrument Sans")', 'Inter', 'system-ui', '-apple-system', 'sans-serif'],
+  			sans: ['var(--k-police, "Inter")', 'Inter', 'system-ui', '-apple-system', 'sans-serif'],
   			// Les pastilles de critères et les étiquettes de source du journal
   			// d'analyse : Montserrat, toujours en capitales.
   			pill: ['Montserrat', 'Instrument Sans', 'system-ui', 'sans-serif'],
   			// La page projet, titres et onglets compris.
   			// La page projet suit la police de l'application (maquettes du 28 septembre).
-  			projet: ['var(--k-police, "Instrument Sans")', 'Inter', 'system-ui', 'sans-serif'],
+  			projet: ['var(--k-police, "Inter")', 'Inter', 'system-ui', 'sans-serif'],
   			// Le titre d'apparat : la page Projet et l'accueil d'ALX.
   			// `font-cormorant` demandait une famille qui n'était nulle part ;
   			// onze titres retombaient en silence sur la police par défaut.
   			display: ['Instrument Serif', 'Georgia', 'serif'],
+  			// Les titres et les grands chiffres de la refonte « tableau de bord » (4 déc. 2026).
+  			titre: ['"DM Sans"', 'var(--k-police, "Inter")', 'system-ui', 'sans-serif'],
   		},
   		// Le motif des cartes à grille (components/ui/card-with-grid-ellipsis-pattern).
   		backgroundImage: {
@@ -30,7 +32,10 @@ export default {
   		borderRadius: {
   			champ: jetons.rayons.champ,
   			bloc: jetons.rayons.bloc,
-  			lg: jetons.rayons.bloc,
+  			carte: jetons.rayons.carte,
+  			saisie: jetons.rayons.saisie,
+  			interne: jetons.rayons.interne,
+  			lg: jetons.rayons.interne,
   			md: jetons.rayons.champ,
   			sm: '6px',
   		},
@@ -46,6 +51,18 @@ export default {
 			// Un jeton plein passe par son triplet RGB et garde <alpha-value> : sans
 			// cela « bg-fond/70 » et « bg-encre/[0.07] » perdraient leur opacité.
 			// Un jeton déjà translucide (surface, trait, bord) se donne entier.
+			// Les rôles du design system de la refonte (4 déc. 2026) : index.css, « La refonte « tableau de bord » ».
+			panel: 'var(--k-panel)',
+			'panel-solid': 'rgb(var(--k-surface-pleine-rgb) / <alpha-value>)',
+			ctl: 'var(--k-ctl)',
+			'seg-on': 'var(--k-seg-on)',
+			divider: 'var(--k-divider)',
+			'card-border': 'var(--k-bord-doux)',
+			inverse: 'rgb(var(--k-encre-rgb) / <alpha-value>)',
+			'on-inverse': 'var(--k-on-inverse)',
+			pos: 'rgb(var(--k-pos-rgb) / <alpha-value>)',
+			neg: 'rgb(var(--k-neg-rgb) / <alpha-value>)',
+			badge: 'rgb(var(--k-badge-rgb) / <alpha-value>)',
 			fond: 'rgb(var(--k-fond-rgb) / <alpha-value>)',
 			'fond-halo': 'rgb(var(--k-fond-halo-rgb) / <alpha-value>)',
 			surface: 'var(--k-surface)',

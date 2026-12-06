@@ -1276,7 +1276,9 @@
       el("div", { classe: "gauche" }, retour, avecSeance
         ? (phase !== "recu" ? el("button", { type: "button", classe: "outil", title: "Recommencer : clore cette visio sans rien envoyer", "aria-label": "Recommencer", onclick: recommencer }, icone(RECOMMENCER, 18, 1.8)) : null)
         : hamburger),
-      el("div", { classe: "centre" }, el("span", { classe: "marque balayage" }, "Klocka")),
+      // « Klocka › Découverte » (ou Présentation) avant l'appel, « Klocka › le client » ensuite ; Klocka ramène à l'accueil.
+      el("div", { classe: "centre fil-titre" }, el("button", { type: "button", classe: "fil-a", title: "Revenir à l'accueil de l'extension", onclick: revenirAuxModes }, "Klocka"), icone("m9 18 6-6-6-6", 14, 1.8),
+        el("span", { classe: "fil-b" }, phase === "pret" || phase === "prepare" ? (presentation() ? "Présentation" : "Découverte") : (clientNom || seance?.client_nom || "Visio"))),
       el("div", { classe: "outils" },
         // L'essai, à droite de la barre (30 nov. 2026, Jules : « le mode essai, un truc comme Sorte de visio mais à droite ;
         // on clique dessus et ça lance ») : un clic joue l'appel tout seul, sans micro, dans la sorte de visio choisie.
@@ -1299,7 +1301,7 @@
     if (phase === "pret" || phase === "prepare") {
       enfants = [tete, el("div", { classe: "corps avant-appel" }, el("div", { classe: "milieu" },
         ...alertes,
-        el("h1", { classe: "grand-titre balayage" }, presentation() ? "Présentation client" : "Questionnaire de découverte"),
+        // Plus de grand titre (6 déc. 2026, Jules) : le fil « Klocka › Découverte » le dit.
         ...(essaiJoue ? [el("p", { classe: "aide centre" }, presentation() ? "Essai : un client inventé, deux projets de la plateforme, l'appel se joue tout seul. Au OK, rien ne part." : "Essai : un prospect inventé, l'appel se joue tout seul, sans micro. Au OK, rien ne part.")] : [champClient(), testMicro()]),
         ...(presentation() ? [el("p", { classe: "aide centre" }, "Pas de questionnaire : je transcris, puis je note son avis sur chaque projet présenté.")] : questionsAvant()))), el("footer", { classe: "pied" }, pied())];
     } else if (phase === "enregistre" || phase === "pause") {
@@ -1413,16 +1415,24 @@
     if (policeChargee) return;
     policeChargee = true;
     try {
-      const octets = await (await fetch(api.runtime.getURL("polices/instrument-sans.woff2"))).arrayBuffer();
-      const face = new FontFace("Klocka Instrument", octets, { weight: "400 600" });
-      await face.load();
-      document.fonts.add(face);
+      // Inter et DM Sans, les polices de la plateforme (6 déc. 2026).
+      for (const [nom, fichier] of [["Klocka Inter", "inter"], ["Klocka DM Sans", "dm-sans"]]) {
+        const octets = await (await fetch(api.runtime.getURL(`polices/${fichier}.woff2`))).arrayBuffer();
+        const face = new FontFace(nom, octets, { weight: "100 900" });
+        await face.load();
+        document.fonts.add(face);
+      }
       afficherTranscription();
     } catch { /* la police système suffit */ }
   }
 
   // --- Ouvrir, et retrouver une visio en cours après un rechargement --------------------------------------------
-  async function ouvrir() {
+  async function ouvrir(demande = {}) {
+    // Depuis l'accueil de l'extension (6 déc. 2026) : la sorte de visio choisie, le client nommé dans la saisie.
+    if (!seance && phase === "pret") {
+      if (demande.type === "decouverte" || demande.type === "presentation") typeVisio = demande.type;
+      if (demande.client) { clientNom = String(demande.client).trim().slice(0, 120); clientId = null; clientEmail = null; }
+    }
     const dejaLa = visible && !reduit && !accueilPage;
     accueilPage = null;
     poser();
@@ -1440,7 +1450,7 @@
 
   api.runtime.onMessage.addListener((msg, _de, repondre) => {
     if (msg?.quoi === "ou") { repondre({ site: "visio", plateforme: PLATEFORME, libelle: NOM, cle: null, visio: true, ouvert: visible && !reduit, phase }); return false; }
-    if (msg?.quoi === "visio:ouvrir") { ouvrir(); repondre({ ok: true }); return false; }
+    if (msg?.quoi === "visio:ouvrir") { ouvrir(msg); repondre({ ok: true }); return false; }
     return false;
   });
   // Cmd + K (Ctrl + K ailleurs que sur Mac) ouvre ou réduit le panneau, hors d'un champ d'écriture de la page.
@@ -1487,7 +1497,7 @@
       --brume: #808280; --trait: rgba(242, 243, 245, 0.08); --bord-doux: rgba(242, 243, 245, 0.16); --bord-vif: rgba(242, 243, 245, 0.24);
       --relief: rgba(242, 243, 245, 0.07); --pervenche: #a6abf2; --pervenche-fonce: #10166f; --menthe: #96c0b8; --ambre: #e0a45e; --or: #e8b448; --alerte: #e8746a;
       --encre-rgb: 242 242 240; --accent-voile: rgb(166 171 242 / .2); --ombre: rgb(0 0 0 / .5);
-      font: 15px/1.5 "Klocka Instrument", "Instrument Sans", Inter, system-ui, -apple-system, sans-serif; color: var(--encre);
+      font: 15px/1.5 "Klocka Inter", Inter, system-ui, -apple-system, sans-serif; color: var(--encre);
       font-variant-numeric: tabular-nums;
       -webkit-font-smoothing: antialiased;
     }
@@ -1496,6 +1506,54 @@
       position: fixed; display: flex; flex-direction: column; overflow: hidden; resize: both; min-width: 300px; min-height: 360px;
       background-color: var(--fond); background-image: var(--halo, none); background-repeat: no-repeat; border: 1px solid var(--bord-doux); border-radius: 16px; box-shadow: 0 24px 60px var(--ombre);
     }
+
+    /* La refonte du 6 déc. 2026 (Jules, prototype validé) : le fond et le halo gris de la plateforme, sans filets ; le fil
+       « Klocka › … » en dégradé ; le nom, le micro, la trame, la transcription et les cartes d'après l'appel sous le voile
+       du simulateur (encre à 5,5 %, liseré encre à 6 %) ; la saisie au fond des cartes de la plateforme ; répondu en vert,
+       le blanc pour l'action principale, plus de pervenche ni d'ambre. */
+    .tete { border-bottom: 0 !important; }
+    .pied { border-top: 0 !important; padding: 12px 16px 16px !important; }
+    .fil-titre { display: flex; align-items: center; justify-content: center; gap: 7px; font-family: "Klocka DM Sans", "DM Sans", Inter, sans-serif; font-size: 21px; font-weight: 400; letter-spacing: -0.02em; white-space: nowrap; min-width: 0; }
+    .fil-titre svg { flex: none; color: var(--brume); }
+    .fil-a, .fil-b { padding-bottom: .08em; -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .fil-a { font: inherit; letter-spacing: inherit; background-image: linear-gradient(var(--brume) 28%, color-mix(in srgb, var(--brume) 22%, transparent) 88%); }
+    .fil-a:hover { filter: brightness(1.35); }
+    .fil-b { overflow: hidden; text-overflow: ellipsis; background-image: linear-gradient(rgb(var(--encre-rgb)) 28%, rgb(var(--encre-rgb) / .3) 88%); }
+    .corps.avant-appel { padding: 0 16px !important; }
+    .avant-appel .milieu { margin: 0 !important; padding: 8px 0 16px !important; gap: 10px !important; }
+    .champ-client { border: 0 !important; border-radius: 18px !important; background: var(--carte); box-shadow: inset 0 0 0 1px var(--bord-doux); }
+    .champ-client:focus-within { box-shadow: inset 0 0 0 1px var(--bord-vif); }
+    .test-micro { border-radius: 18px !important; background: var(--carte) !important; box-shadow: inset 0 0 0 1px var(--bord-doux); }
+    .avant-appel .aide.agenda svg { color: var(--ardoise) !important; }
+    .avant-appel .rubans path { stroke: var(--craie) !important; }
+    .avant-appel .etat-test, .avant-appel .etat-test.ok { color: var(--ardoise) !important; }
+    .tete-questions { margin: 14px 4px 8px !important; }
+    .tete-questions h2 { font-family: "Klocka DM Sans", "DM Sans", Inter, sans-serif; font-weight: 500 !important; }
+    .tete-questions button, .tete-questions a { color: var(--ardoise) !important; }
+    .avant-appel .carte-questions { margin: 0 !important; border-radius: 24px !important; background: var(--carte) !important; box-shadow: inset 0 0 0 1px var(--bord-doux); }
+    .haut { padding: 0 16px !important; }
+    .ligne-appel { margin: 4px 4px 10px !important; }
+    .nom-appel { font-family: "Klocka DM Sans", "DM Sans", Inter, sans-serif; font-size: 17px !important; color: var(--encre) !important; }
+    .chrono { font-family: "Klocka DM Sans", "DM Sans", Inter, sans-serif; font-size: 17px !important; }
+    .transcription { border: 0 !important; border-radius: 24px !important; background: rgb(var(--encre-rgb) / .055); box-shadow: inset 0 0 0 1px rgb(var(--encre-rgb) / .06); padding: 14px 18px !important; }
+    .etat-son { color: var(--ardoise) !important; margin: 8px 6px 0 !important; }
+    .corps.pendant { padding: 0 16px 16px !important; }
+    .pendant .carte-questions { margin: 0 !important; border-radius: 24px !important; background: rgb(var(--encre-rgb) / .055) !important; box-shadow: inset 0 0 0 1px rgb(var(--encre-rgb) / .06); }
+    .ligne.recente { background: rgb(var(--encre-rgb) / .05) !important; }
+    .tete-ligne:hover { background: rgb(var(--encre-rgb) / .03) !important; }
+    .statut.rond.coche { border-color: var(--vert) !important; background: var(--vert) !important; color: var(--fond) !important; }
+    .statut.flou, .statut.manque, .avis.flou { color: var(--craie) !important; }
+    .carte-fiche, .carte-etapes, .tableau, .confirmer, .choix-menu, .bulle { border: 0 !important; background: rgb(var(--encre-rgb) / .055) !important; box-shadow: inset 0 0 0 1px rgb(var(--encre-rgb) / .06); }
+    .carte-fiche, .carte-etapes { border-radius: 20px !important; }
+    .carte-fiche:hover, .choix-menu:hover { background: rgb(var(--encre-rgb) / .08) !important; }
+    .choix-menu.choisi { background: var(--pervenche) !important; color: var(--pervenche-fonce) !important; }
+    .saisie-chat { border: 0 !important; border-radius: 24px !important; background: var(--carte) !important; box-shadow: inset 0 0 0 1px var(--bord-doux); }
+    .bouton-transcription { border: 0 !important; background: var(--ctl); color: var(--encre) !important; }
+    .bouton-transcription:hover, .bouton-transcription.actif { background: var(--seg-on) !important; color: var(--encre) !important; }
+    .ligne-appel.apres { margin: 6px 20px 6px !important; }
+    .pied .principal { background: var(--pervenche) !important; color: var(--pervenche-fonce) !important; font-weight: 500; }
+    .pied .secondaire { border: 0 !important; background: var(--ctl); }
+    .lien { color: var(--craie) !important; }
 
     /* L'en-tête : « Klocka » à gauche avant l'appel, au centre ensuite (Recommencer à sa gauche) ; Réduire et Fermer. */
     /* La même barre que la fenêtre de l'extension (30 nov. 2026, Jules : « je veux que ce soit la même barre au-dessus,

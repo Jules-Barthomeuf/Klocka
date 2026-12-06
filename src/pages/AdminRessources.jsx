@@ -204,7 +204,7 @@ export default function AdminRessources() {
             <p className="text-[11px] tracking-[0.2em] uppercase text-menthe-clair mb-2">
               Administration
             </p>
-            <h1 className="text-[34px] max-md:text-[24px] font-light tracking-[-0.02em] leading-[1.05] text-encre">Ressources</h1>
+            <h1 className="k-titre-page text-encre">Ressources</h1>
           </div>
           <Button
             onClick={() => handleOpenDialog()}

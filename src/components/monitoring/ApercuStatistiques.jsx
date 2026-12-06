@@ -4,6 +4,7 @@ import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip,
 import { base44 } from "@/api/base44Client";
 import { Bulle, Cadre, axe, couleursDouces, useCouleurs } from "@/components/monitoring/GraphesAppels";
 import Chargement from "@/components/ui/Chargement";
+import { FiltresSuivi } from "@/components/monitoring/DessinSuivi";
 
 const DEBUT_COURBE = "2026-11-16";
 
@@ -15,27 +16,33 @@ const jourCourt = (s) => new Date(`${s}T12:00:00Z`).toLocaleDateString("fr-FR", 
 const moisLong = (m) => new Date(`${m}-01T12:00:00Z`).toLocaleDateString("fr-FR", { month: "long" });
 const pluriel = (n, un, plus = `${un}s`) => `${n} ${n > 1 ? plus : un}`;
 const virgule = (x) => String(x).replace(".", ",");
-export const pilule = (actif) => `inline-flex h-7 items-center gap-1.5 rounded-full border px-3 text-[12.5px] transition-colors ${actif ? "border-menthe bg-menthe/[0.1] text-menthe" : "border-bord text-ardoise hover:border-bord-vif hover:text-encre"}`;
+// Les choix (une personne, un chiffre) en pastilles rondes, comme Graphiques / Revente du simulateur (6 déc. 2026) ;
+// la choisie porte `aria-pressed` et prend `seg-on`.
+export const pilule = () => "k-pastille-ronde k-pastille-ronde--texte max-md:h-10";
 
 /** L'écart à la période d'avant, en pour cent ; rien quand il n'y avait rien avant. */
 export const ecart = (actuel, avant) => (avant > 0 ? Math.round(((actuel - avant) / avant) * 100) : null);
 export function Ecart({ actuel, avant }) {
   const e = ecart(actuel, avant);
   if (e == null) return null;
-  const teinte = e > 0 ? "text-statut-menthe" : e < 0 ? "text-statut-corail" : "text-brume";
+  const teinte = e > 0 ? "text-pos" : e < 0 ? "text-neg" : "text-ardoise";
   return <span className={`text-[12.5px] font-medium tabular-nums ${teinte}`}>{e > 0 ? "+" : e < 0 ? "−" : ""}{Math.abs(e)}{"\u202f"}%</span>;
 }
 
-/** Un chiffre de tête : la valeur, son écart, ce qu'il compte, et une petite série en bâtons (la dernière en accent). */
+/**
+ * Un chiffre de tête : ce qu'il compte, la valeur et son écart, et une petite série en bâtons (la dernière en accent). Au
+ * dessin des indicateurs du simulateur (6 déc. 2026) : petite carte `k-kpi-carte`, libellé `ardoise` 14 px, chiffre en
+ * DM Sans 26 px.
+ */
 function Tuile({ valeur, avant, libelle, barres, aide }) {
   const max = Math.max(1, ...barres.map((b) => b.v));
   return (
-    <div className="k-verre flex flex-col px-4 pb-3 pt-3.5" title={aide}>
-      <p className="m-0 flex items-baseline gap-2"><span className="text-[22px] font-medium leading-none tabular-nums text-encre">{valeur}</span><Ecart actuel={valeur} avant={avant} /></p>
-      <p className="m-0 mt-1.5 text-[13px] text-craie">{libelle}</p>
-      <div className="mt-3 flex h-[36px] items-end gap-[3px]">
+    <div className="k-kpi-carte flex min-w-0 flex-col rounded-[14px] px-3.5 pb-3 pt-2" title={aide}>
+      <p className="m-0 truncate text-[14px] leading-5 text-ardoise">{libelle}</p>
+      <p className="m-0 mt-1 flex items-baseline gap-2"><span className="font-titre text-[26px] leading-8 tracking-[-0.02em] tabular-nums text-encre">{valeur}</span><Ecart actuel={valeur} avant={avant} /></p>
+      <div className="mt-2.5 flex h-[36px] items-end gap-[3px]">
         {barres.map((b, i) => (
-          <span key={b.nom} title={`${b.nom} : ${b.v}`} className={`block flex-1 rounded-t-[2px] ${i === barres.length - 1 ? "bg-menthe" : "bg-ardoise/40"}`} style={{ height: `${Math.max(4, (b.v / max) * 100)}%`, maxWidth: barres.length <= 2 ? 24 : undefined }} />
+          <span key={b.nom} title={`${b.nom} : ${b.v}`} className={`block flex-1 rounded-t-[2px] ${i === barres.length - 1 ? "bg-encre" : "bg-ardoise/40"}`} style={{ height: `${Math.max(4, (b.v / max) * 100)}%`, maxWidth: barres.length <= 2 ? 24 : undefined }} />
         ))}
       </div>
     </div>
@@ -74,8 +81,8 @@ export default function ApercuStatistiques({ jours }) {
   const deuxMois = (cle) => [{ nom: moisLong(m.mois_dernier?.mois || m.ce_mois.mois), v: m.mois_dernier?.[cle] || 0 }, { nom: moisLong(m.ce_mois.mois), v: m.ce_mois[cle] }];
 
   return (
-    <div className="k-monte flex flex-col gap-4">
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+    <div className="k-monte flex flex-col gap-10">
+      <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
         {/* Fiches reçues (24 nov. 2026, Jules) : toute l'équipe, comptées dans la Mémoire depuis le lundi de la semaine ;
             une fiche supprimée de la Mémoire en sort. Comparé à la semaine d'avant au même jour. */}
         <Tuile valeur={d.memoire?.fiches ?? d.total.fiches} avant={d.memoire?.avant ?? d.precedent?.fiches ?? 0} libelle="Fiches reçues cette semaine"
@@ -98,18 +105,12 @@ export default function ApercuStatistiques({ jours }) {
       <Cadre titre="Fiches reçues, semaine par semaine"
         aide={`${pluriel(totalChoisi, "fiche")} ${tous ? "pour toute l'équipe" : `pour ${actuel[1]}`} sur ces ${semaines.length} semaines, dont ${pluriel(dossiersChoisis, "ouverte", "ouvertes")} en dossier${totalChoisi ? ` (${pour100(dossiersChoisis, totalChoisi)} pour 100)` : ""}. ${parAppel}`}
         droite={(
-          <div className="flex flex-wrap gap-x-3.5 gap-y-1 text-[12px] text-craie">
+          <div className="flex flex-wrap gap-x-3.5 gap-y-1 text-[12.5px] text-ardoise">
             <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2 w-2 rounded-full" style={{ background: c.ardoise }} />Fiches reçues</span>
             <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2 w-2 rounded-full" style={{ background: couleur }} />Dossiers étudiés</span>
           </div>
         )}>
-        <div role="group" aria-label="Voir les fiches de" className="mb-3 flex flex-wrap gap-1.5">
-          {choix.map(([k, nom, teinte]) => (
-            <button key={k} type="button" onClick={() => setQui(k)} aria-pressed={actuel[0] === k} className={pilule(actuel[0] === k)} style={{ background: actuel[0] === k ? undefined : "transparent" }}>
-              {k !== "tous" && <span aria-hidden className="inline-block h-2 w-2 rounded-full" style={{ background: teinte }} />}{nom}
-            </button>
-          ))}
-        </div>
+        <FiltresSuivi label="Voir les fiches de" className="mb-4 mt-1" valeur={actuel[0]} onChange={setQui} options={choix.map(([k, nom, teinte]) => [k, nom, null, k !== "tous" ? teinte : null])} />
         <div className="h-[220px]">
           <ResponsiveContainer>
             <ComposedChart data={semaines} margin={{ top: 8, right: 10, left: -18, bottom: 0 }}>

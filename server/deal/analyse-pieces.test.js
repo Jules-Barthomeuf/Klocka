@@ -262,3 +262,20 @@ test("les PV d'AG : un onglet par assemblée, une ligne par résolution, « À v
   assert.deepEqual(lues.map((r) => r.cachee), [false, false]);
   assert.equal(lues[0].statut, 'verifie');
 });
+
+test('le menu « ··· » d\'une ligne : masquer, afficher, changer la page de la source (5 déc. 2026)', async () => {
+  dossier('AP90', [{ id: 'b', nom: 'Bail.pdf' }]);
+  A.rangerPiece('AP90', 'b', 'bail', null);
+  const lire = lecteur({ 'Bail.pdf': { loyer_signature: { valeur: '20 000 € / an', page: 2, donnees: { annuel_ht: 20000 } } } });
+  await A.lirePiece('AP90', 'b', { uploadDir, lire });
+  const ligne = () => A.lireAnalyse('AP90').grilles[0].lignes.find((x) => x.id === 'loyer_signature');
+  assert.equal(A.deciderCase('AP90', 'bail', 'loyer_signature', { action: 'page', valeur: '7' }, null).ok, true);
+  assert.equal(ligne().sources[0].page, 7, "l'œil ouvre à la page choisie");
+  assert.equal(A.deciderCase('AP90', 'bail', 'loyer_signature', { action: 'page', valeur: 'zéro' }, null).ok, false);
+  A.deciderCase('AP90', 'bail', 'loyer_signature', { action: 'page', valeur: '' }, null);
+  assert.notEqual(ligne().sources[0].page, 7, 'vide, la page lue revient');
+  A.deciderCase('AP90', 'bail', 'loyer_signature', { action: 'masquer' }, null);
+  assert.equal(ligne(), undefined, 'la ligne masquée ne s\'affiche plus');
+  A.changerDeVersion('AP90', 'annuler');
+  assert.ok(ligne(), 'Annuler la rend');
+});

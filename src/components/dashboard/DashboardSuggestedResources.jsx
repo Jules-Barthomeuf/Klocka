@@ -3,7 +3,7 @@ import LecteurRessource, { estVideo } from "@/components/ressources/LecteurResso
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
-import { Play, ArrowRight, Clock, CheckCircle2, Sparkles } from "lucide-react";
+import { Play, ArrowRight, Check } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
 
@@ -11,7 +11,7 @@ import { useQuery } from "@tanstack/react-query";
 const etapeConfig = {
   1: {
     orders: [1, 2, 3],
-    reason: "Vous débutez votre parcours — ces fondamentaux vous donnent les bases indispensables pour comprendre l'immobilier commercial avant d'aller plus loin."
+    reason: "Vous débutez votre parcours : ces fondamentaux vous donnent les bases indispensables pour comprendre l'immobilier commercial avant d'aller plus loin."
   },
   2: {
     orders: [4, 5, 8],
@@ -25,13 +25,13 @@ const etapeConfig = {
   4: {
     orders: [7, 8, 9],
     mots: /compromis|financ|banqu|pr[êe]t|notaire|acte/i,
-    reason: "Le financement se joue maintenant : compromis, dossier bancaire et acte authentique — ce qu'il faut avoir en tête pour tenir les délais."
+    reason: "Le financement se joue maintenant : compromis, dossier bancaire et acte authentique, ce qu'il faut avoir en tête pour tenir les délais."
   },
   // Signé : la vie du bien commence — la gestion locative.
   5: {
     orders: [9, 10, 11],
     mots: /gestion locative|locataire|bail|charges|quittance|exploitation/i,
-    reason: "Votre bien est signé : place à la gestion locative — bail, charges, relation locataire, ce qui fait durer un rendement."
+    reason: "Votre bien est signé : place à la gestion locative, bail, charges, relation locataire, ce qui fait durer un rendement."
   },
 };
 
@@ -83,77 +83,39 @@ export default function DashboardSuggestedResources({ user }) {
     else window.open(resource.url_fichier, '_blank');
   };
 
+  const typeMot = { video: "Vidéo", webinar: "Webinar", pdf: "Fiche", article: "Article", guide: "Guide" }[resource.type] || "Ressource";
+  const video = ["video", "webinar"].includes(resource.type);
+  const vue = viewedResources.includes(resource.id);
+  // Au dessin de la page Ressources (5 déc. 2026, Jules : « sur le dashboard client, le reste n'est pas pareil, c'est
+  // bizarre ») : le titre de section dehors, « Toutes les ressources » à droite ; une carte `k-card` : la vignette teintée
+  // (durée en pastille, bouton de lecture au milieu, coche dans la couleur système si vue), puis le type, le titre, la
+  // raison de la suggestion et « Regarder ».
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: 0.25 }}
-      className="k-verre p-6 max-md:p-5"
-    >
-      <div className="flex items-center justify-between mb-3 px-1">
-        <div className="flex items-center gap-2">
-          <Sparkles className="w-3.5 h-3.5 text-menthe" />
-          <p className="text-[16px] font-medium text-encre m-0">Ressource suggérée</p>
-        </div>
-        <button
-          onClick={() => navigate(createPageUrl("Ressources"))}
-          className="inline-flex items-center gap-1.5 text-[13px] text-menthe hover:text-encre transition-colors"
-        >
-          Toutes les ressources
-          <ArrowRight className="w-3 h-3" />
+    <motion.section initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25 }} className="flex flex-col gap-3">
+      <div className="flex items-baseline justify-between gap-3 px-1">
+        <h2 className="k-section-titre">Ressource suggérée</h2>
+        <button type="button" onClick={() => navigate(createPageUrl("Ressources"))} className="inline-flex items-center gap-1.5 text-[14px] text-ardoise transition-colors hover:text-encre" style={{ background: "transparent" }}>
+          Toutes les ressources <ArrowRight className="h-3.5 w-3.5" />
         </button>
       </div>
-
-      <div
-        onClick={handleOpen}
-        className="group cursor-pointer flex gap-4 bg-fond border border-encre/[0.12] hover:border-menthe/60 transition-colors duration-300 overflow-hidden"
-      >
-        {/* Thumbnail */}
-        <div className="relative w-40 md:w-52 flex-shrink-0 overflow-hidden bg-encre/[0.02]">
-          {resource.image_miniature ? (
-            <img
-              src={resource.image_miniature}
-              alt={resource.titre}
-              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-              loading="lazy"
-            />
-          ) : (
-            <div className="w-full h-full min-h-[100px] flex items-center justify-center">
-              <Play className="w-10 h-10 text-menthe/30" />
-            </div>
-          )}
-          <div className="absolute inset-0 flex items-center justify-center bg-fond/30 group-hover:bg-fond/20 transition-colors">
-            <div className="w-10 h-10 rounded-full bg-encre/20 backdrop-blur-sm flex items-center justify-center group-hover:scale-110 transition-transform">
-              <Play className="w-4 h-4 text-encre fill-white ml-0.5" />
-            </div>
-          </div>
-          {viewedResources.includes(resource.id) && (
-            <div className="absolute top-2 right-2 w-5 h-5 rounded-full bg-menthe flex items-center justify-center">
-              <CheckCircle2 className="w-3 h-3 text-encre" />
-            </div>
-          )}
-          {resource.duree_minutes && (
-            <div className="absolute bottom-2 left-2 bg-fond/70 backdrop-blur-sm px-1.5 py-0.5 rounded flex items-center gap-1">
-              <Clock className="w-2.5 h-2.5 text-encre/70" />
-              <span className="text-[11px] text-encre/70">{resource.duree_minutes} min</span>
-            </div>
-          )}
-        </div>
-
-        {/* Info */}
-        <div className="flex-1 py-3 pr-4 flex flex-col justify-center">
-          <h3 className="text-encre text-sm md:text-base font-medium mb-1.5 group-hover:text-menthe transition-colors leading-snug">
-            {resource.titre}
-          </h3>
-          <p className="text-encre/50 text-[11px] md:text-xs leading-relaxed">
-            {reason}
-          </p>
-          {allViewed && (
-            <p className="text-ardoise text-[11px] mt-2 mb-0">Déjà vue — un rappel ne fait jamais de mal.</p>
-          )}
-        </div>
-      </div>
+      <button type="button" onClick={handleOpen} className="k-card group flex w-full items-stretch gap-6 p-2.5 text-left transition-colors hover:bg-encre/[0.03] max-md:flex-col max-md:gap-3">
+        <span className="relative block aspect-[16/10] w-[300px] flex-none overflow-hidden rounded-[20px] max-md:w-full"
+          style={{ background: "linear-gradient(150deg, rgb(var(--k-couleur-rgb) / 0.16), rgb(var(--k-surface-pleine-rgb)) 70%)" }}>
+          {resource.image_miniature && <img src={resource.image_miniature} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />}
+          {resource.duree_minutes && <span className="absolute left-3.5 top-3.5 rounded-full bg-fond/55 px-3 py-1 text-[13px] text-encre backdrop-blur-md">{typeMot} · {resource.duree_minutes} min</span>}
+          {vue && <span className="absolute right-3.5 top-3.5 grid h-7 w-7 place-items-center rounded-full" style={{ background: "rgb(var(--k-couleur-rgb))" }}><Check className="h-3.5 w-3.5 text-fond" strokeWidth={2.4} /></span>}
+          <span className="absolute left-1/2 top-1/2 grid h-12 w-12 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-encre/90 text-fond shadow-[0_10px_30px_rgb(0_0_0/0.35)] transition-transform duration-300 group-hover:scale-110">
+            <Play className={`h-4 w-4 ${video ? "ml-0.5 fill-current" : ""}`} />
+          </span>
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col justify-center gap-1.5 py-2 pr-4 max-md:px-2 max-md:pb-3">
+          <span className="text-[12.5px] uppercase tracking-[0.1em]" style={{ color: "rgb(var(--k-couleur-rgb))" }}>{typeMot}{vue && <span className="normal-case tracking-normal text-ardoise"> · vu</span>}</span>
+          <span className="text-[19px] leading-7 text-encre">{resource.titre}</span>
+          <span className="text-[14px] leading-[1.6] text-ardoise">{allViewed ? "Déjà vue : un rappel ne fait jamais de mal." : reason}</span>
+          <span className="mt-2 inline-flex items-center gap-1.5 text-[14px] text-encre">{video ? "Regarder" : "Lire"} <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" /></span>
+        </span>
+      </button>
       <LecteurRessource ressource={lue} onFermer={() => setLue(null)} />
-    </motion.div>
+    </motion.section>
   );
 }

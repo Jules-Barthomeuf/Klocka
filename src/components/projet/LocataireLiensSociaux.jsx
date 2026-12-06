@@ -84,9 +84,12 @@ function BanniereReseau({ type, nom }) {
   const icone = type === "site_web" || type === "autre" || !LINK_CONFIG[type] ? <Globe className="w-5 h-5" /> : LINK_CONFIG[type].icon;
   return (
     // Le logo et le nom en noir (26 nov. 2026, Jules : « vraiment noir, pas violet »).
-    <div className="flex h-full w-full items-center justify-center gap-3 bg-menthe text-black transition-transform duration-500 group-hover:scale-[1.015] [&_svg]:h-7 [&_svg]:w-7">
+    // Au style de la page (5 déc. 2026, Jules : « là c'est blanc, ça va pas du tout ») : plus de fond à l'accent ni de noir ;
+    // le logo et le nom en `encre` sur la carte, une lueur de la couleur système derrière le logo.
+    <div className="flex h-full w-full items-center justify-center gap-3 text-encre transition-transform duration-500 group-hover:scale-[1.015] [&_svg]:h-7 [&_svg]:w-7"
+      style={{ background: "radial-gradient(120% 90% at 30% 50%, rgb(var(--k-couleur-rgb) / 0.16), transparent 70%)" }}>
       {icone}
-      <span className="min-w-0 truncate px-1 text-[20px] font-semibold tracking-[-0.01em]">{nom}</span>
+      <span className="min-w-0 truncate px-1 font-titre text-[20px] font-medium tracking-[-0.01em]">{nom}</span>
     </div>
   );
 }
@@ -99,47 +102,50 @@ function BanniereReseau({ type, nom }) {
 // `risques` : la page de Géorisques (26 nov. 2026, Jules : « un dessin pareil que BODACC ») : un titre, une petite carte
 // avec l'adresse épinglée, puis les risques en lignes, chacun sa pastille.
 function VisuelFiche({ nom, sousTitre, annonce = false, risques = false }) {
-  const trait = (largeur, classe = "bg-black/[0.12]") => <span className={`block h-[7px] rounded-full ${classe}`} style={{ width: largeur }} />;
+  // Au style de la page (5 déc. 2026, Jules : « garde le dessin et la fiche qui se lève, mais pas ce blanc ») : la carte
+  // garde son fond, le nom en DM Sans `encre`, la page dessinée en verre sombre (`k-page-verre`, comme la Presse), ses
+  // traits en `encre` et ses aplats dans la couleur système (`--k-couleur-rgb`) ; une lueur de cette couleur derrière.
+  const trait = (largeur, classe = "bg-[rgb(var(--p)/0.14)]") => <span className={`block h-[7px] rounded-full ${classe}`} style={{ width: largeur }} />;
   // Au survol, la page sort de la case par le haut (26 nov. 2026, Jules : « dès qu'on passe la souris, le document sort de
   // la case, il bouge vraiment ») : elle monte, se redresse et grossit, son ombre s'élargit ; seul le bas reste coupé.
   return (
-    <div className="relative h-full w-full text-black">
-      <div className="absolute inset-0 overflow-hidden rounded-t-[16px] bg-menthe" />
+    <div className="relative h-full w-full text-encre">
+      <div className="absolute inset-0 overflow-hidden rounded-t-[16px]" style={{ background: "radial-gradient(90% 120% at 80% 100%, rgb(var(--k-couleur-rgb) / 0.22), transparent 65%)" }} />
       <div className="absolute left-6 top-1/2 z-10 max-w-[55%] -translate-y-1/2 max-md:left-5">
-        <p className="m-0 truncate text-[32px] font-bold leading-[1.05] tracking-[-0.02em] max-md:text-[26px]">{nom}</p>
-        <p className="m-0 mt-2 text-[14px] font-medium leading-[1.3]">{sousTitre}</p>
+        <p className="m-0 truncate font-titre text-[30px] font-medium leading-[1.05] tracking-[-0.02em] max-md:text-[26px]">{nom}</p>
+        <p className="m-0 mt-2 text-[14px] leading-[1.3] text-ardoise">{sousTitre}</p>
       </div>
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-20 [clip-path:inset(-90px_-40px_0_-40px)]">
-        <div className={`absolute -bottom-10 right-7 flex w-[38%] min-w-[150px] max-w-[230px] flex-col gap-2.5 rounded-[10px] bg-white px-3.5 pb-12 pt-3.5 shadow-[0_14px_36px_rgb(0_0_0/0.22)] transition-[transform,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-9 group-hover:rotate-0 group-hover:scale-[1.06] group-hover:shadow-[0_28px_60px_rgb(0_0_0/0.35)] ${annonce ? "top-6 rotate-[-4deg]" : risques ? "top-5 rotate-[3deg]" : "top-5 rotate-[5deg]"}`}>
+        <div className={`absolute -bottom-10 right-7 flex w-[38%] min-w-[150px] max-w-[230px] flex-col gap-2.5 k-page-verre rounded-[10px] px-3.5 pb-12 pt-3.5 transition-[transform,filter] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-9 group-hover:rotate-0 group-hover:scale-[1.06] group-hover:brightness-[1.15] ${annonce ? "top-6 rotate-[-4deg]" : risques ? "top-5 rotate-[3deg]" : "top-5 rotate-[5deg]"}`}>
           {risques ? (
             <>
-              <span className="block h-[6px] w-[62%] rounded-full bg-black" />
-              <span className="relative block h-14 w-full overflow-hidden rounded-[5px] bg-menthe/25">
-                <span className="absolute -left-2 top-3 block h-[2px] w-[70%] rotate-[-8deg] bg-black/15" />
-                <span className="absolute left-[30%] top-0 block h-full w-[2px] rotate-[12deg] bg-black/15" />
-                <span className="absolute right-[-6px] bottom-3 block h-[2px] w-[60%] rotate-[6deg] bg-black/15" />
-                <span className="absolute left-1/2 top-1/2 block h-7 w-7 -translate-x-1/2 -translate-y-1/2 rounded-full bg-menthe/60" />
-                <span className="absolute left-1/2 top-1/2 block h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-black" />
+              <span className="block h-[6px] w-[62%] rounded-full bg-[rgb(var(--p))]" />
+              <span className="relative block h-14 w-full overflow-hidden rounded-[5px] bg-[rgb(var(--k-couleur-rgb)/0.18)]">
+                <span className="absolute -left-2 top-3 block h-[2px] w-[70%] rotate-[-8deg] bg-[rgb(var(--p)/0.18)]" />
+                <span className="absolute left-[30%] top-0 block h-full w-[2px] rotate-[12deg] bg-[rgb(var(--p)/0.18)]" />
+                <span className="absolute right-[-6px] bottom-3 block h-[2px] w-[60%] rotate-[6deg] bg-[rgb(var(--p)/0.18)]" />
+                <span className="absolute left-1/2 top-1/2 block h-7 w-7 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[rgb(var(--k-couleur-rgb)/0.45)]" />
+                <span className="absolute left-1/2 top-1/2 block h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[rgb(var(--k-surface-pleine-rgb))] bg-[rgb(var(--p))]" />
               </span>
-              {["bg-menthe", "bg-menthe/50", "bg-black/20"].map((c, i) => (
+              {["bg-[rgb(var(--k-couleur-rgb))]", "bg-[rgb(var(--k-couleur-rgb)/0.5)]", "bg-[rgb(var(--p)/0.25)]"].map((c, i) => (
                 <span key={i} className="flex items-center gap-2"><span className={`block h-2.5 w-2.5 flex-none rounded-full ${c}`} />{trait(["72%", "58%", "66%"][i])}</span>
               ))}
             </>
           ) : annonce ? (
             <>
-              <span className="mx-auto block h-[6px] w-[55%] rounded-full bg-black" />
-              <span className="block h-[2px] w-full bg-black" />
+              <span className="mx-auto block h-[6px] w-[55%] rounded-full bg-[rgb(var(--p))]" />
+              <span className="block h-[2px] w-full bg-[rgb(var(--p)/0.7)]" />
               {trait("78%")}
               {trait("70%")}
-              <span className="block h-9 w-full rounded-[5px] bg-menthe" />
+              <span className="block h-9 w-full rounded-[5px] bg-[rgb(var(--k-couleur-rgb)/0.45)]" />
               {trait("82%")}
             </>
           ) : (
             <>
-              <span className="block h-6 w-full rounded-[5px] bg-black" />
+              <span className="block h-6 w-full rounded-[5px] bg-[rgb(var(--p)/0.85)]" />
               {trait("78%")}
               {trait("58%")}
-              <span className="flex gap-2"><span className="block h-10 flex-1 rounded-[5px] bg-menthe" /><span className="block h-10 flex-1 rounded-[5px] bg-menthe/25" /></span>
+              <span className="flex gap-2"><span className="block h-10 flex-1 rounded-[5px] bg-[rgb(var(--k-couleur-rgb)/0.55)]" /><span className="block h-10 flex-1 rounded-[5px] bg-[rgb(var(--k-couleur-rgb)/0.2)]" /></span>
               {trait("68%")}
             </>
           )}

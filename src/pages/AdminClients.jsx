@@ -427,7 +427,7 @@ export default function AdminClients() {
     <div className="mx-auto flex max-w-[1360px] flex-col gap-6 px-5 pb-16 pt-9 md:px-11 max-md:pt-6">
       <header className="flex flex-wrap items-center justify-between gap-4 md:pr-14">
         <div className="flex flex-wrap items-baseline gap-3.5">
-          <h1 className="m-0 text-[34px] font-medium leading-[1.05] tracking-[-0.01em] text-encre max-md:text-[26px]">Clients</h1>
+          <h1 className="k-titre-page m-0 text-encre">Clients</h1>
           {clients.length > 0 && <span className="text-[15px] text-ardoise">{actifs} en recherche · {clients.length} en tout</span>}
         </div>
         <div className="flex flex-wrap items-center gap-2.5">

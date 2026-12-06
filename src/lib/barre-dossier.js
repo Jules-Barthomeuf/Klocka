@@ -16,7 +16,8 @@
 export const NOUVELLE_BARRE = true;
 
 /** La largeur de la barre du dossier, gardée par Jules sur la planche le 1er déc. 2026. */
-export const LARGEUR_BARRE_DOSSIER = 154;
+// 184 depuis la maquette Pré-analyse (4 déc. 2026).
+export const LARGEUR_BARRE_DOSSIER = 184;
 /** L'écart entre le menu en icônes et la barre du dossier. */
 export const MARGE_BARRE_DOSSIER = 24;
 // La barre est fixe, collée au menu en icônes, au même endroit à toutes les étapes (1er déc. 2026, Jules : « ces menus
@@ -29,7 +30,7 @@ export const ENTREES_DOSSIER = [
   { cle: "Analyse", label: "Dossiers" },
   { cle: "Prospection", label: "Appels" },
   { cle: "SimulateurRentabilite", label: "Simulateur" },
-  { cle: "CRM", label: "CRM" },
+  { cle: "CRM", label: "Twenty CRM" },
 ];
 
 /**
@@ -39,6 +40,6 @@ export const ENTREES_DOSSIER = [
  * dossier ajoute dès qu'on y passe ; le Simulateur à part, en dessous.
  */
 export const GROUPES_ANALYSE_PAR_DEFAUT = [
-  [["data_room", "Data Room"], ["bail", "Bail"], ["quittances", "Quittances"], ["copropriete", "Copropriété"], ["diagnostics", "Diagnostics"], ["fiche", "Bien/Contexte"], ["marche", "Marché"], ["presse", "Presse"]],
+  [["data_room", "Data room"], ["bail", "Bail"], ["quittances", "Quittances"], ["copropriete", "Copropriété"], ["diagnostics", "Diagnostics"], ["fiche", "Bien et contexte"], ["marche", "Marché"], ["presse", "Presse"]],
   [["simulateur", "Simulateur"]],
 ].map((g) => g.map(([cle, titre]) => ({ cle, titre })));

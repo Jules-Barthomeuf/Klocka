@@ -1,19 +1,20 @@
 # État de la plateforme
 
-Écrit le 04/12/2026 par `npm run etat`, sur les 30 derniers jours. Ne le modifiez pas à la main : il est réécrit.
+Écrit le 06/12/2026 par `npm run etat`, sur les 30 derniers jours. Ne le modifiez pas à la main : il est réécrit.
 
 Ce fichier existe pour qu'une session de travail connaisse l'usage réel avant de proposer quoi que ce soit. Les écrans Suivi et Coûts IA disent la même chose, en plus détaillé.
 
 ## Qui travaille
 
-6 personnes, 5 015 pages ouvertes, 0 demandes à l'assistant, 26 actions exécutées.
+7 personnes, 6 258 pages ouvertes, 0 demandes à l'assistant, 26 actions exécutées.
 
 | Personne | Pages | IA | Actions | Vu le |
 | --- | ---: | ---: | ---: | --- |
-| jules.b@klocka.immo (équipe) | 3 664 | 0 | 23 | 04/12/2026 |
-| admin.stress@test.local (équipe) | 1 020 | 0 | 2 | 30/11/2026 |
-| test.mandataire@kpartners.fr | 170 | 0 | 0 | 03/12/2026 |
+| jules.b@klocka.immo (équipe) | 4 879 | 0 | 23 | 06/12/2026 |
+| admin.stress@test.local (équipe) | 1 036 | 0 | 2 | 04/12/2026 |
+| test.mandataire@kpartners.fr | 166 | 0 | 0 | 03/12/2026 |
 | admin@klocka.local (équipe) | 156 | 0 | 0 | 27/11/2026 |
+| client.stress@test.local | 16 | 0 | 0 | 05/12/2026 |
 | jules.btmf@gmail.com (équipe) | 5 | 0 | 0 | 08/11/2026 |
 | nora.l@klocka.immo | 0 | 0 | 1 | — |
 
@@ -21,42 +22,42 @@ Ce fichier existe pour qu'une session de travail connaisse l'usage réel avant d
 
 L'ordre est celui de l'usage, pas celui du menu. Une page en tête mérite le soin qu'on donne à ce qui sert tous les jours ; une page absente de cette liste n'est pas ouverte.
 
-- **Analyse** — 1 203 (24 %)
-- **Dashboard** — 705 (14 %)
-- **CrmTwenty** — 568 (11 %)
-- **AdminProjets** — 428 (9 %)
-- **Prospection** — 424 (8 %)
-- **MandataireBiens** — 367 (7 %)
-- **ProjetDetail** — 177 (4 %)
-- **Personnalisation** — 127 (3 %)
-- **Home** — 118 (2 %)
-- **Statistiques** — 73 (1 %)
-- **SimulateurRentabilite** — 72 (1 %)
-- **MandataireProspection** — 44 (1 %)
-- Le reste, sous 1 % : Monitoring, Outils, Productivite, KVacance, PlancheAnalyse, KData, KPatrimoine, PlancheDossiers, AdminUtilisateurs, Jeux, AdminSuggestions, MandataireClients, SuiviAppels, Emailing, PlancheVerre, MandataireTableauDeBord, AdminModeles, Offres, AdminPresentations, KTransactions, PlancheJeux, KZoning, public, CoutsIA, PlancheFiche, PlancheAppel, MemoireKlocka, PlancheVacance, PlancheDossier, PlancheChronologie, KExpertise, SimulateurPublic, AdminBanque, MandataireDocuments, KProspective, Cerveau, Tokimo, AdminClients, KFoncier, AccesPages, PlancheMarche, KEstimation, MandatsMandataires, PlancheDataRoom, VisioEssai, Nouveautes, PlancheAttente, MandataireDossier, AdminMandataires, tokimo, Productivit%C3%A9, Producitivt%C3%A9, Semaine, MandataireMarche, MandataireEstimation, PlancheLocataire, ValeurLocative, SuiviAudience, PlancheApresAppel, MandataireProjets, MandataireMandat, PlancheProjets, Agents, AdminAccesCrm, PlancheAutres, PlancheSuiviPieces, PlancheCartes, Users, SuiviExtension, Assistant, ALX, SuiviReunion, PlancheCarte, MandataireOffMarket, SuiviCorrections, SignerBon, klocka.immo, SuiviMandataires, Automatismes
+- **Analyse** — 2 085 (33 %)
+- **Dashboard** — 771 (12 %)
+- **AdminProjets** — 703 (11 %)
+- **Prospection** — 507 (8 %)
+- **CrmTwenty** — 405 (6 %)
+- **MandataireBiens** — 203 (3 %)
+- **ProjetDetail** — 178 (3 %)
+- **Productivite** — 153 (2 %)
+- **SimulateurRentabilite** — 145 (2 %)
+- **Personnalisation** — 126 (2 %)
+- **Home** — 121 (2 %)
+- **Statistiques** — 77 (1 %)
+- Le reste, sous 1 % : Monitoring, Outils, KVacance, Formation, PlancheAnalyse, KData, MandataireProspection, AdminSuggestions, PlancheCashFlow, KPatrimoine, SuiviAppels, Jeux, PlancheDossiers, Emailing, MandataireClients, PlancheVerre, AdminModeles, PlancheProjet, Offres, AdminPresentations, CoutsIA, MandataireTableauDeBord, KTransactions, PlancheJeux, KZoning, PlancheFiche, PlancheAppel, MemoireKlocka, PlancheVacance, SuiviExtension, PlancheDossier, PlancheChronologie, KExpertise, AdminUtilisateurs, SimulateurPublic, Tokimo, Ressources, AdminBanque, KProspective, PlancheRichesse, MandatsMandataires, MesPresentations, KFoncier, AccesPages, PlancheMarche, KEstimation, SuiviSimulateur, MonCompte, MesProjets, Productivit%C3%A9, PlancheDataRoom, VisioEssai, Nouveautes, PlancheAttente, MandataireDossier, MandataireDocuments, Feedback, Semaine, Producitivt%C3%A9, MandataireMarche, MandataireEstimation, PlancheLocataire, ValeurLocative, Appels, PlancheTableau, PlancheApresAppel, MandataireProjets, MandataireMandat, PlancheProjets, OffMarket, TokimoAdmin, AdminClients, PlancheAutres, PlancheSuiviPieces, PlancheCartes, Users, Assistant, ALX, SuiviReunion, PlancheCarte, MandataireOffMarket, SuiviCorrections, Agents, SignerBon
 
 ## Ce que l'IA coûte
 
-462,97 € sur la période, 5 531 appels, 231 256 k jetons. 93 % part en tâche de fond, sans que personne clique. 5 % des jetons d'entrée sont servis par le cache, à un dixième du prix.
+460,01 € sur la période, 5 513 appels, 231 510 k jetons. 94 % part en tâche de fond, sans que personne clique. 3 % des jetons d'entrée sont servis par le cache, à un dixième du prix.
 
 | Geste | Prix courant | Volume | Total | Durée |
 | --- | ---: | ---: | ---: | ---: |
-| Non attribué (fond) | 0,09 € par appel | 2 472 | 430,38 € | — |
-| Lire le site d'une agence (et le trouver s'il manque) | 0,0061 € par agence | 897 | 6,25 € | 4 s |
-| Demander quelque chose à l'assistant (mandataire) | 0,03 € par demande | 155 | 5,54 € | 16 s |
-| Chercher la page web de la personne appelée | 0,09 € par personne | 39 | 4,14 € | 28 s |
+| Non attribué (fond) | 0,09 € par appel | 2 426 | 430,07 € | — |
+| Lire le site d'une agence (et le trouver s'il manque) | 0,0061 € par agence | 901 | 6,30 € | 4 s |
+| Chercher la page web de la personne appelée | 0,08 € par personne | 43 | 4,22 € | 26 s |
 | Ranger une note sur les fiches | 0,02 € par note | 170 | 3,65 € | 5 s |
+| Demander quelque chose à l'assistant (mandataire) | 0,03 € par demande | 52 | 2,47 € | 13 s |
+| Lire un appel et proposer la suite | 0,01 € par appel | 269 | 2,38 € | 4 s |
 | Demander quelque chose à l'Assistant Klocka | 0,12 € par message | 28 | 2,36 € | 11 s |
-| Lire un appel et proposer la suite | 0,01 € par appel | 229 | 2,30 € | 5 s |
 | Demander quelque chose à l'assistant de l'extension | 0,03 € par demande | 30 | 1,79 € | 6 s |
 | Lire la page équipe d'une agence | 0,0032 € par agence | 435 | 1,66 € | 2 s |
-| Chercher la presse sur un dossier | 0,25 € par dossier | 4 | 1,12 € | 2 min |
-| Lire le passage devant le bien sur Street View | 0,01 € par bien | 54 | 0,57 € | 6 s |
-| Répondre dans le fil d'un dossier | 0,0047 € par message | 54 | 0,32 € | 3 min |
+| Chercher la presse sur un dossier | 0,20 € par dossier | 5 | 1,14 € | 1 min |
+| Lire le passage devant le bien sur Street View | 0,01 € par bien | 56 | 0,58 € | 6 s |
+| Suivre le questionnaire pendant une visio | 0,0027 € par relecture | 117 | 0,31 € | 2 s |
 
 Le prix courant est la médiane : un dossier hors norme ne doit pas fausser ce qu'on paie d'habitude.
 
-Pas encore rangé dans un geste, à classer dans `server/llm-couts.js` : essai cerveau (0,05 €) · essai (0,0013 €) · essai portrait (0,0001 €) · POST /api/fiche-dossier/enregistrements/:id/morceau (0 €) · POST /api/prospection/mode-appel/morceau (0 €).
+Pas encore rangé dans un geste, à classer dans `server/llm-couts.js` : essai cerveau (0,05 €) · simulateur (0,0054 €) · essai (0,0013 €) · essai portrait (0,0001 €) · POST /api/fiche-dossier/enregistrements/:id/morceau (0 €) · POST /api/prospection/mode-appel/morceau (0 €).
 
 ## Les leviers sur la dépense
 
@@ -80,7 +81,7 @@ Pour qui : Jules 23 · Admin 2 · Nora 1.
 
 ## Ce qu'il faut en retenir
 
-- L'écran de travail, c'est **Analyse** : 24 % des pages ouvertes. Une régression y coûte plus cher qu'ailleurs.
+- L'écran de travail, c'est **Analyse** : 33 % des pages ouvertes. Une régression y coûte plus cher qu'ailleurs.
 - Le geste le plus cher est « lire le site d'une agence (et le trouver s'il manque) » à 0,0061 € par agence : tout ce qui évite de le refaire vaut mieux qu'une optimisation de jetons.
-- 93 % de la dépense part sans personne devant l'écran : la veille et les tâches de fond se règlent, elles ne se surveillent pas.
+- 94 % de la dépense part sans personne devant l'écran : la veille et les tâches de fond se règlent, elles ne se surveillent pas.
 

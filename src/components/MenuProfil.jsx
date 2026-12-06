@@ -1,13 +1,14 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowUp, Loader2 } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/avis";
 import { useLocation, useNavigate } from "react-router-dom";
-import { ChartColumn, ChevronDown, CircleUser, Coins, Ellipsis, Lightbulb, LogOut, Mail, MapPin, Mic, Settings, ShieldCheck, UserRoundSearch } from "lucide-react";
+import { ChartColumn, ChevronDown, CircleUser, Coins, Ellipsis, Lightbulb, LogOut, Mail, MapPin, Settings, ShieldCheck, UserRoundSearch } from "lucide-react";
 import { FenetreEnTantQue } from "@/components/auth/EnTantQue";
 import { usePersonnalisation } from "@/components/providers/PersonnalisationProvider";
-import { VERRE } from "@/lib/verre";
+import { OPTIONS } from "@/lib/personnalisation";
 import { createPageUrl } from "@/utils";
 import { GROUPE_PARAMETRES, masquesDe } from "@/lib/menu";
 
@@ -95,17 +96,14 @@ function ChampFeedback({ user, texte, setTexte, onEnvoye }) {
 
 /**
  * `vue` : la vue que montre l'appli (admin, client, mandataire) ; elle choisit les entrées du Compte.
- * `onMicro` : le micro de la carte (25 nov. 2026, Jules : « un bouton micro, on clique ça enregistre, on a la
- * calculatrice, les prochaines actions, comme dans un appel ; ensuite on lie un agent ») ; il ouvre l'assistant sur la
- * carte « Appel enregistré » (ChatDashboard, ?appel=<heure du clic>). Absent, pas de micro.
  */
-export default function MenuProfil({ user, vue = "admin", onDeconnexion = null, onMicro = null }) {
+export default function MenuProfil({ user, vue = "admin", onDeconnexion = null }) {
   const { prefs, changer } = usePersonnalisation();
   const [ouvert, setOuvert] = useState(false);
   const [feedback, setFeedback] = useState(false);
   const [enTantQue, setEnTantQue] = useState(false);
   // « Autre » (3 déc. 2026, Jules : « un truc Autre avec dedans Mails, Se connecter en tant que et Paramètres ») : replié
-  // par défaut, il s'ouvre au survol ou d'un clic, sous lui.
+  // par défaut, il s'ouvre d'un clic, sous lui (plus au survol depuis le 4 déc. 2026).
   const [autre, setAutre] = useState(false);
   // Le brouillon reste si la carte se ferme (un clic ailleurs) : on le retrouve en revenant sur Feedback.
   const [brouillon, setBrouillon] = useState("");
@@ -115,16 +113,31 @@ export default function MenuProfil({ user, vue = "admin", onDeconnexion = null, 
   const replier = useRef(null);
   const fermer = useRef(null);
   const boite = useRef(null);
+  const carte = useRef(null);
+  // La carte au premier plan (4 déc. 2026, Jules : « la carte passe derrière, il faut qu'elle soit en premier plan ») :
+  // posée sur le <body> par un portail, en position fixe sous la photo, au-dessus de tout ce que la page empile.
+  const [place, setPlace] = useState(null);
   const navigate = useNavigate();
   const adresse = useLocation();
   useEffect(() => { setOuvert(false); }, [adresse.pathname, adresse.hash]);
   useEffect(() => {
     if (!ouvert) return undefined;
     const echap = (e) => { if (e.key === "Escape") setOuvert(false); };
-    const dehors = (e) => { if (boite.current && !boite.current.contains(e.target)) setOuvert(false); };
+    const dehors = (e) => { if (!boite.current?.contains(e.target) && !carte.current?.contains(e.target)) setOuvert(false); };
     window.addEventListener("keydown", echap);
     window.addEventListener("pointerdown", dehors);
     return () => { window.removeEventListener("keydown", echap); window.removeEventListener("pointerdown", dehors); };
+  }, [ouvert]);
+  useLayoutEffect(() => {
+    if (!ouvert) return undefined;
+    const caler = () => {
+      const r = boite.current?.getBoundingClientRect();
+      if (r) setPlace({ top: r.bottom + 8, right: Math.max(16, window.innerWidth - r.right) });
+    };
+    caler();
+    window.addEventListener("resize", caler);
+    window.addEventListener("scroll", caler, true);
+    return () => { window.removeEventListener("resize", caler); window.removeEventListener("scroll", caler, true); };
   }, [ouvert]);
   if (!user) return null;
   // Le survol ouvre ; la souris qui sort referme après un court instant, le temps de descendre dans le menu.
@@ -143,14 +156,16 @@ export default function MenuProfil({ user, vue = "admin", onDeconnexion = null, 
       {/* Un anneau toujours là, séparé de la photo par un fin espace (25 nov. 2026, Jules, sur une image : « un rond comme
           ça tout le temps, la photo un peu plus grande ») ; il s'éclaire au survol. */}
       <button type="button" onClick={() => setOuvert((o) => !o)} onFocus={entrer} aria-haspopup="menu" aria-expanded={ouvert} aria-label="Mon compte et les paramètres"
-        className={`grid place-items-center rounded-full border-[1.5px] p-[3px] transition-colors ${ouvert ? "border-encre/70" : "border-bord-vif hover:border-encre/60"}`} style={{ background: "transparent" }}>
-        <Avatar user={user} taille={40} />
+        className={`grid place-items-center rounded-full border-[1.5px] p-[2px] transition-colors ${ouvert ? "border-encre/70" : "border-[color:var(--k-ring)] hover:border-encre/60"}`} style={{ background: "transparent" }}>
+        {/* 44 px en tout, la hauteur de la recherche de l'en-tête (5 déc. 2026, Jules : « tous les boutons de la même hauteur
+            que la barre de recherche, sur toutes les pages ») ; anneau --k-ring de 1,5 px. */}
+        <Avatar user={user} taille={38} />
       </button>
       {user.gere_les_acces && <FenetreEnTantQue ouvert={enTantQue} onFermer={() => setEnTantQue(false)} />}
       {/* La carte sur le modèle de Jules (25 nov. 2026, une capture : « une carte un peu comme ça, ce ne sont pas les bons
           menus ») : la photo, le nom en gras et l'espace ; les entrées du Compte, une par ligne avec son icône ; l'apparence
           et le halo réglés sur place ; « Paramètres » pour le reste ; « Se déconnecter » en rouge, en bas. Sur du verre. */}
-      {ouvert && (() => {
+      {ouvert && place && createPortal((() => {
         const tout = (groupes.find(([titre]) => titre === "Compte")?.[1] || []).filter(([k]) => k !== "apparence");
         const compte = tout.filter(([k]) => k !== "mails");
         const mails = tout.find(([k]) => k === "mails");
@@ -161,109 +176,90 @@ export default function MenuProfil({ user, vue = "admin", onDeconnexion = null, 
           enTantQuePossible && { cle: "en-tant-que", mot: "Se connecter en tant que…", Icone: UserRoundSearch, faire: () => { setOuvert(false); setEnTantQue(true); } },
           { cle: "parametres", mot: "Paramètres", Icone: Settings, faire: () => aller("Personnalisation", null) },
         ].filter(Boolean);
+        const rond = (Icone) => <span className="k-carte-profil-icone"><Icone className="h-4 w-4" strokeWidth={1.7} /></span>;
         return (
-          <div role="menu" className={`${VERRE} absolute right-0 top-[calc(100%+8px)] z-50 k-verre-menu w-[320px] max-w-[calc(100vw-32px)] p-2`}>
-            {/* Plus la photo dans la carte (26 nov. 2026, Jules : « je ne veux pas revoir ma tête ») : le nom et l'espace seuls. */}
-            <div className="flex items-center gap-3 px-2.5 pb-3 pt-1.5">
-              <div className="min-w-0 flex-1">
-                <p className="m-0 truncate text-[15px] font-semibold text-encre">{user.full_name || user.email}</p>
-                <p className="m-0 truncate text-[13px] text-ardoise">{vue === "mandataire" ? "K Partners · Mandataire" : "Klocka · Équipe"}</p>
+          // La carte de la maquette de Jules (4 déc. 2026, Klocka-carte-profil.html : « voici la card profil que je veux ») :
+          // la photo de 48 px revient avec le nom en DM Sans ; chaque entrée a son icône dans un rond ; « Couleur » (la teinte
+          // du halo, halo_teinte) prend la place de l'interrupteur Halo ; le micro quitte la carte (il est dans l'en-tête).
+          <div ref={carte} role="menu" aria-label="Profil" onMouseEnter={entrer} onMouseLeave={sortir}
+            className="k-carte-profil fixed z-[9000] max-w-[calc(100vw-32px)]" style={{ top: place.top, right: place.right }}>
+            <div className="flex items-center gap-3.5 px-3 py-3.5">
+              <Avatar user={user} taille={48} />
+              <div className="min-w-0">
+                <p className="m-0 truncate font-titre text-[18px] font-medium leading-[22px] tracking-[-0.01em] text-encre">{user.full_name || user.email}</p>
+                <p className="m-0 mt-0.5 truncate text-[13px] leading-[18px] text-ardoise">{vue === "mandataire" ? "K Partners · Mandataire" : "Klocka · Équipe"}</p>
               </div>
-              {/* Le micro démarre l'enregistrement dans le clic même (le navigateur ne donne le micro qu'à un geste). */}
-              {onMicro && (
-                <button type="button" role="menuitem" onClick={() => { setOuvert(false); onMicro(); }} aria-label="Enregistrer un appel" title="Enregistrer un appel dans l'assistant, puis lier l'agent"
-                  className="grid h-10 w-10 flex-none place-items-center rounded-full border border-trait text-menthe transition-colors hover:border-menthe hover:bg-menthe/10" style={{ background: "transparent" }}>
-                  <Mic className="h-[18px] w-[18px]" strokeWidth={1.8} />
-                </button>
-              )}
             </div>
-            <div className="border-t border-trait py-1">
-              {compte.map(([k, mot, page, section]) => {
-                const Icone = ICONES[k] || CircleUser;
-                // Feedback : le survol ouvre le champ juste dessous ; la souris qui s'en va le replie, après un court
-                // instant pour ne pas clignoter sur un bord. Le clic mène à la page Feedback (25 nov. 2026, Jules).
-                // Sortie par le bas, il reste ouvert (27 nov. 2026, Jules : « dès que la souris descend, ça ne se ferme
-                // pas, comme ça je vais sur Paramètres directement ; si elle monte, ça ferme ») : replié, il remontait
-                // Paramètres sous la souris. Il se replie en repassant dessus puis en sortant par le haut, ou à la fermeture.
-                if (k === "feedback") return (
-                  <div key={k} className="sm:relative" onMouseEnter={() => { clearTimeout(replier.current); setFeedback(true); }}
-                    onMouseLeave={(e) => {
-                      clearTimeout(replier.current);
-                      // Le champ est hors de la carte depuis le 3 déc. 2026 : il ne pousse plus rien, il se replie dès que la
-                      // souris s'en va, sauf vers la gauche (le temps d'y arriver) ou quand une remarque est en cours.
-                      if (brouillon.trim()) return;
-                      const versLeChamp = e.clientX <= e.currentTarget.getBoundingClientRect().left + 1;
-                      replier.current = setTimeout(() => setFeedback(false), versLeChamp ? 400 : 120);
-                    }}>
-                    <button type="button" role="menuitem" onClick={() => aller(page, section)} aria-expanded={feedback} className={`${ligne} ${feedback ? "!text-encre" : ""}`} style={{ background: "transparent" }}>
-                      <Icone className="h-4 w-4 flex-none text-ardoise" strokeWidth={1.7} />{mot}
-                    </button>
-                    {feedback && <ChampFeedback user={user} texte={brouillon} setTexte={setBrouillon} onEnvoye={() => setOuvert(false)} />}
-                  </div>
-                );
-                return (
-                  <button key={k} type="button" role="menuitem" onClick={() => aller(page, section)} className={ligne} style={{ background: "transparent" }}>
-                    <Icone className="h-4 w-4 flex-none text-ardoise" strokeWidth={1.7} />{k === "profil" ? "Mon profil" : mot}
-                  </button>
-                );
-              })}
-              {/* Les coûts de l'IA (3 déc. 2026, Jules : « accessible directement sur la carte du profil ») : les super admins seuls. */}
-              {user.gere_les_acces && !user.incarne_par && (
-                <button type="button" role="menuitem" onClick={() => aller("CoutsIA", null)} className={ligne} style={{ background: "transparent" }}>
-                  <Coins className="h-4 w-4 flex-none text-ardoise" strokeWidth={1.7} />Coûts IA
-                </button>
-              )}
-              {/* Se connecter en tant que n'importe qui (3 déc. 2026, Jules) : les super admins seuls, hors d'un onglet déjà
-                  « en tant que » ; rangé dans « Autre » avec Mails et Paramètres le même jour. */}
-              {dansAutre.length === 1 ? (
-                <button type="button" role="menuitem" onClick={dansAutre[0].faire} className={ligne} style={{ background: "transparent" }}>
-                  <Settings className="h-4 w-4 flex-none text-ardoise" strokeWidth={1.7} />Paramètres
-                </button>
-              ) : (
-                <div onMouseEnter={() => setAutre(true)}>
-                  <button type="button" role="menuitem" onClick={() => setAutre((x) => !x)} aria-expanded={autre} className={`${ligne} ${autre ? "!text-encre" : ""}`} style={{ background: "transparent" }}>
-                    <Ellipsis className="h-4 w-4 flex-none text-ardoise" strokeWidth={1.7} />
-                    <span className="flex-1">Autre</span>
-                    <ChevronDown className={`h-4 w-4 flex-none text-ardoise transition-transform ${autre ? "rotate-180" : ""}`} strokeWidth={1.7} />
-                  </button>
-                  {autre && dansAutre.map(({ cle, mot, Icone, faire }) => (
-                    <button key={cle} type="button" role="menuitem" onClick={faire} className={`${ligne} pl-9`} style={{ background: "transparent" }}>
-                      <Icone className="h-4 w-4 flex-none text-ardoise" strokeWidth={1.7} />{mot}
-                    </button>
-                  ))}
+            <div className="k-carte-profil-trait" />
+            {compte.map(([k, mot, page, section]) => {
+              const Icone = ICONES[k] || CircleUser;
+              // Feedback : le survol ouvre le champ à sa gauche, hors de la carte (3 déc. 2026) ; il se replie dès que la
+              // souris s'en va, sauf vers la gauche (le temps d'y arriver) ou quand une remarque est en cours. Le clic mène
+              // à la page Feedback (25 nov. 2026, Jules).
+              if (k === "feedback") return (
+                <div key={k} className="sm:relative" onMouseEnter={() => { clearTimeout(replier.current); setFeedback(true); }}
+                  onMouseLeave={(e) => {
+                    clearTimeout(replier.current);
+                    if (brouillon.trim()) return;
+                    const versLeChamp = e.clientX <= e.currentTarget.getBoundingClientRect().left + 1;
+                    replier.current = setTimeout(() => setFeedback(false), versLeChamp ? 400 : 120);
+                  }}>
+                  <button type="button" role="menuitem" onClick={() => aller(page, section)} aria-expanded={feedback} className="k-carte-profil-ligne">{rond(Icone)}{mot}</button>
+                  {feedback && <ChampFeedback user={user} texte={brouillon} setTexte={setBrouillon} onEnvoye={() => setOuvert(false)} />}
                 </div>
-              )}
-            </div>
-            {/* L'apparence, réglée sur place : elle s'applique et s'enregistre comme dans les Paramètres. */}
-            <div className="flex items-center justify-between gap-3 border-t border-trait px-2.5 py-2.5">
-              <span className="text-[14px] text-craie">Apparence</span>
-              {/* Lisibles sur le fond de la page (26 nov. 2026, Jules : « sur fond noir, on ne voit pas le fond du sélecteur ») :
-                  un fond et un bord marqués, l'option choisie plus claire. */}
-              <div className="flex rounded-[10px] border border-bord-vif bg-encre/[0.08] p-0.5">
+              );
+              return (
+                <button key={k} type="button" role="menuitem" onClick={() => aller(page, section)} className="k-carte-profil-ligne">{rond(Icone)}{k === "profil" ? "Mon profil" : mot}</button>
+              );
+            })}
+            {/* Les coûts de l'IA (3 déc. 2026, Jules : « accessible directement sur la carte du profil ») : les super admins seuls. */}
+            {user.gere_les_acces && !user.incarne_par && (
+              <button type="button" role="menuitem" onClick={() => aller("CoutsIA", null)} className="k-carte-profil-ligne">{rond(Coins)}Coûts IA</button>
+            )}
+            {/* « Autre » : Mails, Se connecter en tant que (super admins, hors d'un onglet déjà « en tant que ») et Paramètres
+                (3 déc. 2026, Jules). */}
+            {dansAutre.length === 1 ? (
+              <button type="button" role="menuitem" onClick={dansAutre[0].faire} className="k-carte-profil-ligne">{rond(Settings)}Paramètres</button>
+            ) : (
+              // Au clic seulement (4 déc. 2026, Jules : « Autre ne doit pas s'ouvrir lorsqu'on passe dessus »).
+              <div>
+                <button type="button" role="menuitem" onClick={() => setAutre((x) => !x)} aria-expanded={autre} className="k-carte-profil-ligne">
+                  {rond(Ellipsis)}<span className="flex-1">Autre</span>
+                  <ChevronDown className={`h-4 w-4 flex-none text-ardoise transition-transform duration-200 ${autre ? "rotate-180" : ""}`} strokeWidth={2} />
+                </button>
+                {autre && dansAutre.map(({ cle, mot, Icone, faire }) => (
+                  <button key={cle} type="button" role="menuitem" onClick={faire} className="k-carte-profil-ligne pl-6">{rond(Icone)}{mot}</button>
+                ))}
+              </div>
+            )}
+            <div className="k-carte-profil-trait" />
+            {/* L'apparence et la couleur du halo, réglées sur place : elles s'appliquent et s'enregistrent comme dans les Paramètres. */}
+            <div className="flex items-center justify-between gap-3 px-3 py-1.5">
+              <span className="text-[15px] text-encre">Apparence</span>
+              <div role="radiogroup" aria-label="Apparence" className="k-carte-profil-seg">
                 {[["sombre", "Sombre"], ["clair", "Clair"], ["appareil", "Auto"]].map(([v, mot]) => (
-                  <button key={v} type="button" onClick={() => changer({ mode: v })} aria-pressed={prefs.mode === v}
-                    className={`h-7 rounded-[8px] px-2.5 text-[13px] transition-colors ${prefs.mode === v ? "bg-encre/[0.2] text-encre" : "text-ardoise hover:text-encre"}`} style={prefs.mode === v ? undefined : { background: "transparent" }}>{mot}</button>
+                  <button key={v} type="button" role="radio" aria-checked={prefs.mode === v} onClick={() => changer({ mode: v })}>{mot}</button>
                 ))}
               </div>
             </div>
-            {/* Le halo du fond, avec ou sans (25 nov. 2026, Jules), réglé sur place lui aussi. */}
-            <div className="flex items-center justify-between gap-3 border-t border-trait px-2.5 py-2.5">
-              <span className="text-[14px] text-craie">Halo</span>
-              <button type="button" role="switch" aria-checked={!!prefs.halo} aria-label={prefs.halo ? "Retirer le halo" : "Mettre le halo"} onClick={() => changer({ halo: !prefs.halo })}
-                className={`relative h-6 w-10 flex-none rounded-full transition-colors ${prefs.halo ? "bg-menthe" : "bg-encre/[0.26]"}`}>
-                <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-encre shadow transition-all ${prefs.halo ? "left-[18px]" : "left-0.5"}`} />
-              </button>
+            <div className="flex items-center gap-2.5 px-3 pb-1.5 pt-2">
+              <span className="mr-auto text-[15px] text-encre">Couleur</span>
+              <div role="radiogroup" aria-label="Couleur du halo" className="flex items-center gap-1.5">
+                {OPTIONS.halo_teinte.map(([v, mot]) => (
+                  <button key={v} type="button" role="radio" aria-checked={prefs.halo_teinte === v} aria-label={mot} title={mot} data-teinte={v}
+                    onClick={() => changer({ halo_teinte: v })} className="k-carte-profil-pastille"><span /></button>
+                ))}
+              </div>
             </div>
             {onDeconnexion && (
-              <div className="border-t border-trait pt-1">
-                <button type="button" role="menuitem" onClick={onDeconnexion} className={`${ligne} !text-alerte`} style={{ background: "transparent" }}>
-                  <LogOut className="h-4 w-4 flex-none" strokeWidth={1.7} />Se déconnecter
-                </button>
-              </div>
+              <>
+                <div className="k-carte-profil-trait" />
+                <button type="button" role="menuitem" onClick={onDeconnexion} className="k-carte-profil-ligne k-carte-profil-ligne--neg">{rond(LogOut)}Se déconnecter</button>
+              </>
             )}
           </div>
         );
-      })()}
+      })(), document.body)}
     </div>
   );
 }

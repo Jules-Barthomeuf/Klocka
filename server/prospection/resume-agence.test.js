@@ -23,6 +23,7 @@ test('les faits disent la spécialité, les interlocuteurs et les appels, sans l
   const p = R.construirePrompt(f);
   assert.ok(p.includes('n\'invente rien'));
   assert.ok(p.includes('Sophie Le Gall'));
+  assert.ok(p.includes('ne les répète nulle part'), 'le résumé ne redit pas l\'en-tête (4 déc. 2026)');
 });
 
 test('le résumé est gardé tant que les faits ne bougent pas, refait quand ils changent', async () => {
@@ -40,4 +41,19 @@ test('le résumé est gardé tant que les faits ne bougent pas, refait quand ils
   assert.equal(n, 2);
   assert.ok(r3.texte.includes('résumé 2'));
   assert.equal((await R.resumeDeLAgence('inconnue', { lire })).ok, false);
+});
+
+test('le résumé se rend en parties : ouverture, secteur, activité, pourquoi, contact (4 déc. 2026)', async () => {
+  const a = Records.create('AgenceProspect', { nom: 'Horizon Immobilier', apollo_description: 'Transaction' });
+  const lire = async () => ({ texte: 'Agence indépendante, 7 collaborateurs.', secteur: ['Toulon', ' ', 'Sanary-sur-Mer'], activite: 'Transaction — un peu de commerce.', pourquoi: '', contact: 'Appeler en priorité Christophe Martel.' });
+  const r = await R.resumeDeLAgence(a.id, { lire });
+  assert.deepEqual(r.parties.secteur, ['Toulon', 'Sanary-sur-Mer']);
+  assert.equal(r.parties.activite, 'Transaction, un peu de commerce.');
+  assert.equal(r.parties.pourquoi, null, 'une partie vide ne se montre pas');
+  const r2 = await R.resumeDeLAgence(a.id, { lire: async () => { throw new Error('pas de nouvelle demande'); } });
+  assert.deepEqual(r2.parties, r.parties, 'gardé avec ses parties');
+  Records.update('AgenceProspect', a.id, { resume_ia: { ...Records.get('AgenceProspect', a.id).resume_ia, forme: 1 } });
+  let n = 0;
+  await R.resumeDeLAgence(a.id, { lire: async () => { n += 1; return { texte: 'Refait.' }; } });
+  assert.equal(n, 1, 'un résumé de l\'ancienne forme est réécrit');
 });

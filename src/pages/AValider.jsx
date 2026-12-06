@@ -38,7 +38,7 @@ export default function AValider() {
   return (
     <div className="mx-auto w-full max-w-[1100px] px-4 py-8 md:px-6 max-md:py-6">
       <header className="mb-8 flex flex-col items-center gap-6 text-center">
-        <h1 className="m-0 text-[30px] font-normal leading-[1.1] tracking-[-0.02em] text-encre max-md:text-[26px]">À valider</h1>
+        <h1 className="k-titre-page m-0 text-encre">À valider</h1>
         <nav className="inline-flex max-w-full gap-1 self-center overflow-x-auto rounded-full border border-trait bg-surface-pleine/60 p-[5px] backdrop-blur-xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Les vues de la file">
           {vues.map(([k, mot, n]) => (
             <button key={k} type="button" onClick={() => setVue(k)} aria-pressed={vueEffective === k}

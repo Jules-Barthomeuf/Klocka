@@ -157,17 +157,19 @@ export function PortraitRecord({ r, a = () => ({}), taille = 208, className = ""
 export function CarteRecordPage({ r }) {
   if (!r) return null;
   return (
-    <section aria-label="Record de fiches reçues" className="k-verre overflow-hidden px-5 pb-5 pt-6 text-center"
-      style={{ background: `linear-gradient(180deg, ${or(0.14)} 0%, ${or(0.03)} 40%, transparent 65%)` }}>
+    // Sur la page Statistiques, une carte d'indicateur (6 déc. 2026) : plus de liseré de verre, le voile `encre/0.03` des
+    // `k-kpi-carte` sous la lueur dorée du record.
+    <section aria-label="Record de fiches reçues" className="overflow-hidden rounded-[18px] px-5 pb-5 pt-6 text-center"
+      style={{ background: `linear-gradient(180deg, ${or(0.14)} 0%, ${or(0.03)} 40%, transparent 65%), rgb(var(--k-encre-rgb) / 0.03)` }}>
       <PortraitRecord r={r} taille={176} />
-      <p className="m-0 mt-8 text-[20px] font-medium text-encre">{r.prenom}</p>
-      <div className="mt-4 grid grid-cols-2 border-t border-bord">
-        <div className="flex flex-col items-center gap-1.5 border-r border-bord px-2 pt-4">
-          <span className="text-[30px] font-medium leading-none tabular-nums text-encre">{r.fiches}</span>
+      <p className="m-0 mt-8 font-titre text-[20px] font-medium text-encre">{r.prenom}</p>
+      <div className="mt-4 grid grid-cols-2 border-t border-divider">
+        <div className="flex flex-col items-center gap-1.5 border-r border-divider px-2 pt-4">
+          <span className="font-titre text-[30px] font-medium leading-none tabular-nums text-encre">{r.fiches}</span>
           <span className="text-[12.5px] text-ardoise">{r.fiches > 1 ? "fiches reçues" : "fiche reçue"}</span>
         </div>
         <div className="flex flex-col items-center gap-1.5 px-2 pt-4">
-          <span className="text-[30px] font-medium leading-none text-encre">{semaineCourte(r.semaine)}</span>
+          <span className="font-titre text-[30px] font-medium leading-none text-encre">{semaineCourte(r.semaine)}</span>
           <span className="text-[12.5px] text-ardoise">semaine du record</span>
         </div>
       </div>

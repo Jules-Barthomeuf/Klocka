@@ -252,7 +252,7 @@ export default function SuiviActivite({ pourMandataire = false }) {
       <div className="mx-auto max-w-[1200px] px-4 py-8 md:px-8 md:py-10">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0">
-            <h1 className="m-0 text-[34px] font-light tracking-[-.02em] max-md:text-[24px]">{pourMandataire ? "Vos statistiques" : "Tableau de bord"}</h1>
+            <h1 className="k-titre-page m-0">{pourMandataire ? "Vos statistiques" : "Tableau de bord"}</h1>
             {data && <p className="m-0 mt-1.5 text-[12.5px] text-ardoise">{pourMandataire ? "Vos biens" : "L'équipe"} · au {dateLongue(data.au)}</p>}
           </div>
           <div className="flex gap-1 rounded-full border border-trait p-1">

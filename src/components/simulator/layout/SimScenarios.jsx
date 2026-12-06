@@ -1,5 +1,4 @@
 import React, { useState, useMemo } from "react";
-import { TrendingDown } from "lucide-react";
 
 // Négociation en % de baisse sur le prix négocié FAI.
 // On recalcule un jeu d'indicateurs clés pour chaque niveau afin de comparer l'impact.
@@ -70,20 +69,32 @@ function computeScenario(params, prixNegocie) {
   };
 }
 
-function StatCell({ label, value, highlight = undefined }) {
-  return (
-    <div className="flex flex-col">
-      <span className="text-[11px] text-ardoise">{label}</span>
-      <span className={`text-sm tabular-nums ${highlight ? "text-menthe" : "text-encre"}`}>{value}</span>
-    </div>);
+const CARTE = { background: "var(--k-panel)", border: "var(--k-card-border)" };
+const Titre = ({ children, info = null }) => (
+  <div className="flex items-baseline justify-between gap-3 px-1">
+    <h2 className="m-0 font-titre text-[17px] font-medium leading-6 text-encre">{children}</h2>
+    {info && <span className="text-[13px] text-ardoise">{info}</span>}
+  </div>
+);
 
+function StatCell({ label, value, highlight = false }) {
+  return (
+    <div className="min-w-0 px-[22px] py-4 max-md:px-4">
+      <div className="truncate text-[13px] text-ardoise">{label}</div>
+      <div className="mt-1 whitespace-nowrap font-titre text-[18px] leading-[22px] tracking-[-0.02em]" style={{ color: highlight ? "rgb(var(--k-couleur-rgb))" : "var(--k-ink)", fontVariantNumeric: "tabular-nums" }}>{value}</div>
+    </div>
+  );
 }
 
+// La Négociation d'avant, remise le 5 déc. 2026 au style de la page (Jules : « remets comme avant, juste avec le bon
+// style ») : les baisses en tuiles (la choisie s'éclaire et s'applique au simulateur), un prix personnalisé, le détail du
+// scénario choisi en cellules séparées d'un filet, puis le comparatif en lignes ; titres hors des cartes, chiffres en DM
+// Sans, la couleur choisie (Personnalisation) sur ce qui compte.
 export default function SimScenarios({ params, formatCurrency, selectedNiveau, onSelectNiveau }) {
   const [internalNiveau, setInternalNiveau] = useState(0);
   const [customPrix, setCustomPrix] = useState("");
   const niveau = selectedNiveau !== undefined ? selectedNiveau : internalNiveau;
-  const setNiveau = (n) => {setInternalNiveau(n);onSelectNiveau?.(n);};
+  const setNiveau = (n) => { setInternalNiveau(n); onSelectNiveau?.(n); };
 
   const prixRef = params.prixBienNegocieRef || params.prixBienFAI || 0;
   const scenarios = useMemo(
@@ -97,102 +108,78 @@ export default function SimScenarios({ params, formatCurrency, selectedNiveau, o
     [params, customPrix, customActive]
   );
 
-  const selected = customActive ?
-  { niveau: "custom", data: customData } :
-  scenarios.find((s) => s.niveau === niveau) || scenarios[0];
+  const selected = customActive ? { niveau: "custom", data: customData } : scenarios.find((s) => s.niveau === niveau) || scenarios[0];
+  const tuile = (actif) => `flex min-w-[104px] flex-col items-center gap-0.5 rounded-[16px] px-4 py-3 transition-[background-color,box-shadow] duration-300 ${actif ? "bg-seg-on shadow-[inset_0_0_0_1px_rgb(var(--k-couleur-rgb)/0.7)]" : "bg-ctl hover:bg-seg-on"}`;
 
   return (
-    <div className="space-y-4">
-      {/* Niveaux de négociation */}
-      <div>
-        <div className="flex items-center gap-2 mb-3">
-          <TrendingDown className="w-4 h-4 text-menthe" />
-          <h3 className="text-sm text-encre font-medium">Simuler une négociation</h3>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {scenarios.map((s) =>
-          <button
-            key={s.niveau}
-            onClick={() => {setCustomPrix("");setNiveau(s.niveau);}}
-            className={`flex flex-col items-center px-4 py-2.5 rounded-md border transition-all duration-300 min-w-[96px] ${
-            !customActive && niveau === s.niveau ?
-            "bg-menthe/15 border-menthe/50 text-encre" :
-            "bg-surface border-trait text-ardoise hover:border-encre/[0.2]"}`
-            }>
-              {/* Le pourcentage en encre, le prix en dessous plus discret : les
-                  deux lisibles, dans le clair comme dans le sombre. */}
-              <span className="text-base tabular-nums text-encre">-{s.niveau}%</span>
-              <span className="text-[11px] tabular-nums text-ardoise">{formatCurrency(s.data.prixNegocie)}</span>
-            </button>
-          )}
-          <div className={`flex flex-col justify-center px-4 py-2 rounded-md border transition-all duration-300 min-w-[140px] ${customActive ? "bg-menthe/15 border-menthe/50" : "bg-surface border-trait"}`}>
-            <span className="text-[11px] text-ardoise mb-1">Prix personnalisé</span>
-            <input
-              type="number"
-              value={customPrix}
-              onChange={(e) => setCustomPrix(e.target.value)}
-              placeholder={formatCurrency(prixRef)}
-              className="sim-num-input bg-transparent text-encre text-base tabular-nums w-full outline-none placeholder:text-brume" />
-            
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-3">
+        <Titre info="la baisse choisie s'applique au simulateur">Simuler une négociation</Titre>
+        <section aria-label="Simuler une négociation" className="rounded-[24px] p-2.5" style={CARTE}>
+          <div className="flex flex-wrap gap-2">
+            {scenarios.map((s) => (
+              <button key={s.niveau} type="button" aria-pressed={!customActive && niveau === s.niveau}
+                onClick={() => { setCustomPrix(""); setNiveau(s.niveau); }} className={tuile(!customActive && niveau === s.niveau)}>
+                <span className="font-titre text-[18px] leading-[22px] tabular-nums text-encre">{s.niveau ? `−${s.niveau} %` : "0 %"}</span>
+                <span className="text-[12px] tabular-nums text-ardoise">{formatCurrency(s.data.prixNegocie)}</span>
+              </button>
+            ))}
+            <label className={`${tuile(customActive)} min-w-[160px] !items-start`}>
+              <span className="text-[12px] text-ardoise">Prix personnalisé</span>
+              <input type="number" value={customPrix} onChange={(e) => setCustomPrix(e.target.value)} placeholder={formatCurrency(prixRef)}
+                className="sim-num-input w-full bg-transparent font-titre text-[16px] tabular-nums text-encre outline-none placeholder:text-brume max-md:text-[16px]" />
+            </label>
           </div>
-        </div>
+        </section>
       </div>
 
-      {/* Détail du scénario sélectionné */}
-      <div key={selected.niveau} className="rounded-md border border-trait p-4 animate-in fade-in duration-300">
-        <p className="text-[11px] uppercase tracking-[0.18em] mb-3 text-ardoise">
-          Scénario sélectionné · {selected.niveau === "custom" ? "Prix personnalisé" : `Négociation -${selected.niveau}%`}
-        </p>
-        <div className="k-sim-lignes grid grid-cols-2 md:grid-cols-4 gap-4">
-          <StatCell label="Prix négocié" value={formatCurrency(selected.data.prixNegocie)} highlight />
-          <StatCell label="Prix de revient" value={formatCurrency(selected.data.prixRevient)} />
-          <StatCell label="Apport estimé" value={formatCurrency(selected.data.apport)} />
-          <StatCell label="Montant emprunt" value={formatCurrency(selected.data.montantEmprunt)} />
-          <StatCell label="Échéance / mois" value={formatCurrency(selected.data.echeanceMensuelle)} />
-          <StatCell label="Rendement brut" value={`${selected.data.rendementBrut} %`} highlight />
-          <StatCell label="Prix vente net" value={formatCurrency(selected.data.prixVenteNet)} />
-          <StatCell label="Marge brute revente" value={formatCurrency(selected.data.margeBrute)} highlight />
-        </div>
+      <div className="flex flex-col gap-3">
+        <Titre>{selected.niveau === "custom" ? "Prix personnalisé" : selected.niveau ? `Négociation −${selected.niveau} %` : "Sans négociation"}</Titre>
+        <section key={selected.niveau} aria-label="Scénario choisi" className="overflow-hidden rounded-[24px] duration-300 animate-in fade-in" style={CARTE}>
+          <div className="grid grid-cols-4 max-md:grid-cols-2 [&>div]:border-trait [&>div:nth-child(n+5)]:border-t md:[&>div:not(:nth-child(4n+1))]:border-l max-md:[&>div:nth-child(n+3)]:border-t max-md:[&>div:nth-child(2n)]:border-l">
+            <StatCell label="Prix négocié" value={formatCurrency(selected.data.prixNegocie)} highlight />
+            <StatCell label="Prix de revient" value={formatCurrency(selected.data.prixRevient)} />
+            <StatCell label="Apport estimé" value={formatCurrency(selected.data.apport)} />
+            <StatCell label="Montant emprunté" value={formatCurrency(selected.data.montantEmprunt)} />
+            <StatCell label="Échéance par mois" value={formatCurrency(selected.data.echeanceMensuelle)} />
+            <StatCell label="Rendement brut" value={`${String(selected.data.rendementBrut).replace(".", ",")} %`} highlight />
+            <StatCell label="Prix de vente net" value={formatCurrency(selected.data.prixVenteNet)} />
+            <StatCell label="Marge brute à la revente" value={formatCurrency(selected.data.margeBrute)} highlight />
+          </div>
+        </section>
       </div>
 
-      {/* Comparatif de tous les niveaux */}
-      <div className="rounded-md border border-trait overflow-x-auto">
-        <table className="w-full min-w-[560px] text-xs table-fixed">
-          <colgroup>
-            <col className="w-[14%]" />
-            <col className="w-[23%]" />
-            <col className="w-[23%]" />
-            <col className="w-[17%]" />
-            <col className="w-[23%]" />
-          </colgroup>
-          <thead>
-            <tr className="text-ardoise border-b border-trait">
-              <th className="text-left font-normal px-3 py-2">Négociation</th>
-              <th className="text-right font-normal px-3 py-2">Prix négocié</th>
-              <th className="text-right font-normal px-3 py-2">Prix revient</th>
-              <th className="text-right font-normal px-3 py-2">Rdt brut</th>
-              <th className="text-right font-normal px-3 py-2">Marge brute</th>
-            </tr>
-          </thead>
-          <tbody>
-            {scenarios.map((s) => {
-              return (
-                <tr
-                  key={s.niveau}
-                  onClick={() => setNiveau(s.niveau)}
-                  className={`cursor-pointer border-b border-relief transition-colors duration-200 ${niveau === s.niveau ? "bg-menthe/10" : "hover:bg-encre/[0.03]"}`}>
-                  
-                  <td className="px-3 py-2 text-encre">-{s.niveau}%</td>
-                  <td className="px-3 py-2 text-right text-craie tabular-nums">{formatCurrency(s.data.prixNegocie)}</td>
-                  <td className="px-3 py-2 text-right text-craie tabular-nums">{formatCurrency(s.data.prixRevient)}</td>
-                  <td className="px-3 py-2 text-right text-craie tabular-nums">{s.data.rendementBrut} %</td>
-                  <td className="px-3 py-2 text-right text-craie tabular-nums">{formatCurrency(s.data.margeBrute)}</td>
-                </tr>);
-
-            })}
-          </tbody>
-        </table>
+      <div className="flex flex-col gap-3">
+        <Titre>Comparatif</Titre>
+        <section aria-label="Comparatif des négociations" className="overflow-x-auto rounded-[24px]" style={CARTE}>
+          <table className="w-full min-w-[560px] table-fixed border-collapse text-[14px]">
+            <thead>
+              <tr className="text-[12px] text-ardoise">
+                <th className="px-[22px] pb-2.5 pt-4 text-left font-normal">Négociation</th>
+                <th className="px-[22px] pb-2.5 pt-4 text-right font-normal">Prix négocié</th>
+                <th className="px-[22px] pb-2.5 pt-4 text-right font-normal">Prix de revient</th>
+                <th className="px-[22px] pb-2.5 pt-4 text-right font-normal">Rendement brut</th>
+                <th className="px-[22px] pb-2.5 pt-4 text-right font-normal">Marge brute</th>
+              </tr>
+            </thead>
+            <tbody>
+              {scenarios.map((s) => {
+                const ici = !customActive && niveau === s.niveau;
+                return (
+                  <tr key={s.niveau} onClick={() => { setCustomPrix(""); setNiveau(s.niveau); }} aria-selected={ici}
+                    className={`cursor-pointer border-t border-trait transition-colors duration-300 ${ici ? "bg-ctl" : "hover:bg-encre/[0.03]"}`}>
+                    <td className="px-[22px] py-3 text-encre">{s.niveau ? `−${s.niveau} %` : "0 %"}</td>
+                    <td className="px-[22px] py-3 text-right font-titre tabular-nums text-encre">{formatCurrency(s.data.prixNegocie)}</td>
+                    <td className="px-[22px] py-3 text-right font-titre tabular-nums text-encre">{formatCurrency(s.data.prixRevient)}</td>
+                    <td className="px-[22px] py-3 text-right font-titre tabular-nums text-encre">{String(s.data.rendementBrut).replace(".", ",")} %</td>
+                    <td className="px-[22px] py-3 text-right font-titre tabular-nums text-encre">{formatCurrency(s.data.margeBrute)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </section>
       </div>
-    </div>);
-
+    </div>
+  );
 }

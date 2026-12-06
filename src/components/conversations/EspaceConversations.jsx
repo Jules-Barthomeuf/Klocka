@@ -95,7 +95,7 @@ export default function EspaceConversations({ cote = "klocka" }) {
           <input value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder={klocka ? "Bien, mandataire…" : "Bien, adresse…"} aria-label="Chercher un dossier"
             className="min-w-0 flex-1 border-0 bg-transparent text-[15px] text-encre outline-none placeholder:text-brume max-md:text-[16px]" />
         </label>
-        <h1 className="m-0 text-center text-[30px] font-medium tracking-[-0.01em] text-encre max-md:order-1 max-md:text-left max-md:text-[26px]">Conversations</h1>
+        <h1 className="k-titre-page m-0 text-center text-encre max-md:order-1 max-md:text-left">Conversations</h1>
         <div className="flex flex-wrap items-center gap-2.5 md:justify-end max-md:order-3">
           {klocka && (
             <div className="flex gap-0.5 rounded-full bg-rail-actif p-1">

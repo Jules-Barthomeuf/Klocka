@@ -8,7 +8,8 @@ import RetoursAnalystes from "@/components/monitoring/RetoursAnalystes";
 import LecteurEcran from "@/components/monitoring/LecteurEcran";
 import { useAuth } from "@/lib/AuthContext";
 import { TempsPostAppel, TempsEtAppels, AppelsParJour, BarresHorizontales, Chiffre, ChiffreCourbe, CarteSemaine, ClassementAnalystes, CourbesAnalystes, Cumul, Cadre, DureeParJour, Durees, ParHeure, PetitsMultiples, TauxJoints, useCouleurs } from "@/components/monitoring/GraphesAppels";
-import { BoutonOutil, Filtres, TitrePage } from "@/components/mandataire/elements";
+import { BoutonOutil, TitrePage } from "@/components/mandataire/elements";
+import { FiltresSuivi, PAGE_SUIVI, TABLEAU, TITRE_SECTION } from "@/components/monitoring/DessinSuivi";
 import Chargement from "@/components/ui/Chargement";
 import { FRAIS_SUIVI_APPELS, cleSuiviAppels, lireSuiviAppels } from "@/lib/suivi-appels-requete";
 
@@ -26,8 +27,10 @@ const PERIODES = [[1, "Aujourd'hui"], [7, "7 jours"], [30, "30 jours"], [365, "T
 // « Fiches reçues » (15 nov. 2026, Jules) : les biens reçus par analyste, dans le Suivi seulement, jamais dans la Prospection.
 // Le 20 nov. 2026 (Jules), « Fiches reçues » part dans le menu Statistiques (src/pages/Statistiques.jsx).
 const VUES = [["ensemble", "Vue d'ensemble"], ["analystes", "Par analyste"], ["moi", "Mes appels"], ["journal", "Journal des appels"], ["retours", "Retours"]];
-const titreCase = "m-0 mb-3 text-[14px] font-normal text-encre";
-const filtre = (actif) => `px-3 py-1.5 rounded-md text-[12.5px] border transition-colors ${actif ? "border-menthe text-menthe bg-menthe/[0.1]" : "border-bord text-ardoise hover:text-encre hover:border-bord-vif"}`;
+// Les titres et les filtres au dessin du simulateur (6 déc. 2026) : DM Sans 17 px, pastilles rondes séparées.
+const titreCase = `${TITRE_SECTION} mb-3`;
+// Les grandes rangées de blocs : plus d'air entre eux, puisqu'ils n'ont plus de carte (6 déc. 2026).
+const RANGEE = "grid grid-cols-1 gap-x-12 gap-y-10";
 const dureeLisible = (s) => (s == null ? "—" : s < 60 ? `${s} s` : s < 3600 ? `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, "0")}` : `${Math.floor(s / 3600)} h ${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}`);
 const p100 = (v) => (v == null ? "—" : `${v} %`);
 const quand = (iso) => (iso ? new Date(iso).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—");
@@ -76,18 +79,18 @@ function DetailAppel({ x, modifiable = true, base = "/api/monitoring/appels" }) 
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["suivi-appels"] }),
   });
   const valide = x.etat === "valide";
-  const ligne = "grid grid-cols-[minmax(0,150px)_minmax(0,1fr)] gap-4 border-t border-trait py-2.5 text-[13px] max-md:grid-cols-1 max-md:gap-1";
+  const ligne = "grid grid-cols-[minmax(0,150px)_minmax(0,1fr)] gap-4 border-t border-divider py-2.5 text-[14px] leading-[22px] max-md:grid-cols-1 max-md:gap-1";
   const v = x.validation;
   const m = x.mesure_ak;
   return (
-    <div className="flex flex-col bg-relief/30 px-4 pb-3 pt-1">
+    <div className="flex flex-col bg-encre/[0.03] px-4 pb-3 pt-1">
       {x.rappel ? (
         <div className={ligne}><span className="text-ardoise">État</span><span className="text-ambre">{x.issue} · aucun appel n'a été créé, donc rien à valider</span></div>
       ) : <div className={ligne}><span className="text-ardoise">État</span>
         <span className="flex flex-wrap items-center gap-3">
           <span className={valide ? "text-craie" : "text-ambre"}>{valide ? "Validé" : "Pas validé"}{x.validation_main ? <span className="text-brume"> · à la main par {String(x.validation_main.par || "").split("@")[0]} le {new Date(x.validation_main.le).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}</span> : null}</span>
           {modifiable && <button type="button" onClick={() => marquer.mutate(!valide)} disabled={marquer.isPending}
-            className="inline-flex h-7 items-center gap-1.5 rounded-full border border-trait px-3 text-[12.5px] text-craie hover:border-bord-vif hover:text-encre disabled:opacity-50" style={{ background: "transparent" }}>
+            className="k-pastille-ronde k-pastille-ronde--texte disabled:opacity-50">
             {marquer.isPending && <Loader2 className="h-3 w-3 animate-spin" />}{valide ? "Marquer non validé" : "Marquer validé"}
           </button>}
           {modifiable && <span className="text-[12px] text-brume">Seul l'état change : rien n'est envoyé ni écrit dans Twenty CRM.</span>}
@@ -124,9 +127,9 @@ function DetailAppel({ x, modifiable = true, base = "/api/monitoring/appels" }) 
       {v && <div className={ligne}><span className="text-ardoise">Validation</span><span className="text-craie">{v.depuis_fenetre ? "Depuis la fenêtre des actions" : "Depuis la page"} · {v.vues ?? "?"} étape{(v.vues || 0) > 1 ? "s" : ""} ouverte{(v.vues || 0) > 1 ? "s" : ""} sur {v.etapes}{v.retirees?.length ? ` · retirées : ${v.retirees.join(", ")}` : ""}{v.ajoutees?.length ? ` · ajoutées : ${v.ajoutees.join(", ")}` : ""}{x.annulations ? ` · annulé ${x.annulations} fois` : ""}</span></div>}
       {m && <div className={ligne}><span className="text-ardoise">Corrections d'AK</span><span className="text-craie">{!m.propose_par_ak ? "Issue tapée à la main : AK n'a rien proposé" : !m.corrige ? "Aucune" : [m.issue && "issue changée", m.champs?.length && `champs : ${m.champs.join(", ")}`, m.date && "date retouchée", m.mail && "mail retouché"].filter(Boolean).join(" · ")}</span></div>}
       {x.recu && <div className={ligne}><span className="text-ardoise">Reçu</span><span className="flex flex-col gap-0.5 text-craie">{x.recu.monday && <span>Twenty CRM : {x.recu.monday.texte}</span>}{x.recu.mail && <span>Mail : {x.recu.mail.texte}</span>}{x.recu.relance && <span>{x.recu.relance}</span>}</span></div>}
-      <div className="flex justify-end border-t border-trait pt-2.5">
+      <div className="flex justify-end border-t border-divider pt-2.5">
         <button type="button" onClick={() => { if (window.confirm("Supprimer cet appel du journal ? Ce qui est déjà parti (Twenty CRM, mail) n'est pas défait.")) supprimer.mutate(); }} disabled={supprimer.isPending}
-          className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[12.5px] text-ardoise transition-colors hover:text-alerte disabled:opacity-50" style={{ background: "transparent" }}>
+          className="inline-flex h-8 items-center gap-1.5 rounded-full border-0 px-3 text-[13.5px] text-ardoise transition-colors hover:text-neg disabled:opacity-50" style={{ background: "transparent" }}>
           {supprimer.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}Supprimer l'appel
         </button>
       </div>
@@ -151,7 +154,7 @@ function VueMesAppels({ base, jours, c, onJournal }) {
   });
   if (isLoading || !data) return <Chargement taille="grand" />;
   const moi = data.analystes.find((a) => a.email === email);
-  if (!moi?.appels) return <p className="m-0 py-10 text-center text-[13.5px] text-brume">Aucun appel à votre nom sur la période.</p>;
+  if (!moi?.appels) return <p className="m-0 py-10 text-center text-[13.5px] text-ardoise">Aucun appel à votre nom sur la période.</p>;
   const unJour = jours === 1;
   const serie = data.par_jour.map((j) => ({
     jour: j.jour, appels: j.appels, parole: j.parole_pct,
@@ -163,8 +166,8 @@ function VueMesAppels({ base, jours, c, onJournal }) {
   const issues = Object.entries(moi.issues || data.equipe.issues || {}).sort((x, y) => y[1] - x[1]).map(([k, n]) => ({ nom: ISSUES_MOTS[k] || k, valeur: n }));
   const modes = data.sources.map((x) => ({ nom: x.libelle, valeur: x.appels }));
   return (
-    <div className="k-monte flex flex-col gap-4">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+    <div className="k-monte flex flex-col gap-10">
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-5">
         <ChiffreCourbe valeur={moi.appels} libelle="Appels" note={`${moi.jours_actifs} jour${moi.jours_actifs > 1 ? "s" : ""} actif${moi.jours_actifs > 1 ? "s" : ""}`} serie={serie} cle="appels" c={c} />
         <ChiffreCourbe valeur={p100(moi.joints_pct)} libelle="Joints" note={`${moi.aboutis} conversation${moi.aboutis > 1 ? "s" : ""}`} serie={serie} cle="joints" c={c} format={(v) => `${v} %`} />
         <ChiffreCourbe valeur={dureeLisible(moi.duree_totale_s)} libelle="Au téléphone" note={`${dureeLisible(moi.duree_moyenne_s)} en moyenne`} serie={serie} cle="minutes" c={c} format={(v) => `${v} min`} />
@@ -176,41 +179,41 @@ function VueMesAppels({ base, jours, c, onJournal }) {
         <ParHeure heures={data.heures} c={c} titre="Mes appels heure par heure, aujourd'hui" />
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <div className={`${RANGEE} lg:grid-cols-2`}>
             <AppelsParJour parJour={data.par_jour} c={c} />
             <TauxJoints parJour={data.par_jour} c={c} />
           </div>
           <TempsEtAppels parJour={data.par_jour} c={c} />
           <TempsPostAppel parJour={data.par_jour} c={c} />
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <div className={`${RANGEE} lg:grid-cols-2`}>
             <Cumul parJour={data.par_jour} c={c} />
             <DureeParJour parJour={data.par_jour} c={c} />
           </div>
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <div className={`${RANGEE} lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]`}>
             <CarteSemaine semaine={data.semaine || []} c={c} />
             <ParHeure heures={data.heures} c={c} />
           </div>
         </>
       )}
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <div className={`${RANGEE} md:grid-cols-3`}>
         <BarresHorizontales titre="Mes issues" lignes={issues} c={c} vide="Aucun appel sur la période." />
         <BarresHorizontales titre="Par mode" lignes={modes} c={c} />
         <Durees durees={data.durees || []} c={c} />
       </div>
 
       <Cadre titre="Tous mes chiffres">
-        <div className="grid grid-cols-2 gap-x-6 gap-y-3 md:grid-cols-4 xl:grid-cols-5">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-4 md:grid-cols-4 xl:grid-cols-5">
           {COLONNES.map(([k, titre, f]) => (
-            <div key={k} className="flex flex-col gap-0.5">
-              <span className="text-[12.5px] text-ardoise">{titre}</span>
-              <span className="text-[18px] tabular-nums text-encre">{f(moi[k])}</span>
+            <div key={k} className="flex flex-col gap-0.5 border-t border-divider pt-2.5">
+              <span className="text-[14px] text-ardoise">{titre}</span>
+              <span className="font-titre text-[20px] leading-7 tabular-nums text-encre">{f(moi[k])}</span>
             </div>
           ))}
         </div>
       </Cadre>
       <div>
-        <button type="button" onClick={() => onJournal(moi.prenom)} className="p-0 text-[13px] text-menthe underline-offset-4 hover:underline" style={{ background: "transparent" }}>Voir mes appels, un par un</button>
+        <button type="button" onClick={() => onJournal(moi.prenom)} className="k-pastille-ronde k-pastille-ronde--texte">Voir mes appels, un par un</button>
       </div>
     </div>
   );
@@ -230,22 +233,22 @@ function VueEnsemble({ data, jours, c, onChoisir }) {
   const modes = data.sources.map((x) => ({ nom: x.libelle, valeur: x.appels }));
   const apres = e.apres_appel || {};
   return (
-    <div className="k-monte flex flex-col gap-4">
+    <div className="k-monte flex flex-col gap-10">
       {/* Deux chiffres seulement (6 nov. 2026, Jules) : Joints, Enregistrés, Post-appel moyen, Sans correction AK et Non
           validés sont retirés. */}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-2">
         <Chiffre valeur={e.appels} libelle="Appels" note={`${e.jours_actifs} jour${e.jours_actifs > 1 ? "s" : ""} actif${e.jours_actifs > 1 ? "s" : ""}`} />
         <Chiffre valeur={dureeLisible(e.duree_moyenne_s)} libelle="Durée moyenne" note={`${dureeLisible(e.duree_totale_s)} au téléphone`} />
       </div>
 
       {unJour ? (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className={`${RANGEE} lg:grid-cols-2`}>
           <ClassementAnalystes analystes={data.analystes} c={c} titre="Appels par analyste aujourd'hui" onChoisir={onChoisir} />
           <ParHeure heures={data.heures} c={c} titre="Appels heure par heure, aujourd'hui" />
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <div className={`${RANGEE} lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]`}>
             <AppelsParJour parJour={data.par_jour} c={c} />
             <ClassementAnalystes analystes={data.analystes} c={c} titre="Appels par analyste" onChoisir={onChoisir} />
           </div>
@@ -253,22 +256,22 @@ function VueEnsemble({ data, jours, c, onChoisir }) {
           <TempsEtAppels parJour={data.par_jour} c={c} />
           {/* Le temps après l'appel, jour par jour (16 oct. 2026, Jules). */}
           <TempsPostAppel parJour={data.par_jour} c={c} />
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <div className={`${RANGEE} lg:grid-cols-2`}>
             <CourbesAnalystes parJour={data.par_jour} analystes={data.analystes} c={c} />
             <TauxJoints parJour={data.par_jour} c={c} />
           </div>
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <div className={`${RANGEE} lg:grid-cols-2`}>
             <Cumul parJour={data.par_jour} c={c} />
             <DureeParJour parJour={data.par_jour} c={c} />
           </div>
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <div className={`${RANGEE} lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]`}>
             <CarteSemaine semaine={data.semaine || []} c={c} />
             <ParHeure heures={data.heures} c={c} />
           </div>
         </>
       )}
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className={`${RANGEE} md:grid-cols-2 xl:grid-cols-4`}>
         <BarresHorizontales titre="Issues" lignes={issues} c={c} vide="Aucun appel sur la période." />
         <BarresHorizontales titre="Par mode" lignes={modes} c={c} />
         <Durees durees={data.durees || []} c={c} />
@@ -277,8 +280,8 @@ function VueEnsemble({ data, jours, c, onChoisir }) {
             const x = apres[k];
             const max = Math.max(1, ...["pret", "valide", "prepare"].map((y) => apres[y]?.moyenne_ms || 0));
             return (
-              <div key={k} className="mb-2.5 text-[12.5px] last:mb-0" title={x?.n ? `Médiane ${secondesLisibles(x.mediane_ms)}, moyenne ${secondesLisibles(x.moyenne_ms)}, sur ${x.n} appels` : "Pas encore mesuré"}>
-                <div className="flex justify-between"><span className="text-craie">{t}</span><span className="tabular-nums text-encre">{x?.moyenne_ms != null ? secondesLisibles(x.moyenne_ms) : "—"}{x?.n ? <span className="text-brume"> · médiane {secondesLisibles(x.mediane_ms)}</span> : null}</span></div>
+              <div key={k} className="mb-3 text-[14px] leading-5 last:mb-0" title={x?.n ? `Médiane ${secondesLisibles(x.mediane_ms)}, moyenne ${secondesLisibles(x.moyenne_ms)}, sur ${x.n} appels` : "Pas encore mesuré"}>
+                <div className="flex justify-between"><span className="text-encre">{t}</span><span className="tabular-nums text-encre">{x?.moyenne_ms != null ? secondesLisibles(x.moyenne_ms) : "—"}{x?.n ? <span className="text-ardoise"> · médiane {secondesLisibles(x.mediane_ms)}</span> : null}</span></div>
                 <span className="mt-1 block h-1.5 overflow-hidden rounded-full" style={{ background: c.trait }}><span className="block h-full rounded-full" style={{ width: `${((x?.moyenne_ms || 0) / max) * 100}%`, background: c.menthe }} /></span>
               </div>
             );
@@ -296,6 +299,9 @@ export default function SuiviAppels({ dansProspection = false }) {
   const [jours, setJours] = useState(30);
   const [ouvert, setOuvert] = useState(null);
   const [qui, setQui] = useState("");
+  // La colonne des prénoms ne prend le fond de la page qu'une fois le tableau défilé (6 déc. 2026) : au repos, pas de
+  // bloc plus sombre posé sur le halo.
+  const [defile, setDefile] = useState(false);
   // `?vue=retours` : la notification d'une question posée à un analyste ouvre l'onglet Retours (16 oct. 2026).
   const [vue, setVue] = useState(() => { try { const v = new URLSearchParams(window.location.search).get("vue"); return VUES.some(([k]) => k === v) ? v : "ensemble"; } catch { return "ensemble"; } });
   const voirJournalDe = (prenom) => { setQui(prenom); setVue("journal"); };
@@ -320,7 +326,7 @@ export default function SuiviAppels({ dansProspection = false }) {
   const journal = (data?.journal || []).filter((x) => !qui || x.par === qui);
 
   return (
-    <div className={dansProspection ? "text-encre" : "min-h-screen text-encre"}>
+    <div className={`${dansProspection ? "text-encre" : "min-h-screen text-encre"} ${PAGE_SUIVI}`}>
       <div className={dansProspection ? "" : "mx-auto max-w-[1500px] px-5 py-[22px] md:px-8"}>
         {!dansProspection && <>
           <TitrePage titre="Appels et relances" className="mb-3 md:!pr-[112px]" actions={<BoutonOutil disabled={zero.isPending} onClick={() => { if (window.confirm("Remettre le suivi des appels à zéro ? Il comptera à partir de maintenant. Rien n'est effacé : « Tout afficher » revient en arrière.")) zero.mutate("remettre-a-zero"); }}>Remettre à zéro</BoutonOutil>} />
@@ -328,80 +334,82 @@ export default function SuiviAppels({ dansProspection = false }) {
         </>}
 
         {data?.remise_a_zero && (
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-trait px-4 py-2.5">
+          <div className="k-voile-carte mb-6 flex flex-wrap items-center justify-between gap-3 rounded-[14px] px-4 py-2.5">
             <span className="text-[13.5px] text-craie">Compté depuis la remise à zéro du {new Date(data.remise_a_zero.le).toLocaleString("fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}{data.remise_a_zero.par ? ` par ${data.remise_a_zero.par.split("@")[0].split(".")[0].replace(/^./, (c) => c.toUpperCase())}` : ""}.</span>
-            <button type="button" disabled={zero.isPending} onClick={() => zero.mutate("tout-afficher")} className="p-0 text-[13px] text-menthe underline-offset-4 hover:underline disabled:opacity-50" style={{ background: "transparent" }}>Tout afficher</button>
+            <button type="button" disabled={zero.isPending} onClick={() => zero.mutate("tout-afficher")} className="k-pastille-ronde k-pastille-ronde--texte disabled:opacity-50">Tout afficher</button>
           </div>
         )}
 
         {/* Avant le 13 octobre, c'était de l'essai (16 oct. 2026, Jules) : rien n'est compté avant. */}
-        {data?.debut_mesures && !data?.remise_a_zero && <p className="m-0 mb-4 text-[12.5px] text-brume">Compté à partir du 13 octobre : avant, les appels étaient des essais.</p>}
+        {data?.debut_mesures && !data?.remise_a_zero && <p className="m-0 mb-4 text-[12.5px] text-ardoise">Compté à partir du 13 octobre : avant, les appels étaient des essais.</p>}
         {/* Les vues en intercalaires de classeur, comme les listes de la Prospection (17 oct. 2026, Jules) : l'ouvert raccordé au panneau à points. */}
         <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <Filtres label="Les vues du suivi" valeur={vue} onChange={setVue} options={VUES.filter(([k]) => (k !== "retours" || (!dansProspection && retoursOuverts))).map(([k, mot]) => [k, mot])} />
-          <Filtres label="Période" valeur={jours} onChange={setJours} options={PERIODES.map(([j, mot]) => [j, mot])} />
+          <FiltresSuivi label="Les vues du suivi" valeur={vue} onChange={setVue} options={VUES.filter(([k]) => (k !== "retours" || (!dansProspection && retoursOuverts))).map(([k, mot]) => [k, mot])} />
+          <FiltresSuivi label="Période" valeur={jours} onChange={setJours} options={PERIODES.map(([j, mot]) => [j, mot])} />
         </div>
-        <div data-zone="listes" className="pt-3">
+        <div data-zone="listes" className="pt-6">
         {isLoading || !data ? <Chargement taille="grand" /> : (
           <>
             {vue === "ensemble" && <VueEnsemble data={data} jours={jours} c={c} onChoisir={voirJournalDe} />}
 
-            {vue === "analystes" && <div className="mb-8 rounded-[12px] border border-trait p-4 k-monte">
+            {vue === "analystes" && <div className="mb-8 k-monte">
               <h2 className={titreCase}>Par analyste</h2>
-              <div className="mb-5"><PetitsMultiples analystes={data.analystes} parJour={data.par_jour} c={c} onChoisir={voirJournalDe} /></div>
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[1500px] border-collapse text-[13px]">
+              <div className="mb-8"><PetitsMultiples analystes={data.analystes} parJour={data.par_jour} c={c} onChoisir={voirJournalDe} /></div>
+              {/* Au dessin des tableaux de l'Analyse (6 déc. 2026) : plus de petites capitales, un filet `divider` par ligne,
+                  la colonne des prénoms fixe sur le fond de la page. */}
+              <div onScroll={(e) => setDefile(e.currentTarget.scrollLeft > 0)} className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                <table className={`${TABLEAU.table} min-w-[1500px]`}>
                   <thead>
-                    <tr className="border-b border-bord">
-                      <th className="sticky left-0 bg-fond py-2 pr-3 text-left text-[11px] font-normal uppercase tracking-[.14em] text-brume">Analyste</th>
-                      {COLONNES.map(([k, t]) => <th key={k} className="px-2 py-2 text-right text-[11px] font-normal uppercase tracking-[.1em] text-brume">{t}</th>)}
+                    <tr>
+                      <th className={`${TABLEAU.th} sticky left-0 z-[1] pl-2 pr-3 text-left ${defile ? "bg-fond" : ""}`}>Analyste</th>
+                      {COLONNES.map(([k, t]) => <th key={k} className={`${TABLEAU.th} text-right`}>{t}</th>)}
                     </tr>
                   </thead>
                   <tbody>
                     {data.analystes.map((a) => (
-                      <tr key={a.email} onClick={() => voirJournalDe(a.prenom)} className="cursor-pointer border-b border-trait hover:bg-relief/30" title="Voir les appels de cette personne">
-                        <td className="sticky left-0 bg-fond py-2.5 pr-3 text-encre">{a.prenom}</td>
-                        {COLONNES.map(([k, , f]) => <td key={k} className={`px-2 py-2.5 text-right tabular-nums ${a.appels ? "text-craie" : "text-brume"}`}>{f(a[k])}</td>)}
+                      <tr key={a.email} onClick={() => voirJournalDe(a.prenom)} className={`group/ligne cursor-pointer ${TABLEAU.ligne}`} title="Voir les appels de cette personne">
+                        <td className={`sticky left-0 z-[1] py-3 pl-2 pr-3 text-[15px] text-encre ${defile ? "bg-fond" : ""}`}>{a.prenom}</td>
+                        {COLONNES.map(([k, , f]) => <td key={k} className={`whitespace-nowrap px-2 py-3 text-right text-[14px] tabular-nums ${a.appels ? "text-encre" : "text-ardoise"}`}>{f(a[k])}</td>)}
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-              <p className="m-0 mt-3 text-[12px] text-brume">Durée, enregistrement, notes, validation depuis la fenêtre, étapes ouvertes et corrections d'AK sont mesurés depuis le 9 octobre 2026 : avant, « — ». Un clic sur une personne ouvre ses appels.</p>
+              <p className="m-0 mt-3 text-[12.5px] text-ardoise">Durée, enregistrement, notes, validation depuis la fenêtre, étapes ouvertes et corrections d'AK sont mesurés depuis le 9 octobre 2026 : avant, « — ». Un clic sur une personne ouvre ses appels.</p>
             </div>}
 
             {vue === "moi" && <VueMesAppels base={base} jours={jours} c={c} onJournal={voirJournalDe} />}
             {vue === "retours" && !dansProspection && <RetoursAnalystes jours={jours} />}
 
-            {vue === "journal" && <div className="rounded-[12px] border border-trait p-4 k-monte">
-              <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className={`${titreCase} mb-0`}>Journal des appels</h2>
-                <div className="flex flex-wrap gap-1.5">{["", ...data.analystes.filter((a) => a.appels).map((a) => a.prenom)].map((p) => <button key={p || "tous"} type="button" onClick={() => setQui(p)} className={filtre(qui === p)}>{p || "Tout le monde"}</button>)}</div>
-                <span className="text-[12px] text-brume">{journal.length} appel{journal.length > 1 ? "s" : ""}</span>
+            {vue === "journal" && <div className="k-monte">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+                <h2 className={`${titreCase} !mb-0`}>Journal des appels</h2>
+                <FiltresSuivi label="Les appels de" valeur={qui} onChange={setQui} options={["", ...data.analystes.filter((a) => a.appels).map((a) => a.prenom)].map((p) => [p, p || "Tout le monde"])} />
+                <span className="text-[13px] text-ardoise">{journal.length} appel{journal.length > 1 ? "s" : ""}</span>
               </div>
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 <div className="min-w-[980px]">
-                  <div className="grid grid-cols-[110px_80px_100px_minmax(0,1.4fr)_minmax(0,1fr)_70px_80px_110px_110px_20px] gap-3 border-b border-bord py-2 text-[12.5px] text-brume">
+                  <div className="grid grid-cols-[110px_80px_100px_minmax(0,1.4fr)_minmax(0,1fr)_70px_80px_110px_110px_20px] gap-3 px-2 py-2.5 text-[13px] text-ardoise">
                     <span>Quand</span><span>Qui</span><span>Mode</span><span>Agence</span><span>Issue</span><span>Durée</span><span>Enreg.</span><span>Validation</span><span>AK</span><span />
                   </div>
                   {journal.map((x) => (
-                    <div key={x.id} className="border-b border-trait">
-                      <button type="button" onClick={() => setOuvert(ouvert === x.id ? null : x.id)} className="grid w-full grid-cols-[110px_80px_100px_minmax(0,1.4fr)_minmax(0,1fr)_70px_80px_110px_110px_20px] items-center gap-3 py-2.5 text-left text-[13px] hover:bg-relief/30" style={{ background: "transparent" }}>
+                    <div key={x.id} className="border-t border-divider">
+                      <button type="button" onClick={() => setOuvert(ouvert === x.id ? null : x.id)} aria-expanded={ouvert === x.id} className={`grid w-full grid-cols-[110px_80px_100px_minmax(0,1.4fr)_minmax(0,1fr)_70px_80px_110px_110px_20px] items-center gap-3 rounded-none border-0 px-2 py-3 text-left text-[14px] transition-colors hover:!bg-encre/[0.05] ${ouvert === x.id ? "!bg-encre/[0.05]" : ""}`} style={{ background: "transparent" }}>
                         <span className="tabular-nums text-ardoise">{quand(x.le)}</span>
-                        <span className="text-craie">{x.par}</span>
+                        <span className="text-encre">{x.par}</span>
                         <span className="text-ardoise">{SOURCES[x.source] || x.source}</span>
-                        <span className="min-w-0 truncate text-encre">{x.agence || "—"}{x.ville ? <span className="text-brume"> · {x.ville}</span> : null}</span>
-                        <span className="min-w-0 truncate text-craie">{x.issue}{x.issue_proposee && x.issue_proposee !== x.issue ? <span className="text-ambre"> (changée)</span> : null}</span>
+                        <span className="min-w-0 truncate text-[15px] text-encre">{x.agence || "—"}{x.ville ? <span className="text-ardoise"> · {x.ville}</span> : null}</span>
+                        <span className="min-w-0 truncate text-encre">{x.issue}{x.issue_proposee && x.issue_proposee !== x.issue ? <span className="text-ambre"> (changée)</span> : null}</span>
                         <span className="tabular-nums text-ardoise">{x.duree_s ? dureeLisible(x.duree_s) : "—"}</span>
                         <span className="text-ardoise">{x.enregistre == null ? "—" : x.enregistre ? "Oui" : "Non"}{x.notes ? " · notes" : ""}</span>
-                        <span className={x.etat === "valide" ? "text-craie" : "text-ambre"}>{x.rappel ? "Sans appel" : x.etat === "valide" ? (x.validation_main?.a === "valide" ? "À la main" : x.validation ? (x.validation.depuis_fenetre ? "Fenêtre" : "Page") : "Validé") : "Pas validé"}</span>
+                        <span className={x.etat === "valide" ? "text-encre" : "text-ambre"}>{x.rappel ? "Sans appel" : x.etat === "valide" ? (x.validation_main?.a === "valide" ? "À la main" : x.validation ? (x.validation.depuis_fenetre ? "Fenêtre" : "Page") : "Validé") : "Pas validé"}</span>
                         <span className="text-ardoise">{!x.mesure_ak ? "—" : !x.mesure_ak.propose_par_ak ? "Tapée" : x.mesure_ak.corrige ? <span className="text-ambre">Corrigé</span> : "Juste"}</span>
-                        <ChevronDown className={`h-3.5 w-3.5 text-brume transition-transform ${ouvert === x.id ? "rotate-180" : ""}`} />
+                        <ChevronDown className={`h-3.5 w-3.5 text-ardoise transition-transform ${ouvert === x.id ? "rotate-180" : ""}`} />
                       </button>
                       {ouvert === x.id && <DetailAppel x={x} modifiable={!dansProspection} base={base} />}
                     </div>
                   ))}
-                  {!journal.length && <p className="m-0 py-8 text-center text-[13px] text-brume">Aucun appel sur la période.</p>}
+                  {!journal.length && <p className="m-0 py-8 text-center text-[13.5px] text-ardoise">Aucun appel sur la période.</p>}
                 </div>
               </div>
             </div>}
@@ -419,7 +427,7 @@ function BoutonEcran({ id, ligne, titre }) {
   return (
     <div className={ligne}><span className="text-ardoise">Écran</span>
       <span>
-        <button type="button" onClick={() => setOuvert(true)} className="inline-flex h-8 items-center rounded-full border border-bord-doux px-3 text-[12.5px] text-craie hover:border-bord-vif hover:text-encre" style={{ background: "transparent" }}>Voir l'écran pendant l'appel</button>
+        <button type="button" onClick={() => setOuvert(true)} className="k-pastille-ronde k-pastille-ronde--texte">Voir l'écran pendant l'appel</button>
         {ouvert && <LecteurEcran id={id} titre={titre} onFermer={() => setOuvert(false)} />}
       </span>
     </div>

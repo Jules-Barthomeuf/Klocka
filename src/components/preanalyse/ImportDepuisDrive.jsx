@@ -72,7 +72,7 @@ export default function BoutonImportDrive({ dossier, onFait = null }) {
   return (
     <>
       <button type="button" onClick={() => ouvrir()} disabled={envoi}
-        className="inline-flex h-9 flex-none items-center gap-1.5 rounded-full bg-pervenche px-4 text-[13px] font-medium text-sur-pervenche outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-pervenche/50 disabled:opacity-70">
+        className="k-btn k-btn--principal flex-none !text-[14px] !font-medium disabled:opacity-70">
         {(envoi || enCours?.statut === "lecture") && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
         {enCours && enCours.statut !== "erreur" ? (enCours.statut === "pret" ? "Import Drive à valider" : "Import Drive en cours") : "Importer depuis Google Drive"}
       </button>

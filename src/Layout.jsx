@@ -1,4 +1,5 @@
 import PopupFicheRecue from "@/components/haka/PopupFicheRecue";
+import { EN_APERCU } from "@/lib/apercu";
 import { prechargerAuSurvol } from "@/lib/precharger";
 import MarqueKlocka from "@/components/MarqueKlocka";
 import LogoKP from "@/components/mandataire/LogoKP";
@@ -38,7 +39,7 @@ import {
   ChevronLeft,
   ChevronDown,
   Globe,
-  Mic, Compass, Smartphone, Lock, PhoneCall, Palette, Settings, Handshake, ShieldCheck, Folder, Phone, PanelLeft, MapPin, FileSignature, CircleUser, MessagesSquare, Mail, Radar, CalendarDays, Landmark, LibraryBig, ChartColumn, FileSpreadsheet, Archive, Gamepad2, Timer } from "lucide-react";
+  Mic, Compass, Smartphone, Lock, PhoneCall, Palette, Settings, Handshake, ShieldCheck, Folder, Phone, PanelLeft, MapPin, FileSignature, CircleUser, MessagesSquare, Mail, Radar, CalendarDays, Landmark, LibraryBig, ChartColumn, FileSpreadsheet, Archive, Gamepad2, Timer, GraduationCap } from "lucide-react";
 import RechercheRapide from "@/components/RechercheRapide";
 import ApercuTelephone, { estApercuTelephone } from "@/components/ApercuTelephone";
 import { PAGES_KDATA } from "@/lib/kdata-modules";
@@ -69,6 +70,8 @@ import { BoutonTesteur } from "@/components/AgentTesteur";
 import FondHalo from "@/components/projet/FondHalo";
 import LogoKlocka from "@/components/marque/LogoKlocka";
 import MenuProfil from "@/components/MenuProfil";
+import NotificationsSimulateur from "@/components/NotificationsSimulateur";
+import ReglageHalo, { reglageHaloOuvert } from "@/components/ReglageHalo";
 import { BandeauEnTantQue } from "@/components/auth/EnTantQue";
 
 const globalTooltipStyles = `
@@ -125,7 +128,10 @@ function LienRail({ details, replie, empile = false, bulle = false, onNaviguer, 
   const d = details[cle] || {};
   const Icone = icon || d.icon;
   const ici = actif ?? d.actif;
-  const pastille = badge ?? d.badge;
+  // Plus de pastilles dans la barre (5 déc. 2026, Jules : « enlève Assistant 1 et Dossiers 13, les petites pilules ») : les
+  // compteurs restent calculés pour les pages, rien ne s'affiche sur les entrées.
+  const pastille = null;
+  void badge;
   if (!Icone) return null;
   // Une entrée externe (le CRM) : un vrai lien, dans un nouvel onglet.
   const Lien = d.href ? "a" : Link;
@@ -135,12 +141,14 @@ function LienRail({ details, replie, empile = false, bulle = false, onNaviguer, 
   if (empile) return (
     <Lien {...cible} onClick={onNaviguer} onMouseEnter={() => prechargerAuSurvol(cle)} onFocus={() => prechargerAuSurvol(cle)} data-actif={ici ? "1" : undefined}
       aria-label={ferme ? `${label}, accès réservé` : label}
-      className={`group relative mx-auto flex w-[80px] flex-col items-center py-1 transition-colors ${ici ? "text-encre" : "text-ardoise hover:text-encre"}`}>
-      <span className={`grid h-10 w-10 place-items-center rounded-[13px] transition-colors ${ici ? "bg-rail-actif" : "group-hover:bg-rail-actif"}`}>
-        <Icone className="h-[19px] w-[19px]" strokeWidth={1.8} />
+      className={`group relative mx-auto flex w-[80px] flex-col items-center gap-0.5 transition-colors ${ici ? "text-encre" : "text-ardoise hover:text-encre"}`}>
+      {/* Le rail de la refonte (4 déc. 2026) : l'icône dans un rond de 36 px, le libellé 12 px dessous, le compteur en
+          pastille rouge de 16 px en haut à droite de l'icône. */}
+      <span className={`relative grid h-9 w-9 place-items-center rounded-full transition-colors ${ici ? "bg-[var(--k-active-tile)]" : "group-hover:bg-[var(--k-active-tile)]"}`}>
+        <Icone className="h-[17px] w-[17px]" strokeWidth={1.7} />
+        {pastille ? <span className="absolute -right-1.5 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-badge px-1 text-[10px] font-semibold leading-none text-white tabular-nums">{pastille}</span> : null}
       </span>
-      <span className={`-mt-0.5 max-w-[80px] truncate text-[11.5px] leading-[1.15] ${ici ? "font-medium" : ""} ${ferme ? "opacity-60" : ""}`}>{label}</span>
-      {pastille ? <span className={`k-rail-pastille ${badgeColor || d.badgeColor || "bg-rail-actif text-craie"}`} style={{ right: 16 }}>{pastille}</span> : null}
+      <span className={`max-w-[80px] truncate text-[12px] leading-[15px] ${ferme ? "opacity-60" : ""}`}>{label}</span>
     </Lien>
   );
   return (
@@ -252,9 +260,19 @@ function LayoutContent({ children, currentPageName }) {
   const basculerNue = dossierCompact ? () => setCompactOuvert((o) => !o) : basculerNueGardee;
   // La largeur de la barre, dite à la page : la bulle de l'assistant posée à
   // gauche (Personnalisation) se place à côté de la barre, pas dessus.
-  const largeurRail = barreNue ? (nueOuverte ? "228px" : dossierCompact ? "56px" : "88px") : sidebarCollapsed ? "64px" : "228px";
-  // La barre du dossier, fixe à droite du menu (src/lib/barre-dossier.js), compte dans la navigation : 178 px de plus.
-  const largeurBarre = dossierCompact ? `calc(${largeurRail} + 178px)` : largeurRail;
+  // Dans un dossier, la barre garde ses noms, sur 88 px (maquette Pré-analyse, 4 déc. 2026, Jules) : plus le rail de 56 px.
+  // Dans un dossier, le menu principal se replie en icônes seules, collé au bord gauche (5 déc. 2026, Jules : « quand on
+  // rentre dans un dossier, la barre principale se collapse avec juste des icônes, le plus à gauche possible ») : 56 px,
+  // le nom en bulle au survol ; le bouton du bas l'ouvre toujours.
+  // Sur l'étape Simulateur, les icônes reprennent leur nom dessous (5 déc. 2026, Jules : « dans le simulateur, pas les
+  // petites icônes, les icônes avec le texte dessous ; garde la ligne verticale »).
+  const surSimulateur = etatBarre.vue === "analyse" && etatBarre.partie === "simulateur";
+  const railIcones = barreNue && dossierCompact && !nueOuverte && !surSimulateur;
+  const largeurRail = barreNue ? (nueOuverte ? "228px" : railIcones ? "56px" : "88px") : sidebarCollapsed ? "64px" : "228px";
+  // Les étapes d'un dossier ouvert sont dans la page, sous son en-tête (même maquette) : la barre du dossier fixe ne reste
+  // qu'au projet d'un dossier, où elle compte dans la navigation, 208 px de plus (24 + 184).
+  const etapesDansLaPage = dossierCompact && currentPageName === "Analyse";
+  const largeurBarre = dossierCompact && !etapesDansLaPage ? `calc(${largeurRail} + 208px)` : largeurRail;
   useEffect(() => {
     document.documentElement.style.setProperty("--k-barre-largeur", largeurBarre);
     document.documentElement.style.setProperty("--k-rail-largeur", largeurRail);
@@ -267,12 +285,15 @@ function LayoutContent({ children, currentPageName }) {
 
   // Alexis : la page secrète se visite sans barre latérale — rien ne doit y mener.
   // PlancheDossier dessine sa propre barre, réduite aux icônes (1er déc. 2026, Jules).
-  const pagesWithoutNavbar = ['Questionnaire', 'Home', 'Alexis', 'PlancheDossier', 'AppelFenetre'];
+  // Tokimo (5 déc. 2026, Jules) : la maquette Tokimo Admin dessine sa propre barre, comme une autre plateforme.
+  const pagesWithoutNavbar = ['Questionnaire', 'Home', 'Alexis', 'PlancheDossier', 'AppelFenetre', 'Tokimo'];
 
   useEffect(() => { choisirApercu(apercu); }, [apercu]);
   // La vue mandataire est un aperçu : être mandataire se décide sur la page Équipe (10 oct. 2026), plus par ce menu.
 
   const isAdmin = user?.role === "admin";
+  const [reglageHalo, setReglageHalo] = useState(false);
+  useEffect(() => { if (reglageHaloOuvert(location.search)) setReglageHalo(true); }, [location.search]);
   // Les pages que Jules n'a pas ouvertes à ce compte (acces-pages.js côté serveur).
   // Un mandataire aussi, depuis le 3 déc. 2026 : les pages que Jules lui a fermées dans Accès de l'équipe.
   const pagesFermees = isAdmin || user?.role === "mandataire" ? user?.pages_fermees || [] : [];
@@ -346,7 +367,8 @@ function LayoutContent({ children, currentPageName }) {
   const nonLusMandataire = vue === "mandataire" ? (dossiersMandataire?.dossiers || []).reduce((n, d) => n + (d.fil_non_lus || 0), 0) : 0;
   // Tout ce qui n'est pas la vue admin cache l'arrière-boutique.
   const showClientView = vue !== "admin";
-  const hideNavbar = pagesWithoutNavbar.includes(currentPageName);
+  // Dans le cadre d'aperçu de la page Dossiers (6 déc. 2026), ni barre ni éléments flottants.
+  const hideNavbar = pagesWithoutNavbar.includes(currentPageName) || EN_APERCU;
   // Le halo : le fond de l'application, posé ici une fois derrière toutes
   // les pages, dont les surfaces sont du verre. La nav s'efface pour le
   // laisser passer, floutant ce qui défile derrière elle.
@@ -369,10 +391,14 @@ function LayoutContent({ children, currentPageName }) {
   const fondHalo = !hideNavbar
     && !dossierOuvert
     && !clair
-    && (prefs.halo || vue === "mandataire")
+    // Depuis la refonte du 4 déc. 2026, le halo de l'équipe est celui du design system (.k-halo-haut) : l'ancien ne reste
+    // que côté mandataire, sinon les deux se superposaient.
+    && vue === "mandataire"
     && !(currentPageName === "ALXAtelier" && !["carte", "ville"].some((c) => new URLSearchParams(location.search).has(c)));
   // Les cartes du dossier en pleines, pas en verre : le réglage du halo est coupé tant que le dossier est ouvert.
-  useEffect(() => { definirCadreDossier(dossierOuvert); }, [dossierOuvert]);
+  // Dans l'aperçu de la page Dossiers, le halo et les couleurs choisis restent (6 déc. 2026, Jules : « dans l'aperçu, le
+  // même thème, le halo bleu que j'ai mis ») : pas de cadre de dossier sans halo.
+  useEffect(() => { definirCadreDossier(dossierOuvert && !EN_APERCU); }, [dossierOuvert]);
 
   // Les chemins se comparent sans la casse : « /Analyse » et « /analyse »
   // sont la même page, et le lien Dossiers pointe sur le premier.
@@ -457,7 +483,7 @@ function LayoutContent({ children, currentPageName }) {
     // Productivité (28 nov. 2026) : dans le menu de Jules seul (RACCOURCIS_PAR_PERSONNE de src/lib/menu.js).
     Productivite: { to: createPageUrl("Productivite"), icon: Timer, actif: isActivePage("Productivite") },
     MandataireTableauDeBord: { to: createPageUrl("MandataireTableauDeBord"), icon: ChartColumn, actif: isActivePage("MandataireTableauDeBord") },
-    Monitoring: { to: "/Suivi", icon: Activity, actif: isActivePage("Monitoring") || isActivePage("Statistiques") || isActivePage("SuiviHaka") || isActivePage("CoutsIA") || isActivePage("SuiviAppels") || isActivePage("SuiviExtension") || isActivePage("SuiviMandataires") || isActivePage("SuiviTesteur") || isActivePage("SuiviChat") || isActivePage("SuiviReunion") || isActivePage("SuiviCorrections") },
+    Monitoring: { to: "/Suivi", icon: Activity, actif: isActivePage("Monitoring") || isActivePage("Statistiques") || isActivePage("SuiviHaka") || isActivePage("CoutsIA") || isActivePage("SuiviAppels") || isActivePage("SuiviExtension") || isActivePage("SuiviMandataires") || isActivePage("SuiviTesteur") || isActivePage("SuiviChat") || isActivePage("SuiviReunion") || isActivePage("SuiviCorrections") || isActivePage("SuiviSimulateur") },
     AdminSuggestions: { to: createPageUrl("AdminSuggestions"), icon: Lightbulb, actif: isActivePage("AdminSuggestions") },
     Feedback: { to: createPageUrl("Feedback"), icon: Lightbulb, actif: isActivePage("Feedback") },
     SimulateurRentabilite: { to: createPageUrl("SimulateurRentabilite"), icon: Calculator, actif: isActivePage("SimulateurRentabilite") },
@@ -502,6 +528,7 @@ function LayoutContent({ children, currentPageName }) {
     MesPresentations: { to: createPageUrl("MesPresentations"), icon: Presentation, actif: isActivePage("MesPresentations") },
     Vision: { to: createPageUrl("Vision"), icon: Eye, actif: isActivePage("Vision") },
     Ressources: { to: createPageUrl("Ressources"), icon: BookOpen, actif: isActivePage("Ressources") },
+    Formation: { to: createPageUrl("Formation"), icon: GraduationCap, actif: isActivePage("Formation") },
   };
 
   // La barre latérale (maquette du 28 septembre 2026) : la marque et le
@@ -510,7 +537,7 @@ function LayoutContent({ children, currentPageName }) {
   // elle devient un rail d'icônes. Sur mobile, la même chose dans un tiroir.
   const sidebarContent = (isMobile = false) => {
     const replie = barreNue && !isMobile ? !nueOuverte : sidebarCollapsed && !isMobile && !barreOuverteAuSurvol;
-    const empile = barreNue && !isMobile && replie && !dossierCompact;
+    const empile = barreNue && !isMobile && replie && !railIcones;
     const compact = dossierCompact && !isMobile;
     // Le menu principal et « Autre », tels que la personne les a rangés dans
     // Personnalisation (glisser-déposer d'un groupe à l'autre).
@@ -574,15 +601,16 @@ function LayoutContent({ children, currentPageName }) {
           </Link>
         )}
 
-        {/* Les pages. */}
-        <div className={`${sansBande ? "mt-4" : "mt-7"} flex-1 overflow-y-auto pb-4 ${empile ? "px-1" : "px-3"}`}>
-          <div className={`flex flex-col ${empile ? "gap-2.5" : "gap-0.5"}`}>
+        {/* Les pages. Rail empilé : retrait intérieur plutôt que marge, sinon la liste qui défile rogne la pastille de la
+            première entrée, qui dépasse de 4 px au-dessus de son rond (4 déc. 2026). */}
+        <div className={`${empile ? "mt-5 pt-1.5" : sansBande ? "mt-4" : "mt-7"} flex-1 overflow-y-auto pb-4 ${empile ? "px-1" : "px-3"}`}>
+          <div className={`flex flex-col ${empile ? "gap-4" : "gap-0.5"}`}>
             {entrees.map((e) => {
               // Un groupe (Relations, Administration) : une seule entrée, vers sa première page ; actif sur toutes ses pages.
               if (e.groupe) {
                 const premiere = e.entrees[0];
                 // Plus de projets récents sous « Administration » ni de biens récents sous « Biens » (31 oct. 2026, Jules).
-                return <LienRail details={DETAILS} replie={replie} empile={empile} onNaviguer={isMobile ? closeMobile : undefined} key={e.cle} e={e}
+                return <LienRail details={DETAILS} replie={replie} empile={empile} bulle={compact} onNaviguer={isMobile ? closeMobile : undefined} key={e.cle} e={e}
                   to={DETAILS[premiere.cle]?.to} icon={{ Relations: Handshake, Prospection: MapPin, Biens: Folder }[e.groupe] || ShieldCheck} actif={e.entrees.some((x) => DETAILS[x.cle]?.actif)}
                   badge={e.entrees.map((x) => DETAILS[x.cle]?.badge).find(Boolean) || null} badgeColor={e.entrees.map((x) => DETAILS[x.cle]?.badge && DETAILS[x.cle]?.badgeColor).find(Boolean)} />;
               }
@@ -698,21 +726,27 @@ function LayoutContent({ children, currentPageName }) {
     // défilement qui casserait les positions `sticky` des pages.
     <div className="min-h-screen flex w-full bg-fond relative overflow-x-clip" style={{ "--k-haut-mobile": hautMobile, "--k-bas-mobile": basMobile }}>
       <style>{globalTooltipStyles}</style>
+      {/* Le halo doux en haut de l'écran (4 déc. 2026, refonte « tableau de bord ») : index.css, .k-halo-haut. */}
+      {(!hideNavbar || EN_APERCU) && <div aria-hidden="true" className="k-halo-haut" />}
       {fondHalo && <FondHalo />}
+      {/* Le réglage du halo, à l'essai sur la vraie page (5 déc. 2026, Jules) : ?reglage-halo dans l'adresse, admins seuls. */}
+      {isAdmin && !hideNavbar && reglageHalo && <ReglageHalo onFermer={() => setReglageHalo(false)} />}
       {/* L'onglet « Se connecter en tant que » (3 déc. 2026, Jules) : qui on regarde, et le retour à son compte. */}
       <BandeauEnTantQue user={user} />
+      {/* Un client sur le simulateur, ses questions à l'IA (5 déc. 2026, Jules) : toute l'équipe est prévenue, en bas de l'écran. */}
+      {isAdmin && !showClientView && !EN_APERCU && <NotificationsSimulateur />}
       {apercuTelephone && <ApercuTelephone departInitial={typeof apercuTelephone === "string" ? apercuTelephone : null} onFermer={() => setApercuTelephone(false)} />}
 
-      {modoKData ? null : (
+      {modoKData || EN_APERCU ? null : (
         <>
           {/* La barre du dossier (essai du 1er déc. 2026, src/lib/barre-dossier.js) : ici, et non dans les pages, pour rester
               en place du dossier au projet (« il faut que ce soit smooth »). */}
-          {!hideNavbar && dossierCompact && <BarreEtapesDossier vueParDefaut={currentPageName === "AdminProjets" ? "projet" : null} />}
+          {!hideNavbar && dossierCompact && !etapesDansLaPage && <BarreEtapesDossier vueParDefaut={currentPageName === "AdminProjets" ? "projet" : null} />}
           {/* La barre latérale de bureau ; repliée, un rail d'icônes. */}
           {!hideNavbar && (
             <aside
               data-zone="barre"
-              className={`k-barre-laterale hidden md:flex fixed left-0 top-0 z-40 h-screen flex-col transition-[width] duration-200 ${barreNue ? "k-barre-nue" : "k-points rounded-r-[24px] border-y border-r border-trait k-verre-barre before:rounded-r-[24px]"} ${barreNue ? (nueOuverte ? "w-[228px]" : dossierCompact ? "w-[56px]" : "w-[88px]") : sidebarCollapsed && !barreOuverteAuSurvol ? "w-[64px]" : "w-[228px]"} ${barreOuverteAuSurvol && !barreNue ? "k-verre-epais shadow-[0_20px_50px_rgb(0_0_0/0.28)]" : ""}`}
+              className={`k-barre-laterale hidden md:flex fixed left-0 top-0 z-40 h-screen flex-col transition-[width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${barreNue ? "k-barre-nue" : "k-points rounded-r-[24px] border-y border-r border-trait k-verre-barre before:rounded-r-[24px]"} ${barreNue ? (nueOuverte ? "w-[228px]" : railIcones ? "w-[56px]" : "w-[88px]") : sidebarCollapsed && !barreOuverteAuSurvol ? "w-[64px]" : "w-[228px]"} ${barreOuverteAuSurvol && !barreNue ? "k-verre-epais shadow-[0_20px_50px_rgb(0_0_0/0.28)]" : ""}`}
               style={{ paddingTop: "env(safe-area-inset-top)" }}
               onMouseEnter={sidebarCollapsed && !barreNue ? () => survolerBarre(true) : undefined}
               onMouseLeave={sidebarCollapsed && !barreNue ? () => survolerBarre(false) : undefined}
@@ -767,7 +801,7 @@ function LayoutContent({ children, currentPageName }) {
         data-zone="fond"
         style={{ "--k-grid-marge": "0px" }}
         className={`k-points k-contenu relative z-10 flex-1 min-w-0 max-w-full max-md:overflow-x-clip ${
-          modoKData ? "" : !hideNavbar ? (barreNue ? `${dossierCompact ? (nueOuverte ? "md:pl-[406px]" : "md:pl-[234px]") : nueOuverte ? "md:pl-[228px]" : "md:pl-[88px]"} md:transition-[padding-left] md:duration-200` : sidebarCollapsed ? "md:pl-[64px] md:transition-[padding-left] md:duration-200" : "md:pl-[228px] md:transition-[padding-left] md:duration-200") : ""
+          modoKData ? "" : !hideNavbar ? (barreNue ? `${dossierCompact && !etapesDansLaPage ? (nueOuverte ? "md:pl-[436px]" : railIcones ? "md:pl-[264px]" : "md:pl-[296px]") : nueOuverte ? "md:pl-[228px]" : railIcones ? "md:pl-[56px]" : "md:pl-[88px]"} md:transition-[padding-left] md:duration-500 md:ease-[cubic-bezier(0.22,1,0.36,1)]` : sidebarCollapsed ? "md:pl-[64px] md:transition-[padding-left] md:duration-200" : "md:pl-[228px] md:transition-[padding-left] md:duration-200") : ""
         } ${
           modoKData
             ? (enCadre ? "" : "pt-[calc(3.5rem+env(safe-area-inset-top))]")
@@ -826,7 +860,7 @@ function LayoutContent({ children, currentPageName }) {
       {vueAdmin && !hideNavbar && !modoKData && (
         <>
           {/* Les pilules qu'une page pose dans le coin s'arrêtent à gauche de la photo de profil (25 nov. 2026). */}
-          <div id="k-haut-droite" className={`k-flottant-haut fixed right-[76px] top-4 z-40 flex items-start gap-3 empty:hidden max-md:hidden`} />
+          <div id="k-haut-droite" className={`k-flottant-haut fixed right-[76px] top-[22px] z-40 flex items-start gap-3 empty:hidden max-md:hidden`} />
           {/* L'agent testeur (10 oct. 2026), à gauche du rappel : un clic, et l'IA audite la page ouverte dans un bac à sable. */}
           {testeurVisible && <div className={`k-flottant-haut fixed ${boutonRappel ? "right-[60px]" : "right-3"} top-3 z-40 max-md:hidden`}><BoutonTesteur vue={vue} /></div>}
           {boutonRappel && <div className="k-flottant-haut fixed right-3 top-3 z-40 max-md:hidden"><BoutonRappel /></div>}

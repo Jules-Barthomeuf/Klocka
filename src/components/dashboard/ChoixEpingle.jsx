@@ -24,21 +24,23 @@ export function ChoixEpingle() {
   const places = [
     ["brouillon", "Note", plein ? <span key="p" className="h-1.5 w-1.5 rounded-full bg-menthe" aria-label="pas vide" /> : null],
     ["fiches", "Fiches", null],
-    ["afaire", "À faire", n ? <span key="n" className="tabular-nums text-menthe">{n}</span> : null],
+    ["afaire", "À faire", n ? <span key="n" className="tabular-nums" style={{ color: "rgb(var(--k-couleur-rgb))" }}>{n}</span> : null],
   ];
   return (
     // Au dessin des cartes de « À faire » (1er déc. 2026, Jules : « le même type de card, un peu à la Revolut ») : fond
     // gris arrondi, sans bord ; le choisi reste la petite carte pervenche.
-    <div className="flex h-9 items-center gap-0.5 rounded-[12px] bg-barre p-[3px]" role="group" aria-label="Panneau à droite">
-      {/* Le micro, premier du sélecteur, à gauche de Note (1er déc. 2026, Jules : « pas en couleur système, intègre-le
-          avec les autres ») : depuis le 2 déc. 2026, il ouvre l'appel du mode appel, sa carte puis sa suite (AppelMicro). */}
+    // La pilule de verre de la maquette Assistant (4 déc. 2026, Jules, Klocka-page-assistant.html) : 36 px de haut, toute
+    // ronde, blanc à 7 % flouté et liseré, les mots en 14 px espacés de 22 px, le compte de « À faire » en lavande (à la Couleur depuis le 6 déc. 2026, Jules : « le petit 2 en pervenche, en couleur système »).
+    // Le choisi garde un fond discret, le panneau ouvert se voit à droite.
+    <div className="flex h-9 items-center gap-[14px] rounded-full bg-panel pl-1.5 pr-2.5 shadow-[inset_0_0_0_1px_var(--k-bord-doux)] backdrop-blur-[18px]" role="group" aria-label="Panneau à droite">
+      {/* Le micro, premier du sélecteur, à gauche de Note (1er déc. 2026, Jules) : il ouvre l'appel du mode appel (AppelMicro). */}
       <button type="button" onClick={appelMicro} aria-label="Enregistrer un appel" title="Enregistrer un appel : la carte et la suite du mode appel"
-        className="grid h-[30px] w-[34px] flex-none place-items-center rounded-[9px] text-craie transition-colors duration-200 hover:text-encre" style={{ background: "transparent" }}>
-        <Mic className="h-4 w-4" strokeWidth={1.8} />
+        className="-mr-px grid h-7 w-7 flex-none place-items-center rounded-full text-encre transition-colors duration-200 hover:bg-ctl">
+        <Mic className="h-[17px] w-[17px]" strokeWidth={1.7} />
       </button>
       {places.map(([v, mot, marque]) => (
         <button key={v} type="button" onClick={() => choisir(choisi === v ? null : v)} aria-pressed={choisi === v}
-          className={`inline-flex h-[30px] items-center gap-1.5 rounded-[9px] px-3 text-[13.5px] transition-colors duration-200 ${choisi === v ? "bg-pervenche/30 text-encre" : "text-craie hover:text-encre"}`} style={choisi === v ? undefined : { background: "transparent" }}>
+          className={`-mx-1 inline-flex h-7 items-center gap-[7px] rounded-full px-2 text-[14px] text-encre transition-colors duration-200 ${choisi === v ? "bg-ctl" : "hover:bg-ctl"}`}>
           {mot}{marque}
         </button>
       ))}

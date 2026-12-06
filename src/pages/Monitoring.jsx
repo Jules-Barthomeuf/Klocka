@@ -7,7 +7,8 @@ import SauvegardeBase from "@/components/monitoring/SauvegardeBase";
 import TempsDeChargement from "@/components/monitoring/TempsDeChargement";
 import { useCouleurs } from "@/components/monitoring/GraphesAppels";
 import { TableauPersonnes, VueEnsemble } from "@/components/monitoring/UsagePlateforme";
-import { Filtres, TitrePage } from "@/components/mandataire/elements";
+import { TitrePage } from "@/components/mandataire/elements";
+import { FiltresSuivi, PAGE_SUIVI } from "@/components/monitoring/DessinSuivi";
 import Chargement from "@/components/ui/Chargement";
 
 // Centre de suivi : qui utilise la plateforme, combien de temps, et sur quoi.
@@ -44,24 +45,24 @@ export default function Monitoring() {
   if (error) {
     return (
       <div className="bg-fond min-h-screen text-encre p-8">
-        <p className="text-[13.5px] text-menthe">{error.message || "Accès refusé."}</p>
+        <p className="text-[13.5px] text-neg">{error.message || "Accès refusé."}</p>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen text-encre">
+    <div className={`min-h-screen text-encre ${PAGE_SUIVI}`}>
       <div className="mx-auto max-w-[1500px] px-5 py-[22px] md:px-8">
-        <TitrePage titre="Usage de la plateforme" className="mb-3 md:!pr-[112px]" actions={<Filtres label="Période" valeur={jours} onChange={setJours} options={FENETRES.map((f) => [f.jours, f.libelle])} />} />
+        <TitrePage titre="Usage de la plateforme" className="mb-3 md:!pr-[112px]" actions={<FiltresSuivi label="Période" valeur={jours} onChange={setJours} options={FENETRES.map((f) => [f.jours, f.libelle])} />} />
         <OngletsSuivi className="mb-4" />
 
         {isLoading || !data ? (
           <Chargement taille="grand" />
         ) : (
-          <div className="flex flex-col gap-5 mb-8">
+          <div className="mb-12 flex flex-col gap-10">
             <VueEnsemble data={data} c={c} />
             <TableauPersonnes personnes={data.personnes} jours={jours} c={c} />
-            <p className="m-0 text-[12px] leading-[1.6] text-brume">
+            <p className="m-0 -mt-6 text-[12.5px] leading-[1.6] text-ardoise">
               Une connexion : des pages ouvertes sans pause de plus de 30 minutes. Le temps sur une page va jusqu'à la page suivante ;
               sur la dernière, jusqu'au dernier signe du navigateur (il en envoie un toutes les 30 s tant que la page est visible, 30 minutes au plus),
               ou une minute quand il n'y en a pas (marqué « ~ » et en gris). Les battements existent depuis le 14 octobre 2026.

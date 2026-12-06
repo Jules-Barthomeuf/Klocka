@@ -170,7 +170,7 @@ export default function BaseDonneesMarche() {
     <div className="min-h-screen bg-fond p-3 md:p-10">
       <div className="max-w-7xl mx-auto">
         <div className="mb-6 md:mb-8">
-          <h1 className="text-2xl md:text-4xl font-montserrat text-encre mb-2">
+          <h1 className="k-titre-page text-encre mb-2">
             Base de Données Marché
           </h1>
           <div className="h-0.5 w-24 md:w-32 bg-menthe mb-2 rounded-full"></div>

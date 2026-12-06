@@ -68,7 +68,7 @@ export default function Familles() {
         {/* Header */}
         <div className="mb-8 flex items-start justify-between gap-4">
           <div>
-            <h1 className="text-4xl max-md:text-[26px] font-montserrat text-encre mb-2">Familles</h1>
+            <h1 className="k-titre-page text-encre mb-2">Familles</h1>
             <div className="h-0.5 w-32 bg-menthe mb-2 rounded-full"></div>
           </div>
           <NeonButton

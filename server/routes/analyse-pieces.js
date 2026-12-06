@@ -237,6 +237,12 @@ export function monterAnalysePieces(app) {
     ok(res, r);
   }));
 
+  // Le titre d'un tableau (5 déc. 2026, Jules) : /titre passe avant /:critere.
+  app.post(`${base}/cases/:grille/titre`, wrap((req, res) => {
+    const r = A.renommerTableau(req.params.dealId, req.params.grille, req.body?.titre);
+    if (!r.ok) return res.status(400).json({ error: r.error });
+    ok(res, r);
+  }));
   // Les lignes ajoutées à la main sous un tableau (9 nov. 2026, Jules) : /lignes passe avant /:critere.
   app.post(`${base}/cases/:grille/lignes`, wrap((req, res) => {
     const r = A.ajouterLigne(req.params.dealId, req.params.grille, req.body || {});

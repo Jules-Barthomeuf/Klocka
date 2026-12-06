@@ -4,6 +4,7 @@ import { Area, AreaChart, Bar, BarChart, CartesianGrid, ReferenceLine, Responsiv
 import { ChevronDown } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { Bulle, Cadre, axe } from "@/components/monitoring/GraphesAppels";
+import { TABLEAU } from "@/components/monitoring/DessinSuivi";
 import Chargement from "@/components/ui/Chargement";
 
 // Suivi > Usage, par personne et par session (19 oct. 2026, Jules : « des
@@ -56,18 +57,22 @@ const nomDe = (p) => p.nom || p.email.split("@")[0].replace(/[._]/g, " ").replac
 // --- La tête : quatre chiffres et leur courbe --------------------------------
 
 function Evolution({ v }) {
-  if (v == null) return <span className="text-brume">pas de période précédente</span>;
-  return <span className={v >= 0 ? "text-menthe" : "text-alerte"}>{v > 0 ? "+" : ""}{v} % sur la période précédente</span>;
+  if (v == null) return <span className="text-ardoise">pas de période précédente</span>;
+  return <span className={v >= 0 ? "text-pos" : "text-neg"}>{v > 0 ? "+" : ""}{v} % sur la période précédente</span>;
 }
 
-/** Un chiffre, son évolution (ou une note), et sa courbe dessous ; un clic le met dans le grand graphique. Reprise par Suivi › Activité. */
+/**
+ * Un chiffre, son évolution (ou une note), et sa courbe dessous ; un clic le met dans le grand graphique. Reprise par
+ * Suivi › Activité. Au dessin des indicateurs du simulateur depuis le 6 déc. 2026 : petite carte `k-kpi-carte`, libellé
+ * `ardoise` 14 px, chiffre en DM Sans 26 px ; la choisie sur un voile plus fort, son libellé en `encre`.
+ */
 export function Tuile({ titre, valeur, evolution, note = null, serie, cle, actif, onChoisir, c, className = "" }) {
   return (
     <button type="button" onClick={onChoisir} aria-pressed={actif}
-      className={`${className} min-w-0 px-5 pb-3 pt-4 text-left transition-colors ${actif ? "bg-surface-pleine" : "bg-fond hover:bg-surface"}`}>
-      <div className={`text-[12.5px] ${actif ? "text-menthe" : "text-ardoise"}`}>{titre}</div>
-      <div className="mt-1 text-[18px] font-medium tracking-[-0.02em] text-encre tabular-nums">{valeur}</div>
-      <div className="mt-0.5 truncate text-[12px] tabular-nums">{note ?? <Evolution v={evolution} />}</div>
+      className={`${className} k-kpi-carte min-w-0 rounded-[14px] border-0 px-3.5 pb-2.5 pt-2 text-left ${actif ? "!bg-encre/[0.08]" : "!bg-encre/[0.03] hover:!bg-encre/[0.05]"}`}>
+      <div className={`truncate text-[14px] leading-5 ${actif ? "text-encre" : "text-ardoise"}`}>{titre}</div>
+      <div className="mt-1 whitespace-nowrap font-titre text-[26px] leading-8 tracking-[-0.02em] text-encre tabular-nums">{valeur}</div>
+      <div className="mt-1 truncate text-[12.5px] leading-[18px] tabular-nums">{note ?? <Evolution v={evolution} />}</div>
       <div className="mt-2 h-[38px]">
         <ResponsiveContainer>
           <AreaChart data={serie} margin={{ top: 2, right: 0, left: 0, bottom: 0 }}>
@@ -130,19 +135,19 @@ function PagesParTemps({ pages, c }) {
   return (
     <Cadre titre="Où passe le temps" aide="Le temps passé sur chaque page, puis combien de fois elle a été ouverte et par combien de personnes.">
       {liste.length ? (
-        <div className="flex flex-col gap-2.5">
+        <div className="flex flex-col gap-3">
           {liste.map((p) => (
-            <div key={p.page} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 text-[12.5px]" title={`${libellePage(p.page)} : ${p.vues} ouverture${p.vues > 1 ? "s" : ""}, ${p.personnes} personne${p.personnes > 1 ? "s" : ""}`}>
-              <span className="truncate text-craie">{libellePage(p.page)}</span>
-              <span className="tabular-nums text-encre">{dureeCourte(p.temps_ms)}<span className="text-brume"> · {total ? Math.round((p.temps_ms / total) * 100) : 0} %</span></span>
+            <div key={p.page} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 text-[14px] leading-5" title={`${libellePage(p.page)} : ${p.vues} ouverture${p.vues > 1 ? "s" : ""}, ${p.personnes} personne${p.personnes > 1 ? "s" : ""}`}>
+              <span className="truncate text-encre">{libellePage(p.page)}</span>
+              <span className="tabular-nums text-encre">{dureeCourte(p.temps_ms)}<span className="text-ardoise"> · {total ? Math.round((p.temps_ms / total) * 100) : 0} %</span></span>
               <span className="col-span-2 mt-1 h-1.5 overflow-hidden rounded-full" style={{ background: c.trait }}>
                 <span className="block h-full rounded-full" style={{ width: `${(p.temps_ms / max) * 100}%`, background: c.menthe }} />
               </span>
-              <span className="col-span-2 mt-0.5 text-[11px] text-brume">{p.vues} ouverture{p.vues > 1 ? "s" : ""} · {p.personnes} personne{p.personnes > 1 ? "s" : ""}</span>
+              <span className="col-span-2 mt-1 text-[12.5px] text-ardoise">{p.vues} ouverture{p.vues > 1 ? "s" : ""} · {p.personnes} personne{p.personnes > 1 ? "s" : ""}</span>
             </div>
           ))}
         </div>
-      ) : <p className="m-0 text-[12.5px] text-brume">Aucune page ouverte sur la période.</p>}
+      ) : <p className="m-0 text-[13.5px] text-ardoise">Aucune page ouverte sur la période.</p>}
     </Cadre>
   );
 }
@@ -190,12 +195,13 @@ export function VueEnsemble({ data, c }) {
     { cle: "pages", titre: "Pages ouvertes", valeur: t.pages, evolution: t.pages_evolution },
   ];
   return (
-    <div className="flex flex-col gap-5">
-      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-[12px] border border-trait bg-trait sm:grid-cols-3 lg:grid-cols-5">
+    <div className="flex flex-col gap-10">
+      {/* Les cinq chiffres en petites cartes séparées (6 déc. 2026), plus de grille à liseré. */}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
         {tuiles.map((x, i) => <Tuile key={x.cle} className={i === tuiles.length - 1 ? "max-sm:col-span-2" : ""} {...x} serie={data.serie} actif={mesure === x.cle} onChoisir={() => setMesure(x.cle)} c={c} />)}
       </div>
       <GrandGraphique serie={data.serie} mesure={mesure} c={c} />
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid gap-x-12 gap-y-10 lg:grid-cols-2">
         <PagesParTemps pages={data.pages} c={c} />
         <QuandOnTravaille semaine={data.semaine} c={c} />
       </div>
@@ -226,9 +232,9 @@ function DetailSession({ s, c }) {
       {s.pages.map((p, i) => {
         const chemin = p.url ? (() => { try { const u = new URL(p.url); return `${u.pathname}${u.search}`; } catch { return p.url; } })() : null;
         return (
-          <div key={`${p.le}-${i}`} className="grid grid-cols-[48px_minmax(0,1fr)_minmax(60px,180px)_64px] items-center gap-3 border-t border-trait py-1.5 text-[12.5px] first:border-t-0">
-            <span className="tabular-nums text-brume">{heure(p.le)}</span>
-            <span className="min-w-0 truncate text-craie" title={chemin || undefined}>{libellePage(p.page)}{chemin && /\?/.test(chemin) ? <span className="text-brume"> · {chemin.split("?")[1].slice(0, 40)}</span> : null}</span>
+          <div key={`${p.le}-${i}`} className="grid grid-cols-[48px_minmax(0,1fr)_minmax(60px,180px)_64px] items-center gap-3 border-t border-divider py-2 text-[13.5px] first:border-t-0">
+            <span className="tabular-nums text-ardoise">{heure(p.le)}</span>
+            <span className="min-w-0 truncate text-encre" title={chemin || undefined}>{libellePage(p.page)}{chemin && /\?/.test(chemin) ? <span className="text-ardoise"> · {chemin.split("?")[1].slice(0, 40)}</span> : null}</span>
             <span className="h-1.5 overflow-hidden rounded-full" style={{ background: c.trait }}>
               <span className="block h-full rounded-full" style={{ width: `${Math.max(3, (p.duree_ms / max) * 100)}%`, background: p.estimee ? c.brume : c.menthe }} />
             </span>
@@ -251,19 +257,19 @@ function SessionsDePersonne({ p, c }) {
   });
   if (q.isLoading || !q.data) return <div className="py-6"><Chargement /></div>;
   const { sessions, total } = q.data;
-  if (!sessions.length) return <p className="m-0 py-4 text-[12.5px] text-brume">Aucune session gardée.</p>;
+  if (!sessions.length) return <p className="m-0 py-4 text-[13.5px] text-ardoise">Aucune session gardée.</p>;
   const s = sessions[Math.min(choisie, sessions.length - 1)];
   const parPage = new Map();
   for (const x of s.pages) parPage.set(x.page, (parPage.get(x.page) || 0) + x.duree_ms);
   return (
     <div className="grid gap-4 py-4 md:grid-cols-[230px_minmax(0,1fr)]">
       <div className="flex max-h-[420px] flex-col overflow-y-auto">
-        <p className="m-0 mb-1.5 text-[12.5px] text-brume">{total} session{total > 1 ? "s" : ""}</p>
+        <p className="m-0 mb-1.5 text-[12.5px] text-ardoise">{total} session{total > 1 ? "s" : ""}</p>
         {sessions.map((x, i) => (
           <button key={x.debut} type="button" onClick={() => setChoisie(i)} aria-pressed={i === choisie}
-            className={`rounded-[10px] px-2.5 py-1.5 text-left text-[12.5px] transition-colors ${i === choisie ? "bg-surface-pleine text-encre" : "text-craie hover:bg-surface"}`} style={i === choisie ? undefined : { background: "transparent" }}>
+            className={`rounded-[10px] border-0 px-2.5 py-1.5 text-left text-[13.5px] transition-colors ${i === choisie ? "!bg-seg-on text-encre" : "text-craie hover:!bg-encre/[0.05]"}`} style={i === choisie ? undefined : { background: "transparent" }}>
             <span className="block">{maj(dateSession(x.debut))} · {heure(x.debut)}</span>
-            <span className="block text-[11.5px] text-brume">{dureeCourte(x.duree_ms)} · {x.pages.length} page{x.pages.length > 1 ? "s" : ""}</span>
+            <span className="block text-[12.5px] text-ardoise">{dureeCourte(x.duree_ms)} · {x.pages.length} page{x.pages.length > 1 ? "s" : ""}</span>
           </button>
         ))}
         {total > sessions.length && (
@@ -311,24 +317,26 @@ export function TableauPersonnes({ personnes, jours, c }) {
     <Cadre titre={`Par personne · ${personnes.length}`}
       aide={`Pages et temps total sur les ${jours} derniers jours ; les connexions sur 7 et 30 jours quelle que soit la période. Cliquez une ligne pour voir ses sessions, page par page.`}
       droite={
-        <label className="inline-flex cursor-pointer items-center gap-2 text-[12px] text-ardoise">
-          <input type="checkbox" checked={equipeSeule} onChange={(e) => setEquipeSeule(e.target.checked)} className="accent-[rgb(var(--k-menthe-rgb))]" />
+        <label className="inline-flex cursor-pointer items-center gap-2 text-[13.5px] text-ardoise">
+          <input type="checkbox" checked={equipeSeule} onChange={(e) => setEquipeSeule(e.target.checked)} className="accent-[rgb(var(--k-encre-rgb))]" />
           L'équipe seulement
         </label>
       }>
       {lignes.length ? (
-        <div className="-mx-4 overflow-x-auto px-4">
-          <table className="w-full min-w-[860px] border-collapse">
+        // Au dessin des tableaux de l'Analyse (6 déc. 2026) : plus de petites capitales, en-têtes en `ardoise`, un filet
+        // `divider` par ligne, le survol en voile.
+        <div className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <table className={`${TABLEAU.table} min-w-[860px]`}>
             <thead>
-              <tr className="border-b border-bord">
+              <tr>
                 {COLONNES.map((col) => (
-                  <th key={col.cle} className={`py-2 text-[11px] font-normal uppercase tracking-[.12em] ${col.gauche ? "text-left" : "text-right"} ${tri.cle === col.cle ? "text-encre" : "text-brume"}`}>
-                    <button type="button" onClick={() => trier(col.cle)} className="uppercase tracking-[.12em] hover:text-encre" style={{ background: "transparent" }}>
+                  <th key={col.cle} className={`${TABLEAU.th} ${col.gauche ? "text-left" : "text-right"}`}>
+                    <button type="button" onClick={() => trier(col.cle)} className={`border-0 p-0 text-[13px] font-normal transition-colors hover:text-encre ${tri.cle === col.cle ? "text-encre" : "text-ardoise"}`} style={{ background: "transparent" }}>
                       {col.mot}{tri.cle === col.cle ? (tri.sens > 0 ? " ↑" : " ↓") : ""}
                     </button>
                   </th>
                 ))}
-                <th className="py-2 pl-4 text-right text-[11px] font-normal uppercase tracking-[.12em] text-brume">14 jours</th>
+                <th className={`${TABLEAU.th} pl-4 text-right`}>14 jours</th>
               </tr>
             </thead>
             <tbody>
@@ -336,32 +344,32 @@ export function TableauPersonnes({ personnes, jours, c }) {
                 const ouv = ouverte === p.email;
                 return (
                   <React.Fragment key={p.email}>
-                    <tr onClick={() => setOuverte(ouv ? null : p.email)} className={`cursor-pointer border-b border-relief transition-colors ${ouv ? "bg-surface" : "hover:bg-surface"}`}>
-                      <td className="max-w-[260px] py-2.5 pr-3">
+                    <tr onClick={() => setOuverte(ouv ? null : p.email)} className={`cursor-pointer border-t border-divider transition-colors ${ouv ? "bg-encre/[0.05]" : "hover:bg-encre/[0.05]"}`}>
+                      <td className="max-w-[260px] py-3 pl-2 pr-3">
                         <span className="flex items-center gap-2">
-                          <ChevronDown className={`h-3.5 w-3.5 flex-none text-brume transition-transform ${ouv ? "" : "-rotate-90"}`} />
+                          <ChevronDown className={`h-3.5 w-3.5 flex-none text-ardoise transition-transform ${ouv ? "" : "-rotate-90"}`} />
                           <span className="min-w-0">
-                            <span className="block truncate text-[13px] text-encre">
+                            <span className="block truncate text-[15px] leading-[22px] text-encre">
                               {nomDe(p)}
-                              {p.role === "admin" && <span className="ml-1.5 text-[11px] text-menthe">équipe</span>}
-                              {p.role === "mandataire" && <span className="ml-1.5 text-[11px] text-ardoise">mandataire</span>}
-                              {p.essai && <span className="ml-1.5 text-[11px] text-brume">essai</span>}
+                              {p.role === "admin" && <span className="ml-1.5 text-[12.5px] text-ardoise">équipe</span>}
+                              {p.role === "mandataire" && <span className="ml-1.5 text-[12.5px] text-ardoise">mandataire</span>}
+                              {p.essai && <span className="ml-1.5 text-[12.5px] text-ardoise">essai</span>}
                             </span>
-                            <span className="block truncate text-[11.5px] text-brume">{p.email}{p.page_favorite ? ` · surtout ${libellePage(p.page_favorite)}` : ""}</span>
+                            <span className="block truncate text-[12.5px] text-ardoise">{p.email}{p.page_favorite ? ` · surtout ${libellePage(p.page_favorite)}` : ""}</span>
                           </span>
                         </span>
                       </td>
-                      <td className="py-2.5 text-right text-[13px] tabular-nums text-encre">{p.pages}</td>
-                      <td className="py-2.5 text-right text-[13px] tabular-nums text-craie">{p.pages_derniere}<span className="text-brume"> · {dureeCourte(p.duree_derniere_ms)}</span></td>
-                      <td className="py-2.5 text-right text-[13px] tabular-nums text-craie">{p.sessions_7j}</td>
-                      <td className="py-2.5 text-right text-[13px] tabular-nums text-craie">{p.sessions_30j}</td>
-                      <td className="py-2.5 text-right text-[13px] tabular-nums text-craie">{dureeCourte(p.duree_moyenne_ms)}</td>
-                      <td className="py-2.5 text-right text-[13px] tabular-nums text-craie">{dureeCourte(p.temps_ms)}</td>
-                      <td className="whitespace-nowrap py-2.5 text-right text-[12px] text-ardoise" title={new Date(p.derniere).toLocaleString("fr-FR")}>{ilYa(p.derniere)}</td>
-                      <td className="py-2.5 pl-4"><div className="flex justify-end"><MiniCourbe activite={p.activite} c={c} /></div></td>
+                      <td className="py-3 pr-2 text-right text-[14px] tabular-nums text-encre">{p.pages}</td>
+                      <td className="py-3 pr-2 text-right text-[14px] tabular-nums text-encre">{p.pages_derniere}<span className="text-ardoise"> · {dureeCourte(p.duree_derniere_ms)}</span></td>
+                      <td className="py-3 pr-2 text-right text-[14px] tabular-nums text-encre">{p.sessions_7j}</td>
+                      <td className="py-3 pr-2 text-right text-[14px] tabular-nums text-encre">{p.sessions_30j}</td>
+                      <td className="py-3 pr-2 text-right text-[14px] tabular-nums text-encre">{dureeCourte(p.duree_moyenne_ms)}</td>
+                      <td className="py-3 pr-2 text-right text-[14px] tabular-nums text-encre">{dureeCourte(p.temps_ms)}</td>
+                      <td className="whitespace-nowrap py-3 pr-2 text-right text-[13.5px] text-ardoise" title={new Date(p.derniere).toLocaleString("fr-FR")}>{ilYa(p.derniere)}</td>
+                      <td className="py-3 pl-4 pr-2"><div className="flex justify-end"><MiniCourbe activite={p.activite} c={c} /></div></td>
                     </tr>
                     {ouv && (
-                      <tr className="border-b border-relief bg-surface">
+                      <tr className="bg-encre/[0.03]">
                         <td colSpan={COLONNES.length + 1} className="px-3"><SessionsDePersonne p={p} c={c} /></td>
                       </tr>
                     )}
@@ -371,7 +379,7 @@ export function TableauPersonnes({ personnes, jours, c }) {
             </tbody>
           </table>
         </div>
-      ) : <p className="m-0 text-[12.5px] text-brume">Aucune activité sur la période.</p>}
+      ) : <p className="m-0 text-[13.5px] text-ardoise">Aucune activité sur la période.</p>}
     </Cadre>
   );
 }

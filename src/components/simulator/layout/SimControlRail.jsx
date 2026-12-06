@@ -1,36 +1,45 @@
 import React, { useState } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { ChevronDown } from "lucide-react";
+import { Minus, Plus } from "lucide-react";
 import { Depliant } from "@/components/haka/ReglagesDemande";
 import { AnimatePresence, motion } from "framer-motion";
 import SimSlider from "./SimSlider";
 
-// Les sections du rail en lignes, au nom en minuscules et au « + » (10 nov. 2026, Jules, maquette du simulateur).
+// Les sections du rail en lignes, au nom en minuscules et au « + » (10 nov. 2026, Jules, maquette du simulateur). Depuis
+// la maquette du 4 déc. 2026 (Jules) : une ligne de 54 px sur toute la largeur, filet en haut, texte 15 px, + ou − gris.
 const NOM_SECTION = { ACQUISITION: "Acquisition", LOCATION: "Location", FINANCEMENT: "Financement", "FRAIS & CHARGES": "Frais et charges", REVENTE: "Revente" };
 function SectionHeader({ title, open, onToggle }) {
   return (
     <button
       onClick={onToggle}
-      className="-mx-3 flex w-[calc(100%+1.5rem)] items-center justify-between border-t border-trait px-3 py-2.5 text-[13.5px] text-craie transition-colors hover:text-encre max-md:py-3.5"
+      aria-expanded={open}
+      className="flex h-[46px] w-full items-center justify-between border-0 px-3.5 text-left font-titre text-[17px] font-medium leading-6 text-encre"
       style={{ background: "transparent" }}
     >
       <span>{NOM_SECTION[title] || title}</span>
-      <span className="text-[15px] leading-none text-ardoise" aria-hidden="true">{open ? "−" : "+"}</span>
+      <span className="flex text-ardoise" aria-hidden="true">{open ? <Minus className="h-3.5 w-3.5" strokeWidth={2} /> : <Plus className="h-3.5 w-3.5" strokeWidth={2} />}</span>
     </button>
   );
 }
 
+// La sous-carte des champs principaux : celle des frais d'acquisition du Budget total (5 déc. 2026).
+const SOUS_CARTE = "k-sim-carte mx-2.5 mb-2.5 rounded-[18px] bg-encre/[0.055] px-3.5 pb-1.5 pt-3.5 shadow-[inset_0_0_0_1px_rgb(var(--k-encre-rgb)/0.06)]";
+// La carte d'une section repliable : la sous-carte, sans son retrait intérieur (l'en-tête et les curseurs portent le leur).
+const CARTE_SECTION = "k-sim-carte mx-2.5 mb-2.5 overflow-hidden rounded-[18px] bg-encre/[0.055] shadow-[inset_0_0_0_1px_rgb(var(--k-encre-rgb)/0.06)]";
+
 function ToggleRow({ label, checked, onChange }) {
   return (
-    <div className="flex items-center justify-between py-1.5 max-md:py-2.5">
-      <span className="text-[12.5px] max-md:text-[13.5px] text-ardoise">{label}</span>
-      <Switch checked={checked} onCheckedChange={onChange} className="data-[state=checked]:bg-menthe h-4 w-7 rounded-full" />
+    <div className="flex items-center justify-between py-2">
+      <span className="text-[13px] text-ardoise">{label}</span>
+      {/* L'interrupteur redessiné (6 déc. 2026, Jules : « on ne le voit pas assez, je ne le trouve pas beau ») : `.k-interrupteur`
+          dans index.css. Avant : à l'encre quand il était actif (4 déc.), réduit à 16 × 28 px avec un rond qui débordait. */}
+      <Switch checked={checked} onCheckedChange={onChange} className="k-interrupteur" />
     </div>
   );
 }
 
-export default function SimControlRail({ projects = [], selectedProjectId, onSelectProject, values, onChange, calculs, formatCurrency, advanced, activeTab, afficherScenario = true, titre = "Simulateur", fermeParDefaut = false, ouvertes = [], alertes = {} }) {
+export default function SimControlRail({ projects = [], selectedProjectId, onSelectProject, values, onChange, calculs, formatCurrency, advanced, activeTab, afficherScenario = true, sansEntete = false, titre = "Simulateur", fermeParDefaut = false, ouvertes = [], alertes = {} }) {
   const [openSections, setOpenSections] = useState({});
   // `ouvertes` : les sections dépliées d'office même quand tout est replié.
   const parDefaut = (title) => !fermeParDefaut || ouvertes.includes(title);
@@ -71,7 +80,7 @@ export default function SimControlRail({ projects = [], selectedProjectId, onSel
       items: [
         { key: "prixBienFAI", label: "Prix FAI", min: 50000, max: 2000000, step: 10000, unit: " €", disabled: projectLocked },
         { key: "surface", label: "Surface pondérée", min: 10, max: 500, step: 1, unit: " m²", disabled: projectLocked },
-        { key: "prixBienNegocie", label: "Prix négocié FAI", min: 50000, max: 2000000, step: 10000, unit: " €" },
+        // Plus de « Prix négocié FAI » ici (5 déc. 2026) : il est déjà dans les champs principaux, juste au-dessus.
       ],
     },
     {
@@ -116,8 +125,9 @@ export default function SimControlRail({ projects = [], selectedProjectId, onSel
 
   return (
     <div className="flex flex-col h-full">
-      {/* Scenario select */}
-      {afficherScenario ? (
+      {/* Le choix du projet, ou le prix de revient. `sansEntete` : la page met le choix du dossier dans son en-tête
+          (4 déc. 2026, Jules, maquette du simulateur), le rail commence par les champs principaux. */}
+      {sansEntete ? null : afficherScenario ? (
       <div className="px-3 pt-3 pb-3 border-b border-trait">
         <Select value={selectedProjectId || "default"} onValueChange={onSelectProject}>
           <SelectTrigger aria-label="Projet" className="bg-transparent text-encre border-trait h-9 text-[13px] rounded-[10px]">
@@ -131,20 +141,18 @@ export default function SimControlRail({ projects = [], selectedProjectId, onSel
           </SelectContent>
         </Select>
       </div>
-      ) : (
-        calculs && (
-          <div className="px-3 pt-3 pb-2 border-b border-trait">
-            <p className="text-[11px] uppercase tracking-[0.18em] text-brume font-medium mb-1.5">Prix de revient</p>
-            <p className="text-encre text-sm tabular-nums">{formatCurrency(calculs.prixRevient)}</p>
-          </div>
-        )
-      )}
+      ) : null}
+      {/* Plus de « Prix de revient » en tête (5 déc. 2026, Jules : « il faut l'enlever en haut ») : le Budget total le donne. */}
 
       {/* Sliders */}
-      <div className="flex-1 overflow-y-auto px-3 pb-3">
-        {/* Champs principaux - non repliable */}
-        <div className="mt-3 rounded-[10px] border border-menthe/40 bg-menthe/[0.06] p-2.5">
-          <p className="text-[13.5px] text-menthe font-medium pb-1"><span className="k-sim-etiquette">Champs principaux</span></p>
+      {/* Le haut de la première carte au ras du haut de la colonne : aligné sur les vues du simulateur (5 déc. 2026, Jules). */}
+      <div className="flex-1 overflow-y-auto pb-2 pt-0">
+        {/* Champs principaux, non repliables. Plus de cadre vert (4 déc. 2026, Jules, maquette du simulateur) : un titre
+            de 15 px, puis les curseurs. */}
+        {/* Dans une sous-carte (5 déc. 2026, Jules : « une sous-carte derrière, et des espaces correctement mis ») : le même
+            écart au-dessus et au-dessous, 10 px du bord de la colonne, le titre à 8 px du premier curseur. */}
+        <div className={SOUS_CARTE}>
+          <p className="m-0 mb-1 font-titre text-[17px] font-medium leading-6 text-encre"><span className="k-sim-etiquette">Champs principaux</span></p>
           {horsCredit(acquisitionMainItems).map((it) => (
             <SimSlider
               key={it.key}
@@ -171,8 +179,8 @@ export default function SimControlRail({ projects = [], selectedProjectId, onSel
               transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
               className="overflow-hidden"
             >
-              <div className="mt-3 rounded-[10px] border border-menthe/40 bg-menthe/[0.06] p-2.5">
-                <p className="text-[13.5px] text-menthe font-medium pb-1"><span className="k-sim-etiquette">Champs revente</span></p>
+              <div className={SOUS_CARTE}>
+                <p className="m-0 mb-1 font-titre text-[17px] font-medium leading-6 text-encre"><span className="k-sim-etiquette">Champs revente</span></p>
                 {reventeMainItems.map((it) => (
                   <SimSlider
                     key={it.key}
@@ -191,11 +199,14 @@ export default function SimControlRail({ projects = [], selectedProjectId, onSel
           )}
         </AnimatePresence>
 
+        {/* Chaque section dans sa carte, de la largeur des champs principaux, les cartes empilées (5 déc. 2026, Jules :
+            « Acquisition, etc., la même largeur que Champs principaux ; ouverte, c'est une carte ; des cartes empilées »). */}
         {groups.map((g) => (
-          <div key={g.title}>
+          <div key={g.title} data-carte-section={g.title} className={CARTE_SECTION}>
             <SectionHeader title={g.title} open={isOpen(g.title)} onToggle={() => toggleSection(g.title)} />
             {/* Une section s'ouvre et se ferme en douceur : la hauteur glisse, le contenu apparaît en fondu (19 oct. 2026, Jules). */}
             <Depliant ouvert={isOpen(g.title)}>
+            <div className="px-3.5 pb-2">
             {horsCredit(g.items).map((it) => (
               <SimSlider
                 key={it.key}
@@ -244,8 +255,9 @@ export default function SimControlRail({ projects = [], selectedProjectId, onSel
               </div>
             )}
             {g.title === "LOCATION" && values.loyerInitialHTHC > 0 && values.surface > 0 && (
-              <p className="text-[11px] text-brume -mt-0.5">{Math.round(values.loyerInitialHTHC / values.surface)} €/m²/an</p>
+              <p className="-mt-0.5 text-[12px] text-brume">{Math.round(values.loyerInitialHTHC / values.surface)} €/m²/an</p>
             )}
+            </div>
             </Depliant>
           </div>
         ))}

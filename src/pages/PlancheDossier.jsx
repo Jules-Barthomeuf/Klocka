@@ -20,7 +20,7 @@ const RAIL = [["Assistant", LayoutDashboard], ["Dossiers", Folder], ["Appels", P
 // dans l'ordre de la page projet (AdminProjets.jsx, ONGLETS_PAGE).
 const ETAPES = [
   { id: "preanalyse", titre: "Pré-analyse", faite: true },
-  { id: "analyse", titre: "Analyse", groupes: [["Data Room", "Bail", "Quittances", "Copropriété", "Diagnostics", "Bien/Contexte", "Marché", "Presse"], ["Simulateur"]] },
+  { id: "analyse", titre: "Analyse", groupes: [["Data Room", "Bail", "Quittances", "Copropriété", "Diagnostics", "Bien et contexte", "Marché", "Presse"], ["Simulateur"]] },
   // Le Projet sans ses parties (1er déc. 2026, Jules : « dans le projet, on voit le projet directement »).
   { id: "projet", titre: "Projet" },
   { id: "offre", titre: "Offre" },

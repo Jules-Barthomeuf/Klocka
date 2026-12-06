@@ -1,6 +1,7 @@
 import React from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, Sparkles } from "lucide-react";
+import { Check, PanelLeft, Sparkles } from "lucide-react";
 import { LARGEUR_BARRE_DOSSIER, MARGE_BARRE_DOSSIER } from "@/lib/barre-dossier";
 import { gestesBarre, publierBarre, useEtatBarre } from "@/lib/barre-dossier-etat";
 import { ETAPES_MENU } from "@/lib/dossiers-architecture";
@@ -22,26 +23,103 @@ const ETAPES = ETAPES_MENU.filter((e) => e.id !== "video");
 // le haut du bouton Importer depuis Google Drive, tout le temps ici »), à la place du filet de droite ; à la hauteur de son
 // contenu (« fit to content, pas toute la hauteur »), défilante si elle dépasse l'écran.
 
+// À la maquette Pré-analyse (4 déc. 2026, Jules, capture : « exactement ce que je veux ») : la carte de verre de 22 px de
+// rayon, le bouton qui la replie en haut à droite ; les étapes en 15 px sur 40 px, celle qui est ouverte en gras sur fond
+// `ctl` avec sa coche ; « En cours » en `ardoise` à droite de l'étape où en est le dossier ; les parties de l'Analyse en
+// 14 px `ardoise`, sous un filet, sans écart entre les groupes, leur compte écrit (« 16 clauses ») ; un filet, puis IA.
+// `dansLaPage` : posée dans le dossier, sous son en-tête (Analyse.jsx), collante ; sans, fixe à droite du menu (le projet).
+
 const RESSORT = { type: "spring", stiffness: 520, damping: 42, mass: 0.7 };
 const DOUX = { duration: 0.26, ease: [0.22, 1, 0.36, 1] };
+const CLE_REPLIE = "klocka.etapes-dossier.replie";
 
 /** Le fond de l'entrée choisie : un seul, qui glisse d'une entrée à l'autre. */
-const Surlignage = () => <motion.span layoutId="barre-dossier-surlignage" transition={RESSORT} className="absolute inset-0 rounded-[8px] bg-rail-actif" aria-hidden="true" />;
+const Surlignage = ({ arrondi = "rounded-[12px]" }) => <motion.span layoutId="barre-dossier-surlignage" transition={RESSORT} className={`absolute inset-0 ${arrondi} bg-ctl`} aria-hidden="true" />;
+
+/** Pure : le compte d'une partie, écrit (« 16 clauses » au Bail, « 3 à voir » ailleurs). */
+export function compteEcrit(cle, n) {
+  if (!(n > 0)) return null;
+  return cle === "bail" ? `${n} clause${n > 1 ? "s" : ""}` : `${n} à voir`;
+}
 
 function Titre({ p }) {
+  const compte = compteEcrit(p.cle, p.compte);
   return (
-    <span className="relative inline-flex min-w-0 flex-1 items-center gap-1.5">
+    <span className="relative flex min-w-0 flex-1 items-center gap-2" title={compte || undefined}>
       <span className="truncate">{p.titre}</span>
-      {p.point && <span className={`h-2 w-2 flex-none rounded-full ${p.point === "alerte" ? "bg-alerte" : p.point === "en_cours" ? "animate-pulse bg-brume" : "bg-menthe"}`} />}
-      {p.compte > 0 && <span className="flex-none rounded-full bg-menthe/15 px-1.5 text-[11px] tabular-nums text-menthe">{p.compte}</span>}
+      {p.point && <span title="Point à regarder" className={`h-[7px] w-[7px] flex-none rounded-full ${p.point === "alerte" ? "bg-alerte" : p.point === "en_cours" ? "animate-pulse bg-brume" : "bg-alerte"}`} />}
+      {/* Plus de compte (« 14 clauses », « 7 à voir ») à côté des parties (5 déc. 2026, Jules) : il reste au survol. */}
     </span>
   );
 }
 
+/**
+ * Le repère d'une étape, sur le fil (5 déc. 2026, Jules : « redesigne la navbar des dossiers, plus à gauche, mieux ») :
+ * faite, un rond `encre` et sa coche ; celle où en est le dossier, un anneau et son point dans la couleur système ;
+ * les autres, un anneau gris.
+ */
+function Repere({ faite, enCours }) {
+  if (faite) return <span className="relative z-[1] grid h-[18px] w-[18px] flex-none place-items-center rounded-full bg-encre text-fond"><Check className="h-[11px] w-[11px]" strokeWidth={3} aria-label="faite" /></span>;
+  if (enCours) return <span className="relative z-[1] grid h-[18px] w-[18px] flex-none place-items-center rounded-full bg-fond" style={{ boxShadow: "inset 0 0 0 1.5px rgb(var(--k-couleur-rgb))" }}><span className="h-1.5 w-1.5 rounded-full" style={{ background: "rgb(var(--k-couleur-rgb))" }} /></span>;
+  return <span className="relative z-[1] h-[18px] w-[18px] flex-none rounded-full border-[1.5px] border-brume bg-fond" />;
+}
+
+function lireReplie() { try { return localStorage.getItem(CLE_REPLIE) === "1"; } catch { return false; } }
+
+// Le bouton qui replie les étapes est à droite du titre de la page (5 déc. 2026, Jules : « le bouton qui ferme ou ouvre la
+// barre du dossier, au-dessus de Pré-analyse, mets-le à droite de Bail ») : l'état se partage ici entre la barre et lui ;
+// il ne se montre que si la barre est posée dans la page (pas sur le projet, pas dans l'Offre).
+// Sur le Simulateur, les étapes se replient d'office (5 déc. 2026, Jules : « le simulateur ne prend pas toute la place ; un
+// séparateur, une fine ligne verticale à droite de la barre de navigation, qui court tout le long, et juste à droite le
+// simulateur ») ; le bouton du titre les rouvre le temps de la visite (`ouvertesSimu`), sans toucher au choix gardé.
+const etapes = { replie: lireReplie(), posees: 0, ouvertesSimu: false, surSimu: false };
+const abonnes = new Set();
+const prevenir = () => abonnes.forEach((f) => f());
+const sAbonner = (f) => { abonnes.add(f); return () => abonnes.delete(f); };
+function basculerEtapes() {
+  if (etapes.surSimu) { etapes.ouvertesSimu = !etapes.ouvertesSimu; prevenir(); return; }
+  etapes.replie = !etapes.replie;
+  try { localStorage.setItem(CLE_REPLIE, etapes.replie ? "1" : "0"); } catch { /* sans mémoire */ }
+  prevenir();
+}
+const repliees = () => (etapes.surSimu ? !etapes.ouvertesSimu : etapes.replie);
+const useEtapes = () => React.useSyncExternalStore(sAbonner, () => `${etapes.replie ? 1 : 0}:${etapes.posees}:${etapes.surSimu ? 1 : 0}:${etapes.ouvertesSimu ? 1 : 0}`);
+
+/** Le bouton des étapes, à côté du titre de la page (WorkflowDeal). */
+export function BoutonEtapes() {
+  useEtapes();
+  if (!etapes.posees) return null;
+  return (
+    <button type="button" onClick={basculerEtapes} aria-label={repliees() ? "Ouvrir les étapes" : "Fermer les étapes"} title={repliees() ? "Ouvrir les étapes" : "Fermer les étapes"}
+      className="hidden h-8 w-8 flex-none place-items-center rounded-[10px] text-ardoise transition-colors hover:bg-ctl hover:text-encre md:grid" style={{ background: "transparent" }}>
+      <PanelLeft className="h-4 w-4" strokeWidth={1.7} />
+    </button>
+  );
+}
+
 /** `vueParDefaut` : l'étape de la page avant qu'elle ne la dise (le Projet, sur la page des projets). */
-export default function BarreEtapesDossier({ vueParDefaut = null }) {
+// `flottante` : ouverte par le rond de l'Offre (5 déc. 2026, Jules : « dans l'Offre, plus la barre de navigation du dossier,
+// juste un rond en haut à gauche qui l'ouvre ») : toujours dépliée, sur un fond plein ; son bouton du haut la ferme (`onFermer`).
+export default function BarreEtapesDossier({ vueParDefaut = null, dansLaPage = false, flottante = false, onFermer = null }) {
   const { vue: vuePubliee, faites, groupes, partie, occupe, ia, iaOuverte } = useEtatBarre();
   const vue = vuePubliee || vueParDefaut;
+  useEtapes();
+  const posee = dansLaPage && !flottante;
+  React.useEffect(() => {
+    if (!posee) return undefined;
+    etapes.posees += 1; prevenir();
+    return () => { etapes.posees -= 1; prevenir(); };
+  }, [posee]);
+  // L'étape Simulateur : repliées d'office, rouvertes au bouton du titre ; on en sort, elles reprennent le choix gardé.
+  const surSimu = posee && vue === "analyse" && partie === "simulateur";
+  React.useEffect(() => {
+    if (etapes.surSimu === surSimu) return;
+    etapes.surSimu = surSimu;
+    etapes.ouvertesSimu = false;
+    prevenir();
+  }, [surSimu]);
+  const replie = flottante ? false : posee && surSimu ? !etapes.ouvertesSimu : etapes.replie;
+  const basculer = () => (flottante ? onFermer?.() : basculerEtapes());
   // L'Analyse reste toujours dépliée, à toutes les étapes, et ne se replie nulle part (2 déc. 2026, Jules : « laisse
   // toujours ouverte la partie Analyse, on ne peut la fermer nulle part ; dans Projet, on la voit quand même »).
   const aller = (id) => {
@@ -51,67 +129,98 @@ export default function BarreEtapesDossier({ vueParDefaut = null }) {
   };
   // Une partie choisie depuis une autre étape mène à l'Analyse, sur cette partie.
   const choisirPartie = (cle) => { publierBarre({ partie: cle, vue: "analyse" }); gestesBarre.onPartie?.(cle); };
+  // L'étape où en est le dossier : la première qui n'est pas faite.
+  const enCours = ETAPES.find((e) => !faites.includes(e.id))?.id || null;
 
+  const carte = (
+    <nav aria-label="Étapes du dossier" className={`flex max-h-full flex-col gap-0.5 overflow-y-auto overflow-x-hidden transition-[width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] [scrollbar-width:none] ${flottante ? "rounded-[22px] bg-panel-solid p-2 shadow-[inset_0_0_0_1px_var(--k-bord-doux),0_18px_44px_rgb(0_0_0/0.45)] backdrop-blur-[18px]" : ""} ${replie ? (posee ? "w-0" : "w-10") : "w-[200px]"}`}>
+      {/* Sans carte (5 déc. 2026, Jules) : les étapes posées sur la page, en fil ; le bouton qui les replie en tête, à gauche. */}
+      {!posee && <div className={`flex pb-2 ${flottante ? "justify-end" : "justify-start"}`}>
+        <button type="button" onClick={basculer} aria-label={replie ? "Ouvrir les étapes" : "Fermer les étapes"} title={replie ? "Ouvrir les étapes" : "Fermer les étapes"}
+          className="grid h-8 w-8 place-items-center rounded-[10px] text-ardoise transition-colors hover:bg-ctl hover:text-encre" style={{ background: "transparent" }}>
+          <PanelLeft className="h-4 w-4" strokeWidth={1.7} />
+        </button>
+      </div>}
+      {/* Replié, le contenu reste posé à sa largeur et s'efface en fondu pendant que la carte se resserre (5 déc. 2026,
+          Jules : « tout doit être soft ») : rien ne se replie ligne à ligne. */}
+      <div className={`grid transition-[grid-template-rows] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${replie ? "grid-rows-[0fr]" : "grid-rows-[1fr]"}`}>
+      <div className={`flex min-h-0 w-[184px] flex-col gap-0.5 overflow-hidden transition-opacity duration-300 ${replie ? "pointer-events-none opacity-0" : "opacity-100 delay-150"}`} aria-hidden={replie} inert={replie ? "" : undefined}>
+      {ETAPES.map((e) => {
+        const analyse = e.id === "analyse";
+        const ouverte = vue === e.id;
+        const depliee = analyse && groupes.some((g) => g.length);
+        // Une étape sans parties, ouverte, s'éclaire ; l'Analyse ouverte s'éclaire par sa partie (sans parties : par son nom).
+        const eclairee = ouverte && (!analyse || !depliee);
+        return (
+          <div key={e.id} className="relative">
+            {/* Le fil qui relie les repères, jusqu'à l'étape suivante (parties de l'Analyse comprises). */}
+            {e.id !== ETAPES[ETAPES.length - 1].id && <span aria-hidden className="k-fil-etapes absolute bottom-[-2px] left-[20px] top-[29px] w-px bg-trait" />}
+            <button type="button" disabled={occupe} aria-current={eclairee ? "page" : undefined} onClick={() => aller(e.id)}
+              className={`relative flex h-10 w-full items-center gap-3 rounded-[12px] px-[11px] text-left text-[15px] transition-colors hover:bg-ctl ${eclairee ? "font-semibold text-encre" : ouverte ? "text-encre" : "text-craie hover:text-encre"}`}
+              style={{ background: "transparent" }}>
+              {eclairee && <Surlignage />}
+              <Repere faite={faites.includes(e.id)} enCours={enCours === e.id} />
+              <span className="relative min-w-0 flex-1 truncate">{e.label}</span>
+              {enCours === e.id && !faites.includes(e.id) && <span className="relative flex-none text-[12px] font-normal text-ardoise">En cours</span>}
+            </button>
+            <AnimatePresence initial={false}>
+              {depliee && (
+                <motion.div key="parties" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={DOUX} className="overflow-hidden">
+                  <div className="mb-1.5 ml-[29px] mt-0.5">
+                    {groupes.filter((g) => g.length).flat().map((p) => {
+                      // La partie s'éclaire quand on est dans l'Analyse ; ailleurs, la liste reste là, sans choix.
+                      const choisie = vue === "analyse" && partie === p.cle;
+                      return (
+                        <button key={p.cle} type="button" onClick={() => choisirPartie(p.cle)} aria-current={choisie ? "page" : undefined}
+                          className={`relative flex h-[34px] w-full items-center rounded-[10px] pl-3 pr-2.5 text-left text-[14px] transition-colors ${choisie ? "font-semibold text-encre" : "text-ardoise hover:bg-ctl hover:text-encre"}`}
+                          style={{ background: "transparent" }}>
+                          {choisie && <Surlignage arrondi="rounded-[10px]" />}
+                          <Titre p={p} />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        );
+      })}
+      {/* L'onglet IA, après un filet : l'assistant du dossier s'ouvre à gauche. */}
+      {ia && (
+        <>
+          <span aria-hidden="true" className="mx-2 my-1.5 block h-px bg-trait" />
+          <button type="button" onClick={() => gestesBarre.onIA?.()} aria-pressed={iaOuverte} title={iaOuverte ? "Fermer l'assistant" : "Ouvrir l'assistant"}
+            className={`flex h-10 w-full items-center gap-3 rounded-[12px] px-[11px] text-left text-[15px] text-encre transition-colors hover:bg-ctl ${iaOuverte ? "bg-ctl font-semibold" : ""}`}
+            style={iaOuverte ? undefined : { background: "transparent" }}>
+            <span className="grid h-[18px] w-[18px] flex-none place-items-center" style={{ color: "rgb(var(--k-couleur-rgb))" }}><Sparkles className="h-4 w-4" strokeWidth={1.8} /></span>
+            <span className="min-w-0 flex-1 truncate">IA</span>
+          </button>
+        </>
+      )}
+      </div>
+      </div>
+    </nav>
+  );
+
+  if (flottante) return carte;
+  if (dansLaPage) {
+    return (
+      <>
+      {/* Repliées, les étapes ne gardent plus de place (l'écart du flex) : le contenu prend toute la largeur. */}
+      {/* Plus de filet vertical sur le Simulateur (6 déc. 2026, Jules : « enlève la ligne » ; il passait sur les cartes). */}
+      <motion.aside initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={DOUX}
+        className={`sticky top-0 z-20 hidden max-h-[calc(100dvh-110px)] flex-none self-start ${replie ? "" : "md:flex"}`}>
+        {carte}
+      </motion.aside>
+      </>
+    );
+  }
   return (
     <motion.div initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={DOUX}
       className="fixed top-0 z-30 hidden h-[100dvh] pb-3 pt-[22px] md:block"
-      style={{ left: "var(--k-rail-largeur, 56px)", paddingLeft: MARGE_BARRE_DOSSIER, width: MARGE_BARRE_DOSSIER + LARGEUR_BARRE_DOSSIER, transition: "left 200ms ease" }}>
-      <nav aria-label="Étapes du dossier" className="flex max-h-full flex-col overflow-y-auto rounded-[16px] k-carte-fond p-2 [scrollbar-width:none]">
-        {ETAPES.map((e) => {
-          const analyse = e.id === "analyse";
-          const ouverte = vue === e.id;
-          const depliee = analyse && groupes.some((g) => g.length);
-          // Une étape sans parties, ouverte, s'éclaire ; l'Analyse ouverte s'éclaire par sa partie (sans parties : par son nom).
-          const eclairee = ouverte && (!analyse || !depliee);
-          return (
-            <div key={e.id} className="mb-0.5">
-              <button type="button" disabled={occupe} aria-current={eclairee ? "page" : undefined} onClick={() => aller(e.id)}
-                className="relative flex h-9 w-full items-center gap-2 rounded-[8px] px-2.5 text-left text-[14px] text-encre transition-colors hover:bg-relief"
-                style={{ background: "transparent" }}>
-                {eclairee && <Surlignage />}
-                <span className="relative min-w-0 flex-1 truncate">{e.label}</span>
-                {faites.includes(e.id) && <Check className="relative h-3.5 w-3.5 flex-none text-menthe" strokeWidth={2} aria-label="faite" />}
-              </button>
-              <AnimatePresence initial={false}>
-                {depliee && (
-                  <motion.div key="parties" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={DOUX} className="overflow-hidden">
-                    <div className="mb-2 ml-3 border-l border-trait pl-1.5">
-                      {groupes.filter((g) => g.length).map((g, i) => (
-                        <React.Fragment key={i}>
-                          {i > 0 && <span aria-hidden="true" className="block h-3" />}
-                          {g.map((p) => {
-                            // La partie s'éclaire quand on est dans l'Analyse ; ailleurs, la liste reste là, sans choix.
-                            const choisie = vue === "analyse" && partie === p.cle;
-                            return (
-                              <button key={p.cle} type="button" onClick={() => choisirPartie(p.cle)} aria-current={choisie ? "page" : undefined}
-                                className={`relative flex h-8 w-full items-center rounded-[8px] px-2.5 text-left text-[14px] transition-colors ${choisie ? "text-encre" : "text-craie hover:bg-relief hover:text-encre"}`}
-                                style={{ background: "transparent" }}>
-                                {choisie && <Surlignage />}
-                                <Titre p={p} />
-                              </button>
-                            );
-                          })}
-                        </React.Fragment>
-                      ))}
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-          );
-        })}
-        {/* L'onglet IA, comme dans l'ancien panneau des parties : l'assistant du dossier s'ouvre à gauche. */}
-        {ia && (
-          <>
-            <span aria-hidden="true" className="block h-4" />
-            <button type="button" onClick={() => gestesBarre.onIA?.()} aria-pressed={iaOuverte} title={iaOuverte ? "Fermer l'assistant" : "Ouvrir l'assistant"}
-              className={`flex h-9 w-full items-center gap-2 rounded-[8px] px-2.5 text-left text-[14px] transition-colors ${iaOuverte ? "bg-rail-actif text-encre" : "text-craie hover:bg-relief hover:text-encre"}`}
-              style={iaOuverte ? undefined : { background: "transparent" }}>
-              <Sparkles className="h-4 w-4 flex-none text-menthe" strokeWidth={1.8} /><span className="min-w-0 flex-1 truncate">IA</span>
-            </button>
-          </>
-        )}
-      </nav>
+      style={{ left: "var(--k-rail-largeur, 56px)", paddingLeft: MARGE_BARRE_DOSSIER, width: MARGE_BARRE_DOSSIER + LARGEUR_BARRE_DOSSIER, transition: "left 500ms cubic-bezier(0.22, 1, 0.36, 1)" }}>
+      {carte}
     </motion.div>
   );
 }

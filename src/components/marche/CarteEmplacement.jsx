@@ -1,4 +1,5 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { motion } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
 import { MapContainer, TileLayer, Circle, Marker, useMap, useMapEvents } from "react-leaflet";
 import L from "leaflet";
@@ -138,6 +139,7 @@ export default function CarteEmplacement({ rue, vides = null, transactions = nul
     retry: 1,
   });
   const [onglet, setOnglet] = useState(adresseTx ? "transactions" : "transports");
+  const idOnglets = useId();
   // Les arrêts qu'une lecture ancienne n'a pas placés : demandés au serveur (OpenStreetMap), sauf sur le lien public.
   const sansArrets = !rue?.transports?.arrets && Number.isFinite(rue?.adresse?.lat) && transactions != null;
   const arretsLus = useQuery({
@@ -220,15 +222,19 @@ export default function CarteEmplacement({ rue, vides = null, transactions = nul
 
   return (
     <div className="flex flex-col gap-3">
-      {/* Ce que montre la carte : une pilule segmentée (design-system, Onglets), un seul onglet ouvert, son nombre à côté. */}
-      <div role="tablist" aria-label="Ce que montre la carte" className="inline-flex max-w-full flex-wrap gap-0.5 self-start rounded-full bg-rail-actif p-1">
+      {/* Ce que montre la carte : les onglets du simulateur (5 déc. 2026, Jules : « Transactions, Transports, le même style
+          que le simulateur avec ses modes ») : `k-seg`, la pastille de l'onglet ouvert qui glisse d'un onglet à l'autre. */}
+      <div role="tablist" aria-label="Ce que montre la carte" className="k-seg max-w-full self-start overflow-x-auto [scrollbar-width:none]">
         {onglets.map((o) => {
           const on = onglet === o.cle;
           return (
             <button key={o.cle} type="button" role="tab" aria-selected={on} onClick={() => choisir(o.cle)}
-              className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[13px] transition-colors ${on ? "bg-surface-pleine text-encre shadow-[0_1px_2px_rgb(0_0_0/0.12)]" : "text-ardoise hover:text-encre"}`} style={on ? undefined : { background: "transparent" }}>
-              {o.nom}
-              {o.n != null && <span className={`tabular-nums ${on ? "text-ardoise" : "text-brume"}`}>{o.n}</span>}
+              className={`relative !bg-transparent ${on ? "!text-encre" : ""}`}>
+              {on && <motion.span layoutId={`${idOnglets}-onglet`} transition={{ type: "spring", stiffness: 420, damping: 40 }} className="absolute inset-0 rounded-full bg-seg-on" aria-hidden="true" />}
+              <span className="relative inline-flex items-center gap-1.5">
+                {o.nom}
+                {o.n != null && <span className={`tabular-nums ${on ? "text-ardoise" : "text-brume"}`}>{o.n}</span>}
+              </span>
             </button>
           );
         })}

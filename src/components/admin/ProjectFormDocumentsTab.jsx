@@ -131,9 +131,11 @@ function Partie({ partie, avecListe, occupe, onOuvrir, onFichiers, onRanger, onR
       {avecListe && n > 0 && (
         <>
           {/* La pile de la partie, comme en vue client (26 nov. 2026, Jules) : un clic sur une page l'ouvre. */}
-          <div className="relative mt-3 h-[150px] text-black" onClick={arreter}>
-            <div className="absolute inset-0 overflow-hidden rounded-[12px] bg-menthe" />
-            <p className="absolute left-4 top-1/2 z-10 m-0 -translate-y-1/2 text-[14px] font-medium">{n} document{n > 1 ? "s" : ""}</p>
+          {/* Au style de la page (5 déc. 2026, Jules) : plus de fond à l'accent ; un fond `ctl` léger, une lueur de la couleur
+              système derrière la pile, le compte en `encre`. */}
+          <div className="relative mt-3 h-[150px] text-encre" onClick={arreter}>
+            <div className="absolute inset-0 overflow-hidden rounded-[14px] bg-encre/[0.03] shadow-[inset_0_0_0_1px_var(--k-bord-doux)]" style={{ backgroundImage: "radial-gradient(90% 120% at 85% 100%, rgb(var(--k-couleur-rgb) / 0.22), transparent 65%)" }} />
+            <p className="absolute left-4 top-1/2 z-10 m-0 -translate-y-1/2 font-titre text-[15px] font-medium">{n} document{n > 1 ? "s" : ""}</p>
             <PileDocuments fichiers={partie.fichiers} onOuvrir={onVoir} type={typeDePartie(partie.nom)} largeur={92} droite={22} bas={-30} />
           </div>
           {/* Les noms : glisser dans une autre partie pour ranger, la croix pour retirer. */}

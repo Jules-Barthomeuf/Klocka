@@ -205,7 +205,7 @@ function Rapport({ expertise: e, user, onRetour, onSupprimer }) {
       {/* La couverture */}
         <section className="pb-2 text-center">
         <p className="alx-mont m-0 inline-block rounded-full border border-menthe/30 bg-menthe/10 px-4 py-1 text-[11px] uppercase tracking-[.2em] text-menthe-texte">Rapport d&apos;implantation</p>
-        <h1 className="mt-3 mb-0 text-[32px] font-light max-md:text-[26px] tracking-[-0.01em] text-encre">Étude d&apos;expertise</h1>
+        <h1 className="k-titre-page mt-3 mb-0 text-encre">Étude d&apos;expertise</h1>
         <div className="mx-auto my-4 h-px w-28 bg-menthe/40" />
         <p className="m-0 text-[21px] font-medium text-encre max-md:text-[18px]">{p?.libelle || e.adresse}</p>
         <p className="m-0 mt-1 text-[13px] text-ardoise">{e.activite}</p>

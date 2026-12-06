@@ -1,16 +1,19 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import FicheContact from "@/components/prospection/FicheContact";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { appelMicro } from "@/lib/appel-micro";
+import { usePanneauEpingle } from "@/components/dashboard/CadreEpingle";
 import { base44 } from "@/api/base44Client";
+import { createPageUrl } from "@/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronDown, Copy, FileUp, Loader2, Lock, Mail, Mic, PhoneCall, PhoneOff, Plus, Redo2, RefreshCw, Search, Send, Square, Undo2, X } from "lucide-react";
+import { Check, ChevronDown, Copy, FileUp, Loader2, Lock, Mail, Mic, NotepadText, PhoneCall, PhoneOff, Plus, Redo2, RefreshCw, Search, Send, Square, Undo2, X } from "lucide-react";
 import { toast } from "@/components/ui/avis";
 import { useDictee, versWav } from "@/lib/dictee";
 import MaJournee from "@/components/prospection/MaJournee";
 import { ModeAppelUnique } from "@/components/prospection/FileRelances";
 import AvatarAK from "@/components/AvatarAK";
-import { LigneTitre, TitrePage } from "@/components/mandataire/elements";
+import { LigneTitre } from "@/components/mandataire/elements";
 import Chargement from "@/components/ui/Chargement";
 
 // La prospection, avec l'alternant. La liste du jour est prête ; on choisit
@@ -949,6 +952,19 @@ function CarteAppel({ carte: initiale, onFermer }) {
   );
 }
 
+/** Notes (maquette Prospection, 4 déc. 2026) : ouvre la Note de l'assistant, épinglée à droite de sa page. */
+function BoutonNotes() {
+  const [, choisir] = usePanneauEpingle();
+  const naviguer = useNavigate();
+  return (
+    <button type="button" onClick={() => { choisir("brouillon"); naviguer(createPageUrl("Dashboard")); }} className="k-btn k-btn--verre k-btn--rond relative flex-none text-encre" aria-label="Notes" title="Ouvrir mes notes">
+      <NotepadText className="h-[18px] w-[18px]" strokeWidth={1.7} />
+    </button>
+  );
+}
+
+const ZOOM_PAGE = 0.9;
+
 export default function Prospection() {
   const queryClient = useQueryClient();
   const [onglet, setOnglet] = useState(() => new URLSearchParams(window.location.search).get("onglet") || "grille");
@@ -1002,12 +1018,23 @@ export default function Prospection() {
   if (jour.isError && /403|réservé/i.test(jour.error?.message || "")) return <p className="p-8 text-[14px] text-ardoise">Cette page est réservée à l'équipe.</p>;
   return (
     <div className={`mx-auto w-full max-w-[1500px] px-5 md:px-8 ${apresAppel ? "pt-[22px]" : "py-[22px]"}`}>
-      <header className={`mb-3.5 flex flex-col gap-3 ${apresAppel ? "hidden" : ""}`}>
+      {/* La page à 90 % (4 déc. 2026, Jules : « la page est trop zoomée, passe de 100 à 90 % ») : l'en-tête et le mode
+          appel ; les panneaux fixes et les fenêtres flottantes gardent leur taille. */}
+      <header className={`k-entete mb-3.5 flex flex-col gap-3 ${apresAppel ? "hidden" : ""}`} style={{ zoom: ZOOM_PAGE }}>
         {/* Le menu des villes sur la ligne du titre (17 nov. 2026, Jules) : le mode appel s'y pose (#prospection-ville). */}
-        <LigneTitre className="relative flex min-h-9 flex-wrap items-center gap-x-5 gap-y-2 md:pr-[112px]">
-          {/* « Relances » pendant qu'on déroule ses relances, « Prospection » sinon (1er déc. 2026, Jules). */}
-          <TitrePage dansLigne titre={courante ? "Relances" : "Prospection"} className="!pr-0" />
-          {partie === "appels" && <div id="prospection-ville" className="flex min-w-0 items-center" />}
+        <LigneTitre className="relative flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2 md:pr-[112px]">
+          {/* Refonte « tableau de bord » (4 déc. 2026, maquette Klocka-page-prospection) : « Prospection » et « Relances »
+              côte à côte au titre de page (.k-titre-page), la vue ouverte en blanc, l'autre en gris et cliquable. */}
+          <nav aria-label="Vue" className="k-titre-page mr-1.5 flex items-baseline gap-[22px]">
+            {[["Prospection", !(courante || mesRelances), "/Prospection"], ["Relances", !!(courante || mesRelances), "/Prospection?relances=1"]].map(([mot, ici, lien]) => (
+              ici ? <h1 key={mot} aria-current="page" className="k-titre-page m-0 text-encre">{mot}</h1>
+                : <a key={mot} href={lien} className="text-ardoise no-underline transition-colors hover:text-encre">{mot}</a>
+            ))}
+          </nav>
+          {partie === "appels" && <div id="prospection-ville" className="flex min-w-0 flex-1 items-center" />}
+          {/* Le micro (dicter une note à l'assistant) et Notes, comme l'en-tête de Dossiers (4 déc. 2026, maquette). */}
+          <button type="button" onClick={appelMicro} aria-label="Dicter une note" title="Dicter une note à l'assistant" className="k-btn k-btn--verre k-btn--rond relative flex-none text-encre"><Mic className="h-[18px] w-[18px]" strokeWidth={1.7} /></button>
+          <BoutonNotes />
         </LigneTitre>
         {partie === "prospecter" && <nav className="inline-flex max-w-full gap-0.5 self-start overflow-x-auto rounded-full border border-trait p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Onglets de la prospection">
           {onglets.map(([cle, mot, n]) => (
@@ -1020,7 +1047,7 @@ export default function Prospection() {
         </nav>}
       </header>
       {/* Chaque partie entre en fondu (8 oct. 2026). */}
-      <div key={partie} className="duration-300 ease-out animate-in fade-in-0">
+      <div key={partie} className="duration-300 ease-out animate-in fade-in-0" style={apresAppel ? undefined : { zoom: ZOOM_PAGE }}>
         {partie === "appels" && (
           <ModeAppelUnique key={listeInitiale || "appels"} courante={courante} setCourante={setCourante} listeInitiale={listeInitiale} onApresAppel={setApresAppel} mesRelances={mesRelances} cleDepart={cleDepart} />
         )}

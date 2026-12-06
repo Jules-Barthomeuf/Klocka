@@ -1,0 +1,600 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Tokimo Admin — Tableau de bord</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300..700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button,input,select{font-family:inherit}
+@keyframes tkPulse{0%{box-shadow:0 0 0 0 rgba(97,206,166,0.55)}70%{box-shadow:0 0 0 8px rgba(97,206,166,0)}100%{box-shadow:0 0 0 0 rgba(97,206,166,0)}}
+@keyframes tkRollDown{from{transform:translateY(-1em)}to{transform:translateY(0)}}
+@keyframes tkRollUp{from{transform:translateY(0)}to{transform:translateY(-1em)}}
+@keyframes tkPop{0%{opacity:0;transform:translateY(6px)}20%{opacity:1;transform:translateY(0)}80%{opacity:1}100%{opacity:0;transform:translateY(-10px)}}
+*{-webkit-tap-highlight-color:transparent}
+::selection{background:rgba(127,132,246,0.22)}
+button,a,label,[role=switch],input{transition:background-color .28s cubic-bezier(.22,.8,.24,1),color .28s cubic-bezier(.22,.8,.24,1),border-color .28s cubic-bezier(.22,.8,.24,1),box-shadow .32s cubic-bezier(.22,.8,.24,1),transform .22s cubic-bezier(.22,.8,.24,1),filter .28s cubic-bezier(.22,.8,.24,1),opacity .28s cubic-bezier(.22,.8,.24,1)}
+button:hover,label:hover{filter:var(--tk-btn-hover)}
+button:active,a:active,label:active{transform:scale(.97);transition-duration:.12s}
+button[aria-disabled=true]:hover{filter:none}
+button[aria-disabled=true]:active{transform:none}
+a:hover{opacity:1}
+:focus{outline:none}
+:focus-visible{outline:2px solid var(--tk-ring);outline-offset:2px}
+input:focus-visible{outline:none;box-shadow:0 0 0 2px var(--tk-ring)}
+tbody tr{transition:background-color .25s cubic-bezier(.22,.8,.24,1)}
+tbody tr:hover{background-color:var(--tk-hover)}
+section a:hover,section > div > a:hover{background-color:var(--tk-hover)}
+[role=switch] span{transition:left .34s cubic-bezier(.22,.8,.24,1),background-color .3s cubic-bezier(.22,.8,.24,1)!important}
+aside{animation:tkSlideIn .46s cubic-bezier(.22,.8,.24,1) both}
+div[aria-hidden="true"][style*="inset: 0"]{animation:tkFade .36s cubic-bezier(.22,.8,.24,1) both}
+div[role=status]{animation:tkToast .42s cubic-bezier(.22,.8,.24,1) both}
+main > div{animation:tkPage .5s cubic-bezier(.22,.8,.24,1) both}
+main > div > div > div[style*="order:"]{animation:tkRise .55s cubic-bezier(.22,.8,.24,1) both}
+main > div > div > div[style*="order: 1;"]{animation-delay:.04s}
+main > div > div > div[style*="order: 2;"]{animation-delay:.08s}
+main > div > div > div[style*="order: 3;"]{animation-delay:.12s}
+main > div > div > div[style*="order: 4;"]{animation-delay:.16s}
+main > div > div > div[style*="order: 5;"]{animation-delay:.2s}
+main > div > div > div[style*="order: 6;"]{animation-delay:.24s}
+@keyframes tkSlideIn{from{opacity:0;transform:translateX(28px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes tkFade{from{opacity:0}to{opacity:1}}
+@keyframes tkToast{from{opacity:0;transform:translate(-50%,14px) scale(.98)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes tkPage{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes tkRise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}
+button:has(.il-root){transition:transform .45s cubic-bezier(.22,.8,.24,1),box-shadow .45s cubic-bezier(.22,.8,.24,1)!important}
+button:has(.il-root):hover{transform:translateY(-4px);box-shadow:0 18px 40px var(--tk-shadow);filter:none}
+button:has(.il-root):active{transform:translateY(-1px) scale(.99)}
+</style>
+</helmet>
+<div style="zoom: {{t.zoom}}; min-height: {{t.minH}}; position: relative; overflow: hidden; display: flex; flex-wrap: wrap; font-family: 'DM Sans', system-ui, sans-serif; color: {{t.text}}; background: {{t.bg}}; transition: background .45s cubic-bezier(.22,.8,.24,1), color .45s cubic-bezier(.22,.8,.24,1); --tk-hover: {{t.hover}}; --tk-ring: {{t.ring}}; --tk-shadow: {{t.shadow}}; --tk-btn-hover: {{t.btnHover}}">
+<div aria-hidden="true" style="position: absolute; top: -280px; left: 50%; margin-left: -440px; width: 880px; height: 580px; border-radius: 50%; background: radial-gradient(closest-side, {{t.glow}}, transparent)"></div>
+
+<div style="position: relative; flex: 0 0 272px; min-width: 0"><dc-import name="Sidebar" page="{{sidebarPage}}" dark="{{dark}}" on-go="{{navTo}}" hint-size="272px,900px"></dc-import></div>
+
+<main style="position: relative; flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 24px 32px 56px 8px">
+<div style="width: 100%">
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<h1 style="margin: 0; font-size: 28px; font-weight: 500; letter-spacing: -0.4px">Tableau de bord</h1>
+<label style="flex: 1 1 280px; max-width: 420px; height: 44px; margin-left: auto; padding: 0 16px; border-radius: 22px; background: {{t.card}}; display: flex; align-items: center; gap: 10px; color: {{t.sub}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg><input type="search" placeholder="Recherche globale : investisseur, projet, IBAN" aria-label="Rechercher" style="flex: 1; min-width: 0; border: 0; background: transparent; color: {{t.text}}; font-size: 15px; outline: none"></label>
+<button type="button" style="height: 44px; padding: 0 18px 0 14px; border: 0; border-radius: 22px; background: {{t.soft}}; color: {{t.text}}; font-size: 15px; font-weight: 500; display: flex; align-items: center; gap: 8px; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17v3h16v-3M12 3v12M7 8l5-5 5 5"></path></svg>Exporter</button>
+<button type="button" onClick="{{toggle}}" aria-label="{{toggleLabel}}" aria-pressed="{{pressed}}" style="width: 44px; height: 44px; border: 0; border-radius: 22px; background: {{t.soft}}; color: {{t.text}}; display: flex; align-items: center; justify-content: center; cursor: pointer">
+<sc-if value="{{dark}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg></sc-if>
+<sc-if value="{{light}}" hint-placeholder-val="{{ true }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"></path></svg></sc-if>
+</button>
+<dc-import name="Profil" dark="{{dark}}" on-toggle-dark="{{toggle}}" on-customize="{{openCustom}}" hint-size="44px,44px"></dc-import>
+</header>
+
+<div style="display: flex; flex-wrap: wrap; gap: 36px; align-items: stretch">
+<sc-if value="{{on.compteur}}" hint-placeholder-val="{{ true }}"><div style="{{wrap.compteur}}">
+<section aria-label="Nombre d'investisseurs" style="display: flex; flex-direction: column; align-items: center; gap: 10px; padding: {{heroPad}}">
+<span style="font-size: 15px; color: {{t.sub}}">Nombre d'investisseurs</span>
+<div role="img" aria-label="{{countLabel}} investisseurs inscrits" style="display: flex; font-size: 88px; font-weight: 400; line-height: 1; font-variant-numeric: tabular-nums">
+<sc-for list="{{rollers}}" as="d" hint-placeholder-count="6"><span style="{{d.box}}"><span style="{{d.col}}"><sc-for list="{{d.items}}" as="x" hint-placeholder-count="1"><span style="display: block; height: 1em">{{x}}</span></sc-for></span></span></sc-for>
+</div>
+<span style="font-size: 15px; font-weight: 500; color: {{green}}">▲ {{growthLabel}}</span>
+</section>
+</div></sc-if>
+<sc-if value="{{on.actions}}" hint-placeholder-val="{{ true }}"><div style="{{wrap.actions}}">
+<div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 28px; padding: 4px 0 8px">
+<sc-for list="{{actions}}" as="a" hint-placeholder-count="4">
+<button type="button" onClick="{{a.click}}" style="border: 0; background: transparent; color: {{t.text}}; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 0; cursor: pointer; width: 100px"><span style="{{a.circle}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{a.d}}"></path></svg></span><span style="font-size: 14px; font-weight: 500; text-align: center">{{a.label}}</span></button>
+</sc-for>
+</div>
+</div></sc-if>
+<sc-if value="{{on.atraiter}}" hint-placeholder-val="{{ true }}">
+<div style="{{wrap.atraiter}}">
+<div style="display: flex; justify-content: space-between; align-items: baseline; padding: 0 4px"><h2 style="margin: 0; font-size: 22px; font-weight: 500; letter-spacing: -0.3px">À traiter</h2><span style="font-size: 16px; color: {{t.sub}}">{{todoTotal}} files</span></div>
+<section aria-label="À traiter" style="flex: 1; background: {{t.card}}; border-radius: 16px; padding: 4px 0">
+<sc-for list="{{tasks}}" as="k" hint-placeholder-count="7">
+<a href="#" onClick="{{k.go}}" style="display: flex; align-items: center; gap: 14px; padding: 11px 20px; color: {{t.text}}; text-decoration: none">
+<span aria-hidden="true" style="flex: 0 0 auto; width: 40px; height: 40px; border-radius: 20px; background: {{t.soft}}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{k.d}}"></path></svg></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 16px; line-height: 21px">{{k.label}}</span><span style="{{k.subStyle}}">{{k.sub}}</span></span>
+<span style="font-size: 17px; font-variant-numeric: tabular-nums; white-space: nowrap">{{k.n}}</span>
+</a>
+</sc-for>
+</section>
+</div>
+</sc-if>
+<sc-if value="{{on.collecte}}" hint-placeholder-val="{{ true }}">
+<div style="{{wrap.collecte}}">
+<div style="display: flex; justify-content: space-between; align-items: baseline; padding: 0 4px"><h2 style="margin: 0; font-size: 22px; font-weight: 500; letter-spacing: -0.3px">Collecte</h2><a href="#" onClick="{{goSubs}}" style="font-size: 16px; text-decoration: none; color: {{t.sub}}">Souscriptions</a></div>
+<section aria-label="Collecte" style="flex: 1; background: {{t.card}}; border-radius: 16px; padding: 22px 24px 18px; display: flex; flex-direction: column">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<span style="display: flex; align-items: baseline; font-size: 36px; font-weight: 500; letter-spacing: -1px; line-height: 1">{{chart.value}}<span style="font-size: 22px">,00 €</span></span>
+<span style="font-size: 15px"><span style="color: {{green}}">{{chart.delta}}</span><span style="color: {{t.sub}}"> {{chart.periodLabel}}</span></span>
+</div>
+<div role="group" aria-label="Période" style="margin-left: auto; display: flex; padding: 3px; border-radius: 20px; background: {{t.soft}}">
+<sc-for list="{{periods}}" as="p" hint-placeholder-count="4"><button type="button" aria-pressed="{{p.pressed}}" onClick="{{p.pick}}" style="{{p.style}}">{{p.label}}</button></sc-for>
+</div>
+</div>
+<svg viewBox="0 0 700 200" width="100%" height="200" preserveAspectRatio="none" role="img" aria-label="Collecte par jour" style="display: block; margin-top: auto; padding-top: 18px">
+<defs><linearGradient id="fillGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="{{accent}}" stop-opacity="0.22"></stop><stop offset="100%" stop-color="{{accent}}" stop-opacity="0"></stop></linearGradient></defs>
+<line x1="0" y1="{{chart.baseY}}" x2="700" y2="{{chart.baseY}}" stroke="{{t.sub}}" stroke-width="1" stroke-dasharray="3 4" opacity="0.6" vector-effect="non-scaling-stroke"></line>
+<path d="{{chart.area}}" fill="url(#fillGrad)"></path>
+<path d="{{chart.line}}" fill="none" stroke="{{accent}}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"></path>
+</svg>
+<div style="display: flex; justify-content: space-between; margin-top: 8px; font-size: 13px; color: {{t.sub}}"><sc-for list="{{chart.ticks}}" as="x" hint-placeholder-count="5"><span>{{x}}</span></sc-for></div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 18px">
+<sc-for list="{{chart.stats}}" as="s" hint-placeholder-count="3"><div style="padding: 12px 14px; border-radius: 12px; background: {{t.soft2}}; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; color: {{t.sub}}">{{s.k}}</span><span style="font-size: 18px; font-weight: 500">{{s.v}}</span></div></sc-for>
+</div>
+</section>
+</div>
+</sc-if>
+<sc-if value="{{on.encours}}" hint-placeholder-val="{{ true }}">
+<div style="{{wrap.encours}}">
+<div style="display: flex; align-items: center; gap: 12px; padding: 0 4px">
+<h2 style="margin: 0; font-size: 22px; font-weight: 500; letter-spacing: -0.3px">Collecte en cours</h2>
+<a href="#" style="margin-left: auto; font-size: 16px; text-decoration: none; color: {{t.sub}}">Tous les projets</a>
+<button type="button" onClick="{{prev}}" aria-label="Projets précédents" aria-disabled="{{prevDisabled}}" style="{{prevStyle}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button>
+<button type="button" onClick="{{next}}" aria-label="Projets suivants" aria-disabled="{{nextDisabled}}" style="{{nextStyle}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></button>
+</div>
+<div style="overflow: hidden; border-radius: 16px">
+<div style="{{trackStyle}}">
+<sc-for list="{{ops}}" as="o" hint-placeholder-count="6">
+<button type="button" onClick="{{o.open}}" style="position: relative; overflow: hidden; box-sizing: border-box; flex: 0 0 220px; width: 220px; min-height: 280px; display: flex; flex-direction: column; align-items: stretch; text-align: left; padding: 10px 10px 16px; border: 0; border-radius: 16px; background: {{t.card}}; color: {{t.text}}; cursor: pointer; font: inherit">
+<span aria-hidden="true" style="{{o.cover}}"><sc-if value="{{o.hasPhoto}}" hint-placeholder-val="{{ false }}"><img src="{{o.photo}}" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover"></sc-if><sc-if value="{{o.noPhoto}}" hint-placeholder-val="{{ true }}"><span style="position: absolute; inset: 6px 8px 4px"><dc-import name="Illustration" kind="{{o.kind}}" dark="{{dark}}" accent="{{accent}}" hint-size="100%,100%"></dc-import></span></sc-if></span>
+<span style="position: relative; font-size: 16px; font-weight: 500; line-height: 21px; padding: 12px 6px 0">{{o.name}}</span>
+<span style="margin-top: auto; padding: 10px 6px 0; font-size: 15px">{{o.raisedLabel}}</span>
+<span style="position: relative; display: block; height: 5px; border-radius: 3px; background: {{t.soft}}; margin: 8px 6px 8px"><span style="{{o.bar}}"></span><span style="{{o.floorMark}}"></span></span>
+<span style="font-size: 14px; padding: 0 6px"><span style="{{o.statusStyle}}">{{o.status}}</span><span style="color: {{t.sub}}">{{o.endText}}</span></span>
+</button>
+</sc-for>
+</div>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{on.remboursements}}" hint-placeholder-val="{{ true }}">
+<div style="{{wrap.remboursements}}">
+<div style="display: flex; justify-content: space-between; align-items: baseline; padding: 0 4px"><h2 style="margin: 0; font-size: 22px; font-weight: 500; letter-spacing: -0.3px">Remboursements</h2><a href="#" onClick="{{goTerms}}" style="font-size: 16px; text-decoration: none; color: {{t.sub}}">Échéances</a></div>
+<section aria-label="Remboursements" style="background: {{t.card}}; border-radius: 16px; padding: 16px 20px 8px">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px"><span style="font-size: 15px; color: {{t.sub}}">Échéances investisseurs non payées</span><span style="font-size: 22px; font-weight: 500; font-variant-numeric: tabular-nums">1 791</span></div>
+<div style="font-size: 14px; color: {{t.sub}}; margin: 2px 0 10px">sur 338 977 · 99,5 % payées</div>
+<div style="font-size: 14px; color: {{t.sub}}; padding: 8px 0 4px; border-top: 1px solid {{t.line}}">Prochaines échéances projet</div>
+<sc-for list="{{terms}}" as="e" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; gap: 12px; padding: 9px 0">
+<span style="width: 46px; flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; line-height: 1.1"><span style="font-size: 18px; font-weight: 500">{{e.day}}</span><span style="font-size: 12px; color: {{t.sub}}">{{e.month}}</span></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{e.name}}</span><span style="{{e.subStyle}}">{{e.sub}}</span></span>
+<span style="font-size: 15px; white-space: nowrap; font-variant-numeric: tabular-nums">{{e.amt}}</span>
+</div>
+</sc-for>
+</section>
+</div>
+</sc-if>
+<sc-for list="{{gmods}}" as="m" hint-placeholder-count="2">
+<div style="{{m.wrap}}">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 0 4px"><h2 style="margin: 0; font-size: 22px; font-weight: 500; letter-spacing: -0.3px">{{m.title}}</h2><a href="#" onClick="{{m.go}}" style="font-size: 16px; text-decoration: none; color: {{t.sub}}; white-space: nowrap">{{m.link}}</a></div>
+<section aria-label="{{m.title}}" style="flex: 1; background: {{t.card}}; border-radius: 16px; padding: 6px 0">
+<sc-if value="{{m.hasStats}}" hint-placeholder-val="{{ false }}"><div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; padding: 12px 16px 8px"><sc-for list="{{m.stats}}" as="s" hint-placeholder-count="3"><div style="padding: 12px 14px; border-radius: 12px; background: {{t.soft2}}; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; color: {{t.sub}}">{{s.k}}</span><span style="font-size: 20px; font-weight: 500; font-variant-numeric: tabular-nums">{{s.v}} <span style="{{s.dStyle}}">{{s.d}}</span></span></div></sc-for></div></sc-if>
+<sc-if value="{{m.hasBars}}" hint-placeholder-val="{{ false }}"><div style="padding: 6px 20px 10px"><sc-for list="{{m.bars}}" as="g" hint-placeholder-count="4"><div style="display: grid; grid-template-columns: 150px 1fr 44px; align-items: center; gap: 12px; padding: 7px 0; font-size: 14px"><span>{{g.label}}</span><span style="height: 10px; border-radius: 4px; background: {{t.soft}}"><span style="{{g.bar}}"></span></span><span style="text-align: right; color: {{t.sub}}; font-variant-numeric: tabular-nums">{{g.pct}}</span></div></sc-for></div></sc-if>
+<sc-for list="{{m.rows}}" as="r" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; gap: 14px; padding: 10px 16px 10px 20px">
+<span aria-hidden="true" style="{{r.iconStyle}}">{{r.ini}}</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 16px; line-height: 21px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.label}}</span><span style="{{r.subStyle}}">{{r.sub}}</span></span>
+<span style="{{r.valStyle}}">{{r.val}}</span>
+<sc-if value="{{r.hasAction}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{r.run}}" style="height: 34px; padding: 0 14px; border: 0; border-radius: 17px; background: {{t.soft}}; color: {{t.text}}; font-size: 14px; font-weight: 500; cursor: pointer; white-space: nowrap">{{r.action}}</button></sc-if>
+</div>
+</sc-for>
+</section>
+</div>
+</sc-for>
+<sc-if value="{{noModules}}" hint-placeholder-val="{{ false }}"><div style="flex: 1 1 100%; padding: 72px 24px; border-radius: 16px; background: {{t.card}}; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px"><span style="font-size: 20px; font-weight: 500">Votre tableau de bord est vide</span><span style="font-size: 15px; color: {{t.sub}}">Choisissez les modules utiles à votre travail.</span><button type="button" onClick="{{openCustom}}" style="height: 44px; padding: 0 20px; border: 0; border-radius: 22px; background: {{t.invBg}}; color: {{t.invFg}}; font-size: 15px; font-weight: 500; cursor: pointer">Personnaliser</button></div></sc-if>
+</div>
+</div>
+</main>
+
+<sc-if value="{{panelOpen}}" hint-placeholder-val="{{ false }}">
+<div onClick="{{closePanel}}" aria-hidden="true" style="position: fixed; inset: 0; background: {{t.scrim}}; z-index: 20"></div>
+<aside aria-label="Détail du projet" style="position: fixed; top: 16px; right: 16px; bottom: 16px; width: 420px; max-width: calc(100vw - 32px); box-sizing: border-box; overflow-y: auto; z-index: 21; background: {{t.panel}}; border-radius: 24px; padding: 20px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 20px 60px rgba(0,0,0,0.18)">
+<div style="display: flex; align-items: flex-start; justify-content: space-between">
+<button type="button" onClick="{{closePanel}}" aria-label="Fermer" style="width: 40px; height: 40px; border: 0; border-radius: 20px; background: {{t.card}}; color: {{t.text}}; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+<span aria-hidden="true" style="width: 52px; height: 52px; border-radius: 26px; background: {{t.card}}; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V8l8-5 8 5v13M9 21v-6h6v6"></path></svg></span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 24px; font-weight: 500; letter-spacing: -0.4px">{{panel.name}}</span><span style="font-size: 15px; color: {{t.sub}}">Projet obligataire · publié</span></div>
+<div style="background: {{t.card}}; border-radius: 16px; padding: 16px 18px 6px">
+<div style="font-size: 30px; font-weight: 500; letter-spacing: -0.8px">{{panel.raised}}<span style="font-size: 20px">{{panel.suffix}}</span></div>
+<div style="font-size: 15px; margin: 4px 0 6px">Montant souscrit</div>
+<sc-for list="{{panel.kv1}}" as="r" hint-placeholder-count="4"><div style="display: flex; justify-content: space-between; padding: 9px 0; font-size: 15px"><span style="color: {{t.sub}}">{{r.k}}</span><span style="font-variant-numeric: tabular-nums">{{r.v}}</span></div></sc-for>
+</div>
+<div style="background: {{t.card}}; border-radius: 16px; padding: 6px 18px">
+<sc-for list="{{panel.kv2}}" as="r" hint-placeholder-count="3"><div style="display: flex; justify-content: space-between; padding: 10px 0; font-size: 15px"><span style="color: {{t.sub}}">{{r.k}}</span><span style="{{r.vStyle}}">{{r.v}}</span></div></sc-for>
+</div>
+<div style="display: flex; align-items: center; gap: 10px; margin-top: 4px">
+<button type="button" onClick="{{openProject}}" style="flex: 1; height: 48px; border: 0; border-radius: 24px; background: {{t.invBg}}; color: {{t.invFg}}; font-size: 15px; font-weight: 500; cursor: pointer">Ouvrir le projet</button>
+<button type="button" style="height: 48px; padding: 0 18px; border: 0; border-radius: 24px; background: {{t.card}}; color: {{t.text}}; font-size: 15px; font-weight: 500; cursor: pointer">Souscriptions</button>
+</div>
+</aside>
+</sc-if>
+
+<sc-if value="{{customOpen}}" hint-placeholder-val="{{ false }}">
+<div onClick="{{closeCustom}}" aria-hidden="true" style="position: fixed; inset: 0; background: {{t.scrim}}; z-index: 20"></div>
+<aside aria-label="Personnaliser le tableau de bord" style="position: fixed; top: 16px; right: 16px; bottom: 16px; width: 460px; max-width: calc(100vw - 32px); box-sizing: border-box; overflow-y: auto; z-index: 21; background: {{t.panel}}; border-radius: 24px; padding: 20px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 20px 60px rgba(0,0,0,0.18)">
+<div style="display: flex; align-items: center; justify-content: space-between">
+<span style="font-size: 22px; font-weight: 500; letter-spacing: -0.3px">Personnaliser</span>
+<button type="button" onClick="{{closeCustom}}" aria-label="Fermer" style="width: 40px; height: 40px; border: 0; border-radius: 20px; background: {{t.card}}; color: {{t.text}}; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+</div>
+<span style="font-size: 15px; color: {{t.sub}}">Partez du modèle de votre pôle, puis ajoutez, retirez ou réordonnez librement les modules.</span>
+<div style="font-size: 14px; color: {{t.sub}}; padding: 4px 4px 0">Modèles par pôle</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{presets}}" as="p" hint-placeholder-count="5"><button type="button" aria-pressed="{{p.pressed}}" onClick="{{p.pick}}" style="{{p.style}}">{{p.label}}</button></sc-for></div>
+<div style="font-size: 14px; color: {{t.sub}}; padding: 8px 4px 0">Affichés, dans l'ordre</div>
+<div style="background: {{t.card}}; border-radius: 16px; padding: 4px 0">
+<sc-for list="{{shown}}" as="x" hint-placeholder-count="5">
+<div style="display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 16px">
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 15px">{{x.name}}</span><span style="font-size: 13px; color: {{t.sub}}">{{x.pole}}</span></span>
+<button type="button" onClick="{{x.up}}" aria-label="{{x.upLabel}}" style="{{x.upStyle}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"></path></svg></button>
+<button type="button" onClick="{{x.down}}" aria-label="{{x.downLabel}}" style="{{x.downStyle}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+<button type="button" role="switch" aria-checked="true" aria-label="{{x.offLabel}}" onClick="{{x.remove}}" style="{{x.track}}"><span style="{{x.knob}}"></span></button>
+</div>
+</sc-for>
+</div>
+<div style="font-size: 14px; color: {{t.sub}}; padding: 8px 4px 0">Modules disponibles</div>
+<sc-for list="{{library}}" as="grp" hint-placeholder-count="3">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 13px; font-weight: 500; padding: 0 4px">{{grp.pole}}</span>
+<div style="background: {{t.card}}; border-radius: 16px; padding: 4px 0">
+<sc-for list="{{grp.items}}" as="x" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; gap: 12px; padding: 8px 10px 8px 16px">
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 15px">{{x.name}}</span><span style="font-size: 13px; color: {{t.sub}}">{{x.desc}}</span></span>
+<button type="button" role="switch" aria-checked="{{x.checked}}" aria-label="{{x.name}}" onClick="{{x.flip}}" style="{{x.track}}"><span style="{{x.knob}}"></span></button>
+</div>
+</sc-for>
+</div>
+</div>
+</sc-for>
+<button type="button" onClick="{{resetLayout}}" style="height: 46px; border: 0; border-radius: 23px; background: {{t.card}}; color: {{t.text}}; font-size: 15px; font-weight: 500; cursor: pointer">Revenir au modèle Direction</button>
+</aside>
+</sc-if>
+
+<sc-if value="{{toastOn}}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 30; display: flex; align-items: center; gap: 14px; height: 52px; padding: 0 8px 0 22px; border-radius: 26px; background: {{t.invBg}}; color: {{t.invFg}}; font-size: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); white-space: nowrap">{{toastText}}<button type="button" onClick="{{undoToast}}" style="height: 36px; padding: 0 14px; border: 0; border-radius: 18px; background: {{t.toastBtn}}; color: {{t.invFg}}; font-size: 14px; font-weight: 500; cursor: pointer">OK</button></div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false,"section":"Général"},"scale":{"editor":"range","default":80,"min":60,"max":100,"step":5,"unit":"%","section":"Général"},"onNavigate":{"editor":null},"onToggleDark":{"editor":null},"live":{"editor":"boolean","default":true,"section":"Général"},"halo":{"editor":"range","default":35,"min":0,"max":100,"step":5,"unit":"%","section":"Général"},"accent":{"editor":"color","default":"#7F84F6","section":"Marque"},"ink":{"editor":"color","default":"#191C1F","section":"Marque"},"green":{"editor":"color","default":"#61CEA6","section":"Signaux"},"red":{"editor":"color","default":"#DC575D","section":"Signaux"},"lightBg":{"editor":"color","default":"#F5F5F6","section":"Mode clair"},"lightCard":{"editor":"color","default":"#FFFFFF","section":"Mode clair"},"lightSoft":{"editor":"color","default":"#EBEBED","section":"Mode clair"},"lightSub":{"editor":"color","default":"#6E6E73","section":"Mode clair"},"darkBg":{"editor":"color","default":"#000000","section":"Mode sombre"},"darkSoft":{"editor":"color","default":"#2A2D31","section":"Mode sombre"},"darkSub":{"editor":"color","default":"#8B8E94","section":"Mode sombre"},"$preview":{"width":1440,"height":1460}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    let c0 = 34180; try { const v = parseInt(window.localStorage.getItem('tokimo-investor-count') || '', 10); if (v >= 34180 && v < 36000) c0 = v; } catch (e) {}
+    let layout = null; try { layout = JSON.parse(window.localStorage.getItem('tokimo-dash-layout') || 'null'); } catch (e) {}
+    this.state = { layout: Array.isArray(layout) ? layout : null, customOpen: false, dark: null, period: '1M', panel: null, toast: null, slide: 0, prev: c0, count: c0, today: 23 + (c0 - 34180), pop: 0, popOn: false, popN: 0 };
+  }
+  componentDidMount() {
+    this.schedule();
+    try { if (window.localStorage.getItem('tokimo-open-custom') === '1') { window.localStorage.removeItem('tokimo-open-custom'); this.setState({ customOpen: true }); } } catch (e) {}
+  }
+  componentWillUnmount() { clearTimeout(this.timer); clearTimeout(this.tick); clearTimeout(this.popTimer); }
+  schedule() {
+    clearTimeout(this.tick);
+    this.tick = setTimeout(() => {
+      if (this.props.live !== false) {
+        const r = Math.random();
+        const d = r < 0.66 ? 1 : r < 0.84 ? 2 : r < 0.93 ? 3 + Math.floor(Math.random() * 4) : -1;
+        const s = this.state;
+        try { window.localStorage.setItem('tokimo-investor-count', String(s.count + d)); } catch (e) {}
+        this.setState({ prev: s.count, count: s.count + d, today: Math.max(0, s.today + d), popN: d, pop: s.pop + 1, popOn: true });
+        clearTimeout(this.popTimer);
+        this.popTimer = setTimeout(() => this.setState({ popOn: false }), 1100);
+      }
+      this.schedule();
+    }, 1200 + Math.random() * 2300);
+  }
+  showToast(text) {
+    clearTimeout(this.timer);
+    this.setState({ toast: text });
+    this.timer = setTimeout(() => this.setState({ toast: null }), 4000);
+  }
+  renderVals() {
+    const P = this.props;
+    const st = this.state;
+    const accent = P.accent ?? '#7F84F6';
+    const ink = P.ink ?? '#191C1F';
+    const green = P.green ?? '#61CEA6';
+    const red = P.red ?? '#DC575D';
+    const dark = typeof P.onToggleDark === 'function' ? !!P.dark : (st.dark ?? (P.dark ?? false));
+    const halo = (P.halo ?? 35) / 100;
+    const hex6 = (c) => (typeof c === 'string' && /^#[0-9a-fA-F]{6}/.test(c)) ? c.slice(0, 7) : c;
+    const a2 = (x) => Math.round(Math.max(0, Math.min(1, x)) * 255).toString(16).padStart(2, '0');
+    const tint = (c, a) => /^#[0-9a-fA-F]{6}/.test(c || '') ? hex6(c) + a2(a) : c;
+    const t = dark
+      ? { bg: P.darkBg ?? '#000000', card: ink, soft: P.darkSoft ?? '#2A2D31', soft2: '#22252A', panel: '#0E1012', text: '#FFFFFF', sub: P.darkSub ?? '#8B8E94', logo: '#FFFFFF', invBg: '#FFFFFF', invFg: ink, navOn: P.darkSoft ?? '#2A2D31', ghostTop: 'rgba(255,255,255,0.13)', ghostBottom: 'rgba(255,255,255,0)', scrim: 'rgba(0,0,0,0.55)', toastBtn: 'rgba(0,0,0,0.10)', line: 'rgba(255,255,255,0.08)' }
+      : { bg: P.lightBg ?? '#F5F5F6', card: P.lightCard ?? '#FFFFFF', soft: P.lightSoft ?? '#EBEBED', soft2: '#F5F5F6', panel: '#EFEFF1', text: ink, sub: P.lightSub ?? '#6E6E73', logo: '#000000', invBg: ink, invFg: '#FFFFFF', navOn: P.lightCard ?? '#FFFFFF', ghostTop: 'rgba(25,28,31,0.11)', ghostBottom: 'rgba(25,28,31,0)', scrim: 'rgba(25,28,31,0.25)', toastBtn: 'rgba(255,255,255,0.16)', line: 'rgba(25,28,31,0.07)' };
+    t.hover = dark ? 'rgba(255,255,255,0.045)' : 'rgba(25,28,31,0.028)'; t.ring = dark ? 'rgba(255,255,255,0.55)' : 'rgba(25,28,31,0.45)'; t.shadow = dark ? 'rgba(0,0,0,0.5)' : 'rgba(25,28,31,0.08)'; t.btnHover = dark ? 'brightness(1.14)' : 'brightness(0.955)';
+    t.zoom = String((P.scale ?? 80) / 100); t.minH = Math.round(10000 / (P.scale ?? 80)) + 'vh';
+    t.glow = tint(accent, halo * (dark ? 0.8 : 1));
+    const pill = (on) => 'height: 32px; padding: 0 14px; border: 0; border-radius: 16px; font-size: 14px; font-weight: 500; cursor: pointer; ' + (on ? 'background: ' + t.card + '; color: ' + t.text + ';' : 'background: transparent; color: ' + t.sub + ';');
+    const fmt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+
+    const navItems = [
+      ['Tableau de bord', 'M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z', true, ''],
+      ['Utilisateurs', 'M16 20v-1a4 4 0 00-4-4H6a4 4 0 00-4 4v1M9 11a4 4 0 100-8 4 4 0 000 8M22 20v-1a4 4 0 00-3-3.9M16 3.1a4 4 0 010 7.8', false, '67'],
+      ['Projets', 'M4 21V8l8-5 8 5v13M9 21v-6h6v6', false, ''],
+      ['Exports', 'M4 17v3h16v-3M12 3v12M7 8l5-5 5 5', false, ''],
+      ['Plateforme', 'M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 01-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 010-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 014 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 010 4h-.1a1.7 1.7 0 00-1.5 1z', false, '']
+    ];
+    const go = (target) => (e) => { if (e && e.preventDefault) e.preventDefault(); if (typeof P.onNavigate === 'function') P.onNavigate(target); };
+    const nav = navItems.map(([label, d, on, badge]) => ({
+      label, d, badge, go: go(label),
+      linkStyle: 'display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; text-decoration: none; color: ' + (on ? t.text : t.sub) + ';',
+      iconStyle: 'position: relative; width: 44px; height: 44px; border-radius: 22px; display: flex; align-items: center; justify-content: center; background: ' + (on ? t.navOn : 'transparent') + ';',
+      badgeStyle: badge ? 'position: absolute; top: -2px; right: -6px; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 10px; background: ' + t.invBg + '; color: ' + t.invFg + '; font-size: 11px; font-weight: 600; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px ' + t.bg + ';' : 'display: none;'
+    }));
+
+    // Compteur en direct : chaque chiffre qui change roule
+    // hausse : le nouveau chiffre arrive par le haut ; baisse : il arrive par le bas
+    const curL = fmt(st.count), prevL = fmt(st.prev).padStart(curL.length, ' ');
+    const rolling = st.popOn && st.prev !== st.count;
+    const rollers = curL.split('').map((ch, i) => {
+      if (ch === ' ') return { box: 'display: block; width: 0.24em;', col: 'display: none;', items: [] };
+      const old = prevL[i];
+      const box = 'display: block; height: 1em; overflow: hidden; margin-right: -0.035em;';
+      if (!rolling || old === ch || old === ' ') return { box, col: 'display: block;', items: [ch] };
+      return st.popN > 0
+        ? { box, col: 'display: block; animation: tkRollDown 0.6s cubic-bezier(.2,.8,.2,1) forwards;', items: [ch, old] }
+        : { box, col: 'display: block; animation: tkRollUp 0.6s cubic-bezier(.2,.8,.2,1) forwards;', items: [old, ch] };
+    });
+    const up = st.popN >= 0;
+    const popStyle = 'position: absolute; left: 100%; top: 6px; margin-left: 14px; font-size: 24px; font-weight: 500; letter-spacing: 0; white-space: nowrap; color: ' + (up ? green : red) + '; animation: tkPop 1.1s ease-out forwards;';
+
+    const circle = (on) => 'width: 56px; height: 56px; border-radius: 28px; display: flex; align-items: center; justify-content: center; ' + (on ? 'background: ' + t.invBg + '; color: ' + t.invFg + ';' : 'background: ' + t.card + '; color: ' + t.text + ';');
+    const actions = [
+      { label: 'Nouveau projet', d: 'M12 5v14M5 12h14', circle: circle(true), click: () => {} },
+      { label: 'Nouvelle réservation', d: 'M8 3v3M16 3v3M4 8h16M5 5h14a1 1 0 011 1v13a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1zM9 14l2 2 4-4', circle: circle(false), click: () => {} },
+      { label: 'Valider les KYC', d: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4', circle: circle(false), click: () => this.showToast('67 documents KYC ouverts dans la file') },
+      { label: 'Exporter', d: 'M4 17v3h16v-3M12 3v12M7 8l5-5 5 5', circle: circle(false), click: () => this.showToast('Export des souscriptions lancé') }
+    ];
+
+    // À traiter (chiffres réels de l'admin)
+    const TARGETS = {"Bulletins de souscription à signer": "Souscriptions", "Documents KYC à valider": "Documents KYC", "Comptes bancaires à valider": "Comptes bancaires", "KYC à renouveler": "Profils", "Paiements de souscription échoués": "Souscriptions", "Bonus générés à verser": "Bonus", "Bonus de projets échus": "Bonus", "Commissions apporteurs": "Commissions"};
+    const subS = (cl) => 'font-size: 14px; color: ' + cl + ';';
+    const tasks = [
+      { n: '38', label: 'Bulletins de souscription à signer', sub: '54 300 € payés, en attente de signature', late: true, d: 'M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z' },
+      { n: '67', label: 'Documents KYC à valider', sub: 'Soumis', d: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4' },
+      { n: '41', label: 'Comptes bancaires à valider', sub: 'En attente', d: 'M3 10l9-6 9 6M5 10v9M19 10v9M9 10v9M15 10v9M3 21h18' },
+      { n: '63', label: 'KYC à renouveler', sub: 'Profils investisseurs', d: 'M20 11a8 8 0 10-2.3 5.7M20 4v7h-7' },
+      { n: '2', label: 'Paiements de souscription échoués', sub: 'À relancer', late: true, d: 'M3 7h18v10H3zM3 11h18M7 15h3' },
+      { n: '1 219', label: 'Bonus générés à verser', sub: 'Statut « Généré »', d: 'M20 12v9H4v-9M2 7h20v5H2zM12 21V7M12 7a3 3 0 10-3-3c0 1.7 3 3 3 3zm0 0a3 3 0 113-3c0 1.7-3 3-3 3z' },
+      { n: '405,31 €', label: 'Bonus de projets échus', sub: 'Tourrette, Villeurbanne · non payés', late: true, d: 'M12 8v4l3 2M12 21a9 9 0 110-18 9 9 0 010 18z' },
+      { n: '555,50 €', label: 'Commissions apporteurs', sub: '22 en attente · 4 mois', d: 'M16 3h5v5M21 3l-7 7M8 21H3v-5M3 21l7-7' }
+    ].map((k) => ({ ...k, go: go(TARGETS[k.label] || 'Tableau de bord'), subStyle: subS(k.late ? red : t.sub) }));
+
+    // Collecte (exemple)
+    const cfg = {
+      '1S': { n: 7, ticks: ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'], value: '318 400', delta: '▲ 6,3 %', label: 'cette semaine', stats: [['Souscriptions', '742'], ['Ticket moyen', '429 €'], ['Nouveaux investisseurs', '96']] },
+      '1M': { n: 30, ticks: ['3 nov.', '10 nov.', '17 nov.', '24 nov.', '1 déc.'], value: '1 231 200', delta: '▲ 12 %', label: 'sur 30 jours', stats: [['Souscriptions', '3 100'], ['Ticket moyen', '397 €'], ['Nouveaux investisseurs', '412']] },
+      '3M': { n: 45, ticks: ['sept.', 'oct.', 'nov.', 'déc.'], value: '3 486 000', delta: '▲ 18 %', label: 'sur 3 mois', stats: [['Souscriptions', '8 870'], ['Ticket moyen', '393 €'], ['Nouveaux investisseurs', '1 160']] },
+      '1A': { n: 52, ticks: ['janv.', 'mars', 'mai', 'juil.', 'sept.', 'nov.'], value: '12 940 000', delta: '▲ 27 %', label: 'sur 12 mois', stats: [['Souscriptions', '31 420'], ['Ticket moyen', '412 €'], ['Projets financés', '29']] }
+    };
+    const c = cfg[st.period] || cfg['1M'];
+    let seed = c.n * 7 + 3;
+    const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+    const vals = [];
+    let v = 40;
+    for (let i = 0; i < c.n; i++) { v += (rnd() - 0.38) * 10; v = Math.max(10, Math.min(95, v)); vals.push(v); }
+    const pts = vals.map((y, i) => [Math.round(i / (c.n - 1) * 700), Math.round(190 - y / 100 * 175)]);
+    const line = pts.map((p, i) => (i ? 'L' : 'M') + p[0] + ' ' + p[1]).join(' ');
+    const chart = { value: c.value, delta: c.delta, periodLabel: c.label, ticks: c.ticks, line, area: line + ' L700 200 L0 200 Z', baseY: pts[0][1], stats: c.stats.map(([k, vv]) => ({ k, v: vv })) };
+    const periods = Object.keys(cfg).map((label) => ({ label, pressed: label === st.period ? 'true' : 'false', style: pill(label === st.period), pick: () => this.setState({ period: label }) }));
+
+    // Collecte en cours (projets publiés réels)
+    const projects = [
+      { name: 'Peypin — Matelots', kind: 'residence', raised: 419600, floor: 300000, cap: 476000, subs: 975, end: 'Bonus jusqu’au 05/12', bonus: 'En cours' },
+      { name: 'Le Cannet — Terrefial', kind: 'immeuble', raised: 214200, floor: 300000, cap: 377000, subs: 536, end: 'Bonus jusqu’au 12/12', bonus: 'En cours' },
+      { name: 'Parc Bellevue sur Mer', kind: 'villa', raised: 289300, floor: 500000, cap: 785000, subs: 662, end: 'Bonus jusqu’au 22/12', bonus: 'En cours' },
+      { name: 'Tourrette-Levens', kind: 'villa', raised: 255200, floor: 300000, cap: 454000, subs: 680, end: 'Bonus terminé le 28/11', bonus: '270,17 € non payés' },
+      { name: 'Villeurbanne — Alliés T2', kind: 'immeuble', raised: 127800, floor: 100000, cap: 127800, subs: 420, end: 'Bonus terminé le 24/11', bonus: '135,14 € non payés' },
+      { name: 'Co-invest Morzine', kind: 'chalet', raised: null, floor: 200000, cap: 500000, subs: null, end: 'Montant à remonter', bonus: '—' }
+    ];
+    const kEur = (n) => n >= 1000000 ? String((n / 1000000).toFixed(2)).replace('.', ',') + ' M€' : Math.round(n / 1000) + ' k€';
+    const PKEYS = { 'Peypin — Matelots': 'Peypin', 'Le Cannet — Terrefial': 'Cannet', 'Parc Bellevue sur Mer': 'Bellevue', 'Tourrette-Levens': 'Tourrette', 'Villeurbanne — Alliés T2': 'Villeurbanne', 'Co-invest Morzine': 'Morzine' };
+    const open = (name) => () => { if (typeof P.onNavigate === 'function' && PKEYS[name]) { try { window.localStorage.setItem('tokimo-open-project', PKEYS[name]); } catch (e) {} P.onNavigate('Projets'); } else this.setState({ panel: name }); };
+    const ops = projects.map((p, i) => {
+      const pct = p.raised == null ? 0 : Math.min(100, Math.round(p.raised / p.cap * 100));
+      const full = p.raised != null && p.raised >= p.cap;
+      const floorOk = p.raised != null && p.raised >= p.floor;
+      const status = p.raised == null ? '' : full ? 'Complet' : floorOk ? 'Plancher atteint' : 'Plancher ' + Math.round(p.raised / p.floor * 100) + ' %';
+      return {
+        name: p.name, rank: String(i + 1), open: open(p.name), kind: p.kind, ...((ph) => ({ photo: ph, hasPhoto: !!ph, noPhoto: !ph }))(photoDuProjet(PKEYS[p.name])), 
+        cover: 'position: relative; display: block; height: 140px; border-radius: 12px; overflow: hidden; background: linear-gradient(' + (120 + (i * 17) % 60) + 'deg, ' + accent + (i % 2 ? '18' : '12') + ' 0%, ' + t.soft2 + ' 60%, ' + t.card + ' 100%);',
+        raisedLabel: p.raised == null ? 'Plafond ' + kEur(p.cap) : kEur(p.raised) + ' sur ' + kEur(p.cap),
+        bar: 'position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; width: ' + pct + '%; background: ' + (full || floorOk ? accent : t.sub) + ';',
+        floorMark: 'position: absolute; top: -3px; bottom: -3px; width: 2px; border-radius: 1px; left: calc(' + Math.round(p.floor / p.cap * 100) + '% - 1px); background: ' + t.text + '; opacity: 0.35;',
+        status, statusStyle: 'color: ' + (floorOk ? green : t.text) + ';',
+        endText: (status ? ' · ' : '') + p.end
+      };
+    });
+
+    // Carrousel
+    const maxSlide = Math.max(0, ops.length - 3);
+    const slide = Math.min(st.slide, maxSlide);
+    const arrowS = (dis) => 'width: 36px; height: 36px; flex: 0 0 auto; border: 0; border-radius: 18px; display: flex; align-items: center; justify-content: center; background: ' + t.card + '; color: ' + t.text + '; cursor: ' + (dis ? 'default' : 'pointer') + '; opacity: ' + (dis ? '0.35' : '1') + ';';
+    const carousel = {
+      trackStyle: 'display: flex; align-items: flex-start; gap: 10px; transition: transform .6s cubic-bezier(.22,.8,.24,1); transform: translateX(-' + (slide * 230) + 'px);',
+      prev: () => this.setState({ slide: Math.max(0, slide - 1) }),
+      next: () => this.setState({ slide: Math.min(maxSlide, slide + 1) }),
+      prevDisabled: String(slide === 0), nextDisabled: String(slide >= maxSlide),
+      prevStyle: arrowS(slide === 0), nextStyle: arrowS(slide >= maxSlide)
+    };
+
+    // Aujourd'hui (noms fictifs)
+    const dS = (cl) => 'font-size: 14px; color: ' + cl + ';';
+    const feedCols = [
+      { label: 'Souscriptions', rows: [
+        { ini: 'CM', who: 'Clara Vernisse', what: 'Souscription · Peypin — Matelots', amt: '1 000 €', delta: '▲ 14:02', deltaStyle: dS(green) },
+        { ini: 'NA', who: 'Nora Belkadine', what: 'Réservation · Parc Bellevue', amt: '5 000 €', delta: '▲ 11:18', deltaStyle: dS(green) },
+        { ini: 'TR', who: 'Théo Calmant', what: 'Autoréservation · Le Cannet', amt: '500 €', delta: '▲ 09:41', deltaStyle: dS(green) },
+        { ini: 'SB', who: 'Maëlle Dorsange', what: 'Souscription · Peypin — Matelots', amt: '2 500 €', delta: '▲ 08:05', deltaStyle: dS(green) }
+      ] },
+      { label: 'Remboursements et retraits', rows: [
+        { ini: '€', who: 'Échéance Tregunc — Finistère', what: 'Intérêts · 412 investisseurs', amt: '8 940 €', delta: '▼ 12:30', deltaStyle: dS(red) },
+        { ini: 'HP', who: 'Gaspard Lanvière', what: 'Retrait vers IBAN', amt: '2 500 €', delta: '▼ 11:47', deltaStyle: dS(red) },
+        { ini: 'LB', who: 'Lina Morvaux', what: 'Retrait vers IBAN', amt: '800 €', delta: '▼ 09:20', deltaStyle: dS(red) },
+        { ini: '€', who: 'Bonus de souscription', what: 'Versés · 38 investisseurs', amt: '1 126 €', delta: '▼ 08:00', deltaStyle: dS(red) }
+      ] }
+    ];
+
+    // Remboursements (exemples d'échéances)
+    const terms = [
+      { day: '05', month: 'déc.', name: 'Tregunc — Finistère', sub: 'Intérêts · trimestriel', amt: '8 940 €' },
+      { day: '10', month: 'déc.', name: 'Revest les Eaux — Foche', sub: 'Intérêts · semestriel', amt: '12 310 €' },
+      { day: '15', month: 'déc.', name: 'Lyon 8 — Ferret', sub: 'Remboursement in fine', amt: '284 000 €' },
+      { day: '31', month: 'déc.', name: 'Montereau — Deux Rives', sub: 'Retard de 12 jours', late: true, amt: '6 720 €' }
+    ].map((e) => ({ ...e, subStyle: subS(e.late ? red : t.sub) + ' white-space: nowrap; overflow: hidden; text-overflow: ellipsis;' }));
+
+    // Acquisition (exemple, sauf parrainages)
+    const acqStats = [
+      { k: 'Inscriptions aujourd’hui', v: fmt(st.today), d: '', dStyle: '' },
+      { k: 'Inscriptions sur 30 jours', v: '+' + fmt(st.count - 32896), d: '▲ ' + String(((st.count - 32896) / 32896 * 100).toFixed(1)).replace('.', ',') + ' %', dStyle: 'font-size: 15px; color: ' + green + ';' },
+      { k: 'Onboarding validé', v: '61 %', d: '▼ 2 pt', dStyle: 'font-size: 15px; color: ' + red + ';' }
+    ];
+    const sources = [
+      { label: 'Réseaux sociaux', pct: 38 }, { label: 'Parrainage', pct: 27 }, { label: 'Moteur de recherche', pct: 18 },
+      { label: 'Bouche-à-oreille', pct: 10 }, { label: 'Autre', pct: 7 }
+    ].map((s, i) => ({ ...s, bar: 'display: block; height: 10px; border-radius: 4px; width: ' + Math.round(s.pct / 38 * 100) + '%; background: ' + (i < 2 ? accent : t.sub) + ';' }));
+
+    // Santé
+    const dot = (cl) => 'flex: 0 0 auto; width: 10px; height: 10px; border-radius: 5px; margin: 0 15px; background: ' + cl + ';';
+    const valS = (cl) => 'font-size: 16px; white-space: nowrap; font-variant-numeric: tabular-nums; color: ' + cl + ';';
+    const health = [
+      { label: 'Synchronisation HubSpot', sub: '66 abandonnées après relances', val: '162 erreurs', dot: dot(red), valStyle: valS(red) },
+      { label: 'Verrou Lemonway', sub: 'Backfills autorisés', val: 'Ouvert', dot: dot(green), valStyle: valS(t.text) },
+      { label: 'Intentions refusées', sub: 'Sur 79 044 intentions', val: '267', dot: dot(t.sub), valStyle: valS(t.text) },
+      { label: 'Dernier export', sub: 'Souscriptions · CSV', val: '02/12 · 14h49', dot: dot(t.sub), valStyle: valS(t.text) }
+    ];
+
+    const lookup = {};
+    projects.forEach((p) => {
+      const floorOk = p.raised != null && p.raised >= p.floor;
+      lookup[p.name] = {
+        name: p.name, raised: p.raised == null ? 'Non renseigné' : fmt(p.raised), suffix: p.raised == null ? '' : ',00 €',
+        kv1: [{ k: 'Plancher', v: fmt(p.floor) + ' €' }, { k: 'Plafond', v: fmt(p.cap) + ' €' }, { k: 'Souscriptions', v: p.subs == null ? '—' : fmt(p.subs) }, { k: 'Fin du bonus', v: p.end.replace(/^Bonus (jusqu’au|terminé le) /, '') }],
+        kv2: [
+          { k: 'Plancher atteint', v: p.raised == null ? '—' : floorOk ? 'Oui' : 'Non', vStyle: 'color: ' + (floorOk ? green : t.text) + ';' },
+          { k: 'Avancement', v: p.raised == null ? '—' : Math.round(p.raised / p.cap * 100) + ' %', vStyle: '' },
+          { k: 'Bonus', v: p.bonus, vStyle: 'color: ' + (/non payés/.test(p.bonus) ? red : t.text) + ';' }
+        ]
+      };
+    });
+    const panel = lookup[st.panel] || { name: '', raised: '0', suffix: '', kv1: [], kv2: [] };
+    panel.kv2 = panel.kv2.map((r) => ({ ...r, vStyle: 'font-variant-numeric: tabular-nums; ' + (r.vStyle || '') }));
+
+
+    // ---- Modules du tableau de bord ----
+    const MODS = {
+      compteur: ['Nombre d\u2019investisseurs', 'Direction', 'full', 'Compteur en direct des inscrits'],
+      actions: ['Actions rapides', 'Général', 'full', 'Nouveau projet, réservation, KYC, export'],
+      atraiter: ['À traiter', 'Opérations', 'third', 'Toutes les files d\u2019attente en un coup d\u2019œil'],
+      collecte: ['Collecte', 'Direction', 'twothirds', 'Montant collecté et courbe par période'],
+      encours: ['Collecte en cours', 'Direction', 'twothirds', 'Projets ouverts, plancher et plafond'],
+      remboursements: ['Remboursements', 'Investissement', 'third', 'Prochaines échéances des promoteurs'],
+      bulletins: ['Bulletins à signer', 'Relation investisseurs', 'third', 'Souscriptions payées sans signature'],
+      kyc: ['KYC à relancer', 'Relation investisseurs', 'third', 'Documents refusés ou manquants'],
+      vip: ['VIP à appeler', 'Relation investisseurs', 'twothirds', 'Grands comptes pour le projet qui ouvre'],
+      jour: ['Souscriptions du jour', 'Relation investisseurs', 'third', 'Dernières souscriptions en direct'],
+      verser: ['À verser', 'Opérations', 'third', 'Bonus, commissions et retraits'],
+      pipeline: ['Dossiers à l\u2019étude', 'Investissement', 'twothirds', 'Dossiers reçus, en analyse, en comité'],
+      actus: ['Actualités à publier', 'Investissement', 'third', 'Brouillons et publications prévues'],
+      acquisition: ['Acquisition', 'Marketing', 'twothirds', 'Inscriptions et sources'],
+      parrainage: ['Parrainage et codes promo', 'Marketing', 'third', 'Parrains actifs et codes utilisés'],
+      sante: ['Santé de la plateforme', 'Technique', 'third', 'HubSpot, Lemonway, exports']
+    };
+    const PRESETS = {
+      'Direction': ['compteur', 'actions', 'atraiter', 'collecte', 'encours', 'remboursements'],
+      'Relation investisseurs': ['bulletins', 'kyc', 'jour', 'vip', 'encours'],
+      'Opérations': ['atraiter', 'verser', 'remboursements', 'bulletins', 'sante'],
+      'Investissement': ['pipeline', 'actus', 'encours', 'remboursements', 'collecte'],
+      'Marketing': ['compteur', 'acquisition', 'parrainage', 'jour', 'actus']
+    };
+    const layout = (st.layout || PRESETS['Direction']).filter((id) => MODS[id]);
+    const saveLayout = (l) => { try { window.localStorage.setItem('tokimo-dash-layout', JSON.stringify(l)); } catch (e) {} this.setState({ layout: l }); };
+    const FLEX = { full: 'flex: 1 1 100%;', third: 'flex: 1 1 340px;', twothirds: 'flex: 2 1 600px;' };
+    const wrapOf = (id) => FLEX[MODS[id][2]] + ' min-width: 0; display: flex; flex-direction: column; gap: 14px; order: ' + layout.indexOf(id) + ';';
+    const on = {}; const wrap = {};
+    Object.keys(MODS).forEach((id) => { on[id] = layout.includes(id); wrap[id] = wrapOf(id); });
+
+    const iniS = 'flex: 0 0 auto; width: 40px; height: 40px; border-radius: 20px; background: ' + t.soft + '; font-size: 13px; font-weight: 500; display: flex; align-items: center; justify-content: center;';
+    const subS2 = (cl) => 'font-size: 14px; color: ' + cl + '; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;';
+    const valM = 'font-size: 15px; white-space: nowrap; font-variant-numeric: tabular-nums;';
+    const ini = (n) => n.split(' ').filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join('');
+    const row = (label, sub, val, action, opts) => ({ label, sub, val: val || '', ini: (opts && opts.ini) || ini(label), iconStyle: iniS,
+      subStyle: subS2(opts && opts.red ? red : t.sub), valStyle: valM, hasAction: !!action, action: action || '',
+      run: () => this.showToast(action === 'Appeler' ? 'Appel en cours · ' + label : action + ' · ' + label) });
+    const stat = (k, v, d, cl) => ({ k, v, d: d || '', dStyle: 'font-size: 14px; color: ' + (cl || t.sub) + ';' });
+    const GEN = {
+      bulletins: { link: 'Souscriptions', target: 'Souscriptions', stats: [stat('À signer', '38'), stat('Bloqués', '54 300 €')],
+        rows: [row('Bastien Quérand', 'Le Cannet — Terrefial · il y a 6 j', '10 000 €', 'Appeler', { red: true }), row('Elsa Montravel', 'Peypin — Matelots · il y a 5 j', '1 500 €', 'Appeler'), row('Gaspard Lanvière', 'Parc Bellevue · il y a 3 j', '5 000 €', 'Appeler'), row('Romane Vallorée', 'Peypin — Matelots · aujourd\u2019hui', '2 000 €', 'Appeler')] },
+      kyc: { link: 'Documents KYC', target: 'Documents KYC', stats: [stat('Refusés', '12'), stat('À renouveler', '63')],
+        rows: [row('Adrien Castelroc', 'Pièce d\u2019identité · document expiré', '', 'Appeler', { red: true }), row('Gaspard Lanvière', 'Domicile · plus de 3 mois', '', 'Appeler', { red: true }), row('Yanis Kervallec', 'Domicile · en attente de validation', '', 'Appeler'), row('Holding Montravel', 'Kbis · à renouveler', '', 'Appeler')] },
+      vip: { link: 'Utilisateurs VIP', target: 'Utilisateurs', stats: [stat('Projet', 'Parc Bellevue'), stat('Reste à collecter', '495 700 €'), stat('Disponible chez les VIP', '412 000 €')],
+        rows: [row('Bastien Quérand', '126 800 € investis · dernier appel il y a 21 j', '8 200 € dispo.', 'Appeler'), row('Adrien Castelroc', '87 300 € investis · jamais appelé', '15 000 € dispo.', 'Appeler'), row('Lina Morvaux', '41 250 € investis · a souscrit en autoréservation', '3 500 € dispo.', 'Appeler'), row('Holding Montravel', '64 000 € investis · dernier appel il y a 9 j', '22 000 € dispo.', 'Appeler')] },
+      jour: { link: 'Souscriptions', target: 'Souscriptions', stats: [stat('Aujourd\u2019hui', '12'), stat('Montant', '18 500 €', '▲ 14 %', green)],
+        rows: [row('Clara Vernisse', 'Peypin — Matelots · 14:02', '1 000 €'), row('Nora Belkadine', 'Parc Bellevue · 11:18', '5 000 €'), row('Théo Calmant', 'Le Cannet · autoréservation · 09:41', '500 €'), row('Maëlle Dorsange', 'Peypin — Matelots · 08:05', '2 500 €')] },
+      verser: { link: 'Bonus', target: 'Bonus', stats: [stat('Total à verser', '≈ 6 200 €')],
+        rows: [row('Bonus générés', '1 219 bonus en statut « Généré »', '1 219', 'Verser', { ini: '€' }), row('Bonus de projets échus', 'Tourrette, Villeurbanne', '405,31 €', 'Verser', { ini: '€', red: true }), row('Commissions apporteurs', '22 en attente · 4 mois', '555,50 €', 'Payer', { ini: '€' }), row('Retraits à valider', '3 demandes', '4 800 €', 'Valider', { ini: '€' })] },
+      pipeline: { link: 'Projets', target: 'Projets', stats: [stat('Reçus', '12'), stat('En analyse', '5'), stat('En comité', '2'), stat('Prêts à publier', '1')],
+        rows: [row('Résidence Les Pins — Antibes', 'En analyse · Emilie · reçu le 24/11', '1,2 M€'), row('Murs commerciaux — Grasse', 'Comité le 12/12 · Maxime', '650 k€'), row('Marchand de biens — Nice Est', 'Reçu hier via le formulaire', '380 k€'), row('Lotissement — Draguignan', 'Prêt à publier · Ianis', '900 k€')] },
+      actus: { link: 'Actualités', target: 'Actualités', stats: [],
+        rows: [row('Point d\u2019avancement', 'Lyon 8 — Ferret · brouillon', '', 'Ouvrir', { ini: '✎' }), row('Livraison des premiers lots', 'Tregunc — Finistère · à relire', '', 'Ouvrir', { ini: '✎' }), row('Ouverture de la collecte', 'Parc Bellevue · programmée le 05/12', '', 'Ouvrir', { ini: '✎' })] },
+      acquisition: { link: 'Utilisateurs', target: 'Utilisateurs', stats: [stat('Inscriptions aujourd\u2019hui', '+' + fmt(st.today)), stat('Sur 30 jours', '+' + fmt(st.count - 32896), '▲ ' + String(((st.count - 32896) / 32896 * 100).toFixed(1)).replace('.', ',') + ' %', green), stat('Onboarding validé', '61 %', '▼ 2 pt', red)],
+        bars: [['Réseaux sociaux', 38], ['Parrainage', 27], ['Moteur de recherche', 18], ['Bouche-à-oreille', 10], ['Autre', 7]].map(([label, p], i) => ({ label, pct: p + ' %', bar: 'display: block; height: 10px; border-radius: 4px; width: ' + Math.round(p / 38 * 100) + '%; background: ' + (i < 2 ? accent : t.sub) + ';' })), rows: [] },
+      parrainage: { link: 'Parrainages', target: 'Parrainages', stats: [stat('Parrainages 30 j', '412'), stat('Codes actifs', '2')],
+        rows: [row('NOEL2026', '+1 % de bonus · expire le 31/12', '214 util.', '', { ini: '%' }), row('BIENVENUE', '20 € offerts', '1 902 util.', '', { ini: '%' }), row('Bastien Quérand', 'Meilleur parrain du mois', '9 filleuls')] },
+      sante: { link: 'Synchronisations CRM', target: 'Synchronisations CRM', stats: [],
+        rows: [row('Synchronisation HubSpot', '66 abandonnées après relances', '162 erreurs', 'Voir', { ini: '!', red: true }), row('Verrou Lemonway', 'Backfills autorisés', 'Ouvert', '', { ini: 'L' }), row('Dernier export', 'Souscriptions · CSV', '02/12 · 14h49', '', { ini: '↓' })] }
+    };
+    const gmods = layout.filter((id) => GEN[id]).map((id) => {
+      const g = GEN[id];
+      return { title: MODS[id][0], link: g.link, go: go(g.target), wrap: wrapOf(id),
+        stats: g.stats || [], hasStats: (g.stats || []).length > 0, bars: g.bars || [], hasBars: (g.bars || []).length > 0, rows: g.rows || [] };
+    });
+
+    const swTrack = (onv) => 'position: relative; width: 46px; height: 28px; flex: 0 0 auto; border: 0; border-radius: 14px; cursor: pointer; padding: 0; background: ' + (onv ? t.invBg : t.soft) + ';';
+    const swKnob = (onv) => 'position: absolute; top: 3px; left: ' + (onv ? '21px' : '3px') + '; width: 22px; height: 22px; border-radius: 11px; background: ' + (onv ? t.invFg : (dark ? '#8B8E94' : '#FFFFFF')) + '; box-shadow: 0 1px 2px rgba(0,0,0,0.2); transition: left .34s cubic-bezier(.22,.8,.24,1);';
+    const arrow = (dis) => 'width: 32px; height: 32px; flex: 0 0 auto; border: 0; border-radius: 16px; background: ' + t.soft + '; color: ' + t.text + '; display: flex; align-items: center; justify-content: center; cursor: ' + (dis ? 'default' : 'pointer') + '; opacity: ' + (dis ? '0.3' : '1') + ';';
+    const move = (i, d) => () => { const j = i + d; if (j < 0 || j >= layout.length) return; const l = layout.slice(); const x = l[i]; l[i] = l[j]; l[j] = x; saveLayout(l); };
+    const shown = layout.map((id, i) => ({ name: MODS[id][0], pole: MODS[id][1],
+      up: move(i, -1), down: move(i, 1), upLabel: 'Monter ' + MODS[id][0], downLabel: 'Descendre ' + MODS[id][0], offLabel: 'Retirer ' + MODS[id][0],
+      upStyle: arrow(i === 0), downStyle: arrow(i === layout.length - 1),
+      remove: () => saveLayout(layout.filter((x) => x !== id)), track: swTrack(true), knob: swKnob(true) }));
+    const POLES = ['Direction', 'Relation investisseurs', 'Opérations', 'Investissement', 'Marketing', 'Technique', 'Général'];
+    const library = POLES.map((pole) => ({ pole, items: Object.keys(MODS).filter((id) => MODS[id][1] === pole).map((id) => {
+      const onv = layout.includes(id);
+      return { name: MODS[id][0], desc: MODS[id][3], checked: String(onv), track: swTrack(onv), knob: swKnob(onv),
+        flip: () => saveLayout(onv ? layout.filter((x) => x !== id) : layout.concat(id)) };
+    }) })).filter((g) => g.items.length);
+    const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+    const presets = Object.keys(PRESETS).map((label) => { const act = same(layout, PRESETS[label]);
+      return { label, pressed: String(act), pick: () => saveLayout(PRESETS[label].slice()),
+        style: 'height: 36px; padding: 0 14px; border-radius: 18px; font-size: 14px; cursor: pointer; ' + (act ? 'border: 0; background: ' + t.invBg + '; color: ' + t.invFg + ';' : 'border: 1px solid ' + t.soft + '; background: ' + t.card + '; color: ' + t.text + ';') }; });
+    return {
+      ...carousel,
+      on, wrap, gmods, shown, library, presets, noModules: layout.length === 0,
+      heroPad: layout[0] === 'compteur' ? '72px 0 20px' : '32px 0 20px',
+      customOpen: !!st.customOpen, openCustom: () => this.setState({ customOpen: true, panel: null }), closeCustom: () => this.setState({ customOpen: false }),
+      resetLayout: () => saveLayout(PRESETS['Direction'].slice()),
+      goSubs: go('Souscriptions'), goProjects: go('Projets'), goTerms: go('Échéances obligataires investisseur'),
+      sidebarPage: 'Tableau de bord', navTo: (target) => { if (typeof P.onNavigate === 'function') P.onNavigate(target); else this.showToast(target + ' · disponible dans la démo'); },
+      t, accent, green, red, dark, light: !dark, nav, actions, tasks, todoTotal: String(tasks.length), chart, periods, ops, feedCols, terms, acqStats, sources, health,
+      rollers, growthLabel: String(((st.count - 32896) / 32896 * 100).toFixed(1)).replace('.', ',') + ' % sur 30 jours', countLabel: fmt(st.count), todayLabel: '+' + fmt(st.today),
+      showPop: !!st.popOn, popKey: String(st.pop), popStyle, popText: (up ? '+' : '−') + Math.abs(st.popN),
+      panelOpen: !!lookup[st.panel], panel,
+      closePanel: () => this.setState({ panel: null }),
+      openProject: () => { this.setState({ panel: null }); go('Projets')(); },
+      toastOn: !!st.toast, toastText: st.toast || '',
+      undoToast: () => { clearTimeout(this.timer); this.setState({ toast: null }); },
+      pressed: dark ? 'true' : 'false',
+      toggleLabel: dark ? 'Passer en mode clair' : 'Passer en mode sombre',
+      toggle: () => { if (typeof P.onToggleDark === 'function') P.onToggleDark(); else this.setState({ dark: !dark }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

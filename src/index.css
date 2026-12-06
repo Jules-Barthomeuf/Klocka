@@ -95,42 +95,42 @@ button:focus-visible {
     --k-statut-orchidee-fond-rgb: 47 38 50;
     --k-statut-gris-rgb: 163 166 180;
     --k-statut-gris-fond-rgb: 38 38 42;
-    --k-fond-rgb: 18 19 18;
-    --k-fond-halo-rgb: 18 19 18;
-    --k-surface: rgba(242, 243, 245, 0.045);
-    --k-surface-pleine-rgb: 28 30 29;
+    --k-fond-rgb: 5 7 3;
+    --k-fond-halo-rgb: 5 7 3;
+    --k-surface: rgba(255, 255, 255, 0.07);
+    --k-surface-pleine-rgb: 22 24 21;
     /* Le fond des cartes, des tableaux et des recherches : la teinte d'un
        onglet au repos (la surface à 60 % sur le fond), rendue opaque. Valeur
        du fond par défaut ; personnalisation.js la recalcule pour les autres. */
-    --k-carte-grille-rgb: 24 26 25;
-    --k-relief: rgba(242, 243, 245, 0.07);
+    --k-carte-grille-rgb: 22 24 21;
+    --k-relief: rgba(255, 255, 255, 0.12);
     --k-encre-rgb: 242 242 240;
     --k-craie-rgb: 201 203 199;
     --k-ardoise-rgb: 154 156 153;
     --k-brume-rgb: 128 130 128;
-    --k-menthe-rgb: 150 192 184;
-    --k-menthe-clair-rgb: 195 221 214;
-    --k-menthe-survol-rgb: 171 208 200;
-    --k-menthe-fonce-rgb: 127 173 164;
-    --k-menthe-texte-rgb: 150 192 184;
-    --k-sur-menthe-rgb: 8 19 13;
-    --k-menthe-pale-rgb: 156 195 188;
-    --k-sur-menthe-pale-rgb: 11 18 17;
-    --k-barre-rgb: 28 30 29;
-    --k-barre-ecart-rgb: 40 43 42;
-    --k-barre-relief-rgb: 42 44 43;
-    --k-rail-rgb: 25 26 25;
-    --k-rail-actif: rgba(242, 243, 245, 0.08);
-    --k-trait: rgba(242, 243, 245, 0.08);
+    --k-menthe-rgb: 242 242 240;
+    --k-menthe-clair-rgb: 255 255 255;
+    --k-menthe-survol-rgb: 255 255 255;
+    --k-menthe-fonce-rgb: 214 214 211;
+    --k-menthe-texte-rgb: 242 242 240;
+    --k-sur-menthe-rgb: 0 0 0;
+    --k-menthe-pale-rgb: 242 242 240;
+    --k-sur-menthe-pale-rgb: 0 0 0;
+    --k-barre-rgb: 22 24 21;
+    --k-barre-ecart-rgb: 30 32 29;
+    --k-barre-relief-rgb: 42 44 39;
+    --k-rail-rgb: 22 24 21;
+    --k-rail-actif: rgba(255, 255, 255, 0.12);
+    --k-trait: #30322d;
     --k-bord: rgba(242, 243, 245, 0.11);
-    --k-bord-doux: rgba(242, 243, 245, 0.16);
+    --k-bord-doux: #2a2c27;
     --k-bord-vif: rgba(242, 243, 245, 0.24);
-    --k-alerte-rgb: 232 116 106;
-    --k-ambre-rgb: 224 164 94;
-    --k-vert-rgb: 127 209 168;
+    --k-alerte-rgb: 240 122 110;
+    --k-ambre-rgb: 240 122 110;
+    --k-vert-rgb: 127 214 168;
     --k-jaune-rgb: 227 207 92;
     /* Le doré des étoiles et des barres d'avis (26 nov. 2026, Jules : « le jaune tire vers le vert, plus doré »). */
-    --k-or-rgb: 232 180 72;
+    --k-or-rgb: 242 242 240;
     /* Une ligne lue par l'IA, pas encore vérifiée (30 oct. 2026, Jules) : le sable #E0CEA9. */
     --k-lu-ia-rgb: 224 206 169;
     /* La seconde nappe du fond (14 nov. 2026, Jules) : toujours ce rose, quel que soit l'accent choisi. */
@@ -141,7 +141,7 @@ button:focus-visible {
     /* Le texte posé sur la pervenche pleine, sombre dans les deux thèmes (5 nov. 2026). */
     --k-sur-pervenche-rgb: 30 32 58;
     --k-appel-rgb: 201 168 137;
-    --k-ecrire-rgb: 150 192 184;
+    --k-ecrire-rgb: 242 242 240;
     --k-surveiller-rgb: 139 147 143;
     --k-emplacement-1-rgb: 111 143 232;
     --k-emplacement-1bis-rgb: 239 138 44;
@@ -172,43 +172,43 @@ button:focus-visible {
     --k-statut-orchidee-fond-rgb: 244 230 246;
     --k-statut-gris-rgb: 92 95 107;
     --k-statut-gris-fond-rgb: 236 236 238;
-    --k-fond-rgb: 240 240 238;
-    --k-fond-halo-rgb: 240 240 238;
-    --k-surface: rgba(255, 255, 255, 0.72);
-    --k-surface-pleine-rgb: 251 251 250;
+    --k-fond-rgb: 242 242 243;
+    --k-fond-halo-rgb: 242 242 243;
+    --k-surface: rgb(252, 252, 252);
+    --k-surface-pleine-rgb: 252 252 252;
     --k-carte-grille-rgb: 247 247 246;
-    --k-relief: rgba(28, 29, 28, 0.06);
-    --k-encre-rgb: 28 29 28;
+    --k-relief: rgb(234, 234, 234);
+    --k-encre-rgb: 20 20 20;
     --k-craie-rgb: 62 64 61;
-    --k-ardoise-rgb: 111 113 110;
+    --k-ardoise-rgb: 107 109 106;
     --k-brume-rgb: 122 124 121;
-    --k-menthe-rgb: 63 116 102;
-    --k-menthe-clair-rgb: 47 99 87;
-    --k-menthe-survol-rgb: 54 106 92;
-    --k-menthe-fonce-rgb: 43 84 73;
-    --k-menthe-texte-rgb: 63 116 102;
+    --k-menthe-rgb: 28 29 28;
+    --k-menthe-clair-rgb: 0 0 0;
+    --k-menthe-survol-rgb: 52 53 52;
+    --k-menthe-fonce-rgb: 0 0 0;
+    --k-menthe-texte-rgb: 28 29 28;
     --k-sur-menthe-rgb: 255 255 255;
-    --k-menthe-pale-rgb: 185 207 200;
+    --k-menthe-pale-rgb: 28 29 28;
     --k-sur-menthe-pale-rgb: 255 255 255;
-    --k-barre-rgb: 253 253 253;
+    --k-barre-rgb: 252 252 252;
     --k-barre-ecart-rgb: 253 253 253;
     --k-barre-relief-rgb: 231 231 229;
     --k-rail-rgb: 244 244 242;
-    --k-rail-actif: rgba(28, 29, 28, 0.08);
-    --k-trait: rgba(28, 29, 28, 0.08);
+    --k-rail-actif: rgb(234, 234, 234);
+    --k-trait: #eeeef0;
     --k-bord: rgba(28, 29, 28, 0.12);
     --k-bord-doux: rgba(28, 29, 28, 0.17);
     --k-bord-vif: rgba(28, 29, 28, 0.27);
-    --k-alerte-rgb: 184 69 58;
-    --k-ambre-rgb: 169 100 28;
-    --k-vert-rgb: 47 122 85;
+    --k-alerte-rgb: 194 57 45;
+    --k-ambre-rgb: 184 69 58;
+    --k-vert-rgb: 21 122 85;
     --k-jaune-rgb: 150 120 10;
-    --k-or-rgb: 168 116 15;
+    --k-or-rgb: 28 29 28;
     --k-lu-ia-rgb: 224 206 169;
     --k-bleu-rgb: 91 111 168;
     --k-pervenche-rgb: 166 171 242;
     --k-appel-rgb: 168 121 74;
-    --k-ecrire-rgb: 63 116 102;
+    --k-ecrire-rgb: 28 29 28;
     --k-surveiller-rgb: 111 113 110;
     --k-emplacement-1-rgb: 60 90 200;
     --k-emplacement-1bis-rgb: 217 112 15;
@@ -221,6 +221,303 @@ button:focus-visible {
 :root[data-vue="mandataire"] {
     --k-ambre-rgb: var(--k-lu-ia-rgb);
     --k-jaune-rgb: var(--k-lu-ia-rgb);
+}
+
+/* --- La refonte « tableau de bord » (4 déc. 2026, Jules, design system Claude Design) ---------------------------
+   Sombre et sobre, inspiré de Revolut : fond quasi noir, cartes en blanc à 7 % bordées d'un liseré, un halo doux en
+   haut de l'écran. Rouge = négatif ou alerte, vert = positif, gris pour tout le reste ; le bouton principal est blanc.
+   Les noms --k-* du design system sont posés ici sur les jetons de rôle : un écran écrit avec l'un ou l'autre suit le
+   même thème. Les valeurs de rôle sont dans :root ci-dessus et dans src/design/jetons.json. */
+:root {
+    --k-bg: rgb(var(--k-fond-rgb));
+    --k-ink: rgb(var(--k-encre-rgb));
+    --k-secondary: rgb(var(--k-ardoise-rgb));
+    --k-panel: var(--k-surface);
+    --k-panel-solid: rgb(var(--k-surface-pleine-rgb));
+    --k-card-border: 1px solid var(--k-bord-doux);
+    --k-ctl: var(--k-relief);
+    --k-seg-on: rgba(255, 255, 255, 0.22);
+    --k-divider: var(--k-trait);
+    --k-inverse: rgb(var(--k-encre-rgb));
+    --k-on-inverse: rgb(0 0 0);
+    --k-pos-rgb: 127 214 168;
+    --k-neg-rgb: 240 122 110;
+    --k-pos: rgb(var(--k-pos-rgb));
+    --k-neg: rgb(var(--k-neg-rgb));
+    --k-pos-tint: rgb(var(--k-pos-rgb) / 0.14);
+    --k-neg-tint: rgb(var(--k-neg-rgb) / 0.14);
+    --k-badge-rgb: 217 87 74;
+    --k-badge: rgb(var(--k-badge-rgb));
+    /* Le halo : une ellipse de 980 × 560 en haut au centre, sauge par défaut. Seul le triplet change avec la couleur. */
+    --k-halo-rgb: 42 46 40;
+    --k-active-tile: #191c1f;
+    --k-ring: #454547;
+    /* Maquette Dossiers (4 déc. 2026) : le fond des pastilles d'étape, les points des trois étapes, et les teintes des
+       personnes (initiales des responsables). */
+    --k-soft: #2a2e33;
+    --k-dot-pre: #f2b36b;
+    --k-dot-ana: #a7abed;
+    --k-dot-pro: #7fd6a8;
+    --k-perso-lavande-fond: rgba(169, 171, 242, 0.18); --k-perso-lavande: #c9caf7;
+    --k-perso-ambre-fond: rgba(242, 179, 107, 0.18); --k-perso-ambre: #f5c089;
+    --k-perso-vert-fond: rgba(127, 214, 168, 0.16); --k-perso-vert: #8fe0b5;
+    --k-ghost-grad: linear-gradient(180deg, rgba(255, 255, 255, .13) 0%, rgba(255, 255, 255, .05) 45%, rgba(255, 255, 255, 0) 90%);
+    /* Valeurs de klocka-tokens.css (docs/design/klocka-tokens.css, la référence de Jules). */
+    --k-label: #c9c9d6;
+    --k-link: #c3c6cb;
+    --k-tool: #c9cbc7;
+    --k-disabled: #5c5e5c;
+    --k-border: #3a3c37;
+    --k-pop-shadow: 0 24px 60px rgba(0, 0, 0, .45);
+    --k-r-card: 28px; --k-r-composer: 24px; --k-r-aside: 22px; --k-r-block: 18px; --k-r-item: 12px; --k-r-pill: 999px;
+    --k-gap-cards: 16px; --k-gap-sections: 32px; --k-gap-title: 12px; --k-pad-card: 22px 24px; --k-pad-row: 14px 22px;
+    --k-police-titre: "DM Sans", var(--k-police, "Inter"), system-ui, sans-serif;
+}
+:root[data-theme="clair"] {
+    --k-seg-on: rgb(255 255 255);
+    --k-soft: rgb(234 234 234);
+    --k-dot-pre: #c0782a;
+    --k-dot-ana: #6e74d8;
+    --k-dot-pro: #2f7a55;
+    --k-perso-lavande: #6e74d8; --k-perso-ambre: #a9641c; --k-perso-vert: #2f7a55;
+    --k-ghost-grad: linear-gradient(180deg, rgba(28, 29, 28, .10) 0%, rgba(28, 29, 28, .04) 45%, rgba(28, 29, 28, 0) 90%);
+    --k-on-inverse: rgb(255 255 255);
+    --k-pos-rgb: 21 122 85;
+    --k-neg-rgb: 194 57 45;
+    --k-ring: #d4d4d1;
+    --k-disabled: #b4b6b3;
+    --k-label: #45454f; --k-link: #4a4d52; --k-tool: #3a3c3a; --k-border: #e4e4e7;
+    --k-active-tile: #ffffff;
+    --k-halo-rgb: 180 186 176;
+    --k-pop-shadow: 0 12px 40px rgba(17, 17, 20, .08);
+}
+/* Les teintes du halo (réglage « Couleur ») en sombre, réglées par Jules sur la planche docs/design/planche-halo.html
+   (5 déc. 2026) : Basalte par défaut, Prusse, Azur, Émeraude, Framboise ; puis le clair, même jour, ses propres valeurs.
+   Les identifiants (sauge, pervenche…) restent ceux des préférences enregistrées. */
+:root:not([data-theme="clair"]) { --k-halo-rgb: 46 46 40; }
+:root:not([data-theme="clair"])[data-halo-teinte="pervenche"] { --k-halo-rgb: 35 36 67; }
+:root:not([data-theme="clair"])[data-halo-teinte="bleu"] { --k-halo-rgb: 20 38 74; }
+:root:not([data-theme="clair"])[data-halo-teinte="klocka"] { --k-halo-rgb: 39 53 50; }
+:root:not([data-theme="clair"])[data-halo-teinte="rose"] { --k-halo-rgb: 43 24 37; }
+/* Graphite et Pétrole, réglés par Jules sur le réglage du halo (5 déc. 2026, src/components/ReglageHalo.jsx). */
+:root:not([data-theme="clair"])[data-halo-teinte="graphite"] { --k-halo-rgb: 31 32 41; }
+:root:not([data-theme="clair"])[data-halo-teinte="petrole"] { --k-halo-rgb: 23 34 40; }
+:root[data-theme="clair"] { --k-halo-rgb: 180 186 176; }
+:root[data-theme="clair"][data-halo-teinte="pervenche"] { --k-halo-rgb: 178 180 236; }
+:root[data-theme="clair"][data-halo-teinte="bleu"] { --k-halo-rgb: 168 190 236; }
+:root[data-theme="clair"][data-halo-teinte="klocka"] { --k-halo-rgb: 176 200 194; }
+:root[data-theme="clair"][data-halo-teinte="rose"] { --k-halo-rgb: 232 201 216; }
+:root[data-theme="clair"][data-halo-teinte="graphite"] { --k-halo-rgb: 196 198 214; }
+:root[data-theme="clair"][data-halo-teinte="petrole"] { --k-halo-rgb: 172 198 210; }
+/* La même « Couleur », en franc, pour les données qui la portent (5 déc. 2026, Jules : « j'ai choisi Azur : honoraires
+   Klocka et cash-flow annuel doivent être bleus ») : le halo est trop sombre pour une barre ou un point. Une teinte par
+   choix, lisible sur fond sombre et sur fond clair. Lue par src/lib/couleur-accent.js. */
+/* Basalte plus marqué (5 déc. 2026, Jules : « le halo est super, mais dans les pages la couleur doit être plus visible, là
+   c'est trop gris ») : le même vert de sauge, plus saturé ; le halo ne change pas. */
+:root:not([data-theme="clair"]) { --k-couleur-rgb: 166 200 122; }
+:root:not([data-theme="clair"])[data-halo-teinte="pervenche"] { --k-couleur-rgb: 140 146 232; }
+:root:not([data-theme="clair"])[data-halo-teinte="bleu"] { --k-couleur-rgb: 92 150 238; }
+:root:not([data-theme="clair"])[data-halo-teinte="klocka"] { --k-couleur-rgb: 104 196 160; }
+:root:not([data-theme="clair"])[data-halo-teinte="rose"] { --k-couleur-rgb: 230 118 168; }
+:root:not([data-theme="clair"])[data-halo-teinte="graphite"] { --k-couleur-rgb: 160 164 200; }
+:root:not([data-theme="clair"])[data-halo-teinte="petrole"] { --k-couleur-rgb: 96 172 196; }
+:root[data-theme="clair"] { --k-couleur-rgb: 92 126 58; }
+:root[data-theme="clair"][data-halo-teinte="pervenche"] { --k-couleur-rgb: 92 98 204; }
+:root[data-theme="clair"][data-halo-teinte="bleu"] { --k-couleur-rgb: 46 108 214; }
+:root[data-theme="clair"][data-halo-teinte="klocka"] { --k-couleur-rgb: 34 138 104; }
+:root[data-theme="clair"][data-halo-teinte="rose"] { --k-couleur-rgb: 196 66 128; }
+:root[data-theme="clair"][data-halo-teinte="graphite"] { --k-couleur-rgb: 84 88 128; }
+:root[data-theme="clair"][data-halo-teinte="petrole"] { --k-couleur-rgb: 32 114 140; }
+
+/* Les statuts sans autres couleurs que le rouge et le vert : réussi en vert, perdu ou à relancer en rouge, le reste en
+   gris. Le CRM garde ses étiquettes de couleur (html.k-cadre-crm), qui servent à reconnaître une colonne d'un coup d'œil. */
+html:not(.k-cadre-crm) {
+    --k-statut-lavande-rgb: 154 156 153; --k-statut-lavande-fond-rgb: 37 39 36;
+    --k-statut-bleu-rgb: 154 156 153; --k-statut-bleu-fond-rgb: 37 39 36;
+    --k-statut-turquoise-rgb: 154 156 153; --k-statut-turquoise-fond-rgb: 37 39 36;
+    --k-statut-orchidee-rgb: 154 156 153; --k-statut-orchidee-fond-rgb: 37 39 36;
+    --k-statut-gris-rgb: 154 156 153; --k-statut-gris-fond-rgb: 37 39 36;
+    --k-statut-menthe-rgb: 127 214 168; --k-statut-menthe-fond-rgb: 22 36 26;
+    --k-statut-ambre-rgb: 240 122 110; --k-statut-ambre-fond-rgb: 38 23 18;
+    --k-statut-corail-rgb: 240 122 110; --k-statut-corail-fond-rgb: 38 23 18;
+}
+html:not(.k-cadre-crm)[data-theme="clair"] {
+    --k-statut-lavande-rgb: 92 95 107; --k-statut-lavande-fond-rgb: 234 234 234;
+    --k-statut-bleu-rgb: 92 95 107; --k-statut-bleu-fond-rgb: 234 234 234;
+    --k-statut-turquoise-rgb: 92 95 107; --k-statut-turquoise-fond-rgb: 234 234 234;
+    --k-statut-orchidee-rgb: 92 95 107; --k-statut-orchidee-fond-rgb: 234 234 234;
+    --k-statut-gris-rgb: 92 95 107; --k-statut-gris-fond-rgb: 234 234 234;
+    --k-statut-menthe-rgb: 47 122 85; --k-statut-menthe-fond-rgb: 228 242 234;
+    --k-statut-ambre-rgb: 184 65 47; --k-statut-ambre-fond-rgb: 249 229 226;
+    --k-statut-corail-rgb: 184 65 47; --k-statut-corail-fond-rgb: 249 229 226;
+}
+
+/* Le texte : Inter réglée pour l'écran, les titres et les grands chiffres en DM Sans, jamais plus gras que 500. */
+body { font-variation-settings: "opsz" 32; }
+h1, h2, h3, .k-titre { font-family: var(--k-police-titre); font-weight: 400; }
+h2, h3 { font-weight: 500; }
+
+/* Le halo, fixe, en haut de l'écran, sous tout le contenu (Layout, .k-halo-haut) ; jamais en clair. */
+.k-halo-haut { position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background: radial-gradient(ellipse var(--k-halo-l, 980px) var(--k-halo-h, 560px) at 50% 0%, rgb(var(--k-halo-rgb) / calc(.9 * var(--k-halo-force, 1))) 0%, rgb(var(--k-halo-rgb) / calc(.52 * var(--k-halo-force, 1))) 35%, rgb(var(--k-halo-rgb) / calc(.21 * var(--k-halo-force, 1))) 65%, rgb(var(--k-halo-rgb) / 0) 100%); }
+:root[data-theme="clair"] .k-halo-haut { background: radial-gradient(ellipse var(--k-halo-l, 980px) var(--k-halo-h, 560px) at 50% 0%, rgb(var(--k-halo-rgb) / calc(.7 * var(--k-halo-force, 1))) 0%, rgb(var(--k-halo-rgb) / calc(.38 * var(--k-halo-force, 1))) 35%, rgb(var(--k-halo-rgb) / calc(.14 * var(--k-halo-force, 1))) 65%, rgb(var(--k-halo-rgb) / 0) 100%); }
+/* Le réglage du halo (5 déc. 2026, Jules : « une page où je peux modifier la couleur du halo et copier les paramètres ») :
+   src/components/ReglageHalo.jsx pose ces variables sur la racine, à l'essai ; sans elles, les valeurs ci-dessus. */
+html.k-sobre .k-halo-haut { display: none; }
+
+/* Les briques du design system, en classes, pour les écrans qui ne passent pas par Tailwind. */
+@layer components {
+.k-card { border-radius: 28px; border: var(--k-card-border); background-color: var(--k-panel); overflow: hidden; }
+:root[data-theme="clair"] .k-card { border-color: transparent; }
+/* Le titre d'une page (4 déc. 2026, Jules : « je veux que ce soit de la même taille que Bonjour Jules dans l'assistant,
+   c'est la taille max des titres de page ») : la taille du salut de l'Assistant, qui suit la largeur de l'écran. */
+.k-titre-page { font-family: var(--k-police-titre); font-weight: 400; font-size: clamp(22px, 2.1vw, 30px); line-height: 1.2; letter-spacing: -0.02em; }
+.k-section { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.k-section-titre { margin: 0; font-family: var(--k-police-titre); font-size: 19px; line-height: 24px; font-weight: 500; letter-spacing: -0.01em; color: var(--k-ink); }
+.k-section-info { font-size: 13px; line-height: 18px; color: var(--k-secondary); }
+/* Un nombre et son unité : l'unité à moitié de la taille, en gris, juste après. */
+.k-nombre { font-family: var(--k-police-titre); font-weight: 400; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; color: var(--k-ink); white-space: nowrap; }
+.k-unite { margin-left: 0.28em; font-size: max(0.5em, 11px); color: var(--k-secondary); letter-spacing: 0; }
+/* Les boutons : principal blanc, verre, secondaire, discret. */
+.k-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 18px; border-radius: 999px; font-size: 15px; line-height: 1; white-space: nowrap; border: 0; cursor: pointer; transition: background-color .18s, color .18s, opacity .18s; }
+.k-btn:disabled { opacity: .35; cursor: not-allowed; }
+.k-btn--principal { background: var(--k-inverse); color: var(--k-on-inverse); }
+.k-btn--principal:not(:disabled):hover { opacity: .9; }
+.k-btn--verre { background: var(--k-panel); box-shadow: inset 0 0 0 1px var(--k-bord-doux); color: var(--k-ink); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+.k-btn--verre:not(:disabled):hover { background: var(--k-ctl); }
+/* L'interrupteur du panneau du simulateur (6 déc. 2026, Jules : « on ne le voit pas assez, je ne le trouve pas beau ») :
+   20 × 36 px, rond de 16 px ; éteint, le fond `ctl` avec un liseré doux et un rond `ardoise` ; allumé, neutre (même
+   jour : « pas la couleur choisie, juste blanc ») : le fond `encre` et un rond `seg-on`, le gris de la pastille choisie
+   (Graphiques, Revente…) ; le rond glisse en 600 ms (450 puis 600 le même jour : « beaucoup plus smooth »), sur la courbe lente du site (même jour : « carrément plus soft
+   quand on clique »). */
+.k-interrupteur { height: 20px !important; width: 36px !important; padding: 2px; border: 0 !important; background: var(--k-ctl) !important; box-shadow: inset 0 0 0 1px var(--k-bord-doux) !important; transition: background-color .6s cubic-bezier(.22,1,.36,1), box-shadow .6s cubic-bezier(.22,1,.36,1) !important; }
+.k-interrupteur[data-state="checked"] { background: var(--k-ink) !important; box-shadow: none !important; }
+.k-interrupteur > span { width: 16px !important; height: 16px !important; background: var(--k-secondary) !important; box-shadow: 0 1px 3px rgb(0 0 0 / 0.3) !important; transition: transform .6s cubic-bezier(.22,1,.36,1), background-color .6s cubic-bezier(.22,1,.36,1) !important; }
+/* `seg-on` est un voile : posé sur le fond plein du panneau, il donne le gris de la pastille choisie, opaque. */
+.k-interrupteur > span[data-state="checked"] { transform: translateX(16px) !important; background: linear-gradient(var(--k-seg-on), var(--k-seg-on)), var(--k-panel-solid) !important; box-shadow: none !important; }
+/* Le verre sombre des commandes posées sur une pièce ouverte (6 déc. 2026, Jules : « quand on ouvre un document, on ne
+   voit pas les chiffres ») : le verre de la page est un voile clair, et sur une page blanche de PDF le zoom, la page
+   lue et la croix disparaissaient. Ici un voile noir à 55 %, le texte blanc, dans les deux thèmes (le document est clair
+   dans les deux), comme les voiles `bg-black` des fenêtres. */
+.k-verre-doc { background: rgb(0 0 0 / 0.55) !important; color: rgb(255 255 255 / 0.94) !important; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12) !important; -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+.k-verre-doc:not(:disabled):hover { background: rgb(0 0 0 / 0.7) !important; }
+.k-verre-doc button { color: rgb(255 255 255 / 0.75) !important; }
+.k-verre-doc button:not(:disabled):hover { color: rgb(255 255 255) !important; }
+/* Les en-têtes de page (5 déc. 2026, Jules : « les barres de recherche et les boutons en haut des pages, de la même hauteur
+   que Note / Fiches / À faire du tableau de bord, et partout le fond de la barre de recherche ») : dans `.k-entete`, tout
+   bouton et toute recherche font 36 px, et le bouton principal blanc prend le verre de la recherche. */
+.k-entete .k-btn, .k-entete .h-11, .k-entete .h-10 { height: 36px !important; }
+.k-entete .k-btn--rond, .k-entete .w-11, .k-entete .w-10 { width: 36px !important; }
+.k-entete .k-btn--rond { padding: 0 !important; }
+.k-entete .k-btn--principal { background: var(--k-panel); color: var(--k-ink); box-shadow: inset 0 0 0 1px var(--k-bord-doux); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+.k-entete .k-btn--principal:not(:disabled):hover { background: var(--k-ctl); opacity: 1; }
+:root[data-theme="clair"] .k-entete .k-btn--principal { box-shadow: none; }
+.k-btn--rond { width: 44px; padding: 0; }
+.k-btn--secondaire { height: 36px; padding: 0 14px; font-size: 14px; background: var(--k-ctl); color: var(--k-ink); }
+.k-btn--secondaire:not(:disabled):hover { background: var(--k-seg-on); }
+.k-btn--discret { height: auto; padding: 0; font-size: 13px; background: transparent; color: var(--k-secondary); }
+.k-btn--discret:hover { color: var(--k-ink); }
+:root[data-theme="clair"] .k-btn--verre { box-shadow: none; }
+/* Une pastille, et le segmented : un rail gris de 3 px d'intérieur, l'élément actif plus clair, un compteur gris. */
+.k-pastille { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 999px; background: var(--k-ctl); font-size: 13px; color: var(--k-ink); white-space: nowrap; }
+.k-seg { display: inline-flex; align-items: center; gap: 3px; height: 40px; padding: 3px; border-radius: 999px; background: var(--k-ctl); }
+.k-seg > button { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; color: var(--k-secondary); font-size: 14px; white-space: nowrap; cursor: pointer; transition: background-color .32s cubic-bezier(.22,1,.36,1), color .32s cubic-bezier(.22,1,.36,1); }
+.k-seg > button:hover { color: var(--k-ink); }
+.k-seg > button[aria-pressed="true"] { background: var(--k-seg-on); color: var(--k-ink); }
+.k-seg-compte { color: var(--k-secondary); font-variant-numeric: tabular-nums; }
+/* À la hauteur des en-têtes (36 px, la barre de recherche ; 6 déc. 2026, Jules) : la ligne des étapes, du tri et de la vue. */
+.k-seg.k-seg--36 { height: 36px; }
+.k-seg.k-seg--36 > button { height: 30px; }
+/* Le segmented fin (5 déc. 2026, Jules : « pas de gros boutons blancs ; un petit bouton beaucoup plus fin, le même fond et
+   le même dessin que l'étape choisie de la barre du dossier ») : sans rail derrière, des boutons de 32 px arrondis à
+   10 px, le choisi sur `ctl`, comme l'étape ouverte du dossier ; le Simulateur s'en sert. */
+.k-seg.k-seg--fin { height: 32px; padding: 0; gap: 2px; background: transparent; }
+.k-seg.k-seg--fin > button { height: 32px; padding: 0 12px; border-radius: 10px; }
+.k-seg.k-seg--fin > button:hover { background: var(--k-ctl); }
+.k-seg.k-seg--fin > button[aria-pressed="true"] { background: var(--k-ctl); }
+/* La pastille ronde (5 déc. 2026, Jules, sur sa capture « Outils d'analyse ») : 36 px, tout arrondie, fond `ctl`, l'icône
+   puis le texte en `encre` 15 px ; choisie, `seg-on`. Les vues du Simulateur du dossier et « Export complet ». */
+/* Puis plus petite (même jour, Jules : « trop gros, réduis en hauteur et en largeur ») : 30 px, 10 px de côté, 14 px. */
+/* Inter 400, la police de la planche (6 déc. 2026, Jules : « dans la planche c'était beaucoup mieux, là c'est trop fin »). */
+.k-pastille-ronde { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px 0 10px; border: 0; border-radius: 999px; background: var(--k-ctl); color: var(--k-ink); font-family: Inter, system-ui, sans-serif; font-weight: 500; font-size: 14px; line-height: 1; white-space: nowrap; cursor: pointer; transition: background-color .25s cubic-bezier(.22,1,.36,1); }
+.k-pastille-ronde:hover { background: var(--k-seg-on); }
+.k-pastille-ronde[aria-selected="true"], .k-pastille-ronde[aria-pressed="true"] { background: var(--k-seg-on); }
+.k-pastille-ronde > svg { width: 15px; height: 15px; flex: none; }
+/* Sans icône (6 déc. 2026, pastilles des graphiques du simulateur) : 12 px des deux côtés. */
+.k-pastille-ronde--texte { padding: 0 12px; }
+/* Le Simulateur du dossier sans fond à droite (5 déc. 2026, Jules : « toute la partie de droite, pas de fond ; on ne
+   travaille pas sur le tableau ») : les cartes (Budget total, Indicateurs clés, graphiques, Négociation, Revente) perdent
+   leur fond et gardent leur liseré ; le Tableau annuel détaillé ne bouge pas. */
+.k-sim-nu main section[aria-label]:not([aria-label="Tableau annuel détaillé"]) { background: transparent !important; }
+/* Puis sans contour pour le Budget total et les deux graphiques (même jour, Jules : « enlève l'outline »). */
+.k-sim-nu main section:is([aria-label="Budget total"], [aria-label="Création de richesse"], [aria-label="Patrimoine net"]) { border: 0 !important; }
+/* « Budget total » monté sur la ligne des vues : le bloc ne le répète pas. */
+.k-sim-titre-haut .k-sim-budget-titre { display: none; }
+/* Les années des graphiques au ras du bas de leur bloc (5 déc. 2026, Jules : « An 1, An 5… au niveau du bas de la carte
+   Location ») : plus de marge sous les années. */
+.k-sim-nu main section:is([aria-label="Création de richesse"], [aria-label="Patrimoine net"]) { padding-bottom: 0 !important; }
+/* Le graphique et son chiffre commencent sous le « C » du titre (6 déc. 2026, Jules : « le début du graphique aligné avec le
+   C de Création de richesse ») : le retrait du titre (4 px) de chaque côté, plus les 22 px d'une carte qu'il n'a plus. */
+.k-sim-nu main section:is([aria-label="Création de richesse"], [aria-label="Patrimoine net"]) { padding-left: 4px !important; padding-right: 4px !important; }
+/* Piste D de /PlancheTableau, intitulés en gras (6 déc. 2026, Jules : « je préfère la D, les titres mis en gras ; direct
+   dans main ») : tout en 13,5 px (l'en-tête en 12,5, l'euro en 11), 10 px d'air sur les lignes principales et 8 sur les
+   détails, interligne 20 ; plus d'une ligne sur deux teintée, les filets seuls ; les chiffres des lignes principales en
+   blanc, ceux des détails gris qui s'allument au survol ; les intitulés principaux en 500. Les règles plus bas ont été
+   ajustées en ce sens. */
+/* Le Tableau annuel détaillé du Simulateur du dossier au dessin des tableaux de l'Analyse (5 déc. 2026, Jules : « adopte le
+   design des tableaux de l'analyse ; un peu plus d'espace entre le haut et le tableau ») : 56 px au-dessus ; plus de carte
+   ni de contour ; des filets `divider` ; les colonnes fixes sans fond ni trait vertical, les cases des années découpées là où
+   elles passeraient dessous (SimDataTable, `decoupe`) ; les
+   lignes de section en 15 px, 13 px de haut et de bas, une sur deux teintée `encre/0.03`, `encre/0.05` au survol ;
+   l'en-tête en 15 px `ardoise` ; la barre de défilement cachée. */
+.k-sim-nu .k-sim-tableau { margin-top: 32px; }
+/* Puis dans la carte des champs principaux (même jour, Jules : « derrière le tableau annuel, une carte comme Champs
+   principaux ») : `encre/0.055`, liseré intérieur `encre/0.06`, rayon 18. */
+/* Puis au dessin des tableaux de l'Analyse (6 déc. 2026, Jules : « redesignons le tableau annuel détaillé, prends le design
+   des tableaux de l'analyse ») : plus de carte (ni fond, ni liseré, ni arrondi) ; 15 px de haut et de bas, interligne 22.
+   Les chiffres restent gris, allumés au survol (décision du 5 déc. pour ce tableau). */
+.k-sim-nu section[aria-label="Tableau annuel détaillé"] { background: transparent !important; border: 0 !important; border-radius: 0 !important; box-shadow: none; }
+.k-sim-nu section[aria-label="Tableau annuel détaillé"] :is(td, th) { line-height: 20px; }
+.k-sim-nu section[aria-label="Tableau annuel détaillé"] > div { scrollbar-width: none; }
+.k-sim-nu section[aria-label="Tableau annuel détaillé"] > div::-webkit-scrollbar { display: none; }
+.k-sim-nu section[aria-label="Tableau annuel détaillé"] :is(td, th) { border-color: var(--k-divider) !important; }
+.k-sim-nu section[aria-label="Tableau annuel détaillé"] :is(td, th).sticky { background-color: transparent !important; border-left-width: 0 !important; border-right-width: 0 !important; }
+.k-sim-nu section[aria-label="Tableau annuel détaillé"] thead th { font-size: 12.5px; padding-top: 8px; padding-bottom: 8px; }
+.k-sim-nu section[aria-label="Tableau annuel détaillé"] tbody tr.group > td { font-size: 13.5px; padding-top: 10px; padding-bottom: 10px; }
+.k-sim-nu section[aria-label="Tableau annuel détaillé"] tbody tr.group > td:first-child { font-weight: 500; }
+.k-sim-nu section[aria-label="Tableau annuel détaillé"] tbody td .text-\[12px\] { font-size: 11px; }
+.k-sim-nu section[aria-label="Tableau annuel détaillé"] tbody tr.group:hover > td { background-image: linear-gradient(rgb(var(--k-encre-rgb) / 0.05), rgb(var(--k-encre-rgb) / 0.05)) !important; }
+/* Les lignes de détail (Cash-flow / mois, Cash-flow cumulé, Capital remboursé cumulé…) à la taille de leur ligne de
+   section (5 déc. 2026, Jules : « ces trois lignes, de la même taille que la première ») : 15 px, 13 px de haut et de bas. */
+.k-sim-nu section[aria-label="Tableau annuel détaillé"] tr.k-ligne-detail > td { font-size: 13.5px; }
+/* Les chiffres en gris, la ligne survolée allumée en blanc, comme l'année survolée du graphique (5 déc. 2026, Jules : « les
+   chiffres en gris, et quand on passe dessus ça les illumine en blanc ; le tableau est lourd ») ; les montants rouges et
+   verts gardent leur couleur. */
+.k-sim-nu section[aria-label="Tableau annuel détaillé"] tbody :is(td[data-an], td.sticky.right-0):not([class*="k-neg"]):not([class*="k-pos"]) { color: var(--k-secondary); transition: color .25s ease; }
+.k-sim-nu section[aria-label="Tableau annuel détaillé"] tbody tr:hover > :is(td[data-an], td.sticky.right-0):not([class*="k-neg"]):not([class*="k-pos"]) { color: var(--k-ink); }
+.k-sim-nu section[aria-label="Tableau annuel détaillé"] tbody tr.group > :is(td[data-an], td.sticky.right-0):not([class*="k-neg"]):not([class*="k-pos"]) { color: var(--k-ink); }
+/* Une ligne de détail survolée s'éclaire comme une ligne principale (6 déc. 2026, Jules : « Rendement locatif net, que la
+   ligne soit illuminée, un fond dès qu'on passe la souris, et le titre aussi ») : le fond `encre/0.05`, l'intitulé et les
+   chiffres en `encre`. */
+.k-sim-nu section[aria-label="Tableau annuel détaillé"] tbody tr.k-ligne-detail:hover > td { background-image: linear-gradient(rgb(var(--k-encre-rgb) / 0.05), rgb(var(--k-encre-rgb) / 0.05)); }
+.k-sim-nu section[aria-label="Tableau annuel détaillé"] tbody tr.k-ligne-detail > td:first-child span { transition: color .25s ease; }
+.k-sim-nu section[aria-label="Tableau annuel détaillé"] tbody tr.k-ligne-detail:hover > td:first-child span { color: var(--k-ink); }
+/* Rendement locatif net seul toujours éclairé quand Loyers est ouvert (6 déc. 2026, Jules ; Loyers nets essayé puis retiré : « juste la ligne rendement ») : « elle doit avoir
+   le fond comme au survol, illuminées, le titre en gras, les chiffres de la taille des lignes principales ») : le fond
+   `encre/0.05`, l'intitulé en `encre` 500, les chiffres en `encre` 13,5 px. */
+.k-sim-nu section[aria-label="Tableau annuel détaillé"] tbody tr.k-ligne-vedette > td { background-image: linear-gradient(rgb(var(--k-encre-rgb) / 0.05), rgb(var(--k-encre-rgb) / 0.05)); font-size: 13.5px; }
+.k-sim-nu section[aria-label="Tableau annuel détaillé"] tbody tr.k-ligne-vedette > td:first-child span { color: var(--k-ink); font-weight: 500; }
+/* Ses chiffres en vert, comme le capital remboursé cumulé (même jour, Jules). */
+.k-sim-nu section[aria-label="Tableau annuel détaillé"] tbody tr.k-ligne-vedette > td[data-an]:not([class*="k-neg"]):not([class*="k-pos"]) { color: var(--k-pos); }
+/* Une seule teinte de survol sur toute la ligne : pas la teinte en plus des cases des années (group-hover du composant). */
+.k-sim-nu section[aria-label="Tableau annuel détaillé"] tbody tr.group:hover > td[data-an] { background-color: transparent !important; }
+.k-sim-nu section[aria-label="Tableau annuel détaillé"] tr.k-ligne-detail .k-pli,
+.k-sim-nu section[aria-label="Tableau annuel détaillé"] tr.k-ligne-detail > td[class*="py-[9px]"] { padding-top: 8px; padding-bottom: 8px; }
+/* Un point d'état : gris neutre, vert positif, rouge alerte ; un cercle vide pour ce qui n'est pas encore lu. */
+.k-point { display: inline-block; width: 8px; height: 8px; flex: none; border-radius: 999px; background: var(--k-secondary); }
+.k-point--pos { background: var(--k-pos); }
+.k-point--neg { background: var(--k-neg); }
+.k-point--vide { background: transparent; box-shadow: inset 0 0 0 1.5px var(--k-secondary); }
 }
 
 /* --- La personnalisation (src/lib/personnalisation.js) -------------------
@@ -333,15 +630,17 @@ button.k-verre-photo:hover { background: rgb(0 0 0 / .4); }
    `.bg-surface` dans un parent ne l'effacent pas. Une carte posée dans une autre
    garde son bord et son fond, sans seconde ombre ni second flou, au rayon 12. */
 @layer components {
+/* 4 déc. 2026 (refonte « tableau de bord ») : la carte du design system, rayon 28, blanc à 7 % et liseré, sans ombre.
+   Une seule couche : une carte posée dans une autre perd son fond et garde un trait, au rayon 18. */
 .k-verre {
-    border-radius: 16px;
-    border: 1px solid var(--k-bord-doux);
-    background-color: var(--k-surface);
-    box-shadow: 0 10px 15px -3px rgb(0 0 0 / .1), 0 4px 6px -4px rgb(0 0 0 / .1);
-    -webkit-backdrop-filter: blur(24px);
-    backdrop-filter: blur(24px);
+    border-radius: 28px;
+    border: var(--k-card-border);
+    background-color: var(--k-panel);
+    box-shadow: none;
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
 }
-.k-verre .k-verre { border-radius: 12px; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.k-verre .k-verre { border-radius: 18px; background-color: transparent; border-color: var(--k-trait); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 /* La page Appels seule suit le halo (1er déc. 2026, Jules : « le halo ne touche que la page Appels, le reste reste comme
    on avait fait ») : sans halo (éteint, ou thème clair), ses cartes, carte d'appel comprise, sont pleines comme celles
@@ -378,7 +677,7 @@ button.k-verre-photo:hover { background: rgb(0 0 0 / .4); }
     border: 1px solid var(--k-bord-doux);
     background: linear-gradient(var(--k-surface), var(--k-surface)), rgb(var(--k-fond-rgb));
 }
-:root[data-theme="clair"] .k-verre { box-shadow: 0 1px 2px rgb(16 20 24 / .05), 0 8px 24px rgb(16 20 24 / .07); }
+:root[data-theme="clair"] .k-verre { border-color: transparent; box-shadow: none; }
 :root[data-theme="clair"] .k-verre .k-verre { box-shadow: none; }
 
 /* La carte du compte, en haut à droite (25 nov. 2026, Jules : « mets le fond de la card compte en glass ») : un verre
@@ -400,6 +699,39 @@ button.k-verre-photo:hover { background: rgb(0 0 0 / .4); }
     background-color: rgb(var(--k-barre-rgb));
     box-shadow: 0 1px 2px rgb(16 20 24 / .05), 0 16px 40px rgb(16 20 24 / .12);
 }
+
+/* La carte du profil (4 déc. 2026, maquette de Jules, Klocka-carte-profil.html) : 320 px, rayon 28, liseré doux, le gris
+   de la barre ; une ligne de 46 px par entrée, son icône dans un rond de 34 px ; Apparence en segmented ; Couleur du halo
+   en cinq pastilles ; Se déconnecter en rouge. */
+.k-carte-profil { width: 320px; padding: 8px; border-radius: 28px; border: var(--k-card-border); background-color: rgb(var(--k-barre-rgb)); color: var(--k-ink); box-shadow: var(--k-pop-shadow); }
+.k-carte-profil-trait { height: 1px; margin: 8px 12px; background: var(--k-divider); }
+.k-carte-profil-ligne { display: flex; align-items: center; gap: 12px; width: 100%; height: 46px; padding: 0 10px; border: 0; border-radius: 14px; background: transparent; color: var(--k-ink); font-size: 15px; font-weight: 400; text-align: left; white-space: nowrap; cursor: pointer; transition: background-color .15s; }
+.k-carte-profil-ligne:hover, .k-carte-profil-ligne:focus-visible, .k-carte-profil-ligne[aria-expanded="true"] { background: var(--k-panel); outline: none; }
+.k-carte-profil-icone { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 999px; background: var(--k-ctl); color: var(--k-ink); }
+.k-carte-profil-ligne--neg, .k-carte-profil-ligne--neg .k-carte-profil-icone { color: var(--k-neg); }
+.k-carte-profil-ligne--neg .k-carte-profil-icone { background: var(--k-neg-tint); }
+.k-carte-profil-seg { display: flex; gap: 2px; height: 34px; padding: 3px; border-radius: 999px; background: var(--k-ctl); }
+.k-carte-profil-seg > button { height: 28px; padding: 0 11px; border: 0; border-radius: 999px; background: transparent; color: var(--k-secondary); font-size: 13px; font-weight: 400; cursor: pointer; transition: background-color .2s, color .2s; }
+.k-carte-profil-seg > button:hover { color: var(--k-ink); }
+.k-carte-profil-seg > button[aria-checked="true"] { background: var(--k-seg-on); color: var(--k-ink); }
+.k-carte-profil-pastille { width: 28px; height: 28px; padding: 3px; border: 2px solid transparent; border-radius: 999px; background: transparent; cursor: pointer; }
+.k-carte-profil-pastille[aria-checked="true"] { border-color: var(--k-ink); }
+.k-carte-profil-pastille > span { display: block; width: 100%; height: 100%; border-radius: 999px; background: rgb(var(--k-pastille-rgb)); }
+/* La pastille de chaque teinte : la couleur que l'on reconnaît, plus vive que le halo qu'elle pose (--k-halo-rgb). */
+.k-carte-profil-pastille[data-teinte="sauge"] { --k-pastille-rgb: 103 112 97; }
+.k-carte-profil-pastille[data-teinte="pervenche"] { --k-pastille-rgb: 169 171 242; }
+.k-carte-profil-pastille[data-teinte="bleu"] { --k-pastille-rgb: 138 168 234; }
+.k-carte-profil-pastille[data-teinte="klocka"] { --k-pastille-rgb: 151 180 173; }
+.k-carte-profil-pastille[data-teinte="rose"] { --k-pastille-rgb: 214 159 183; }
+.k-carte-profil-pastille[data-teinte="graphite"] { --k-pastille-rgb: 120 122 146; }
+.k-carte-profil-pastille[data-teinte="petrole"] { --k-pastille-rgb: 92 132 150; }
+/* En clair, des pastilles plus soutenues (Jules, 5 déc. 2026) ; Basalte reste le même. */
+:root[data-theme="clair"] .k-carte-profil-pastille[data-teinte="pervenche"] { --k-pastille-rgb: 110 116 216; }
+:root[data-theme="clair"] .k-carte-profil-pastille[data-teinte="bleu"] { --k-pastille-rgb: 80 120 210; }
+:root[data-theme="clair"] .k-carte-profil-pastille[data-teinte="klocka"] { --k-pastille-rgb: 90 130 120; }
+:root[data-theme="clair"] .k-carte-profil-pastille[data-teinte="rose"] { --k-pastille-rgb: 190 110 150; }
+:root[data-theme="clair"] .k-carte-profil-pastille[data-teinte="graphite"] { --k-pastille-rgb: 96 100 132; }
+:root[data-theme="clair"] .k-carte-profil-pastille[data-teinte="petrole"] { --k-pastille-rgb: 52 110 132; }
 
 /* Le simulateur tout en verre (13 nov. 2026, Jules : « dans le simulateur, je veux que tout soit en glassmorphism ») :
    dans le simulateur d'un dossier (SimulateurDossier), puis sur les pages Simulateur et le simulateur public (même jour,
@@ -486,12 +818,17 @@ button.k-verre-photo:hover { background: rgb(0 0 0 / .4); }
 body {
   margin: 0;
   min-height: 100vh;
-  font-family: var(--k-police, 'Instrument Sans'), Inter, system-ui, -apple-system, sans-serif;
+  font-family: var(--k-police, 'Inter'), Inter, system-ui, -apple-system, sans-serif;
   background: rgb(var(--k-fond-rgb));
   color: rgb(var(--k-encre-rgb));
+  /* Lissage du système, comme les maquettes de la refonte (4 déc. 2026) : « antialiased » amincissait DM Sans et Inter. */
+  letter-spacing: -0.005em;
+}
+/* En sombre, le lissage revient (5 déc. 2026, Jules : « en mode sombre la police est plus grasse ») : sans lui, le texte
+   clair sur fond foncé s'épaissit sur Mac ; le clair garde le lissage du système. */
+:root:not([data-theme="clair"]) body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  letter-spacing: -0.005em;
 }
 h1, h2, h3 { letter-spacing: -0.02em; }
 /* Les chiffres parlent comme le salut du plan de travail : même police, graisse
@@ -500,7 +837,7 @@ h1, h2, h3 { letter-spacing: -0.02em; }
    donnaient cinq voix, le medium et le semibold les épaississaient. */
 .tabular-nums,
 [style*="tabular-nums"],
-[style*="tabular-nums"] * { font-family: var(--k-police, 'Instrument Sans'), Inter, system-ui, -apple-system, sans-serif; }
+[style*="tabular-nums"] * { font-family: var(--k-police, 'Inter'), Inter, system-ui, -apple-system, sans-serif; }
 .tabular-nums:is(.font-medium, .font-semibold, .font-bold),
 [style*="tabular-nums"]:is(.font-medium, .font-semibold, .font-bold),
 [style*="tabular-nums"] :is(.font-medium, .font-semibold, .font-bold) { font-weight: 400; }
@@ -564,6 +901,27 @@ button.k-case:not([aria-checked="true"]):hover { border-color: var(--k-bord-vif)
 .article-lu dt { color: rgb(var(--k-encre-rgb)); margin-top: .8em; }
 .article-lu dd { margin-left: 1em; }
 
+
+/* L'IA du simulateur ouverte (5 déc. 2026, Jules) : sa colonne de 420 px se pose à droite de la barre, la page glisse
+   d'autant vers la droite. */
+@media (min-width: 768px) {
+  .k-contenu { transition: padding-left .5s cubic-bezier(.22, 1, .36, 1); }
+  html.k-chat-simulateur .k-contenu { padding-left: calc(var(--k-barre-largeur, 88px) + var(--k-chat-simulateur, 420px)) !important; }
+}
+
+/* Des gestes doux partout (5 déc. 2026, Jules : « dès qu'on interagit, ça doit être soft, classe, agréable ») : tout ce qui
+   se clique ou se remplit change de couleur, de fond, de bord, d'ombre et d'opacité en fondu. En base, pour que les
+   classes `transition-*` d'un composant l'emportent ; jamais `transform` ici, pour ne pas freiner ce qu'on fait glisser. */
+@layer base {
+  button, a, [role="button"], [role="tab"], [role="menuitem"], [role="option"], input, select, textarea, summary, label {
+    transition-property: color, background-color, border-color, box-shadow, opacity, fill, stroke;
+    transition-duration: .22s;
+    transition-timing-function: cubic-bezier(.22, 1, .36, 1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  button, a, [role="button"], [role="tab"], [role="menuitem"], [role="option"], input, select, textarea, summary, label { transition-duration: .01s; }
+}
 
 @layer base {
   :root {
@@ -804,6 +1162,31 @@ body[data-editeur-projet] .assistant-flottant {
 :root[data-theme="clair"] .k-sim .bg-menthe\/\[0\.06\] { background: transparent; }
 :root[data-theme="clair"] .k-sim :is(.border-menthe\/25, .border-menthe\/40, .border-menthe\/50) { border-color: rgb(var(--k-menthe-rgb)); }
 :root[data-theme="clair"] .k-sim-budget { --k-sim-blanc-1: 30%; --k-sim-blanc-2: 50%; --k-sim-blanc-3: 65%; --k-sim-chiffre-noir: 35%; }
+/* Le simulateur du dossier en mode clair (6 déc. 2026, Jules, sur des captures claires de Revolut : « garde le fond ;
+   Champs principaux écrit en énorme avec une pilule noire derrière, c'est bizarre ; le dégradé du titre plus léger ; le
+   halo de l'anneau moins fort ») : « Champs principaux » écrit comme Acquisition, Location ; les cartes du panneau en
+   blanc plein sans liseré, comme les tuiles de Revolut sur leur fond gris ; les halos à 35 % de leur force (`--k-halo`),
+   sans éclat ; le dégradé du titre de page s'arrête plus haut (`--k-titre-fondu-*`). */
+:root[data-theme="clair"] .k-sim-nu .k-sim-etiquette { display: inline; background: none; color: inherit; border-radius: 0; padding: 0; }
+:root[data-theme="clair"] .k-sim-carte { background: rgb(var(--k-surface-pleine-rgb)) !important; box-shadow: none !important; }
+:root[data-theme="clair"] { --k-halo: 0.35; --k-halo-eclat: 1; --k-titre-fondu-dossier: 0.55; --k-titre-fondu-etape: 0.65; }
+/* Les filets du simulateur du dossier en mode clair au gris du rail des curseurs (6 déc. 2026, Jules : « la ligne entre
+   Prix du bien négocié et Honoraires Klocka, en gris comme le curseur du panneau ; idem pour le tableau annuel ») :
+   `divider` prend `border` dans `.k-sim-nu` (liste du Budget total, tableau annuel). */
+:root[data-theme="clair"] .k-sim-nu { --k-divider: var(--k-border); }
+/* Le fil qui relie les étapes du dossier, en noir en mode clair (6 déc. 2026, Jules : « on ne voit plus la ligne qui
+   descend sous les coches ; le noir, c'est très bien ») ; en sombre, `trait` comme avant. */
+:root[data-theme="clair"] .k-fil-etapes { background: var(--k-ink); }
+/* Les indicateurs dans de petites cartes (même jour, Jules, les deux modes) : le fond du survol d'emblée, un peu plus
+   au survol ; en clair, la carte blanche des champs. */
+/* Puis (même jour, Jules : « le fond, le même que celui derrière Prix du bien négocié FAI quand on passe la souris,
+   toujours présent ») : `encre/0.03` dans les deux modes, la teinte de la ligne allumée du Budget total ; 0.05 au survol. */
+.k-kpi-carte { background: rgb(var(--k-encre-rgb) / 0.03); transition: background-color 450ms ease; }
+/* Les cartes des colonnes épinglées de l'assistant (Fiches, À faire, Note) au même voile que les indicateurs (6 déc. 2026,
+   Jules : « le fond de Consultées récemment, le même voile que partout ailleurs ; idem À faire et Note ») : `encre/0.03`,
+   dans les deux modes, à la place de `barre`. */
+.k-voile-carte { background: rgb(var(--k-encre-rgb) / 0.03); }
+.k-kpi-carte:hover { background: rgb(var(--k-encre-rgb) / 0.05); }
 @keyframes k-monte { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes k-blanchit { from { color: rgb(var(--k-encre-rgb) / 0.4); } to { color: rgb(var(--k-encre-rgb)); } }
 @keyframes k-coche { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: scale(1); } }
@@ -1094,6 +1477,14 @@ ol[data-sonner-toaster]:hover .k-avis-barre { animation-play-state: paused; }
 .k-rubans-autre path:nth-child(1) { stroke: rgb(var(--k-encre-rgb)); opacity: .7; }
 .k-rubans-autre path:nth-child(2) { stroke: rgb(var(--k-craie-rgb)); opacity: .4; }
 .k-rubans-autre path:nth-child(3) { stroke: rgb(var(--k-ardoise-rgb)); opacity: .3; }
+/* Pendant l'appel de la Prospection (4 déc. 2026, Jules : « des couleurs neutres, pas la couleur système ») : du blanc au
+   gris, plus clair quand vous parlez, plus sourd quand c'est l'autre. */
+.k-rubans.k-rubans-neutres path:nth-child(1) { stroke: rgb(var(--k-encre-rgb)); opacity: .85; }
+.k-rubans.k-rubans-neutres path:nth-child(2) { stroke: rgb(var(--k-craie-rgb)); opacity: .5; }
+.k-rubans.k-rubans-neutres path:nth-child(3) { stroke: rgb(var(--k-ardoise-rgb)); opacity: .35; }
+.k-rubans.k-rubans-neutres.k-rubans-autre path:nth-child(1) { stroke: rgb(var(--k-ardoise-rgb)); opacity: .8; }
+.k-rubans.k-rubans-neutres.k-rubans-autre path:nth-child(2) { stroke: rgb(var(--k-craie-rgb)); opacity: .35; }
+.k-rubans.k-rubans-neutres.k-rubans-autre path:nth-child(3) { stroke: rgb(var(--k-encre-rgb)); opacity: .2; }
 @media (prefers-reduced-motion: reduce) {
   .k-aura-halo, .k-aura-filet::before { animation: none; display: none; }
   .k-aura-posee .k-aura-halo, .k-aura-posee .k-aura-filet::before { transition: none; }
@@ -1113,6 +1504,8 @@ html.k-cadre-crm .k-barre-laterale::before { border-radius: 0 !important; }
    case de l'espace (Jules, même jour). */
 /* Ni cloche ni mode appel en haut à droite de la page du CRM (Jules, même jour) : la bande du haut reste libre. */
 html.k-cadre-crm .k-flottant-haut { display: none !important; }
+/* La page Dossiers porte l'avatar dans sa ligne d'en-tête (maquette du 4 déc. 2026). */
+html.k-avatar-page .k-flottant-haut { display: none !important; }
 /* Le contenu du CRM sur le fond choisi par le compte, comme l'Assistant (27 nov. 2026, Jules) ; la barre et la bande du
    haut gardent le leur (--k-verre-fond plus bas lit --k-fond-rgb sur <html>, que ceci ne touche pas). En clair, le blanc
    pur du 5 nov. reste (plus bas). */
@@ -1710,6 +2103,9 @@ html.k-sans-barre body { --k-barre-rgb: var(--k-barre-ecart-rgb); }
 :root[data-theme="clair"] .k-saisie-chat textarea { caret-color: rgb(var(--k-encre-rgb)); }
 /* La saisie de l'assistant garde son bord au clic (28 nov. 2026, Jules : « je ne veux pas que le bord devienne gris ») : k-saisie-calme. */
 .k-saisie-chat:not(.k-saisie-calme):focus-within { border-color: rgb(var(--k-encre-rgb) / 0.45) !important; box-shadow: 0 0 0 1px rgb(var(--k-encre-rgb) / 0.18), 0 12px 32px rgb(0 0 0 / 0.07); }
+/* La saisie de l'Assistant à la maquette (4 déc. 2026, Jules, Klocka-page-assistant.html) : sans bord ni ombre, blanc à 7 %,
+   rayon 24 (le composer du design system). */
+.k-saisie-chat.k-saisie-calme { border-color: transparent !important; background: var(--k-panel) !important; border-radius: var(--k-r-composer, 24px); box-shadow: none !important; }
 
 /* Le violet de K Partners, pour son animation de chargement (28 oct. 2026). */
 :root { --kp-accent: #8b7cf6; --kp-accent-ombre: rgb(139 124 246 / 0.6); }
@@ -1758,7 +2154,7 @@ html.k-cadre-crm:not([data-theme="clair"]) [data-crm-dehors] { --k-fond-rgb: var
   margin: 0;
   padding: 0 16px;
   text-align: center;
-  font: 500 clamp(44px, 5vw, 64px) / 1.1 var(--k-police, 'Instrument Sans'), Inter, system-ui, sans-serif;
+  font: 500 clamp(44px, 5vw, 64px) / 1.1 var(--k-police, 'Inter'), Inter, system-ui, sans-serif;
   letter-spacing: -0.03em;
   color: transparent;
   background: linear-gradient(100deg, rgb(140 140 140) 40%, rgb(255 255 255) 50%, rgb(140 140 140) 60%) no-repeat;
@@ -1864,3 +2260,31 @@ html[data-vue="mandataire"] .k-verre .k-grid { --k-grid-fond: transparent; }
 .k-chrono-alerte { color: rgb(var(--k-menthe-rgb)); font-weight: 500; }
 @media (prefers-reduced-motion: reduce) { .k-chrono-etape { transition: none; } }
 
+
+/* Les recherches clients de la Prospection en accordéon (refonte « tableau de bord », 4 déc. 2026, maquette
+   Klocka-page-prospection) : une carte étroite de 96 px par client (son rang en filigrane, son nom en vertical) ; la
+   carte ouverte (la première, ou celle survolée) prend toute la place restante et montre sa recherche. Sous 768 px,
+   les cartes s'empilent, toutes ouvertes. */
+.k-acc { display: flex; gap: 12px; height: 240px; }
+.k-acc > .k-acc-item { position: relative; flex: 0 0 96px; min-width: 0; border-radius: 24px; background: var(--k-panel); border: var(--k-card-border); cursor: default; transition: flex-grow .75s cubic-bezier(.4, 0, .2, 1); }
+.k-acc > .k-acc-item[data-fiche] { cursor: pointer; }
+.k-acc:not(:hover) > .k-acc-item.on, .k-acc:hover > .k-acc-item:hover { flex-grow: 1; }
+.k-acc .k-acc-ferme { opacity: 1; transition: opacity .45s ease .2s; }
+.k-acc:not(:hover) > .k-acc-item.on .k-acc-ferme, .k-acc:hover > .k-acc-item:hover .k-acc-ferme { opacity: 0; transition: opacity .3s ease; }
+.k-acc .k-acc-ouvert { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .3s ease, visibility 0s linear .3s; }
+.k-acc:not(:hover) > .k-acc-item.on .k-acc-ouvert, .k-acc:hover > .k-acc-item:hover .k-acc-ouvert { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .55s ease .18s, visibility 0s; }
+.k-acc .k-acc-texte > * { opacity: 0; transform: translateY(8px); transition: opacity .2s ease, transform .2s ease; }
+.k-acc:not(:hover) > .k-acc-item.on .k-acc-texte > *, .k-acc:hover > .k-acc-item:hover .k-acc-texte > * { opacity: 1; transform: none; transition: opacity .5s ease, transform .6s cubic-bezier(.2, .7, .2, 1); transition-delay: calc(.3s + var(--k-rang, 0) * .07s); }
+.k-acc .k-acc-texte > * { flex: none; }
+.k-acc-vertical { writing-mode: vertical-rl; transform: rotate(180deg); }
+@media (max-width: 767px) {
+  .k-acc { flex-direction: column; height: auto; }
+  .k-acc > .k-acc-item { flex: none; min-height: 200px; }
+  .k-acc .k-acc-ferme { display: none; }
+  .k-acc .k-acc-ouvert, .k-acc .k-acc-texte > * { opacity: 1 !important; visibility: visible !important; transform: none !important; pointer-events: auto; }
+}
+@media (prefers-reduced-motion: reduce) { .k-acc *, .k-acc > .k-acc-item { transition-duration: .01s !important; transition-delay: 0s !important; } }
+:root[data-animations="reduites"] :is(.k-acc *, .k-acc > .k-acc-item) { transition-duration: .01s !important; transition-delay: 0s !important; }
+
+/* Le cadre d'aperçu de la page Dossiers (6 déc. 2026, lib/apercu.js) : rien ne flotte par-dessus le dossier. */
+html.k-apercu [data-sonner-toaster], html.k-apercu #k-haut-droite, html.k-apercu .k-flottant-haut { display: none !important; }

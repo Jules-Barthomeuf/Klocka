@@ -4,9 +4,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/avis";
 import Chargement from "@/components/ui/Chargement";
-import { ChevronLeft, ChevronRight, FileText, Loader2, Plus, RefreshCw, Redo2, Undo2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, Eye, FileText, Loader2, MessageSquare, MoreHorizontal, Pencil, Plus, RefreshCw, Redo2, Trash2, Undo2, X } from "lucide-react";
+import { useUser } from "@/components/providers/UserProvider";
 import TexteEnPlace from "@/components/ui/texte-en-place";
 import NoteCellule, { useNotesTableaux } from "@/components/preanalyse/NoteCellule";
+import { valeurCourte } from "../../../server/socle/valeur-courte.js";
 import { SourceSeule, Visionneuse, nomLisible } from "@/components/preanalyse/AnalyseDocuments";
 import ResolutionsAG from "@/components/preanalyse/ResolutionsAG";
 import { VERRE } from "@/lib/verre";
@@ -67,13 +69,14 @@ export function FlechesVersions({ dealId }) {
     window.addEventListener("keydown", touche);
     return () => window.removeEventListener("keydown", touche);
   });
-  const rond = "grid h-8 w-8 place-items-center rounded-full border border-trait text-ardoise transition-colors hover:border-bord-doux hover:text-encre disabled:pointer-events-none disabled:opacity-35";
+  // À la hauteur de la recherche de l'en-tête, 44 px (5 déc. 2026, Jules : « tous les boutons de la même hauteur que la barre de recherche »).
+  const rond = "k-btn k-btn--verre k-btn--rond text-encre disabled:pointer-events-none disabled:opacity-35";
   return (
     <div className="flex flex-none items-center gap-1.5">
-      <button type="button" onClick={() => changer("annuler")} disabled={!n.annuler || geste.isPending} aria-label="Annuler" title="Annuler (⌘Z)" className={rond} style={{ background: "transparent" }}>
+      <button type="button" onClick={() => changer("annuler")} disabled={!n.annuler || geste.isPending} aria-label="Annuler" title="Annuler (⌘Z)" className={rond}>
         <Undo2 className="h-4 w-4" />
       </button>
-      <button type="button" onClick={() => changer("retablir")} disabled={!n.retablir || geste.isPending} aria-label="Rétablir" title="Rétablir (⇧⌘Z)" className={rond} style={{ background: "transparent" }}>
+      <button type="button" onClick={() => changer("retablir")} disabled={!n.retablir || geste.isPending} aria-label="Rétablir" title="Rétablir (⇧⌘Z)" className={rond}>
         <Redo2 className="h-4 w-4" />
       </button>
     </div>
@@ -86,13 +89,13 @@ export function FlechesVersions({ dealId }) {
 export const prenom = (email) => { const t = String(email || "").split("@")[0].split(/[._-]/)[0]; return t ? t[0].toUpperCase() + t.slice(1) : "l'équipe"; };
 
 /** La valeur d'une case : on écrit directement dedans (29 oct. 2026, Jules), Entrée ou quitter la case enregistre. */
-export function ValeurModifiable({ valeur, vide = "Non trouvé", onEnregistrer, occupe = false, apres = null, bande = null }) {
+export function ValeurModifiable({ valeur, vide = "Non trouvé", onEnregistrer, occupe = false, apres = null, bande = null, grande = false }) {
   return (
     <div className={`min-w-0 ${bande ? "relative pr-5" : ""}`}>
       {/* Une case vidée s'enregistre aussi (3 déc. 2026, Jules : « l'IA avait scrapé quelque chose et je veux vider la case,
           elle ne me laisse pas faire ») : TexteEnPlace n'appelle que si le texte a changé. */}
       <TexteEnPlace valeur={valeur || ""} placeholder={vide} onEnregistrer={onEnregistrer}
-        className="whitespace-pre-line text-[13.5px] leading-[1.4] text-encre placeholder:text-brume max-md:text-[16px]" />
+        className={`whitespace-pre-line text-encre placeholder:text-brume max-md:text-[16px] ${grande ? "text-[15px] leading-[22px]" : "text-[13.5px] leading-[1.4]"}`} />
       {apres}
       {bande}
     </div>
@@ -163,12 +166,13 @@ export const ETAT = {
   non_lu: ["Pas encore lue", "text-encre", false],
 };
 // La colonne Notes, en dernier (29 oct. 2026, Jules : « une nouvelle colonne dans les tableaux », pas un onglet).
-export const COLONNES = "grid-cols-[170px_minmax(0,1fr)_150px_190px]";
+export const COLONNES = "grid-cols-[minmax(0,2fr)_minmax(130px,0.8fr)_minmax(150px,0.9fr)_minmax(120px,0.8fr)]";
 // Le volet de la pièce ouvert, le tableau se range à sa gauche sans la colonne Notes (26 nov. 2026, Jules : « ça cache le
 // tableau ») : la case, sa valeur, ses sources ; les notes reviennent à la fermeture.
-export const COLONNES_VOLET = "grid-cols-[150px_minmax(0,1fr)_120px]";
-// La largeur du volet sur ordinateur (sm:w-[clamp(520px,44vw,760px)]) : 760 px sur un grand écran, 44 % en dessous, 520 au moins.
-const largeurVolet = (w) => Math.min(760, Math.max(520, w * 0.44));
+export const COLONNES_VOLET = "grid-cols-[minmax(0,2fr)_minmax(110px,0.8fr)_minmax(120px,0.9fr)]";
+// La largeur du volet sur ordinateur (sm:w-[clamp(440px,38vw,640px)]) : plus étroit depuis que le tableau se range à côté
+// (5 déc. 2026) : 640 px sur un grand écran, 38 % en dessous, 440 au moins.
+const largeurVolet = (w) => Math.min(640, Math.max(440, w * 0.38));
 
 /** La marge à droite qui garde le tableau hors du volet ouvert (ordinateur seulement ; au téléphone, le volet couvre tout). */
 function useMargeVolet(ouvert) {
@@ -193,18 +197,30 @@ function useMargeVolet(ouvert) {
 // Des traits verticaux entre les colonnes (29 oct. 2026, Jules) ; au téléphone, une colonne, sans trait.
 // Le remplissage est dans les cellules, pas dans la ligne : les traits courent d'une ligne à l'autre sans coupure.
 // Des traits un peu plus marqués que le filet courant (29 oct. 2026, Jules) : `bord-doux`.
-export const CELLULES = "px-2 max-lg:gap-y-1.5 lg:px-0 lg:py-0 lg:divide-x lg:divide-trait lg:[&>*]:px-2.5";
-// Le dessin des tableaux de l'application (9 nov. 2026, Jules) : en-tête de 35 px, lignes de 36 px au moins (le texte passe à la ligne).
-// Sur une carte pleine, comme la Data Room et la barre du dossier (2 déc. 2026, Jules : « redesigne le tableau pour que
-// ce soit cohérent avec le reste ») : fond surface-pleine arrondi à 16 px, sans bord, sans ombre, sans verre.
-export const CADRE_GRILLE = "relative overflow-hidden lg:rounded-[16px] lg:bg-surface-pleine";
-export const ENTETE_GRILLE = "border-t border-trait py-3 text-[12.5px] text-ardoise max-lg:hidden lg:border-t-0 lg:[&>*]:py-2";
-export const LIGNE_GRILLE = "border-t border-trait py-2.5 transition-colors hover:bg-encre/[0.02] max-lg:grid-cols-1 max-lg:gap-y-1.5 lg:[&>*]:py-[7px]";
+// Le dessin commun des tableaux de l'Analyse (5 déc. 2026, Jules : « tous les tableaux de l'analyse, le même design, le
+// nouveau ») : celui de la maquette « Bail » ; carte `k-card` de 28 px, en-tête 12 px `ardoise`, lignes 15/22 px avec un
+// filet `trait` en haut, `px-[22px] py-3.5`, sans traits verticaux ni cases teintées. Les PV d'AG, le Marché et les
+// outils le prennent par ces quatre classes ; les grilles des pièces l'écrivent en direct (GRILLE_PIECES).
+export const CELLULES = "gap-4 px-[22px] max-lg:gap-y-1.5";
+export const CADRE_GRILLE = "k-card relative";
+export const ENTETE_GRILLE = "pb-2.5 pt-4 text-[12px] text-ardoise max-lg:hidden";
+export const LIGNE_GRILLE = "items-start border-t border-trait py-3.5 text-[15px] leading-[22px] transition-colors hover:bg-encre/[0.025] max-lg:grid-cols-1";
 // La source se nomme par sa pièce, pas par son fichier (« Bail p. 4 », pas « doc0165…pdf »).
 const TYPE_COURT = { bail: "Bail", avenants: "Avenant", quittances: "Quittance", pv_ag: "PV d'AG", rcp: "Règlement", diagnostics: "Diagnostic", taxe_fonciere: "Taxe foncière", kbis: "Kbis" };
 
 /** Une source sur une ligne (9 nov. 2026, Jules) : une petite icône, le nom de la pièce et sa page ; un clic ouvre le passage. */
-export function LigneSource({ titre, page, alerte = false, onClick }) {
+export function LigneSource({ titre, page, alerte = false, onClick, grande = false }) {
+  if (grande) {
+    // À la maquette « Bail » (5 déc. 2026, Jules) : l'icône et la page en `ardoise`, le nom de la pièce en `encre`, 14 px.
+    return (
+      <button type="button" onClick={(ev) => { ev.stopPropagation(); onClick(); }} title={`${titre}${page ? ` · page ${page}` : ""}`} aria-label={`Ouvrir ${titre}${page ? `, page ${page}` : ""}`}
+        className="group/source flex w-full min-w-0 items-center gap-1.5 text-left text-[14px] leading-[22px] text-ardoise" style={{ background: "transparent" }}>
+        <FileText className={`h-3.5 w-3.5 flex-none ${alerte ? "text-ambre" : ""}`} strokeWidth={1.7} />
+        <span className="min-w-0 truncate text-encre group-hover/source:underline">{titre}</span>
+        {page ? <span className="flex-none">· p. {page}</span> : null}
+      </button>
+    );
+  }
   return (
     <button type="button" onClick={(ev) => { ev.stopPropagation(); onClick(); }} title={`${titre}${page ? ` · page ${page}` : ""}`} aria-label={`Ouvrir ${titre}${page ? `, page ${page}` : ""}`}
       className="flex w-full min-w-0 items-center gap-1.5 text-left text-[12.5px] text-craie hover:text-encre" style={{ background: "transparent" }}>
@@ -214,15 +230,15 @@ export function LigneSource({ titre, page, alerte = false, onClick }) {
   );
 }
 
-function Sources({ sources, retenue, onOuvrir }) {
+function Sources({ sources, retenue, onOuvrir, grande = false }) {
   const [tout, setTout] = useState(false);
-  if (!sources.length) return <div />;
+  if (!sources.length) return grande ? <span className="text-[14px] leading-[22px] text-ardoise">—</span> : <div />;
   const ordre = [...sources].sort((a, b) => (b.document_id === retenue) - (a.document_id === retenue));
   const titre = (x) => x.document_titre || TYPE_COURT[x.type] || "Pièce";
   const vues = tout ? ordre : ordre.slice(0, 1);
   return (
     <div className="min-w-0 space-y-1">
-      {vues.map((x) => <LigneSource key={x.document_id} titre={titre(x)} page={x.page} alerte={x.verifiee === false} onClick={() => onOuvrir(x)} />)}
+      {vues.map((x) => <LigneSource key={x.document_id} grande={grande} titre={titre(x)} page={x.page} alerte={x.verifiee === false} onClick={() => onOuvrir(x)} />)}
       {ordre.length > 1 && <button type="button" onClick={(ev) => { ev.stopPropagation(); setTout((v) => !v); }} className="text-[12px] text-ardoise hover:text-encre" style={{ background: "transparent" }}>{tout ? "Moins" : `+ ${ordre.length - 1}`}</button>}
     </div>
   );
@@ -264,7 +280,8 @@ export function AjouterPiece({ dealId, type }) {
     <>
       <input ref={ref} type="file" multiple className="hidden" onChange={(ev) => { importer([...ev.target.files]); ev.target.value = ""; }} />
       <button type="button" onClick={() => ref.current?.click()} disabled={occupe}
-        className="inline-flex h-8 flex-none items-center gap-1.5 rounded-full bg-menthe px-3.5 text-[13.5px] text-sur-menthe hover:bg-menthe-survol disabled:opacity-60 max-md:h-10">
+        // Le fond de la barre de recherche (5 déc. 2026, Jules) : le verre `k-btn--verre`.
+        className="k-btn k-btn--verre !h-9 flex-none !gap-1.5 !px-3.5 !text-[13.5px] disabled:opacity-60 max-md:!h-10">
         {occupe ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />} Ajouter une pièce
       </button>
     </>
@@ -277,8 +294,31 @@ export function GrillesPieces({ dossier, onglet, apercu = false }) {
   const geste = useGeste(dealId);
   const [ouverte, setOuverte] = useState(null);
   const notes = useNotesTableaux(dealId);
-  const [refGrilles, marge] = useMargeVolet(!!ouverte);
-  const serre = marge > 0;
+  // La pièce ouverte ne déplace plus le tableau (5 déc. 2026, Jules : « ça ne doit pas déplacer le tableau, je ne veux pas
+  // qu'il se réduise ») : elle se pose par-dessus, à droite ; le tableau garde ses colonnes, et un clic dedans la garde ouverte.
+  // Puis côte à côte (5 déc. 2026, Jules : « le panneau ne passe pas par-dessus le tableau, il prend sa place ; la zone du
+  // tableau rétrécit, rien n'est caché, rien à faire défiler sur le côté ») : le tableau se range à gauche du volet,
+  // resserré, toutes ses colonnes gardées.
+  // La fermeture en douceur (5 déc. 2026, Jules : « on ferme le document, c'est beaucoup trop brusque ») : la pièce glisse et
+  // s'efface (420 ms) pendant que le tableau se réélargit (560 ms) ; il ne reprend ses colonnes larges qu'une fois
+  // l'élargissement fini, et ses lignes ouvertes se replient ensuite.
+  const [sortie, setSortie] = useState(false);
+  const minuterieSortie = useRef(null);
+  useEffect(() => () => clearTimeout(minuterieSortie.current), []);
+  const fermer = () => {
+    if (sortie) return;
+    setSortie(true);
+    clearTimeout(minuterieSortie.current);
+    minuterieSortie.current = setTimeout(() => { setOuverte(null); setSortie(false); }, 420);
+  };
+  const changer = (o) => { clearTimeout(minuterieSortie.current); setSortie(false); setOuverte(o); };
+  const [refGrilles, marge] = useMargeVolet(!!ouverte && !sortie);
+  const [serre, setSerre] = useState(false);
+  useEffect(() => {
+    if (marge > 0) { setSerre(true); return undefined; }
+    const t = setTimeout(() => setSerre(false), 580);
+    return () => clearTimeout(t);
+  }, [marge]);
   const colonnes = serre ? COLONNES_VOLET : COLONNES;
 
   if (apercu) return <p className="m-0 py-8 text-[13.5px] text-brume">Les grilles se lisent sur un vrai dossier.</p>;
@@ -289,71 +329,529 @@ export function GrillesPieces({ dossier, onglet, apercu = false }) {
   // La case ouverte suit les données : après un geste, le panneau montre l'état nouveau.
   const caseOuverte = ouverte?.case ? grilles.find((g) => g.id === ouverte.case.grille)?.lignes.find((l) => l.id === ouverte.case.id) : null;
 
+  const ouvrirSource = (s) => setOuverte({ seul: true, doc: { id: s.document_id, nom: s.document_nom, url: s.document_url, mime: s.mime }, page: s.page, citation: s.citation });
   // Plus de filtres Tous, Lu par l'IA, OK ni de consigne au-dessus des cases (16 nov. 2026, Jules : « enlève ça »).
+  // À la maquette « Bail » (5 déc. 2026, Jules : « le type de tableau de la fiche du bien ») : le titre en `.k-section-titre`
+  // et le nombre de lignes à droite, une carte `k-card` de 28 px sans traits verticaux, une pastille d'état devant
+  // l'intitulé, la source en nom de pièce et page ; ce que les pièces ne disent pas part dans « Non trouvé dans les
+  // pièces », une ligne par case avec « Renseigner ».
   return (
-    <div ref={refGrilles} data-garde-volet={serre || undefined} className="space-y-5 transition-[margin] duration-300 ease-out" style={marge ? { marginRight: marge } : undefined}>
-      {grilles.map((g) => (
+    <div ref={refGrilles} data-garde-volet={ouverte ? true : undefined} className="space-y-8" style={{ marginRight: marge || 0, transition: "margin-right 560ms cubic-bezier(0.45, 0, 0.25, 1)" }}>
+      {grilles.map((g) => {
+        // Plus de carte « Non trouvé dans les pièces » (5 déc. 2026, Jules : « ça, pas besoin ») : les cases que les pièces ne
+        // disent pas restent dans le tableau, à leur place, la valeur « Non trouvé dans les pièces » à renseigner sur place.
+        // Un titre changé à la main l'emporte ; sinon « Détail du bail » pour le bail (même jour, Jules : « Extrait du bail,
+        // c'est juste Détail du bail »), le nom de la grille ailleurs.
+        const titre = g.titre !== (g.titre_defaut || g.titre) ? g.titre : g.id === "bail" ? "Détail du bail" : g.titre;
+        const renommer = (t) => geste.mutate({ chemin: `cases/${g.id}/titre`, corps: { titre: t } });
+        return (
         <React.Fragment key={g.id}>
-        <section>
-          {/* Le nom du tableau au-dessus de sa carte, comme les cases de la Data Room ; « Pas encore de pièce » et « Ajouter
-              une pièce » passent dessous (2 déc. 2026, Jules : « les petits trucs Pas encore de pièce, en dessous du tableau,
-              et le nom du tableau à la place »). */}
-          <h3 className="m-0 mb-2.5 px-1 text-[17px] font-medium text-encre">{g.titre}</h3>
-          <div className={CADRE_GRILLE}>
-          <div className={`grid ${colonnes} ${CELLULES} ${ENTETE_GRILLE}`}>
-            <span>Intitulé</span><span>Valeur</span><span>Source</span>{!serre && <span>Notes</span>}
-          </div>
-          {/* On écrit dans toutes les cases, même sans pièce ni extraction (9 nov. 2026, Jules). */}
-          <div>
-          {g.lignes.map((l) => {
-            const choisie = ouverte?.case?.grille === g.id && ouverte?.case?.id === l.id;
-            return (
-              <div key={l.id}
-                className={`group/ligne grid ${colonnes} ${CELLULES} ${LIGNE_GRILLE} ${choisie ? "bg-menthe/[0.06]" : ""}`}>
-                {/* Une ligne ajoutée à la main (9 nov. 2026, Jules) : l'intitulé se tape, une croix la retire. Sinon, le libellé ouvre la source et l'état se choisit. */}
-                {l.perso ? (
-                  <div className="flex min-w-0 items-center gap-1">
-                    <TexteEnPlace valeur={l.libelle} placeholder="Intitulé" disabled={geste.isPending}
-                      onEnregistrer={(t) => geste.mutate({ chemin: `cases/${g.id}/lignes/${l.id}`, corps: { libelle: t } })}
-                      className="text-[13.5px] leading-[1.4] text-encre placeholder:text-brume max-md:text-[16px]" />
-                    <button type="button" onClick={() => geste.mutate({ chemin: `cases/${g.id}/lignes/${l.id}/supprimer` })} disabled={geste.isPending}
-                      aria-label="Retirer la ligne" title="Retirer la ligne" className="grid h-6 w-6 flex-none place-items-center rounded-full text-brume opacity-0 transition hover:text-alerte group-hover/ligne:opacity-100 max-md:opacity-100" style={{ background: "transparent" }}>
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                ) : (
-                <CaseNom libelle={l.libelle} etat={l.statut} par={l.par} valeur={l.valeur} occupe={geste.isPending}
-                  onChoix={(id) => geste.mutate({ chemin: `cases/${g.id}/${l.id}`, corps: corpsDuChoix(id, l.valeur, l.valeur_main) })} />
-                )}
-                <ValeurModifiable valeur={l.valeur} occupe={geste.isPending}
-                  vide={l.perso ? "À compléter" : l.statut === "manquant" ? "Pas encore de pièce" : l.statut === "lecture" ? "En cours de lecture" : l.statut === "non_lu" ? "Pièce pas encore lue" : "Non trouvé dans les pièces"}
-                  onEnregistrer={(t) => geste.mutate({ chemin: `cases/${g.id}/${l.id}`, corps: corpsDeLaSaisie(t) })} />
-                <Sources sources={l.sources.slice(0, 3)} retenue={l.retenue}
-                  onOuvrir={(s) => setOuverte({ seul: true, doc: { id: s.document_id, nom: s.document_nom, url: s.document_url, mime: s.mime }, page: s.page, citation: s.citation })} />
-                {!serre && <div className="min-w-0"><NoteCellule dealId={dealId} tableau={`pieces-${g.id}`} ligne={l.id} note={notes[`pieces-${g.id}.${l.id}`]} noteIA={noteIA(l)} /></div>}
-              </div>
-            );
-          })}
-          {/* Ajouter une ligne sous le tableau, dans n'importe quel onglet (9 nov. 2026, Jules). */}
-          <button type="button" onClick={() => geste.mutate({ chemin: `cases/${g.id}/lignes` })} disabled={geste.isPending}
-            className="flex w-full items-center gap-1.5 border-t border-trait px-2.5 py-2.5 text-left text-[13px] text-ardoise transition-colors hover:text-encre disabled:opacity-50" style={{ background: "transparent" }}>
-            <Plus className="h-3.5 w-3.5" /> Ajouter une ligne
-          </button>
-          </div>
-          </div>
+        <div className="flex flex-col gap-8">
+          <TableauPieces g={g} titre={titre} lignes={g.lignes} renommer={renommer} serre={serre} dealId={dealId} notes={notes}
+            geste={geste} ouverte={ouverte} ouvrirSource={ouvrirSource} contexte={`${titre} · ${dossier?.titre || dossier?.nom || dealId}`} />
           {!g.pieces.length && (
-            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 px-1">
+            <div className="-mt-5 flex flex-wrap items-center justify-between gap-2 px-1">
               <span className="text-[13px] text-ardoise">Pas encore de pièce dans la Data Room</span>
               <AjouterPiece dealId={dealId} type={g.id} />
             </div>
           )}
-        </section>
+        </div>
         {/* Sous la grille des PV, un onglet par assemblée et ses résolutions (30 oct. 2026, Jules). */}
-        {g.id === "pv_ag" && <ResolutionsAG dealId={dealId} assemblees={data.assemblees || []} serre={serre}
-          onOuvrir={(s) => setOuverte({ seul: true, doc: { id: s.document_id, nom: s.document_nom, url: s.document_url, mime: s.mime }, page: s.page, citation: s.citation })} />}
+        {g.id === "pv_ag" && <ResolutionsAG dealId={dealId} assemblees={data.assemblees || []} serre={serre} onOuvrir={ouvrirSource} ouverte={ouverte} />}
         </React.Fragment>
-      ))}
-      {ouverte && <PanneauPiece dealId={dealId} ouverte={ouverte} caseOuverte={caseOuverte} onChange={setOuverte} onFermer={() => setOuverte(null)} />}
+        );
+      })}
+      {ouverte && <PanneauPiece dealId={dealId} ouverte={ouverte} caseOuverte={caseOuverte} onChange={changer} onFermer={fermer} sortie={sortie} />}
+    </div>
+  );
+}
+
+// Les colonnes de la maquette « Bail » : intitulé, valeur (le double), source, notes ; sans les notes quand la pièce est ouverte.
+export const GRILLE_PIECES = "minmax(170px,1fr) minmax(0,2fr) minmax(150px,0.9fr) minmax(120px,0.8fr)";
+export const GRILLE_VOLET = "minmax(140px,1fr) minmax(0,2fr) minmax(120px,0.9fr)";
+
+// --- Le tableau des pièces (5 déc. 2026, Jules) : parti de la maquette « Positions », puis du tableau des actifs d'un
+// compte de courtage ; sans carte, un filet par ligne, ni rond à initiales, ni colonne Type, ni recherche, ni export.
+// L'intitulé, la valeur, la source, l'état (un point de couleur et le mot ; un clic le fait tourner), les notes,
+// « voir dans la pièce » ; un en-tête se clique pour trier ; « Tout afficher » passé dix lignes.
+
+/** Pure : l'état d'une ligne pour sa pastille et le tri (0 à vérifier, 1 lu par l'IA, 2 vérifié). */
+export function etatLigne(l, alerte) {
+  if (["verifie", "corrige"].includes(l.statut)) return { rang: 2, mot: l.statut === "corrige" ? "Corrigée" : "Vérifiée", ton: "pos" };
+  if (l.statut === "lecture") return { rang: 1, mot: "Lecture…", ton: "gris" };
+  if (l.statut === "non_lu") return { rang: 1, mot: "Pas encore lue", ton: "gris" };
+  if (alerte) return { rang: 0, mot: "À vérifier", ton: "neg" };
+  return { rang: 1, mot: "Lu par l'IA", ton: "gris" };
+}
+const sansAccent = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+export const GRILLE_TABLEAU = "minmax(210px,0.85fr) minmax(400px,1.5fr) minmax(460px,1.7fr) 76px";
+const GRILLE_TABLEAU_SERRE = "minmax(110px,0.8fr) minmax(0,1.1fr) minmax(0,1.4fr) 76px";
+const LIMITE_LIGNES = 10;
+
+// Les intitulés trop longs, raccourcis à l'écran seulement (5 déc. 2026) : la grille garde son libellé (le modèle et
+// l'assistant le lisent), le nom entier reste au survol.
+const INTITULE_COURT = {
+  "Conditions financières — loyer de signature": "Loyer de signature",
+  "Conditions financières exceptionnelles": "Franchise et paliers",
+  "Charges et travaux restant au bailleur": "Charges du bailleur",
+};
+
+/**
+ * La valeur d'une case, la réponse courte seule (5 déc. 2026, Jules : « la valeur, un truc concis, et les notes plus
+ * détaillées ») : le court en `encre`, chiffres alignés ; le reste de la phrase passe dans la colonne Notes
+ * (server/socle/valeur-courte.js, par le code). Un clic ouvre la valeur entière en écriture ; une valeur qui tient d'un
+ * trait s'écrit en place, comme avant.
+ */
+function ValeurLue({ valeur, vide, occupe, onEnregistrer, reduite = false }) {
+  const [edition, setEdition] = useState(false);
+  const { court, detail } = valeurCourte(valeur);
+  if (!detail && !reduite) return <div className="min-w-0 tabular-nums"><ValeurModifiable grande valeur={valeur} vide={vide} occupe={occupe} onEnregistrer={onEnregistrer} /></div>;
+  if (edition) {
+    return <TexteEnPlace valeur={valeur || ""} autoFocus onQuitter={() => setEdition(false)} onEnregistrer={onEnregistrer} disabled={occupe}
+      className="whitespace-pre-line text-[15px] leading-[22px] text-encre placeholder:text-brume max-md:text-[16px]" />;
+  }
+  return (
+    <button type="button" onClick={() => setEdition(true)} title="Cliquer pour modifier" className="block w-full min-w-0 cursor-text text-left" style={{ background: "transparent" }}>
+      <span className={`block text-[15px] leading-[22px] tabular-nums ${court ? "text-encre" : "text-brume"} ${reduite ? "truncate" : ""}`}>{court || vide}</span>
+    </button>
+  );
+}
+
+/**
+ * Le menu « ··· » d'une ligne (5 déc. 2026, Jules : « on peut supprimer la ligne, modifier la source, modifier la page
+ * source, donner un feedback, la réduire ») : posé par-dessus la page (le tableau défile à l'horizontale et rognerait un
+ * menu dedans), il garde la pièce ouverte à droite. `entrees` : celles du tableau ({ mot, icone, onClick, vue, disabled,
+ * title, danger }) ; « Donner un feedback » et « Réduire la ligne » s'ajoutent toujours. Le feedback s'enregistre comme
+ * une remarque de la page Feedback, rien de plus.
+ */
+function MenuLigne({ ancre, libelle, entrees = [], reduite, onReduire, onFermer, contexte }) {
+  const user = useUser();
+  const boite = useRef(null);
+  const [vue, setVue] = useState(null);
+  const [texte, setTexte] = useState("");
+  const qc = useQueryClient();
+  useEffect(() => {
+    const ailleurs = (e) => { if (!boite.current?.contains(e.target) && !ancre?.contains(e.target)) onFermer(); };
+    const touche = (e) => { if (e.key === "Escape") { e.stopPropagation(); onFermer(); } };
+    document.addEventListener("pointerdown", ailleurs);
+    window.addEventListener("keydown", touche, true);
+    return () => { document.removeEventListener("pointerdown", ailleurs); window.removeEventListener("keydown", touche, true); };
+  }, [ancre, onFermer]);
+  const feedback = useMutation({
+    mutationFn: () => base44.entities.Suggestion.create({
+      contenu: `${contexte} · ${libelle} : ${texte.trim()}`,
+      statut: "nouveau",
+      page: window.location.pathname + window.location.search,
+      client_email: user?.email || "admin@klocka.fr",
+      client_name: user?.full_name || user?.email || "Admin Klocka",
+    }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["all-suggestions"] }); toast.success("Remarque envoyée"); onFermer(); },
+    onError: (e) => toast.error(e?.message || "Envoi impossible"),
+  });
+  const r = ancre?.getBoundingClientRect();
+  if (!r) return null;
+  const haut = Math.min(r.bottom + 6, window.innerHeight - 320);
+  const entree = "flex h-10 w-full items-center gap-2.5 rounded-[12px] px-3 text-left text-[14px] text-encre transition-colors hover:bg-ctl disabled:opacity-40 disabled:hover:bg-transparent";
+  const ouverte = typeof vue === "number" ? entrees[vue] : null;
+  const toutes = [
+    ...entrees.filter((e) => !e.danger).map((e, i) => ({ ...e, i })),
+    { mot: "Donner un feedback", icone: MessageSquare, onClick: () => setVue("feedback") },
+    { mot: reduite ? "Déplier la ligne" : "Réduire la ligne", icone: reduite ? ChevronsUpDown : ChevronsDownUp, onClick: () => { onReduire(); onFermer(); } },
+  ];
+  const dangers = entrees.map((e, i) => ({ ...e, i })).filter((e) => e.danger);
+  return createPortal(
+    <div ref={boite} role="menu" data-garde-volet className="fixed z-[70] w-[260px] rounded-[18px] border border-card-border bg-panel-solid p-1.5 shadow-[0_18px_44px_rgb(0_0_0/0.5)] duration-150 animate-in fade-in-0 zoom-in-95"
+      style={{ top: haut, left: Math.max(12, r.right - 260) }}>
+      {ouverte ? ouverte.vue(onFermer) : vue === "feedback" ? (
+        <form className="flex flex-col gap-2 p-1.5" onSubmit={(e) => { e.preventDefault(); if (texte.trim()) feedback.mutate(); }}>
+          <label className="text-[13px] text-ardoise" htmlFor="fb-ligne">Ce qui ne va pas sur cette ligne</label>
+          <textarea id="fb-ligne" autoFocus rows={3} value={texte} onChange={(e) => setTexte(e.target.value)} placeholder="La valeur lue est fausse, la page n'est pas la bonne…"
+            className="w-full resize-none rounded-[12px] bg-ctl px-3 py-2.5 text-[14px] leading-[20px] text-encre outline-none placeholder:text-brume max-md:text-[16px]" />
+          <button type="submit" disabled={!texte.trim() || feedback.isPending} className="k-btn k-btn--principal !h-10 !text-[14px]">{feedback.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Envoyer"}</button>
+        </form>
+      ) : (
+        <>
+          {toutes.map((e) => {
+            const Icone = e.icone;
+            return (
+              <button key={e.mot} type="button" role="menuitem" disabled={e.disabled} title={e.title} className={entree} style={{ background: "transparent" }}
+                onClick={() => { if (e.vue) setVue(e.i); else if (e.i != null) { e.onClick(); onFermer(); } else e.onClick(); }}>
+                <Icone className="h-4 w-4 text-ardoise" strokeWidth={1.8} />{e.mot}
+              </button>
+            );
+          })}
+          {dangers.length > 0 && <span aria-hidden className="mx-2 my-1 block h-px bg-trait" />}
+          {dangers.map((e) => {
+            const Icone = e.icone;
+            return (
+              <button key={e.mot} type="button" role="menuitem" disabled={e.disabled} onClick={() => { e.onClick(); onFermer(); }} className={`${entree} !text-alerte`} style={{ background: "transparent" }}>
+                <Icone className="h-4 w-4" strokeWidth={1.8} />{e.mot}
+              </button>
+            );
+          })}
+        </>
+      )}
+    </div>,
+    document.body,
+  );
+}
+
+const plat = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+/** Pure : deux textes qui disent la même chose (l'un contient l'autre, sans accents ni ponctuation). */
+const memeIdee = (a, b) => { const x = plat(a), y = plat(b); return !!x && !!y && (x.includes(y) || y.includes(x)); };
+
+// La colonne de droite, fixe (5 déc. 2026, Jules : « une colonne avec l'œil et les trois petits points, sans intitulé ;
+// le texte passe derrière quand on fait défiler le tableau »).
+// Sans fond (5 déc. 2026, Jules : « pas de fond noir derrière la colonne de droite, transparent ») : le texte passe dessous.
+const COLONNE_FIXE = "sticky right-0 z-[2] self-stretch";
+// Deux lignes de texte au plus par case ; au survol de la ligne, ou pendant qu'on y écrit, elle s'ouvre en entier
+// (5 déc. 2026, Jules : « deux lignes au maximum ; on passe la souris sur une ligne, ça ouvre ce qui reste »).
+// Puis plus doux (« ça s'ouvre et se ferme trop brutalement ») : la case anime sa vraie hauteur, mesurée, et plus une
+// hauteur maximale lointaine ; même courbe lente au départ et à l'arrivée, à l'ouverture et à la fermeture, 650 ms.
+const HAUT_DEUX_LIGNES = 44;
+function DeuxLignes({ ouvert, className = "", style, children, ...reste }) {
+  const ref = useRef(null);
+  const [plein, setPlein] = useState(null);
+  useLayoutEffect(() => {
+    const h = ref.current?.scrollHeight || null;
+    if (h !== plein) setPlein(h);
+  });
+  return (
+    // La transition en style direct : `duration-[…]` sur mesure ne se génère pas ici (le plugin d'animation la rend ambiguë).
+    <div ref={ref} {...reste} className={`overflow-hidden ${className}`}
+      style={{ ...style, maxHeight: ouvert ? (plein || 600) : HAUT_DEUX_LIGNES, transition: "max-height 650ms cubic-bezier(0.45, 0, 0.25, 1)" }}>
+      {children}
+    </div>
+  );
+}
+const MASQUE_NOTES = "linear-gradient(to right, black calc(var(--k-coupe, 9999px) - 20px), transparent var(--k-coupe, 9999px))";
+
+/**
+ * Le tableau de l'Analyse (5 déc. 2026, Jules : « c'est le nouveau style de tableau, mets-le partout dans les tableaux de
+ * l'analyse ») : le Bail, les Quittances, la Copropriété, les Diagnostics, les onglets libres (ETC…) et les résolutions des
+ * PV d'AG le dessinent tous ici. Sans carte ni contour, un filet par ligne, une ligne sur deux teintée ; Intitulé (un trait
+ * d'état devant), Valeur (la réponse courte), Notes (le reste de la phrase lue ou le passage de la pièce, puis les notes),
+ * et la colonne fixe à droite, l'œil et « ··· » ; deux lignes par case, le reste au survol ; « Tout afficher » passé
+ * `limite` lignes. Chaque tableau donne ses lignes déjà faites :
+ *   { id, intitule, intituleTitre, onIntitule, valeur, vide, onValeur, citation, notes(ouvrir, fermer), aUneNote,
+ *     repere: { ton: "ia" | "neg" | "pos" | "vide", mot, title, onClick }, source: { titre, onOuvrir, ouverte },
+ *     menu: [{ mot, icone, onClick, vue, disabled, title, danger }], choisie, reduireDefaut }
+ */
+// Pour la Fiche du bien (5 déc. 2026) : `valeurNode` (une valeur riche : champs, marché, liens) à la place de `valeur`,
+// `sousLigne` (un bloc pleine largeur sous la ligne), `pied` (une ligne en bas du tableau, le Verdict), `avecSource`
+// (sans pièce derrière, pas de case pour l'œil).
+export function TableauAnalyse({ titre, onRenommer = null, lignes, serre = false, garderOuvertes = false, contexte = "", onAjouter = null, ajoutOccupe = false, limite = LIMITE_LIGNES, enTete = null, colonnes = ["Intitulé", "Valeur", "Notes"], pied = null, avecSource = true }) {
+  const [tri, setTri] = useState(null);
+  const [tout, setTout] = useState(false);
+  const [noteOuverte, setNoteOuverte] = useState(null);
+  const [menu, setMenu] = useState(null);
+  const [reduites, setReduites] = useState(() => new Set());
+  // La ligne ouverte : au survol (après 120 ms, la souris qui passe n'ouvre rien) ou pendant qu'on y écrit.
+  const [survol, setSurvol] = useState(null);
+  const [ecrit, setEcrit] = useState(null);
+  const minuterie = useRef(null);
+  useEffect(() => () => clearTimeout(minuterie.current), []);
+  const entrer = (id) => { clearTimeout(minuterie.current); minuterie.current = setTimeout(() => setSurvol(id), 120); };
+  const sortir = () => { clearTimeout(minuterie.current); setSurvol(null); };
+  // La pièce ouverte à droite, une ligne survolée reste ouverte quand la souris s'en va ; la pièce fermée, tout revient à
+  // deux lignes (5 déc. 2026, Jules : « uniquement lorsque le document est ouvert »).
+  const [gardees, setGardees] = useState(() => new Set());
+  useEffect(() => { if (!garderOuvertes) setGardees((g) => (g.size ? new Set() : g)); }, [garderOuvertes]);
+  useEffect(() => { if (garderOuvertes && survol) setGardees((g) => (g.has(survol) ? g : new Set(g).add(survol))); }, [garderOuvertes, survol]);
+  // Les notes passent sous la colonne fixe sans qu'elle ait de fond (5 déc. 2026, Jules : « comme s'il n'y avait pas de
+  // fond, sauf que l'écriture des notes passe quand même derrière ») : la case Notes s'efface d'un masque à l'endroit de
+  // la colonne fixe, recalculé à chaque défilement (--k-coupe, en pixels dans la case).
+  const defile = useRef(null);
+  useLayoutEffect(() => {
+    const el = defile.current;
+    if (!el) return undefined;
+    const caler = () => {
+      const case0 = el.querySelector("[data-col=notes]");
+      if (!case0) return;
+      el.style.setProperty("--k-coupe", `${el.scrollLeft + el.clientWidth - 84 - case0.offsetLeft}px`);
+    };
+    caler();
+    el.addEventListener("scroll", caler, { passive: true });
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(caler);
+    ro?.observe(el);
+    return () => { el.removeEventListener("scroll", caler); ro?.disconnect(); };
+  });
+  const grille = serre ? GRILLE_TABLEAU_SERRE : GRILLE_TABLEAU;
+  const rangs = new Map(lignes.map((l, i) => [l.id, i]));
+  let vues = [...lignes];
+  if (tri) {
+    const val = { intitule: (l) => sansAccent(l.intitule), valeur: (l) => sansAccent(l.valeur) }[tri.col];
+    vues.sort((a, b) => { const x = val(a), y = val(b); return (x < y ? -1 : x > y ? 1 : rangs.get(a.id) - rangs.get(b.id)) * tri.sens; });
+  }
+  const total = vues.length;
+  if (!tout && limite) vues = vues.slice(0, limite);
+  // Un clic trie, un deuxième inverse, un troisième rend l'ordre d'origine.
+  const trier = (col) => setTri((t) => (!t || t.col !== col ? { col, sens: 1 } : t.sens === 1 ? { col, sens: -1 } : null));
+  const reduire = (id) => setReduites((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const entete = (col, mot) => (
+    <button type="button" onClick={() => trier(col)} aria-sort={tri?.col === col ? (tri.sens === 1 ? "ascending" : "descending") : undefined}
+      className={`inline-flex items-center gap-1 justify-self-start text-left text-[15px] transition-colors hover:text-encre ${tri?.col === col ? "text-encre" : "text-ardoise"}`} style={{ background: "transparent" }}>
+      {mot}{tri?.col === col && (tri.sens === 1 ? <ArrowDown className="h-3 w-3" /> : <ArrowUp className="h-3 w-3" />)}
+    </button>
+  );
+
+  return (
+    <section aria-label={titre}>
+      {(titre || enTete) && (
+        <div className="flex flex-wrap items-center justify-between gap-3 px-1 pb-3">
+          {titre ? (onRenommer ? <TitreTableau titre={titre} onRenommer={onRenommer} /> : <h3 className="k-section-titre min-w-0 truncate">{titre}</h3>) : <span />}
+          {enTete}
+        </div>
+      )}
+
+      {/* Sans barre de défilement visible (5 déc. 2026, Jules). */}
+      <div ref={defile} className="overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className={serre ? "min-w-0" : "min-w-[1260px]"}>
+      {/* L'en-tête resserré, sans intitulé au-dessus de la colonne fixe. */}
+      <div className="grid items-center gap-5 py-2.5 pl-2 max-lg:hidden" style={{ gridTemplateColumns: grille }}>
+        <span className="pl-[18px]">{entete("intitule", colonnes[0])}</span>
+        <span className="pr-10">{entete("valeur", colonnes[1])}</span>
+        <span className="text-[15px] text-ardoise">{colonnes[2]}</span>
+        <span aria-hidden className="sticky right-0" />
+      </div>
+
+      {vues.map((l, rang) => {
+        const reduite = reduites.has(l.id) || (l.reduireDefaut && !reduites.has(`!${l.id}`));
+        const ouvert = !reduite && (survol === l.id || ecrit === l.id || gardees.has(l.id));
+        // Les notes détaillent la valeur (5 déc. 2026, Jules) : le reste de la phrase lue, sinon le passage de la pièce.
+        const { detail: resteValeur } = valeurCourte(l.valeur);
+        const passage = l.citation && !memeIdee(l.citation, l.valeur) ? `« ${String(l.citation).trim()} »` : null;
+        const detail = l.detail !== undefined ? l.detail : resteValeur || passage;
+        // Une ligne sur deux sur le fond du survol (5 déc. 2026, Jules) ; survolée, elle s'éclaire un peu plus.
+        const fond = l.choisie || l.source?.ouverte ? "bg-encre/[0.06]" : rang % 2 ? "bg-encre/[0.03] group-hover/ligne:bg-encre/[0.05]" : "group-hover/ligne:bg-encre/[0.03]";
+        // Le repère d'état, une petite ligne (5 déc. 2026, Jules) : `ardoise` lu par l'IA, `neg` à vérifier, `pos` vérifié.
+        const rep = l.repere || { ton: "vide" };
+        // Plus grand et plus visible (6 déc. 2026, Jules : « la ligne rouge plus grande, sans prendre toute la hauteur ; on n'y
+        // voit pas assez en clair ») : 20 px de haut au lieu de 14, 3 px d'épaisseur au lieu de 2.
+        const trait = `h-5 w-[3px] rounded-full ${{ pos: "bg-pos", neg: "bg-neg", ia: "bg-ardoise" }[rep.ton] || "bg-trait"}`;
+        const notes = l.notes ? l.notes(noteOuverte === l.id, () => setNoteOuverte(null)) : null;
+        return (
+          <React.Fragment key={l.id}>
+          <div style={{ "--k-grille": grille }} onMouseEnter={() => entrer(l.id)} onMouseLeave={sortir}
+            onFocus={() => setEcrit(l.id)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setEcrit((x) => (x === l.id ? null : x)); }}
+            className={`group/ligne relative grid items-start gap-5 border-t border-divider py-[15px] pl-2 text-[15px] leading-[22px] max-lg:grid-cols-1 max-lg:gap-2 lg:[grid-template-columns:var(--k-grille)] ${reduite ? "!py-2.5" : ""}`}>
+            <span aria-hidden className={`pointer-events-none absolute inset-0 transition-colors ${fond}`} />
+            <div className="relative flex min-w-0 items-start gap-2.5">
+              <button type="button" disabled={!rep.onClick} aria-label={rep.mot} title={rep.title || rep.mot} onClick={rep.onClick}
+                className="group/etat -mx-2 -my-1 grid h-[30px] w-6 flex-none cursor-pointer place-items-center rounded-md disabled:cursor-default" style={{ background: "transparent" }}>
+                {/* Un clic suffit, sur une zone de 24 × 30 px autour du trait (même jour, Jules : « juste un clic pour mettre le rouge, le
+                    vert ») : le texte ne bouge pas (marges négatives). */}
+                <span aria-hidden className={`transition-transform duration-300 ${trait} ${rep.onClick ? "group-hover/etat:scale-x-150 group-hover/etat:scale-y-110" : ""}`} />
+              </button>
+              <DeuxLignes ouvert={ouvert} className="min-w-0 flex-1">
+                {l.onIntitule ? (
+                  <TexteEnPlace valeur={l.intitule} placeholder="Intitulé" onEnregistrer={l.onIntitule}
+                    className="text-[15px] leading-[22px] text-encre placeholder:text-brume max-md:text-[16px]" />
+                ) : <span className={`block text-encre ${reduite ? "truncate" : ""}`} title={l.intituleTitre}>{l.intitule}</span>}
+              </DeuxLignes>
+            </div>
+            {/* Plus d'écart entre la valeur et les notes (5 déc. 2026, Jules) : 40 px de plus à droite de la valeur. */}
+            <DeuxLignes ouvert={ouvert || l.sansLimite} className="relative min-w-0 pr-10">
+              {l.valeurNode !== undefined ? l.valeurNode : l.onValeur
+                ? <ValeurLue valeur={l.valeur} vide={l.vide} reduite={reduite} onEnregistrer={l.onValeur} />
+                : <span className={`block text-[15px] leading-[22px] tabular-nums ${l.valeur ? "text-encre" : "text-brume"} ${reduite ? "truncate" : ""}`}>{valeurCourte(l.valeur).court || l.vide}</span>}
+            </DeuxLignes>
+            {/* Les notes : le détail de la valeur lue (en gris), puis celles du tableau ; un clic dans la case en écrit une.
+                Réduite, la ligne les cache. */}
+            <DeuxLignes ouvert={ouvert || l.sansLimite} data-col="notes" className={`relative min-w-0 ${l.notes ? "cursor-text" : ""}`} onClick={() => { if (l.notes && !l.aUneNote) setNoteOuverte(l.id); }}
+              style={{ WebkitMaskImage: MASQUE_NOTES, maskImage: MASQUE_NOTES }}>
+              {!reduite && (
+                <>
+                  {detail && <p className="m-0 text-[14px] leading-[22px] text-ardoise">{detail}</p>}
+                  {notes ? <div className={detail ? "mt-1" : ""}>{notes}</div> : !detail && <p className="m-0 text-[14px] leading-[22px] text-ardoise">—</p>}
+                </>
+              )}
+            </DeuxLignes>
+            <span className={`${COLONNE_FIXE} -my-[15px] flex items-start justify-end gap-0.5 py-[11px] pr-1 ${reduite ? "!-my-2.5 !py-1.5" : ""}`}>
+              {l.source ? (
+                <button type="button" onClick={l.source.onOuvrir} aria-label={`Voir la source${l.source.titre ? `, ${l.source.titre}` : ""}`} title={`Voir la source${l.source.titre ? ` : ${l.source.titre}` : ""}`}
+                  className={`relative grid h-8 w-8 place-items-center rounded-full transition-colors ${l.source.ouverte ? "bg-ctl text-encre" : "text-craie hover:bg-ctl hover:text-encre"}`} style={l.source.ouverte ? undefined : { background: "transparent" }}>
+                  <Eye className="h-4 w-4" strokeWidth={1.8} />
+                </button>
+              ) : avecSource ? <span className="relative grid h-8 w-8 place-items-center text-[13px] text-brume" title="Sans source">—</span> : null}
+              <button type="button" onClick={(e) => setMenu(menu?.id === l.id ? null : { id: l.id, ancre: e.currentTarget })} aria-haspopup="menu" aria-expanded={menu?.id === l.id} aria-label="Plus d'actions sur la ligne" title="Plus d'actions"
+                className={`relative grid h-8 w-8 place-items-center rounded-full transition-colors ${menu?.id === l.id ? "bg-ctl text-encre" : "text-craie hover:bg-ctl hover:text-encre"}`} style={menu?.id === l.id ? undefined : { background: "transparent" }}>
+                <MoreHorizontal className="h-4 w-4" />
+              </button>
+              {menu?.id === l.id && (
+                <MenuLigne ancre={menu.ancre} libelle={l.intituleTitre || l.intitule} entrees={l.menu || []} reduite={reduite} contexte={contexte}
+                  onReduire={() => (l.reduireDefaut ? setReduites((s) => { const n = new Set(s); const k = `!${l.id}`; if (n.has(k)) n.delete(k); else n.add(k); return n; }) : reduire(l.id))} onFermer={() => setMenu(null)} />
+              )}
+            </span>
+          </div>
+          {l.sousLigne || null}
+          </React.Fragment>
+        );
+      })}
+      {pied}
+      </div>
+      </div>
+      {!vues.length && <p className="m-0 px-2 py-5 text-[14px] text-ardoise">Aucune ligne.</p>}
+
+      {/* Sans filet sous le tableau (5 déc. 2026, Jules). */}
+      {(onAjouter || (limite && total > limite)) && (
+        <div className="flex flex-wrap items-center justify-between gap-3 px-2 py-3 text-[14px]">
+          {onAjouter ? (
+            <button type="button" onClick={onAjouter} disabled={ajoutOccupe}
+              className="inline-flex items-center gap-1.5 text-ardoise transition-colors hover:text-encre disabled:opacity-50" style={{ background: "transparent" }}>
+              <Plus className="h-3.5 w-3.5" /> Ajouter une ligne
+            </button>
+          ) : <span />}
+          {limite && total > limite && (
+            <button type="button" onClick={() => setTout((v) => !v)} className="transition-opacity hover:opacity-80" style={{ background: "transparent", color: "rgb(var(--k-couleur-rgb))" }}>
+              {tout ? "Afficher moins" : `Tout afficher (${total})`}
+            </button>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** La page de la source : un numéro, vide pour revenir à la page lue (menu « ··· » des grilles des pièces). */
+function FormPage({ depart, onEnregistrer, onFermer }) {
+  const [page, setPage] = useState(String(depart || ""));
+  return (
+    <form className="flex flex-col gap-2 p-1.5" onSubmit={(e) => { e.preventDefault(); onEnregistrer(page); onFermer(); }}>
+      <label className="text-[13px] text-ardoise" htmlFor="page-source">Page de la source</label>
+      <input id="page-source" autoFocus inputMode="numeric" value={page} onChange={(e) => setPage(e.target.value.replace(/[^0-9]/g, ""))} placeholder="Vide : la page lue"
+        className="h-10 w-full rounded-[12px] bg-ctl px-3 text-[14px] text-encre outline-none placeholder:text-brume max-md:text-[16px]" />
+      <button type="submit" className="k-btn k-btn--principal !h-10 !text-[14px]">Enregistrer</button>
+    </form>
+  );
+}
+
+/** Les grilles des pièces (Bail, Quittances…) dans le tableau de l'Analyse. */
+function TableauPieces({ g, titre, lignes, renommer, serre, dealId, notes, geste, ouverte, ouvrirSource, contexte }) {
+  const titreSource = (x) => x.document_titre || TYPE_COURT[x.type] || "Pièce";
+  const rangees = lignes.map((l) => {
+    const alerte = !!noteIA(l);
+    const etat = etatLigne(l, alerte);
+    const s = [...l.sources].sort((a, b) => (b.document_id === l.retenue) - (a.document_id === l.retenue))[0];
+    const sourceOuverte = !!s && ouverte?.seul && ouverte?.doc?.id === s.document_id && ouverte?.page === s.page && (ouverte?.citation || null) === (s.citation || null);
+    const tourne = !!l.valeur && ["ia", "corrige", "verifie"].includes(l.statut);
+    const note = notes[`pieces-${g.id}.${l.id}`];
+    const ia = noteIA(l);
+    const aUneNote = !!note?.texte || (!!ia && !note?.ia_retiree);
+    const corps = (c) => geste.mutate({ chemin: `cases/${g.id}/${l.id}`, corps: c });
+    return {
+      id: l.id,
+      intitule: INTITULE_COURT[l.libelle] || l.libelle,
+      intituleTitre: INTITULE_COURT[l.libelle] ? l.libelle : undefined,
+      onIntitule: l.perso ? (t) => geste.mutate({ chemin: `cases/${g.id}/lignes/${l.id}`, corps: { libelle: t } }) : null,
+      valeur: l.valeur,
+      vide: l.perso ? "À compléter" : l.statut === "lecture" ? "En cours de lecture" : l.statut === "non_lu" ? "Pièce pas encore lue" : "Non trouvé dans les pièces",
+      onValeur: (t) => corps(corpsDeLaSaisie(t)),
+      citation: s?.citation || null,
+      aUneNote,
+      notes: (ouvrir, fermer) => (aUneNote || ouvrir
+        ? <NoteCellule grande dealId={dealId} tableau={`pieces-${g.id}`} ligne={l.id} note={note} noteIA={ia} ouvrir={ouvrir && !aUneNote} onFerme={fermer} />
+        : null),
+      repere: {
+        ton: !tourne ? "vide" : etat.ton === "pos" ? "pos" : etat.ton === "neg" ? "neg" : "ia",
+        mot: etat.mot,
+        title: !tourne ? etat.mot : etat.rang === 2 ? `Vérifiée${l.par ? ` par ${prenom(l.par)}` : ""} · cliquer pour revenir à « lu par l'IA »` : `${etat.mot} · cliquer quand c'est vérifié`,
+        onClick: tourne && !geste.isPending ? () => corps(corpsDuChoix(SUIVANT[l.statut], l.valeur, l.valeur_main)) : null,
+      },
+      source: s ? { titre: `${titreSource(s)}${s.page ? `, page ${s.page}` : ""}`, onOuvrir: () => ouvrirSource(s), ouverte: sourceOuverte } : null,
+      choisie: ouverte?.case?.grille === g.id && ouverte?.case?.id === l.id,
+      menu: [
+        { mot: "Modifier la page source", icone: FileText, disabled: !l.sources.length,
+          vue: (fermer) => <FormPage depart={l.sources.find((x) => x.document_id === l.retenue)?.page} onEnregistrer={(p) => corps({ action: "page", valeur: p })} onFermer={fermer} /> },
+        { mot: "Changer de source", icone: RefreshCw, disabled: l.sources.length < 2, title: l.sources.length < 2 ? "Une seule pièce dit cette ligne" : undefined,
+          vue: (fermer) => (
+            <div className="flex flex-col p-0.5">
+              <p className="m-0 px-3 pb-1 pt-1.5 text-[13px] text-ardoise">La pièce retenue</p>
+              {l.sources.map((x) => (
+                <button key={x.document_id} type="button" role="menuitemradio" aria-checked={x.document_id === l.retenue} onClick={() => { if (x.document_id !== l.retenue) corps({ action: "retenir", source: x.document_id }); fermer(); }}
+                  className="flex h-10 w-full items-center gap-2.5 rounded-[12px] px-3 text-left text-[14px] text-encre transition-colors hover:bg-ctl" style={{ background: "transparent" }}>
+                  <FileText className="h-4 w-4 flex-none text-ardoise" strokeWidth={1.8} />
+                  <span className="min-w-0 flex-1 truncate">{titreSource(x)}{x.page ? ` · p. ${x.page}` : ""}</span>
+                  {x.document_id === l.retenue && <Check className="h-4 w-4 flex-none" strokeWidth={2.2} />}
+                </button>
+              ))}
+            </div>
+          ) },
+        { mot: "Supprimer la ligne", icone: Trash2, danger: true,
+          onClick: () => { geste.mutate({ chemin: l.perso ? `cases/${g.id}/lignes/${l.id}/supprimer` : `cases/${g.id}/${l.id}`, corps: l.perso ? undefined : { action: "masquer" } }); toast.success("Ligne retirée", { description: l.perso ? undefined : "Annuler (⌘Z) la remet." }); } },
+      ],
+    };
+  });
+  return <TableauAnalyse titre={titre} onRenommer={renommer} lignes={rangees} serre={serre} contexte={contexte} garderOuvertes={!!ouverte}
+    onAjouter={() => geste.mutate({ chemin: `cases/${g.id}/lignes` })} ajoutOccupe={geste.isPending} />;
+}
+
+/**
+ * L'intitulé et sa pastille d'état (maquette « Bail », 5 déc. 2026), à la place de la case teintée : vert plein vérifié,
+ * contour vert lu par l'IA, rouge plein quand l'IA signale un point à vérifier ; un clic fait passer de « lu par l'IA »
+ * à « vérifié » et retour, comme avant. Sans valeur, la pastille est grise et ne se clique pas.
+ */
+export function IntituleEtat({ libelle, etat, par, valeur, alerte = false, onChoix, occupe = false }) {
+  const tourne = !!valeur && ["ia", "corrige", "verifie"].includes(etat);
+  const ok = etat === "verifie" || etat === "corrige";
+  const point = !tourne ? "border-[1.5px] border-brume" : ok ? "bg-pos" : alerte ? "bg-alerte" : "border-[1.5px] border-pos";
+  const mot = !tourne ? null : ok ? `Vérifié${par ? ` par ${prenom(par)}` : ""} · cliquer pour revenir à « lu par l'IA »` : `${alerte ? "À vérifier" : "Trouvé dans les pièces"} · cliquer quand c'est vérifié`;
+  return (
+    <button type="button" disabled={!tourne || occupe} title={mot || undefined} aria-pressed={tourne ? ok : undefined}
+      onClick={(e) => { e.stopPropagation(); if (tourne) onChoix(SUIVANT[etat]); }}
+      className="group/etat flex min-w-0 items-baseline gap-2.5 text-left text-[15px] leading-[22px] text-encre disabled:cursor-default" style={{ background: "transparent" }}>
+      <span aria-hidden className={`h-2 w-2 flex-none -translate-y-px rounded-full transition-transform ${point} ${tourne ? "group-hover/etat:scale-125" : ""}`} />
+      <span className="min-w-0">{libelle}</span>
+    </button>
+  );
+}
+
+/**
+ * Le titre d'un tableau, modifiable (5 déc. 2026, Jules : « on doit pouvoir modifier le titre d'un tableau, enlever ce
+ * qu'on veut et mettre juste Procès-verbal ») : `.k-section-titre` ; un clic l'ouvre en champ (un crayon au survol),
+ * Entrée ou quitter enregistre, Échap annule ; vide, le titre d'origine revient.
+ */
+export function TitreTableau({ titre, onRenommer, className = "" }) {
+  const [edition, setEdition] = useState(false);
+  const [texte, setTexte] = useState(titre);
+  useEffect(() => { if (!edition) setTexte(titre); }, [titre, edition]);
+  const fini = (garder) => { setEdition(false); const t = texte.trim(); if (garder && t !== titre) onRenommer(t); };
+  if (edition) {
+    return (
+      <input autoFocus value={texte} onChange={(e) => setTexte(e.target.value)} onFocus={(e) => e.target.select()}
+        onKeyDown={(e) => { if (e.key === "Enter") fini(true); if (e.key === "Escape") { setTexte(titre); setEdition(false); } }}
+        onBlur={() => fini(true)} aria-label="Titre du tableau"
+        className={`k-section-titre min-w-0 flex-1 rounded-[10px] bg-ctl px-2 py-0.5 -mx-2 outline-none max-md:text-[16px] ${className}`} />
+    );
+  }
+  return (
+    <button type="button" onClick={() => setEdition(true)} title="Cliquer pour renommer le tableau"
+      className={`group/titre flex min-w-0 items-center gap-2 text-left ${className}`} style={{ background: "transparent" }}>
+      <h3 className="k-section-titre min-w-0 truncate">{titre}</h3>
+      <Pencil className="h-3.5 w-3.5 flex-none text-ardoise opacity-0 transition-opacity group-hover/titre:opacity-100" strokeWidth={1.8} />
+    </button>
+  );
+}
+
+/** Une case que les pièces ne disent pas : son nom, « Renseigner » ouvre un champ sur la ligne ; Entrée enregistre, Échap ferme. */
+export function LigneARenseigner({ libelle, premiere, occupe, onEnregistrer }) {
+  const [ouvert, setOuvert] = useState(false);
+  const [texte, setTexte] = useState("");
+  const valider = () => { const t = texte.trim(); if (t) onEnregistrer(t); setOuvert(false); setTexte(""); };
+  return (
+    <div className={`flex min-h-[58px] items-center gap-4 px-[22px] py-3.5 text-[15px] leading-[22px] ${premiere ? "" : "border-t border-trait"}`}>
+      <span className="min-w-0 flex-1 text-encre">{libelle}</span>
+      {ouvert ? (
+        <input autoFocus value={texte} onChange={(e) => setTexte(e.target.value)} placeholder="Ce que dit la pièce"
+          onKeyDown={(e) => { if (e.key === "Enter") valider(); if (e.key === "Escape") { setOuvert(false); setTexte(""); } }}
+          onBlur={valider} aria-label={libelle}
+          className="h-[30px] w-[min(360px,50%)] rounded-full bg-ctl px-3.5 text-[14px] text-encre outline-none placeholder:text-brume duration-200 animate-in fade-in max-md:text-[16px]" />
+      ) : (
+        <button type="button" onClick={() => setOuvert(true)} disabled={occupe}
+          className="h-[30px] flex-none rounded-full bg-ctl px-3 text-[13px] text-encre transition-colors hover:brightness-125 disabled:opacity-50">
+          Renseigner
+        </button>
+      )}
     </div>
   );
 }
@@ -364,7 +862,7 @@ function docDe(data, id) {
 }
 
 // --- Le panneau de droite : la case, la pièce surlignée, une question libre ---------------------------------
-function PanneauPiece({ dealId, ouverte, caseOuverte = null, onChange, onFermer }) {
+function PanneauPiece({ dealId, ouverte, caseOuverte = null, onChange, onFermer, sortie = false }) {
   // Échap ferme, et un clic ailleurs dans la page aussi (29 oct. 2026, Jules) ; un clic sur une autre source
   // ferme celle-ci et ouvre l'autre. Le tableau rangé à gauche du volet (26 nov. 2026) ne le ferme pas : on y écrit,
   // on y choisit une autre source, la pièce reste à côté.
@@ -380,15 +878,20 @@ function PanneauPiece({ dealId, ouverte, caseOuverte = null, onChange, onFermer 
   // Un clic sur une source : la page et son passage surligné, rien d'autre (29 oct. 2026, Jules).
   if (ouverte.seul && doc) {
     return createPortal(
-      <div ref={zone} className="k-volet-droit k-volet-pousse animate-in slide-in-from-right duration-300 ease-out fixed inset-y-0 right-0 z-[60] flex w-full flex-col border-l border-bord bg-fond shadow-[-24px_0_60px_rgba(0,0,0,.6)] sm:w-[clamp(520px,44vw,760px)]">
-        <button type="button" onClick={onFermer} className="absolute right-3 top-3 z-20 grid h-8 w-8 place-items-center rounded-full bg-surface-pleine/90 text-ardoise shadow-[0_6px_18px_rgb(0_0_0/0.18)] hover:text-encre max-md:top-[max(12px,env(safe-area-inset-top))]" aria-label="Fermer" title="Fermer (Échap)"><X className="h-4 w-4" /></button>
-        <SourceSeule dealId={dealId} doc={doc} page={ouverte.page} citation={ouverte.citation} />
+      // Sur un fond transparent (5 déc. 2026, Jules : « le document arrive sur un fond transparent ») : la page seule, posée
+      // par-dessus le tableau, qui ne bouge pas.
+      <div ref={zone} className="k-volet-droit animate-in slide-in-from-right duration-300 ease-out fixed inset-y-0 right-0 z-[60] flex w-full flex-col bg-fond sm:top-[72px] sm:w-[clamp(440px,38vw,640px)] sm:bg-transparent"
+        style={{ opacity: sortie ? 0 : 1, transform: sortie ? "translateX(48px)" : "none", transition: "opacity 420ms cubic-bezier(0.45, 0, 0.25, 1), transform 420ms cubic-bezier(0.45, 0, 0.25, 1)" }}>
+        {/* Le fond du bouton Notes de l'en-tête (5 déc. 2026, Jules) : le verre `k-btn--verre`. */}
+        <button type="button" onClick={onFermer} className="k-btn k-btn--verre k-verre-doc absolute right-3 top-3 z-20 !h-9 !w-9 !p-0 max-md:top-[max(12px,env(safe-area-inset-top))]" aria-label="Fermer" title="Fermer (Échap)"><X className="h-4 w-4" /></button>
+        <SourceSeule dealId={dealId} doc={doc} page={ouverte.page} citation={ouverte.citation} transparent />
       </div>,
       document.body,
     );
   }
   return createPortal(
-    <div ref={zone} className="k-volet-droit k-volet-pousse animate-in slide-in-from-right duration-300 ease-out fixed inset-y-0 right-0 z-[60] flex w-full flex-col gap-3 overflow-y-auto overscroll-contain border-l border-bord bg-fond p-4 shadow-[-24px_0_60px_rgba(0,0,0,.6)] sm:w-[clamp(520px,44vw,760px)] max-md:p-3 max-md:pt-[max(12px,env(safe-area-inset-top))]">
+    <div ref={zone} className="k-volet-droit k-volet-pousse animate-in slide-in-from-right duration-300 ease-out fixed inset-y-0 right-0 z-[60] flex w-full flex-col gap-3 overflow-y-auto overscroll-contain border-l border-bord bg-fond p-4 shadow-[-24px_0_60px_rgba(0,0,0,.6)] sm:w-[clamp(440px,38vw,640px)] max-md:p-3 max-md:pt-[max(12px,env(safe-area-inset-top))]"
+      style={{ opacity: sortie ? 0 : 1, transform: sortie ? "translateX(48px)" : "none", transition: "opacity 420ms cubic-bezier(0.45, 0, 0.25, 1), transform 420ms cubic-bezier(0.45, 0, 0.25, 1)" }}>
       {caseOuverte && ouverte.case && <EditeurCase dealId={dealId} grille={ouverte.case} l={caseOuverte} docOuvert={doc?.id} onSource={(s) => onChange({ ...ouverte, doc: { id: s.document_id, nom: s.document_nom, url: s.document_url, mime: s.mime }, page: s.page, citation: s.citation })} onFermer={onFermer} />}
       {doc ? (
         <>

@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import BoiteMail from "@/components/dashboard/BoiteMail";
 import ImportFiches from "@/components/fiche-dossier/ImportFiches";
 import { vueDe } from "@/lib/vue";
-import { Check, Maximize2, Smartphone } from "lucide-react";
+import { Check, Maximize2 } from "lucide-react";
 import jetons from "@/design/jetons.json";
 import { Groupe, Interrupteur, Rangee } from "@/components/compte/Reglages";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -17,7 +17,7 @@ import AccesAdmins from "@/components/compte/AccesAdmins";
 import MesMails from "@/components/compte/MesMails";
 import { ListeVilles } from "@/components/mandataire/VillesMandataire";
 import { estApercuTelephone } from "@/components/ApercuTelephone";
-import { Filtres, TitrePage } from "@/components/mandataire/elements";
+import { TitrePage } from "@/components/mandataire/elements";
 import { createPageUrl } from "@/utils";
 import { Link, useNavigate } from "react-router-dom";
 import { prechargerAuSurvol } from "@/lib/precharger";
@@ -31,6 +31,8 @@ const HAKA_VISIBLE = false;
 // réglages suivent le compte (PersonnalisationProvider), pas l'appareil.
 
 const etiq = "m-0 text-[11px] uppercase tracking-[.16em] text-brume";
+// Une pastille d'outil au repos : sans fond, le mot en `ardoise` ; le survol lui donne le fond de la pastille choisie.
+const OUTIL_NU = "!bg-transparent text-ardoise hover:!bg-seg-on hover:text-encre";
 
 /** Une ligne de réglage : le nom et sa note à gauche, les choix à droite. */
 function Reglage({ titre, note, children }) {
@@ -79,36 +81,24 @@ function Pastille({ couleur, actif, nom, onClick, theme, fond = null }) {
  * La couleur d'accent (9 oct. 2026 ; en pastilles rondes depuis la refonte du 25 nov.) : les teintes proposées, la
  * couleur enregistrée (« Ma couleur »), et la roue qui ouvre le sélecteur, un aperçu, puis « Enregistrer la couleur ».
  */
-function ChoixAccent({ prefs, changer, theme }) {
-  const [ouvert, setOuvert] = useState(false);
-  const [brouillon, setBrouillon] = useState(() => prefs.accent_perso || accentHex(prefs.accent, theme));
-  const perso = /^#/.test(String(prefs.accent || ""));
-  const nomActif = perso ? "Ma couleur" : (OPTIONS.accent.find(([c]) => c === prefs.accent)?.[1] || "");
+function ChoixAccent({ prefs, changer }) {
+  // Les cinq couleurs de l'application, celles de la carte du profil (5 déc. 2026, Jules : « la couleur d'accent reprend
+  // juste les couleurs qu'on a, comme dans la carte du profil admin ; on choisit Prusse, on voit Prusse, pas de seconde
+  // couleur ») : la couleur choisie est celle du halo et de la page (`halo_teinte`), et l'accent revient à son défaut.
+  // Plus de palette de onze teintes ni de roue.
+  const nom = OPTIONS.halo_teinte.find(([v]) => v === prefs.halo_teinte)?.[1] || "Basalte";
   return (
-    <Rangee titre="Couleur d'accent" note={`${nomActif} · boutons, liens, états actifs et pastilles.`} pile>
-      <div className="flex flex-wrap items-center gap-3">
-        {OPTIONS.accent.map(([cle, nom]) => (
-          <Pastille key={cle} nom={nom} couleur={accentHex(cle, theme)} actif={cle === prefs.accent} theme={theme} onClick={() => { changer({ accent: cle }); setOuvert(false); }} />
+    <Rangee titre="Couleur" note={`${nom} · le halo, les graphiques et les touches de couleur de l'application.`} pile>
+      <div role="radiogroup" aria-label="Couleur de l'application" className="flex flex-wrap items-center gap-2">
+        {OPTIONS.halo_teinte.map(([v, mot]) => (
+          <span key={v} className="flex flex-col items-center gap-1.5">
+            <button type="button" role="radio" aria-checked={prefs.halo_teinte === v} aria-label={mot} title={mot} data-teinte={v}
+              onClick={() => changer({ halo_teinte: v, accent: "blanc" })}
+              className="k-carte-profil-pastille !h-10 !w-10 transition-transform hover:scale-105"><span /></button>
+            <span className={`text-[12px] ${prefs.halo_teinte === v ? "text-encre" : "text-ardoise"}`}>{mot}</span>
+          </span>
         ))}
-        {prefs.accent_perso && <Pastille nom="Ma couleur" couleur={prefs.accent_perso} actif={perso} theme={theme} onClick={() => { changer({ accent: prefs.accent_perso }); setOuvert(false); }} />}
-        <span className="mx-1 h-6 w-px bg-trait" aria-hidden="true" />
-        <Pastille nom="Personnaliser" actif={false} theme={theme} onClick={() => { setBrouillon(prefs.accent_perso || accentHex(prefs.accent, theme)); setOuvert((x) => !x); }}
-          fond="conic-gradient(from 0deg, hsl(0 85% 60%), hsl(60 85% 60%), hsl(120 85% 55%), hsl(180 85% 55%), hsl(240 85% 65%), hsl(300 85% 62%), hsl(360 85% 60%))" />
       </div>
-      {ouvert && (
-        <div className="mt-4 flex w-full flex-wrap items-start gap-6 rounded-[14px] border border-trait p-4 duration-200 animate-in fade-in-0">
-          <SelecteurCouleur valeur={brouillon} onChoisir={setBrouillon} />
-          <div className="flex flex-col gap-3">
-            <span className="text-[12px] text-brume">Aperçu</span>
-            <span className="inline-flex h-10 items-center rounded-full px-5 text-[14px]" style={{ background: brouillon, color: theme === CLAIR ? "rgb(255 255 255)" : "rgb(0 0 0 / .78)" }}>Valider · 4 étapes</span>
-            <span className="text-[14px]" style={{ color: brouillon }}>Un lien, un état actif</span>
-            <span className="mt-2 flex gap-2">
-              <button type="button" onClick={() => { changer({ accent: brouillon, accent_perso: brouillon }); setOuvert(false); }} className="h-9 rounded-full bg-encre px-4 text-[13.5px] text-fond hover:opacity-90">Enregistrer la couleur</button>
-              <button type="button" onClick={() => setOuvert(false)} className="h-9 rounded-full border border-trait px-4 text-[13.5px] text-craie hover:text-encre" style={{ background: "transparent" }}>Annuler</button>
-            </span>
-          </div>
-        </div>
-      )}
     </Rangee>
   );
 }
@@ -300,7 +290,7 @@ export default function Personnalisation() {
       ) : (
       <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="m-0 text-[34px] font-normal leading-[1.05] tracking-[-0.02em] text-encre max-md:text-[26px]">Paramètres</h1>
+          <h1 className="k-titre-page m-0 text-encre">Paramètres</h1>
           <p className="m-0 mt-2 max-w-[62ch] text-[14px] leading-[1.6] text-craie">Votre profil, puis vos réglages. Tout s'applique tout de suite, et vous suit d'un appareil à l'autre.</p>
         </div>
         <span className={`text-[12.5px] ${etat === "erreur" ? "text-alerte" : "text-brume"}`}>{etatMot}</span>
@@ -311,36 +301,39 @@ export default function Personnalisation() {
       {/* Tout à droite, Modèles et Suivi (14 nov. 2026, Jules : « dans Paramètres, un onglet tout à droite pour Suivi, un
           autre pour Modèles ») : ils ouvrent leur page ; Intelligence et Automatismes aussi, pour qui les a. */}
       {large ? (
+        // Les onglets en pastilles rondes séparées, comme Graphiques / Revente du simulateur (6 déc. 2026, Jules : « redesigne
+        // la partie Feedback et Mon profil ») : la section ouverte sur `seg-on` ; à droite, les outils en pastilles nues.
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <Filtres label="Sections du compte" valeur={section} onChange={choisir} options={sections.map(([k, mot]) => [k, mot])} />
+          <div role="tablist" aria-label="Sections du compte" className="flex flex-wrap items-center gap-1.5">
+            {sections.map(([k, mot]) => (
+              <button key={k} type="button" role="tab" aria-selected={section === k} onClick={() => choisir(k)} className="k-pastille-ronde k-pastille-ronde--texte">{mot}</button>
+            ))}
+          </div>
           {/* À droite, les outils de qui gère les accès : ses sections, puis Modèles, Intelligence, Automatismes et le mode
               téléphone (25 nov. 2026). */}
           {(outils.length > 0 || (admin && !vueClient && !vueMandataire && !!user?.gere_les_acces)) && (
-            <div className="flex flex-wrap gap-0.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               {outils.map(([k, mot]) => (
                 <button key={k} type="button" onClick={() => choisir(k)} aria-pressed={section === k}
-                  className={`inline-flex h-8 items-center rounded-full px-3 text-[13px] transition-colors ${section === k ? "bg-rail-actif text-encre" : "text-craie hover:bg-relief hover:text-encre"}`}
-                  style={section === k ? undefined : { background: "transparent" }}>{mot}</button>
+                  className={`k-pastille-ronde k-pastille-ronde--texte ${section === k ? "" : OUTIL_NU}`}>{mot}</button>
               ))}
               {admin && !vueClient && !vueMandataire && !!user?.gere_les_acces && GROUPE_PARAMETRES.entrees.filter((e) => !["Personnalisation", "Monitoring"].includes(e.cle) && !masquesDe(user?.email).includes(e.cle) && !(user?.pages_fermees || []).includes(e.cle))
                 .map((e) => (
-                  <Link key={e.cle} to={createPageUrl(e.cle)} onMouseEnter={() => prechargerAuSurvol(e.cle)} onFocus={() => prechargerAuSurvol(e.cle)} className="inline-flex h-8 items-center rounded-full px-3 text-[13px] text-craie transition-colors hover:bg-relief hover:text-encre">{e.label}</Link>
+                  <Link key={e.cle} to={createPageUrl(e.cle)} onMouseEnter={() => prechargerAuSurvol(e.cle)} onFocus={() => prechargerAuSurvol(e.cle)} className={`k-pastille-ronde k-pastille-ronde--texte ${OUTIL_NU}`}>{e.label}</Link>
                 ))}
               {!!user?.gere_les_acces && !estApercuTelephone() && (
                 <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("klocka:mode-telephone", { detail: { depart: createPageUrl("Dashboard") } }))} title="L'application comme sur un téléphone, depuis cet ordinateur"
-                  className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] text-craie transition-colors hover:bg-relief hover:text-encre max-md:hidden" style={{ background: "transparent" }}>
-                  <Smartphone className="h-3.5 w-3.5" />Mode téléphone
+                  className={`k-pastille-ronde k-pastille-ronde--texte max-md:hidden ${OUTIL_NU}`}>
+                  Mode téléphone
                 </button>
               )}
             </div>
           )}
         </div>
       ) : (
-      <nav className="mb-6 inline-flex max-w-full gap-1 overflow-x-auto rounded-full border border-trait bg-surface-pleine/60 p-[5px] backdrop-blur-xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Sections du compte">
+      <nav className="mb-6 flex max-w-full gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Sections du compte">
         {sections.map(([k, mot]) => (
-          <button key={k} type="button" onClick={() => choisir(k)} aria-pressed={section === k}
-            className={`inline-flex h-9 flex-none items-center rounded-full border-0 px-4 text-[14px] transition-colors ${section === k ? "bg-encre text-fond" : "text-craie hover:text-encre"}`}
-            style={section === k ? undefined : { background: "transparent" }}>{mot}</button>
+          <button key={k} type="button" onClick={() => choisir(k)} aria-pressed={section === k} className="k-pastille-ronde k-pastille-ronde--texte flex-none">{mot}</button>
         ))}
       </nav>
       )}

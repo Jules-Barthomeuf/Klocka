@@ -4,7 +4,7 @@ import { Check, Info, Loader2, RotateCw, Star } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/avis";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Anneau, Barres, Calendrier, ClassementVacance, Fourchettes, Frise, Jauge, Legende, PointsSurAxe } from "@/components/outils/visuels";
+import { Anneau, Barres, Calendrier, ClassementVacance, Fourchettes, Frise, Jauge, Legende, PointsSurAxe, noteFourchettes } from "@/components/outils/visuels";
 import { SOURCE_REPERES, lignesVacance, phraseVacance } from "@/lib/vacance-reperes";
 import { cleOutilsDossier, marquerVu, useOutilsDossier } from "@/components/analyse/ControlesHorsDocuments";
 import { MOT, montants, sansCode, suiteCourte, teteEtSuite, teteProcedure } from "@/lib/marche-texte";
@@ -109,7 +109,7 @@ function Entete({ o, onRelancer, onVerifier, relance, apercu }) {
       {/* Le nom de l'outil, de la taille du nom de la partie (20 px) ; ni la question ni la date (12 nov. 2026, Jules). */}
       <h2 className="m-0 text-[20px] font-normal text-encre">{o.nom}</h2>
       {l?.statut === "en_cours" && <span className="text-[12.5px] text-brume">En cours…</span>}
-      {o.a_relancer && <span className="text-[12.5px] text-menthe" title={o.a_relancer}>À relancer</span>}
+      {/* Plus de « À relancer » à côté du nom (5 déc. 2026, Jules : « ça j'aime pas ») ; « Relancer » reste à droite. */}
       {!apercu && (
         <span className="ml-auto flex items-center gap-0.5">
           <button type="button" onClick={() => onRelancer([o.cle])} disabled={relance || l?.statut === "en_cours"} aria-label={`Relancer ${o.nom}`} title="Relire cet outil avec les chiffres du dossier" className={GESTE} style={{ background: "transparent" }}>{l?.statut === "en_cours" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCw className="h-3.5 w-3.5" />}Relancer</button>
@@ -327,6 +327,8 @@ export function BlocLoyer({ pts }) {
   const ecart = d.loyer_m2 > 0 ? Math.round((d.loyer_m2 / d.marche_m2 - 1) * 100) : null;
   const couleur = ecart == null ? "text-brume" : p.statut === "alerte" ? "text-alerte" : p.statut === "a_voir" ? "text-menthe" : "text-encre";
   const ancienne = String(p.resultat || "").match(/lecture Equimmox du .+$/)?.[0];
+  const lignesLoyer = niveaux.map(([k, n]) => ({ nom: ECHELLE[k] || k, bas: n.basse, moyenne: n.moyenne, haut: n.haute }));
+  const note = niveaux.length ? noteFourchettes(lignesLoyer) : null;
   return (
     <div className={GRILLE[1]}>
       <div className={GRILLE[2]}>
@@ -334,10 +336,14 @@ export function BlocLoyer({ pts }) {
         <div className={CELLULE}><PartieLoyer statut={p.statut} libelle="Écart au marché" chiffre={ecart == null ? "—" : ecart === 0 ? "au marché" : `${ecart > 0 ? "+" : "−"}${Math.abs(ecart)} %`} suite={ecart == null ? null : Math.abs(ecart) <= 15 ? "dans le marché" : ecart > 0 ? "au-dessus du marché : le loyer risque de baisser au renouvellement" : "sous le marché : marge à la hausse au renouvellement"} classe={couleur} /></div>
       </div>
       <div className={CELLULE}>
-        {niveaux.length > 0 && <Fourchettes lignes={niveaux.map(([k, n]) => ({ nom: ECHELLE[k] || k, bas: n.basse, moyenne: n.moyenne, haut: n.haute }))} bien={d.loyer_m2 ?? null} unite={(v) => `${v} €/m²`} />}
+        {niveaux.length > 0 && <Fourchettes sansNote lignes={lignesLoyer} bien={d.loyer_m2 ?? null} unite={(v) => `${v} €/m²`} />}
         {/* Plus de ligne « Chiffres d'Equimmox tels quels » ni de « Source : » en clair (12 nov. 2026, Jules) : la source
-            passe dans le « i », la page lue s'ouvre par « Voir source ». */}
-        <Source lien={p.lien} texte={`Source : ${p.source || "Equimmox"}, baux de commerce existants${ancienne ? ` · ${ancienne}` : ""}`} />
+            passe dans le « i », la page lue s'ouvre par « Voir source ». La phrase des moyennes hors fourchette sur la
+            même ligne que « Voir source » (5 déc. 2026, Jules). */}
+        <div className="mt-auto flex items-end justify-between gap-4">
+          {note ? <p className="m-0 min-w-0 flex-1 text-[12.5px] leading-[1.45] text-ardoise">{note}</p> : <span />}
+          <Source enBas={false} lien={p.lien} texte={`Source : ${p.source || "Equimmox"}, baux de commerce existants${ancienne ? ` · ${ancienne}` : ""}`} />
+        </div>
       </div>
     </div>
   );

@@ -131,6 +131,8 @@
     {
       "resources": [
         "polices/instrument-sans.woff2",
+        "polices/inter.woff2",
+        "polices/dm-sans.woff2",
         "fenetre.html"
       ],
       "matches": [

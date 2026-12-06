@@ -7,6 +7,7 @@ import { Records } from '../db.js';
 import { filtrerListe, verdictAcces, visiblePar } from '../acces-entites.js';
 import { currentUser, normEmail, ok, retirerChampsProteges, sansSecret, wrap } from '../contexte.js';
 import { ecrireCompte } from '../famille.js';
+import { listerProjets } from '../projets-liste.js';
 
 // L'entité User est traitée à part : ses enregistrements portent l'empreinte du
 // mot de passe et le rôle. On les nettoie en lecture, et on interdit d'y
@@ -38,26 +39,27 @@ export function monterEntites(app) {
   // La liste des Projets par pages (30 oct. 2026, Jules : « que les plus récents ») : 20 par page, le plus récent
   // d'abord, la recherche et les archivés filtrés ici ; la page n'envoie plus les centaines de projets d'un coup.
   // Mêmes droits que la liste générique.
-  app.get('/api/projets/page', wrap((req, res) => {
+  app.get('/api/projets/page', wrap(async (req, res) => {
     const user = accesEntite(req, res, 'Project');
     if (!user) return;
-    const PAR_PAGE = 20;
-    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
-    const q = String(req.query.q || '').trim().toLowerCase();
-    const archives = req.query.archives === '1';
-    const statut = String(req.query.statut || 'all');
     const visibles = filtrerListe(user, 'Project', Records.list('Project', { sort: '-created_date' }));
-    const gardes = visibles.filter((p) => (archives ? p.archived : !p.archived)
-      && (statut === 'all' || p.statut === statut)
-      && (!q || [p.titre, p.adresse_complete, p.client_email].some((x) => String(x || '').toLowerCase().includes(q))));
-    ok(res, {
-      projets: gardes.slice((page - 1) * PAR_PAGE, page * PAR_PAGE),
-      total: gardes.length,
-      page,
-      par_page: PAR_PAGE,
-      nb_projets: visibles.length,
-      nb_archives: visibles.filter((p) => p.archived).length,
-    });
+    // Les clients possibles de chaque projet en cours (le même rapprochement que /api/monday/projets/clients), pour le
+    // sélecteur Avec clients / Sans client et le tri par clients ; rien si le CRM n'est pas configuré.
+    const clientsParProjet = {};
+    try {
+      const { mondayConfigure } = await import('../monday.js');
+      if (mondayConfigure()) {
+        const { investisseursPourProjet } = await import('../deal/monday-sync.js');
+        for (const p of visibles) {
+          if (p.archived) continue;
+          const n = (await investisseursPourProjet(p)).length;
+          if (n) clientsParProjet[p.id] = n;
+        }
+      }
+    } catch { /* la liste reste servie sans les clients */ }
+    // « archives=1 » : l'ancienne adresse des archivés, gardée.
+    const vue = req.query.vue || (req.query.archives === '1' ? 'archives' : 'tous');
+    ok(res, listerProjets(visibles, { ...req.query, vue }, clientsParProjet));
   }));
   app.get('/api/entities/:entity', wrap((req, res) => {
     const { entity } = req.params;

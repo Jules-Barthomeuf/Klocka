@@ -43,7 +43,7 @@ export default function AdminModeleZone() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="m-0 text-[11px] uppercase tracking-[.14em] text-brume">Off-market · mode Simple</p>
-          <h1 className="m-0 mt-1 text-[26px] font-normal leading-[1.15] text-encre">Modèle Zone</h1>
+          <h1 className="k-titre-page m-0 mt-1 text-encre">Modèle Zone</h1>
           <p className="m-0 mt-1 text-[13.5px] text-ardoise">Version {d.actif.version} active{d.actif.type === "regles" ? " (règles, poids ajustés à chaque jugement)" : " (régression logistique)"} · depuis le {quand(d.actif.active_depuis)}</p>
         </div>
         <div className="flex gap-2">

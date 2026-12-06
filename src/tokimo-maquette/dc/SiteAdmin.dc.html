@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Tokimo Admin — Site</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300..700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button,input,select{font-family:inherit}
+@keyframes tkPulse{0%{box-shadow:0 0 0 0 rgba(97,206,166,0.55)}70%{box-shadow:0 0 0 8px rgba(97,206,166,0)}100%{box-shadow:0 0 0 0 rgba(97,206,166,0)}}
+@keyframes tkRollDown{from{transform:translateY(-1em)}to{transform:translateY(0)}}
+@keyframes tkRollUp{from{transform:translateY(0)}to{transform:translateY(-1em)}}
+@keyframes tkPop{0%{opacity:0;transform:translateY(6px)}20%{opacity:1;transform:translateY(0)}80%{opacity:1}100%{opacity:0;transform:translateY(-10px)}}
+*{-webkit-tap-highlight-color:transparent}
+::selection{background:rgba(127,132,246,0.22)}
+button,a,label,[role=switch],input{transition:background-color .28s cubic-bezier(.22,.8,.24,1),color .28s cubic-bezier(.22,.8,.24,1),border-color .28s cubic-bezier(.22,.8,.24,1),box-shadow .32s cubic-bezier(.22,.8,.24,1),transform .22s cubic-bezier(.22,.8,.24,1),filter .28s cubic-bezier(.22,.8,.24,1),opacity .28s cubic-bezier(.22,.8,.24,1)}
+button:hover,label:hover{filter:var(--tk-btn-hover)}
+button:active,a:active,label:active{transform:scale(.97);transition-duration:.12s}
+button[aria-disabled=true]:hover{filter:none}
+button[aria-disabled=true]:active{transform:none}
+a:hover{opacity:1}
+:focus{outline:none}
+:focus-visible{outline:2px solid var(--tk-ring);outline-offset:2px}
+input:focus-visible{outline:none;box-shadow:0 0 0 2px var(--tk-ring)}
+tbody tr{transition:background-color .25s cubic-bezier(.22,.8,.24,1)}
+tbody tr:hover{background-color:var(--tk-hover)}
+section a:hover,section > div > a:hover{background-color:var(--tk-hover)}
+button[style*="min-height: 210px"]:hover{transform:translateY(-3px);box-shadow:0 14px 34px var(--tk-shadow);filter:none}
+button[style*="min-height: 210px"]:active{transform:translateY(-1px) scale(.99)}
+[role=switch] span{transition:left .34s cubic-bezier(.22,.8,.24,1),background-color .3s cubic-bezier(.22,.8,.24,1)!important}
+aside{animation:tkSlideIn .46s cubic-bezier(.22,.8,.24,1) both}
+div[aria-hidden="true"][style*="inset: 0"]{animation:tkFade .36s cubic-bezier(.22,.8,.24,1) both}
+div[role=status]{animation:tkToast .42s cubic-bezier(.22,.8,.24,1) both}
+main > div{animation:tkPage .5s cubic-bezier(.22,.8,.24,1) both}
+main > div > div > div[style*="order:"]{animation:tkRise .55s cubic-bezier(.22,.8,.24,1) both}
+main > div > div > div[style*="order: 1;"]{animation-delay:.04s}
+main > div > div > div[style*="order: 2;"]{animation-delay:.08s}
+main > div > div > div[style*="order: 3;"]{animation-delay:.12s}
+main > div > div > div[style*="order: 4;"]{animation-delay:.16s}
+main > div > div > div[style*="order: 5;"]{animation-delay:.2s}
+main > div > div > div[style*="order: 6;"]{animation-delay:.24s}
+@keyframes tkSlideIn{from{opacity:0;transform:translateX(28px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes tkFade{from{opacity:0}to{opacity:1}}
+@keyframes tkToast{from{opacity:0;transform:translate(-50%,14px) scale(.98)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes tkPage{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes tkRise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}
+.sa-grid{display:grid;grid-template-columns:288px minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width: 1100px){.sa-grid{grid-template-columns:1fr}}
+.sa-sec{transition:background-color .25s}
+.sa-sec:hover{background:var(--tk-hover)}
+.sa-frame{scroll-behavior:smooth}
+.sa-field{transition:box-shadow .3s,background-color .3s}
+.sa-spin{animation:saSpin .8s linear infinite}
+@keyframes saSpin{to{transform:rotate(360deg)}}
+.sa-in{animation:saIn .5s cubic-bezier(.22,.8,.24,1) both}
+@keyframes saIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+</style>
+</helmet>
+<div style="zoom: {{t.zoom}}; min-height: {{t.minH}}; position: relative; overflow: hidden; display: flex; flex-wrap: wrap; font-family: 'DM Sans', system-ui, sans-serif; color: {{t.text}}; background: {{t.bg}}; transition: background .45s cubic-bezier(.22,.8,.24,1), color .45s cubic-bezier(.22,.8,.24,1); --tk-hover: {{t.hover}}; --tk-ring: {{t.ring}}; --tk-shadow: {{t.shadow}}; --tk-btn-hover: {{t.btnHover}}">
+<div aria-hidden="true" style="position: absolute; top: -280px; left: 50%; margin-left: -440px; width: 880px; height: 580px; border-radius: 50%; background: radial-gradient(closest-side, {{t.glow}}, transparent)"></div>
+
+<div style="position: relative; flex: 0 0 272px; min-width: 0"><dc-import name="Sidebar" page="Site" dark="{{dark}}" on-go="{{navTo}}" hint-size="272px,900px"></dc-import></div>
+
+<main style="position: relative; flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 24px 32px 56px 8px">
+<div style="width: 100%">
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 24px">
+<div style="display: flex; flex-direction: column; gap: 2px; margin-right: auto"><h1 style="margin: 0; font-size: 28px; font-weight: 500; letter-spacing: -0.4px">Site</h1><span style="font-size: 15px; color: {{t.sub}}">Page d’accueil · tokimo.eu</span></div>
+<span role="status" style="{{statusStyle}}"><span aria-hidden="true" style="{{statusDot}}"></span>{{statusText}}</span>
+<sc-if value="{{dirty}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{discard}}" style="height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: transparent; color: {{t.sub}}; font-size: 15px; font-weight: 500; cursor: pointer">Annuler les modifications</button></sc-if>
+<button type="button" onClick="{{viewSite}}" style="height: 44px; padding: 0 18px 0 14px; border: 0; border-radius: 22px; background: {{t.soft}}; color: {{t.text}}; font-size: 15px; font-weight: 500; display: flex; align-items: center; gap: 8px; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5"></path></svg>Voir le site</button>
+<button type="button" onClick="{{publish}}" aria-disabled="{{pubDisabled}}" style="{{publishStyle}}"><sc-if value="{{publishing}}" hint-placeholder-val="{{ false }}"><svg class="sa-spin" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 11-9-9"></path></svg></sc-if><sc-if value="{{notPublishing}}" hint-placeholder-val="{{ true }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"></path></svg></sc-if>{{publishLabel}}</button>
+<button type="button" onClick="{{toggle}}" aria-label="{{toggleLabel}}" aria-pressed="{{pressed}}" style="width: 44px; height: 44px; border: 0; border-radius: 22px; background: {{t.soft}}; color: {{t.text}}; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{themeIcon}}"></path></svg></button>
+<dc-import name="Profil" dark="{{dark}}" on-toggle-dark="{{toggle}}" hint-size="44px,44px"></dc-import>
+</header>
+
+<div class="sa-grid">
+<div role="region" aria-label="Sections de la page" style="display: flex; flex-direction: column; gap: 12px; position: sticky; top: 16px">
+<div style="background: {{t.card}}; border-radius: 20px; padding: 10px">
+<div style="display: flex; align-items: baseline; justify-content: space-between; padding: 8px 10px 10px"><span style="font-size: 16px; font-weight: 500">Sections</span><span style="font-size: 13px; color: {{t.sub}}">{{visibleCount}}</span></div>
+<sc-for list="{{sections}}" as="s" hint-placeholder-count="13">
+<div class="sa-sec" style="display: flex; align-items: center; gap: 10px; padding: 4px 4px 4px 10px; border-radius: 12px">
+<button type="button" onClick="{{s.go}}" style="flex: 1; min-width: 0; height: 36px; border: 0; background: transparent; color: {{s.color}}; font-size: 14px; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 0"><span style="{{s.numStyle}}">{{s.num}}</span><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{s.name}}</span><span style="{{s.dotStyle}}"></span></button>
+<sc-if value="{{s.locked}}" hint-placeholder-val="{{ false }}"><span title="Toujours visible" style="width: 36px; display: flex; justify-content: center; color: {{t.sub}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="Toujours visible"><path d="M6 11V8a6 6 0 0112 0v3M5 11h14v10H5z"></path></svg></span></sc-if>
+<sc-if value="{{s.toggleable}}" hint-placeholder-val="{{ true }}"><button type="button" role="switch" aria-checked="{{s.on}}" aria-label="{{s.toggleLabel}}" onClick="{{s.toggle}}" style="width: 36px; height: 22px; flex: 0 0 auto; border: 0; padding: 0; border-radius: 11px; background: {{s.track}}; position: relative; cursor: pointer"><span style="{{s.knob}}"></span></button></sc-if>
+</div>
+</sc-for>
+</div>
+<div style="background: {{t.card}}; border-radius: 20px; padding: 16px 18px 8px">
+<span style="font-size: 16px; font-weight: 500">Publications</span>
+<div style="display: flex; flex-direction: column; margin-top: 6px"><sc-for list="{{history}}" as="h" hint-placeholder-count="3"><div style="display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: {{h.border}}"><span aria-hidden="true" style="{{h.dot}}"></span><span style="display: flex; flex-direction: column; gap: 1px; min-width: 0"><span style="font-size: 14px">{{h.at}}</span><span style="font-size: 13px; color: {{t.sub}}">{{h.sub}}</span></span></div></sc-for></div>
+</div>
+</div>
+
+<section aria-label="Aperçu de la page d’accueil" style="background: {{t.card}}; border-radius: 22px; overflow: hidden; min-width: 0">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid {{t.line}}">
+<div role="group" aria-label="Mode" style="display: flex; padding: 3px; border-radius: 20px; background: {{t.soft}}"><sc-for list="{{modes}}" as="m" hint-placeholder-count="2"><button type="button" aria-pressed="{{m.pressed}}" onClick="{{m.pick}}" style="{{m.style}}">{{m.label}}</button></sc-for></div>
+<div role="group" aria-label="Appareil" style="display: flex; padding: 3px; border-radius: 20px; background: {{t.soft}}"><sc-for list="{{devices}}" as="d" hint-placeholder-count="2"><button type="button" aria-pressed="{{d.pressed}}" onClick="{{d.pick}}" aria-label="{{d.label}}" style="{{d.style}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{d.icon}}"></path></svg>{{d.label}}</button></sc-for></div>
+<span style="margin: 0 auto; height: 34px; padding: 0 14px; border-radius: 17px; background: {{t.soft2}}; display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: {{t.sub}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11V8a6 6 0 0112 0v3M5 11h14v10H5z"></path></svg><span style="color: {{t.text}}">tokimo.eu</span><span style="{{draftBadge}}">{{draftLabel}}</span></span>
+<span style="font-size: 13px; color: {{t.sub}}">{{hint}}</span>
+</div>
+<div class="sa-frame" id="sa-frame" style="height: 920px; overflow: auto; background: {{frameBg}}; display: flex; justify-content: center; padding: {{framePad}}">
+<div style="{{innerStyle}}"><dc-import name="SiteTokimo" scale="{{hundred}}" editable="{{editFlag}}" content="{{draftJson}}" on-edit="{{onEdit}}" hint-size="100%,7400px"></dc-import></div>
+</div>
+</section>
+</div>
+</div>
+</main>
+
+<sc-if value="{{editOpen}}" hint-placeholder-val="{{ false }}">
+<aside aria-label="Modifier les textes" style="position: fixed; top: 16px; right: 16px; bottom: 16px; width: 460px; max-width: calc(100vw - 32px); box-sizing: border-box; z-index: 21; background: {{t.panel}}; border-radius: 24px; padding: 22px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 30px 80px rgba(0,0,0,0.22)">
+<div style="display: flex; align-items: center; gap: 12px">
+<span style="display: flex; flex-direction: column; gap: 2px; margin-right: auto"><span style="font-size: 13px; color: {{t.sub}}">Section</span><span style="font-size: 22px; font-weight: 500; letter-spacing: -0.3px">{{ed.section}}</span></span>
+<button type="button" onClick="{{closeEdit}}" aria-label="Fermer" style="width: 40px; height: 40px; border: 0; border-radius: 20px; background: {{t.card}}; color: {{t.text}}; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+</div>
+<span style="font-size: 14px; color: {{t.sub}}; line-height: 1.5">Les changements s’affichent tout de suite dans l’aperçu. Ils seront en ligne quand vous cliquerez sur Publier.</span>
+<div style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; margin: 0 -6px; padding: 4px 6px">
+<sc-for list="{{ed.fields}}" as="f" hint-placeholder-count="4">
+<div class="sa-field sa-in" style="{{f.box}}">
+<div style="display: flex; align-items: center; gap: 8px"><label for="{{f.id}}" style="font-size: 14px; font-weight: 500">{{f.label}}</label><span style="{{f.tagStyle}}">{{f.tag}}</span><sc-if value="{{f.changed}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{f.reset}}" style="margin-left: auto; height: 28px; padding: 0 10px; border: 0; border-radius: 14px; background: {{t.soft}}; color: {{t.text}}; font-size: 12px; font-weight: 500; cursor: pointer">Texte d’origine</button></sc-if></div>
+<sc-if value="{{f.multi}}" hint-placeholder-val="{{ false }}"><textarea id="{{f.id}}" rows="{{f.rows}}" value="{{f.value}}" onInput="{{f.input}}" style="{{f.inputStyle}}"></textarea></sc-if>
+<sc-if value="{{f.single}}" hint-placeholder-val="{{ true }}"><input id="{{f.id}}" type="text" value="{{f.value}}" onInput="{{f.input}}" style="{{f.inputStyle}}"></sc-if>
+</div>
+</sc-for>
+</div>
+<button type="button" onClick="{{closeEdit}}" style="height: 50px; border: 0; border-radius: 25px; background: {{t.invBg}}; color: {{t.invFg}}; font-size: 15px; font-weight: 600; cursor: pointer">Terminé</button>
+</aside>
+</sc-if>
+
+<sc-if value="{{toastOn}}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 30; display: flex; align-items: center; gap: 14px; height: 52px; padding: 0 8px 0 22px; border-radius: 26px; background: {{t.invBg}}; color: {{t.invFg}}; font-size: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); white-space: nowrap">{{toastText}}<button type="button" onClick="{{toastAction}}" style="height: 36px; padding: 0 14px; border: 0; border-radius: 18px; background: {{t.toastBtn}}; color: {{t.invFg}}; font-size: 14px; font-weight: 500; cursor: pointer">{{toastBtn}}</button></div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false,"section":"Général"},"scale":{"editor":"range","default":80,"min":60,"max":100,"step":5,"unit":"%","section":"Général"},"onNavigate":{"editor":null},"onToggleDark":{"editor":null},"halo":{"editor":"range","default":35,"min":0,"max":100,"step":5,"unit":"%","section":"Général"},"accent":{"editor":"color","default":"#7F84F6","section":"Marque"},"$preview":{"width":1440,"height":1500}}'>
+const SITE_DEF = {"heroTitle": "L’immobilier\npour tous", "heroLead": "Crowdfunding immobilier : investissez dans des projets immobiliers dès 100 €, sans frais, en quelques clics depuis votre téléphone.", "heroBadge": "Sans frais – À partir de 100 €", "heroCta1": "Commencer à investir", "heroCta2": "Financer un projet", "stat1v": "11,38 %", "stat1l": "Taux de rendement", "stat2v": "+55 M€", "stat2l": "Montant collecté", "stat3v": "15 mois", "stat3l": "Durée moyenne", "heroRisk": "Risque de perte en capital et d’illiquidité. Les performances passées ne préjugent pas des performances futures.", "advKicker": "Calendrier de l’Avent Tokimo", "advTitle": "Ouvrez votre case du jour", "advSub": "Une surprise chaque jour jusqu’au 24 décembre", "advCta": "Ouvrir ma case", "projTitle": "Nos projets disponibles", "projSub": "Découvrez nos projets immobiliers actuellement disponibles sur notre plateforme de crowdfunding.", "projCta": "Voir tous les projets disponibles", "projRisk": "Investir dans le crowdfunding immobilier comporte des risques. Les rendements ne sont pas garantis et les performances passées ne présagent pas des performances futures.", "whyTitle": "Pourquoi Tokimo ?", "whySub": "Une solution simple et accessible pour investir dans l’immobilier.", "whyCta": "En savoir plus", "why1t": "Exigence et expertise", "why1d": "Nous sélectionnons nos projets après un processus d’analyse complet et rigoureux, mené par nos équipes d’experts en immobilier.", "why2t": "Cadre réglementaire", "why2d": "Tokimo est un prestataire de services de financement participatif soumis au règlement européen (UE) 2020/1503. Les flux financiers sont gérés par notre partenaire de paiement Lemonway.", "why3t": "Accessible", "why3d": "N’importe qui peut utiliser Tokimo, directement depuis son téléphone, en quelques clics et sans compétences nécessaires.", "why4t": "Rendements", "why4d": "Les projets financés sur Tokimo affichent un taux de rendement moyen de 11,38 % par an. Ce rendement n’est pas garanti : risque de perte en capital et d’illiquidité. Les performances passées ne préjugent pas des performances futures.", "stepsTitle": "Investir en 3 étapes", "stepsSub": "Utilisation sans compétences nécessaires directement depuis votre téléphone.", "stepsCta": "Créer mon compte", "step1t": "Créer votre compte", "step1d": "Créez gratuitement votre compte chez Tokimo en moins de 5 minutes et accédez à notre plateforme de crowdfunding immobilier.", "step1c": "Créer mon compte", "step2t": "Choisissez votre projet", "step2d": "Découvrez nos projets immobiliers disponibles sur notre plateforme et sélectionnez celui qui correspond le mieux à vos objectifs.", "step2c": "Voir les projets", "step3t": "Investissez dès 100 €", "step3d": "Investissez le montant de votre choix à partir de 100 € et suivez vos performances depuis votre espace Tokimo. Vos revenus sont versés automatiquement sur votre wallet, sans frais, et nous gérons votre fiscalité.", "step3c": "Charger le wallet", "regKicker": "Cadre réglementaire", "regTitle": "Une activité encadrée", "regText": "Tokimo exerce son activité dans le cadre du règlement européen (UE) 2020/1503 relatif aux prestataires de services de financement participatif. Avant tout investissement, nous vous présentons les caractéristiques et les risques de chaque projet, et vérifions l’adéquation de l’offre à votre profil (test de connaissances, simulation de capacité à supporter des pertes).", "regCta": "Consulter nos CGU", "regRisk": "Investir dans le crowdfunding immobilier comporte des risques, notamment de perte partielle ou totale du capital investi et d’illiquidité. Les rendements ne sont pas garantis. N’investissez que des sommes dont vous n’avez pas besoin à court terme et diversifiez vos placements.", "amfTitle": "Agrément PSFP", "amfText": "Prestataire de services de financement participatif agréé par l’AMF sous le numéro FP-2023-3. Cet agrément ne constitue pas une approbation des projets présentés sur la plateforme.", "acprTitle": "Autorité de Contrôle Prudentiel et de Résolution", "acprText": "Tokimo est enregistrée par l’ACPR comme agent prestataire de services de paiement de Lemonway (REGAFI n° 726788). Les fonds des investisseurs sont détenus par Lemonway, établissement de paiement agréé.", "coKicker": "Co-Invest · Collecte ouverte", "coTitle": "Le Co-Invest\nest arrivé\nsur Tokimo.", "coText": "Devenez associé de projets immobiliers dès 1 000 €. Notre premier projet en Co-Invest, à Morzine, est ouvert à l’investissement. Revivez aussi la présentation de Matthieu en replay.", "coCta1": "Investir sur Morzine", "coCta2": "Voir le replay du live", "coLink": "Plus d’infos sur le Co-Invest", "coVideo": "Avec Matthieu · Cofondateur de Tokimo", "solTitle": "Nos solutions\nd’investissement", "solSub": "Des services et des projets adaptés à chaque profil d’investisseur.", "solCta": "Créer mon compte", "srv1n": "Auto-Invest", "srv1s": "Investir sans y penser", "srv1d": "Investissez automatiquement sur les nouveaux projets selon vos critères, chaque mois sans y penser !", "srv1c": "Découvrir", "srv2n": "Compte PRO", "srv2s": "Pour votre société", "srv2d": "Placez la trésorerie de votre société dans nos projets immobiliers pour optimiser son rendement.", "srv2c": "Ouvrir un compte", "srv3n": "Compte Enfant", "srv3s": "Pour l’avenir de vos enfants", "srv3d": "Préparez l’avenir de vos enfants dès aujourd’hui.", "srv3c": "Ouvrir un compte", "srv4n": "Bonus Invest", "srv4s": "Votre attente rémunérée", "srv4d": "Jusqu’à 3 % par an entre votre souscription et la fin de la collecte, en plus des intérêts du projet.", "srv4c": "Découvrir", "type1n": "Obligations", "type1s": "Prêtez, percevez des intérêts · dès 100 €", "type1d": "Prêtez à des professionnels de l’immobilier pour financer leurs opérations et percevez des intérêts sur une durée définie.", "type1c": "Investir", "type2n": "Co-Invest", "type2s": "Devenez associé · dès 1 000 €", "type2d": "Investissez en Equity : devenez associé de projets immobiliers et participez à la création de valeur aux côtés de Tokimo.", "type2c": "Découvrir Co-Invest", "faqTitle": "Vos questions fréquentes", "faqSub": "Une question ? On est là pour vous aider.", "faqIntro": "Retrouvez ici les réponses aux questions les plus fréquemment posées. Et si vous ne trouvez pas ce que vous cherchez, écrivez-nous directement à contact@tokimo.eu, nous serons ravis de vous répondre.", "q1": "Est-ce que c’est gratuit ?", "a1": "Oui, l’utilisation de Tokimo est 100 % gratuite pour nos investisseurs. Nous ne facturons aucun frais sur vos investissements.", "q2": "Qu’est-ce qu’une obligation ?", "a2": "Il s’agit d’un instrument financier qui prouve un prêt contracté entre un particulier et une entreprise, ou deux entreprises. Grâce à cela, vous pouvez prêter votre argent au porteur de projet, qui en échange s’engage à vous rembourser avec des intérêts.", "q3": "Quelle est la fiscalité qui s’applique ?", "a3": "Si vous investissez en tant que personne physique, vous êtes soumis à la Flat Tax (environ 30 %). Dans ce cas, nous déclarons et prélevons automatiquement vos revenus vis-à-vis des impôts. Vous n’avez rien à faire.\n\nEn tant que personne morale, cela dépend de votre régime fiscal.", "q4": "Quels sont les risques et comment Tokimo est-elle encadrée ?", "a4": "Investir dans le crowdfunding immobilier comporte un risque de perte partielle ou totale du capital investi et un risque d’illiquidité. Tokimo exerce en tant que prestataire de services de financement participatif dans le cadre du règlement européen (UE) 2020/1503, et les flux financiers sont gérés par notre partenaire Lemonway, établissement de paiement agréé.", "learnTitle": "Se former avec Tokimo", "learnSub": "Une éducation financière gratuite et accessible pour tous.", "learnCta": "Lire les articles", "guideTitle": "Recevez gratuitement notre guide de l’investisseur !", "guideSub": "Le Guide ultime de l’immobilier by Tokimo, édition 2026, directement dans votre boîte mail.", "guideCta": "Recevoir le guide", "finKicker": "France & International", "finTitle": "Un projet immobilier à financer ?", "finText": "Financer une opération immobilière chez Tokimo se fait en seulement 3 étapes, avec une équipe d’experts qui vous accompagnent jusqu’à sa réussite.", "fin1": "Vous proposez votre projet", "fin2": "Notre équipe l’analyse", "fin3": "Vous recevez le financement", "finCta": "Proposer mon projet", "footTag": "Tokimo, l’investissement immobilier pour tous", "footAmf": "Prestataire de services de financement participatif agréé auprès de l’Autorité française des marchés financiers (AMF).", "footAcpr": "Tokimo est enregistrée sous le numéro REGAFI 726788 par l’Autorité de Contrôle Prudentiel et de Résolution (ACPR) comme agent prestataire de services de paiement de Lemonway, agréé par l’ACPR sous le numéro 726788."};
+const SITE_FIELDS = [["heroTitle", "hero", "Titre", 1], ["heroLead", "hero", "Texte d’accroche", 1], ["heroBadge", "hero", "Badge", 0], ["heroCta1", "hero", "Bouton principal", 0], ["heroCta2", "hero", "Bouton secondaire", 0], ["stat1v", "hero", "Chiffre 1", 0], ["stat1l", "hero", "Libellé du chiffre 1", 0], ["stat2v", "hero", "Chiffre 2", 0], ["stat2l", "hero", "Libellé du chiffre 2", 0], ["stat3v", "hero", "Chiffre 3", 0], ["stat3l", "hero", "Libellé du chiffre 3", 0], ["heroRisk", "hero", "Mention de risque", 1], ["advKicker", "advent", "Surtitre", 0], ["advTitle", "advent", "Titre", 0], ["advSub", "advent", "Sous-titre", 0], ["advCta", "advent", "Bouton", 0], ["projTitle", "projects", "Titre", 0], ["projSub", "projects", "Sous-titre", 1], ["projCta", "projects", "Lien", 0], ["projRisk", "projects", "Mention de risque", 1], ["whyTitle", "why", "Titre", 0], ["whySub", "why", "Sous-titre", 0], ["whyCta", "why", "Lien", 0], ["why1t", "why", "Point 1 · titre", 0], ["why1d", "why", "Point 1 · texte", 1], ["why2t", "why", "Point 2 · titre", 0], ["why2d", "why", "Point 2 · texte", 1], ["why3t", "why", "Point 3 · titre", 0], ["why3d", "why", "Point 3 · texte", 1], ["why4t", "why", "Point 4 · titre", 0], ["why4d", "why", "Point 4 · texte", 1], ["stepsTitle", "steps", "Titre", 0], ["stepsSub", "steps", "Sous-titre", 0], ["stepsCta", "steps", "Bouton", 0], ["step1t", "steps", "Étape 1 · titre", 0], ["step1d", "steps", "Étape 1 · texte", 1], ["step1c", "steps", "Étape 1 · bouton", 0], ["step2t", "steps", "Étape 2 · titre", 0], ["step2d", "steps", "Étape 2 · texte", 1], ["step2c", "steps", "Étape 2 · bouton", 0], ["step3t", "steps", "Étape 3 · titre", 0], ["step3d", "steps", "Étape 3 · texte", 1], ["step3c", "steps", "Étape 3 · bouton", 0], ["regKicker", "reg", "Surtitre", 0], ["regTitle", "reg", "Titre", 0], ["regText", "reg", "Texte", 1], ["regCta", "reg", "Bouton", 0], ["regRisk", "reg", "Avertissement", 1], ["amfTitle", "reg", "Carte 1 · titre", 0], ["amfText", "reg", "Carte 1 · texte", 1], ["acprTitle", "reg", "Carte 2 · titre", 0], ["acprText", "reg", "Carte 2 · texte", 1], ["coKicker", "coinvest", "Surtitre", 0], ["coTitle", "coinvest", "Titre", 1], ["coText", "coinvest", "Texte", 1], ["coCta1", "coinvest", "Bouton principal", 0], ["coCta2", "coinvest", "Bouton secondaire", 0], ["coLink", "coinvest", "Lien", 0], ["coVideo", "coinvest", "Légende de la vidéo", 0], ["solTitle", "solutions", "Titre", 1], ["solSub", "solutions", "Sous-titre", 0], ["solCta", "solutions", "Bouton", 0], ["srv1n", "solutions", "Service 1 · nom", 0], ["srv1s", "solutions", "Service 1 · accroche", 0], ["srv1d", "solutions", "Service 1 · texte", 1], ["srv1c", "solutions", "Service 1 · lien", 0], ["srv2n", "solutions", "Service 2 · nom", 0], ["srv2s", "solutions", "Service 2 · accroche", 0], ["srv2d", "solutions", "Service 2 · texte", 1], ["srv2c", "solutions", "Service 2 · lien", 0], ["srv3n", "solutions", "Service 3 · nom", 0], ["srv3s", "solutions", "Service 3 · accroche", 0], ["srv3d", "solutions", "Service 3 · texte", 1], ["srv3c", "solutions", "Service 3 · lien", 0], ["srv4n", "solutions", "Service 4 · nom", 0], ["srv4s", "solutions", "Service 4 · accroche", 0], ["srv4d", "solutions", "Service 4 · texte", 1], ["srv4c", "solutions", "Service 4 · lien", 0], ["type1n", "solutions", "Type 1 · nom", 0], ["type1s", "solutions", "Type 1 · accroche", 0], ["type1d", "solutions", "Type 1 · texte", 1], ["type1c", "solutions", "Type 1 · bouton", 0], ["type2n", "solutions", "Type 2 · nom", 0], ["type2s", "solutions", "Type 2 · accroche", 0], ["type2d", "solutions", "Type 2 · texte", 1], ["type2c", "solutions", "Type 2 · bouton", 0], ["faqTitle", "faq", "Titre", 0], ["faqSub", "faq", "Sous-titre", 0], ["faqIntro", "faq", "Introduction", 1], ["q1", "faq", "Question 1", 0], ["a1", "faq", "Réponse 1", 1], ["q2", "faq", "Question 2", 0], ["a2", "faq", "Réponse 2", 1], ["q3", "faq", "Question 3", 0], ["a3", "faq", "Réponse 3", 1], ["q4", "faq", "Question 4", 0], ["a4", "faq", "Réponse 4", 1], ["learnTitle", "learn", "Titre", 0], ["learnSub", "learn", "Sous-titre", 0], ["learnCta", "learn", "Bouton", 0], ["guideTitle", "guide", "Titre", 0], ["guideSub", "guide", "Texte", 1], ["guideCta", "guide", "Bouton", 0], ["finKicker", "finance", "Surtitre", 0], ["finTitle", "finance", "Titre", 0], ["finText", "finance", "Texte", 1], ["fin1", "finance", "Étape 1", 0], ["fin2", "finance", "Étape 2", 0], ["fin3", "finance", "Étape 3", 0], ["finCta", "finance", "Bouton", 0], ["footTag", "footer", "Signature", 0], ["footAmf", "footer", "Mention AMF", 1], ["footAcpr", "footer", "Mention ACPR", 1]];
+const SITE_SECTIONS = [["hero", "En-tête et accroche", 1], ["advent", "Calendrier de l’Avent", 0], ["projects", "Projets disponibles", 0], ["why", "Pourquoi Tokimo", 0], ["steps", "Investir en 3 étapes", 0], ["reg", "Cadre réglementaire", 0], ["coinvest", "Co-Invest", 0], ["solutions", "Solutions d’investissement", 0], ["faq", "Questions fréquentes", 0], ["learn", "Se former", 0], ["guide", "Guide de l’investisseur", 0], ["finance", "Se financer", 0], ["footer", "Pied de page", 1]];
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    const read = (k) => { try { const v = JSON.parse(window.localStorage.getItem(k) || 'null'); return v && typeof v === 'object' ? v : null; } catch (e) { return null; } };
+    const pub = read('tokimo-site-published') || { texts: {}, hidden: {} };
+    const draft = read('tokimo-site-draft') || JSON.parse(JSON.stringify(pub));
+    this.state = { dark: null, draft: { texts: draft.texts || {}, hidden: draft.hidden || {} }, pub: { texts: pub.texts || {}, hidden: pub.hidden || {} }, edit: null, mode: 'edit', device: 'desktop', publishing: false, toast: null, flash: false };
+  }
+  componentDidMount() {
+    const measure = () => { try { const fr = document.getElementById('sa-frame'); if (!fr) return; const w = fr.clientWidth; if (w && Math.abs(w - (this.state.fw || 0)) > 2) this.setState({ fw: w }); } catch (e) {} };
+    this.measure = measure; measure();
+    try { if (typeof ResizeObserver === 'function') { this.ro = new ResizeObserver(measure); const fr = document.getElementById('sa-frame'); if (fr) this.ro.observe(fr); } } catch (e) {}
+    try { window.addEventListener('resize', measure); } catch (e) {}
+    this.mt = setTimeout(measure, 300);
+  }
+  componentDidUpdate() { if (this.ro && !this.roOn) { try { const fr = document.getElementById('sa-frame'); if (fr) { this.ro.observe(fr); this.roOn = true; } } catch (e) {} } }
+  componentWillUnmount() { clearTimeout(this.timer); clearTimeout(this.pubT); clearTimeout(this.mt); try { if (this.ro) this.ro.disconnect(); window.removeEventListener('resize', this.measure); } catch (e) {} }
+  showToast(text, btn, action) {
+    clearTimeout(this.timer);
+    this.setState({ toast: { text, btn: btn || 'OK', action: action || null } });
+    this.timer = setTimeout(() => this.setState({ toast: null }), 4200);
+  }
+  saveDraft(d) { try { window.localStorage.setItem('tokimo-site-draft', JSON.stringify(d)); } catch (e) {} this.setState({ draft: d }); }
+  renderVals() {
+    const P = this.props;
+    const st = this.state;
+    const accent = P.accent ?? '#7F84F6';
+    const ink = '#191C1F';
+    const dark = typeof P.onToggleDark === 'function' ? !!P.dark : (st.dark ?? (P.dark ?? false));
+    const halo = (P.halo ?? 35) / 100;
+    const a2 = (x) => Math.round(Math.max(0, Math.min(1, x)) * 255).toString(16).padStart(2, '0');
+    const t = dark
+      ? { bg: '#000000', card: ink, soft: '#2A2D31', soft2: '#22252A', panel: '#0E1012', text: '#FFFFFF', sub: '#8B8E94', invBg: '#FFFFFF', invFg: ink, toastBtn: 'rgba(0,0,0,0.10)', line: 'rgba(255,255,255,0.08)' }
+      : { bg: '#F5F5F6', card: '#FFFFFF', soft: '#EBEBED', soft2: '#F5F5F6', panel: '#EFEFF1', text: ink, sub: '#6E6E73', invBg: ink, invFg: '#FFFFFF', toastBtn: 'rgba(255,255,255,0.16)', line: 'rgba(25,28,31,0.07)' };
+    t.hover = dark ? 'rgba(255,255,255,0.045)' : 'rgba(25,28,31,0.028)'; t.ring = dark ? 'rgba(255,255,255,0.55)' : 'rgba(25,28,31,0.45)'; t.shadow = dark ? 'rgba(0,0,0,0.5)' : 'rgba(25,28,31,0.08)'; t.btnHover = dark ? 'brightness(1.14)' : 'brightness(0.955)';
+    t.zoom = String((P.scale ?? 80) / 100); t.minH = Math.round(10000 / (P.scale ?? 80)) + 'vh';
+    t.glow = accent + a2(halo * (dark ? 0.8 : 1));
+    const pill = (on) => 'height: 32px; padding: 0 14px; border: 0; border-radius: 16px; font-size: 14px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; ' + (on ? 'background: ' + t.card + '; color: ' + t.text + ';' : 'background: transparent; color: ' + t.sub + ';');
+    const green = '#61CEA6'; const amber = '#D98A12';
+
+    const draft = st.draft; const pub = st.pub;
+    const val = (d, k) => (typeof d.texts[k] === 'string' && d.texts[k] !== '') ? d.texts[k] : SITE_DEF[k];
+    const changedKeys = SITE_FIELDS.map(([k]) => k).filter((k) => val(draft, k) !== val(pub, k));
+    const changedSecs = SITE_SECTIONS.map(([id]) => id).filter((id) => !!draft.hidden[id] !== !!pub.hidden[id]);
+    const nChanges = changedKeys.length + changedSecs.length;
+    const dirty = nChanges > 0;
+    const secOf = {}; SITE_FIELDS.forEach(([k, s]) => { secOf[k] = s; });
+    const secDirty = {}; changedKeys.forEach((k) => { secDirty[secOf[k]] = true; }); changedSecs.forEach((id) => { secDirty[id] = true; });
+
+    let history = []; try { history = JSON.parse(window.localStorage.getItem('tokimo-site-history') || '[]'); } catch (e) { history = []; }
+    const hist = (history.length ? history : [{ at: '28/11/2026 à 16:42', n: 0, by: 'Administrateur', origin: true }]).slice(0, 4);
+
+    const scrollToSec = (id) => { try { const fr = document.getElementById('sa-frame'); const el = fr && fr.querySelector('#st-s-' + id); if (fr && el) { const r1 = fr.getBoundingClientRect(); const r2 = el.getBoundingClientRect(); const k = fr.offsetHeight ? r1.height / fr.offsetHeight : 1; fr.scrollTo({ top: fr.scrollTop + (r2.top - r1.top) / k - 12, behavior: 'smooth' }); } } catch (e) {} };
+    const sections = SITE_SECTIONS.map(([id, name, locked], i) => {
+      const on = !draft.hidden[id];
+      return { name, num: String(i + 1).padStart(2, '0'), locked: !!locked, toggleable: !locked, on: String(on), toggleLabel: (on ? 'Masquer ' : 'Afficher ') + name,
+        color: on ? t.text : t.sub,
+        numStyle: 'font-size: 12px; font-variant-numeric: tabular-nums; color: ' + t.sub + '; width: 18px;',
+        dotStyle: secDirty[id] ? 'width: 7px; height: 7px; flex: 0 0 auto; border-radius: 4px; background: ' + amber + ';' : 'display: none;',
+        track: on ? (dark ? '#FFFFFF' : ink) : t.soft,
+        knob: 'position: absolute; top: 3px; left: ' + (on ? '17px' : '3px') + '; width: 16px; height: 16px; border-radius: 8px; background: ' + (on ? (dark ? ink : '#FFFFFF') : '#FFFFFF') + '; box-shadow: 0 1px 3px rgba(0,0,0,0.2); transition: left .3s cubic-bezier(.22,.8,.24,1);',
+        go: () => { if (draft.hidden[id]) { this.showToast(name + ' est masquée sur le site'); return; } scrollToSec(id); },
+        toggle: () => { const h = { ...draft.hidden }; if (h[id]) delete h[id]; else h[id] = true; this.saveDraft({ ...draft, hidden: h }); } };
+    });
+    const visibleCount = sections.filter((s) => s.on === 'true').length + ' sur ' + sections.length + ' visibles';
+
+    // Panneau d’édition
+    const ek = st.edit; const eSec = ek ? secOf[ek] : null;
+    const secName = eSec ? (SITE_SECTIONS.find(([id]) => id === eSec) || [])[1] : '';
+    const fieldsOf = eSec ? SITE_FIELDS.filter(([, s]) => s === eSec) : [];
+    const ordered = ek ? fieldsOf.filter(([k]) => k === ek).concat(fieldsOf.filter(([k]) => k !== ek)) : [];
+    const setText = (k, v) => { const tx = { ...draft.texts }; if (v === SITE_DEF[k]) delete tx[k]; else tx[k] = v; this.saveDraft({ ...draft, texts: tx }); };
+    const fields = ordered.map(([k, , label, multi]) => {
+      const v = val(draft, k); const focus = k === ek; const changed = v !== SITE_DEF[k]; const unpub = v !== val(pub, k);
+      return { id: 'sa-f-' + k, label, value: v, multi: !!multi, single: !multi, rows: String(Math.min(8, Math.max(3, Math.ceil(v.length / 52)))),
+        changed, tag: unpub ? 'Non publié' : focus ? 'Sélectionné' : '', tagStyle: (unpub || focus) ? 'height: 22px; padding: 0 8px; border-radius: 11px; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; ' + (unpub ? 'background: rgba(217,138,18,0.14); color: ' + amber + ';' : 'background: ' + t.soft + '; color: ' + t.text + ';') : 'display: none;',
+        reset: () => setText(k, SITE_DEF[k]), input: (e) => setText(k, e && e.target ? e.target.value : ''),
+        box: 'padding: 14px; border-radius: 18px; display: flex; flex-direction: column; gap: 10px; background: ' + t.card + '; box-shadow: ' + (focus ? '0 0 0 2px ' + accent : 'none') + ';',
+        inputStyle: 'width: 100%; box-sizing: border-box; border: 0; border-radius: 12px; background: ' + t.soft2 + '; color: ' + t.text + '; font: inherit; font-size: 15px; line-height: 1.5; padding: ' + (multi ? '10px 12px' : '0 12px') + '; ' + (multi ? 'resize: vertical;' : 'height: 42px;') };
+    });
+
+    const doPublish = () => {
+      if (st.publishing) return;
+      if (!dirty) { this.showToast('Aucune modification à publier'); return; }
+      this.setState({ publishing: true });
+      clearTimeout(this.pubT);
+      this.pubT = setTimeout(() => {
+        const d = this.state.draft; const copy = JSON.parse(JSON.stringify(d));
+        const nw = new Date(); const at = String(nw.getDate()).padStart(2, '0') + '/' + String(nw.getMonth() + 1).padStart(2, '0') + '/' + nw.getFullYear() + ' à ' + String(nw.getHours()).padStart(2, '0') + ':' + String(nw.getMinutes()).padStart(2, '0');
+        let h = []; try { h = JSON.parse(window.localStorage.getItem('tokimo-site-history') || '[]'); } catch (e) {}
+        h.unshift({ at, n: nChanges, by: 'Administrateur' });
+        try { window.localStorage.setItem('tokimo-site-published', JSON.stringify(copy)); window.localStorage.setItem('tokimo-site-history', JSON.stringify(h.slice(0, 20))); } catch (e) {}
+        this.setState({ pub: copy, publishing: false, edit: null });
+        this.showToast('Site publié · ' + nChanges + ' modification' + (nChanges > 1 ? 's' : '') + ' en ligne', 'Voir le site', () => { this.setState({ toast: null }); if (typeof P.onNavigate === 'function') P.onNavigate('Site public'); });
+      }, 1100);
+    };
+
+    const mobile = st.device === 'mobile';
+    const editFlag = st.mode === 'edit';
+    return {
+      t, dark, dirty,
+      navTo: (target) => { if (typeof P.onNavigate === 'function') P.onNavigate(target); else this.showToast(target + ' · disponible dans la démo'); },
+      statusText: st.publishing ? 'Publication en cours…' : dirty ? nChanges + ' modification' + (nChanges > 1 ? 's' : '') + ' non publiée' + (nChanges > 1 ? 's' : '') : 'En ligne · à jour',
+      statusStyle: 'height: 36px; padding: 0 14px 0 12px; border-radius: 18px; background: ' + t.card + '; display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; color: ' + t.text + ';',
+      statusDot: 'width: 8px; height: 8px; border-radius: 4px; background: ' + (dirty || st.publishing ? amber : green) + ';',
+      discard: () => { const back = JSON.parse(JSON.stringify(pub)); this.saveDraft(back); this.setState({ edit: null }); this.showToast('Modifications annulées'); },
+      viewSite: () => { if (typeof P.onNavigate === 'function') P.onNavigate('Site public'); else this.showToast('Le site s’ouvre en plein écran dans la démo plateforme'); },
+      publish: doPublish, publishing: !!st.publishing, notPublishing: !st.publishing, pubDisabled: String(!dirty && !st.publishing),
+      publishLabel: st.publishing ? 'Publication…' : 'Publier',
+      publishStyle: 'height: 44px; padding: 0 20px 0 16px; border: 0; border-radius: 22px; font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; cursor: pointer; ' + (dirty || st.publishing ? 'background: ' + t.invBg + '; color: ' + t.invFg + ';' : 'background: ' + t.soft + '; color: ' + t.sub + ';'),
+      sections, visibleCount,
+      history: hist.map((h, i) => ({ at: h.at, sub: h.origin ? 'Version en ligne' : (h.n + ' modification' + (h.n > 1 ? 's' : '') + ' · ' + (h.by || 'Administrateur')), border: i ? '1px solid ' + t.line : '0',
+        dot: 'width: 8px; height: 8px; flex: 0 0 auto; border-radius: 4px; background: ' + (i === 0 ? green : t.soft) + ';' })),
+      modes: [['edit', 'Modifier'], ['nav', 'Naviguer']].map(([id, label]) => ({ label, pressed: String(st.mode === id), style: pill(st.mode === id), pick: () => this.setState({ mode: id, edit: id === 'nav' ? null : st.edit }) })),
+      devices: [['desktop', 'Ordinateur', 'M3 4h18v12H3zM8 20h8M12 16v4'], ['mobile', 'Mobile', 'M7 2h10v20H7zM11 18h2']].map(([id, label, icon]) => ({ label, icon, pressed: String(st.device === id), style: pill(st.device === id), pick: () => this.setState({ device: id }) })),
+      draftLabel: dirty ? 'Brouillon' : 'En ligne', draftBadge: 'height: 20px; padding: 0 8px; border-radius: 10px; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; ' + (dirty ? 'background: rgba(217,138,18,0.14); color: ' + amber + ';' : 'background: rgba(97,206,166,0.16); color: #1E9E6A;'),
+      hint: editFlag ? 'Cliquez sur un texte pour le modifier' : 'Naviguez dans le site comme un visiteur',
+      frameBg: dark ? '#0E1012' : '#E9E9EC', framePad: mobile ? '28px 0' : '0',
+      innerStyle: mobile ? 'width: 390px; flex: 0 0 390px; border-radius: 40px; overflow: hidden; clip-path: inset(0 round 40px); outline: 10px solid ' + ink + '; outline-offset: 0; box-shadow: 0 0 0 10px ' + ink + ', 0 30px 60px rgba(0,0,0,0.25); align-self: flex-start;' : (st.fw ? 'width: 1320px; flex: 0 0 1320px; zoom: ' + (st.fw / 1320).toFixed(4) + ';' : 'width: 100%; min-width: 0;'),
+      hundred: 100, editFlag, draftJson: JSON.stringify(draft),
+      onEdit: (k) => this.setState({ edit: k }),
+      editOpen: !!ek && fields.length > 0, ed: { section: secName, fields }, closeEdit: () => this.setState({ edit: null }),
+      toastOn: !!st.toast, toastText: st.toast ? st.toast.text : '', toastBtn: st.toast ? st.toast.btn : 'OK',
+      toastAction: () => { const a = st.toast && st.toast.action; clearTimeout(this.timer); this.setState({ toast: null }); if (a) a(); },
+      pressed: dark ? 'true' : 'false', toggleLabel: dark ? 'Passer en mode clair' : 'Passer en mode sombre',
+      themeIcon: dark ? 'M12 3v2M12 19v2M5 5l1.5 1.5M17.5 17.5L19 19M3 12h2M19 12h2M5 19l1.5-1.5M17.5 6.5L19 5M12 8a4 4 0 100 8 4 4 0 000-8z' : 'M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z',
+      toggle: () => { if (typeof P.onToggleDark === 'function') P.onToggleDark(); else this.setState({ dark: !dark }); }
+    };
+  }
+}
+
+</script>
+</body>
+</html>

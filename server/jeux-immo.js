@@ -275,7 +275,7 @@ export function prixM2DeLExport(lignes, { pointExcel, dateExcel }) {
     const prixM2 = Math.round(prix / surface);
     if (prixM2 < 800 || prixM2 > 30000) continue;
     vues.add(String(l.ID));
-    out.push({ id: String(l.ID), point, adresse: String(l.address || '').split(',')[0].trim() || null, ville: l.city || null, prix, surface, prix_m2: prixM2, loue: nombre(l.rent) > 0, publie_le: dateExcel(l['publication date']), retire_le: dateExcel(l.deleted_date) });
+    out.push({ id: String(l.ID), point, adresse: String(l.address || '').split(',')[0].trim() || null, ville: l.city || null, prix, surface, prix_m2: prixM2, loue: nombre(l.rent) > 0, loyer: nombre(l.rent) > 0 ? nombre(l.rent) : null, publie_le: dateExcel(l['publication date']), retire_le: dateExcel(l.deleted_date) });
   }
   return out;
 }
@@ -366,12 +366,14 @@ export async function partiePourAttente(n = 12) {
 // par partie terminée, jamais la meilleure par personne ; aux admins seuls (routes de /api/jeux).
 
 export const SCORE = 'JeuScore';
+export const JEUX = ['rue', 'rendement', 'actifs', 'bail'];
 
 /** Pure : une partie terminée lisible, ou une erreur. Les points sont ceux de l'écran (100 au plus par manche). */
 export function scoreValide({ jeu = 'rue', points, manches } = {}) {
   const n = Math.round(Number(manches));
   const p = Math.round(Number(points));
-  if (jeu !== 'rue') return { ok: false, error: 'Jeu inconnu.' };
+  // Les exercices de Se former (5 déc. 2026) : La rue, Le rendement, Deux actifs, Le bail piégé.
+  if (!JEUX.includes(jeu)) return { ok: false, error: 'Jeu inconnu.' };
   if (!(n >= 1 && n <= 12)) return { ok: false, error: 'Nombre de manches invalide.' };
   if (!(p >= 0 && p <= n * 100)) return { ok: false, error: 'Score invalide.' };
   return { ok: true, score: { jeu, points: p, sur: n * 100, manches: n } };
@@ -385,10 +387,10 @@ export function classement(scores) {
     .map((s, i) => ({ ...s, rang: i + 1 }));
 }
 
-/** Garde une partie terminée. */
-export function garderScore(corps, email) {
+/** Garde une partie terminée. `equipe` : jouée par l'équipe Klocka (les parties d'avant le 5 déc. 2026 le sont toutes). */
+export function garderScore(corps, email, { equipe = true } = {}) {
   const v = scoreValide(corps);
   if (!v.ok) return v;
-  const s = Records.create(SCORE, { ...v.score, par: String(email || '').toLowerCase(), le: new Date().toISOString() });
+  const s = Records.create(SCORE, { ...v.score, par: String(email || '').toLowerCase(), equipe: !!equipe, le: new Date().toISOString() });
   return { ok: true, score: s };
 }

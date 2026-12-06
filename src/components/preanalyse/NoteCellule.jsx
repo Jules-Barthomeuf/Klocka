@@ -14,7 +14,8 @@ export function useNotesTableaux(dealId) {
   return q.data?.notes || {};
 }
 
-export default function NoteCellule({ dealId, tableau, ligne, note = null, lectureSeule = false, noteIA = null }) {
+// `ouvrir` : la case s'ouvre déjà en écriture (« Ajouter une note » du tableau des pièces) ; `onFerme` : on l'a quittée.
+export default function NoteCellule({ dealId, tableau, ligne, note = null, lectureSeule = false, noteIA = null, grande = false, ouvrir = false, onFerme = null }) {
   const queryClient = useQueryClient();
   const noter = useMutation({
     mutationFn: (corps) => base44.request("POST", `/api/preanalyse/dossiers/${dealId}/grille/${encodeURIComponent(tableau)}/note/${encodeURIComponent(ligne)}`, { body: corps }),
@@ -29,13 +30,15 @@ export default function NoteCellule({ dealId, tableau, ligne, note = null, lectu
   // s'efface ; effacée, elle ne revient pas. Rien de tout cela ne touche à l'état de la ligne.
   // Sa forme (fiche de Jules, 30 oct. 2026) : le texte en sable (`lu-ia`), 13,5 px, interligne 1,55 ; une note de l'IA
   // porte « IA » en exposant après son dernier caractère (9 px, `encre`) ; une case sans note reste vide, sans rien.
-  const [edition, setEdition] = useState(false);
+  const [edition, setEdition] = useState(!!ouvrir);
   const ia = !note?.texte && !note?.ia_retiree && noteIA ? noteIA : null;
   const texte = note?.texte || ia || "";
   const enregistrer = (t) => noter.mutate(t ? { texte: t } : ia ? { texte: "", ia_retiree: true } : { texte: "" });
-  const style = "text-[12.5px] font-normal leading-[1.4] text-lu-ia";
+  // `grande` : les tableaux de l'Analyse à la maquette « Bail » (5 déc. 2026, Jules) : 14 px, la note en `ardoise`, celle de
+  // l'IA (un point à vérifier) en `alerte` ; une case vide montre un tiret.
+  const style = grande ? `text-[14px] font-normal leading-[22px] ${ia ? "text-alerte" : "text-ardoise"}` : "text-[12.5px] font-normal leading-[1.4] text-lu-ia";
   if (edition && modifiable) {
-    return <TexteEnPlace libre valeur={texte} autoFocus onQuitter={() => setEdition(false)} onEnregistrer={enregistrer} className={`${style} max-md:text-[16px]`} />;
+    return <TexteEnPlace libre valeur={texte} autoFocus onQuitter={() => { setEdition(false); onFerme?.(); }} onEnregistrer={enregistrer} className={`${style} max-md:text-[16px]`} />;
   }
   return (
     <div className={`h-full min-w-0 ${modifiable ? "cursor-text" : ""}`} onClick={(e) => { e.stopPropagation(); if (modifiable) setEdition(true); }}
@@ -46,6 +49,7 @@ export default function NoteCellule({ dealId, tableau, ligne, note = null, lectu
           {ia && <sup className="ml-[3px] text-[9px] tracking-[.04em] text-encre">IA</sup>}
         </p>
       )}
+      {!texte && grande && <p className={`m-0 ${style}`}>—</p>}
     </div>
   );
 }

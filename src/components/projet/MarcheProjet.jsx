@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import ChiffreDoux from "@/components/ui/ChiffreDoux";
 import { nf, useSecteurProjet } from "./SecteurChiffres";
 import { trouverVille, REFERENCES_FR } from "@/data/villes";
 import { EnTeteOnglet } from "./Cartes";
@@ -172,57 +173,93 @@ function PrixResidentiel({ prix, evo1, evo5 }) {
   );
 }
 
-// La courbe du résidentiel, dessinée à la main : une aire, trois graduations,
-// un point par année. Les points sont posés en HTML par-dessus le SVG, qui
-// s'étire : un cercle dans le SVG deviendrait une ellipse.
+// La courbe du résidentiel au dessin du Patrimoine net du simulateur (5 déc. 2026, Jules : « l'évolution du prix
+// résidentiel, comme dans le simulateur, le patrimoine ») : en tête l'année et le prix au m², qui glisse d'une année à
+// l'autre (ChiffreDoux), la variation sur la période en `pos` ou `neg` ; la courbe lissée en `encre` avec sa lueur, l'aire
+// en dégradé qui s'efface vers le bas ; au survol, un trait vertical qui s'efface en haut et en bas, un point plein sur la
+// courbe, l'en-tête dit l'année survolée ; la souris partie, tout revient en fondu sur la dernière année.
+const GLISSE_COURBE = { transition: "left .45s cubic-bezier(.22,1,.36,1), top .45s cubic-bezier(.22,1,.36,1), opacity .35s ease" };
+function cheminLisseCourbe(pts) {
+  if (pts.length < 2) return "";
+  let c = `M${pts[0][0]},${pts[0][1]}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
+    c += ` C${p1[0] + (p2[0] - p0[0]) / 6},${p1[1] + (p2[1] - p0[1]) / 6} ${p2[0] - (p3[0] - p1[0]) / 6},${p2[1] - (p3[1] - p1[1]) / 6} ${p2[0]},${p2[1]}`;
+  }
+  return c;
+}
 function Evolution({ serie, nom }) {
+  const [survol, setSurvol] = useState(null);
+  const [derniere, setDerniere] = useState(null);
+  useEffect(() => { if (survol != null) setDerniere(survol); }, [survol]);
   if (serie.length < 2) return null;
   const valeurs = serie.map((p) => p.prix);
   const brut = { bas: Math.min(...valeurs), haut: Math.max(...valeurs) };
-  const marge = Math.max(50, Math.round((brut.haut - brut.bas) * 0.12));
+  const marge = Math.max(50, Math.round((brut.haut - brut.bas) * 0.18));
   const haut = brut.haut + marge;
   const bas = brut.bas - marge;
-  const pas = 640 / (serie.length - 1);
-  const pts = serie.map((p, k) => [k * pas, ((haut - p.prix) / (haut - bas)) * 200]);
-  const ligne = pts.map(([x, y], k) => `${k ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
+  const L = 1000, H = 260;
+  const px = (k) => ((k + 0.5) / serie.length) * L;
+  const py = (v) => H - ((v - bas) / (haut - bas)) * H;
+  const pts = serie.map((p, k) => [px(k), py(p.prix)]);
+  const ligne = cheminLisseCourbe(pts);
+  const aire = `${ligne} L${pts[pts.length - 1][0]},${H} L${pts[0][0]},${H} Z`;
   const premier = serie[0];
   const dernier = serie[serie.length - 1];
-  const variation = ((dernier.prix / premier.prix) - 1) * 100;
+  const vu = survol != null ? serie[survol] : null;
+  const montre = vu || dernier;
+  const variation = ((montre.prix / premier.prix) - 1) * 100;
+  const suivre = (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    if (!r.width) return;
+    const k = Math.round(((e.clientX - r.left) / r.width) * serie.length - 0.5);
+    setSurvol(Math.max(0, Math.min(serie.length - 1, k)));
+  };
   return (
     <CarteMarche id="marche-evolution" titre="Évolution du prix résidentiel" grille={false} className="flex-[2_1_520px]">
       <EnTeteCarte libelle="Évolution du prix résidentiel" precision={`${nom ? `${nom} · ` : ""}${premier.annee} – ${dernier.annee}`} />
-      <div className="mb-6 flex flex-wrap items-center gap-2.5">
-        <Pastille>{premier.annee} · {nf.format(premier.prix)} €/m²</Pastille>
-        <span className="text-[16px] text-ardoise" aria-hidden="true">→</span>
-        <Pastille ton="menthe">{dernier.annee} · {nf.format(dernier.prix)} €/m²</Pastille>
-        <Pastille ton={signe(variation)}>{pourcent(variation)}</Pastille>
+      <div className="text-[13px] text-ardoise">Prix au m², {montre.annee}</div>
+      <div className="mt-1 flex flex-wrap items-baseline gap-x-3">
+        <span className="k-nombre" style={{ fontSize: 26 }}>
+          <ChiffreDoux valeur={montre.prix} format={(n) => nf.format(Math.round(n))} />
+          <span style={{ fontSize: 15, color: "var(--k-secondary)" }}> €/m²</span>
+        </span>
+        {montre !== premier && (
+          <span className="text-[13px]" style={{ color: variation >= 0 ? "var(--k-pos)" : "var(--k-neg)" }}>
+            {variation >= 0 ? "▲" : "▼"} {pourcent(variation)} depuis {premier.annee}
+          </span>
+        )}
       </div>
-      <div className="grid grid-cols-[64px_minmax(0,1fr)] gap-3">
-        <div className="flex h-[220px] flex-col justify-between text-right text-[11px] text-ardoise" style={CHIFFRES}>
-          <span className="-translate-y-1.5">{nf.format(Math.round(haut / 10) * 10)} €</span>
-          <span>{nf.format(Math.round((haut + bas) / 20) * 10)} €</span>
-          <span className="translate-y-1.5">{nf.format(Math.round(bas / 10) * 10)} €</span>
-        </div>
-        <div className="flex min-w-0 flex-col gap-2.5">
-          <div className="relative h-[220px]">
-            <svg viewBox="0 0 640 200" preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible" aria-hidden="true">
-              <path d="M0 0H640M0 100H640M0 200H640" className="stroke-trait" strokeWidth="1" vectorEffect="non-scaling-stroke" fill="none" />
-              <path d={`${ligne} L640 200 L0 200 Z`} className="fill-menthe/[0.14]" />
-              <path d={ligne} className="stroke-menthe" fill="none" strokeWidth="2" vectorEffect="non-scaling-stroke" />
-            </svg>
-            {pts.map(([x, y], k) => {
-              const bout = k === 0 || k === pts.length - 1;
-              return (
-                <span key={serie[k].annee}
-                  className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-full ${bout ? "h-2.5 w-2.5" : "h-1.5 w-1.5"} ${k === 0 ? "bg-ardoise" : "bg-menthe"}`}
-                  style={{ left: `${(x / 640) * 100}%`, top: `${(y / 200) * 100}%` }} />
-              );
-            })}
-          </div>
-          <div className="flex justify-between text-[11px] text-ardoise">{serie.map((p) => <span key={p.annee}>{p.annee}</span>)}</div>
-        </div>
+      <div className="relative mt-4 h-[220px] cursor-crosshair max-md:h-[180px]" onMouseMove={suivre} onMouseLeave={() => setSurvol(null)}>
+        <svg viewBox={`0 0 ${L} ${H}`} preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible" aria-hidden="true">
+          <defs>
+            <linearGradient id="kEvolutionResidentielAire" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" style={{ stopColor: "rgb(var(--k-encre-rgb))", stopOpacity: 0.14 }} />
+              <stop offset="100%" style={{ stopColor: "rgb(var(--k-encre-rgb))", stopOpacity: 0 }} />
+            </linearGradient>
+          </defs>
+          <path d={aire} fill="url(#kEvolutionResidentielAire)" />
+          <path d={ligne} fill="none" stroke="rgb(var(--k-encre-rgb))" strokeWidth="2.5" strokeLinecap="round" vectorEffect="non-scaling-stroke"
+            style={{ filter: "drop-shadow(0 0 6px rgb(var(--k-encre-rgb) / 0.35))" }} />
+        </svg>
+        {/* Le point de départ, cerclé, comme les repères du Patrimoine net. */}
+        <span className="absolute h-[11px] w-[11px] -translate-x-1/2 -translate-y-1/2 rounded-full" title={`${premier.annee} · ${nf.format(premier.prix)} €/m²`}
+          style={{ left: `${(pts[0][0] / L) * 100}%`, top: `${(pts[0][1] / H) * 100}%`, background: "var(--k-bg)", boxShadow: "inset 0 0 0 2px rgb(var(--k-encre-rgb))" }} />
+        {derniere != null && serie[derniere] && (
+          <>
+            <span className="pointer-events-none absolute -bottom-2 -top-2 w-px -translate-x-1/2"
+              style={{ ...GLISSE_COURBE, opacity: vu ? 1 : 0, left: `${(pts[derniere][0] / L) * 100}%`, background: "linear-gradient(rgb(var(--k-encre-rgb) / 0), rgb(var(--k-encre-rgb) / 0.55) 30%, rgb(var(--k-encre-rgb) / 0.55) 70%, rgb(var(--k-encre-rgb) / 0))" }} />
+            <span className="pointer-events-none absolute h-[14px] w-[14px] -translate-x-1/2 -translate-y-1/2 rounded-full"
+              style={{ ...GLISSE_COURBE, opacity: vu ? 1 : 0, left: `${(pts[derniere][0] / L) * 100}%`, top: `${(pts[derniere][1] / H) * 100}%`, background: "rgb(var(--k-encre-rgb))", boxShadow: "0 0 0 4px rgb(var(--k-encre-rgb) / 0.12)" }} />
+          </>
+        )}
       </div>
-      <span className="mt-5 text-[12px] leading-[1.5] text-ardoise">Courbe reconstituée à partir du prix d'aujourd'hui et de ses évolutions sur 1 et 5 ans (Le Figaro Immobilier).</span>
+      <div className="relative mt-3 h-4 text-[12px] text-ardoise">
+        {serie.map((p, k) => (
+          <span key={p.annee} className={`absolute -translate-x-1/2 whitespace-nowrap transition-colors ${survol === k ? "text-encre" : ""}`} style={{ left: `${(pts[k][0] / L) * 100}%` }}>{p.annee}</span>
+        ))}
+      </div>
+      <span className="mt-5 border-t border-trait pt-3.5 text-[12px] leading-[1.5] text-ardoise">Courbe reconstituée à partir du prix d'aujourd'hui et de ses évolutions sur 1 et 5 ans (Le Figaro Immobilier).</span>
     </CarteMarche>
   );
 }

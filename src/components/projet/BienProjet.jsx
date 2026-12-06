@@ -250,9 +250,6 @@ export default function BienProjet({ project, isPublic = false }) {
           <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
             <ContexteVente project={project} />
             {montrerPlan && <CartePlan project={project} plans={plans} parcelle={parcelle} erreur={qParcelle.data?.erreur || null} enLecture={qParcelle.isFetching} enEdition={enEdition} onImporter={importer} onRetirer={retirer} envoi={envoi} />}
-            {/* Les Actualités sous la parcelle, dans la colonne de gauche (1er déc. 2026, Jules : « mettre Actualités juste
-                dessous le truc du haut ») : en bas de l'onglet, elles laissaient un grand vide sous la parcelle. */}
-            <Actualites project={project} isPublic={isPublic} />
           </div>
           {(infos.length > 0 || avecEquipements || georisques) && (
             <div className="flex min-w-0 flex-col gap-4">
@@ -265,6 +262,9 @@ export default function BienProjet({ project, isPublic = false }) {
               {avecEquipements && <CarteEquipements project={project} />}
             </div>
           )}
+          {/* Les Actualités sur toute la largeur de la page, sous les deux colonnes (5 déc. 2026, Jules ; elles étaient sous
+              la parcelle, dans la colonne de gauche, depuis le 1er déc.). */}
+          <div className="lg:col-span-3"><Actualites project={project} isPublic={isPublic} /></div>
         </div>
       ) : (
         <>

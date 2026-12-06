@@ -8,7 +8,9 @@
 // agent a envoyé une fiche, et ne la baisse jamais :
 //   - les Propriétés liées à l'agent (relation agent) ;
 //   - les Propriétés Klocka (les Fiches) dont la case « Agent immobilier » porte son nom ;
-//   - les fiches reçues par Klocka (server/deal/fiches-stats.js) à l'un de ses mails ;
+//   - les fiches reçues par Klocka (server/deal/fiches-stats.js) à l'un de ses mails, ou à son nom quand la ligne n'a pas
+//     ce mail (5 déc. 2026, Jules : « il faut que sourcing identifie l'agent ; souvent on transfère juste ») : l'agent
+//     appelé sans mail connu passe dans Mes agents à la première fiche transférée, lue à son nom d'origine ;
 //   - les anciens liens « Propriétés » de Monday (texte) : au moins une.
 
 const AGENTS = 'agentImmobilierListe';
@@ -33,6 +35,7 @@ export function fichesParAgent({ agents = [], proprietes = [], proprietesKlocka 
   const liees = compter(proprietes, (p) => p.agentId || null);
   const parNom = compter(proprietesKlocka, (p) => nomSur(p.agentImmobilier));
   const parMail = compter(fiches, (f) => bas(f.agent_email) || null);
+  const parNomRecu = compter(fiches, (f) => nomSur(f.agent));
   const out = new Map();
   for (const a of agents) {
     const nom = nomSur(a.name);
@@ -40,6 +43,7 @@ export function fichesParAgent({ agents = [], proprietes = [], proprietesKlocka 
       Number(a.fichesRecues) || 0,
       liees.get(a.id) || 0,
       nom ? parNom.get(nom) || 0 : 0,
+      nom ? parNomRecu.get(nom) || 0 : 0,
       mailsDe(a).reduce((s, m) => s + (parMail.get(m) || 0), 0),
       ANCIENS_LIENS.some((k) => String(a[k] || '').trim()) ? 1 : 0,
     );

@@ -3,7 +3,7 @@ import { toast as sonner, Toaster as SonnerToaster } from "sonner";
 import { Check, CircleAlert, TriangleAlert, Info, LoaderCircle, X } from "lucide-react";
 import { J } from "@/design/jetons";
 
-// Les avis de l'application : la pilule qui apparaît en haut de l'écran, au
+// Les avis de l'application : depuis le 6 déc. 2026, une pilule en bas au centre (voir Avis) ; avant, la pilule en haut au
 // centre, quand quelque chose s'est passé (un dossier transféré, un message
 // reçu, une notification). Depuis le 9 oct. 2026, exactement la pilule des
 // « boîtes connectées » du Dashboard : même hauteur, même texte, le petit
@@ -41,45 +41,66 @@ const dureeDe = (ton, d) => (d != null ? d : DUREES[ton] != null ? DUREES[ton] :
  * `poser` accepte aussi `surFermeture` : appelé quand la personne ferme
  * l'avis, pour qu'un suivi en cours ne le repose pas aussitôt.
  */
+// Le texte d'un avis : une ligne, puis au survol sa vraie hauteur, mesurée, animée comme une case du tableau du Bail
+// (6 déc. 2026, Jules : « que ça s'ouvre comme une ligne de plus de deux lignes dans le Bail ; le même effet ») :
+// max-height de la hauteur mesurée, 650 ms, la courbe lente au départ et à l'arrivée (DeuxLignes, AnalysePieces.jsx).
+const HAUT_UNE_LIGNE = 20;
+function TexteQuiSOuvre({ ouvert, children }) {
+  const ref = React.useRef(null);
+  const [plein, setPlein] = React.useState(null);
+  React.useLayoutEffect(() => {
+    const h = ref.current?.scrollHeight || null;
+    if (h !== plein) setPlein(h);
+  });
+  return (
+    <span ref={ref} className="block min-w-0 flex-1 overflow-hidden"
+      style={{ maxHeight: ouvert ? (plein || 200) : HAUT_UNE_LIGNE, transition: "max-height 650ms cubic-bezier(0.45, 0, 0.25, 1)" }}>
+      {children}
+    </span>
+  );
+}
+
 export function Avis({ ton = "information", titre, description = null, action = null, progression = null, onFermer = null, ouvert = false, onSurvol = null }) {
-  const { teinte, mot } = TONS[ton] || TONS.information;
+  const { mot } = TONS[ton] || TONS.information;
+  // La pilule en bas au centre (6 déc. 2026, Jules, planche « La notification », variante B ; « pas le petit point vert ;
+  // Voir du même style que Rejouer ») : `surface-pleine`, liseré `bord-doux`, toute ronde, 46 px ; le titre en `encre`, la
+  // précision à la suite en `ardoise`, sur une ligne, entière au survol ; l'action en pastille `ctl` pleine (13 px, 28 px de haut) ; la croix sans fond à
+  // droite. Pas de point de couleur : seul un avis en cours garde sa roue qui tourne, une erreur son icône rouge.
   return (
     <div className="relative flex w-full justify-center">
       <div
         role="status"
         aria-label={typeof titre === "string" ? `${mot} : ${titre}` : mot}
-        onClick={() => onFermer?.()}
         onMouseEnter={() => onSurvol?.(true)}
         onMouseLeave={() => onSurvol?.(false)}
-        className="relative flex w-[min(520px,calc(100vw-32px))] cursor-default items-center gap-2 rounded-[20px] border border-trait bg-surface-pleine px-3.5 py-2 text-[13.5px] leading-[1.45] text-encre"
+        className="relative flex min-h-[46px] max-w-[min(560px,calc(100vw-24px))] cursor-default items-center gap-2.5 rounded-[23px] border border-bord-doux bg-surface-pleine py-[11px] pl-4 pr-2 text-[14px] leading-[20px] text-encre shadow-[0_18px_40px_rgb(0_0_0/0.35)]"
       >
-        <button
-          type="button"
-          onClick={(e) => { e.stopPropagation(); onFermer?.(); }}
-          aria-label="Fermer la notification"
-          className="absolute -left-1.5 -top-1.5 grid h-[18px] w-[18px] place-items-center rounded-full border border-trait bg-surface-pleine text-ardoise transition-colors hover:border-bord-doux hover:text-encre"
-        >
-          <X className="h-2.5 w-2.5" strokeWidth={2.4} />
-        </button>
-        {ton === "en_cours"
-          ? <LoaderCircle className="h-[11px] w-[11px] flex-none animate-spin text-ardoise" />
-          : <span className="h-[7px] w-[7px] flex-none rounded-full" style={{ background: teinte }} />}
-        <span className={`min-w-0 flex-1 ${ouvert ? "line-clamp-2" : "truncate"}`}>
+        {ton === "en_cours" && <LoaderCircle className="h-3.5 w-3.5 flex-none animate-spin text-ardoise" />}
+        {ton === "erreur" && <CircleAlert className="h-4 w-4 flex-none text-alerte" />}
+        <TexteQuiSOuvre ouvert={ouvert}>
           {titre}
           {description && <span className="text-ardoise"> · {description}</span>}
-        </span>
+        </TexteQuiSOuvre>
         {action && (
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); action.faire?.(); onFermer?.(); }}
-            className="ml-1 flex-none text-[13.5px] text-menthe transition-colors hover:text-menthe-clair"
-            style={{ background: "transparent" }}
+            className="inline-flex h-7 flex-none items-center rounded-full bg-ctl px-3 text-[13px] text-encre transition-colors hover:bg-seg-on"
           >
             {action.mot}
           </button>
         )}
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); onFermer?.(); }}
+          aria-label="Fermer la notification"
+          className="grid h-7 w-7 flex-none place-items-center rounded-full text-ardoise transition-colors hover:text-encre"
+          style={{ background: "transparent" }}
+        >
+          <X className="h-3.5 w-3.5" strokeWidth={2} />
+        </button>
         {progression != null && (
-          <span className="absolute inset-x-3 bottom-0 h-px origin-left" style={{ background: J["menthe"], transform: `scaleX(${Math.max(0, Math.min(1, progression))})` }} />
+          <span className="absolute inset-x-4 bottom-0 h-px origin-left bg-encre/60" style={{ transform: `scaleX(${Math.max(0, Math.min(1, progression))})` }} />
         )}
       </div>
     </div>
@@ -148,10 +169,15 @@ export const toast = Object.assign((titre, o) => poser("information", titre, o),
 });
 
 /**
- * Le calque qui empile les avis, en haut au centre (9 oct. 2026). Au
- * téléphone, sous la barre du haut (et l'encoche) : posé dessus, l'avis
- * cachait le menu.
+ * Le calque qui empile les avis : en bas au centre depuis le 6 déc. 2026 (Jules, variante B), à 20 px du bas ; les
+ * cartes du simulateur restent en bas à droite. Au téléphone, au-dessus de la barre du bas.
+ * `?essai-notification` dans l'adresse pose un avis d'essai qui reste jusqu'à ce qu'on le ferme.
  */
 export function Toaster(props) {
-  return <SonnerToaster position="top-center" gap={10} offset={16} style={{ "--width": "min(560px, calc(100vw - 32px))" }} mobileOffset={{ top: "calc(3.5rem + env(safe-area-inset-top) + 8px)", left: 12, right: 12 }} toastOptions={{ unstyled: true }} {...props} />;
+  React.useEffect(() => {
+    if (typeof window === "undefined" || !new URLSearchParams(window.location.search).has("essai-notification")) return;
+    const t = setTimeout(() => poser("succes", "Dossier transféré à Maxime", { description: "KFC · Lyon 2e, avec ses 14 pièces de la Data Room.", action: { mot: "Voir le dossier", faire: () => {} }, duration: Infinity }), 600);
+    return () => clearTimeout(t);
+  }, []);
+  return <SonnerToaster position="bottom-center" gap={10} offset={20} style={{ "--width": "min(560px, calc(100vw - 24px))" }} mobileOffset={{ bottom: "calc(5.5rem + env(safe-area-inset-bottom))", left: 12, right: 12 }} toastOptions={{ unstyled: true }} {...props} />;
 }

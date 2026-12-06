@@ -44,7 +44,15 @@ export function Jauge({ min, max, zones = [], marques = [], graduations = [], un
  * La colonne des moyennes a son titre et s'écarte du graphique : les chiffres ne se collent plus au trait du bien, posé
  * avec son nom au-dessus des lignes.
  */
-export function Fourchettes({ lignes, bien = null, unite = (v) => String(v) }) {
+/** La phrase des moyennes hors de la fourchette courante (« Rue : la moyenne sort… »), ou null. */
+export function noteFourchettes(lignes) {
+  const hors = lignes.filter((l) => Number.isFinite(l.moyenne) && Number.isFinite(l.bas) && Number.isFinite(l.haut) && (l.moyenne > l.haut || l.moyenne < l.bas));
+  if (!hors.length) return null;
+  return `${hors.map((l) => l.nom).join(", ")} : la moyenne sort de la fourchette courante. Equimmox la calcule sur tous les baux, et quelques baux très ${hors.some((l) => l.moyenne > l.haut) ? "chers la tirent vers le haut" : "bas la tirent vers le bas"}.`;
+}
+
+// `sansNote` : la phrase est posée ailleurs (sur la ligne de « Voir source » du Loyer, 5 déc. 2026, Jules).
+export function Fourchettes({ lignes, bien = null, unite = (v) => String(v), sansNote = false }) {
   const valeurs = lignes.flatMap((l) => [l.bas, l.haut, l.moyenne]).concat(bien ?? []).filter((v) => Number.isFinite(v));
   if (!valeurs.length) return null;
   const max = Math.max(...valeurs) * 1.2;
@@ -73,7 +81,7 @@ export function Fourchettes({ lignes, bien = null, unite = (v) => String(v) }) {
         </div>
       ))}
       <Legende items={[["bg-menthe/45", "fourchette courante des baux"], ["bg-menthe", "moyenne"], ...(Number.isFinite(bien) ? [["bg-encre", "le bien"]] : [])]} />
-      {hors.length > 0 && (
+      {hors.length > 0 && !sansNote && (
         <p className="m-0 text-[12.5px] leading-[1.45] text-ardoise">
           {hors.map((l) => l.nom).join(", ")} : la moyenne sort de la fourchette courante. Equimmox la calcule sur tous les baux, et quelques baux très {hors.some((l) => l.moyenne > l.haut) ? "chers la tirent vers le haut" : "bas la tirent vers le bas"}.
         </p>

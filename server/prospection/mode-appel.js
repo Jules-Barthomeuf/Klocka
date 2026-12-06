@@ -515,25 +515,42 @@ export function fileDAppel(listeId, user, { maintenantD = new Date() } = {}) {
  * ceux du département ou de la région, puis ceux qui cherchent partout (« mets plus de recherches clients », même jour),
  * huit au plus. Jamais les demandes d'essai.
  */
+// Toujours huit (4 déc. 2026, Jules : « t'en mets toujours 8 de base, les plus relevant en premier, et après les autres ») :
+// la ville, la région, ceux qui cherchent partout (ou sans zone), puis ceux d'ailleurs pour compléter. « Toute la France »
+// vaut pour chaque ville appelée, cotée ou non (même jour : « on appelle à Strasbourg, il recherche à Strasbourg ; le
+// lendemain à Nice, il recherche à Nice ») ; la règle des villes cotées (zoneCouvre) reste pour le reste de la plateforme.
+const RANG_PORTEE = { ville: 0, region: 1, partout: 2, ailleurs: 3 };
 export function clientsDeLaZone(demandes, ville, { departement = null, limite = 8 } = {}) {
   const out = [];
   for (const d of demandes || []) {
     if (!d.active || d.visible === false || d.test || !d.client_nom) continue;
     let portee = null;
     let zone = null;
-    for (const z of [...(d.zones || []), d.zone_libre].filter(Boolean)) {
-      const p = zoneCouvre(z, { ville, departement });
+    const toutes = [...(d.zones || []), d.zone_libre].filter(Boolean);
+    for (const z of toutes) {
+      const p = PARTOUT.test(R.norm(z).replace(/[-']/g, ' ')) ? 'partout' : zoneCouvre(z, { ville, departement });
       if (p && (!portee || p === 'ville' || (p !== 'partout' && portee === 'partout'))) { portee = p; zone = z; }
     }
-    if (!portee) continue;
+    if (!toutes.length) portee = 'partout';
+    if (!portee) { portee = 'ailleurs'; zone = toutes[0] || null; }
     const prix = d.budget_min && d.budget_max ? `${k(d.budget_min)} à ${k(d.budget_max)}` : d.budget_max ? `jusqu'à ${k(d.budget_max)}` : d.budget ? `${k(d.budget)}` : null;
     // « Murs commerciaux » s'écrit tel quel, pas « Murs de Murs commerciaux » ; un nom en capitales se lit en minuscules.
     const type = String(d.type_commerce || '').trim();
     const quoi = !type ? 'Murs de commerce' : /^murs\b/i.test(type) ? type.charAt(0).toUpperCase() + type.slice(1) : `Murs de ${type}`;
     const nom = String(d.client_nom).trim().replace(/\b(\p{Lu})(\p{Lu}+)\b/gu, (_, a, b) => a + b.toLowerCase());
-    // `correspond` : le repère de la carte (« Nice », « PACA ») ; rien pour qui cherche partout (1er déc. 2026, Jules).
-    const correspond = portee === 'ville' ? (ville || zone) : portee === 'partout' ? null : zone;
-    out.push({ id: d.id, rang: portee === 'ville' ? 0 : portee === 'partout' ? 2 : 1, correspond, partout: portee === 'partout', nom, profil: d.profil || null, recherche: [quoi, prix, R.norm(zone) === R.norm(ville) ? null : zone].filter(Boolean).join(', ') });
+    // `correspond` : le repère de la carte (« Nice », « PACA ») ; rien pour un client d'ailleurs, venu compléter les huit.
+    // Qui cherche partout cherche ici : la ville appelée lui sert de repère et de zone.
+    const correspond = portee === 'ville' || portee === 'partout' ? (ville || zone) : portee === 'region' ? zone : null;
+    // Les parts de la recherche à part (4 déc. 2026, maquette Prospection : le bien, dessous la zone en gris, le rendement
+    // minimum puis le budget) ; `recherche` garde la phrase entière.
+    const zonesDites = portee === 'partout' ? [ville].filter(Boolean) : toutes.map(String).slice(0, 3);
+    out.push({
+      id: d.id, rang: RANG_PORTEE[portee], correspond, partout: portee === 'partout', ailleurs: portee === 'ailleurs', nom, profil: d.profil || null,
+      recherche: [quoi, prix, R.norm(zone) === R.norm(ville) ? null : zone].filter(Boolean).join(', '),
+      quoi, zone: zonesDites.join(', ') || null,
+      budget_min: Number(d.budget_min) || null, budget_max: Number(d.budget_max) || null, budget: Number(d.budget) || null,
+      rendement_min: Number(d.rendement_min) || null,
+    });
   }
   return out.sort((a, b) => a.rang - b.rang || a.nom.localeCompare(b.nom, 'fr')).slice(0, limite).map(({ rang, ...x }) => { void rang; return x; });
 }
@@ -651,7 +668,7 @@ export function elementDeFile(a, { place, badge = null, fiche: f = null, ville =
       ...(!derniers.length && f?.remarques ? [f.remarques] : []),
       ...(!derniers.length && a.monday_connu ? [`Twenty CRM : ${[a.monday_connu.statut, a.monday_connu.date].filter(Boolean).join(', ')}`] : []),
     ].slice(0, 3),
-    site: a.site || null, maps_url: a.maps_url || null, linkedin: a.linkedin || null,
+    site: a.site || null, maps_url: a.maps_url || null, linkedin: a.linkedin || null, siren: a.siren || null,
     // La carte d'avant l'appel (18 nov. 2026, Jules) : l'année de création et l'effectif, sous le résumé.
     creation: a.creation ? String(a.creation).slice(0, 4) : null, effectif: a.effectif || null,
     // Les annonces relevées de l'agence (la carte d'avant l'appel, 17 nov. 2026) : combien, dont en commerce.
@@ -710,6 +727,8 @@ export function chercher(q, { max = 8 } = {}) {
   const tel = R.normTel(q);
   if (t.length < 2 && !tel) return { ok: true, resultats: [] };
   const listes = new Map(Records.list(LISTE).filter((l) => !l.essai).map((l) => [l.id, l]));
+  // Une ville aussi (4 déc. 2026, recherche de l'en-tête « Agence, agent, ville ») : choisie, elle ouvre sa file.
+  const villes = t.length >= 2 ? [...listes.values()].filter((l) => R.norm(l.ville).includes(t)).slice(0, 3).map((l) => ({ liste_id: l.id, nom: l.ville, ville: null, telephone: null, qui: null, par: 'ville' })) : [];
   const out = [];
   for (const a of Records.list(AGENCE)) {
     if (!listes.has(a.liste_id)) continue;
@@ -717,11 +736,11 @@ export function chercher(q, { max = 8 } = {}) {
     const parTel = tel && [a.telephone, ...agents.map((x) => x.telephone)].some((x) => R.normTel(x) === tel);
     const agent = !parTel && t.length >= 3 ? agents.find((x) => R.norm(x.nom).includes(t)) : null;
     if (parTel || agent || (t.length >= 3 && R.norm(a.nom).includes(t))) {
-      out.push({ agence_id: a.id, nom: a.nom, ville: listes.get(a.liste_id).ville, telephone: numeroDe(a), qui: agent?.nom || null, par: parTel ? 'numéro' : agent ? 'agent' : 'nom' });
+      out.push({ agence_id: a.id, liste_id: a.liste_id, nom: a.nom, ville: listes.get(a.liste_id).ville, telephone: numeroDe(a), qui: agent?.nom || null, par: parTel ? 'numéro' : agent ? 'agent' : 'nom' });
       if (out.length >= max * 3) break;
     }
   }
-  return { ok: true, resultats: out.sort((x, y) => (x.par === 'numéro' ? 0 : 1) - (y.par === 'numéro' ? 0 : 1)).slice(0, max) };
+  return { ok: true, resultats: [...villes, ...out.sort((x, y) => (x.par === 'numéro' ? 0 : 1) - (y.par === 'numéro' ? 0 : 1)).slice(0, max)] };
 }
 
 // ---------------------------------------------------------------------------

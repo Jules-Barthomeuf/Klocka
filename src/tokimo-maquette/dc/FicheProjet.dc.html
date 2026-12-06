@@ -1,0 +1,886 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Tokimo Admin — Fiche projet</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300..700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.fp-block{animation:fpRise .5s cubic-bezier(.22,.8,.24,1) both}
+@keyframes fpRise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.fp-ring{animation:fpRing 1.2s cubic-bezier(.22,.8,.24,1) .1s both}
+@keyframes fpRing{from{stroke-dashoffset:402.12}to{stroke-dashoffset:0}}
+.fp-pip{animation:fpPip .45s cubic-bezier(.22,.8,.24,1) both}
+@keyframes fpPip{from{opacity:0;transform:scaleY(.2)}to{opacity:1;transform:none}}
+.fp-item{animation:fpRise .5s cubic-bezier(.22,.8,.24,1) both}
+.fp-row{transition:background .2s}
+.fp-row:hover{background:var(--tk-hover,rgba(25,28,31,.045))}
+.fp-card{transition:transform .25s cubic-bezier(.22,.8,.24,1),box-shadow .25s}
+.fp-card:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,0,0,.06)}
+.fp-drawer{animation:fpSlide .45s cubic-bezier(.22,.8,.24,1) both}
+@keyframes fpSlide{from{opacity:0;transform:translateX(36px)}to{opacity:1;transform:none}}
+.fp-scrim{animation:fpFade .3s ease both}
+@keyframes fpFade{from{opacity:0}to{opacity:1}}
+.fp-grow{display:block;transform-origin:left center;animation:fpGrow .9s cubic-bezier(.22,.8,.24,1) both}
+@keyframes fpGrow{from{transform:scaleX(0)}to{transform:none}}
+</style>
+</helmet>
+<div class="il-hover" style="display: flex; flex-direction: column; gap: 20px; margin-top: 8px; font-family: 'DM Sans', system-ui, sans-serif; color: {{t.text}}">
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
+<button type="button" onClick="{{back}}" style="height: 40px; padding: 0 16px 0 10px; border: 0; border-radius: 20px; background: {{t.card}}; color: {{t.text}}; font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 6px; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>Projets</button>
+<span style="font-size: 14px; color: {{t.sub}}">Projet n° {{d.id}}</span>
+<div style="margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{topActions}}" as="a" hint-placeholder-count="4"><button type="button" onClick="{{a.run}}" style="{{a.style}}">{{a.label}}</button></sc-for>
+</div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: stretch">
+<section aria-label="{{d.name}}" style="flex: 2 1 680px; min-width: 0; display: flex; flex-wrap: wrap; border-radius: 20px; overflow: hidden; background: {{t.card}}">
+<div style="{{heroCover}}">
+<sc-if value="{{hasPhoto}}" hint-placeholder-val="{{ false }}"><img src="{{photo}}" alt="Photo du projet {{d.name}}" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover"><div style="position: absolute; left: 12px; bottom: 12px; display: flex; gap: 6px"><label style="height: 34px; padding: 0 14px; border-radius: 17px; background: rgba(25,28,31,0.72); color: #FFFFFF; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; cursor: pointer; backdrop-filter: blur(6px)"><input type="file" accept="image/*" onChange="{{pickPhoto}}" style="position: absolute; width: 1px; height: 1px; opacity: 0">Changer</label><button type="button" onClick="{{removePhoto}}" style="height: 34px; padding: 0 14px; border: 0; border-radius: 17px; background: rgba(25,28,31,0.72); color: #FFFFFF; font-size: 13px; font-weight: 500; cursor: pointer; backdrop-filter: blur(6px)">Retirer</button></div></sc-if>
+<sc-if value="{{noPhoto}}" hint-placeholder-val="{{ true }}"><label style="position: absolute; inset: 14px; border-radius: 14px; border: 1.5px dashed {{t.dash}}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; color: {{t.sub}}; cursor: pointer"><input type="file" accept="image/*" onChange="{{pickPhoto}}" style="position: absolute; width: 1px; height: 1px; opacity: 0"><span aria-hidden="true" style="width: 48px; height: 48px; border-radius: 24px; background: {{t.card}}; color: {{t.text}}; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16l4-4 4 4 3-3 5 5M4 4h16v16H4zM9 9h.01"></path></svg></span><span style="font-size: 15px; font-weight: 500; color: {{t.text}}">Ajouter une photo du projet</span><span style="font-size: 13px">Cliquez pour choisir une image · JPG ou PNG</span></label></sc-if>
+</div>
+<div style="flex: 1 1 340px; min-width: 0; padding: 24px 26px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px"><span style="{{statusChip}}">{{d.statusLabel}}</span><span style="font-size: 14px; color: {{t.sub}}">{{d.city}} · Projet obligataire · {{d.step}}</span></div>
+<h1 style="margin: 0; font-size: 30px; font-weight: 500; letter-spacing: -0.6px; line-height: 1.15">{{d.name}}</h1>
+<div style="display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{pills}}" as="p" hint-placeholder-count="4"><span style="{{p.style}}">{{p.label}}</span></sc-for></div>
+<div style="display: flex; align-items: baseline; gap: 10px; margin-top: 8px; flex-wrap: wrap"><span style="font-size: 36px; font-weight: 500; letter-spacing: -1px; font-variant-numeric: tabular-nums">{{d.raisedLabel}}</span><span style="font-size: 16px; color: {{t.sub}}">sur {{d.capLabel}}</span></div>
+<span style="position: relative; display: block; height: 8px; border-radius: 4px; background: {{t.soft}}"><span style="{{gauge.bar}}"></span><span style="{{gauge.floor}}"></span></span>
+<div style="display: flex; justify-content: space-between; font-size: 13px; color: {{t.sub}}"><span>{{gauge.pct}}</span><span>{{gauge.floorLabel}}</span><span>Plafond {{d.capLabel}}</span></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-top: 6px"><sc-for list="{{heroStats}}" as="s" hint-placeholder-count="4"><div style="padding: 12px 14px; border-radius: 12px; background: {{t.soft2}}; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: {{t.sub}}">{{s.k}}</span><span style="font-size: 18px; font-weight: 500; font-variant-numeric: tabular-nums">{{s.v}}</span></div></sc-for></div>
+</div>
+</section>
+<section aria-label="À surveiller" style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: baseline; justify-content: space-between; padding: 0 4px"><span style="font-size: 20px; font-weight: 500; letter-spacing: -0.3px">À surveiller</span><span style="font-size: 14px; color: {{t.sub}}">{{alertsCount}}</span></div>
+<div style="flex: 1; background: {{t.card}}; border-radius: 20px; padding: 6px 0">
+<sc-for list="{{alerts}}" as="al" hint-placeholder-count="4">
+<div style="display: flex; align-items: flex-start; gap: 12px; padding: 12px 18px">
+<span aria-hidden="true" style="{{al.dot}}"></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; line-height: 20px">{{al.title}}</span><span style="font-size: 13px; color: {{t.sub}}; line-height: 18px">{{al.sub}}</span></span>
+<sc-if value="{{al.hasAction}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{al.run}}" style="flex: 0 0 auto; height: 32px; padding: 0 12px; border: 0; border-radius: 16px; background: {{t.soft}}; color: {{t.text}}; font-size: 13px; font-weight: 500; cursor: pointer">{{al.action}}</button></sc-if>
+</div>
+</sc-for>
+</div>
+</section>
+</div>
+
+<div role="tablist" aria-label="Sections du projet" style="display: flex; gap: 4px; padding: 4px; border-radius: 22px; background: {{t.soft}}; overflow-x: auto; align-self: flex-start; max-width: 100%">
+<sc-for list="{{tabs}}" as="tb" hint-placeholder-count="6"><button type="button" role="tab" aria-selected="{{tb.selected}}" onClick="{{tb.pick}}" style="{{tb.style}}">{{tb.label}}<span style="{{tb.badgeStyle}}">{{tb.badge}}</span></button></sc-for>
+</div>
+
+<sc-if value="{{hasSub}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: -6px"><div role="tablist" aria-label="Onglets de la page projet" style="display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{subTabs}}" as="sb" hint-placeholder-count="3"><button type="button" role="tab" aria-selected="{{sb.selected}}" onClick="{{sb.pick}}" style="{{sb.style}}">{{sb.label}}</button></sc-for></div><span style="font-size: 13px; color: {{t.sub}}; margin-left: 6px">Contenu affiché sur la page publique du projet</span></div></sc-if>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: stretch">
+<sc-for list="{{blocks}}" as="b" hint-placeholder-count="4">
+<section class="fp-block" aria-label="{{b.title}}" style="{{b.wrap}}">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 0 4px"><span style="font-size: 18px; font-weight: 500; letter-spacing: -0.2px">{{b.title}}</span><span style="font-size: 14px; color: {{t.sub}}">{{b.aside}}</span></div>
+<div style="flex: 1; background: {{t.card}}; border-radius: 18px; padding: {{b.pad}}; display: flex; flex-direction: column; gap: 12px">
+
+<sc-if value="{{b.hasTools}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 6px 6px"><sc-for list="{{b.tools}}" as="tl" hint-placeholder-count="4"><button type="button" onClick="{{tl.run}}" style="{{tl.style}}">{{tl.label}}</button></sc-for><span style="flex: 1"></span><sc-for list="{{b.toolBtns}}" as="tbn" hint-placeholder-count="1"><button type="button" onClick="{{tbn.run}}" style="{{tbn.style}}">{{tbn.label}}</button></sc-for></div></sc-if>
+
+<sc-if value="{{b.isText}}" hint-placeholder-val="{{ false }}"><sc-for list="{{b.paras}}" as="pa" hint-placeholder-count="1"><p style="margin: 0; font-size: 15px; line-height: 1.65">{{pa}}</p></sc-for></sc-if>
+
+<sc-if value="{{b.isKv}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column"><sc-for list="{{b.rows}}" as="r" hint-placeholder-count="4"><div style="display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 11px 0; border-top: {{r.border}}; font-size: 15px"><span style="color: {{t.sub}}">{{r.k}}</span><span style="{{r.vStyle}}">{{r.v}}</span></div></sc-for></div></sc-if>
+
+<sc-if value="{{b.isTiles}}" hint-placeholder-val="{{ false }}"><div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px"><sc-for list="{{b.tiles}}" as="ti" hint-placeholder-count="4"><div style="padding: 14px 16px; border-radius: 14px; background: {{t.soft2}}; display: flex; flex-direction: column; gap: 3px"><span style="font-size: 13px; color: {{t.sub}}">{{ti.k}}</span><span style="font-size: 22px; font-weight: 500; letter-spacing: -0.3px; font-variant-numeric: tabular-nums">{{ti.v}}</span><span style="{{ti.subStyle}}">{{ti.sub}}</span></div></sc-for></div></sc-if>
+
+<sc-if value="{{b.isBars}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column; gap: 12px"><sc-for list="{{b.bars}}" as="br" hint-placeholder-count="5"><div style="display: flex; flex-direction: column; gap: 5px"><div style="display: flex; justify-content: space-between; gap: 12px; font-size: 14px"><span>{{br.label}}</span><span style="font-variant-numeric: tabular-nums; color: {{br.valColor}}">{{br.value}}</span></div><span style="display: block; height: 8px; border-radius: 4px; background: {{t.soft}}"><span style="{{br.bar}}"></span></span></div></sc-for></div></sc-if>
+
+<sc-if value="{{b.isList}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column"><sc-for list="{{b.rows}}" as="r" hint-placeholder-count="5"><div style="display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: {{r.border}}"><span aria-hidden="true" style="{{r.iniStyle}}">{{r.ini}}</span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.left}}</span><span style="font-size: 13px; color: {{t.sub}}">{{r.sub}}</span></span><span style="font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap">{{r.right}}</span><span style="{{r.chipStyle}}">{{r.chip}}</span></div></sc-for></div></sc-if>
+
+<sc-if value="{{b.isTimeline}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column"><sc-for list="{{b.steps}}" as="st" hint-placeholder-count="5"><div style="display: flex; gap: 14px; min-height: 56px"><span style="flex: 0 0 auto; width: 16px; display: flex; flex-direction: column; align-items: center"><span style="{{st.dot}}"></span><span style="{{st.line}}"></span></span><span style="flex: 1; display: flex; flex-direction: column; gap: 2px; padding-bottom: 14px"><span style="{{st.whenStyle}}">{{st.when}}</span><span style="font-size: 15px; line-height: 1.45">{{st.what}}</span></span></div></sc-for></div></sc-if>
+
+<sc-if value="{{b.isNote}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start"><span style="flex: 0 0 auto; width: 96px; height: 96px; border-radius: 24px; background: {{t.invBg}}; color: {{t.invFg}}; font-size: 54px; font-weight: 500; display: flex; align-items: center; justify-content: center">{{b.grade}}</span><p style="flex: 1 1 320px; margin: 0; font-size: 15px; line-height: 1.65">{{b.gradeText}}</p></div></sc-if>
+
+<sc-if value="{{b.isDocs}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column"><sc-for list="{{b.docs}}" as="dc" hint-placeholder-count="2"><div style="display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: {{dc.border}}"><span aria-hidden="true" style="width: 40px; height: 48px; flex: 0 0 auto; border-radius: 8px; background: {{t.soft}}; font-size: 11px; font-weight: 600; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px; box-sizing: border-box">PDF</span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 15px">{{dc.name}}</span><span style="font-size: 13px; color: {{t.sub}}">{{dc.type}} · {{dc.visLabel}}</span></span><button type="button" onClick="{{dc.view}}" style="height: 34px; padding: 0 14px; border: 0; border-radius: 17px; background: {{t.soft}}; color: {{t.text}}; font-size: 13px; font-weight: 500; cursor: pointer">Voir</button><button type="button" role="switch" aria-checked="{{dc.checked}}" aria-label="{{dc.switchLabel}}" onClick="{{dc.flip}}" style="{{dc.track}}"><span style="{{dc.knob}}"></span></button></div></sc-for></div></sc-if>
+
+<sc-if value="{{b.isCollecte}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap"><span style="font-size: 32px; font-weight: 500; letter-spacing: -0.8px; font-variant-numeric: tabular-nums">{{b.co.done}}</span><span style="font-size: 15px; color: {{t.sub}}">{{b.co.doneSub}}</span><span style="{{b.co.pctChip}}">{{b.co.pct}}</span></div>
+<div style="position: relative; padding-top: 24px"><span style="{{b.co.floorLbl}}">{{b.co.floorText}}</span><span style="display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: {{t.soft}}"><sc-for list="{{b.co.segs}}" as="sg" hint-placeholder-count="2"><span class="fp-grow" style="{{sg.style}}"></span></sc-for></span><span style="{{b.co.floorMark}}"></span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px 18px"><sc-for list="{{b.co.legend}}" as="lg" hint-placeholder-count="3"><span style="display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: {{t.sub}}"><span style="{{lg.dot}}"></span>{{lg.label}}<span style="color: {{t.text}}; font-variant-numeric: tabular-nums">{{lg.v}}</span></span></sc-for></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px"><sc-for list="{{b.co.cells}}" as="ce" hint-placeholder-count="4"><div style="padding: 14px 16px; border-radius: 14px; background: {{t.soft2}}; display: flex; flex-direction: column; gap: 3px"><span style="font-size: 13px; color: {{t.sub}}">{{ce.k}}</span><span style="{{ce.vStyle}}">{{ce.v}}</span><span style="font-size: 12px; color: {{t.sub}}">{{ce.sub}}</span></div></sc-for></div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px 24px"><sc-for list="{{b.co.rest}}" as="rs" hint-placeholder-count="2"><div style="flex: 1 1 220px; display: flex; flex-direction: column; gap: 6px"><div style="display: flex; justify-content: space-between; font-size: 14px"><span style="color: {{t.sub}}">{{rs.k}}</span><span style="font-variant-numeric: tabular-nums">{{rs.v}}</span></div><span style="display: block; height: 6px; border-radius: 3px; background: {{t.soft}}"><span class="fp-grow" style="{{rs.bar}}"></span></span></div></sc-for></div>
+</div></sc-if>
+
+<sc-if value="{{b.isWallets}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column; gap: 8px"><sc-for list="{{b.wallets}}" as="w" hint-placeholder-count="2"><div style="padding: 14px 16px; border-radius: 14px; background: {{t.soft2}}; display: flex; flex-direction: column; gap: 10px"><div style="display: flex; align-items: center; gap: 12px"><span aria-hidden="true" style="width: 40px; height: 40px; flex: 0 0 auto; border-radius: 20px; background: {{t.invBg}}; color: {{t.invFg}}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{w.icon}}"></path></svg></span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 15px">{{w.name}}</span><span style="font-size: 12px; color: {{t.sub}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{w.id}}</span></span><span style="font-size: 20px; font-weight: 500; letter-spacing: -0.3px; font-variant-numeric: tabular-nums; white-space: nowrap">{{w.bal}}</span></div><div style="display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{w.chips}}" as="wc" hint-placeholder-count="2"><span style="{{wc.style}}">{{wc.label}}</span></sc-for></div></div></sc-for></div></sc-if>
+
+<sc-if value="{{b.isBonus}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; gap: 8px"><sc-for list="{{b.bo.rates}}" as="bt" hint-placeholder-count="2"><div style="flex: 1; padding: 14px 16px; border-radius: 14px; background: {{t.soft2}}; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; color: {{t.sub}}">{{bt.k}}</span><span style="font-size: 26px; font-weight: 500; letter-spacing: -0.5px">{{bt.v}}</span></div></sc-for></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><div style="display: flex; justify-content: space-between; font-size: 14px"><span>{{b.bo.dayLabel}}</span><span style="color: {{t.sub}}">sur {{b.bo.max}}</span></div><span style="display: block; height: 8px; border-radius: 4px; background: {{t.soft}}"><span class="fp-grow" style="{{b.bo.bar}}"></span></span><div style="display: flex; justify-content: space-between; font-size: 12px; color: {{t.sub}}"><span>{{b.bo.start}}</span><span>{{b.bo.end}}</span></div></div>
+<div style="display: flex; flex-direction: column"><sc-for list="{{b.rows}}" as="r" hint-placeholder-count="2"><div style="display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 10px 0; border-top: 1px solid {{t.line}}; font-size: 15px"><span style="color: {{t.sub}}">{{r.k}}</span><span style="{{r.vStyle}}">{{r.v}}</span></div></sc-for></div>
+</div></sc-if>
+
+<sc-if value="{{b.isAuto}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; align-items: center; gap: 12px"><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px">{{b.au.label}}</span><span style="font-size: 13px; color: {{t.sub}}; line-height: 18px">Les investisseurs inscrits sont servis automatiquement à l’ouverture.</span></span><button type="button" role="switch" aria-checked="{{b.au.checked}}" aria-label="Autoréservation" onClick="{{b.au.flip}}" style="{{b.au.track}}"><span style="{{b.au.knob}}"></span></button></div>
+<div style="{{b.au.body}}"><div style="display: flex; align-items: baseline; gap: 8px"><span style="font-size: 32px; font-weight: 500; letter-spacing: -0.8px">{{b.au.share}}</span><span style="font-size: 14px; color: {{t.sub}}">de la collecte ouverte</span></div><span style="display: block; height: 8px; border-radius: 4px; background: {{t.soft}}"><span class="fp-grow" style="{{b.au.bar}}"></span></span><div style="display: flex; justify-content: space-between; font-size: 15px; padding-top: 4px"><span style="color: {{t.sub}}">Montant maximal</span><span style="font-variant-numeric: tabular-nums">{{b.au.max}}</span></div></div>
+</div></sc-if>
+
+<sc-if value="{{b.isIllu}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-wrap: wrap; gap: 18px; align-items: stretch">
+<span aria-hidden="true" style="position: relative; flex: 0 0 220px; height: 190px; border-radius: 14px; background: {{t.soft2}}; overflow: hidden"><sc-if value="{{b.il.hasPhoto}}" hint-placeholder-val="{{ false }}"><img src="{{b.il.photo}}" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover"></sc-if><sc-if value="{{b.il.noPhoto}}" hint-placeholder-val="{{ true }}"><span style="position: absolute; inset: 12px 14px 8px"><dc-import name="Illustration" kind="{{b.il.kind}}" dark="{{dark}}" accent="{{accent}}" hint-size="100%,100%"></dc-import></span></sc-if></span>
+<div style="flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 20px; font-weight: 500; letter-spacing: -0.3px">{{b.il.label}}</span><span style="font-size: 14px; color: {{t.sub}}; line-height: 1.45">{{b.il.why}}</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{b.il.opts}}" as="io" hint-placeholder-count="6"><button type="button" aria-pressed="{{io.on}}" onClick="{{io.run}}" style="{{io.style}}">{{io.label}}</button></sc-for></div>
+<span style="font-size: 13px; color: {{t.sub}}; line-height: 1.45">Règle : montagne → chalet · lotissement → maisons · bien unique → villa · 5 niveaux et plus → immeuble · sinon résidence.</span>
+</div>
+</div></sc-if>
+
+<sc-if value="{{b.isVerdict}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start">
+<div style="flex: 0 0 190px; display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 4px">
+<span style="position: relative; width: 150px; height: 150px; display: block"><svg width="150" height="150" viewBox="0 0 150 150" aria-hidden="true" style="transform: rotate(-90deg)"><circle cx="75" cy="75" r="64" fill="none" stroke="{{t.soft}}" stroke-width="10"></circle><circle class="fp-ring" cx="75" cy="75" r="64" fill="none" stroke="{{accent}}" stroke-width="10" stroke-linecap="round" stroke-dasharray="{{b.vd.dash}}"></circle></svg><span style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px"><span style="font-size: 58px; font-weight: 500; line-height: 1; letter-spacing: -1px">{{b.vd.grade}}</span><span style="font-size: 14px; color: {{t.sub}}; font-variant-numeric: tabular-nums">{{b.vd.avg}} / 10</span></span></span>
+<span style="{{b.vd.chip}}">{{b.vd.committee}}</span>
+<span style="font-size: 12px; color: {{t.sub}}; text-align: center">{{b.vd.committeeSub}}</span>
+</div>
+<sc-for list="{{b.vd.cols}}" as="vc" hint-placeholder-count="2"><div style="flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 15px; font-weight: 500; padding-bottom: 6px">{{vc.title}}</span>
+<sc-for list="{{vc.items}}" as="vi" hint-placeholder-count="4"><div class="fp-item" style="{{vi.wrap}}"><span aria-hidden="true" style="{{vc.icon}}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="{{vc.path}}"></path></svg></span><span style="font-size: 15px; line-height: 1.45">{{vi.text}}</span></div></sc-for>
+</div></sc-for>
+</div></sc-if>
+
+<sc-if value="{{b.isCrit}}" hint-placeholder-val="{{ false }}"><div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px"><sc-for list="{{b.crit}}" as="cr" hint-placeholder-count="8"><div style="padding: 14px 16px; border-radius: 14px; background: {{t.soft2}}; display: flex; flex-direction: column; gap: 9px"><div style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px"><span style="font-size: 14px">{{cr.label}}</span><span style="font-variant-numeric: tabular-nums"><span style="font-size: 22px; font-weight: 500; letter-spacing: -0.3px">{{cr.score}}</span><span style="font-size: 13px; color: {{t.sub}}"> / 10</span></span></div><span style="display: flex; gap: 3px"><sc-for list="{{cr.pips}}" as="pp" hint-placeholder-count="10"><span class="fp-pip" style="{{pp.style}}"></span></sc-for></span><span style="font-size: 13px; color: {{t.sub}}; line-height: 1.4">{{cr.note}}</span></div></sc-for></div></sc-if>
+
+<sc-if value="{{b.isSens}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 32px; font-weight: 500; letter-spacing: -0.8px; font-variant-numeric: tabular-nums">{{b.se.be}}</span><span style="font-size: 14px; color: {{t.sub}}; line-height: 1.4">{{b.se.beSub}}</span></div>
+<div style="display: flex; flex-direction: column; gap: 10px"><sc-for list="{{b.se.rows}}" as="sr" hint-placeholder-count="5"><div style="display: flex; align-items: center; gap: 10px; font-size: 14px"><span style="flex: 0 0 92px; color: {{t.sub}}">{{sr.k}}</span><span style="flex: 1; height: 8px; border-radius: 4px; background: {{t.soft}}; display: block"><span class="fp-grow" style="{{sr.bar}}"></span></span><span style="{{sr.vStyle}}">{{sr.v}}</span></div></sc-for></div>
+</div></sc-if>
+
+<sc-if value="{{b.isGuar}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column; gap: 16px">
+<p style="margin: 0; font-size: 15px; line-height: 1.65; max-width: 900px">{{b.gu.lead}}</p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{b.gu.items}}" as="gi" hint-placeholder-count="3"><div style="flex: 1 1 260px; min-width: 0; padding: 16px 18px; border-radius: 14px; background: {{t.soft2}}; display: flex; flex-direction: column; gap: 10px"><div style="display: flex; align-items: center; gap: 10px"><span aria-hidden="true" style="width: 30px; height: 30px; flex: 0 0 auto; border-radius: 15px; background: {{t.invBg}}; color: {{t.invFg}}; font-size: 13px; font-weight: 500; display: flex; align-items: center; justify-content: center">{{gi.n}}</span><span style="{{gi.chip}}">{{gi.amount}}</span></div><span style="font-size: 16px; font-weight: 500; line-height: 1.3">{{gi.title}}</span><span style="font-size: 14px; color: {{t.sub}}; line-height: 1.5">{{gi.text}}</span></div></sc-for></div>
+</div></sc-if>
+
+<sc-if value="{{b.isRows}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column; gap: 2px"><sc-for list="{{b.rows}}" as="r" hint-placeholder-count="5"><button type="button" class="fp-row" onClick="{{r.open}}" style="display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 10px; border: 0; border-radius: 12px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer"><span aria-hidden="true" style="width: 36px; height: 36px; flex: 0 0 auto; border-radius: 18px; background: {{t.soft}}; font-size: 12px; font-weight: 500; display: flex; align-items: center; justify-content: center">{{r.ini}}</span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.left}}</span><span style="font-size: 13px; color: {{t.sub}}">{{r.sub}}</span></span><span style="font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap">{{r.right}}</span><span style="{{r.chipStyle}}">{{r.chip}}</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{t.sub}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 auto"><path d="M9 6l6 6-6 6"></path></svg></button></sc-for><sc-if value="{{b.noRows}}" hint-placeholder-val="{{ false }}"><div style="padding: 28px 10px; text-align: center; font-size: 15px; color: {{t.sub}}">{{b.rowsEmpty}}</div></sc-if></div></sc-if>
+
+<sc-if value="{{b.isRep}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 32px; font-weight: 500; letter-spacing: -0.8px; font-variant-numeric: tabular-nums">{{b.rep.big}}</span><span style="font-size: 14px; color: {{t.sub}}">{{b.rep.bigSub}}</span></div>
+<span style="display: flex; height: 12px; border-radius: 6px; overflow: hidden; background: {{t.soft}}"><sc-for list="{{b.rep.segs}}" as="sg" hint-placeholder-count="3"><span class="fp-grow" style="{{sg.style}}"></span></sc-for></span>
+<div style="display: flex; flex-direction: column"><sc-for list="{{b.rep.legend}}" as="lg" hint-placeholder-count="3"><div style="display: flex; align-items: center; gap: 9px; padding: 8px 0; border-top: 1px solid {{t.line}}; font-size: 14px"><span style="{{lg.dot}}"></span><span style="flex: 1">{{lg.label}}</span><span style="color: {{t.sub}}; font-variant-numeric: tabular-nums">{{lg.n}}</span><span style="min-width: 92px; text-align: right; font-variant-numeric: tabular-nums">{{lg.v}}</span></div></sc-for></div>
+<span style="font-size: 15px; font-weight: 500">Par montant</span>
+<div style="display: flex; flex-direction: column; gap: 10px"><sc-for list="{{b.rep.bars}}" as="br" hint-placeholder-count="4"><div style="display: flex; flex-direction: column; gap: 5px"><div style="display: flex; justify-content: space-between; gap: 12px; font-size: 14px"><span>{{br.label}}</span><span style="font-variant-numeric: tabular-nums; color: {{t.sub}}">{{br.value}}</span></div><span style="display: block; height: 6px; border-radius: 3px; background: {{t.soft}}"><span class="fp-grow" style="{{br.bar}}"></span></span></div></sc-for></div>
+<div style="display: flex; justify-content: space-between; font-size: 14px; padding-top: 10px; border-top: 1px solid {{t.line}}"><span style="color: {{t.sub}}">Dont réservations</span><span style="font-variant-numeric: tabular-nums">{{b.rep.resa}}</span></div>
+</div></sc-if>
+
+<sc-if value="{{b.isNews}}" hint-placeholder-val="{{ false }}"><div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 8px"><sc-for list="{{b.news}}" as="nw" hint-placeholder-count="2"><button type="button" class="fp-card" onClick="{{nw.open}}" style="display: flex; flex-direction: column; gap: 8px; padding: 16px 18px; border: 0; border-radius: 14px; background: {{t.soft2}}; color: inherit; font: inherit; text-align: left; cursor: pointer"><span style="display: flex; align-items: center; gap: 8px; width: 100%"><span style="{{nw.chipStyle}}">{{nw.chip}}</span><span style="font-size: 13px; color: {{t.sub}}">{{nw.meta}}</span></span><span style="font-size: 17px; font-weight: 500; letter-spacing: -0.2px; line-height: 1.3">{{nw.title}}</span><span style="font-size: 14px; color: {{t.sub}}; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden">{{nw.body}}</span></button></sc-for></div><sc-if value="{{b.newsEmpty}}" hint-placeholder-val="{{ false }}"><div style="padding: 28px 10px; text-align: center; font-size: 15px; color: {{t.sub}}">Aucune actualité pour ce projet. La première est généralement « Ouverture de la collecte ».</div></sc-if></sc-if>
+
+
+<sc-if value="{{b.isGal}}" hint-placeholder-val="{{ false }}"><div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px"><sc-for list="{{b.gal}}" as="gp" hint-placeholder-count="3"><figure style="position: relative; margin: 0; height: 120px; border-radius: 12px; overflow: hidden; background: {{t.soft2}}"><img src="{{gp.src}}" alt="{{gp.caption}}" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover"><button type="button" onClick="{{gp.remove}}" aria-label="Retirer la photo {{gp.caption}}" style="position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; border: 0; border-radius: 14px; background: rgba(25,28,31,0.7); color: #FFFFFF; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></figure></sc-for><label style="position: relative; height: 120px; border-radius: 12px; border: 1.5px dashed {{t.dash}}; color: {{t.sub}}; font-size: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; cursor: pointer"><input type="file" accept="image/*" multiple onChange="{{b.addGal}}" style="position: absolute; width: 1px; height: 1px; opacity: 0"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Ajouter des photos</label></div></sc-if>
+
+<sc-if value="{{b.isEmpty}}" hint-placeholder-val="{{ false }}"><div style="padding: 28px 8px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center"><span style="font-size: 15px; color: {{t.sub}}; max-width: 460px; line-height: 1.5">{{b.emptyText}}</span></div></sc-if>
+
+<sc-if value="{{b.hasButtons}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{b.buttons}}" as="bt" hint-placeholder-count="2"><button type="button" onClick="{{bt.run}}" style="{{bt.style}}">{{bt.label}}</button></sc-for></div></sc-if>
+</div>
+</section>
+</sc-for>
+</div>
+
+<sc-if value="{{hasDr}}" hint-placeholder-val="{{ false }}">
+<div class="fp-scrim" onClick="{{closeDr}}" aria-hidden="true" style="position: fixed; inset: 0; background: {{t.scrim}}; z-index: 60"></div>
+<aside class="fp-drawer" role="dialog" aria-modal="true" aria-label="{{dr.title}}" style="{{drStyle}}">
+<div style="display: flex; align-items: center; gap: 12px"><button type="button" onClick="{{closeDr}}" aria-label="Fermer" style="width: 40px; height: 40px; flex: 0 0 auto; border: 0; border-radius: 20px; background: {{t.card}}; color: {{t.text}}; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button><span style="font-size: 22px; font-weight: 500; letter-spacing: -0.3px">{{dr.title}}</span></div>
+<span style="font-size: 14px; color: {{t.sub}}; line-height: 1.5">{{dr.sub}}</span>
+<sc-if value="{{dr.isPage}}" hint-placeholder-val="{{ false }}"><div style="background: {{t.card}}; border-radius: 18px; overflow: hidden">
+<div style="position: relative; height: 230px; background: {{t.soft2}}"><sc-if value="{{carte.hasPhoto}}" hint-placeholder-val="{{ false }}"><img src="{{carte.photo}}" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover"></sc-if><sc-if value="{{carte.noPhoto}}" hint-placeholder-val="{{ true }}"><span style="position: absolute; inset: 18px 28px 8px"><dc-import name="Illustration" kind="{{illuNow}}" dark="{{dark}}" accent="{{accent}}" hint-size="100%,100%"></dc-import></span></sc-if></div>
+<div style="padding: 20px 22px 22px; display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 13px; color: {{t.sub}}">{{dr.pg.city}} · Obligations</span>
+<span style="font-size: 26px; font-weight: 500; letter-spacing: -0.5px; line-height: 1.2">{{dr.pg.name}}</span>
+<div style="display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{dr.pg.pills}}" as="pp" hint-placeholder-count="3"><span style="{{pp.style}}">{{pp.label}}</span></sc-for></div>
+<div style="display: flex; align-items: baseline; gap: 8px; margin-top: 4px"><span style="font-size: 26px; font-weight: 500; font-variant-numeric: tabular-nums">{{dr.pg.raised}}</span><span style="font-size: 14px; color: {{t.sub}}">sur {{dr.pg.cap}}</span></div>
+<span style="display: block; height: 8px; border-radius: 4px; background: {{t.soft}}"><span class="fp-grow" style="{{dr.pg.bar}}"></span></span>
+<div style="display: flex; justify-content: space-between; font-size: 13px; color: {{t.sub}}"><span>{{dr.pg.pct}}</span><span>{{dr.pg.subs}}</span></div>
+<span style="height: 48px; margin-top: 4px; border-radius: 24px; background: {{t.invBg}}; color: {{t.invFg}}; font-size: 16px; font-weight: 500; display: flex; align-items: center; justify-content: center">{{dr.pg.cta}}</span>
+<div style="display: flex; gap: 18px; margin-top: 10px; border-bottom: 1px solid {{t.line}}"><sc-for list="{{dr.pg.tabs}}" as="pt" hint-placeholder-count="5"><span style="{{pt.style}}">{{pt.label}}</span></sc-for></div>
+<p style="margin: 4px 0 0; font-size: 15px; line-height: 1.65">{{dr.pg.text}}</p>
+</div></div></sc-if>
+<sc-if value="{{dr.hasFields}}" hint-placeholder-val="{{ false }}"><div style="background: {{t.card}}; border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 14px"><sc-for list="{{dr.fields}}" as="f" hint-placeholder-count="4"><label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: {{t.sub}}">{{f.label}}<sc-if value="{{f.isInput}}" hint-placeholder-val="{{ true }}"><input type="{{f.type}}" value="{{f.value}}" onInput="{{f.set}}" placeholder="{{f.ph}}" style="{{inputStyle}}"></sc-if><sc-if value="{{f.isSelect}}" hint-placeholder-val="{{ false }}"><select value="{{f.value}}" onChange="{{f.set}}" style="{{inputStyle}}"><sc-for list="{{f.options}}" as="o" hint-placeholder-count="3"><option value="{{o}}">{{o}}</option></sc-for></select></sc-if><sc-if value="{{f.isArea}}" hint-placeholder-val="{{ false }}"><textarea value="{{f.value}}" onInput="{{f.set}}" rows="7" placeholder="{{f.ph}}" style="{{areaStyle}}"></textarea></sc-if></label></sc-for></div></sc-if>
+<sc-if value="{{dr.hasKv}}" hint-placeholder-val="{{ false }}"><div style="background: {{t.card}}; border-radius: 16px; padding: 6px 18px"><sc-for list="{{dr.kv}}" as="r" hint-placeholder-count="3"><div style="display: flex; justify-content: space-between; gap: 12px; padding: 11px 0; font-size: 15px; border-top: 1px solid {{t.line}}"><span style="color: {{t.sub}}">{{r.k}}</span><span style="font-variant-numeric: tabular-nums">{{r.v}}</span></div></sc-for></div></sc-if>
+<sc-if value="{{dr.hasChecks}}" hint-placeholder-val="{{ false }}"><div style="background: {{t.card}}; border-radius: 16px; padding: 6px 18px"><sc-for list="{{dr.checks}}" as="c" hint-placeholder-count="4"><div style="display: flex; align-items: center; gap: 10px; padding: 11px 0; font-size: 15px; border-top: 1px solid {{t.line}}"><span style="{{c.dot}}"></span><span>{{c.label}}</span><span style="{{c.stStyle}}">{{c.state}}</span></div></sc-for></div></sc-if>
+<sc-if value="{{dr.hasSwitch}}" hint-placeholder-val="{{ false }}"><button type="button" role="switch" aria-checked="{{dr.switchChecked}}" onClick="{{dr.flip}}" style="display: flex; align-items: center; gap: 14px; padding: 14px 18px; border: 0; border-radius: 16px; background: {{t.card}}; color: inherit; font: inherit; text-align: left; cursor: pointer"><span style="flex: 1; font-size: 14px; line-height: 1.45">{{dr.switchLabel}}</span><span style="{{dr.track}}"><span style="{{dr.knob}}"></span></span></button></sc-if>
+<div style="display: flex; flex-direction: column; gap: 8px; margin-top: 4px"><sc-for list="{{dr.actions}}" as="a" hint-placeholder-count="2"><button type="button" onClick="{{a.run}}" style="{{a.style}}">{{a.label}}</button></sc-for></div>
+</aside>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"pkey":{"editor":"enum","default":"Bellevue","options":["Bellevue","Peypin","Cannet","Tregunc"],"section":"Général"},"dark":{"editor":"boolean","default":false,"section":"Général"},"accent":{"editor":"color","default":"#7F84F6","section":"Général"},"project":{"editor":null},"onBack":{"editor":null},"onToast":{"editor":null},"onOpenPublic":{"editor":null},"$preview":{"width":1280,"height":1500}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { tab: 'Général', sub: 'Présentation', docVis: {}, photos: {}, illu: {}, autoOn: {}, edits: {}, drawer: null, form: {}, subFilter: 'Toutes', caps: {}, gal: {} };
+  }
+  componentDidUpdate(prev) { if (prev.pkey !== this.props.pkey) this.setState({ tab: 'Général', sub: 'Présentation' }); }
+  renderVals() {
+    const PR = this.props, st = this.state;
+    const dark = !!PR.dark, accent = PR.accent || '#7F84F6', ink = '#191C1F', green = '#61CEA6', red = '#DC575D';
+    const A = (a) => accent + Math.round(a * 255).toString(16).padStart(2, '0');
+    const t = dark
+      ? { text: '#FFFFFF', sub: '#8B8E94', card: ink, soft: '#2A2D31', soft2: '#22252A', invBg: '#FFFFFF', invFg: ink, line: 'rgba(255,255,255,0.08)', dash: 'rgba(255,255,255,0.22)', panel: '#121417', scrim: 'rgba(0,0,0,0.5)' }
+      : { text: ink, sub: '#6E6E73', card: '#FFFFFF', soft: '#EBEBED', soft2: '#F5F5F6', invBg: ink, invFg: '#FFFFFF', line: 'rgba(25,28,31,0.07)', dash: 'rgba(25,28,31,0.22)', panel: '#F2F2F4', scrim: 'rgba(25,28,31,0.28)' };
+    const toast = (m) => { if (typeof PR.onToast === 'function') PR.onToast(m); };
+    const fmt = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+    const eur = (n) => { const r = Math.round(n * 100) / 100; const [i, d] = r.toFixed(2).split('.'); return i.replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + (d === '00' ? '' : ',' + d) + ' €'; };
+    const keur = (n) => n >= 1000000 ? String((n / 1000000).toFixed(2)).replace('.', ',') + ' M€' : Math.round(n / 1000) + ' k€';
+    const chipB = 'display: inline-flex; height: 26px; padding: 0 11px; border-radius: 13px; align-items: center; font-size: 12px; font-weight: 500; white-space: nowrap; box-sizing: border-box; ';
+    const chipSoft = chipB + 'background: ' + t.soft + '; color: ' + t.text + ';';
+    const chipDark = chipB + 'background: ' + t.invBg + '; color: ' + t.invFg + ';';
+    const chipRed = chipB + 'border: 1px solid ' + red + '; color: ' + red + ';';
+    const ini = (n) => String(n).split(' ').filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join('');
+
+    // ---------------- Données ----------------
+    const BELLEVUE = {
+      id: '144', key: 'Bellevue', name: 'Parc Bellevue sur Mer', city: 'Bandol (83)', kind: 'villa', status: 'Publié', step: 'Acquisition',
+      raised: 289300, cap: 785000, floor: 500000, subs: '662', rate: '11 %', dur: '15 mois', pay: 'Coupons mensuels', grade: 'A',
+      collectStart: '02 déc. 2026 · 12:00', bonusEnd: '22 déc. 2026 · 12:00',
+      funnel: [['Souscriptions créées', 289300, 662, 20400], ['Complétées', 285500, 651, 17500], ['Non payées', 2900, 6, 2900], ['Non signées', 900, 5, 0]],
+      toFloor: 214500, toCap: 499500,
+      walletCollect: { id: 'app-lending_project-144', balance: 51700 },
+      walletOwner: { id: 'COSTEBELLE_MOREL', balance: 0, onboarding: 'rejected', iban: '' },
+      texts: [
+        ['Description', 'Le projet finance l’achat, la rénovation complète et l’agrandissement d’une maison avec vue mer sur les hauteurs de Bandol (83), transformée en une villa de 178 m² avec piscine, revendue en bloc. Costebelle Invest, société d’Henri Morel, promoteur, lotisseur et marchand de biens depuis 1988, avec plus de 100 opérations dont trois à Bandol, achète le bien 785 000 € frais d’agence inclus et réalise les travaux en 36 semaines, dans le cadre d’un permis de construire obtenu en juin 2026. L’opérateur apporte 532 688 € de fonds propres, soit 40 % du financement du projet. L’émission de 785 000 € est rémunérée 11 % par an sur 15 mois, avec des coupons mensuels intégralement séquestrés dès l’émission et un capital remboursé in fine sur le prix de revente.'],
+        ['Présentation', 'Une maison de 1963 de 148 m² sur trois niveaux, avec garage et vue mer, dans le lotissement Parc Bellevue sur Mer, sur les hauteurs de Bandol, sur un terrain de 1 083 m² en restanques. Aujourd’hui divisée en deux appartements, elle sera réunifiée, entièrement rénovée et agrandie de 30 m², pour devenir une villa de 178 m² de 6 pièces et 4 chambres, avec une piscine de 15 m² et des terrasses.'],
+        ['Stratégie', 'L’opérateur achète la maison 785 000 € frais d’agence inclus, puis la rénove et l’agrandit en 36 semaines avant de la revendre en bloc. Ses 532 688 € de fonds propres (40 % du financement) financent notamment les travaux. La collecte de 785 000 € finance l’acquisition et les frais. Les investisseurs sont remboursés in fine par la revente.'],
+        ['Commercialisation', 'Revente en un seul lot avec l’appui d’agences locales, mise en vente pendant les finitions à partir de l’été 2027. Prix cible 1 500 000 €, soit 8 427 €/m², dans le bas des deux avis de valeur (1 486 000 € et 1 500 000 à 1 650 000 €) et au niveau de la moyenne des ventes comparables. Aucune pré-commercialisation à ce stade.'],
+        ['Localisation', 'Bandol, station balnéaire du Var entre Marseille (50 km) et Toulon (20 km), connue pour son port, ses plages et son vignoble AOC. Le bien est sur les hauteurs, dans un lotissement résidentiel avec vue mer, à 6 minutes du centre et du port, 7 minutes de la plage de Renécros et de l’A50, et à 900 m de la gare TER.']
+      ],
+      specs: [['Type de bien', 'Résidentiel'], ['Structure', 'Bien unique'], ['Surface', '178 m²'], ['Ville', 'Bandol'], ['Année de construction', '1962'], ['Pièces', '6']],
+      geo: [['Adresse', 'Avenue des Chênes Verts, 83150 Bandol'], ['Centre-ville et port', '6 min en voiture'], ['Plage de Renécros', '7 min en voiture'], ['Toulon', '20 min en voiture']],
+      timeline: [['Avril 2026', 'Signature de la promesse d’achat', 'done'], ['Juin 2026', 'Obtention du permis de construire', 'done'], ['T3 2026', 'Constats d’affichage du permis', 'done'], ['Décembre 2026', 'Collecte Tokimo du 2 au 31 décembre, bonus jusqu’au 22', 'current'], ['Janvier 2027', 'Acquisition de la maison et début des travaux', 'next'], ['Automne 2027', 'Fin des travaux (36 semaines) et mise en vente', 'next'], ['S1 2028', 'Revente visée et remboursement des investisseurs', 'next']],
+      guaranteeSummary: 'Les investisseurs sont protégés par une fiducie-sûreté sur 100 % des titres de la société qui détient le bien, complétée par la caution personnelle notariée du dirigeant à hauteur de 942 000 €. Les coupons des 15 mois sont séquestrés dès l’émission. En cas de défaut, Tokimo, qui représente les investisseurs, peut appeler la caution et faire réaliser la fiducie, le produit servant en priorité à rembourser les investisseurs.',
+      guarantees: [['Fiducie-sûreté sur les titres', 'Les titres de la société propriétaire du bien sont transférés à un fiduciaire pour la durée de l’émission, au bénéfice exclusif des porteurs d’obligations. En cas de défaillance, le fiduciaire réalise ces titres au profit des investisseurs, par priorité à tout autre créancier.'], ['Caution personnelle notariée · 942 000 €', 'Le dirigeant se porte caution par acte notarié, à hauteur du montant de l’emprunt majoré de 20 % d’accessoires (intérêts, frais).'], ['Séquestre des coupons · 107 938 €', 'L’intégralité des intérêts dus sur 15 mois est placée sous séquestre dès l’émission : les coupons mensuels sont versés indépendamment de l’avancement du chantier et de la revente.']],
+      gradeText: 'Bien rare : villa de 178 m² avec piscine et vue mer sur les hauteurs de Bandol, permis obtenu. Dirigeant expérimenté (plus de 100 opérations depuis 1988, dont trois à Bandol), aucune procédure collective sur ses sociétés ; la société porteuse est récente (2021) et son résultat net est faible. 40 % de fonds propres, dette limitée à 52 % de la valeur de revente visée. Marge prévisionnelle de 14,3 %, positive même avec une baisse de 10 % du prix. Points de vigilance : terrain en pente (étude de sol requise), pas de pré-commercialisation, clientèle haut de gamme plus restreinte, première opération de l’opérateur avec Tokimo.',
+      strengths: ['Bien rare : villa avec piscine et vue mer sur les hauteurs de Bandol', 'Permis de construire obtenu en juin 2026', 'Dirigeant expérimenté : plus de 100 opérations depuis 1988', '40 % de fonds propres, dette limitée à 52 % de la valeur de revente', 'Marge positive même avec une baisse de 10 % du prix'],
+      watch: ['Société récente (2021) au résultat net faible (3 630 €)', 'Les fonds propres mobilisent presque toute la trésorerie de la société : il lui reste environ 5,7 k€', 'Terrain en pente : étude de sol requise', 'Aucune pré-commercialisation', 'Clientèle haut de gamme plus restreinte', 'Première opération de l’opérateur avec Tokimo'],
+      critNotes: ['Hauteurs de Bandol, vue mer, 6 min du port', 'Permis obtenu en juin 2026', 'LTV 52 %, LTC 60 %', 'Fiducie, caution notariée, coupons séquestrés', 'Pas de pré-commercialisation, cible haut de gamme', 'Société créée en 2021, résultat faible', 'Dirigeant : plus de 100 opérations depuis 1988', 'Trésorerie de 538 k€, aucune dette bancaire'],
+      committee: ['Favorable', 'Comité du 27 nov. 2026 · unanimité'],
+      valuation: ['1,49 à 1,65 M€', 'Deux avis de valeur d’agences locales : 1 486 000 € et une fourchette de 1 500 000 à 1 650 000 €.'], worksDur: ['36 semaines', 'Réunification des deux appartements, rénovation complète, extension de 30 m² et création d’une piscine.'],
+      scores: [['Localisation', 8], ['Administratif', 9], ['Financier', 8], ['Garanties', 9], ['Commercial', 6], ['Entreprise', 7], ['Expérience', 8], ['Santé financière', 8]],
+      operator: ['Costebelle Invest · SAS', 'Costebelle Invest est une SAS de promotion immobilière, de maîtrise d’ouvrage et de marchand de biens créée en 2021 et basée à Hyères. Elle porte le montage, le financement, le pilotage du chantier et la commercialisation, avec un architecte local, un maître d’œuvre et des entreprises locales.'],
+      boss: 'Henri Morel', bossText: 'Henri Morel, président et actionnaire à 90 % de la société, est promoteur, aménageur, lotisseur et marchand de biens depuis 1988, à Lyon puis dans le Var. Il a réalisé plus de 100 opérations, dont trois à Bandol, sans procédure collective sur ses sociétés.',
+      equityOrigin: 'Les 532 688 € de fonds propres proviennent des comptes courants d’associés (810 661 €) de Costebelle Invest, la société qui porte le projet, et sont déjà disponibles sur sa trésorerie (538 376 € au 31 octobre 2026). Une fois ces fonds engagés, il reste environ 5,7 k€ de trésorerie dans la société.',
+      cautionNote: 'Une caution personnelle ne vaut que ce que vaut le patrimoine du dirigeant. Patrimoine net vérifié par Tokimo sur justificatifs : supérieur à 1,5 fois le montant de la caution.',
+      summary: ['Maison de 1963 avec vue mer, transformée en villa de 178 m² avec piscine.', 'Achat à 785 000 €, rénovation et agrandissement en 36 semaines, puis revente.', 'Revente en un seul lot, dans le bas des deux avis de valeur.', 'Sur les hauteurs de Bandol, à 6 minutes du port et 7 de la plage.'],
+      operatorFin: [['Chiffre d’affaires (exercice au 30/06/2026)', '921 652 €'], ['Résultat net', '3 630 €'], ['Capitaux propres', '328 462 €'], ['Trésorerie au 31/10/2026', '538 376 €'], ['Dettes bancaires ou de plateforme', 'Aucune'], ['Comptes courants d’associé', '810 661 €']],
+      costs: [['Prix d’acquisition', 760000], ['Travaux', 251000], ['Frais financiers (sûretés, structuration, intérêts)', 192814], ['Aléas', 27500], ['Commission d’agence', 25000], ['Honoraires (études, maîtrise d’œuvre)', 21500], ['Frais de notaire', 19000], ['Honoraires d’intermédiation', 15700]],
+      revenue: 1500000,
+      indicators: [['Marge prévisionnelle', '14,3 %', 'du prix de revient'], ['LTV', '52 %', 'dette / valeur après travaux'], ['LTC', '60 %', 'dette / coût total'], ['Prix de revente minimal', '4 410 €/m²', 'pour rembourser les investisseurs'], ['Fonds propres engagés', '532 688 €', '40 % du financement']],
+      worksBudget: 300000, commission: '7,5 %',
+      subsList: [['Antoine Brisquet', 1000, '03 déc. · 10:16'], ['Camille Tallendre', 300, '03 déc. · 09:57'], ['Julien Pévrelle', 100, '03 déc. · 09:47'], ['Élodie Sombrecq', 1200, '03 déc. · 09:35'], ['Sarah Ardelis', 100, '03 déc. · 09:33'], ['Romain Marcelais', 2000, '03 déc. · 09:23'], ['Lucie Grivaudan', 100, '03 déc. · 09:21'], ['Hugo Lostière', 100, '03 déc. · 09:18'], ['Inès Peyrolle', 100, '03 déc. · 09:16'], ['Paul Vautrelle', 1500, '03 déc. · 09:13']],
+      docs: [['Fiche d’informations clés sur l’investissement', 'FICI'], ['Présentation investisseurs', 'DECK'], ['Conditions de l’émission obligataire', 'CONDITIONS'], ['Convention de fiducie-sûreté', 'FIDUCIE'], ['Avis de valeur des agences', 'AVIS'], ['Permis de construire', 'PERMIS']],
+      config: [['Montant minimum de souscription', '100 €'], ['Valeur unitaire de la part', '100 €'], ['Début de collecte', '02 déc. 2026 · 12:00'], ['Date de clôture', '31 déc. 2026 · 12:00'], ['Maturité', '15 mois'], ['Collecte VIP maximale', '500 000 €'], ['Seuil d’affichage', '1 %'], ['Modèle de bulletin (Doclift)', '105290'], ['Date d’émission', 'Non renseignée'], ['Date de fin ciblée', 'Non renseignée'], ['Visible publiquement', 'Oui'], ['Détail des échéances', 'Affiché']],
+      bonus: { j1: '3 %', j2: '2 %', max: '20 jours', end: '22 déc. 2026 · 12:00', estimate: '33,14 €', generated: '0 €', paid: '0 €', status: 'Non payé' },
+      auto: { on: true, share: '90 %' },
+      sectors: [['Résidentiel', 100], ['Bureau', 0], ['Commerce', 0], ['Logistique', 0], ['Santé', 0]],
+      tags: ['Achat-revente', 'Vue mer', 'Sud de la France'],
+      created: '27 nov. 2026 · 16:40', updated: '01 déc. 2026 · 14:41'
+    };
+    const p0 = PR.project || {};
+    const FALLBACK = {
+      Peypin: { key: 'Peypin', i: 0, name: 'Peypin — Matelots', city: 'Peypin (13)', status: 'Publié', raised: 419600, cap: 476000, floor: 300000, subs: '975', rate: '10 %', dur: '24 mois', bonus: '05/12/2026', meta: { key: 'Peypin', sector: 'Résidentiel', structure: 'Plusieurs lots', lots: 14, floors: 3, surface: 980, dept: 13, tags: ['Neuf', 'Périurbain'], porteur: 'Matelots Immobilier' } },
+      Cannet: { key: 'Cannet', i: 1, name: 'Le Cannet — Terrefial', city: 'Le Cannet (06)', status: 'Publié', raised: 214200, cap: 377000, floor: 300000, subs: '536', rate: '10,5 %', dur: '18 mois', bonus: '12/12/2026', meta: { key: 'Cannet', sector: 'Résidentiel', structure: 'Plusieurs lots', lots: 22, floors: 6, surface: 1450, dept: 6, tags: ['Neuf', 'Centre-ville'], porteur: 'Terrefial Promotion' } },
+      Tregunc: { key: 'Tregunc', i: 6, name: 'Tregunc — Finistère', city: 'Tregunc (29)', status: 'Financé', raised: 620000, cap: 620000, floor: 400000, subs: '1 412', rate: '10 %', dur: '24 mois', meta: { key: 'Tregunc', sector: 'Résidentiel', structure: 'Lotissement', lots: 8, floors: 1, surface: 760, dept: 29, tags: ['Terrains à bâtir', 'Littoral'] } }
+    };
+    const P = p0.key ? p0 : (PR.pkey && FALLBACK[PR.pkey]) || {};
+    const isBellevue = !P.key || P.key === 'Bellevue';
+    const deriveIllu = (m) => {
+      const tags = (m.tags || []).join(' ').toLowerCase();
+      if (m.sector && m.sector !== 'Résidentiel') return ['immeuble', 'Secteur ' + m.sector.toLowerCase() + ' : dessin immeuble en attendant un dessin dédié'];
+      if ([5, 38, 73, 74].includes(m.dept) || /montagne|ski/.test(tags)) return ['chalet', 'Zone de montagne (département ' + m.dept + ')'];
+      if (m.structure === 'Lotissement') return ['maisons', 'Lotissement de ' + m.lots + ' lots'];
+      if (m.structure === 'Bien unique') return ['villa', 'Bien unique de ' + m.surface + ' m²'];
+      if ((m.floors || 0) >= 5) return ['immeuble', m.lots + ' lots sur ' + m.floors + ' niveaux (5 et plus)'];
+      return ['residence', m.lots + ' lots sur ' + m.floors + ' niveaux (moins de 5)'];
+    };
+    const META = P.meta || (isBellevue ? { key: 'Bellevue', sector: 'Résidentiel', structure: 'Bien unique', lots: 1, floors: 2, surface: 178, dept: 83, tags: ['Achat-revente', 'Vue mer'] } : {});
+
+    // ---- Générateur de données fictives (déterministe par projet) ----
+    const TODAY = new Date(2026, 11, 3);
+    const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+    const MONTHS_L = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
+    const fD = (d) => String(d.getDate()).padStart(2, '0') + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear();
+    const fM = (d) => MONTHS_L[d.getMonth()] + ' ' + d.getFullYear();
+    const addM = (d, n) => new Date(d.getFullYear(), d.getMonth() + n, d.getDate());
+    const gen = (P) => {
+      const m = P.meta || {};
+      let h = 2166136261; for (const c of String(P.key)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); }
+      let seed = h >>> 0;
+      const R = () => { seed = (seed + 0x6D2B79F5) >>> 0; let x = seed; x = Math.imul(x ^ (x >>> 15), x | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+      const between = (a, b) => a + (b - a) * R();
+      const pick = (arr) => arr[Math.floor(R() * arr.length)];
+      const round = (n, s) => Math.round(n / s) * s;
+      const OPS = { Peypin: ['Matelots Immobilier', 'Bruno Lacaze', 2014, 'Aubagne'], Cannet: ['Terrefial Promotion', 'Anne Ricard', 2009, 'Cannes'], Tourrette: ['Riviera Patrimoine', 'Élise Morel', 2016, 'Nice'], Villeurbanne: ['Alliés Habitat', 'David Henry', 2011, 'Lyon'], Morzine: ['Alpes Chalets Invest', 'Gilles Perrin', 2018, 'Thonon-les-Bains'], Tregunc: ['Armor Foncier', 'Yann Le Goff', 2007, 'Concarneau'], 'Lyon 8': ['Ferret Réhabilitation', 'Sandrine Ferret', 2012, 'Lyon'], Revest: ['Foche Habitat', 'Laurent Foche', 2015, 'Toulon'], Montereau: ['Deux Rives Promotion', 'Franck Leroy', 2010, 'Melun'], 'Hyères': ['Maures Patrimoine', 'Sylvie Arnaud', 2017, 'Hyères'], Antibes: ['Pins Azur Promotion', 'Olivier Bastide', 2008, 'Antibes'], Draguignan: ['Var Terrains', 'Nicolas Giraud', 2013, 'Draguignan'] };
+      const LOC = {
+        Peypin: ['Peypin, commune résidentielle des Bouches-du-Rhône au pied du massif du Regagnas, entre Aubagne et Aix-en-Provence. Forte demande de logements familiaux de la part d’actifs travaillant à Marseille et Aix.', [['Aubagne', '15 min en voiture'], ['Aix-en-Provence', '25 min en voiture'], ['Marseille', '30 min en voiture'], ['Gare TER la plus proche', '8 min en voiture']]],
+        Cannet: ['Le Cannet, sur les hauteurs de Cannes, très recherché pour son centre commerçant, ses écoles et sa proximité immédiate avec la Croisette. Le programme est à deux pas de la rue Saint-Sauveur.', [['Centre de Cannes', '10 min en voiture'], ['Gare de Cannes', '12 min en voiture'], ['Autoroute A8', '5 min en voiture'], ['Aéroport de Nice', '35 min en voiture']]],
+        Tourrette: ['Tourrette-Levens, village perché à 15 km au nord de Nice, apprécié pour son calme, ses vues sur les collines et sa proximité avec la ville.', [['Nice', '20 min en voiture'], ['Aéroport de Nice', '30 min en voiture'], ['Écoles et commerces', '3 min en voiture']]],
+        Villeurbanne: ['Villeurbanne, limitrophe de Lyon, quartier des Gratte-Ciel en pleine extension, avec le prolongement du métro A et de nombreux équipements neufs.', [['Métro Gratte-Ciel', '6 min à pied'], ['Lyon Part-Dieu', '15 min en métro'], ['Campus LyonTech', '10 min en tramway']]],
+        Morzine: ['Morzine, station des Portes du Soleil en Haute-Savoie, marché locatif saisonnier très tendu en hiver comme en été.', [['Pistes', '400 m'], ['Thonon-les-Bains', '45 min en voiture'], ['Aéroport de Genève', '1 h 15 en voiture']]],
+        Tregunc: ['Tregunc, commune littorale du Finistère sud entre Concarneau et Pont-Aven, à 2 km des plages, recherchée par les familles et les résidents secondaires.', [['Concarneau', '10 min en voiture'], ['Quimper', '25 min en voiture'], ['Plages', '5 min en voiture']]],
+        'Lyon 8': ['Lyon 8e, quartier Monplaisir, résidentiel et familial, desservi par le métro D et le tramway T2, avec une demande locative étudiante et hospitalière.', [['Métro Monplaisir-Lumière', '4 min à pied'], ['Lyon Part-Dieu', '12 min en métro'], ['Hôpitaux Est', '10 min en tramway']]],
+        Revest: ['Le Revest-les-Eaux, village au nord de Toulon au pied du mont Faron, prisé des familles toulonnaises pour son cadre naturel.', [['Toulon', '15 min en voiture'], ['Autoroute A57', '8 min en voiture'], ['Gare de Toulon', '20 min en voiture']]],
+        Montereau: ['Montereau-Fault-Yonne, au confluent de la Seine et de l’Yonne, à une heure de Paris en train, avec des prix encore accessibles pour les primo-accédants.', [['Gare', '8 min à pied'], ['Paris Gare de Lyon', '1 h en train'], ['Fontainebleau', '25 min en voiture']]],
+        'Hyères': ['Hyères, quartier de Costebelle, sur les hauteurs avec vue sur la presqu’île de Giens et les îles d’Or.', [['Centre d’Hyères', '8 min en voiture'], ['Plages', '10 min en voiture'], ['Aéroport Toulon-Hyères', '15 min en voiture']]],
+        Antibes: ['Antibes, quartier des Semboules, dans une pinède à 10 minutes de Sophia Antipolis et du centre historique, marché porté par les cadres de la technopole.', [['Sophia Antipolis', '10 min en voiture'], ['Vieil Antibes', '12 min en voiture'], ['Gare d’Antibes', '10 min en voiture']]],
+        Draguignan: ['Draguignan, sous-préfecture du Var, où la demande en maisons individuelles avec jardin reste soutenue chez les primo-accédants.', [['Centre-ville', '5 min en voiture'], ['Autoroute A8', '15 min en voiture'], ['Gare des Arcs', '15 min en voiture']]]
+      };
+      const SCHED = { Tregunc: [new Date(2025, 8, 5), 3, 8, 8940], Revest: [new Date(2025, 11, 10), 6, 4, 12310], Montereau: [new Date(2026, 1, 19), 3, 4, 6720], 'Lyon 8': [new Date(2025, 8, 15), 3, 6, 6120], 'Hyères': [new Date(2025, 8, 1), 3, 6, 3980] };
+      const [opName, boss, since, base] = OPS[P.key] || [m.porteur || 'Opérateur', 'Dirigeant', 2012, ''];
+      const cityName = String(P.city || '').replace(/\s*\(.*\)/, '');
+      const status = P.status || 'Publié';
+      const collecting = status === 'Publié', prep = status === 'En préparation', closed = status === 'Clôturé';
+      const cap = P.cap || 0, raised = P.raised || 0, floor = P.floor || 0;
+      const rateN = parseFloat(String(P.rate || '10').replace(',', '.')) || 10;
+      const durN = parseInt(P.dur, 10) || 24;
+      const subsN = parseInt(String(P.subs || '').replace(/\s/g, ''), 10) || 0;
+      const single = m.structure === 'Bien unique', lotiss = m.structure === 'Lotissement';
+      const chalet = m.dept === 74;
+      const what = single ? (chalet ? 'un chalet de ' + m.surface + ' m²' : 'une maison de ' + m.surface + ' m²') : lotiss ? 'un terrain divisé en ' + m.lots + ' lots à bâtir' : 'un programme neuf de ' + m.lots + ' logements sur ' + m.floors + ' niveaux';
+      // Bilan
+      const ltc = between(0.55, 0.68), margin = between(0.11, 0.17);
+      const total = round(cap / ltc, 1000), revenue = round(total * (1 + margin), 1000), equity = total - cap;
+      const shares = single ? [['Prix d’acquisition', 0.6], ['Travaux de rénovation', 0.2]] : lotiss ? [['Acquisition du foncier', 0.45], ['Viabilisation et voiries', 0.25]] : [['Acquisition du foncier', 0.22], ['Construction', 0.52]];
+      const restS = [['Frais financiers', 0.34], ['Honoraires (architecte, études, maîtrise d’œuvre)', 0.22], ['Aléas', 0.14], ['Frais de notaire', 0.12], ['Commercialisation', 0.1], ['Honoraires d’intermédiation', 0.08]];
+      const main = shares.reduce((n, s) => n + s[1], 0);
+      const costs = shares.map(([l, s]) => [l, round(total * s, 100)]).concat(restS.map(([l, s]) => [l, round(total * (1 - main) * s, 100)]));
+      costs[0][1] += total - costs.reduce((n, c) => n + c[1], 0);
+      const presold = single ? 0 : Math.round(between(0.25, 0.6) * m.lots);
+      // Notes
+      const crit = ['Localisation', 'Administratif', 'Financier', 'Garanties', 'Commercial', 'Entreprise', 'Expérience', 'Santé financière'];
+      const scores = crit.map((c) => [c, Math.round(between(6, 9.4))]);
+      const avg = scores.reduce((n, s) => n + s[1], 0) / scores.length;
+      const grade = avg >= 7.6 ? 'A' : avg >= 6.8 ? 'B' : 'C';
+      const best = scores.slice().sort((a, b) => b[1] - a[1]), weak = best.slice(-2).map((s) => s[0].toLowerCase());
+      const CP = {
+        'Localisation': ['Emplacement recherché, demande locale soutenue', 'Marché local moins profond, délai de revente à surveiller'],
+        'Administratif': [lotiss ? 'Permis d’aménager obtenu et purgé de tout recours' : 'Permis obtenu et purgé de tout recours', 'Purge des recours encore en cours'],
+        'Financier': ['Dette limitée à ' + Math.round(cap / revenue * 100) + ' % de la valeur de revente', 'Effet de levier élevé sur l’opération'],
+        'Garanties': [single ? 'Fiducie sur les titres et caution du dirigeant' : 'Hypothèque de premier rang et caution du dirigeant', 'Sûretés reposant surtout sur la caution personnelle'],
+        'Commercial': [single ? 'Prix de revente en ligne avec les ventes comparables' : presold + ' lots sur ' + m.lots + ' déjà ' + (lotiss ? 'sous compromis' : 'réservés'), single ? 'Revente en un seul lot, sans pré-commercialisation' : 'Rythme de commercialisation à suivre'],
+        'Entreprise': ['Structure bien capitalisée', 'Société peu capitalisée au regard de l’opération'],
+        'Expérience': ['Opérateur actif depuis ' + since, 'Peu d’opérations comparables à son actif'],
+        'Santé financière': ['Trésorerie confortable, endettement maîtrisé', 'Endettement de l’opérateur à surveiller']
+      };
+      const critNotes = scores.map(([c, v]) => CP[c][v >= 7.5 ? 0 : 1]);
+      const strengths = best.filter((x) => x[1] >= 8).slice(0, 3).map((x) => CP[x[0]][0]).concat([Math.round(equity / total * 100) + ' % de fonds propres apportés par l’opérateur', 'Marge prévisionnelle de ' + String((margin * 100).toFixed(1)).replace('.', ',') + ' %']);
+      const watch = best.slice().reverse().filter((x, i) => x[1] <= 6.5 || i < 2).slice(0, 3).map((x) => CP[x[0]][1]);
+      // Échéancier
+      const every = SCHED[P.key] ? SCHED[P.key][1] : 3;
+      const n = SCHED[P.key] ? SCHED[P.key][2] : Math.max(1, Math.round(durN / every));
+      const coupon = SCHED[P.key] ? SCHED[P.key][3] : Math.round(cap * rateN / 100 * every / 12 * 100) / 100;
+      const first = SCHED[P.key] ? SCHED[P.key][0] : addM(new Date(2027, collecting ? 1 : 3, 5), 0);
+      const emission = addM(first, -every);
+      const lateIdx = P.key === 'Montereau' ? 3 : -1;
+      const sched = []; for (let k = 0; k < n; k++) { const d = addM(first, k * every); const last = k === n - 1; const past = d < TODAY; const st = closed ? 'Payée' : k === lateIdx ? 'En retard' : (collecting || prep) ? (k === n - 1 ? 'In fine' : 'Prévisionnel') : past ? 'Payée' : 'À venir'; sched.push({ k, d, amount: coupon + (last && P.key !== 'Montereau' ? ((collecting || prep) ? cap : raised) : 0), last, st }); }
+      if (P.key === 'Montereau') sched.push({ k: n, d: new Date(2027, 0, 28), amount: raised, last: true, st: 'À venir', capOnly: true });
+      const nextDue = sched.find((s) => s.st === 'À venir' || s.st === 'En retard');
+      const paidN = sched.filter((s) => s.st === 'Payée').length;
+      // Collecte
+      const reserv = round(raised * between(0.05, 0.09), 100);
+      const unpaidN = collecting && raised ? Math.max(1, Math.round(subsN * between(0.006, 0.02))) : 0, unsignedN = collecting && raised ? Math.max(1, Math.round(subsN * between(0.004, 0.015))) : 0;
+      const unpaid = round(unpaidN * between(350, 700), 100), unsigned = round(unsignedN * between(150, 600), 100);
+      const funnel = prep ? [['Souscriptions créées', 0, 0, 0], ['Complétées', 0, 0, 0], ['Non payées', 0, 0, 0], ['Non signées', 0, 0, 0]] : [['Souscriptions créées', raised, subsN, reserv], ['Complétées', raised - unpaid - unsigned, subsN - unpaidN - unsignedN, Math.max(0, reserv - unpaid)], ['Non payées', unpaid, unpaidN, unpaid], ['Non signées', unsigned, unsignedN, 0]];
+      // Wallets
+      const ownerId = opName.toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Z]+/g, '_');
+      const ownerBal = { Tregunc: 9200, Revest: 5200, Montereau: 0, 'Lyon 8': 291400, 'Hyères': 0 }[P.key];
+      const onboarding = P.key === 'Cannet' ? 'pending' : prep && P.key === 'Draguignan' ? 'none' : 'validated';
+      const id = String(150 + (P.i || 0) * 7);
+      // Calendrier
+      const tl = [];
+      const sign = addM(emission, -Math.round(between(5, 8)));
+      tl.push([fM(sign), single ? 'Signature de la promesse d’achat' : 'Signature de la promesse sur le foncier', 'done']);
+      tl.push([fM(addM(sign, 2)), lotiss ? 'Obtention du permis d’aménager' : 'Obtention du permis de construire', 'done']);
+      if (prep) { tl.push([P.key === 'Antibes' ? 'Décembre 2026' : 'Décembre 2026', P.key === 'Antibes' ? 'Comité d’investissement Tokimo' : 'Publication de la collecte', 'current']); tl.push([fM(addM(TODAY, 2)), 'Acquisition et lancement des travaux', 'next']); tl.push([fM(addM(TODAY, durN)), 'Remboursement visé des investisseurs', 'next']); }
+      else {
+        tl.push([collecting ? fM(TODAY) : fM(addM(emission, -1)), collecting ? 'Collecte Tokimo en cours' : 'Financement Tokimo et période de collecte', collecting ? 'current' : 'done']);
+        tl.push([collecting ? fM(addM(TODAY, 1)) : fM(emission), single ? 'Acquisition et lancement des travaux' : lotiss ? 'Acquisition et début de la viabilisation' : 'Acquisition et ouverture du chantier', collecting ? 'next' : 'done']);
+        const mid = addM(emission, Math.round(durN * 0.6));
+        tl.push([fM(mid), single ? 'Fin des travaux et mise en vente' : lotiss ? 'Fin de la viabilisation et vente des lots' : 'Livraison des premiers logements', mid < TODAY ? 'done' : collecting ? 'next' : 'current']);
+        const end = sched[sched.length - 1].d;
+        tl.push([fM(end), closed ? 'Investisseurs intégralement remboursés' : 'Remboursement visé des investisseurs', closed ? 'done' : status === 'Partiellement remboursé' ? 'current' : 'next']);
+      }
+      // Souscriptions
+      const FIRST = ['Antoine', 'Camille', 'Julien', 'Élodie', 'Sarah', 'Romain', 'Lucie', 'Hugo', 'Inès', 'Paul', 'Manon', 'Thomas', 'Chloé', 'Nicolas', 'Léa', 'Maxime', 'Emma', 'Louis', 'Alice', 'Arthur'];
+      const LAST = ['Brisquet', 'Tallendre', 'Pévrelle', 'Sombrecq', 'Ardelis', 'Marcelais', 'Grivaudan', 'Lostière', 'Peyrolle', 'Vautrelle', 'Cassagnol', 'Dunelière', 'Fermontel', 'Ravignac', 'Solbreuil', 'Tirvanne', 'Hallouard', 'Quintrelle', 'Berlandec', 'Mauvrin'];
+      const subDay = collecting ? TODAY : addM(emission, -1);
+      let mins = 10 * 60 + 20;
+      const subsList = prep || !raised ? [] : Array.from({ length: 10 }, () => { mins -= Math.round(between(3, 22)); return [pick(FIRST) + ' ' + pick(LAST), pick([100, 100, 200, 300, 500, 1000, 1000, 1500, 2000, 5000]), String(subDay.getDate()).padStart(2, '0') + ' ' + MONTHS[subDay.getMonth()] + ' · ' + String(Math.floor(mins / 60)).padStart(2, '0') + ':' + String(mins % 60).padStart(2, '0')]; });
+      const bonusOver = /terminé/.test(String(P.bonus || ''));
+      const bonusEnd = collecting && P.bonus && !bonusOver ? P.bonus.replace(/\/2026$/, '') : '';
+      const bAmt = { Peypin: 2860, Cannet: 1640, Tourrette: 1105.17, Villeurbanne: 634.83 }[P.key] || raised * 0.0021;
+      const op = opName + ', société de ' + boss + ', basée à ' + base + ',';
+      const out = {
+        id, key: P.key, name: P.name, city: P.city, status, step: prep ? (m.step || 'En préparation') : collecting ? 'Collecte' : closed ? 'Clôturé' : status === 'Partiellement remboursé' ? 'Remboursement' : lotiss ? 'Viabilisation' : 'Travaux en cours',
+        raised, cap, floor, subs: subsN ? P.subs : '—', subsN, rate: P.rate, dur: P.dur, pay: every === 3 ? 'Coupons trimestriels' : every === 6 ? 'Coupons semestriels' : 'Coupons mensuels', grade,
+        collectStart: collecting ? fD(addM(TODAY, -Math.round(between(1, 3)))) : prep ? 'Non programmé' : fD(addM(emission, -2)), bonusEnd: bonusEnd || (bonusOver ? 'Terminé' : '—'),
+        funnel, toFloor: Math.max(0, floor - raised), toCap: Math.max(0, cap - raised), prep, collecting, closed,
+        walletCollect: { id: prep ? 'À créer à la publication' : 'app-lending_project-' + id, balance: collecting ? round(raised * between(0.12, 0.24), 100) : 0 },
+        walletOwner: { id: ownerId, balance: ownerBal != null ? ownerBal : 0, onboarding, iban: onboarding === 'validated' ? 'FR76 •••• ' + String(1000 + Math.floor(R() * 8999)) : '' },
+        texts: [
+          ['Description', 'Le projet finance ' + (single ? 'l’acquisition et la rénovation d’' : lotiss ? 'l’acquisition et l’aménagement d’' : 'la réalisation d’') + what + ' à ' + cityName + '. ' + op + ' apporte ' + eur(equity) + ' de fonds propres, soit ' + Math.round(equity / total * 100) + ' % du besoin. L’émission de ' + eur(cap) + ' est rémunérée ' + P.rate + ' par an sur ' + P.dur + ', avec des coupons ' + (every === 3 ? 'trimestriels' : 'semestriels') + ' et un capital remboursé in fine.'],
+          ['Présentation', single ? (chalet ? 'Un chalet de ' + m.surface + ' m² sur ' + m.floors + ' niveaux, à rénover entièrement : isolation, menuiseries, cuisine et salles de bains, avec création d’un espace bien-être.' : 'Une maison de ' + m.surface + ' m² sur ' + m.floors + ' niveaux, entièrement rénovée' + ((m.tags || []).includes('Piscine') ? ', avec création d’une piscine' : '') + ((m.tags || []).includes('Vue mer') ? ' et de terrasses tournées vers la mer' : '') + '.') : lotiss ? m.lots + ' lots à bâtir de 400 à 650 m², viabilisés (eau, électricité, fibre, assainissement collectif), vendus libres de constructeur ou avec un contrat de construction de maison individuelle.' : 'Une résidence de ' + m.lots + ' logements du T2 au T4 sur ' + m.floors + ' niveaux, avec balcons ou terrasses, ' + Math.round(m.lots * 1.2) + ' places de stationnement en sous-sol, conforme à la RE2020.'],
+          ['Stratégie', single ? 'L’opérateur achète le bien, réalise les travaux en ' + Math.round(between(20, 36)) + ' semaines puis le revend en bloc. Les investisseurs sont remboursés in fine par la revente.' : lotiss ? 'L’opérateur achète le terrain, réalise la viabilisation puis vend les lots au fil de l’eau. Les premières ventes remboursent par anticipation une partie du capital.' : 'L’opérateur construit et vend les logements en VEFA. Les appels de fonds des acquéreurs financent la fin du chantier ; la collecte Tokimo finance le foncier et le démarrage.'],
+          ['Commercialisation', single ? 'Revente en un seul lot avec l’appui d’agences locales. Prix cible ' + eur(revenue) + ', soit ' + fmt(revenue / m.surface) + ' €/m², en ligne avec les ventes comparables du secteur.' : presold + ' lots sur ' + m.lots + ' sont déjà ' + (lotiss ? 'sous compromis' : 'réservés') + '. Chiffre d’affaires total visé : ' + eur(revenue) + '.'],
+          ['Localisation', (LOC[P.key] || ['', []])[0]]
+        ],
+        specs: [['Type de bien', m.sector || 'Résidentiel'], ['Structure', m.structure || '—'], ['Surface', fmt(m.surface || 0) + ' m²'], ['Ville', cityName]].concat(single ? [['Niveaux', String(m.floors)], ['Pièces', String(Math.round((m.surface || 100) / 32))]] : [['Lots', String(m.lots)], [lotiss ? 'Surface moyenne par lot' : 'Niveaux', lotiss ? Math.round(between(420, 640)) + ' m²' : String(m.floors)]]),
+        geo: (LOC[P.key] || ['', []])[1],
+        timeline: tl,
+        guaranteeSummary: single ? 'Les investisseurs bénéficient d’une fiducie-sûreté sur les titres de la société qui détient le bien et de la caution personnelle du dirigeant. Les coupons de la première année sont séquestrés dès l’émission.' : 'Les investisseurs bénéficient d’une hypothèque de premier rang sur le foncier et de la caution personnelle du dirigeant. ' + (lotiss ? 'Le produit des ventes de lots est affecté en priorité au remboursement.' : 'Une garantie financière d’achèvement est souscrite auprès d’un assureur.'),
+        guarantees: single ? [['Fiducie-sûreté sur les titres', 'Les titres de la société propriétaire sont transférés à un fiduciaire pour la durée de l’émission, au bénéfice des porteurs d’obligations.'], ['Caution personnelle · ' + eur(round(cap * 1.2, 1000)), 'Le dirigeant se porte caution à hauteur du montant de l’emprunt majoré de 20 % d’accessoires.'], ['Séquestre des coupons · ' + eur(round(cap * rateN / 100, 100)), 'Les intérêts de la première année sont placés sous séquestre dès l’émission.']] : [['Hypothèque de premier rang · ' + eur(round(cap * 1.2, 1000)), 'Inscrite sur le foncier au profit de Tokimo, agent des sûretés, pour ' + eur(round(cap * 1.2, 1000)) + '.'], ['Caution personnelle · ' + eur(round(cap * 0.5, 1000)), 'Le dirigeant se porte caution personnelle et solidaire.'], [lotiss ? 'Affectation des ventes · Chaque lot vendu' : 'Garantie financière d’achèvement · Assureur', lotiss ? 'Chaque vente de lot rembourse par anticipation une quote-part du capital.' : 'Délivrée par un assureur, elle garantit l’achèvement du programme même en cas de défaillance de l’opérateur.']],
+        gradeText: 'Points forts : ' + best.slice(0, 2).map((s) => s[0].toLowerCase()).join(' et ') + '. Opérateur actif depuis ' + since + ', ' + Math.round(equity / total * 100) + ' % de fonds propres, marge prévisionnelle de ' + String((margin * 100).toFixed(1)).replace('.', ',') + ' %. Points de vigilance : ' + weak.join(' et ') + (single ? ', revente en un seul lot.' : ', rythme de commercialisation à suivre.'),
+        scores, strengths, watch, critNotes,
+        boss, operator: [opName + ' · SAS', 'Société de ' + (lotiss ? 'lotissement et d’aménagement' : single ? 'marchand de biens et de rénovation' : 'promotion immobilière') + ' basée à ' + base + ', présidée par ' + boss + ', active depuis ' + since + '. ' + Math.round(between(8, 40)) + ' opérations réalisées, dont ' + Math.round(between(1, 4)) + ' financées avec Tokimo.'],
+        operatorFin: [['Chiffre d’affaires (dernier exercice)', eur(round(between(0.8, 4.5) * 1e6, 1000))], ['Résultat net', eur(round(between(30, 420) * 1000, 100))], ['Capitaux propres', eur(round(between(0.3, 2.2) * 1e6, 1000))], ['Dettes bancaires ou de plateforme', pick(['Aucune', eur(round(between(150, 900) * 1000, 1000))])]],
+        costs, revenue, revenueLabel: single ? 'Revente du bien' : 'Ventes des ' + m.lots + ' lots',
+        indicators: [['Marge prévisionnelle', String((margin * 100).toFixed(1)).replace('.', ',') + ' %', 'du prix de revient'], ['LTV', Math.round(cap / revenue * 100) + ' %', 'dette / valeur après travaux'], ['LTC', Math.round(ltc * 100) + ' %', 'dette / coût total'], ['Fonds propres engagés', eur(equity), Math.round(equity / total * 100) + ' % du financement']],
+        worksBudget: costs[1][1], commission: pick(['6 %', '7 %', '7,5 %']),
+        subsList, sched, coupon, every, nextDue, paidN, emission,
+        docs: [['Fiche d’informations clés sur l’investissement', 'FICI'], ['Présentation investisseurs', 'DECK'], ['Conditions de l’émission obligataire', 'CONDITIONS'], [single ? 'Convention de fiducie-sûreté' : 'Acte d’hypothèque', single ? 'FIDUCIE' : 'HYPOTHÈQUE'], ['Avis de valeur des agences', 'AVIS'], [lotiss ? 'Permis d’aménager' : 'Permis de construire', 'PERMIS']].concat(prep ? [] : [['Bulletin de souscription type', 'BULLETIN']]).concat(!collecting && !prep ? [['Rapport d’avancement trimestriel', 'RAPPORT']] : []).slice(prep && P.key === 'Draguignan' ? 1 : 0),
+        config: [['Montant minimum de souscription', '100 €'], ['Valeur unitaire de la part', '100 €'], ['Début de collecte', prep ? 'Non renseignée' : collecting ? fD(addM(TODAY, -2)) + ' · 12:00' : fD(addM(emission, -2)) + ' · 12:00'], ['Date de clôture', prep ? 'Non renseignée' : collecting ? fD(addM(TODAY, 1)) + ' · 12:00' : fD(addM(emission, -1))], ['Maturité', P.dur], ['Collecte VIP maximale', eur(round(cap * 0.6, 10000))], ['Seuil d’affichage', '1 %'], ['Modèle de bulletin (Doclift)', String(105000 + Math.floor(R() * 900))], ['Date d’émission', collecting || prep ? 'Non renseignée' : fD(emission)], ['Visible publiquement', prep ? 'Non' : 'Oui']],
+        bonus: { j1: '3 %', j2: '2 %', max: '20 jours', end: bonusEnd ? bonusEnd + '/2026' : bonusOver ? String(P.bonus).replace('terminé le ', '') : '—', estimate: eur(bAmt), generated: eur(bAmt), paid: collecting || prep ? '0 €' : eur(bAmt), status: prep ? 'Prévu' : collecting && !bonusOver ? 'En cours' : bonusOver ? 'À verser · en retard' : 'Versé' },
+        auto: { on: collecting || prep, share: P.key === 'Cannet' ? '80 %' : '90 %' },
+        sectors: [['Résidentiel', 100], ['Bureau', 0], ['Commerce', 0], ['Logistique', 0], ['Santé', 0]],
+        tags: (m.tags || []).concat(m.dept === 6 || m.dept === 83 || m.dept === 13 ? ['Sud de la France'] : []),
+        created: fD(addM(prep ? TODAY : emission, -2)) + ' · 10:12', updated: '02 déc. 2026 · 17:05'
+      };
+      out.committee = prep && P.key === 'Antibes' ? ['Comité à venir', 'Prévu le 12 déc. 2026'] : ['Favorable', 'Comité du ' + fD(addM(prep ? TODAY : collecting ? TODAY : emission, prep || collecting ? -1 : -2)).replace(/^0/, '') + ' · ' + pick(['unanimité', '3 voix sur 4', 'unanimité'])];
+      return out;
+    };
+    // ---- Modifications enregistrées (localStorage, par projet) ----
+    const EK = 'tokimo-fiche-' + (P.key || 'Bellevue');
+    let ED = st.edits[EK];
+    if (ED === undefined) { try { ED = JSON.parse(window.localStorage.getItem(EK) || 'null'); } catch (e) { ED = null; } ED = ED || {}; }
+    const saveEd = (patch, extra) => { const nx = { ...ED, ...patch }; try { window.localStorage.setItem(EK, JSON.stringify(nx)); } catch (e) {} this.setState({ edits: { ...st.edits, [EK]: nx }, ...(extra || {}) }); };
+    const FO = ED.fields || {};
+    const numO = (v, d) => { const n2 = parseFloat(String(v == null ? '' : v).replace(/\s/g, '').replace(',', '.')); return isNaN(n2) ? d : n2; };
+    const P2 = { ...P, name: FO.name || P.name, city: FO.city || P.city, status: FO.status || P.status, rate: FO.rate || P.rate, dur: FO.dur || P.dur, floor: numO(FO.floor, P.floor), cap: numO(FO.cap, P.cap), bonus: FO.bonus || P.bonus };
+    const D = isBellevue ? { ...BELLEVUE, collecting: true, prep: false, closed: false, subsN: 662, revenueLabel: 'Revente de la villa', every: 1, emission: null, paidN: 0,
+      coupon: 785000 * 0.11 / 12,
+      sched: Array.from({ length: 15 }, (_, k) => ({ d: new Date(2027, k, 5), amount: 785000 * 0.11 / 12 + (k === 14 ? 785000 : 0), kind: k === 14 ? 'coupon+cap' : 'coupon', st: k === 14 ? 'Prévisionnel' : 'Séquestré' })) } : gen(P2);
+    if (isBellevue) {
+      ['name', 'city', 'rate', 'dur'].forEach((k) => { if (FO[k]) D[k] = FO[k]; });
+      if (FO.floor) D.floor = numO(FO.floor, D.floor); if (FO.cap) D.cap = numO(FO.cap, D.cap);
+      if (FO.bonus) { D.bonusEnd = FO.bonus; D.bonus = { ...D.bonus, end: FO.bonus }; }
+      if (FO.status) { D.status = FO.status; D.collecting = FO.status === 'Publié'; D.prep = FO.status === 'En préparation'; D.closed = FO.status === 'Clôturé'; if (!D.collecting) D.step = D.closed ? 'Clôturé' : D.prep ? 'En préparation' : 'Acquisition'; }
+    }
+    // Souscriptions : base + ajouts + modifications
+    const nowStamp = () => { const n2 = new Date(); return '03 déc. · ' + String(n2.getHours()).padStart(2, '0') + ':' + String(n2.getMinutes()).padStart(2, '0'); };
+    const f0 = D.funnel || [['Souscriptions créées', 0, 0, 0], ['Complétées', 0, 0, 0], ['Non payées', 0, 0, 0], ['Non signées', 0, 0, 0]];
+    const baseRows = (D.subsList || []).map(([name, amount, date], i) => ({ id: 'b' + i, name, amount, date, type: i === 5 ? 'Réservation' : 'Souscription', st: D.collecting && i === 1 && f0[3][2] ? 'Non signée' : D.collecting && i === 3 && f0[2][2] ? 'Non payée' : 'Complétée' }));
+    const sEdit = ED.subsEdit || {}, sDel = ED.subsDel || {}, sAdd = ED.subsAdd || [];
+    const subRows = sAdd.slice().reverse().concat(baseRows.filter((r) => !sDel[r.id]).map((r) => ({ ...r, ...(sEdit[r.id] || {}) })));
+    const bucket = { 'Complétée': 1, 'Non payée': 2, 'Non signée': 3 };
+    const fun = f0.map((x) => x.slice());
+    const addTo = (r, sign) => { const b2 = bucket[r.st]; if (!b2) return; fun[b2][1] += sign * r.amount; fun[b2][2] += sign; fun[0][1] += sign * r.amount; fun[0][2] += sign; if (r.type === 'Réservation') { fun[0][3] += sign * r.amount; if (b2 !== 3) fun[b2][3] += sign * r.amount; } };
+    baseRows.forEach((r) => { const fin = sDel[r.id] ? null : { ...r, ...(sEdit[r.id] || {}) }; if (fin && JSON.stringify(fin) === JSON.stringify(r)) return; addTo(r, -1); if (fin) addTo(fin, 1); });
+    sAdd.forEach((r) => addTo(r, 1));
+    fun.forEach((x) => { x[1] = Math.max(0, x[1]); x[2] = Math.max(0, x[2]); x[3] = Math.max(0, x[3]); });
+    if (D.funnel || sAdd.length) { D.funnel = fun; D.raised = fun[0][1]; D.subsN = fun[0][2]; D.subs = D.subsN ? fmt(D.subsN) : '—'; }
+    D.toFloor = Math.max(0, D.floor - D.raised); D.toCap = Math.max(0, D.cap - D.raised);
+    D.subRows = subRows;
+    // Échéancier : base ou version modifiée
+    const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    const fromIso = (s2) => { const [y, mo, dd] = String(s2).split('-').map(Number); return new Date(y, (mo || 1) - 1, dd || 1); };
+    const baseSched = (D.sched || []).map((x) => ({ d: x.d, amount: x.amount, kind: x.kind || (x.capOnly ? 'cap' : x.last ? 'coupon+cap' : 'coupon'), st: x.st === 'In fine' ? 'Prévisionnel' : x.st }));
+    let sch = ED.sched ? ED.sched.map((x) => ({ ...x, d: fromIso(x.d) })) : baseSched;
+    sch = sch.slice().sort((a2, b2) => a2.d - b2.d);
+    let cn = 0; sch.forEach((x, i) => { x.i = i; x.k = x.kind === 'cap' ? cn - 1 : cn++; x.last = x.kind !== 'coupon'; x.capOnly = x.kind === 'cap'; });
+    D.sched = sch; D.nextDue = sch.find((x) => x.st === 'À venir' || x.st === 'En retard'); D.paidN = sch.filter((x) => x.st === 'Payée').length;
+    if (ED.emission) D.emission = fromIso(ED.emission);
+    if (ED.every) D.every = ED.every;
+    const schedStore = (list) => list.map((x) => ({ d: iso(x.d), amount: Math.round(x.amount * 100) / 100, kind: x.kind, st: x.st }));
+    // Actualités
+    const NEWS = { Bellevue: [['Ouverture de la collecte', 'La collecte de Parc Bellevue sur Mer est ouverte. Bonus de 3 % le premier jour, puis 2 % jusqu’au 22 décembre.', '02 déc. 2026', 'Publiée'], ['Purge des recours terminée', 'Le permis de construire obtenu en juin est désormais purgé de tout recours.', '27 nov. 2026', 'Publiée']],
+      Peypin: [['Démarrage du gros œuvre', 'Les fondations sont coulées et le gros œuvre démarre. Photos du chantier en pièce jointe.', '01 déc. 2026', 'Publiée']],
+      'Lyon 8': [['Point d’avancement trimestriel', 'Les travaux de second œuvre avancent ; 14 logements sur 18 sont vendus.', '', 'Brouillon'], ['Remboursement anticipé partiel', '16 000 € de capital ont été remboursés après la vente des premiers lots.', '15 nov. 2026', 'Publiée']],
+      Tregunc: [['Livraison des premiers lots', 'Les quatre premiers lots viabilisés ont été livrés à leurs acquéreurs. Vidéo de visite disponible.', '08 nov. 2026', 'Publiée']] };
+    const baseNews = (NEWS[P.key || 'Bellevue'] || (D.prep ? [] : [['Ouverture de la collecte', 'La collecte est ouverte. Merci aux premiers investisseurs !', String(D.collectStart).split(' · ')[0], 'Publiée']])).map(([title, body, date, st2]) => ({ title, body, date, st: st2 }));
+    D.news = (ED.news || baseNews).map((x) => (P.key || 'Bellevue') === 'Bellevue' && x.title === 'Obtention du permis de construire' && /nov/.test(String(x.date)) ? { ...x, title: 'Purge des recours terminée', body: 'Le permis de construire obtenu en juin est désormais purgé de tout recours.' } : x);
+    D.statusLabel = D.status === 'Publié' ? 'En collecte' : D.status;
+    D.raisedLabel = D.raised ? eur(D.raised) : '—'; D.capLabel = D.cap ? keur(D.cap) : '—';
+    const pct = D.cap ? Math.min(100, Math.round(D.raised / D.cap * 100)) : 0;
+    const floorPct = D.cap && D.floor ? Math.round(D.floor / D.cap * 100) : 0;
+
+    // ---------------- En-tête ----------------
+    const btn = (primary) => 'height: 40px; padding: 0 16px; border: 0; border-radius: 20px; font-size: 14px; font-weight: 500; cursor: pointer; ' + (primary ? 'background: ' + t.invBg + '; color: ' + t.invFg + ';' : 'background: ' + t.card + '; color: ' + t.text + ';');
+    let topActions = [];
+    const heroCover = 'position: relative; flex: 1 1 300px; min-height: 300px; overflow: hidden; background: ' + t.soft2 + ';';
+    const statusChip = chipB + 'height: 28px; ' + (D.status === 'Publié' ? 'background: ' + t.invBg + '; color: ' + t.invFg + ';' : 'background: ' + t.soft + '; color: ' + t.text + ';');
+    const pills = [D.rate + ' par an', D.dur, D.pay, 'Note ' + D.grade].filter((x) => !/^—|undefined/.test(x)).map((label) => ({ label, style: chipSoft }));
+    const gauge = { bar: 'position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; width: ' + pct + '%; background: ' + accent + ';', floor: floorPct ? 'position: absolute; top: -4px; bottom: -4px; width: 2px; border-radius: 1px; left: calc(' + floorPct + '% - 1px); background: ' + t.text + '; opacity: 0.45;' : 'display: none;', pct: pct + ' % du plafond', floorLabel: D.floor ? 'Plancher ' + keur(D.floor) : '' };
+    const nEch = (D.sched || []).filter((x) => !x.capOnly).length;
+    const openSched = () => this.setState({ drawer: { kind: 'sched' }, form: { emission: D.emission ? iso(D.emission) : '', freq: D.every === 1 ? 'Mensuelle' : D.every === 6 ? 'Semestrielle' : 'Trimestrielle', count: String(nEch || 4), rate: String(parseFloat(String(D.rate).replace(',', '.')) || '').replace('.', ','), capital: String(D.collecting || D.prep ? D.cap : D.raised) } });
+    const publicData = () => {
+      const totalC = (D.costs || []).reduce((n2, c) => n2 + c[1], 0);
+      const avg = D.scores.length ? D.scores.reduce((n2, x) => n2 + x[1], 0) / D.scores.length : 0;
+      const vis = st.docVis || {};
+      return { key: D.key || 'Bellevue', name: D.name, city: D.city, kind: illuNow, sector: META.sector || 'Résidentiel', structure: META.structure || '', valuation: D.valuation || null, worksDur: D.worksDur || null, closeDate: String(((D.config || []).find((x) => x[0] === 'Date de clôture') || ['', ''])[1]).split(' · ')[0], photoCaption: photoCaption, docsDate: String(D.collectStart || D.created || '').split(' · ')[0], boss: D.boss || '', bossText: D.bossText || '', equityOrigin: D.equityOrigin || '', cautionNote: D.cautionNote || '', summary: D.summary || null, todayRaised: (D.subRows || []).filter((r) => /^03 déc/.test(String(r.date)) && r.st !== 'Annulée').reduce((n2, r) => n2 + r.amount, 0), status: D.status, collecting: !!D.collecting, prep: !!D.prep, closed: !!D.closed,
+        raised: D.raised, cap: D.cap, floor: D.floor, subsN: D.subsN || 0, rate: D.rate, dur: D.dur, pay: D.pay, grade: D.grade, avg: Math.round(avg * 10) / 10,
+        bonus: { j1: D.bonus.j1, j2: D.bonus.j2, end: D.bonus.end, max: D.bonus.max }, bonusEnd: D.bonusEnd, tags: D.tags || [],
+        texts: D.texts, specs: D.specs, geo: D.geo, timeline: D.timeline, guaranteeSummary: D.guaranteeSummary, guarantees: D.guarantees,
+        scores: D.scores, critNotes: D.critNotes || [], strengths: D.strengths || [], watch: D.watch || [], operator: D.operator, operatorFin: D.operatorFin,
+        costs: D.costs, totalC, revenue: D.revenue, revenueLabel: D.revenueLabel, indicators: D.indicators, equity: Math.max(0, totalC - D.cap),
+        sched: (D.sched || []).map((x) => ({ d: iso(x.d), amount: x.amount, kind: x.kind })), every: D.every || 3,
+        docs: (D.docs || []).filter(([n2]) => vis[n2] !== false).map(([n2, ty]) => [n2, ty]), news: (D.news || []).filter((x) => x.st === 'Publiée') };
+    };
+    // Détails administratifs du projet (porteur fictif dans la démo)
+    const keyD = D.key || 'Bellevue';
+    const deptM = String(D.city || '').match(/\((\d{2})\)/);
+    const CP = { Bellevue: '83150', Peypin: '13124', Cannet: '06110', Tregunc: '29910' };
+    const det = { owner: FO.owner || ('porteur.' + keyD.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '@exemple.test'), cp: FO.cp || CP[keyD] || (deptM ? deptM[1] + '000' : ''), cityOnly: String(D.city || '').replace(/\s*\(.*\)/, ''), country: FO.country || 'France', short: FO.short || '', commission: FO.commission || '', hideSched: FO.hideSched || 'Non', visible: FO.visible || (D.prep ? 'Non' : 'Oui') };
+    const reopen = FO.statusFrom && FO.status;
+    topActions = [
+      ['Page projet', false, () => { if (typeof PR.onOpenPublic === 'function') { try { window.localStorage.setItem('tokimo-public-data', JSON.stringify(publicData())); } catch (e) {} PR.onOpenPublic(D.key || 'Bellevue'); } else this.setState({ drawer: { kind: 'page' }, form: {} }); }],
+      ['Modifier l’échéancier', false, openSched],
+      reopen ? [D.collecting ? 'Rouvrir' : 'Rouvrir la collecte', false, () => { saveEd({ fields: { ...FO, status: FO.statusFrom, statusFrom: null } }); toast('Statut « ' + FO.statusFrom + ' » rétabli'); }]
+        : D.closed ? ['Clôturé', false, () => toast('Ce projet est déjà clôturé')] : ['Clôturer', false, () => this.setState({ drawer: { kind: 'close' }, form: { confirm: false } })],
+      ['Modifier', true, () => this.setState({ drawer: { kind: 'edit' }, form: { name: D.name, city: D.city, status: D.status, rate: D.rate, dur: D.dur, floor: String(D.floor || ''), cap: String(D.cap || ''), bonus: FO.bonus || (P.bonus && P.bonus !== '—' ? P.bonus : ''), owner: det.owner, cp: det.cp, country: det.country, short: det.short, commission: det.commission, hideSched: det.hideSched, visible: det.visible } })]
+    ].map(([label, primary, run]) => ({ label, style: btn(primary), run }));
+    const heroStats = (D.collecting || D.prep ? [['Souscriptions', String(D.subs)], ['Reste pour le plancher', D.toFloor ? eur(D.toFloor) : 'Atteint'], ['Fin du bonus', String(D.bonusEnd).split(' · ')[0]], ['Étape', D.step]] : [['Investisseurs', String(D.subs)], ['Prochaine échéance', D.nextDue ? fD(D.nextDue.d) : 'Aucune'], ['Échéances payées', D.paidN + ' / ' + nEch], ['Étape', D.step]]).map(([k, v]) => ({ k, v }));
+
+    // ---------------- Points d'attention ----------------
+    const dot = (c) => 'flex: 0 0 auto; width: 10px; height: 10px; border-radius: 5px; margin-top: 5px; background: ' + c + ';';
+    const AL = isBellevue ? [
+      [red, 'Wallet du porteur refusé par Lemonway', 'L’onboarding du compte porteur est « rejected » : les remboursements d’échéances ne pourront pas transiter tant qu’il n’est pas validé.', 'Voir dans Lemonway'],
+      ...(D.funnel[3][2] ? [[t.text, D.funnel[3][2] + ' souscriptions non signées · ' + eur(D.funnel[3][1]), 'Argent reçu, bulletin à signer. À relancer par la relation investisseurs.', 'Relancer']] : []),
+      ...(D.funnel[2][2] ? [[t.text, D.funnel[2][2] + ' souscriptions non payées · ' + eur(D.funnel[2][1]), 'Réservations en attente de paiement.', 'Relancer']] : []),
+      [t.sub, 'Dates d’émission et de fin non renseignées', 'Nécessaires pour générer l’échéancier des 15 coupons.', 'Compléter'],
+      [t.sub, 'Incohérences dans la fiche', 'Année de construction 1962 contre 1963 dans la présentation · budget travaux 300 000 € contre 251 000 € dans le bilan.', 'Corriger']
+    ] : (() => {
+      const out = [], f = D.funnel, ow = D.walletOwner;
+      if (ow.onboarding === 'pending') out.push([red, 'Wallet du porteur en attente chez Lemonway', 'Pièces justificatives demandées au porteur le 28 nov. Sans validation, les échéances ne pourront pas transiter.', 'Voir dans Lemonway']);
+      if (ow.onboarding === 'none') out.push([red, 'Wallet du porteur non créé', 'À ouvrir avant la publication pour pouvoir reverser les fonds.', 'Créer le wallet']);
+      if (D.collecting) {
+        if (!D.raised) out.push([red, 'Aucune souscription depuis la publication', 'Le projet est visible mais n’a reçu aucune souscription. Vérifier la page projet et la communication.', 'Voir la page']);
+        else if (D.cap && D.raised >= D.cap) out.push([t.text, 'Collecte complète', 'Le plafond est atteint : la collecte peut être clôturée et les fonds reversés au porteur.', 'Clôturer']);
+        else if (D.toFloor) out.push([t.text, 'Plancher non atteint · reste ' + eur(D.toFloor), 'Sous le plancher à la clôture, les souscriptions sont remboursées.', 'Relancer la base']);
+        if (f[3][2]) out.push([t.text, f[3][2] + ' souscriptions non signées · ' + eur(f[3][1]), 'Argent reçu, bulletin à signer. À relancer par la relation investisseurs.', 'Relancer']);
+        if (f[2][2]) out.push([t.text, f[2][2] + ' souscriptions non payées · ' + eur(f[2][1]), 'Réservations en attente de paiement.', 'Relancer']);
+        if (/^À verser/.test(D.bonus.status)) out.push([red, 'Bonus générés non versés · ' + D.bonus.generated, 'Le bonus est terminé depuis le ' + D.bonus.end + '.', 'Préparer le versement']);
+        else if (D.bonusEnd !== '—') out.push([t.sub, 'Fin du bonus le ' + D.bonusEnd, '3 % le premier jour, puis 2 % jusqu’à la fin.', '']);
+      }
+      if (D.prep) {
+        if (/Comité/.test(D.step)) out.push([t.text, 'Comité d’investissement ' + D.step.replace('Comité ', ''), 'Analyse et note à finaliser avant le comité.', 'Ouvrir l’analyse']);
+        else out.push([t.text, 'Prêt à publier', 'La préparation est validée, sauf les points ci-dessous.', 'Programmer']);
+        if (!D.docs.some((x) => x[1] === 'FICI')) out.push([red, 'Fiche d’informations clés manquante', 'Document réglementaire obligatoire avant publication.', 'Déposer']);
+        out.push([t.sub, 'Dates de collecte non renseignées', 'Début de collecte et date d’émission à fixer.', 'Compléter']);
+      }
+      const nd = D.nextDue;
+      if (!D.collecting && !D.prep && nd) {
+        const days = Math.round((nd.d - TODAY) / 864e5);
+        if (nd.st === 'En retard') out.push([red, 'Échéance ' + (nd.k + 1) + '/' + nEch + ' en retard · ' + eur(nd.amount), 'Due le ' + fD(nd.d) + ' et non provisionnée : le wallet du porteur est à ' + eur(ow.balance) + '.', 'Relancer le porteur']);
+        else { const ok = ow.balance >= nd.amount; out.push([ok ? t.text : red, (nd.last ? 'Remboursement in fine' : 'Échéance ' + (nd.k + 1) + '/' + nEch) + ' le ' + fD(nd.d) + ' · dans ' + days + ' j', (ok ? 'Wallet du porteur provisionné : ' : 'Wallet du porteur insuffisant : ') + eur(ow.balance) + ' pour ' + eur(nd.amount) + '.', ok ? 'Préparer le paiement' : 'Relancer le porteur']); }
+      }
+      if (D.status === 'Partiellement remboursé') out.push([t.sub, 'Remboursement anticipé partiel versé le 15 nov. 2026', '16 000 € de capital remboursés après la vente des premiers lots.', '']);
+      if (D.closed) out.push([t.sub, 'Projet clôturé', 'Tous les investisseurs ont été remboursés. Documents à archiver.', 'Archiver']);
+      return out.length ? out : [[t.sub, 'Rien à signaler', 'Aucun point d’attention sur ce projet.', '']];
+    })();
+    const alerts = AL.map(([c, title, sub, action]) => ({ title, sub, dot: dot(c), hasAction: !!action, action, run: () => toast(action + ' · ' + title) }));
+
+    // ---------------- Onglets ----------------
+    const TABS = ['Général', 'Documents', 'Onglets projet', 'Souscriptions', 'Échéances Obligataire (projet)', 'Actualités'];
+    const SUBS = ['Présentation', 'Analyse', 'Finances'];
+    const badges = { 'Souscriptions': D.subsN ? String(D.subs) : '', 'Documents': String((D.docs || []).length || ''), 'Échéances Obligataire (projet)': String(isBellevue ? 15 : nEch) };
+    const tab = TABS.includes(st.tab) ? st.tab : TABS[0];
+    const sub = SUBS.includes(st.sub) ? st.sub : SUBS[0];
+    const on = (x) => ({ 'Vue d’ensemble': tab === 'Général', 'Paramètres': tab === 'Général', 'Présentation': tab === 'Onglets projet' && sub === 'Présentation', 'Analyse': tab === 'Onglets projet' && sub === 'Analyse', 'Finances': tab === 'Onglets projet' && sub === 'Finances', 'Souscriptions': tab === 'Souscriptions', 'Échéancier': tab === 'Échéances Obligataire (projet)', 'Documents': tab === 'Documents', 'Actualités': tab === 'Actualités' })[x];
+    const subTabs = SUBS.map((label) => ({ label, selected: String(label === sub), pick: () => this.setState({ sub: label }), style: 'height: 34px; padding: 0 15px; border: 0; border-radius: 17px; font-size: 14px; font-weight: 500; cursor: pointer; transition: background .25s, color .25s; ' + (label === sub ? 'background: ' + t.invBg + '; color: ' + t.invFg + ';' : 'background: ' + t.card + '; color: ' + t.text + ';') }));
+    const tabs = TABS.map((label) => ({ label, badge: badges[label] || '', selected: String(label === tab), pick: () => this.setState({ tab: label }),
+      style: 'flex: 0 0 auto; height: 36px; padding: 0 16px; border: 0; border-radius: 18px; font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; ' + (label === tab ? 'background: ' + t.card + '; color: ' + t.text + ';' : 'background: transparent; color: ' + t.sub + ';'),
+      badgeStyle: badges[label] ? 'font-size: 12px; color: ' + t.sub + ';' : 'display: none;' }));
+
+    const W = { full: 'flex: 1 1 100%;', half: 'flex: 1 1 460px;', third: 'flex: 1 1 320px;', twothirds: 'flex: 2 1 620px;' };
+    const block = (title, span, extra) => ({ title, aside: '', pad: '18px 20px', isText: false, isKv: false, isTiles: false, isBars: false, isList: false, isTimeline: false, isNote: false, isDocs: false, isEmpty: false, isGal: false, gal: [], isRows: false, isRep: false, isNews: false, hasTools: false, tools: [], toolBtns: [], noRows: false, newsEmpty: false, news: [], isVerdict: false, isCrit: false, isSens: false, isGuar: false, isCollecte: false, isWallets: false, isBonus: false, isAuto: false, isIllu: false, hasButtons: false, buttons: [], paras: [], rows: [], tiles: [], bars: [], steps: [], docs: [], ...extra, wrap: W[span] + ' min-width: 0; display: flex; flex-direction: column; gap: 10px;' });
+    const kvRows = (arr, strongLast) => arr.map(([k, v, c], i) => ({ k, v, border: i ? '1px solid ' + t.line : '0', vStyle: 'text-align: right; font-variant-numeric: tabular-nums; ' + (c ? 'color: ' + c + ';' : '') }));
+    const sbtn = (label, msg, primary) => ({ label, run: () => toast(msg || label), style: 'height: 38px; padding: 0 16px; border: 0; border-radius: 19px; font-size: 14px; font-weight: 500; cursor: pointer; ' + (primary ? 'background: ' + t.invBg + '; color: ' + t.invFg + ';' : 'background: ' + t.soft + '; color: ' + t.text + ';') });
+    const empty = (title, text, span, buttons) => block(title, span || 'full', { isEmpty: true, emptyText: text, hasButtons: !!(buttons && buttons.length), buttons: buttons || [] });
+    const barRow = (label, value, frac, color, valColor) => ({ label, value, valColor: valColor || t.text, bar: 'display: block; height: 8px; border-radius: 4px; width: ' + Math.max(2, Math.round(frac * 100)) + '%; background: ' + (color || accent) + ';' });
+    let blocks = [];
+
+    if (on('Vue d’ensemble')) {
+      const f = D.funnel, capV = D.cap || 1, done = f[1][1], pend = f[2][1] + f[3][1];
+      const fl = D.floor ? Math.min(100, D.floor / capV * 100) : 0;
+      const pctW = (v) => Math.max(0, Math.min(100, v / capV * 100)).toFixed(2) + '%';
+      const lgDot = (c) => 'width: 10px; height: 10px; border-radius: 5px; flex: 0 0 auto; background: ' + c + ';';
+      const co = {
+        done: D.prep ? 'Collecte pas encore ouverte' : eur(done), doneSub: D.prep ? 'Objectif ' + keur(D.floor) + ' à ' + keur(D.cap) : 'complétés sur ' + eur(f[0][1]) + ' souscrits',
+        pct: Math.round(f[0][1] / capV * 100) + ' % du plafond', pctChip: chipSoft + ' margin-left: auto;',
+        segs: [{ style: 'flex: 0 0 ' + pctW(done) + '; background: ' + accent + ';' }, { style: 'flex: 0 0 ' + pctW(pend) + '; background: ' + red + '; opacity: 0.7;' }],
+        floorText: D.floor ? 'Plancher ' + keur(D.floor) : '', floorLbl: 'position: absolute; top: 0; left: ' + fl.toFixed(2) + '%; transform: translateX(-' + (fl > 85 ? 100 : fl < 15 ? 0 : 50) + '%); font-size: 12px; color: ' + t.sub + '; white-space: nowrap;',
+        floorMark: D.floor ? 'position: absolute; top: 19px; height: 24px; width: 2px; border-radius: 1px; left: calc(' + fl.toFixed(2) + '% - 1px); background: ' + t.text + '; opacity: 0.55;' : 'display: none;',
+        legend: [['Complétées', accent, eur(done)], ['En attente', red, eur(pend)], ['Disponible', t.soft, eur(D.toCap)]].map(([label, c, v]) => ({ label, v, dot: lgDot(c) })),
+        cells: f.map(([k, v, nb, r], i) => ({ k, v: eur(v), sub: nb + ' souscription' + (nb > 1 ? 's' : '') + (r ? ' · dont ' + eur(r) + ' de réservations' : ''), vStyle: 'font-size: 22px; font-weight: 500; letter-spacing: -0.3px; font-variant-numeric: tabular-nums; color: ' + (i > 1 && v ? red : t.text) + ';' })),
+        rest: [['Reste pour le plancher', D.toFloor, D.floor], ['Reste pour le plafond', D.toCap, D.cap]].map(([k, v, tot]) => ({ k, v: v ? eur(v) : 'Atteint', bar: 'height: 6px; border-radius: 3px; width: ' + (tot ? Math.max(2, Math.round((1 - v / tot) * 100)) : 0) + '%; background: ' + (v ? t.text : green) + ';' }))
+      };
+      blocks.push(block('Collecte', 'twothirds', { isCollecte: true, co, pad: '20px 22px' }));
+      const ow = D.walletOwner, wc = D.walletCollect;
+      const obChip = { rejected: ['Onboarding refusé', chipRed], pending: ['Onboarding en attente', chipRed], none: ['Wallet non créé', chipRed], validated: ['Onboarding validé', chipSoft] }[ow.onboarding] || ['—', chipSoft];
+      blocks.push(block('Wallets Lemonway', 'third', { isWallets: true, pad: '14px', wallets: [
+        { name: 'Wallet de collecte', id: wc.id, bal: D.prep ? '—' : eur(wc.balance), icon: 'M3 7h15a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3zM3 7l11-4 1 4M16 13.5h.01', chips: [{ label: D.collecting ? 'Collecte ouverte' : D.prep ? 'Créé à la publication' : 'Fonds reversés au porteur', style: chipSoft }] },
+        { name: 'Wallet porteur', id: ow.id, bal: eur(ow.balance), icon: 'M4 21V5l8-3 8 3v16M9 21v-5h6v5M8 9h.01M12 9h.01M16 9h.01M8 13h.01M16 13h.01', chips: [{ label: obChip[0], style: obChip[1] }, { label: ow.iban ? 'IBAN ' + ow.iban : 'IBAN virtuel non attribué', style: chipSoft + (ow.iban ? '' : ' color: ' + t.sub + ';') }] }
+      ], hasButtons: true, buttons: [sbtn('Ouvrir dans Lemonway', 'Ouverture du compte dans Lemonway'), sbtn('Effacer le cache', 'Cache des wallets effacé')] }));
+      blocks.push(block('Calendrier du projet', 'third', { isTimeline: true, steps: D.timeline.map(([when, what, s2], i, arr) => ({ when, what, whenStyle: 'font-size: 13px; font-weight: 500; color: ' + (s2 === 'current' ? accent : t.sub) + ';', dot: 'width: 14px; height: 14px; border-radius: 7px; box-sizing: border-box; flex: 0 0 auto; ' + (s2 === 'done' ? 'background: ' + t.text + ';' : s2 === 'current' ? 'background: ' + accent + '; box-shadow: 0 0 0 4px ' + A(0.22) + ';' : 'border: 2px solid ' + t.soft + '; background: ' + t.card + ';'), line: i === arr.length - 1 ? 'display: none;' : 'flex: 1; width: 2px; margin: 4px 0; background: ' + (s2 === 'done' ? t.text : t.soft) + '; opacity: ' + (s2 === 'done' ? '0.5' : '1') + ';' })) }));
+      let day = 20;
+      if (isBellevue) day = 2; else if (D.prep) day = 0; else if (D.collecting && /^\d\d\/\d\d/.test(D.bonusEnd)) { const [dd, mm] = D.bonusEnd.split('/').map(Number); day = Math.max(0, Math.min(20, 20 - Math.round((new Date(2026, mm - 1, dd) - TODAY) / 864e5))); }
+      const endShort = String(D.bonus.end).split(' · ')[0];
+      blocks.push(block('Bonus de souscription', 'third', { isBonus: true, aside: D.bonus.status, bo: { rates: [{ k: 'Jour 1', v: D.bonus.j1 }, { k: 'Jours suivants', v: D.bonus.j2 }], dayLabel: D.prep ? 'Démarre à l’ouverture' : day >= 20 ? 'Bonus terminé' : 'Jour ' + day, max: D.bonus.max, bar: 'height: 8px; border-radius: 4px; width: ' + Math.max(day ? 3 : 0, Math.round(day / 20 * 100)) + '%; background: ' + accent + ';', start: D.prep ? 'Ouverture' : 'Début ' + String(D.collectStart).split(' · ')[0], end: endShort === '—' ? '' : 'Fin ' + endShort }, rows: kvRows([['Montant estimé', D.bonus.estimate], ['Déjà versé', D.bonus.paid]]) }));
+      if (D.collecting || D.prep) {
+        const autoOn = st.autoOn[D.key] !== undefined ? st.autoOn[D.key] : D.auto.on;
+        const shareN = parseInt(D.auto.share, 10) || 0;
+        blocks.push(block('Autoréservation', 'third', { isAuto: true, au: { label: autoOn ? 'Activée' : 'Désactivée', checked: String(autoOn), share: D.auto.share, max: eur(D.cap * shareN / 100), flip: () => { this.setState({ autoOn: { ...st.autoOn, [D.key]: !autoOn } }); toast('Autoréservation ' + (autoOn ? 'désactivée' : 'activée')); },
+          track: 'position: relative; width: 46px; height: 28px; flex: 0 0 auto; border: 0; border-radius: 14px; cursor: pointer; padding: 0; transition: background .3s; background: ' + (autoOn ? t.invBg : t.soft) + ';', knob: 'position: absolute; top: 3px; left: ' + (autoOn ? '21px' : '3px') + '; width: 22px; height: 22px; border-radius: 11px; background: ' + (autoOn ? t.invFg : '#FFFFFF') + '; box-shadow: 0 1px 2px rgba(0,0,0,0.2); transition: left .34s cubic-bezier(.22,.8,.24,1);',
+          body: 'display: flex; flex-direction: column; gap: 8px; transition: opacity .3s; opacity: ' + (autoOn ? '1' : '0.35') + ';', bar: 'height: 8px; border-radius: 4px; width: ' + shareN + '%; background: ' + accent + ';' } }));
+      } else {
+        const nd = D.nextDue, ow2 = D.walletOwner;
+        blocks.push(block('Échéances', 'third', { isKv: true, aside: D.paidN + ' / ' + nEch + ' payées', rows: kvRows(nd ? [['Prochaine', fD(nd.d), nd.st === 'En retard' ? red : ''], ['Montant', eur(nd.amount)], ['Statut', nd.st, nd.st === 'En retard' ? red : ''], ['Wallet porteur', eur(ow2.balance), ow2.balance < nd.amount ? red : '']] : [['Statut', 'Toutes payées'], ['Dernière échéance', fD(D.sched[D.sched.length - 1].d)], ['Total versé', eur(D.sched.reduce((n2, x) => n2 + x.amount, 0))]]), hasButtons: true, buttons: [{ ...sbtn('Voir l’échéancier'), run: () => this.setState({ tab: 'Échéances Obligataire (projet)' }) }] }));
+      }
+    }
+    if (on('Présentation')) {
+      if (D.texts.length) {
+        D.texts.forEach(([title, text], i) => blocks.push(block(title, i === 0 ? 'full' : 'half', { isText: true, paras: [text] })));
+        blocks.push(block('Caractéristiques du bien', 'half', { isTiles: true, tiles: D.specs.map(([k, v]) => ({ k, v, sub: '', subStyle: 'display: none;' })) }));
+        blocks.push(block('Accès', 'half', { isKv: true, rows: kvRows(D.geo) }));
+        blocks.push(block('Opérateur · ' + D.operator[0], 'twothirds', { isText: true, paras: [D.operator[1]] }));
+        blocks.push(block('Situation financière de l’opérateur', 'third', { isKv: true, rows: kvRows(D.operatorFin) }));
+      } else blocks.push(empty('Présentation', 'Description, stratégie, commercialisation et localisation à saisir pour ce projet.', 'full', [sbtn('Rédiger la présentation', '', true)]));
+    }
+    if (on('Analyse')) {
+      if (D.scores.length) {
+        const avg = D.scores.reduce((n2, x) => n2 + x[1], 0) / D.scores.length;
+        const pending = /venir/.test(D.committee[0]);
+        const iconB = 'width: 22px; height: 22px; flex: 0 0 auto; border-radius: 11px; display: flex; align-items: center; justify-content: center; margin-top: 1px; ';
+        const items = (arr, i0) => arr.map((text, i) => ({ text, wrap: 'display: flex; gap: 10px; align-items: flex-start; padding: 7px 0; animation-delay: ' + ((i0 + i) * 60) + 'ms;' }));
+        blocks.push(block('Note du projet', 'full', { isVerdict: true, pad: '22px 24px', aside: 'Pôle investissement', vd: {
+          grade: D.grade, avg: avg.toFixed(1).replace('.', ','), dash: (avg / 10 * 402.12).toFixed(1) + ' 805',
+          committee: D.committee[0], committeeSub: D.committee[1], chip: pending ? chipSoft : chipDark,
+          cols: [{ title: 'Points forts', items: items(D.strengths, 0), icon: iconB + 'background: ' + green + '; color: #FFFFFF;', path: 'M5 12.5l4.5 4.5L19 7.5' },
+            { title: 'Points de vigilance', items: items(D.watch, D.strengths.length), icon: iconB + 'background: ' + t.soft + '; color: ' + t.text + ';', path: 'M12 6v7M12 17.5v.5' }] } }));
+        blocks.push(block('Critères', 'twothirds', { isCrit: true, aside: 'sur 10', pad: '14px', crit: D.scores.map(([label, v], ci) => ({ label, score: String(v), note: (D.critNotes || [])[ci] || '',
+          pips: Array.from({ length: 10 }, (_, k) => ({ style: 'flex: 1; height: 6px; border-radius: 3px; transform-origin: bottom; animation-delay: ' + (ci * 50 + k * 35) + 'ms; background: ' + (k < v ? (v >= 8 ? accent : v >= 7 ? A(0.6) : t.sub) : t.soft) + ';' })) })) }));
+        const totalC = D.costs.reduce((n2, c) => n2 + c[1], 0);
+        const be = Math.max(0, 1 - totalC / D.revenue);
+        const sens = [0, 5, 10, 15, 20].map((d) => [d, (D.revenue * (1 - d / 100) - totalC) / totalC]);
+        const maxAbs = Math.max(...sens.map((x) => Math.abs(x[1]))) || 1;
+        const pctF = (x) => (x > 0 ? '+' : x < 0 ? '−' : '') + String(Math.abs(x * 100).toFixed(1)).replace('.', ',') + ' %';
+        blocks.push(block('Sensibilité au prix de vente', 'third', { isSens: true, aside: 'marge', se: { be: '−' + String((be * 100).toFixed(1)).replace('.', ',') + ' %', beSub: 'Baisse du prix de vente que l’opération encaisse avant de perdre de l’argent.',
+          rows: sens.map(([d, mg]) => ({ k: d ? 'Prix −' + d + ' %' : 'Prix visé', v: pctF(mg), vStyle: 'flex: 0 0 64px; text-align: right; font-variant-numeric: tabular-nums; color: ' + (mg < 0 ? red : t.text) + ';', bar: 'height: 8px; border-radius: 4px; width: ' + Math.max(2, Math.round(Math.abs(mg) / maxAbs * 100)) + '%; background: ' + (mg < 0 ? red : d ? A(0.55) : accent) + ';' })) } }));
+        blocks.push(block('Protection des investisseurs', 'full', { isGuar: true, pad: '20px 22px', aside: D.guarantees.length + ' garanties', gu: { lead: D.guaranteeSummary, items: D.guarantees.map(([title, text], gi) => { const [t1, amt] = title.split(' · '); return { n: String(gi + 1), title: t1, text, amount: amt || (gi === 0 ? '100 % des titres' : 'Incluse'), chip: chipSoft + ' background: ' + t.card + ';' }; }) } }));
+      } else blocks.push(empty('Analyse', 'Note, critères et garanties à saisir par le pôle investissement.', 'full', [sbtn('Démarrer l’analyse', '', true)]));
+    }
+    if (on('Finances')) {
+      if (D.costs.length) {
+        const total = D.costs.reduce((n, c) => n + c[1], 0);
+        blocks.push(block('Indicateurs', 'full', { isTiles: true, tiles: D.indicators.map(([k, v, s2]) => ({ k, v, sub: s2, subStyle: 'font-size: 12px; color: ' + t.sub + ';' })) }));
+        blocks.push(block('Coûts du projet', 'twothirds', { isBars: true, aside: 'Total ' + eur(total), bars: D.costs.map(([l, v]) => barRow(l, eur(v), v / D.costs[0][1], A(0.75))) }));
+        blocks.push(block('Équilibre de l’opération', 'third', { isKv: true, rows: kvRows([[D.revenueLabel, eur(D.revenue)], ['Total des coûts', eur(total)], ['Marge prévisionnelle', eur(D.revenue - total), green], ['Budget travaux annoncé', eur(D.worksBudget)], ['Taux d’intérêt', D.rate + ' · mensuel'], ['Commission plateforme', D.commission]]) }));
+      } else blocks.push(empty('Bilan financier', 'Coûts, revenus et indicateurs à saisir pour ce projet.', 'full'));
+    }
+    if (on('Documents')) {
+      const vis = st.docVis;
+      const docs = (D.docs || []).map(([name, type], i) => { const on = vis[name] !== undefined ? vis[name] : true; return { name, type, visLabel: on ? 'Visible par les investisseurs' : 'Masqué', checked: String(on), switchLabel: 'Visibilité · ' + name, border: i ? '1px solid ' + t.line : '0', view: () => toast('Ouverture · ' + name), flip: () => this.setState({ docVis: { ...vis, [name]: !on } }), track: 'position: relative; width: 46px; height: 28px; flex: 0 0 auto; border: 0; border-radius: 14px; cursor: pointer; padding: 0; background: ' + (on ? t.invBg : t.soft) + ';', knob: 'position: absolute; top: 3px; left: ' + (on ? '21px' : '3px') + '; width: 22px; height: 22px; border-radius: 11px; background: ' + (on ? t.invFg : '#FFFFFF') + '; box-shadow: 0 1px 2px rgba(0,0,0,0.2); transition: left .34s cubic-bezier(.22,.8,.24,1);' }; });
+      blocks.push(docs.length ? block('Documents du projet', 'twothirds', { isDocs: true, pad: '6px 20px 14px', docs, hasButtons: true, buttons: [sbtn('Ajouter un document', 'Sélection du fichier')] }) : empty('Documents', 'Aucun document déposé.', 'twothirds', [sbtn('Ajouter un document', 'Sélection du fichier', true)]));
+      blocks.push(block('Documents attendus', 'third', { isKv: true, rows: kvRows([['Fiche d’informations clés', docs.length ? 'Déposée' : 'Manquante', docs.length ? '' : red], ['Présentation investisseurs', docs.length ? 'Déposée' : 'Manquante', docs.length ? '' : red], ['Rapport d’expertise', 'Optionnel', t.sub], ['Permis de construire', 'Optionnel', t.sub]]) }));
+      const gk = 'tokimo-project-gallery-' + (D.key || 'Bellevue');
+      let gal = st.gal[gk];
+      if (gal === undefined) { try { gal = JSON.parse(window.localStorage.getItem(gk) || '[]'); } catch (e) { gal = []; } }
+      const saveGal = (list) => { try { window.localStorage.setItem(gk, JSON.stringify(list)); } catch (e) { toast('Stockage du navigateur plein : retirez une photo'); return; } this.setState({ gal: { ...st.gal, [gk]: list } }); };
+      const addGal = (e) => {
+        const files = Array.from((e && e.target && e.target.files) || []).slice(0, 8); if (!files.length) return;
+        const out = []; let left = files.length;
+        files.forEach((f) => { const r = new FileReader(); r.onload = () => { const img = new Image(); img.onload = () => { const sc = Math.min(1, 1400 / Math.max(img.width, img.height)); const cv = document.createElement('canvas'); cv.width = Math.round(img.width * sc); cv.height = Math.round(img.height * sc); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); out.push({ src: cv.toDataURL('image/jpeg', 0.8), caption: f.name.replace(/\.[^.]+$/, '') }); left -= 1; if (!left) { saveGal(gal.concat(out)); toast(out.length + ' photo' + (out.length > 1 ? 's' : '') + ' ajoutée' + (out.length > 1 ? 's' : '') + ' à la galerie'); } }; img.onerror = () => { left -= 1; }; img.src = String(r.result); }; r.readAsDataURL(f); });
+      };
+      blocks.push(block('Galerie photos', 'full', { isGal: true, aside: gal.length + ' photo' + (gal.length > 1 ? 's' : '') + ' · visibles sur la page projet', gal: gal.map((g, i) => ({ src: g.src, caption: g.caption, remove: () => { saveGal(gal.filter((_, k) => k !== i)); toast('Photo retirée'); } })), addGal }));
+    }
+    if (on('Souscriptions')) {
+      if (D.prep) blocks.push(empty('Souscriptions', 'La collecte n’est pas encore ouverte.', 'full'));
+      else {
+        const PL = { 'Toutes': 'Toutes', 'Complétée': 'Complétées', 'Non payée': 'Non payées', 'Non signée': 'Non signées', 'Annulée': 'Annulées' };
+        const filt = PL[st.subFilter] ? st.subFilter : 'Toutes';
+        const list = subRows.filter((r) => filt === 'Toutes' || r.st === filt);
+        const stChip = (s2) => s2 === 'Complétée' ? chipSoft : s2 === 'Annulée' ? chipSoft + ' color: ' + t.sub + ';' : chipRed;
+        blocks.push(block('Dernières souscriptions', 'twothirds', { isRows: true, aside: D.subs + ' au total', pad: '14px 12px 12px',
+          hasTools: true, tools: Object.keys(PL).map((k2) => ({ label: PL[k2], run: () => this.setState({ subFilter: k2 }), style: 'height: 32px; padding: 0 13px; border: 0; border-radius: 16px; font-size: 13px; font-weight: 500; cursor: pointer; ' + (k2 === filt ? 'background: ' + t.invBg + '; color: ' + t.invFg + ';' : 'background: ' + t.soft + '; color: ' + t.text + ';') })),
+          toolBtns: [{ ...sbtn('Ajouter une souscription', '', true), run: () => openDr({ kind: 'sub' }, { type: 'Souscription', st: 'Complétée' }) }],
+          rowsEmpty: list.length ? '' : 'Aucune souscription avec ce statut.', noRows: !list.length,
+          rows: list.map((r) => ({ ini: ini(r.name), left: r.name, sub: r.type + ' · ' + r.date, right: eur(r.amount), chip: r.st, chipStyle: stChip(r.st), isNew: String(r.id).startsWith('n'), open: () => openDr({ kind: 'sub', id: r.id }, { name: r.name, amount: String(r.amount), type: r.type, st: r.st }) })),
+          hasButtons: true, buttons: [sbtn('Voir les ' + D.subs + ' souscriptions', 'Ouverture des souscriptions du projet'), sbtn('Exporter', 'Export CSV des souscriptions')] }));
+        const fun2 = D.funnel, tot = fun2[0][1] || 1, nTot = fun2[0][2] || 0;
+        const seg = (v, c, op) => ({ style: 'flex: 0 0 ' + Math.max(0, v / tot * 100).toFixed(2) + '%; background: ' + c + '; opacity: ' + (op || 1) + ';' });
+        const dist = [['100 à 499 €', 0.56], ['500 à 999 €', 0.22], ['1 000 à 4 999 €', 0.17], ['5 000 € et plus', 0.05]];
+        blocks.push(block('Répartition', 'third', { isRep: true, rep: { big: eur(D.raised / (nTot || 1)), bigSub: 'ticket moyen sur ' + fmt(nTot) + ' souscriptions',
+          segs: [seg(fun2[1][1], accent), seg(fun2[2][1], red), seg(fun2[3][1], red, 0.5)],
+          legend: [['Complétées', accent, 1, fun2[1]], ['Non payées', red, 1, fun2[2]], ['Non signées', red, 0.5, fun2[3]]].map(([label, c, op, f2]) => ({ label, n: fmt(f2[2]), v: eur(f2[1]), dot: 'width: 10px; height: 10px; border-radius: 5px; flex: 0 0 auto; background: ' + c + '; opacity: ' + op + ';' })),
+          bars: dist.map(([label, p2]) => barRow(label, fmt(Math.round(nTot * p2)), p2 / 0.56, A(0.7))),
+          resa: eur(fun2[0][3]) } }));
+      }
+    }
+    if (on('Échéancier')) {
+      const fc = D.collecting || D.prep;
+      const capital = fc ? D.cap : D.raised;
+      const echChip = (s2) => s2 === 'En retard' ? chipRed : s2 === 'Payée' ? chipDark : s2 === 'Séquestré' ? chipSoft : chipSoft + ' color: ' + t.sub + ';';
+      const rows = sch.map((x) => ({ ini: x.capOnly ? '€' : String(x.k + 1), left: x.capOnly ? 'Remboursement du capital' : 'Coupon ' + (x.k + 1) + (x.last ? ' + remboursement du capital' : ''), sub: fD(x.d) + (fc ? ' · prévisionnel' : ''), right: eur(x.amount), chip: x.st, chipStyle: echChip(x.st), isNew: false,
+        open: () => openDr({ kind: 'ech', id: x.i }, { date: iso(x.d), amount: String(Math.round(x.amount * 100) / 100), kind: KIND_L[x.kind], st: x.st }) }));
+      const lastD = sch.length ? sch[sch.length - 1].d : (D.emission || TODAY);
+      blocks.push(block(fc ? 'Échéancier prévisionnel' : 'Échéancier', 'twothirds', { isRows: true, aside: fc ? 'si collecte au plafond' : D.paidN + ' / ' + nEch + ' payées', pad: '14px 12px 12px',
+        hasTools: true, tools: [], toolBtns: [{ ...sbtn('Ajouter une échéance', '', true), run: () => openDr({ kind: 'ech' }, { date: iso(addM(lastD, D.every || 3)), amount: String(Math.round((sch[0] ? (sch[0].kind === 'coupon' ? sch[0].amount : 0) : 0) * 100) / 100), kind: 'Coupon', st: fc ? 'Prévisionnel' : 'À venir' }) }, { ...sbtn('Modifier l’échéancier'), run: () => openSched() }],
+        noRows: !rows.length, rowsEmpty: 'Aucune échéance. Utilisez « Modifier l’échéancier » pour les générer.', rows }));
+      const interest = sch.reduce((n2, x) => n2 + (x.kind === 'cap' ? 0 : x.kind === 'coupon+cap' ? x.amount - capital : x.amount), 0);
+      const firstC = sch.find((x) => x.kind === 'coupon');
+      blocks.push(block('Synthèse', 'third', { isKv: true, rows: kvRows([['Coupon', firstC ? eur(firstC.amount) + ' · ' + (D.every === 1 ? 'mensuel' : D.every === 6 ? 'semestriel' : 'trimestriel') : '—'], ['Intérêts sur la durée', eur(Math.max(0, interest))], ['Capital in fine', eur(capital)], ['Date d’émission', D.emission ? fD(D.emission) : 'Non renseignée', D.emission ? '' : red], ['Échéances payées', D.paidN + ' / ' + nEch]].concat(isBellevue ? [['Coupons séquestrés dès l’émission', 'Oui']] : []).concat(ED.sched ? [['Échéancier', 'Modifié à la main', accent]] : [])) }));
+    }
+    if (on('Actualités')) {
+      blocks.push(block('Actualités du projet', 'full', { isNews: true, aside: D.news.length + ' actualité' + (D.news.length > 1 ? 's' : ''), pad: '14px',
+        hasTools: true, tools: [], toolBtns: [{ ...sbtn('Rédiger une actualité', '', true), run: () => openDr({ kind: 'news' }, { title: '', body: '', st: 'Brouillon' }) }],
+        newsEmpty: !D.news.length,
+        news: D.news.map((n2, i) => ({ title: n2.title, body: n2.body || '—', meta: n2.st === 'Publiée' ? 'Publiée le ' + n2.date : n2.st === 'Programmée' ? 'Programmée · ' + n2.date : 'Brouillon', chip: n2.st, chipStyle: n2.st === 'Publiée' ? chipSoft + ' background: ' + t.card + ';' : chipDark, open: () => openDr({ kind: 'news', id: i }, { title: n2.title, body: n2.body, st: n2.st }) })) }));
+    }
+    if (on('Paramètres')) {
+      const LBL = { immeuble: 'Immeuble', residence: 'Résidence', villa: 'Villa', maisons: 'Maisons', chalet: 'Chalet' };
+      const ilKey = 'tokimo-illu-' + D.key;
+      let ov = st.illu[ilKey];
+      if (ov === undefined) { try { ov = window.localStorage.getItem(ilKey) || ''; } catch (e) { ov = ''; } }
+      const [autoKind, why] = META.illuAuto ? [META.illuAuto, META.illuWhy] : deriveIllu(META);
+      const kind = ov || autoKind;
+      const setIl = (v) => { try { if (v) window.localStorage.setItem(ilKey, v); else window.localStorage.removeItem(ilKey); } catch (e) {} this.setState({ illu: { ...st.illu, [ilKey]: v } }); toast(v ? 'Dessin de la carte : ' + LBL[v] : 'Dessin de la carte : choix automatique'); };
+      const optStyle = (on) => 'height: 34px; padding: 0 14px; border: 0; border-radius: 17px; font-size: 13px; font-weight: 500; cursor: pointer; transition: background .25s, color .25s; ' + (on ? 'background: ' + t.invBg + '; color: ' + t.invFg + ';' : 'background: ' + t.soft + '; color: ' + t.text + ';');
+      const opts = [['', 'Automatique · ' + LBL[autoKind]]].concat(Object.keys(LBL).map((k2) => [k2, LBL[k2]])).map(([v, label]) => ({ label, on: String(ov === v), style: optStyle(ov === v), run: () => setIl(v) }));
+      const phIl = photoDuProjet(D.key || D.id);
+      blocks.push(block('Illustration de la carte', 'full', { isIllu: true, aside: phIl ? 'Photo du projet' : ov ? 'Choix manuel' : 'Choix automatique', il: { photo: phIl, hasPhoto: !!phIl, noPhoto: !phIl, kind, label: LBL[kind], why: ov ? 'Choisi à la main. Le dessin déduit de la fiche serait « ' + LBL[autoKind] + ' » : ' + why.charAt(0).toLowerCase() + why.slice(1) + '.' : 'Déduit de la fiche projet : ' + why.charAt(0).toLowerCase() + why.slice(1) + '.', opts } }));
+      const vide = (v) => v === '' || v == null ? ['Vide', t.sub] : [v, ''];
+      const sh = vide(det.short); const cm = vide(det.commission === '' ? '' : eur(Number(det.commission) || 0));
+      blocks.push(block('Détails du projet', 'half', { isKv: true, aside: 'Modifier pour compléter', rows: kvRows([
+        ['Porteur de projet', det.owner], ['Type de projet', 'Projet obligataire'], ['Nom du projet', String(D.name || '').toUpperCase().replace(/\s+—\s+/, ' - ')],
+        ['Code postal de la propriété', det.cp || '—'], ['Ville de la propriété', det.cityOnly], ['Pays de la propriété', det.country],
+        ['Description courte', sh[0], sh[1]], ['Statut', D.status], ['Montant des commissions', cm[0], cm[1]],
+        ['Créé le', D.created], ['Modifié le', D.updated], ['Désactiver le détail des échéances', det.hideSched], ['Visible publiquement', det.visible], ['Tags', (D.tags || []).join(' · ') || '—']]) }));
+      if (D.config.length) {
+        blocks.push(block('Configuration', 'half', { isKv: true, rows: kvRows(D.config.map(([k, v]) => [k, v, /Non renseignée/.test(v) ? red : ''])) }));
+        blocks.push(block('Secteurs', 'half', { isBars: true, bars: D.sectors.map(([l, v]) => barRow(l, v + ' %', v / 100, accent)) }));
+      } else blocks.push(empty('Paramètres', 'Paramètres de collecte à renseigner.', 'full'));
+    }
+
+    const illuNow = (() => { let ov2 = st.illu['tokimo-illu-' + D.key]; if (ov2 === undefined) { try { ov2 = window.localStorage.getItem('tokimo-illu-' + D.key) || ''; } catch (e) { ov2 = ''; } } return ov2 || (META.illuAuto || deriveIllu(META)[0]); })();
+    // Résumé lu par la liste des projets
+    if (Object.keys(ED).some((k2) => k2 !== 'summary' && ED[k2])) { const summ = { name: D.name, status: D.status, raised: D.raised, subs: D.subs }; if (JSON.stringify(summ) !== JSON.stringify(ED.summary || null)) { try { window.localStorage.setItem(EK, JSON.stringify({ ...ED, summary: summ })); } catch (e) {} } }
+    // ---------------- Panneau latéral (formulaires) ----------------
+    const DR = st.drawer, F = st.form || {};
+    const openDr = (drawer, form) => this.setState({ drawer, form: form || {} });
+    const closeDr = () => this.setState({ drawer: null, form: {} });
+    const setF = (k2) => (e) => this.setState({ form: { ...F, [k2]: e && e.target ? e.target.value : '' } });
+    const fld = (k2, label, type, options, ph) => ({ label, value: F[k2] == null ? '' : String(F[k2]), ph: ph || '', type: type === 'select' || type === 'area' ? 'text' : type, isInput: type !== 'select' && type !== 'area', isSelect: type === 'select', isArea: type === 'area', options: options || [], set: setF(k2) });
+    const act = (label, run, kind2) => ({ label, run, style: 'height: 46px; padding: 0 18px; border: 0; border-radius: 23px; font-size: 15px; font-weight: 500; cursor: pointer; ' + (kind2 === 'primary' ? 'background: ' + t.invBg + '; color: ' + t.invFg + ';' : kind2 === 'danger' ? 'background: transparent; color: ' + red + '; box-shadow: inset 0 0 0 1px ' + red + ';' : kind2 === 'off' ? 'background: ' + t.soft + '; color: ' + t.sub + '; cursor: not-allowed;' : 'background: ' + t.card + '; color: ' + t.text + ';') });
+    const SUB_ST = ['Complétée', 'Non payée', 'Non signée', 'Annulée'], ECH_ST = ['Prévisionnel', 'Séquestré', 'À venir', 'Payée', 'En retard'], KIND_L = { coupon: 'Coupon', 'coupon+cap': 'Coupon + capital', cap: 'Capital' };
+    const KIND_R = { 'Coupon': 'coupon', 'Coupon + capital': 'coupon+cap', 'Capital': 'cap' };
+    const freqOf = (e2) => e2 === 1 ? 'Mensuelle' : e2 === 6 ? 'Semestrielle' : 'Trimestrielle';
+    let dr = null;
+    if (DR) {
+      dr = { title: '', sub: '', fields: [], kv: [], checks: [], actions: [], isPage: false, hasSwitch: false, wide: false };
+      if (DR.kind === 'sub') {
+        const editing = DR.id != null;
+        dr.title = editing ? 'Modifier la souscription' : 'Nouvelle souscription'; dr.sub = D.name + ' · le montant collecté et les compteurs se mettent à jour.';
+        dr.fields = [fld('name', 'Investisseur', 'text', null, 'Prénom Nom'), fld('amount', 'Montant (€)', 'number', null, '1000'), fld('type', 'Type', 'select', ['Souscription', 'Réservation', 'Autoréservation']), fld('st', 'Statut', 'select', SUB_ST)];
+        const save = () => {
+          const amount = numO(F.amount, 0);
+          if (!String(F.name || '').trim() || amount <= 0) { toast('Renseignez le nom et un montant'); return; }
+          const row = { name: String(F.name).trim(), amount, type: F.type || 'Souscription', st: F.st || 'Complétée' };
+          if (!editing) saveEd({ subsAdd: sAdd.concat([{ id: 'n' + Date.now(), date: nowStamp(), ...row }]) }, { drawer: null, form: {} });
+          else if (String(DR.id).startsWith('n')) saveEd({ subsAdd: sAdd.map((r) => r.id === DR.id ? { ...r, ...row } : r) }, { drawer: null, form: {} });
+          else saveEd({ subsEdit: { ...sEdit, [DR.id]: row } }, { drawer: null, form: {} });
+          toast(editing ? 'Souscription mise à jour' : 'Souscription ajoutée · ' + eur(amount));
+        };
+        const del = () => { if (String(DR.id).startsWith('n')) saveEd({ subsAdd: sAdd.filter((r) => r.id !== DR.id) }, { drawer: null, form: {} }); else saveEd({ subsDel: { ...sDel, [DR.id]: true } }, { drawer: null, form: {} }); toast('Souscription supprimée'); };
+        dr.actions = [act(editing ? 'Enregistrer' : 'Ajouter la souscription', save, 'primary')].concat(editing ? [act('Supprimer', del, 'danger')] : []);
+      }
+      if (DR.kind === 'ech') {
+        const editing = DR.id != null;
+        dr.title = editing ? 'Modifier l’échéance' : 'Nouvelle échéance'; dr.sub = D.name + ' · échéancier obligataire';
+        dr.fields = [fld('date', 'Date', 'date'), fld('amount', 'Montant (€)', 'number'), fld('kind', 'Type', 'select', Object.values(KIND_L)), fld('st', 'Statut', 'select', ECH_ST)];
+        const save = () => {
+          const amount = numO(F.amount, 0);
+          if (!F.date || amount <= 0) { toast('Renseignez une date et un montant'); return; }
+          const row = { d: fromIso(F.date), amount, kind: KIND_R[F.kind] || 'coupon', st: F.st || 'À venir' };
+          const list = editing ? sch.map((x) => x.i === DR.id ? row : x) : sch.concat([row]);
+          saveEd({ sched: schedStore(list) }, { drawer: null, form: {} }); toast(editing ? 'Échéance mise à jour' : 'Échéance ajoutée');
+        };
+        const del = () => { saveEd({ sched: schedStore(sch.filter((x) => x.i !== DR.id)) }, { drawer: null, form: {} }); toast('Échéance supprimée'); };
+        dr.actions = [act(editing ? 'Enregistrer' : 'Ajouter l’échéance', save, 'primary')].concat(editing ? [act('Supprimer', del, 'danger')] : []);
+      }
+      if (DR.kind === 'sched') {
+        dr.title = 'Modifier l’échéancier'; dr.sub = 'Régénère toutes les échéances à partir de la date d’émission. Les échéances déjà passées sont marquées payées.';
+        dr.fields = [fld('emission', 'Date d’émission', 'date'), fld('freq', 'Fréquence des coupons', 'select', ['Mensuelle', 'Trimestrielle', 'Semestrielle']), fld('count', 'Nombre d’échéances', 'number'), fld('rate', 'Taux annuel (%)', 'text'), fld('capital', 'Capital émis (€)', 'number')];
+        const every = F.freq === 'Mensuelle' ? 1 : F.freq === 'Semestrielle' ? 6 : 3;
+        const capital = numO(F.capital, 0), rate = numO(F.rate, 0), count = Math.max(1, Math.min(60, Math.round(numO(F.count, 1))));
+        const coupon = capital * rate / 100 * every / 12;
+        dr.kv = [['Coupon', eur(coupon)], ['Intérêts sur la durée', eur(coupon * count)], ['Dernière échéance', F.emission ? fD(addM(fromIso(F.emission), every * count)) : '—']].map(([k, v]) => ({ k, v }));
+        const regen = () => {
+          if (!F.emission || !capital || !rate) { toast('Renseignez la date d’émission, le taux et le capital'); return; }
+          const em = fromIso(F.emission); const fc = D.collecting || D.prep;
+          const list = Array.from({ length: count }, (_, k) => { const d = addM(em, every * (k + 1)); return { d, amount: coupon + (k === count - 1 ? capital : 0), kind: k === count - 1 ? 'coupon+cap' : 'coupon', st: fc ? 'Prévisionnel' : d < TODAY ? 'Payée' : 'À venir' }; });
+          saveEd({ sched: schedStore(list), emission: F.emission, every }, { drawer: null, form: {} }); toast('Échéancier régénéré · ' + count + ' échéances');
+        };
+        dr.actions = [act('Régénérer l’échéancier', regen, 'primary')].concat(ED.sched ? [act('Revenir à l’échéancier d’origine', () => { saveEd({ sched: null, emission: null, every: null }, { drawer: null, form: {} }); toast('Échéancier d’origine rétabli'); })] : []);
+      }
+      if (DR.kind === 'news') {
+        const editing = DR.id != null;
+        dr.title = editing ? 'Modifier l’actualité' : 'Nouvelle actualité'; dr.sub = 'Envoyée par e-mail aux investisseurs de ' + D.name + ' à la publication.'; dr.wide = true;
+        dr.fields = [fld('title', 'Titre', 'text', null, 'Ex. Démarrage du gros œuvre'), fld('body', 'Texte', 'area', null, 'Racontez l’avancement aux investisseurs…'), fld('st', 'Statut', 'select', ['Publiée', 'Brouillon', 'Programmée'])];
+        const today = '03 déc. 2026';
+        const save = (forceSt) => () => {
+          if (!String(F.title || '').trim()) { toast('Ajoutez un titre'); return; }
+          const st2 = forceSt || F.st || 'Brouillon';
+          const item = { title: String(F.title).trim(), body: String(F.body || ''), st: st2, date: st2 === 'Publiée' ? today : st2 === 'Programmée' ? '04 déc. 2026 · 09:00' : '' };
+          const list = editing ? D.news.map((x, i) => i === DR.id ? item : x) : [item].concat(D.news);
+          saveEd({ news: list }, { drawer: null, form: {} }); toast(st2 === 'Publiée' ? 'Actualité publiée · envoyée à ' + (D.subs === '—' ? 'aucun' : D.subs) + ' investisseurs' : st2 === 'Programmée' ? 'Actualité programmée pour demain 9:00' : 'Brouillon enregistré');
+        };
+        const del = () => { saveEd({ news: D.news.filter((x, i) => i !== DR.id) }, { drawer: null, form: {} }); toast('Actualité supprimée'); };
+        dr.actions = [act('Publier maintenant', save('Publiée'), 'primary'), act('Enregistrer', save(null))].concat(editing ? [act('Supprimer', del, 'danger')] : []);
+      }
+      if (DR.kind === 'edit') {
+        dr.title = 'Modifier le projet'; dr.sub = 'Informations principales, visibles sur la page projet et dans les listes.';
+        dr.fields = [fld('name', 'Nom du projet', 'text'), fld('city', 'Ville', 'text'), fld('status', 'Statut', 'select', ['En préparation', 'Publié', 'Financé', 'Partiellement remboursé', 'Clôturé']), fld('rate', 'Taux annuel', 'text', null, '10 %'), fld('dur', 'Durée', 'text', null, '24 mois'), fld('floor', 'Plancher (€)', 'number'), fld('cap', 'Plafond (€)', 'number'), fld('bonus', 'Fin du bonus', 'text', null, '22/12/2026'), fld('owner', 'Porteur de projet (e-mail)', 'text'), fld('cp', 'Code postal de la propriété', 'text'), fld('country', 'Pays de la propriété', 'text'), fld('short', 'Description courte', 'area', null, 'Une phrase affichée dans les listes'), fld('commission', 'Montant des commissions (€)', 'number'), fld('hideSched', 'Désactiver le détail des échéances', 'select', ['Non', 'Oui']), fld('visible', 'Visible publiquement', 'select', ['Oui', 'Non'])];
+        const save = () => { if (!String(F.name || '').trim()) { toast('Le nom est obligatoire'); return; } saveEd({ fields: { ...FO, name: String(F.name).trim(), city: F.city, status: F.status, rate: F.rate, dur: F.dur, floor: F.floor, cap: F.cap, bonus: F.bonus, owner: String(F.owner || '').trim(), cp: String(F.cp || '').trim(), country: String(F.country || '').trim(), short: String(F.short || '').trim(), commission: String(F.commission || '').trim(), hideSched: F.hideSched, visible: F.visible } }, { drawer: null, form: {} }); toast('Projet mis à jour'); };
+        dr.actions = [act('Enregistrer', save, 'primary')].concat(ED.fields ? [act('Annuler mes modifications', () => { saveEd({ fields: null }, { drawer: null, form: {} }); toast('Valeurs d’origine rétablies'); })] : []);
+      }
+      if (DR.kind === 'close') {
+        const coll = D.collecting, floorOk = D.raised >= D.floor;
+        dr.title = coll ? 'Clôturer la collecte' : 'Clôturer le projet';
+        dr.sub = coll ? (floorOk ? 'Le plancher est atteint : le projet passera en « Financé » et les fonds seront reversés au porteur.' : 'Le plancher n’est pas atteint : clôturer maintenant rembourse toutes les souscriptions.') : 'Le projet passera en « Clôturé » et sera archivé.';
+        const ow = D.walletOwner || {};
+        const chk = (ok, label) => ({ label, dot: 'width: 10px; height: 10px; border-radius: 5px; flex: 0 0 auto; background: ' + (ok ? green : red) + ';', state: ok ? 'OK' : 'À traiter', stStyle: 'margin-left: auto; font-size: 13px; color: ' + (ok ? t.sub : red) + ';' });
+        dr.kv = (coll ? [['Montant collecté', eur(D.raised)], ['Souscriptions', String(D.subs)], ['Plancher', eur(D.floor)], ['Plafond', eur(D.cap)]] : [['Échéances payées', D.paidN + ' / ' + sch.filter((x) => !x.capOnly).length], ['Investisseurs', String(D.subs)]]).map(([k, v]) => ({ k, v }));
+        dr.checks = coll ? [chk(floorOk, 'Plancher atteint'), chk(!D.funnel[3][2], 'Bulletins signés'), chk(!D.funnel[2][2], 'Paiements reçus'), chk(ow.onboarding === 'validated', 'Wallet du porteur validé chez Lemonway')] : [chk(!D.nextDue, 'Toutes les échéances payées'), chk(true, 'Documents déposés')];
+        dr.hasSwitch = true; dr.switchOn = !!F.confirm; dr.switchLabel = 'Je confirme la clôture. Une validation sera demandée à un second administrateur.';
+        dr.flip = () => this.setState({ form: { ...F, confirm: !F.confirm } });
+        const target = coll ? (floorOk ? 'Financé' : 'Clôturé') : 'Clôturé';
+        const go = () => { if (!F.confirm) { toast('Cochez la confirmation'); return; } saveEd({ fields: { ...FO, status: target, statusFrom: D.status } }, { drawer: null, form: {} }); toast(coll ? (floorOk ? 'Collecte clôturée · projet financé' : 'Collecte clôturée · remboursement des souscriptions lancé') : 'Projet clôturé'); };
+        dr.actions = [act(coll ? (floorOk ? 'Clôturer · projet financé' : 'Clôturer et rembourser') : 'Clôturer le projet', go, F.confirm ? 'primary' : 'off')];
+      }
+      if (DR.kind === 'page') {
+        dr.title = 'Page projet'; dr.sub = 'Aperçu de la page vue par les investisseurs sur tokimo.eu'; dr.isPage = true; dr.wide = true;
+        dr.pg = { name: D.name, city: D.city, pills: [D.rate + ' par an', D.dur, D.pay].filter((x) => !/undefined|^—/.test(x)).map((label) => ({ label, style: chipSoft })), raised: D.raisedLabel, cap: D.capLabel, bar: 'display: block; height: 8px; border-radius: 4px; width: ' + pct + '%; background: ' + accent + ';', pct: pct + ' %', subs: D.subs + ' investisseurs', text: (D.texts[0] || ['', ''])[1], tabs: ['Présentation', 'Analyse', 'Finances', 'Documents', 'Actualités'].map((label, i) => ({ label, style: 'font-size: 14px; padding-bottom: 8px; ' + (i ? 'color: ' + t.sub + ';' : 'color: ' + t.text + '; box-shadow: inset 0 -2px 0 ' + t.text + ';') })), cta: D.collecting ? 'Investir' : D.prep ? 'Bientôt disponible' : 'Collecte terminée' };
+        dr.actions = [act('Ouvrir dans un nouvel onglet', () => toast('Ouverture de la page publique'), 'primary')];
+      }
+    }
+    if (dr) { dr.hasFields = dr.fields.length > 0; dr.hasKv = dr.kv.length > 0; dr.hasChecks = dr.checks.length > 0; dr.switchChecked = String(!!dr.switchOn); dr.track = 'position: relative; width: 46px; height: 28px; flex: 0 0 auto; border-radius: 14px; transition: background .3s; background: ' + (dr.switchOn ? t.invBg : t.soft) + ';'; dr.knob = 'position: absolute; top: 3px; left: ' + (dr.switchOn ? '21px' : '3px') + '; width: 22px; height: 22px; border-radius: 11px; background: ' + (dr.switchOn ? t.invFg : '#FFFFFF') + '; box-shadow: 0 1px 2px rgba(0,0,0,0.2); transition: left .34s cubic-bezier(.22,.8,.24,1);'; }
+    const capKey = 'tokimo-project-photo-caption-' + (D.key || D.id);
+    let photoCaption = st.caps[capKey];
+    if (photoCaption === undefined) { try { const c0 = window.localStorage.getItem(capKey); photoCaption = c0 == null ? 'Vue de ' + String(D.city || '').replace(/\s*\(.*\)/, '') : c0; } catch (e) { photoCaption = ''; } }
+    const setCaption = (e) => { const v = e && e.target ? e.target.value : ''; try { window.localStorage.setItem(capKey, v); } catch (er) {} this.setState({ caps: { ...st.caps, [capKey]: v } }); };
+    const photoKey = 'tokimo-project-photo-' + (D.key || D.id);
+    let photo = st.photos[photoKey];
+    if (photo === undefined) { try { photo = window.localStorage.getItem(photoKey) || ''; } catch (e) { photo = ''; } }
+    const setPhoto = (v) => { try { if (v) window.localStorage.setItem(photoKey, v); else window.localStorage.removeItem(photoKey); } catch (e) {} this.setState({ photos: { ...st.photos, [photoKey]: v } }); };
+    const phCarte = photoDuProjet(D.key || D.id);
+    return { carte: { photo: phCarte, hasPhoto: !!phCarte, noPhoto: !phCarte }, photo, hasPhoto: !!photo, noPhoto: !photo, photoCaption, setCaption,
+      pickPhoto: (e) => { const f = e && e.target && e.target.files && e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { setPhoto(String(r.result || '')); toast('Photo du projet ajoutée'); }; r.readAsDataURL(f); },
+      removePhoto: () => setPhoto(''),
+      t, dark, accent, d: D, topActions, heroCover, statusChip, pills, gauge, heroStats, alerts, alertsCount: alerts.length + ' point' + (alerts.length > 1 ? 's' : ''), tabs, blocks, hasDr: !!dr, dr: dr || { fields: [], kv: [], checks: [], actions: [], pg: { pills: [], tabs: [] } }, closeDr, illuNow, drStyle: 'position: fixed; top: 16px; right: 16px; bottom: 16px; width: ' + (dr && dr.wide ? 640 : 460) + 'px; max-width: calc(100vw - 32px); box-sizing: border-box; overflow-y: auto; z-index: 61; background: ' + t.panel + '; border-radius: 24px; padding: 20px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 20px 60px rgba(0,0,0,0.18);', inputStyle: 'height: 46px; width: 100%; box-sizing: border-box; padding: 0 14px; border: 0; border-radius: 12px; background: ' + t.soft2 + '; color: ' + t.text + '; font-size: 15px; font-family: inherit;', areaStyle: 'width: 100%; box-sizing: border-box; padding: 12px 14px; border: 0; border-radius: 12px; background: ' + t.soft2 + '; color: ' + t.text + '; font-size: 15px; line-height: 1.55; font-family: inherit; resize: vertical;', subTabs, hasSub: tab === 'Onglets projet',
+      back: () => { if (typeof PR.onBack === 'function') PR.onBack(); } };
+  }
+}
+</script>
+</body>
+</html>

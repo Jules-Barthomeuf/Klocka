@@ -33,7 +33,7 @@ function PageJournal({ rang }) {
         <span className="block h-[9px] w-[88%] rounded-full bg-[rgb(var(--p)/0.8)]" />
         <span className="block h-[9px] w-[64%] rounded-full bg-[rgb(var(--p)/0.8)]" />
         <span className="flex gap-2">
-          <span className="block h-12 flex-[1.3] rounded-[5px] bg-menthe/55" />
+          <span className="block h-12 flex-[1.3] rounded-[5px] bg-[rgb(var(--k-couleur-rgb)/0.5)]" />
           <span className="flex flex-1 flex-col gap-1.5 pt-0.5">{trait("100%")}{trait("86%")}{trait("94%")}{trait("70%")}</span>
         </span>
         <span className="flex gap-2">
@@ -51,10 +51,13 @@ function CarteArticle({ a, rang, onMasquer = null, enCours = false }) {
     // Le lien couvre la carte ; le bouton Masquer passe au-dessus (un bouton ne se met pas dans un lien).
     <div className={`k-verre k-entree group relative overflow-visible transition-[colors,opacity] hover:z-30 hover:border-bord-vif ${a.masque ? "opacity-50" : ""}`}>
       <a href={a.url} target="_blank" rel="noopener noreferrer" title={a.resume || a.titre} aria-label={`${a.titre}${a.media ? `, ${a.media}` : ""}`} className="absolute inset-0 z-[5] rounded-[inherit]" />
-      <div className={`pointer-events-none relative h-[176px] rounded-t-[16px] border-b border-trait ${a.masque ? "grayscale" : ""}`}>
+      {/* Au style de la page (5 déc. 2026, Jules : « Actualités, un peu pareil que Géorisques, léger ») : une lueur de la
+          couleur système derrière la une, le titre en DM Sans, la photo de la une dans la couleur système. */}
+      <div className={`pointer-events-none relative h-[176px] rounded-t-[16px] border-b border-trait ${a.masque ? "grayscale" : ""}`}
+        style={{ background: "radial-gradient(90% 120% at 80% 100%, rgb(var(--k-couleur-rgb) / 0.18), transparent 65%)" }}>
         <div className="absolute left-5 top-1/2 z-10 max-w-[calc(100%-max(128px,min(44%,190px))-48px)] -translate-y-1/2 text-encre">
-          <p className={`m-0 font-bold tracking-[-0.02em] ${court ? "line-clamp-2 text-[22px] leading-[1.1]" : "line-clamp-4 text-[16px] leading-[1.2]"}`}>{a.titre}</p>
-          {a.media && <p className="m-0 mt-1.5 truncate text-[13px] font-medium leading-[1.3] text-ardoise">{a.media}</p>}
+          <p className={`m-0 font-titre font-medium tracking-[-0.01em] ${court ? "line-clamp-2 text-[21px] leading-[1.15]" : "line-clamp-4 text-[16px] leading-[1.25]"}`}>{a.titre}</p>
+          {a.media && <p className="m-0 mt-1.5 truncate text-[13px] leading-[1.3] text-ardoise">{a.media}</p>}
         </div>
         <PageJournal rang={rang} />
       </div>
@@ -94,6 +97,7 @@ export function useMasquerArticle(dealId) {
 export default function CartesPresse({ articles, dealId = null }) {
   const masquer = useMasquerArticle(dealId);
   return (
+    // Sur toute la largeur de la page (5 déc. 2026, Jules) : trois par ligne sur ordinateur, deux en dessous.
     <div className="k-serie grid grid-cols-1 gap-[18px] sm:grid-cols-2 lg:grid-cols-3">
       {articles.map((a, i) => (
         <CarteArticle key={a.url} a={a} rang={i}

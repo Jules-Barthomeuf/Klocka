@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Tokimo Admin — Démo</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300..700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button,input,select{font-family:inherit}
+a:hover{opacity:0.8}
+nav a:hover{opacity:1}
+html{scrollbar-gutter:stable}
+main{animation:tkPageIn .35s cubic-bezier(.22,.8,.24,1) both}
+@keyframes tkPageIn{from{opacity:0}to{opacity:1}}
+@keyframes tkPulse{0%{box-shadow:0 0 0 0 rgba(97,206,166,0.55)}70%{box-shadow:0 0 0 8px rgba(97,206,166,0)}100%{box-shadow:0 0 0 0 rgba(97,206,166,0)}}
+@keyframes tkRollDown{from{transform:translateY(-1em)}to{transform:translateY(0)}}
+@keyframes tkRollUp{from{transform:translateY(0)}to{transform:translateY(-1em)}}
+@keyframes tkPop{0%{opacity:0;transform:translateY(6px)}20%{opacity:1;transform:translateY(0)}80%{opacity:1}100%{opacity:0;transform:translateY(-10px)}}
+</style>
+</helmet>
+<div style="min-height: 100vh; font-family: 'DM Sans', system-ui, sans-serif; background: {{t.bg}}">
+<sc-if value="{{isDash}}" hint-placeholder-val="{{ true }}"><dc-import name="Dashboard" dark="{{dark}}" on-navigate="{{navigate}}" on-toggle-dark="{{toggleDark}}" hint-size="100%,1500px"></dc-import></sc-if>
+<sc-if value="{{isUsers}}" hint-placeholder-val="{{ false }}"><dc-import name="Utilisateurs" dark="{{dark}}" on-navigate="{{navigate}}" on-toggle-dark="{{toggleDark}}" hint-size="100%,1480px"></dc-import></sc-if>
+<sc-if value="{{isClient}}" hint-placeholder-val="{{ false }}"><dc-import name="EspaceClient" dark="{{dark}}" on-toggle-dark="{{toggleDark}}" on-exit="{{exitClient}}" hint-size="100%,2600px"></dc-import></sc-if>
+<sc-if value="{{isPublic}}" hint-placeholder-val="{{ false }}"><dc-import name="ProjetPublic" live="{{liveFlag}}" dark="{{dark}}" on-toggle-dark="{{toggleDark}}" on-back="{{backFromPublic}}" hint-size="100%,3600px"></dc-import></sc-if>
+<sc-if value="{{isSite}}" hint-placeholder-val="{{ false }}"><dc-import name="SiteAdmin" dark="{{dark}}" on-navigate="{{navigate}}" on-toggle-dark="{{toggleDark}}" hint-size="100%,1500px"></dc-import></sc-if>
+<sc-if value="{{isSitePublic}}" hint-placeholder-val="{{ false }}"><dc-import name="SiteTokimo" on-exit="{{exitSite}}" on-open-project="{{openFromSite}}" hint-size="100%,7400px"></dc-import></sc-if>
+<sc-if value="{{isLemonway}}" hint-placeholder-val="{{ false }}"><dc-import name="Lemonway" dark="{{dark}}" on-navigate="{{navigate}}" on-toggle-dark="{{toggleDark}}" hint-size="100%,1500px"></dc-import></sc-if>
+<sc-if value="{{isCRM}}" hint-placeholder-val="{{ false }}"><dc-import name="CRM" dark="{{dark}}" on-navigate="{{navigate}}" on-toggle-dark="{{toggleDark}}" hint-size="100%,1500px"></dc-import></sc-if>
+<sc-if value="{{isOther}}" hint-placeholder-val="{{ false }}"><dc-import name="Pages" page="{{pageName}}" dark="{{dark}}" on-navigate="{{navigate}}" on-toggle-dark="{{toggleDark}}" hint-size="100%,1400px"></dc-import></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"halo":{"editor":"range","default":35,"min":0,"max":100,"step":5,"unit":"%","section":"Général"},"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { page: 'Tableau de bord', dark: false };
+    this.goFn = (target) => (e) => { if (e && e.preventDefault) e.preventDefault(); if (target === this.state.page) return; this.setState({ page: target }); try { if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'instant' }); } catch (err) {} };
+  }
+  renderVals() {
+    const SECTIONS = {
+      'Tableau de bord': ['Tableau de bord'],
+      'Utilisateurs': ['Utilisateurs', 'Profils', 'Porteurs de projet', 'Documents KYC', 'Comptes bancaires', 'Mandats SEPA', 'Opérations financières', 'Administrateurs', 'Apporteurs d\u2019affaires', 'Commissions', 'Commissions mensuelles'],
+      'Projets': ['Projets', 'Souscriptions', 'Parrainages', 'Actualités', 'Bonus', 'Échéances obligataires', 'Échéances obligataires investisseur', 'Autoréservation', 'Intentions de souscription'],
+      'Exports': ['Exports'],
+      'Plateforme': ['Configuration du site', 'Configurations parrainage', 'Configurations des bonus', 'Fiscalité', 'Codes promo', 'Catégories FAQ', 'Pages statiques', 'Synchronisations CRM', 'Lemonway backfills', 'Tags']
+    };
+    const st0 = this.state;
+    let page = st0.page;
+    let sectionNav = Object.keys(SECTIONS).find((k) => SECTIONS[k].includes(page));
+    if (!sectionNav && SECTIONS[page]) sectionNav = page;
+    if (!sectionNav) sectionNav = 'Tableau de bord';
+    if (page === 'Plateforme') page = SECTIONS.Plateforme[0];
+    const P = this.props;
+    const st = this.state;
+    const accent = P.accent ?? '#7F84F6';
+    const ink = P.ink ?? '#191C1F';
+    const green = P.green ?? '#61CEA6';
+    const red = P.red ?? '#DC575D';
+    const dark = !!st.dark;
+    const halo = (P.halo ?? 35) / 100;
+    const hex6 = (c) => (typeof c === 'string' && /^#[0-9a-fA-F]{6}/.test(c)) ? c.slice(0, 7) : c;
+    const a2 = (x) => Math.round(Math.max(0, Math.min(1, x)) * 255).toString(16).padStart(2, '0');
+    const tint = (c, a) => /^#[0-9a-fA-F]{6}/.test(c || '') ? hex6(c) + a2(a) : c;
+    const t = dark
+      ? { bg: P.darkBg ?? '#000000', card: ink, soft: P.darkSoft ?? '#2A2D31', soft2: '#22252A', panel: '#0E1012', text: '#FFFFFF', sub: P.darkSub ?? '#8B8E94', logo: '#FFFFFF', invBg: '#FFFFFF', invFg: ink, navOn: P.darkSoft ?? '#2A2D31', ghostTop: 'rgba(255,255,255,0.13)', ghostBottom: 'rgba(255,255,255,0)', scrim: 'rgba(0,0,0,0.55)', toastBtn: 'rgba(0,0,0,0.10)', line: 'rgba(255,255,255,0.08)' }
+      : { bg: P.lightBg ?? '#F5F5F6', card: P.lightCard ?? '#FFFFFF', soft: P.lightSoft ?? '#EBEBED', soft2: '#F5F5F6', panel: '#EFEFF1', text: ink, sub: P.lightSub ?? '#6E6E73', logo: '#000000', invBg: ink, invFg: '#FFFFFF', navOn: P.lightCard ?? '#FFFFFF', ghostTop: 'rgba(25,28,31,0.11)', ghostBottom: 'rgba(25,28,31,0)', scrim: 'rgba(25,28,31,0.25)', toastBtn: 'rgba(255,255,255,0.16)', line: 'rgba(25,28,31,0.07)' };
+    t.glow = tint(accent, halo * (dark ? 0.8 : 1));
+    const pill = (on) => 'height: 32px; padding: 0 14px; border: 0; border-radius: 16px; font-size: 14px; font-weight: 500; cursor: pointer; ' + (on ? 'background: ' + t.card + '; color: ' + t.text + ';' : 'background: transparent; color: ' + t.sub + ';');
+    const fmt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+
+    const navItems = [
+      ['Tableau de bord', 'M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z', false, ''],
+      ['Utilisateurs', 'M16 20v-1a4 4 0 00-4-4H6a4 4 0 00-4 4v1M9 11a4 4 0 100-8 4 4 0 000 8M22 20v-1a4 4 0 00-3-3.9M16 3.1a4 4 0 010 7.8', true, '67'],
+      ['Projets', 'M4 21V8l8-5 8 5v13M9 21v-6h6v6', false, ''],
+      ['Exports', 'M4 17v3h16v-3M12 3v12M7 8l5-5 5 5', false, ''],
+      ['Plateforme', 'M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 01-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 010-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 014 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 010 4h-.1a1.7 1.7 0 00-1.5 1z', false, '']
+    ];
+    const nav = navItems.map(([label, d, on0, badge]) => { const on = label === sectionNav; return {
+      label, d, badge, go: this.goFn(label),
+      linkStyle: 'display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; text-decoration: none; color: ' + (on ? t.text : t.sub) + ';',
+      iconStyle: 'position: relative; width: 44px; height: 44px; border-radius: 22px; display: flex; align-items: center; justify-content: center; background: ' + (on ? t.navOn : 'transparent') + ';',
+      badgeStyle: badge ? 'position: absolute; top: -2px; right: -6px; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 10px; background: ' + t.invBg + '; color: ' + t.invFg + '; font-size: 11px; font-weight: 600; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px ' + t.bg + ';' : 'display: none;'
+    }; });
+
+
+    const subnav = (SECTIONS[sectionNav] || []).map((label) => ({
+      label, go: this.goFn(label), current: label === page ? 'page' : 'false',
+      style: 'flex: 0 0 auto; height: 38px; padding: 0 16px; border-radius: 19px; display: inline-flex; align-items: center; font-size: 15px; white-space: nowrap; text-decoration: none; ' + (label === page ? 'background: ' + t.invBg + '; color: ' + t.invFg + '; font-weight: 500;' : 'background: ' + t.card + '; color: ' + t.text + ';')
+    }));
+    return {
+      t, dark, light: !dark, nav, subnav,
+      isDash: page === 'Tableau de bord', isUsers: page === 'Utilisateurs', isPublic: page === 'Page projet', liveFlag: true, isClient: page === 'Espace client', exitClient: () => this.goFn('Utilisateurs')(), isOther: page !== 'Tableau de bord' && page !== 'Utilisateurs' && page !== 'Page projet' && page !== 'Espace client' && page !== 'Site' && page !== 'Site public' && page !== 'Lemonway' && page !== 'CRM',
+      isCRM: page === 'CRM',
+      isLemonway: page === 'Lemonway',
+      isSite: page === 'Site', isSitePublic: page === 'Site public', exitSite: () => this.goFn('Site')(), openFromSite: () => this.goFn('Page projet')(), backFromPublic: () => this.goFn('Projets')(),
+      section: sectionNav === 'Plateforme' ? 'Gestion plateforme' : sectionNav, pageName: page,
+      navigate: (target) => this.goFn(target)(),
+      toggleDark: () => this.setState({ dark: !this.state.dark }),
+      goHome: this.goFn('Tableau de bord'),
+      pressed: dark ? 'true' : 'false',
+      toggleLabel: dark ? 'Passer en mode clair' : 'Passer en mode sombre',
+      toggle: () => this.setState({ dark: !dark })
+    };
+  }
+}
+</script>
+</body>
+</html>

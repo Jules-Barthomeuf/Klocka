@@ -235,6 +235,17 @@ async function lireParLots(entity, chemins, { lot = 2000, ou = null, valeurs = [
 const GARDEES = new Set(['AgenceProspect']);
 const gardees = new Map(); // entité → enregistrements décodés, triés par -created_date
 const oublier = (entity) => { if (GARDEES.has(entity)) gardees.delete(entity); };
+// Une fiche modifiée remplace sa copie dans la liste gardée, au lieu de la jeter entière (6 déc. 2026, Jules : « réduis le
+// temps de chargement ») : la réparation des listes d'agences modifiait quelques fiches et chaque modification faisait
+// redécoder les 7 000 agences à la lecture suivante ; en ligne, le serveur restait figé ~3 s toutes les demi-heures.
+// La date de création ne change pas : la fiche garde sa place dans l'ordre.
+const remplacerGardee = (entity, fiche) => {
+  const l = gardees.get(entity);
+  if (!l || !fiche) return;
+  const i = l.findIndex((r) => r.id === fiche.id);
+  if (i < 0) { gardees.delete(entity); return; }
+  l[i] = fiche;
+};
 /** Jette les copies gardées : à appeler après une écriture qui ne passe pas par Records. */
 export function oublierLectures() { gardees.clear(); }
 function lireGardee(entity) {
@@ -457,7 +468,6 @@ export const Records = {
   update(entity, id, patch, { garderDate = false } = {}) {
     const existing = this.get(entity, id);
     if (!existing) return null;
-    oublier(entity);
     const merged = { ...stripMeta(existing), ...stripMeta(patch) };
     db.prepare('UPDATE records SET data = ?, updated_date = ? WHERE entity = ? AND id = ?').run(
       JSON.stringify(merged),
@@ -465,7 +475,9 @@ export const Records = {
       entity,
       id
     );
-    return this.get(entity, id);
+    const relu = this.get(entity, id);
+    if (GARDEES.has(entity)) remplacerGardee(entity, relu ? { ...relu } : null);
+    return relu;
   },
 
   delete(entity, id) {

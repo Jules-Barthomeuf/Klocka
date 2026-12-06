@@ -123,7 +123,7 @@ function Rapport({ r, point, onFermer }) {
       <div className={`${CARTE} p-7 max-md:p-4`}>
         <section className="border-b border-trait pb-6 text-center">
           <span className="alx-mont inline-block rounded-full border border-menthe/40 px-3 py-1 text-[10.5px] uppercase tracking-[.16em] text-menthe-texte">Valeur locative</span>
-          <h1 className="mt-4 mb-2 text-[28px] font-light max-md:text-[22px] tracking-[-0.01em] text-encre">Estimation du loyer annuel</h1>
+          <h1 className="k-titre-page mt-4 mb-2 text-encre">Estimation du loyer annuel</h1>
           <p className="m-0 text-[15px] font-medium text-encre">{point?.label || r.adresse}</p>
           <p className="m-0 mt-2 text-[11.5px] text-brume">Montant HT / HC au m² selon la rue, le quartier et la ville · {r.unite} · lu le {quand(r.le)}</p>
         </section>

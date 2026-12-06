@@ -59,7 +59,7 @@ export function TitrePage({ titre, nombre = null, actions = null, className = ""
   useLigneSurLogo(dansLigne ? { current: null } : ref);
   return (
     <div ref={ref} className={`flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-2 ${dansLigne ? "" : "md:pr-[72px]"} ${className}`}>
-      <h1 className="m-0 min-w-0 truncate text-[24px] font-normal leading-[1.2] tracking-[-0.01em] text-encre max-md:pr-12">
+      <h1 className="k-titre-page m-0 min-w-0 truncate text-encre max-md:pr-12">
         {titre}{nombre != null && <span className="ml-2 text-[14px] tabular-nums tracking-normal text-ardoise">{nombre}</span>}
       </h1>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -80,10 +80,11 @@ export function Recherche({ value, onChange, placeholder, className = "w-full ma
 /** Des filtres ou deux vues : [valeur, libellé, compteur]. */
 export function Filtres({ options, valeur, onChange, label = "Filtres", className = "" }) {
   return (
-    <div role="group" aria-label={label} className={`flex flex-wrap gap-0.5 ${className}`}>
+    // Le segmented de la refonte (4 déc. 2026) : un rail gris, 3 px d'intérieur, l'élément actif plus clair.
+    <div role="group" aria-label={label} className={`inline-flex max-w-full flex-wrap gap-0.5 rounded-[18px] bg-ctl p-[3px] ${className}`}>
       {options.map(([v, mot, n]) => (
         <button key={v} type="button" onClick={() => onChange(v)} aria-pressed={valeur === v}
-          className={`inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] transition-colors max-md:h-10 max-md:px-3.5 ${valeur === v ? "bg-rail-actif text-encre" : "text-craie hover:bg-relief hover:text-encre"}`}
+          className={`inline-flex h-[30px] items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[14px] transition-colors max-md:h-10 max-md:px-3.5 ${valeur === v ? "bg-seg-on text-encre" : "text-ardoise hover:text-encre"}`}
           style={valeur === v ? undefined : TRANSPARENT}>
           {mot}{n != null && <span className="tabular-nums text-ardoise">{n}</span>}
         </button>

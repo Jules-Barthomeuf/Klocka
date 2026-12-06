@@ -249,7 +249,7 @@ export default function PlancheSuiviPieces() {
       <div className="flex flex-wrap items-center gap-4">
         <a href="/Dashboard" className="grid h-9 w-9 place-items-center rounded-full text-ardoise hover:text-encre" aria-label="Retour"><ArrowLeft className="h-4 w-4" /></a>
         <div className="min-w-0 flex-1">
-          <h1 className="m-0 text-[26px] font-normal text-encre">Suivi des pièces · prototype</h1>
+          <h1 className="k-titre-page m-0 text-encre">Suivi des pièces · prototype</h1>
           <p className="m-0 mt-1 text-[13.5px] text-ardoise">Données d'exemple. L'assistant lit les mails reçus et envoyés d'un dossier et les notes de l'équipe ; rien ne part sans vous.</p>
         </div>
       </div>

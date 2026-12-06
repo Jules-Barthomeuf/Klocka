@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Tokimo Admin — Lemonway</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300..700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button,input,select{font-family:inherit}
+@keyframes tkPulse{0%{box-shadow:0 0 0 0 rgba(97,206,166,0.55)}70%{box-shadow:0 0 0 8px rgba(97,206,166,0)}100%{box-shadow:0 0 0 0 rgba(97,206,166,0)}}
+@keyframes tkRollDown{from{transform:translateY(-1em)}to{transform:translateY(0)}}
+@keyframes tkRollUp{from{transform:translateY(0)}to{transform:translateY(-1em)}}
+@keyframes tkPop{0%{opacity:0;transform:translateY(6px)}20%{opacity:1;transform:translateY(0)}80%{opacity:1}100%{opacity:0;transform:translateY(-10px)}}
+*{-webkit-tap-highlight-color:transparent}
+::selection{background:rgba(127,132,246,0.22)}
+button,a,label,[role=switch],input{transition:background-color .28s cubic-bezier(.22,.8,.24,1),color .28s cubic-bezier(.22,.8,.24,1),border-color .28s cubic-bezier(.22,.8,.24,1),box-shadow .32s cubic-bezier(.22,.8,.24,1),transform .22s cubic-bezier(.22,.8,.24,1),filter .28s cubic-bezier(.22,.8,.24,1),opacity .28s cubic-bezier(.22,.8,.24,1)}
+button:hover,label:hover{filter:var(--tk-btn-hover)}
+button:active,a:active,label:active{transform:scale(.97);transition-duration:.12s}
+button[aria-disabled=true]:hover{filter:none}
+button[aria-disabled=true]:active{transform:none}
+a:hover{opacity:1}
+:focus{outline:none}
+:focus-visible{outline:2px solid var(--tk-ring);outline-offset:2px}
+input:focus-visible{outline:none;box-shadow:0 0 0 2px var(--tk-ring)}
+tbody tr{transition:background-color .25s cubic-bezier(.22,.8,.24,1)}
+tbody tr:hover{background-color:var(--tk-hover)}
+section a:hover,section > div > a:hover{background-color:var(--tk-hover)}
+button[style*="min-height: 210px"]:hover{transform:translateY(-3px);box-shadow:0 14px 34px var(--tk-shadow);filter:none}
+button[style*="min-height: 210px"]:active{transform:translateY(-1px) scale(.99)}
+[role=switch] span{transition:left .34s cubic-bezier(.22,.8,.24,1),background-color .3s cubic-bezier(.22,.8,.24,1)!important}
+aside{animation:tkSlideIn .46s cubic-bezier(.22,.8,.24,1) both}
+div[aria-hidden="true"][style*="inset: 0"]{animation:tkFade .36s cubic-bezier(.22,.8,.24,1) both}
+div[role=status]{animation:tkToast .42s cubic-bezier(.22,.8,.24,1) both}
+main > div{animation:tkPage .5s cubic-bezier(.22,.8,.24,1) both}
+main > div > div > div[style*="order:"]{animation:tkRise .55s cubic-bezier(.22,.8,.24,1) both}
+main > div > div > div[style*="order: 1;"]{animation-delay:.04s}
+main > div > div > div[style*="order: 2;"]{animation-delay:.08s}
+main > div > div > div[style*="order: 3;"]{animation-delay:.12s}
+main > div > div > div[style*="order: 4;"]{animation-delay:.16s}
+main > div > div > div[style*="order: 5;"]{animation-delay:.2s}
+main > div > div > div[style*="order: 6;"]{animation-delay:.24s}
+@keyframes tkSlideIn{from{opacity:0;transform:translateX(28px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes tkFade{from{opacity:0}to{opacity:1}}
+@keyframes tkToast{from{opacity:0;transform:translate(-50%,14px) scale(.98)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes tkPage{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes tkRise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}
+.lw-kpi{transition:transform .25s cubic-bezier(.22,.8,.24,1),box-shadow .25s}
+.lw-kpi:hover{transform:translateY(-2px)}
+.lw-row{transition:background-color .2s}
+.lw-row:hover{background:var(--tk-hover)}
+.lw-row .lw-acts{opacity:0;transition:opacity .2s}
+.lw-row:hover .lw-acts,.lw-row:focus-within .lw-acts{opacity:1}
+.lw-spin{animation:lwSpin .8s linear infinite}
+@keyframes lwSpin{to{transform:rotate(360deg)}}
+.lw-bar{transform-origin:bottom;animation:lwGrow .9s cubic-bezier(.22,.8,.24,1) both}
+@keyframes lwGrow{from{transform:scaleY(0)}}
+.lw-in{animation:lwIn .45s cubic-bezier(.22,.8,.24,1) both}
+@keyframes lwIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.lw-pulse{animation:tkPulse 2.2s ease-out infinite}
+.lw-g2{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width: 1100px){.lw-g2{grid-template-columns:1fr}}
+</style>
+</helmet>
+<div style="zoom: {{t.zoom}}; min-height: {{t.minH}}; position: relative; overflow: hidden; display: flex; flex-wrap: wrap; font-family: 'DM Sans', system-ui, sans-serif; color: {{t.text}}; background: {{t.bg}}; transition: background .45s cubic-bezier(.22,.8,.24,1), color .45s cubic-bezier(.22,.8,.24,1); --tk-hover: {{t.hover}}; --tk-ring: {{t.ring}}; --tk-shadow: {{t.shadow}}; --tk-btn-hover: {{t.btnHover}}">
+<div aria-hidden="true" style="position: absolute; top: -280px; left: 50%; margin-left: -440px; width: 880px; height: 580px; border-radius: 50%; background: radial-gradient(closest-side, {{t.glow}}, transparent)"></div>
+
+<div style="position: relative; flex: 0 0 272px; min-width: 0"><dc-import name="Sidebar" page="Lemonway" dark="{{dark}}" on-go="{{navTo}}" hint-size="272px,900px"></dc-import></div>
+
+<main style="position: relative; flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 24px 32px 56px 8px">
+<div style="width: 100%">
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 2px; margin-right: auto"><h1 style="margin: 0; font-size: 28px; font-weight: 500; letter-spacing: -0.4px">Lemonway</h1><span style="font-size: 15px; color: {{t.sub}}">Partenaire de paiement · fonds cantonnés des investisseurs et des projets</span></div>
+<label style="flex: 1 1 240px; max-width: 360px; height: 44px; padding: 0 16px; border-radius: 22px; background: {{t.card}}; display: flex; align-items: center; gap: 10px; color: {{t.sub}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M21 21l-4.3-4.3"></path></svg><input type="search" value="{{query}}" onInput="{{onSearch}}" placeholder="Wallet, titulaire, opération" aria-label="Rechercher un wallet ou une opération" style="flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: {{t.text}}; font-size: 15px"></label>
+<button type="button" onClick="{{sync}}" style="height: 44px; padding: 0 18px 0 14px; border: 0; border-radius: 22px; background: {{t.soft}}; color: {{t.text}}; font-size: 15px; font-weight: 500; display: flex; align-items: center; gap: 8px; cursor: pointer"><svg class="{{syncCls}}" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 01-15.5 6.2M3 12a9 9 0 0115.5-6.2M21 4v5h-5M3 20v-5h5"></path></svg>{{syncLabel}}</button>
+<button type="button" onClick="{{toggle}}" aria-label="{{toggleLabel}}" aria-pressed="{{pressed}}" style="width: 44px; height: 44px; border: 0; border-radius: 22px; background: {{t.soft}}; color: {{t.text}}; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{themeIcon}}"></path></svg></button>
+<dc-import name="Profil" dark="{{dark}}" on-toggle-dark="{{toggle}}" hint-size="44px,44px"></dc-import>
+</header>
+
+<div role="group" aria-label="État de la connexion Lemonway" style="margin-top: 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 12px 18px; border-radius: 18px; background: {{t.card}}; font-size: 14px; color: {{t.sub}}">
+<span style="display: inline-flex; align-items: center; gap: 8px; color: {{t.text}}; font-weight: 500"><span aria-hidden="true" class="lw-pulse" style="width: 8px; height: 8px; border-radius: 4px; background: {{green}}"></span>API Lemonway opérationnelle</span>
+<span>Environnement : <b style="font-weight: 500; color: {{t.text}}">Production</b></span>
+<span>Dernière synchronisation : <b style="font-weight: 500; color: {{t.text}}">{{lastSync}}</b></span>
+<span>Délai moyen des notifications : <b style="font-weight: 500; color: {{t.text}}">92 ms</b></span>
+<button type="button" onClick="{{openBo}}" style="margin-left: auto; height: 34px; padding: 0 14px; border: 0; border-radius: 17px; background: {{t.soft}}; color: {{t.text}}; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; cursor: pointer"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5"></path></svg>Back-office Lemonway</button>
+</div>
+
+<section aria-label="Chiffres clés" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-top: 14px">
+<sc-for list="{{kpis}}" as="k" hint-placeholder-count="5">
+<button type="button" class="lw-kpi" onClick="{{k.go}}" style="{{k.style}}">
+<span style="display: flex; align-items: center; gap: 8px; font-size: 14px; color: {{t.sub}}"><span style="{{k.dot}}"></span>{{k.label}}</span>
+<span style="font-size: 28px; font-weight: 500; letter-spacing: -0.6px; font-variant-numeric: tabular-nums; color: {{t.text}}">{{k.value}}</span>
+<span style="{{k.subStyle}}">{{k.sub}}</span>
+</button>
+</sc-for>
+</section>
+
+<div role="tablist" aria-label="Vues Lemonway" style="display: flex; gap: 4px; margin-top: 28px; padding: 3px; border-radius: 22px; background: {{t.soft}}; width: max-content; max-width: 100%; overflow-x: auto">
+<sc-for list="{{tabs}}" as="tb" hint-placeholder-count="5"><button type="button" role="tab" aria-selected="{{tb.selected}}" onClick="{{tb.pick}}" style="{{tb.style}}">{{tb.label}}<span style="{{tb.badgeStyle}}">{{tb.badge}}</span></button></sc-for>
+</div>
+
+<!-- Vue d’ensemble -->
+<sc-if value="{{isOverview}}" hint-placeholder-val="{{ true }}">
+<div class="lw-g2 lw-in" style="margin-top: 14px">
+<div style="display: flex; flex-direction: column; gap: 16px; min-width: 0">
+<section aria-label="Flux sur 5 semaines" style="background: {{t.card}}; border-radius: 20px; padding: 20px 22px">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px"><h2 style="margin: 0; font-size: 18px; font-weight: 500">Flux des 5 dernières semaines</h2><span style="margin-left: auto; display: flex; gap: 16px; font-size: 13px; color: {{t.sub}}"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: {{inColor}}"></span>Encaissements</span><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: {{outColor}}"></span>Décaissements</span></span></div>
+<div style="display: flex; gap: 22px; margin-top: 16px"><sc-for list="{{flowStats}}" as="fs" hint-placeholder-count="3"><span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; color: {{t.sub}}">{{fs.k}}</span><span style="font-size: 22px; font-weight: 500; letter-spacing: -0.4px; font-variant-numeric: tabular-nums">{{fs.v}}</span></span></sc-for></div>
+<div role="img" aria-label="{{chartLabel}}" style="margin-top: 18px; height: 200px; display: flex; align-items: flex-end; gap: 18px; padding-bottom: 4px; border-bottom: 1px solid {{t.line}}">
+<sc-for list="{{weeks}}" as="w" hint-placeholder-count="5"><div style="flex: 1; height: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 6px"><span class="lw-bar" title="{{w.inTip}}" style="{{w.inStyle}}"></span><span class="lw-bar" title="{{w.outTip}}" style="{{w.outStyle}}"></span></div></sc-for>
+</div>
+<div style="display: flex; gap: 18px; margin-top: 8px"><sc-for list="{{weeks}}" as="w" hint-placeholder-count="5"><span style="flex: 1; text-align: center; font-size: 12px; color: {{t.sub}}">{{w.label}}</span></sc-for></div>
+</section>
+<section aria-label="Répartition des fonds" style="background: {{t.card}}; border-radius: 20px; padding: 20px 22px">
+<div style="display: flex; align-items: baseline; gap: 12px"><h2 style="margin: 0; font-size: 18px; font-weight: 500">Où sont les fonds</h2><span style="margin-left: auto; font-size: 14px; color: {{t.sub}}">{{totalFunds}}</span></div>
+<div aria-hidden="true" style="margin-top: 16px; height: 14px; border-radius: 7px; overflow: hidden; display: flex; gap: 3px"><sc-for list="{{split}}" as="sp" hint-placeholder-count="4"><span style="{{sp.bar}}"></span></sc-for></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 4px 20px; margin-top: 14px"><sc-for list="{{split}}" as="sp" hint-placeholder-count="4"><div style="display: flex; align-items: center; gap: 10px; padding: 8px 0"><span style="{{sp.dot}}"></span><span style="flex: 1; font-size: 14px">{{sp.label}}<span style="display: block; font-size: 12px; color: {{t.sub}}">{{sp.sub}}</span></span><span style="font-size: 15px; font-variant-numeric: tabular-nums">{{sp.v}}</span></div></sc-for></div>
+</section>
+<section aria-label="Wallets des projets" style="background: {{t.card}}; border-radius: 20px; padding: 8px 0">
+<div style="display: flex; align-items: baseline; padding: 14px 22px 8px"><h2 style="margin: 0; font-size: 18px; font-weight: 500">Wallets des projets</h2><button type="button" onClick="{{goWallets}}" style="margin-left: auto; border: 0; background: transparent; color: {{t.sub}}; font-size: 14px; cursor: pointer">Tous les wallets</button></div>
+<sc-for list="{{projWallets}}" as="pw" hint-placeholder-count="4">
+<button type="button" class="lw-row" onClick="{{pw.open}}" style="width: 100%; border: 0; border-top: 1px solid {{t.line}}; background: transparent; color: {{t.text}}; font: inherit; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 14px; padding: 12px 22px">
+<span aria-hidden="true" style="width: 40px; height: 40px; flex: 0 0 auto; border-radius: 12px; background: {{t.soft}}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V8l8-5 8 5v13M9 21v-6h6v6"></path></svg></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; font-weight: 500">{{pw.name}}</span><span style="font-size: 13px; color: {{t.sub}}">{{pw.id}} · {{pw.state}}</span></span>
+<span style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px"><span style="font-size: 15px; font-variant-numeric: tabular-nums">{{pw.bal}}</span><span style="{{pw.subStyle}}">{{pw.sub}}</span></span>
+</button>
+</sc-for>
+</section>
+</div>
+<div style="display: flex; flex-direction: column; gap: 16px; min-width: 0">
+<section aria-label="Résumé automatique" style="border-radius: 20px; padding: 20px 22px; background: {{t.invBg}}; color: {{t.invFg}}; display: flex; flex-direction: column; gap: 12px">
+<span style="display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; opacity: 0.8"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"></path></svg>Résumé automatique · {{lastSync}}</span>
+<sc-for list="{{brief}}" as="b" hint-placeholder-count="3"><p style="margin: 0; font-size: 15px; line-height: 1.55">{{b}}</p></sc-for>
+</section>
+<section aria-label="À traiter" style="background: {{t.card}}; border-radius: 20px; padding: 8px 0">
+<h2 style="margin: 0; padding: 14px 22px 8px; font-size: 18px; font-weight: 500">À traiter</h2>
+<sc-for list="{{todo}}" as="td" hint-placeholder-count="4">
+<button type="button" class="lw-row" onClick="{{td.go}}" style="width: 100%; border: 0; border-top: 1px solid {{t.line}}; background: transparent; color: {{t.text}}; font: inherit; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 12px; padding: 13px 22px">
+<span style="{{td.dot}}"></span><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px">{{td.label}}</span><span style="font-size: 13px; color: {{t.sub}}">{{td.sub}}</span></span><span style="font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums">{{td.n}}</span>
+</button>
+</sc-for>
+<sc-if value="{{todoEmpty}}" hint-placeholder-val="{{ false }}"><div style="padding: 14px 22px 18px; font-size: 14px; color: {{t.sub}}; border-top: 1px solid {{t.line}}">Tout est à jour.</div></sc-if>
+</section>
+</div>
+</div>
+</sc-if>
+
+<!-- Wallets -->
+<sc-if value="{{isWallets}}" hint-placeholder-val="{{ false }}">
+<div class="lw-in" style="margin-top: 14px">
+<div style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px"><div role="group" aria-label="Type de wallet" style="display: flex; padding: 3px; border-radius: 20px; background: {{t.soft}}"><sc-for list="{{wTypes}}" as="wt" hint-placeholder-count="4"><button type="button" aria-pressed="{{wt.pressed}}" onClick="{{wt.pick}}" style="{{wt.style}}">{{wt.label}}</button></sc-for></div></div>
+<section aria-label="Wallets" style="background: {{t.card}}; border-radius: 16px; padding: 6px 0; overflow-x: auto">
+<table style="width: 100%; min-width: 960px; border-collapse: collapse; font-size: 15px">
+<thead><tr style="color: {{t.sub}}; font-size: 13px; text-align: left"><th scope="col" style="padding: 12px 12px 12px 22px; font-weight: 400">Titulaire</th><th scope="col" style="padding: 12px; font-weight: 400">ID wallet</th><th scope="col" style="padding: 12px; font-weight: 400">Type</th><th scope="col" style="padding: 12px; font-weight: 400">Statut Lemonway</th><th scope="col" style="padding: 12px; font-weight: 400">Dernière opération</th><th scope="col" style="padding: 12px; font-weight: 400; text-align: right">Solde</th><th scope="col" style="padding: 12px 22px 12px 12px; width: 90px"></th></tr></thead>
+<tbody>
+<sc-for list="{{wallets}}" as="w" hint-placeholder-count="10">
+<tr class="lw-row" style="border-top: 1px solid {{t.line}}">
+<td style="padding: 10px 12px 10px 22px"><button type="button" onClick="{{w.open}}" style="border: 0; background: transparent; padding: 0; color: {{t.text}}; font: inherit; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 12px"><span aria-hidden="true" style="width: 36px; height: 36px; flex: 0 0 auto; border-radius: 18px; background: {{t.soft}}; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center">{{w.ini}}</span><span style="display: flex; align-items: center; gap: 8px">{{w.name}}<span style="{{w.demoStyle}}">Démo</span></span></button></td>
+<td style="padding: 10px 12px; color: {{t.sub}}; font-variant-numeric: tabular-nums; white-space: nowrap">{{w.id}}</td>
+<td style="padding: 10px 12px; color: {{t.sub}}">{{w.type}}</td>
+<td style="padding: 10px 12px"><span style="{{w.chip}}"><span style="{{w.chipDot}}"></span>{{w.status}}</span></td>
+<td style="padding: 10px 12px; color: {{t.sub}}; white-space: nowrap">{{w.last}}</td>
+<td style="padding: 10px 12px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap">{{w.bal}}</td>
+<td style="padding: 6px 22px 6px 6px"><span class="lw-acts" style="display: flex; justify-content: flex-end"><button type="button" onClick="{{w.open}}" style="height: 32px; padding: 0 12px; border: 0; border-radius: 16px; background: {{t.soft}}; color: {{t.text}}; font-size: 13px; font-weight: 500; cursor: pointer">Ouvrir</button></span></td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+<sc-if value="{{noWallets}}" hint-placeholder-val="{{ false }}"><div style="padding: 40px 20px; text-align: center; color: {{t.sub}}">Aucun wallet ne correspond.</div></sc-if>
+<div style="padding: 12px 22px 8px; border-top: 1px solid {{t.line}}; font-size: 14px; color: {{t.sub}}">{{walletsLabel}}</div>
+</section>
+</div>
+</sc-if>
+
+<!-- Opérations -->
+<sc-if value="{{isOps}}" hint-placeholder-val="{{ false }}">
+<div class="lw-in" style="margin-top: 14px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px">
+<div role="group" aria-label="Statut des opérations" style="display: flex; padding: 3px; border-radius: 20px; background: {{t.soft}}"><sc-for list="{{opFilters}}" as="of" hint-placeholder-count="5"><button type="button" aria-pressed="{{of.pressed}}" onClick="{{of.pick}}" style="{{of.style}}">{{of.label}}</button></sc-for></div>
+<sc-if value="{{hasPendingOut}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{validateAll}}" style="margin-left: auto; height: 40px; padding: 0 18px; border: 0; border-radius: 20px; background: {{t.invBg}}; color: {{t.invFg}}; font-size: 14px; font-weight: 600; cursor: pointer">{{validateAllLabel}}</button></sc-if>
+</div>
+<section aria-label="Opérations" style="background: {{t.card}}; border-radius: 16px; padding: 6px 0; overflow-x: auto">
+<table style="width: 100%; min-width: 1000px; border-collapse: collapse; font-size: 15px">
+<thead><tr style="color: {{t.sub}}; font-size: 13px; text-align: left"><th scope="col" style="padding: 12px 12px 12px 22px; font-weight: 400">Heure</th><th scope="col" style="padding: 12px; font-weight: 400">Opération</th><th scope="col" style="padding: 12px; font-weight: 400">De → vers</th><th scope="col" style="padding: 12px; font-weight: 400">Statut</th><th scope="col" style="padding: 12px; font-weight: 400; text-align: right">Montant</th><th scope="col" style="padding: 12px 22px 12px 12px; width: 190px"></th></tr></thead>
+<tbody>
+<sc-for list="{{ops}}" as="o" hint-placeholder-count="10">
+<tr class="lw-row" style="border-top: 1px solid {{t.line}}">
+<td style="padding: 12px 12px 12px 22px; color: {{t.sub}}; font-variant-numeric: tabular-nums; white-space: nowrap">{{o.time}}</td>
+<td style="padding: 12px"><span style="display: flex; align-items: center; gap: 10px"><span aria-hidden="true" style="{{o.iconBox}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{o.icon}}"></path></svg></span><span style="display: flex; flex-direction: column; gap: 1px"><span>{{o.kind}}</span><span style="font-size: 13px; color: {{t.sub}}">{{o.means}}</span></span></span></td>
+<td style="padding: 12px; font-size: 14px">{{o.route}}</td>
+<td style="padding: 12px"><span style="{{o.chip}}"><span style="{{o.chipDot}}"></span>{{o.status}}</span><span style="display: block; margin-top: 4px; font-size: 12px; color: {{t.sub}}">{{o.note}}</span></td>
+<td style="padding: 12px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 500">{{o.amount}}</td>
+<td style="padding: 8px 22px 8px 6px"><sc-if value="{{o.needs}}" hint-placeholder-val="{{ false }}"><span style="display: flex; justify-content: flex-end; gap: 6px"><button type="button" onClick="{{o.reject}}" style="height: 32px; padding: 0 12px; border: 0; border-radius: 16px; background: {{t.soft}}; color: {{t.text}}; font-size: 13px; font-weight: 500; cursor: pointer">Refuser</button><button type="button" onClick="{{o.validate}}" style="height: 32px; padding: 0 12px; border: 0; border-radius: 16px; background: {{t.invBg}}; color: {{t.invFg}}; font-size: 13px; font-weight: 600; cursor: pointer">Valider</button></span></sc-if></td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+<sc-if value="{{noOps}}" hint-placeholder-val="{{ false }}"><div style="padding: 40px 20px; text-align: center; color: {{t.sub}}">Aucune opération ne correspond.</div></sc-if>
+</section>
+</div>
+</sc-if>
+
+<!-- Rapprochement -->
+<sc-if value="{{isRecon}}" hint-placeholder-val="{{ false }}">
+<div class="lw-in" style="margin-top: 14px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px 20px; border-radius: 18px; background: {{t.card}}"><span style="{{reconDot}}"></span><span style="font-size: 15px; flex: 1">{{reconHead}}</span><span style="font-size: 13px; color: {{t.sub}}">Comparaison du registre Tokimo avec les soldes Lemonway · {{lastSync}}</span></div>
+<section aria-label="Rapprochement" style="background: {{t.card}}; border-radius: 16px; padding: 6px 0; overflow-x: auto">
+<table style="width: 100%; min-width: 820px; border-collapse: collapse; font-size: 15px">
+<thead><tr style="color: {{t.sub}}; font-size: 13px; text-align: left"><th scope="col" style="padding: 12px 12px 12px 22px; font-weight: 400">Wallet</th><th scope="col" style="padding: 12px; font-weight: 400; text-align: right">Registre Tokimo</th><th scope="col" style="padding: 12px; font-weight: 400; text-align: right">Solde Lemonway</th><th scope="col" style="padding: 12px; font-weight: 400; text-align: right">Écart</th><th scope="col" style="padding: 12px 22px 12px 12px; width: 150px"></th></tr></thead>
+<tbody>
+<sc-for list="{{recon}}" as="rc" hint-placeholder-count="6">
+<tr style="border-top: 1px solid {{t.line}}">
+<td style="padding: 12px 12px 12px 22px"><span style="display: flex; flex-direction: column; gap: 1px"><span>{{rc.name}}</span><span style="font-size: 13px; color: {{t.sub}}">{{rc.id}}</span></span></td>
+<td style="padding: 12px; text-align: right; font-variant-numeric: tabular-nums">{{rc.tk}}</td>
+<td style="padding: 12px; text-align: right; font-variant-numeric: tabular-nums">{{rc.lw}}</td>
+<td style="padding: 12px; text-align: right"><span style="{{rc.chip}}"><span style="{{rc.chipDot}}"></span>{{rc.gap}}</span></td>
+<td style="padding: 8px 22px 8px 6px; text-align: right"><sc-if value="{{rc.hasGap}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{rc.toggle}}" aria-expanded="{{rc.expanded}}" style="height: 32px; padding: 0 12px; border: 0; border-radius: 16px; background: {{t.soft}}; color: {{t.text}}; font-size: 13px; font-weight: 500; cursor: pointer">{{rc.btn}}</button></sc-if></td>
+</tr>
+<tr style="{{rc.expStyle}}"><td colspan="5" style="padding: 0 22px 16px"><div class="lw-in" style="border-radius: 16px; background: {{t.soft2}}; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px">
+<span style="display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: {{t.sub}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"></path></svg>Explication probable</span>
+<p style="margin: 0; font-size: 15px; line-height: 1.55">{{rc.why}}</p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px"><button type="button" onClick="{{rc.fix}}" style="height: 38px; padding: 0 16px; border: 0; border-radius: 19px; background: {{t.invBg}}; color: {{t.invFg}}; font-size: 14px; font-weight: 600; cursor: pointer">{{rc.fixLabel}}</button><button type="button" onClick="{{rc.ignore}}" style="height: 38px; padding: 0 16px; border: 0; border-radius: 19px; background: {{t.card}}; color: {{t.text}}; font-size: 14px; font-weight: 500; cursor: pointer">Marquer comme justifié</button></div>
+</div></td></tr>
+</sc-for>
+</tbody>
+</table>
+</section>
+</div>
+</sc-if>
+
+<!-- Journal technique -->
+<sc-if value="{{isHooks}}" hint-placeholder-val="{{ false }}">
+<div class="lw-in" style="margin-top: 14px">
+<section aria-label="Notifications reçues de Lemonway" style="background: {{t.card}}; border-radius: 16px; padding: 6px 0; overflow-x: auto">
+<table style="width: 100%; min-width: 860px; border-collapse: collapse; font-size: 15px">
+<thead><tr style="color: {{t.sub}}; font-size: 13px; text-align: left"><th scope="col" style="padding: 12px 12px 12px 22px; font-weight: 400">Reçue à</th><th scope="col" style="padding: 12px; font-weight: 400">Notification</th><th scope="col" style="padding: 12px; font-weight: 400">Réponse Tokimo</th><th scope="col" style="padding: 12px; font-weight: 400">Tentatives</th><th scope="col" style="padding: 12px 22px 12px 12px; width: 120px"></th></tr></thead>
+<tbody>
+<sc-for list="{{hooks}}" as="h" hint-placeholder-count="8">
+<tr class="lw-row" style="border-top: 1px solid {{t.line}}">
+<td style="padding: 12px 12px 12px 22px; color: {{t.sub}}; font-variant-numeric: tabular-nums; white-space: nowrap">{{h.time}}</td>
+<td style="padding: 12px"><span style="display: flex; flex-direction: column; gap: 1px"><span>{{h.event}}</span><span style="font-size: 13px; color: {{t.sub}}">{{h.detail}}</span></span></td>
+<td style="padding: 12px"><span style="{{h.chip}}"><span style="{{h.chipDot}}"></span>{{h.code}}</span></td>
+<td style="padding: 12px; color: {{t.sub}}">{{h.tries}}</td>
+<td style="padding: 8px 22px 8px 6px; text-align: right"><sc-if value="{{h.failed}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{h.replay}}" style="height: 32px; padding: 0 12px; border: 0; border-radius: 16px; background: {{t.invBg}}; color: {{t.invFg}}; font-size: 13px; font-weight: 600; cursor: pointer">Rejouer</button></sc-if></td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</section>
+</div>
+</sc-if>
+</div>
+</main>
+
+<sc-if value="{{panelOpen}}" hint-placeholder-val="{{ false }}">
+<div onClick="{{closePanel}}" aria-hidden="true" style="position: fixed; inset: 0; background: {{t.scrim}}; z-index: 20"></div>
+<aside aria-label="Détail du wallet" style="position: fixed; top: 16px; right: 16px; bottom: 16px; width: 560px; max-width: calc(100vw - 32px); box-sizing: border-box; overflow-y: auto; z-index: 21; background: {{t.panel}}; border-radius: 24px; padding: 22px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; gap: 12px">
+<span aria-hidden="true" style="width: 52px; height: 52px; border-radius: 26px; background: {{t.card}}; font-size: 16px; font-weight: 600; display: flex; align-items: center; justify-content: center">{{pn.ini}}</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 22px; font-weight: 500; letter-spacing: -0.3px">{{pn.name}}</span><span style="font-size: 14px; color: {{t.sub}}">{{pn.id}} · {{pn.type}}</span></span>
+<button type="button" onClick="{{closePanel}}" aria-label="Fermer" style="width: 40px; height: 40px; border: 0; border-radius: 20px; background: {{t.card}}; color: {{t.text}}; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+</div>
+<div style="background: {{t.card}}; border-radius: 18px; padding: 18px 20px">
+<span style="font-size: 14px; color: {{t.sub}}">Solde disponible</span>
+<div style="font-size: 34px; font-weight: 500; letter-spacing: -1px; font-variant-numeric: tabular-nums">{{pn.bal}}</div>
+<span style="{{pn.chip}}"><span style="{{pn.chipDot}}"></span>{{pn.status}}</span>
+</div>
+<div style="background: {{t.card}}; border-radius: 18px; padding: 6px 20px"><sc-for list="{{pn.kv}}" as="kv" hint-placeholder-count="5"><div style="display: flex; justify-content: space-between; gap: 12px; padding: 11px 0; border-top: {{kv.border}}; font-size: 15px"><span style="color: {{t.sub}}">{{kv.k}}</span><span style="text-align: right; font-variant-numeric: tabular-nums">{{kv.v}}</span></div></sc-for></div>
+<span style="font-size: 14px; color: {{t.sub}}; padding: 4px 4px 0">Dernières opérations</span>
+<div style="background: {{t.card}}; border-radius: 18px; padding: 4px 0"><sc-for list="{{pn.ops}}" as="po" hint-placeholder-count="3"><div style="display: flex; align-items: center; gap: 12px; padding: 11px 18px; border-top: {{po.border}}"><span style="flex: 1; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 15px">{{po.kind}}</span><span style="font-size: 13px; color: {{t.sub}}">{{po.time}} · {{po.status}}</span></span><span style="font-size: 15px; font-variant-numeric: tabular-nums">{{po.amount}}</span></div></sc-for><sc-if value="{{pn.noOps}}" hint-placeholder-val="{{ false }}"><div style="padding: 14px 18px; font-size: 14px; color: {{t.sub}}">Aucune opération aujourd’hui.</div></sc-if></div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 6px">
+<sc-if value="{{pn.isUser}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{pn.openUser}}" style="height: 46px; padding: 0 18px; border: 0; border-radius: 23px; background: {{t.card}}; color: {{t.text}}; font-size: 15px; font-weight: 500; cursor: pointer">Fiche utilisateur</button></sc-if>
+<button type="button" onClick="{{pn.openBo}}" style="height: 46px; padding: 0 18px; border: 0; border-radius: 23px; background: {{t.card}}; color: {{t.text}}; font-size: 15px; font-weight: 500; cursor: pointer">Voir chez Lemonway</button>
+<button type="button" onClick="{{pn.freeze}}" style="{{pn.freezeStyle}}">{{pn.freezeLabel}}</button>
+</div>
+</aside>
+</sc-if>
+
+<sc-if value="{{hasConfirm}}" hint-placeholder-val="{{ false }}">
+<div onClick="{{closeConfirm}}" aria-hidden="true" style="position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,0.42)"></div>
+<div style="position: fixed; inset: 0; z-index: 41; display: flex; align-items: center; justify-content: center; padding: 16px; pointer-events: none"><div role="dialog" aria-modal="true" aria-label="{{cf.title}}" class="lw-in" style="pointer-events: auto; width: 460px; max-width: 100%; box-sizing: border-box; background: {{t.card}}; color: {{t.text}}; border-radius: 26px; padding: 24px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 30px 80px rgba(0,0,0,0.3)">
+<span style="font-size: 21px; font-weight: 500; letter-spacing: -0.3px">{{cf.title}}</span>
+<span style="font-size: 15px; line-height: 1.55; color: {{t.sub}}">{{cf.text}}</span>
+<div style="display: flex; flex-direction: column; border-radius: 16px; background: {{t.soft2}}; padding: 4px 16px"><sc-for list="{{cf.rows}}" as="cr" hint-placeholder-count="3"><div style="display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: {{cr.border}}; font-size: 14px"><span style="color: {{t.sub}}">{{cr.k}}</span><span style="font-weight: 500; text-align: right">{{cr.v}}</span></div></sc-for></div>
+<div style="display: flex; gap: 8px; margin-top: 4px"><button type="button" onClick="{{closeConfirm}}" style="flex: 1; height: 48px; border: 0; border-radius: 24px; background: {{t.soft}}; color: {{t.text}}; font-size: 15px; font-weight: 500; cursor: pointer">Annuler</button><button type="button" onClick="{{cf.go}}" style="flex: 1.4; height: 48px; border: 0; border-radius: 24px; background: {{cf.ctaBg}}; color: #FFFFFF; font-size: 15px; font-weight: 600; cursor: pointer">{{cf.cta}}</button></div>
+</div></div>
+</sc-if>
+
+<sc-if value="{{toastOn}}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 50; display: flex; align-items: center; gap: 14px; height: 52px; padding: 0 8px 0 22px; border-radius: 26px; background: {{t.invBg}}; color: {{t.invFg}}; font-size: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); white-space: nowrap">{{toastText}}<button type="button" onClick="{{closeToast}}" style="height: 36px; padding: 0 14px; border: 0; border-radius: 18px; background: {{t.toastBtn}}; color: {{t.invFg}}; font-size: 14px; font-weight: 500; cursor: pointer">OK</button></div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false,"section":"Général"},"scale":{"editor":"range","default":80,"min":60,"max":100,"step":5,"unit":"%","section":"Général"},"onNavigate":{"editor":null},"onToggleDark":{"editor":null},"halo":{"editor":"range","default":35,"min":0,"max":100,"step":5,"unit":"%","section":"Général"},"accent":{"editor":"color","default":"#7F84F6","section":"Marque"},"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { dark: null, tab: 'Vue d’ensemble', query: '', wType: 'Tous', opFilter: 'Toutes', panel: null, confirm: null, toast: null, syncing: false, lastSync: '14:58', frozen: {}, opState: {}, open: {}, fixed: {}, justified: {}, extraOps: [] };
+  }
+  componentWillUnmount() { clearTimeout(this.timer); clearTimeout(this.syncT); }
+  showToast(text) { clearTimeout(this.timer); this.setState({ toast: text }); this.timer = setTimeout(() => this.setState({ toast: null }), 4200); }
+  renderVals() {
+    const P = this.props;
+    const st = this.state;
+    const accent = P.accent ?? '#7F84F6';
+    const ink = '#191C1F';
+    const dark = typeof P.onToggleDark === 'function' ? !!P.dark : (st.dark ?? (P.dark ?? false));
+    const halo = (P.halo ?? 35) / 100;
+    const a2 = (x) => Math.round(Math.max(0, Math.min(1, x)) * 255).toString(16).padStart(2, '0');
+    const t = dark
+      ? { bg: '#000000', card: ink, soft: '#2A2D31', soft2: '#22252A', panel: '#0E1012', text: '#FFFFFF', sub: '#8B8E94', invBg: '#FFFFFF', invFg: ink, toastBtn: 'rgba(0,0,0,0.10)', line: 'rgba(255,255,255,0.08)', scrim: 'rgba(0,0,0,0.55)' }
+      : { bg: '#F5F5F6', card: '#FFFFFF', soft: '#EBEBED', soft2: '#F5F5F6', panel: '#EFEFF1', text: ink, sub: '#6E6E73', invBg: ink, invFg: '#FFFFFF', toastBtn: 'rgba(255,255,255,0.16)', line: 'rgba(25,28,31,0.07)', scrim: 'rgba(25,28,31,0.25)' };
+    t.hover = dark ? 'rgba(255,255,255,0.045)' : 'rgba(25,28,31,0.028)'; t.ring = dark ? 'rgba(255,255,255,0.55)' : 'rgba(25,28,31,0.45)'; t.shadow = dark ? 'rgba(0,0,0,0.5)' : 'rgba(25,28,31,0.08)'; t.btnHover = dark ? 'brightness(1.14)' : 'brightness(0.955)';
+    t.zoom = String((P.scale ?? 80) / 100); t.minH = Math.round(10000 / (P.scale ?? 80)) + 'vh';
+    t.glow = accent + a2(halo * (dark ? 0.8 : 1));
+    const green = '#61CEA6'; const red = '#DC575D'; const amber = '#D98A12';
+    const DOT = { ok: '#1E9E6A', warn: amber, bad: red, neutral: dark ? '#8B8E94' : '#A1A1A6' };
+    const pill = (on) => 'height: 32px; padding: 0 14px; border: 0; border-radius: 16px; font-size: 14px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; ' + (on ? 'background: ' + t.card + '; color: ' + t.text + ';' : 'background: transparent; color: ' + t.sub + ';');
+    const chip = 'display: inline-flex; height: 28px; padding: 0 12px 0 10px; gap: 7px; border-radius: 14px; align-items: center; font-size: 13px; font-weight: 500; white-space: nowrap; box-sizing: border-box; background: ' + t.soft2 + '; color: ' + t.text + ';';
+    const dotS = (k) => 'width: 7px; height: 7px; border-radius: 4px; flex: 0 0 auto; background: ' + (DOT[k] || DOT.neutral) + ';';
+    const NB = ' ';
+    const eur = (n, dec) => { const neg = n < 0; const r = Math.abs(Math.round(n * 100) / 100); const [i, d] = r.toFixed(2).split('.'); return (neg ? '−' : '') + i.replace(/\B(?=(\d{3})+(?!\d))/g, NB) + ((dec || d !== '00') ? ',' + d : '') + NB + '€'; };
+    const nowHM = () => { const n = new Date(); return String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0'); };
+    const go = (target) => { if (typeof P.onNavigate === 'function') P.onNavigate(target); else this.showToast(target + ' · disponible dans la démo'); };
+    const q = (st.query || '').trim().toLowerCase();
+    const fx = st.fixed;
+
+    // ---------- Données fictives ----------
+    const W = [
+      ['Jules Bartomeuf', 'TKM-INV-034181', 'Investisseur', 'KYC 2 · validé', 'ok', 1240.50, 'Aujourd’hui · 09:12', true, true, '14/03/2025'],
+      ['Clara Vernisse', 'TKM-INV-034152', 'Investisseur', 'KYC 2 · validé', 'ok', 320, 'Aujourd’hui · 14:52', true, false, '02/12/2026'],
+      ['Théo Calmant', 'TKM-INV-034149', 'Investisseur', 'KYC 1 · documents en revue', 'warn', 0, '—', true, false, '02/12/2026'],
+      ['SCI Les Arbousiers', 'TKM-PM-000412', 'Personne morale', 'KYC 1 · documents en revue', 'warn', 0, 'Virement annoncé', true, false, '01/12/2026'],
+      ['Lina Morvaux', 'TKM-INV-030877', 'Investisseur', 'KYC 2 · validé', 'ok', 2180.75, 'Aujourd’hui · 13:55', true, false, '28/11/2026'],
+      ['Gaspard Lanvière', 'TKM-INV-034020', 'Investisseur', 'RIB en attente', 'warn', 0, '—', true, false, '30/11/2026'],
+      ['Adrien Castelroc', 'TKM-INV-008214', 'Investisseur', 'Bloqué · pièce expirée', 'bad', 4310, '21/10/2026', true, false, '21/11/2023'],
+      ['Bastien Quérand', 'TKM-INV-021442', 'Investisseur', 'KYC 2 · validé', 'ok', 9650, 'Aujourd’hui · 14:31', true, false, '14/11/2026'],
+      ['Parc Bellevue sur Mer', 'TKM-PRJ-0128', 'Projet', 'Cantonné · collecte', 'neutral', 289100, 'Aujourd’hui · 14:40', false, false, '27/11/2026'],
+      ['Le Cannet — Terrefial', 'TKM-PRJ-0126', 'Projet', 'Cantonné · collecte', 'neutral', 230600, 'Aujourd’hui · 11:08', false, false, '18/11/2026'],
+      ['Peypin — Matelots', 'TKM-PRJ-0124', 'Projet', 'Cantonné · collecte', 'neutral', 449800, 'Aujourd’hui · 14:52', false, false, '13/11/2026'],
+      ['Revest les Eaux — Foche', 'TKM-PRJ-0097', 'Projet', 'Remboursement · coupons', 'neutral', 66670, 'Aujourd’hui · 13:20', false, false, '04/03/2025'],
+      ['Tregunc — Finistère', 'TKM-PRJ-0109', 'Projet', 'Coupons à verser le 05/12', 'neutral', 18600, '28/11/2026', false, false, '12/06/2025'],
+      ['Tokimo · commissions', 'TKM-SC-0001', 'Plateforme', 'Wallet technique', 'neutral', 48210.40, 'Aujourd’hui · 11:30', false, false, '02/01/2023'],
+      ['Tokimo · Bonus Invest', 'TKM-SC-0002', 'Plateforme', 'Wallet technique', 'neutral', 12480, 'Aujourd’hui · 10:05', false, false, '15/06/2024']
+    ].map(([name, id, type, status, kind, bal, last, isUser, demo, opened]) => ({ name, id, type, status, kind, bal, last, isUser, demo, opened }));
+    const O = [
+      ['o1', '14:58', 'Encaissement', 'Virement SEPA', 'SCI Les Arbousiers', 'Wallet de la SCI', 25000, 'En attente', 'Réception prévue demain', 'in'],
+      ['o2', '14:52', 'Souscription', 'Transfert entre wallets', 'Clara Vernisse', 'Peypin — Matelots', 500, 'Réussi', fx.peypin ? '' : 'Pas encore enregistrée côté Tokimo', 'p2p'],
+      ['o3', '14:49', 'Encaissement', 'Carte bancaire', 'Carte ···· 2231', 'Clara Vernisse', 500, 'Réussi', '', 'in'],
+      ['o4', '14:31', 'Virement sortant', 'Vers IBAN ···· 4821', 'Bastien Quérand', 'IBAN ···· 4821', 2000, 'Validation requise', 'Montant supérieur à 1 000 €', 'out'],
+      ['o5', '14:12', 'Prélèvement SEPA', 'Auto-invest mensuel', 'Compte ···· 0937', 'Jules Bartomeuf', 300, 'Programmé', 'Débit le 05/12', 'in'],
+      ['o6', '13:55', 'Encaissement', 'Carte bancaire', 'Carte ···· 7740', 'Lina Morvaux', 1000, 'Échoué', '3-D Secure refusé par la banque', 'in'],
+      ['o7', '13:20', 'Coupon', 'Versement des intérêts', 'Revest les Eaux — Foche', '1 286 investisseurs', 18600, 'Réussi', '', 'p2p'],
+      ['o8', '12:48', 'Virement sortant', 'Vers IBAN ···· 1093', 'Lina Morvaux', 'IBAN ···· 1093', 1500, 'Validation requise', 'Montant supérieur à 1 000 €', 'out'],
+      ['o9', '11:30', 'Commission', 'Frais de structuration', 'Peypin — Matelots', 'Tokimo · commissions', 4200, 'Réussi', '', 'p2p'],
+      ['o10', '11:08', 'Souscription', 'Transfert entre wallets', 'Bastien Quérand', 'Le Cannet — Terrefial', 3000, 'Réussi', '', 'p2p'],
+      ['o11', '10:05', 'Bonus Invest', 'Versement des bonus', 'Tokimo · Bonus Invest', '84 investisseurs', 1219, 'Réussi', '', 'p2p'],
+      ['o12', '09:12', 'Souscription', 'Auto-invest', 'Jules Bartomeuf', 'Peypin — Matelots', 500, 'Réussi', '', 'p2p']
+    ].map(([id, time, kind, means, from, to, amount, status, note, cat]) => {
+      const ov = st.opState[id];
+      return { id, time, kind, means, from, to, amount, cat, status: ov ? ov.status : status, note: ov ? ov.note : note };
+    });
+    const ops0 = (st.extraOps || []).concat(O);
+    // soldes après validations
+    const outDone = {}; ops0.forEach((o) => { if (o.cat === 'out' && o.status === 'Réussi') outDone[o.from] = (outDone[o.from] || 0) + o.amount; });
+    W.forEach((w) => { if (outDone[w.name]) w.bal -= outDone[w.name]; if (w.id === 'TKM-SC-0002' && fx.bonus) w.bal -= 250; if (st.frozen[w.id]) { w.status = 'Gelé par Tokimo'; w.kind = 'bad'; } });
+    const byName = {}; W.forEach((w) => { byName[w.name] = w; });
+
+    const pendingOut = ops0.filter((o) => o.status === 'Validation requise');
+    const pendingAmt = pendingOut.reduce((a, o) => a + o.amount, 0);
+    // rapprochement
+    const REC = [
+      ['Parc Bellevue sur Mer', 'TKM-PRJ-0128', 289100, 289100, ''],
+      ['Le Cannet — Terrefial', 'TKM-PRJ-0126', 230600, 230600, ''],
+      ['Peypin — Matelots', 'TKM-PRJ-0124', fx.peypin ? 449800 : 449300, 449800, 'peypin'],
+      ['Revest les Eaux — Foche', 'TKM-PRJ-0097', 66670, 66670, ''],
+      ['Tokimo · commissions', 'TKM-SC-0001', 48210.40, 48210.40, ''],
+      ['Tokimo · Bonus Invest', 'TKM-SC-0002', 12230, fx.bonus ? 12230 : 12480, 'bonus']
+    ];
+    const WHY = {
+      peypin: ['Lemonway a bien reçu la souscription de 500 € de Clara Vernisse à 14:52, mais la notification envoyée à Tokimo a échoué (erreur 500, 3 tentatives). Le registre Tokimo ne l’a donc pas encore enregistrée. Rejouer la notification devrait corriger l’écart.', 'Rejouer la notification'],
+      bonus: ['Deux bonus de 125 € ont été marqués comme versés dans l’admin le 01/12, sans transfert correspondant chez Lemonway. Les deux investisseurs ne les ont donc pas reçus. Créer les deux transferts régularise la situation.', 'Créer les 2 transferts']
+    };
+    const gaps = REC.filter(([, , tk, lw, key]) => Math.abs(lw - tk) > 0.004 && !st.justified[key]);
+    const gapAmt = gaps.reduce((a, [, , tk, lw]) => a + Math.abs(lw - tk), 0);
+    const failedHook = !fx.peypin;
+
+    const fixPeypin = () => { this.setState({ fixed: { ...fx, peypin: true } }); this.showToast('Notification rejouée · souscription enregistrée, écart Peypin résolu'); };
+    const fixBonus = () => { const op = { id: 'x' + Date.now(), time: nowHM(), kind: 'Bonus Invest', means: 'Régularisation · 2 transferts', from: 'Tokimo · Bonus Invest', to: '2 investisseurs', amount: 250, cat: 'p2p', status: 'Réussi', note: 'Créé depuis le rapprochement' }; this.setState({ fixed: { ...fx, bonus: true }, extraOps: [op].concat(st.extraOps || []) }); this.showToast('2 transferts créés · écart Bonus Invest résolu'); };
+
+    // ---------- Chiffres clés ----------
+    const SPLIT = [['Wallets investisseurs', 'Soldes disponibles', 1303690, accent], ['Projets en collecte', '3 wallets cantonnés', 969500, '#4F8CF7'], ['Remboursements en cours', 'Coupons et capital à verser', 85270, '#61CEA6'], ['Plateforme', 'Commissions et Bonus Invest', 60690.40, dark ? '#5A5E64' : '#C4C4C9']];
+    const total = SPLIT.reduce((a, s) => a + s[2], 0);
+    const tabTo = (tab, extra) => () => this.setState({ tab, ...(extra || {}) });
+    const kpiDefs = [
+      ['Fonds cantonnés', eur(Math.round(total)), '34 201 wallets chez Lemonway', '', tabTo('Wallets', { wType: 'Tous' }), ''],
+      ['Encaissements du jour', eur(38400), '61 opérations · ▲ 12 % sur hier', green, tabTo('Opérations', { opFilter: 'Toutes' }), ''],
+      ['Virements sortants à valider', String(pendingOut.length), pendingOut.length ? eur(pendingAmt) + ' au total' : 'Rien à valider', '', tabTo('Opérations', { opFilter: 'À valider' }), pendingOut.length ? amber : ''],
+      ['Écarts de rapprochement', String(gaps.length), gaps.length ? eur(gapAmt) + ' à expliquer' : 'Registre et soldes concordent', '', tabTo('Rapprochement'), gaps.length ? amber : ''],
+      ['Notifications en échec', failedHook ? '1' : '0', failedHook ? 'Depuis 14:52 · 3 tentatives' : 'Toutes traitées', '', tabTo('Journal technique'), failedHook ? red : '']
+    ];
+    const kpis = kpiDefs.map(([label, value, sub, subColor, goK, dot]) => ({ label, value, sub, go: goK,
+      dot: dot ? 'width: 8px; height: 8px; border-radius: 4px; background: ' + dot + ';' : 'display: none;',
+      subStyle: 'font-size: 14px; color: ' + (subColor || t.sub) + ';',
+      style: 'width: 100%; text-align: left; border: 0; border-radius: 20px; padding: 18px 20px; display: flex; flex-direction: column; gap: 6px; cursor: pointer; font: inherit; background: ' + t.card + '; color: ' + t.text + ';' }));
+
+    const TABS = [['Vue d’ensemble', ''], ['Wallets', ''], ['Opérations', pendingOut.length ? String(pendingOut.length) : ''], ['Rapprochement', gaps.length ? String(gaps.length) : ''], ['Journal technique', failedHook ? '1' : '']];
+    const tabs = TABS.map(([label, badge]) => ({ label, badge, selected: String(st.tab === label), pick: () => this.setState({ tab: label }), style: pill(st.tab === label) + ' height: 36px; padding: 0 16px; border-radius: 18px;',
+      badgeStyle: badge ? 'min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 10px; background: ' + (label === 'Journal technique' ? red : amber) + '; color: #FFFFFF; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center;' : 'display: none;' }));
+
+    // ---------- Vue d’ensemble ----------
+    const WK = [['3 nov.', 182400, 64200], ['10 nov.', 240100, 98400], ['17 nov.', 196800, 71900], ['24 nov.', 268300, 120600], ['1 déc.', 151200, 43100]];
+    const maxW = 280000;
+    const inColor = accent; const outColor = dark ? '#5A5E64' : '#C9C9CE';
+    const weeks = WK.map(([label, i, o], n) => ({ label, inTip: 'Encaissements · ' + eur(i), outTip: 'Décaissements · ' + eur(o),
+      inStyle: 'width: 28%; max-width: 34px; height: ' + (i / maxW * 100).toFixed(1) + '%; border-radius: 8px 8px 3px 3px; background: ' + inColor + '; animation-delay: ' + (n * 0.06) + 's;',
+      outStyle: 'width: 28%; max-width: 34px; height: ' + (o / maxW * 100).toFixed(1) + '%; border-radius: 8px 8px 3px 3px; background: ' + outColor + '; animation-delay: ' + (n * 0.06 + 0.03) + 's;' }));
+    const sIn = WK.reduce((a, w) => a + w[1], 0); const sOut = WK.reduce((a, w) => a + w[2], 0);
+    const flowStats = [{ k: 'Encaissés', v: eur(sIn) }, { k: 'Décaissés', v: eur(sOut) }, { k: 'Solde net', v: '+' + eur(sIn - sOut) }];
+    const split = SPLIT.map(([label, sub, v, c]) => ({ label, sub, v: eur(v), bar: 'flex: ' + (v / total).toFixed(4) + ' 1 0; min-width: 6px; background: ' + c + ';', dot: 'width: 10px; height: 10px; flex: 0 0 auto; border-radius: 3px; background: ' + c + ';' }));
+    const projWallets = W.filter((w) => w.type === 'Projet').map((w) => { const r = REC.find((x) => x[1] === w.id); const gap = r && Math.abs(r[3] - r[2]) > 0.004 && !st.justified[r[4]];
+      return { name: w.name, id: w.id, state: w.status, bal: eur(w.bal), sub: gap ? 'Écart de ' + eur(Math.abs(r[3] - r[2])) : 'Rapproché', subStyle: 'font-size: 12px; color: ' + (gap ? amber : t.sub) + ';', open: () => this.setState({ panel: w.id }) }; });
+    const brief = [
+      eur(Math.round(total)) + ' sont cantonnés chez Lemonway, dont ' + eur(969500) + ' sur les wallets des 3 projets en collecte.',
+      gaps.length ? gaps.length + ' écart' + (gaps.length > 1 ? 's' : '') + ' de rapprochement pour ' + eur(gapAmt) + '. ' + (fx.peypin ? 'Il reste à régulariser les bonus versés à la main le 01/12.' : 'Le plus important vient d’une notification non traitée (Peypin, 500 €) : la rejouer devrait suffire.') : 'Le registre Tokimo et les soldes Lemonway concordent.',
+      pendingOut.length ? pendingOut.length + ' virement' + (pendingOut.length > 1 ? 's' : '') + ' sortant' + (pendingOut.length > 1 ? 's' : '') + ' attend' + (pendingOut.length > 1 ? 'ent' : '') + ' votre validation (' + eur(pendingAmt) + ').' : 'Aucun virement sortant en attente.',
+      'Un paiement par carte a été refusé (Lina Morvaux, 1 000 €) : 3-D Secure refusé par sa banque.'
+    ];
+    const todoAll = [
+      [pendingOut.length, 'Virements sortants à valider', eur(pendingAmt), amber, tabTo('Opérations', { opFilter: 'À valider' })],
+      [gaps.length, 'Écarts de rapprochement', eur(gapAmt), amber, tabTo('Rapprochement')],
+      [failedHook ? 1 : 0, 'Notification en échec', 'Souscription Peypin · 14:52', red, tabTo('Journal technique')],
+      [4, 'Documents KYC refusés par Lemonway', 'À redemander aux investisseurs', amber, () => go('Documents KYC')]
+    ].filter((x) => x[0] > 0);
+    const todo = todoAll.map(([n, label, sub, c, g]) => ({ n: String(n), label, sub, go: g, dot: 'width: 8px; height: 8px; flex: 0 0 auto; border-radius: 4px; background: ' + c + ';' }));
+
+    // ---------- Wallets ----------
+    const WT = ['Tous', 'Investisseurs', 'Projets', 'Plateforme'];
+    const wTypes = WT.map((label) => ({ label, pressed: String(st.wType === label), style: pill(st.wType === label), pick: () => this.setState({ wType: label }) }));
+    const wFilt = W.filter((w) => (st.wType === 'Tous' || (st.wType === 'Investisseurs' && (w.type === 'Investisseur' || w.type === 'Personne morale')) || (st.wType === 'Projets' && w.type === 'Projet') || (st.wType === 'Plateforme' && w.type === 'Plateforme')) && (!q || w.name.toLowerCase().includes(q) || w.id.toLowerCase().includes(q)));
+    const ini = (n) => n.startsWith('SCI') ? 'SCI' : n.startsWith('Tokimo') ? 'TK' : n.split(/[\s—-]+/).filter(Boolean).slice(0, 2).map((x) => x[0]).join('').toUpperCase();
+    const wallets = wFilt.map((w) => ({ ...w, ini: ini(w.name), bal: eur(w.bal, true), chip, chipDot: dotS(w.kind), open: () => this.setState({ panel: w.id }),
+      demoStyle: w.demo ? 'font-size: 11px; font-weight: 600; height: 18px; padding: 0 7px; border-radius: 9px; display: inline-flex; align-items: center; border: 1px dashed ' + t.sub + '; color: ' + t.sub + '; box-sizing: border-box;' : 'display: none;' }));
+
+    // ---------- Opérations ----------
+    const OF = ['Toutes', 'À valider', 'En attente', 'Échouées'];
+    const opFilters = OF.map((label) => ({ label, pressed: String(st.opFilter === label), style: pill(st.opFilter === label), pick: () => this.setState({ opFilter: label }) }));
+    const ICON = { in: 'M12 19V5M5 12l7-7 7 7', out: 'M12 5v14M19 12l-7 7-7-7', p2p: 'M7 7h13l-4-4M17 17H4l4 4' };
+    const kindOf = (s) => s === 'Réussi' ? 'ok' : (s === 'Validation requise' || s === 'En attente' || s === 'Programmé') ? 'warn' : (s === 'Échoué' || s === 'Refusé') ? 'bad' : 'neutral';
+    const setOp = (id, status, note) => this.setState({ opState: { ...st.opState, [id]: { status, note } } });
+    const opsF = ops0.filter((o) => (st.opFilter === 'Toutes' || (st.opFilter === 'À valider' && o.status === 'Validation requise') || (st.opFilter === 'En attente' && (o.status === 'En attente' || o.status === 'Programmé')) || (st.opFilter === 'Échouées' && (o.status === 'Échoué' || o.status === 'Refusé'))) && (!q || (o.from + ' ' + o.to + ' ' + o.kind).toLowerCase().includes(q)));
+    const ops = opsF.map((o) => ({ ...o, amount: (o.cat === 'out' ? '−' : '') + eur(o.amount), route: o.from + ' → ' + o.to, icon: ICON[o.cat] || ICON.p2p,
+      iconBox: 'width: 30px; height: 30px; flex: 0 0 auto; border-radius: 15px; display: flex; align-items: center; justify-content: center; background: ' + t.soft + '; color: ' + t.text + ';',
+      chip, chipDot: dotS(kindOf(o.status)), needs: o.status === 'Validation requise',
+      validate: () => { setOp(o.id, 'Réussi', 'Validé par vous à ' + nowHM()); this.showToast('Virement de ' + eur(o.amount) + ' validé · envoyé à Lemonway'); },
+      reject: () => this.setState({ confirm: { kind: 'reject', id: o.id, name: o.from, amount: o.amount } }) }));
+
+    // ---------- Rapprochement ----------
+    const recon = REC.map(([name, id, tk, lw, key]) => {
+      const diff = lw - tk; const has = Math.abs(diff) > 0.004; const just = !!st.justified[key]; const open = !!st.open[key] && has && !just;
+      const k = !has ? 'ok' : just ? 'neutral' : 'warn';
+      return { name, id, tk: eur(tk, true), lw: eur(lw, true), gap: !has ? 'Aucun' : just ? 'Justifié' : (diff > 0 ? '+' : '') + eur(diff), chip, chipDot: dotS(k), hasGap: has && !just,
+        expanded: String(open), btn: open ? 'Fermer' : 'Analyser', toggle: () => this.setState({ open: { ...st.open, [key]: !st.open[key] } }),
+        expStyle: open ? '' : 'display: none;', why: key ? WHY[key][0] : '', fixLabel: key ? WHY[key][1] : '', fix: key === 'peypin' ? fixPeypin : key === 'bonus' ? fixBonus : () => {},
+        ignore: () => { this.setState({ justified: { ...st.justified, [key]: true } }); this.showToast('Écart marqué comme justifié · noté dans le journal'); } };
+    });
+    const reconHead = gaps.length ? gaps.length + ' écart' + (gaps.length > 1 ? 's' : '') + ' sur ' + REC.length + ' wallets suivis · ' + eur(gapAmt) : 'Les ' + REC.length + ' wallets suivis sont rapprochés';
+
+    // ---------- Journal technique ----------
+    const H = [
+      ['14:58', 'Virement entrant annoncé', 'SCI Les Arbousiers · 25 000 €', 200, 1],
+      ['14:52', 'Transfert entre wallets réussi', 'Clara Vernisse → Peypin — Matelots · 500 €', fx.peypin ? 200 : 500, fx.peypin ? 4 : 3, 'peypin'],
+      ['14:49', 'Encaissement carte réussi', 'Clara Vernisse · 500 €', 200, 1],
+      ['14:31', 'Virement sortant en attente de validation', 'Bastien Quérand · 2 000 €', 200, 1],
+      ['13:55', 'Encaissement carte refusé', 'Lina Morvaux · 1 000 €', 200, 1],
+      ['13:41', 'Document KYC refusé', 'Théo Calmant · justificatif de domicile illisible', 200, 1],
+      ['13:20', 'Transfert entre wallets réussi', 'Revest les Eaux — Foche → 1 286 investisseurs', 200, 1],
+      ['11:08', 'Transfert entre wallets réussi', 'Bastien Quérand → Le Cannet — Terrefial · 3 000 €', 200, 1]
+    ];
+    const hooks = H.map(([time, event, detail, code, tries, key]) => ({ time, event, detail, code: code === 200 ? '200 · traitée' : '500 · erreur serveur', tries: tries + (tries > 1 ? ' tentatives' : ' tentative'), chip, chipDot: dotS(code === 200 ? 'ok' : 'bad'), failed: code !== 200, replay: key === 'peypin' ? fixPeypin : () => {} }));
+
+    // ---------- Panneau wallet ----------
+    const pw = W.find((w) => w.id === st.panel);
+    const pnOps = pw ? ops0.filter((o) => o.from === pw.name || o.to === pw.name).slice(0, 5) : [];
+    const pn = pw ? { name: pw.name, id: pw.id, type: pw.type, ini: ini(pw.name), bal: eur(pw.bal, true), status: pw.status, chip, chipDot: dotS(pw.kind), isUser: !!pw.isUser,
+      kv: [['ID wallet', pw.id], ['Type', pw.type], ['IBAN virtuel', 'FR76 ···· ···· ' + pw.id.slice(-4)], ['Ouvert le', pw.opened], ['Dernière opération', pw.last]].map(([k, v], i) => ({ k, v, border: i ? '1px solid ' + t.line : '0' })),
+      ops: pnOps.map((o, i) => ({ kind: o.kind + ' · ' + (o.from === pw.name ? 'vers ' + o.to : 'de ' + o.from), time: o.time, status: o.status, amount: (o.from === pw.name ? '−' : '+') + eur(o.amount), border: i ? '1px solid ' + t.line : '0' })), noOps: pnOps.length === 0,
+      openUser: () => { this.setState({ panel: null }); go('Utilisateurs'); }, openBo: () => this.showToast('Ouverture du wallet ' + pw.id + ' chez Lemonway · démo'),
+      freezeLabel: st.frozen[pw.id] ? 'Dégeler le wallet' : 'Geler le wallet',
+      freezeStyle: 'height: 46px; padding: 0 18px; border: 0; border-radius: 23px; font-size: 15px; font-weight: 600; cursor: pointer; ' + (st.frozen[pw.id] ? 'background: ' + t.invBg + '; color: ' + t.invFg + ';' : 'background: rgba(220,87,93,0.12); color: ' + red + ';'),
+      freeze: () => { if (st.frozen[pw.id]) { const f = { ...st.frozen }; delete f[pw.id]; this.setState({ frozen: f }); this.showToast('Wallet dégelé · ' + pw.name); } else this.setState({ confirm: { kind: 'freeze', id: pw.id, name: pw.name, bal: pw.bal } }); } } : { name: '', id: '', type: '', ini: '', bal: '', status: '', chip, chipDot: '', isUser: false, kv: [], ops: [], noOps: true, openUser: () => {}, openBo: () => {}, freezeLabel: '', freezeStyle: '', freeze: () => {} };
+
+    // ---------- Confirmations ----------
+    const C = st.confirm;
+    const cf = !C ? { title: '', text: '', rows: [], cta: '', ctaBg: red, go: () => {} }
+      : C.kind === 'freeze' ? { title: 'Geler le wallet de ' + C.name + ' ?', text: 'Plus aucune opération ne sera possible sur ce wallet (encaissement, souscription, virement) tant qu’il reste gelé. L’action est enregistrée dans le journal.', cta: 'Geler le wallet', ctaBg: red,
+          rows: [['Wallet', C.id], ['Solde bloqué', eur(C.bal, true)], ['Demandé par', 'Vous · ' + nowHM()]], go: () => { this.setState({ frozen: { ...st.frozen, [C.id]: true }, confirm: null }); this.showToast('Wallet gelé · ' + C.name); } }
+      : { title: 'Refuser ce virement ?', text: 'Le montant reste sur le wallet de ' + C.name + ', qui est prévenu par e-mail.', cta: 'Refuser le virement', ctaBg: red,
+          rows: [['Montant', eur(C.amount)], ['Titulaire', C.name]], go: () => { this.setState({ opState: { ...st.opState, [C.id]: { status: 'Refusé', note: 'Refusé par vous à ' + nowHM() } }, confirm: null }); this.showToast('Virement refusé · ' + C.name + ' prévenu'); } };
+    cf.rows = cf.rows.map((r, i) => Array.isArray(r) ? { k: r[0], v: r[1], border: i ? '1px solid ' + t.line : '0' } : r);
+
+    return {
+      t, dark, green, inColor, outColor,
+      navTo: (target) => go(target),
+      query: st.query, onSearch: (e) => this.setState({ query: e && e.target ? e.target.value : '' }),
+      sync: () => { if (st.syncing) return; this.setState({ syncing: true }); clearTimeout(this.syncT); this.syncT = setTimeout(() => { this.setState({ syncing: false, lastSync: nowHM() }); this.showToast('Synchronisé · 34 201 wallets à jour'); }, 1300); },
+      syncLabel: st.syncing ? 'Synchronisation…' : 'Synchroniser', syncCls: st.syncing ? 'lw-spin' : '', lastSync: 'aujourd’hui à ' + st.lastSync,
+      openBo: () => this.showToast('Ouverture du back-office Lemonway dans un nouvel onglet · démo'),
+      kpis, tabs, isOverview: st.tab === 'Vue d’ensemble', isWallets: st.tab === 'Wallets', isOps: st.tab === 'Opérations', isRecon: st.tab === 'Rapprochement', isHooks: st.tab === 'Journal technique',
+      weeks, flowStats, chartLabel: 'Encaissements et décaissements par semaine, du 3 novembre au 1er décembre', split, totalFunds: eur(Math.round(total)) + ' au total', projWallets, goWallets: tabTo('Wallets', { wType: 'Projets' }),
+      brief, todo, todoEmpty: todo.length === 0,
+      wTypes, wallets, noWallets: wallets.length === 0, walletsLabel: wallets.length + ' wallet' + (wallets.length > 1 ? 's' : '') + ' affiché' + (wallets.length > 1 ? 's' : '') + ' sur 34 201 · les autres sont accessibles par la recherche',
+      opFilters, ops, noOps: ops.length === 0, hasPendingOut: pendingOut.length > 1 && (st.opFilter === 'Toutes' || st.opFilter === 'À valider'),
+      validateAllLabel: 'Valider les ' + pendingOut.length + ' virements · ' + eur(pendingAmt),
+      validateAll: () => { const s2 = { ...st.opState }; pendingOut.forEach((o) => { s2[o.id] = { status: 'Réussi', note: 'Validé par vous à ' + nowHM() }; }); this.setState({ opState: s2 }); this.showToast(pendingOut.length + ' virements validés · ' + eur(pendingAmt) + ' envoyés à Lemonway'); },
+      recon, reconHead, reconDot: 'width: 10px; height: 10px; flex: 0 0 auto; border-radius: 5px; background: ' + (gaps.length ? amber : '#1E9E6A') + ';',
+      hooks,
+      panelOpen: !!pw, pn, closePanel: () => this.setState({ panel: null }),
+      hasConfirm: !!C, cf, closeConfirm: () => this.setState({ confirm: null }),
+      toastOn: !!st.toast, toastText: st.toast || '', closeToast: () => { clearTimeout(this.timer); this.setState({ toast: null }); },
+      pressed: dark ? 'true' : 'false', toggleLabel: dark ? 'Passer en mode clair' : 'Passer en mode sombre',
+      themeIcon: dark ? 'M12 3v2M12 19v2M5 5l1.5 1.5M17.5 17.5L19 19M3 12h2M19 12h2M5 19l1.5-1.5M17.5 6.5L19 5M12 8a4 4 0 100 8 4 4 0 000-8z' : 'M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z',
+      toggle: () => { if (typeof P.onToggleDark === 'function') P.onToggleDark(); else this.setState({ dark: !dark }); }
+    };
+  }
+}
+
+</script>
+</body>
+</html>

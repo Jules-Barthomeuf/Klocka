@@ -57,7 +57,7 @@ export default function LienPublic({ projectId, className = "" }) {
   return (
     <div ref={zone} className={`relative ${className}`}>
       <button type="button" onClick={() => setOuvert((o) => !o)} aria-expanded={ouvert} aria-label="Lien public" title="Un lien qui s'ouvre sans connexion"
-        className="grid h-8 w-8 place-items-center rounded-full text-ardoise hover:text-encre" style={{ background: "transparent" }}>
+        className="k-btn k-btn--verre k-btn--rond text-encre">
         <Link2 className="h-4 w-4" />
       </button>
       {ouvert && (

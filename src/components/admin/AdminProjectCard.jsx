@@ -116,10 +116,10 @@ function MenuGestes({ gestes }) {
       <button
         type="button"
         onClick={(e) => { e.stopPropagation(); const b = e.currentTarget.getBoundingClientRect(); setPos(pos ? null : { bas: b.bottom, droite: b.right }); }}
-        className="grid h-9 w-9 flex-none place-items-center rounded-[10px] text-ardoise transition-colors hover:text-encre"
+        className="grid h-8 w-8 flex-none place-items-center rounded-full text-ardoise transition-colors hover:bg-ctl hover:text-encre"
         aria-label="Actions" title="Actions" aria-expanded={!!pos}
       >
-        <MoreHorizontal className="h-4 w-4" />
+        <MoreHorizontal className="h-[18px] w-[18px]" />
       </button>
       {pos && createPortal(
         <div role="menu" onMouseDown={(e) => e.stopPropagation()} style={{ position: "fixed", top: pos.bas + 4, right: Math.max(8, window.innerWidth - pos.droite) }}

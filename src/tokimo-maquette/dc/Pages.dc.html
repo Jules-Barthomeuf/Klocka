@@ -1,0 +1,1187 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Tokimo Admin — Pages</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300..700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button,input,select{font-family:inherit}
+@keyframes tkPulse{0%{box-shadow:0 0 0 0 rgba(97,206,166,0.55)}70%{box-shadow:0 0 0 8px rgba(97,206,166,0)}100%{box-shadow:0 0 0 0 rgba(97,206,166,0)}}
+@keyframes tkRollDown{from{transform:translateY(-1em)}to{transform:translateY(0)}}
+@keyframes tkRollUp{from{transform:translateY(0)}to{transform:translateY(-1em)}}
+@keyframes tkPop{0%{opacity:0;transform:translateY(6px)}20%{opacity:1;transform:translateY(0)}80%{opacity:1}100%{opacity:0;transform:translateY(-10px)}}
+*{-webkit-tap-highlight-color:transparent}
+::selection{background:rgba(127,132,246,0.22)}
+button,a,label,[role=switch],input{transition:background-color .28s cubic-bezier(.22,.8,.24,1),color .28s cubic-bezier(.22,.8,.24,1),border-color .28s cubic-bezier(.22,.8,.24,1),box-shadow .32s cubic-bezier(.22,.8,.24,1),transform .22s cubic-bezier(.22,.8,.24,1),filter .28s cubic-bezier(.22,.8,.24,1),opacity .28s cubic-bezier(.22,.8,.24,1)}
+button:hover,label:hover{filter:var(--tk-btn-hover)}
+button:active,a:active,label:active{transform:scale(.97);transition-duration:.12s}
+button[aria-disabled=true]:hover{filter:none}
+button[aria-disabled=true]:active{transform:none}
+a:hover{opacity:1}
+:focus{outline:none}
+:focus-visible{outline:2px solid var(--tk-ring);outline-offset:2px}
+input:focus-visible{outline:none;box-shadow:0 0 0 2px var(--tk-ring)}
+tbody tr{transition:background-color .25s cubic-bezier(.22,.8,.24,1)}
+tbody tr:hover{background-color:var(--tk-hover)}
+section a:hover,section > div > a:hover{background-color:var(--tk-hover)}
+[role=switch] span{transition:left .34s cubic-bezier(.22,.8,.24,1),background-color .3s cubic-bezier(.22,.8,.24,1)!important}
+aside{animation:tkSlideIn .46s cubic-bezier(.22,.8,.24,1) both}
+div[aria-hidden="true"][style*="inset: 0"]{animation:tkFade .36s cubic-bezier(.22,.8,.24,1) both}
+div[role=status]{animation:tkToast .42s cubic-bezier(.22,.8,.24,1) both}
+main > div{animation:tkPage .5s cubic-bezier(.22,.8,.24,1) both}
+main > div > div > div[style*="order:"]{animation:tkRise .55s cubic-bezier(.22,.8,.24,1) both}
+main > div > div > div[style*="order: 1;"]{animation-delay:.04s}
+main > div > div > div[style*="order: 2;"]{animation-delay:.08s}
+main > div > div > div[style*="order: 3;"]{animation-delay:.12s}
+main > div > div > div[style*="order: 4;"]{animation-delay:.16s}
+main > div > div > div[style*="order: 5;"]{animation-delay:.2s}
+main > div > div > div[style*="order: 6;"]{animation-delay:.24s}
+@keyframes tkSlideIn{from{opacity:0;transform:translateX(28px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes tkFade{from{opacity:0}to{opacity:1}}
+@keyframes tkToast{from{opacity:0;transform:translate(-50%,14px) scale(.98)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes tkPage{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes tkRise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}
+button:has(.il-root){transition:transform .45s cubic-bezier(.22,.8,.24,1),box-shadow .45s cubic-bezier(.22,.8,.24,1)!important}
+button:has(.il-root):hover{transform:translateY(-4px);box-shadow:0 18px 40px var(--tk-shadow);filter:none}
+button:has(.il-root):active{transform:translateY(-1px) scale(.99)}
+</style>
+</helmet>
+<div style="zoom: {{t.zoom}}; min-height: {{t.minH}}; position: relative; overflow: hidden; display: flex; flex-wrap: wrap; font-family: 'DM Sans', system-ui, sans-serif; color: {{t.text}}; background: {{t.bg}}; transition: background .45s cubic-bezier(.22,.8,.24,1), color .45s cubic-bezier(.22,.8,.24,1); --tk-hover: {{t.hover}}; --tk-ring: {{t.ring}}; --tk-shadow: {{t.shadow}}; --tk-btn-hover: {{t.btnHover}}">
+<div aria-hidden="true" style="position: absolute; top: -280px; left: 50%; margin-left: -440px; width: 880px; height: 580px; border-radius: 50%; background: radial-gradient(closest-side, {{t.glow}}, transparent)"></div>
+
+<div style="position: relative; flex: 0 0 272px; min-width: 0"><dc-import name="Sidebar" page="{{sidebarPage}}" dark="{{dark}}" on-go="{{navTo}}" hint-size="272px,900px"></dc-import></div>
+
+<main style="position: relative; flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 24px 32px 56px 8px">
+<div style="width: 100%">
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 24px">
+<h1 style="margin: 0; font-size: 28px; font-weight: 500; letter-spacing: -0.4px">{{section}}</h1>
+<label style="flex: 1 1 280px; max-width: 420px; height: 44px; margin-left: auto; padding: 0 16px; border-radius: 22px; background: {{t.card}}; display: flex; align-items: center; gap: 10px; color: {{t.sub}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg><input type="search" value="{{query}}" onInput="{{onSearch}}" placeholder="Rechercher dans cette page" aria-label="Rechercher dans cette page" style="flex: 1; min-width: 0; border: 0; background: transparent; color: {{t.text}}; font-size: 15px; outline: none"></label>
+<button type="button" style="height: 44px; padding: 0 18px 0 14px; border: 0; border-radius: 22px; background: {{t.soft}}; color: {{t.text}}; font-size: 15px; font-weight: 500; display: flex; align-items: center; gap: 8px; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17v3h16v-3M12 3v12M7 8l5-5 5 5"></path></svg>Exporter</button>
+<button type="button" onClick="{{toggle}}" aria-label="{{toggleLabel}}" aria-pressed="{{pressed}}" style="width: 44px; height: 44px; border: 0; border-radius: 22px; background: {{t.soft}}; color: {{t.text}}; display: flex; align-items: center; justify-content: center; cursor: pointer">
+<sc-if value="{{dark}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg></sc-if>
+<sc-if value="{{light}}" hint-placeholder-val="{{ true }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"></path></svg></sc-if>
+</button>
+<dc-import name="Profil" dark="{{dark}}" on-toggle-dark="{{toggle}}" on-customize="{{customize}}" hint-size="44px,44px"></dc-import>
+</header>
+<sc-if value="{{hasFiche}}" hint-placeholder-val="{{ false }}"><dc-import name="FicheProjet" project="{{ficheProject}}" dark="{{dark}}" accent="{{accent}}" on-back="{{closeFiche}}" on-toast="{{toastFn}}" on-open-public="{{openPublic}}" hint-size="100%,1400px"></dc-import></sc-if>
+<sc-if value="{{noFiche}}" hint-placeholder-val="{{ true }}">
+
+<sc-if value="{{hasKpis}}" hint-placeholder-val="{{ true }}">
+<section aria-label="Chiffres clés" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-top: 24px">
+<sc-for list="{{kpis}}" as="k" hint-placeholder-count="3">
+<div style="background: {{t.card}}; border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 14px; color: {{t.sub}}">{{k.label}}</span>
+<span style="{{k.valueStyle}}">{{k.value}}</span>
+</div>
+</sc-for>
+</section>
+</sc-if>
+
+<sc-if value="{{hasBanner}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-top: 24px; padding: 16px 16px 16px 20px; border-radius: 16px; background: {{t.invBg}}; color: {{t.invFg}}">
+<span aria-hidden="true" style="width: 40px; height: 40px; flex: 0 0 auto; border-radius: 20px; background: {{t.toastBtn}}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"></path></svg></span>
+<span style="flex: 1 1 260px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 500">{{banner.text}}</span><span style="font-size: 14px; opacity: 0.7">{{banner.sub}}</span></span>
+<button type="button" onClick="{{bannerRun}}" style="height: 40px; padding: 0 18px; border: 0; border-radius: 20px; background: {{t.invFg}}; color: {{t.invBg}}; font-size: 14px; font-weight: 500; cursor: pointer">{{banner.cta}}</button>
+</div>
+</sc-if>
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 36px; padding: 0 4px">
+<h2 style="margin: 0; font-size: 22px; font-weight: 500; letter-spacing: -0.3px">{{pageTitle}}</h2>
+<sc-if value="{{hasVariants}}" hint-placeholder-val="{{ false }}"><div role="group" aria-label="Vue" style="display: flex; padding: 3px; border-radius: 20px; background: {{t.soft}}"><sc-for list="{{variants}}" as="v" hint-placeholder-count="2"><button type="button" aria-pressed="{{v.pressed}}" onClick="{{v.pick}}" style="{{v.style}}">{{v.label}}</button></sc-for></div></sc-if>
+<sc-if value="{{hasViews}}" hint-placeholder-val="{{ false }}"><div role="group" aria-label="Affichage" style="display: flex; padding: 3px; border-radius: 20px; background: {{t.soft}}"><sc-for list="{{viewSwitch}}" as="vw" hint-placeholder-count="2"><button type="button" aria-pressed="{{vw.pressed}}" onClick="{{vw.pick}}" style="{{vw.style}}">{{vw.label}}</button></sc-for></div></sc-if>
+<sc-if value="{{hasCta}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ctaRun}}" style="margin-left: auto; height: 40px; padding: 0 16px 0 12px; border: 0; border-radius: 20px; background: {{t.invBg}}; color: {{t.invFg}}; font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 6px; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>{{cta}}</button></sc-if>
+</div>
+<sc-if value="{{showScopes}}" hint-placeholder-val="{{ true }}">
+<div role="group" aria-label="Filtrer" style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; padding: 0 4px">
+<sc-for list="{{scopes}}" as="g" hint-placeholder-count="4"><button type="button" aria-pressed="{{g.pressed}}" onClick="{{g.pick}}" style="{{g.style}}">{{g.label}}<span style="{{g.countStyle}}">{{g.count}}</span></button></sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{isQueue}}" hint-placeholder-val="{{ false }}">
+<sc-if value="{{q.empty}}" hint-placeholder-val="{{ false }}"><section style="margin-top: 14px; padding: 72px 24px; border-radius: 16px; background: {{t.card}}; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px"><span aria-hidden="true" style="width: 56px; height: 56px; border-radius: 28px; background: {{t.soft}}; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg></span><span style="font-size: 22px; font-weight: 500">File vide</span><span style="font-size: 15px; color: {{t.sub}}">Tous les éléments ont été traités. Beau travail.</span></section></sc-if>
+<sc-if value="{{q.has}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-wrap: wrap; gap: 16px; margin-top: 14px; align-items: stretch">
+<section aria-label="Document" style="flex: 3 1 520px; min-width: 0; background: {{t.card}}; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; align-items: center; gap: 12px"><span style="font-size: 17px; font-weight: 500">{{q.docType}}</span><span style="font-size: 14px; color: {{t.sub}}">{{q.submitted}}</span><span style="margin-left: auto; height: 28px; padding: 0 12px; border-radius: 14px; background: {{t.soft}}; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; font-variant-numeric: tabular-nums">{{q.position}}</span></div>
+<div style="flex: 1; min-height: 340px; border-radius: 14px; background: {{t.soft2}}; display: flex; align-items: center; justify-content: center; padding: 28px">
+<sc-if value="{{q.isId}}" hint-placeholder-val="{{ true }}">
+<div aria-label="Aperçu de la pièce d'identité" role="img" style="width: 100%; max-width: 440px; aspect-ratio: 1.58; border-radius: 16px; padding: 18px 20px; box-sizing: border-box; background: linear-gradient(135deg, #E9EBF6 0%, #F4F2EE 60%, #E6E8F2 100%); color: #191C1F; box-shadow: 0 12px 30px rgba(25,28,31,0.12); display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; font-size: 10px; letter-spacing: 1px; font-weight: 600; opacity: 0.65"><span>PIÈCE D'IDENTITÉ</span><span>APERÇU DÉMO</span></div>
+<div style="display: flex; gap: 16px; flex: 1">
+<span style="flex: 0 0 30%; border-radius: 10px; background: rgba(25,28,31,0.10); display: flex; align-items: flex-end; justify-content: center; overflow: hidden"><svg width="80%" viewBox="0 0 80 90" aria-hidden="true"><circle cx="40" cy="32" r="18" fill="rgba(25,28,31,0.22)"></circle><path d="M6 90c4-22 18-32 34-32s30 10 34 32z" fill="rgba(25,28,31,0.22)"></path></svg></span>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 7px; font-size: 12px"><span style="opacity: 0.55">Nom</span><span style="font-size: 15px; font-weight: 600; margin-top: -5px">{{q.lastName}}</span><span style="opacity: 0.55">Prénom</span><span style="font-size: 15px; font-weight: 600; margin-top: -5px">{{q.firstName}}</span><span style="opacity: 0.55">Valable jusqu'au</span><span style="{{q.validStyle}}">{{q.validUntil}}</span></span>
+</div>
+<div style="height: 22px; border-radius: 4px; background: repeating-linear-gradient(90deg, rgba(25,28,31,0.18) 0 3px, transparent 3px 6px); opacity: 0.6"></div>
+</div>
+</sc-if>
+<sc-if value="{{q.isPaper}}" hint-placeholder-val="{{ false }}">
+<div role="img" aria-label="Aperçu du justificatif" style="width: 100%; max-width: 360px; aspect-ratio: 0.72; border-radius: 6px; padding: 26px 26px; box-sizing: border-box; background: #FFFFFF; color: #191C1F; box-shadow: 0 12px 30px rgba(25,28,31,0.14); display: flex; flex-direction: column; gap: 10px; font-size: 11px">
+<div style="display: flex; justify-content: space-between; align-items: center"><span style="width: 56px; height: 18px; border-radius: 4px; background: rgba(25,28,31,0.14)"></span><span style="opacity: 0.6">{{q.paperTitle}}</span></div>
+<span style="margin-top: 14px; font-weight: 600">{{q.fullName}}</span><span style="opacity: 0.6">12 avenue des Pins, 06400 Cannes</span>
+<span style="margin-top: 10px; opacity: 0.6">Date d'émission : <span style="{{q.paperDateStyle}}">{{q.paperDate}}</span></span>
+<span style="height: 7px; border-radius: 4px; background: rgba(25,28,31,0.08); margin-top: 14px"></span><span style="height: 7px; width: 82%; border-radius: 4px; background: rgba(25,28,31,0.08)"></span><span style="height: 7px; width: 90%; border-radius: 4px; background: rgba(25,28,31,0.08)"></span><span style="height: 7px; width: 64%; border-radius: 4px; background: rgba(25,28,31,0.08)"></span>
+<span style="margin-top: auto; align-self: flex-end; font-size: 13px; font-weight: 600">Total : 84,20 €</span>
+</div>
+</sc-if>
+<sc-if value="{{q.isRib}}" hint-placeholder-val="{{ false }}">
+<div role="img" aria-label="Aperçu du RIB" style="width: 100%; max-width: 460px; border-radius: 10px; padding: 22px 24px; box-sizing: border-box; background: #FFFFFF; color: #191C1F; box-shadow: 0 12px 30px rgba(25,28,31,0.14); display: flex; flex-direction: column; gap: 12px; font-size: 12px">
+<div style="display: flex; justify-content: space-between"><span style="font-weight: 600; font-size: 13px">Relevé d'identité bancaire</span><span style="opacity: 0.6">{{q.bank}}</span></div>
+<span style="opacity: 0.55">Titulaire du compte</span><span style="font-size: 15px; font-weight: 600; margin-top: -8px">{{q.ribHolder}}</span>
+<span style="opacity: 0.55">IBAN</span><span style="font-size: 15px; font-weight: 600; letter-spacing: 1px; margin-top: -8px; font-variant-numeric: tabular-nums">{{q.iban}}</span>
+<span style="opacity: 0.55">BIC</span><span style="font-size: 14px; font-weight: 600; margin-top: -8px">AGRIFRPP839</span>
+</div>
+</sc-if>
+</div>
+</section>
+<section aria-label="Vérification" style="flex: 2 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+<div style="background: {{t.card}}; border-radius: 16px; padding: 18px 18px 8px">
+<div style="display: flex; align-items: center; gap: 12px; margin-bottom: 6px"><span aria-hidden="true" style="width: 44px; height: 44px; border-radius: 22px; background: {{t.soft}}; font-size: 14px; font-weight: 500; display: flex; align-items: center; justify-content: center">{{q.ini}}</span><span style="display: flex; flex-direction: column; gap: 1px; min-width: 0"><span style="font-size: 17px; font-weight: 500">{{q.fullName}}</span><span style="font-size: 14px; color: {{t.sub}}">{{q.email}}</span></span></div>
+<sc-for list="{{q.kv}}" as="r" hint-placeholder-count="3"><div style="display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; font-size: 15px; border-top: 1px solid {{t.line}}"><span style="color: {{t.sub}}">{{r.k}}</span><span style="text-align: right; font-variant-numeric: tabular-nums">{{r.v}}</span></div></sc-for>
+</div>
+<div style="background: {{t.card}}; border-radius: 16px; padding: 8px 18px">
+<sc-for list="{{q.checks}}" as="c" hint-placeholder-count="3"><div style="display: flex; align-items: center; gap: 12px; padding: 9px 0; font-size: 15px"><span aria-hidden="true" style="{{c.iconStyle}}">{{c.icon}}</span><span style="flex: 1">{{c.label}}</span><span style="{{c.valStyle}}">{{c.val}}</span></div></sc-for>
+</div>
+<sc-if value="{{q.refusing}}" hint-placeholder-val="{{ false }}">
+<div style="background: {{t.card}}; border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 15px; font-weight: 500">Motif du refus</span>
+<div style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{q.reasons}}" as="r" hint-placeholder-count="4"><button type="button" onClick="{{r.pick}}" style="height: 36px; padding: 0 14px; border: 1px solid {{t.soft}}; border-radius: 18px; background: transparent; color: {{t.text}}; font-size: 14px; cursor: pointer">{{r.label}}</button></sc-for></div>
+<button type="button" onClick="{{q.cancelRefuse}}" style="align-self: flex-start; height: 32px; padding: 0; border: 0; background: transparent; color: {{t.sub}}; font-size: 14px; cursor: pointer">Annuler</button>
+</div>
+</sc-if>
+<div style="display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px">
+<button type="button" onClick="{{q.approve}}" style="height: 52px; border: 0; border-radius: 26px; background: {{t.invBg}}; color: {{t.invFg}}; font-size: 16px; font-weight: 500; cursor: pointer">Valider</button>
+<button type="button" onClick="{{q.refuse}}" style="height: 52px; border: 0; border-radius: 26px; background: {{t.card}}; color: {{t.text}}; font-size: 16px; font-weight: 500; cursor: pointer">Refuser</button>
+<button type="button" onClick="{{q.skip}}" aria-label="Passer au suivant" style="width: 52px; height: 52px; border: 0; border-radius: 26px; background: {{t.card}}; color: {{t.text}}; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button>
+</div>
+<div style="font-size: 14px; color: {{t.sub}}; padding: 6px 4px 0">Ensuite dans la file</div>
+<div style="background: {{t.card}}; border-radius: 16px; padding: 4px 0">
+<sc-for list="{{q.next}}" as="n" hint-placeholder-count="3"><div style="display: flex; align-items: center; gap: 12px; padding: 10px 18px; font-size: 15px"><span aria-hidden="true" style="width: 32px; height: 32px; border-radius: 16px; background: {{t.soft}}; font-size: 12px; font-weight: 500; display: flex; align-items: center; justify-content: center">{{n.ini}}</span><span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{n.name}}</span><span style="font-size: 13px; color: {{t.sub}}">{{n.doc}}</span></div></sc-for>
+<sc-if value="{{q.noNext}}" hint-placeholder-val="{{ false }}"><div style="padding: 12px 18px; font-size: 14px; color: {{t.sub}}">Dernier élément de la file</div></sc-if>
+</div>
+</section>
+</div>
+</sc-if>
+</sc-if>
+
+<sc-if value="{{isCalls}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 10px; margin-top: 14px">
+<sc-for list="{{calls}}" as="c" hint-placeholder-count="4">
+<section aria-label="{{c.name}}" style="background: {{t.card}}; border-radius: 16px; padding: 16px 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 14px 18px">
+<span aria-hidden="true" style="width: 48px; height: 48px; flex: 0 0 auto; border-radius: 24px; background: {{t.soft}}; font-size: 15px; font-weight: 500; display: flex; align-items: center; justify-content: center">{{c.ini}}</span>
+<span style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 17px; font-weight: 500">{{c.name}}</span><span style="font-size: 14px; color: {{t.sub}}">{{c.sub}}</span><span style="font-size: 13px; color: {{t.sub}}">{{c.last}}</span></span>
+<span style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px; min-width: 120px"><span style="font-size: 20px; font-weight: 500; font-variant-numeric: tabular-nums">{{c.amount}}</span><span style="{{c.ageStyle}}">{{c.age}}</span></span>
+<span style="flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 12px; border-top: 1px solid {{t.line}}">
+<button type="button" onClick="{{c.call}}" style="height: 40px; padding: 0 16px 0 12px; border: 0; border-radius: 20px; background: {{t.invBg}}; color: {{t.invFg}}; font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2"></path></svg>{{c.phone}}</button>
+<button type="button" onClick="{{c.resend}}" style="height: 40px; padding: 0 16px; border: 0; border-radius: 20px; background: {{t.soft}}; color: {{t.text}}; font-size: 14px; font-weight: 500; cursor: pointer">Renvoyer le lien de signature</button>
+<span style="flex: 1"></span>
+<sc-for list="{{c.outcomes}}" as="o" hint-placeholder-count="3"><button type="button" onClick="{{o.pick}}" style="height: 34px; padding: 0 12px; border: 1px solid {{t.soft}}; border-radius: 17px; background: transparent; color: {{t.text}}; font-size: 13px; cursor: pointer">{{o.label}}</button></sc-for>
+</span>
+</section>
+</sc-for>
+<sc-if value="{{noCalls}}" hint-placeholder-val="{{ false }}"><section style="padding: 56px 20px; border-radius: 16px; background: {{t.card}}; text-align: center; font-size: 15px; color: {{t.sub}}">Tous les bulletins sont signés.</section></sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{isKanban}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; gap: 12px; overflow-x: auto; margin: 14px -4px 0; padding: 0 4px 10px">
+<sc-for list="{{columns}}" as="col" hint-placeholder-count="5">
+<div style="flex: 0 0 272px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; gap: 8px; padding: 4px 4px 2px"><span style="font-size: 15px; font-weight: 500">{{col.label}}</span><span style="min-width: 22px; height: 22px; padding: 0 7px; box-sizing: border-box; border-radius: 11px; background: {{t.soft}}; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center">{{col.count}}</span><span style="margin-left: auto; font-size: 13px; color: {{t.sub}}; font-variant-numeric: tabular-nums">{{col.total}}</span></div>
+<sc-for list="{{col.cards}}" as="p" hint-placeholder-count="2">
+<button type="button" onClick="{{p.open}}" style="position: relative; padding: 0; border: 0; border-radius: 16px; overflow: hidden; background: {{t.card}}; color: {{t.text}}; text-align: left; font: inherit; cursor: pointer; display: flex; flex-direction: column">
+<span aria-hidden="true" style="{{p.cover}}"><sc-if value="{{p.hasPhoto}}" hint-placeholder-val="{{ false }}"><img src="{{p.photo}}" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover"></sc-if><sc-if value="{{p.noPhoto}}" hint-placeholder-val="{{ true }}"><span style="position: absolute; inset: 10px 12px 8px"><dc-import name="Illustration" kind="{{p.kind}}" dark="{{dark}}" accent="{{accent}}" hint-size="100%,100%"></dc-import></span></sc-if></span>
+<span style="padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 15px; font-weight: 500; line-height: 20px">{{p.name}}</span>
+<span style="font-size: 13px; color: {{t.sub}}">{{p.sub}}</span>
+<sc-if value="{{p.hasGauge}}" hint-placeholder-val="{{ true }}"><span style="position: relative; display: block; height: 5px; border-radius: 3px; background: {{t.soft}}; margin: 6px 0 2px"><span style="{{p.bar}}"></span><span style="{{p.floorMark}}"></span></span></sc-if>
+<span style="display: flex; justify-content: space-between; gap: 8px; font-size: 13px"><span style="font-variant-numeric: tabular-nums">{{p.amount}}</span><span style="{{p.noteStyle}}">{{p.note}}</span></span>
+</span>
+</button>
+</sc-for>
+<sc-if value="{{col.empty}}" hint-placeholder-val="{{ false }}"><div style="height: 84px; border-radius: 16px; border: 1.5px dashed {{t.soft}}; display: flex; align-items: center; justify-content: center; font-size: 13px; color: {{t.sub}}">Aucun projet</div></sc-if>
+</div>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{isCalendar}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; gap: 16px; margin-top: 14px; align-items: flex-start">
+<section aria-label="Calendrier des échéances" style="flex: 3 1 640px; min-width: 0; background: {{t.card}}; border-radius: 16px; padding: 18px 18px 14px">
+<div style="display: flex; align-items: center; gap: 10px; margin-bottom: 14px">
+<span style="font-size: 20px; font-weight: 500; letter-spacing: -0.3px; text-transform: capitalize">{{cal.label}}</span>
+<button type="button" onClick="{{cal.prev}}" aria-label="Mois précédent" style="margin-left: auto; width: 36px; height: 36px; border: 0; border-radius: 18px; background: {{t.soft}}; color: {{t.text}}; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button>
+<button type="button" onClick="{{cal.today}}" style="height: 36px; padding: 0 14px; border: 0; border-radius: 18px; background: {{t.soft}}; color: {{t.text}}; font-size: 14px; font-weight: 500; cursor: pointer">Aujourd'hui</button>
+<button type="button" onClick="{{cal.next}}" aria-label="Mois suivant" style="width: 36px; height: 36px; border: 0; border-radius: 18px; background: {{t.soft}}; color: {{t.text}}; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></button>
+</div>
+<div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; font-size: 12px; color: {{t.sub}}; padding: 0 2px 6px"><sc-for list="{{cal.weekdays}}" as="w" hint-placeholder-count="7"><span style="padding-left: 6px">{{w}}</span></sc-for></div>
+<div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px">
+<sc-for list="{{cal.days}}" as="d" hint-placeholder-count="35">
+<div style="{{d.style}}">
+<span style="{{d.numStyle}}">{{d.num}}</span>
+<sc-for list="{{d.events}}" as="ev" hint-placeholder-count="1"><button type="button" onClick="{{ev.open}}" title="{{ev.title}}" style="{{ev.style}}">{{ev.label}}</button></sc-for>
+</div>
+</sc-for>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 16px; margin-top: 14px; font-size: 13px; color: {{t.sub}}"><sc-for list="{{cal.legend}}" as="l" hint-placeholder-count="3"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="{{l.swatch}}"></span>{{l.label}}</span></sc-for></div>
+</section>
+<section style="flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+<div style="background: {{t.card}}; border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 14px; color: {{t.sub}}">À verser ce mois-ci</span><span style="font-size: 28px; font-weight: 500; letter-spacing: -0.6px; font-variant-numeric: tabular-nums">{{cal.monthTotal}}</span><span style="font-size: 14px; color: {{t.sub}}">{{cal.monthSub}}</span></div>
+<div style="font-size: 14px; color: {{t.sub}}; padding: 4px 4px 0">En retard</div>
+<div style="background: {{t.card}}; border-radius: 16px; padding: 4px 0">
+<sc-for list="{{cal.late}}" as="ev" hint-placeholder-count="1"><button type="button" onClick="{{ev.open}}" style="width: 100%; padding: 12px 18px; border: 0; background: transparent; color: {{t.text}}; font: inherit; text-align: left; display: flex; flex-direction: column; gap: 2px; cursor: pointer"><span style="font-size: 15px">{{ev.project}}</span><span style="font-size: 13px; color: {{red}}">{{ev.lateText}}</span></button></sc-for>
+<sc-if value="{{cal.noLate}}" hint-placeholder-val="{{ false }}"><div style="padding: 12px 18px; font-size: 14px; color: {{t.sub}}">Aucun retard</div></sc-if>
+</div>
+<div style="font-size: 14px; color: {{t.sub}}; padding: 4px 4px 0">Prochaines échéances</div>
+<div style="background: {{t.card}}; border-radius: 16px; padding: 4px 0">
+<sc-for list="{{cal.upcoming}}" as="ev" hint-placeholder-count="3"><button type="button" onClick="{{ev.open}}" style="width: 100%; padding: 10px 18px; border: 0; background: transparent; color: {{t.text}}; font: inherit; text-align: left; display: flex; align-items: center; gap: 12px; cursor: pointer"><span style="width: 40px; flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; line-height: 1.1"><span style="font-size: 17px; font-weight: 500">{{ev.day}}</span><span style="font-size: 11px; color: {{t.sub}}">{{ev.mon}}</span></span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ev.project}}</span><span style="font-size: 13px; color: {{t.sub}}">{{ev.kind}}</span></span><span style="font-size: 14px; font-variant-numeric: tabular-nums">{{ev.amount}}</span></button></sc-for>
+</div>
+</section>
+</div>
+</sc-if>
+
+<sc-if value="{{isStatement}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 22px; margin-top: 18px">
+<sc-for list="{{days}}" as="d" hint-placeholder-count="3">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 0 4px"><span style="font-size: 16px; font-weight: 500">{{d.label}}</span><span style="font-size: 14px; color: {{t.sub}}; font-variant-numeric: tabular-nums">{{d.total}}</span></div>
+<section aria-label="{{d.label}}" style="background: {{t.card}}; border-radius: 16px; padding: 4px 0">
+<sc-for list="{{d.rows}}" as="r" hint-placeholder-count="3">
+<a href="#" onClick="{{r.open}}" style="display: flex; align-items: center; gap: 14px; padding: 12px 20px; color: {{t.text}}; text-decoration: none">
+<span aria-hidden="true" style="{{r.iconStyle}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="{{r.icon}}"></path></svg></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.label}}</span><span style="font-size: 14px; color: {{t.sub}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.sub}}</span></span>
+<span style="display: flex; flex-direction: column; align-items: flex-end; gap: 1px"><span style="{{r.amountStyle}}">{{r.amount}}</span><span style="{{r.statusStyle}}">{{r.status}}</span></span>
+</a>
+</sc-for>
+</section>
+</div>
+</sc-for>
+<sc-if value="{{noDays}}" hint-placeholder-val="{{ false }}"><section style="padding: 56px 20px; border-radius: 16px; background: {{t.card}}; text-align: center; font-size: 15px; color: {{t.sub}}">Aucun mouvement pour ce filtre.</section></sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{isPayout}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; gap: 16px; margin-top: 14px; align-items: stretch">
+<section aria-label="{{pay.label}}" style="flex: 1 1 340px; min-width: 0; background: {{t.invBg}}; color: {{t.invFg}}; border-radius: 16px; padding: 22px; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 15px; opacity: 0.7">{{pay.label}}</span>
+<span style="font-size: 40px; font-weight: 500; letter-spacing: -1px; font-variant-numeric: tabular-nums">{{pay.amount}}</span>
+<span style="font-size: 15px; opacity: 0.7">{{pay.sub}}</span>
+<span style="flex: 1; min-height: 18px"></span>
+<sc-if value="{{pay.idle}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{pay.start}}" style="height: 50px; border: 0; border-radius: 25px; background: {{t.invFg}}; color: {{t.invBg}}; font-size: 15px; font-weight: 500; cursor: pointer">{{pay.cta}}</button></sc-if>
+<sc-if value="{{pay.confirming}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column; gap: 10px"><span style="font-size: 14px; opacity: 0.8">Par sécurité, une seconde personne doit valider. Laetitia B. recevra la demande et confirmera le versement.</span><div style="display: flex; gap: 8px"><button type="button" onClick="{{pay.confirm}}" style="flex: 1; height: 46px; border: 0; border-radius: 23px; background: {{t.invFg}}; color: {{t.invBg}}; font-size: 15px; font-weight: 500; cursor: pointer">Envoyer pour validation</button><button type="button" onClick="{{pay.cancel}}" style="height: 46px; padding: 0 18px; border: 0; border-radius: 23px; background: {{t.toastBtn}}; color: {{t.invFg}}; font-size: 15px; cursor: pointer">Annuler</button></div></div></sc-if>
+<sc-if value="{{pay.sent}}" hint-placeholder-val="{{ false }}"><div style="display: flex; align-items: center; gap: 10px; height: 50px; padding: 0 16px; border-radius: 25px; background: {{t.toastBtn}}; font-size: 15px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>En attente de la validation de Laetitia B.</div></sc-if>
+</section>
+<section aria-label="Détail" style="flex: 2 1 520px; min-width: 0; background: {{t.card}}; border-radius: 16px; padding: 18px 20px 10px">
+<span style="font-size: 15px; color: {{t.sub}}">{{pay.detailTitle}}</span>
+<sc-for list="{{pay.groups}}" as="g" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid {{t.line}}">
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px"><span style="display: flex; justify-content: space-between; gap: 10px; font-size: 15px"><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{g.name}}</span><span style="font-variant-numeric: tabular-nums; font-weight: 500">{{g.amount}}</span></span><span style="display: block; height: 6px; border-radius: 3px; background: {{t.soft}}"><span style="{{g.bar}}"></span></span><span style="font-size: 13px; color: {{t.sub}}">{{g.sub}}</span></span>
+<sc-if value="{{g.hasAction}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{g.run}}" style="{{g.btnStyle}}">{{g.action}}</button></sc-if>
+</div>
+</sc-for>
+</section>
+</div>
+</sc-if>
+
+<sc-if value="{{isFeed}}" hint-placeholder-val="{{ false }}">
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin-top: 14px">
+<sc-for list="{{feed}}" as="a" hint-placeholder-count="4">
+<button type="button" onClick="{{a.open}}" style="padding: 0; border: 0; border-radius: 16px; overflow: hidden; background: {{t.card}}; color: {{t.text}}; text-align: left; font: inherit; cursor: pointer; display: flex; flex-direction: column">
+<span aria-hidden="true" style="{{a.cover}}"><sc-if value="{{a.hasPhoto}}" hint-placeholder-val="{{ false }}"><img src="{{a.photo}}" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover"></sc-if><sc-if value="{{a.noPhoto}}" hint-placeholder-val="{{ true }}"><span style="position: absolute; inset: 10px 16px 4px"><dc-import name="Illustration" kind="{{a.kind}}" dark="{{dark}}" accent="{{accent}}" hint-size="100%,100%"></dc-import></span></sc-if><span style="{{a.chipStyle}}">{{a.status}}</span></span>
+<span style="padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; color: {{t.sub}}">{{a.project}}</span><span style="font-size: 17px; font-weight: 500; line-height: 22px">{{a.title}}</span><span style="font-size: 14px; color: {{t.sub}}">{{a.sub}}</span><span style="font-size: 13px; color: {{t.sub}}; margin-top: 6px">{{a.date}}</span></span>
+</button>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{isCards}}" hint-placeholder-val="{{ false }}">
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; margin-top: 14px">
+<sc-for list="{{cards}}" as="c" hint-placeholder-count="4">
+<button type="button" onClick="{{c.open}}" style="padding: 18px; border: 0; border-radius: 16px; background: {{t.card}}; color: {{t.text}}; text-align: left; font: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 16px">
+<span style="display: flex; align-items: center; gap: 12px"><span aria-hidden="true" style="width: 48px; height: 48px; flex: 0 0 auto; border-radius: 14px; background: {{t.invBg}}; color: {{t.invFg}}; font-size: 16px; font-weight: 600; display: flex; align-items: center; justify-content: center">{{c.mono}}</span><span style="display: flex; flex-direction: column; gap: 1px; min-width: 0"><span style="font-size: 16px; font-weight: 500">{{c.name}}</span><span style="font-size: 13px; color: {{t.sub}}">{{c.sub}}</span></span></span>
+<span style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px"><span style="padding: 10px 12px; border-radius: 12px; background: {{t.soft2}}; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: {{t.sub}}">Montant levé</span><span style="font-size: 17px; font-weight: 500; font-variant-numeric: tabular-nums">{{c.raised}}</span></span><span style="padding: 10px 12px; border-radius: 12px; background: {{t.soft2}}; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: {{t.sub}}">Projets</span><span style="font-size: 17px; font-weight: 500">{{c.projects}}</span></span></span>
+<span style="font-size: 14px; color: {{t.sub}}">Contact · {{c.contact}}</span>
+</button>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{isBoard}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; gap: 16px; margin-top: 14px; align-items: stretch">
+<section aria-label="Meilleurs parrains" style="flex: 2 1 520px; min-width: 0; background: {{t.card}}; border-radius: 16px; padding: 16px 0 6px">
+<span style="display: block; padding: 0 20px 6px; font-size: 15px; color: {{t.sub}}">Meilleurs parrains · 30 jours</span>
+<sc-for list="{{board}}" as="b" hint-placeholder-count="5"><div style="position: relative; overflow: hidden; display: flex; align-items: center; gap: 14px; padding: 12px 20px"><span style="{{b.rankStyle}}">{{b.rank}}</span><span aria-hidden="true" style="width: 40px; height: 40px; flex: 0 0 auto; border-radius: 20px; background: {{t.soft}}; font-size: 13px; font-weight: 500; display: flex; align-items: center; justify-content: center">{{b.ini}}</span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 16px">{{b.name}}</span><span style="font-size: 14px; color: {{t.sub}}">{{b.sub}}</span></span><span style="font-size: 15px; font-variant-numeric: tabular-nums">{{b.bonus}}</span></div></sc-for>
+</section>
+<section style="flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<sc-for list="{{boardStats}}" as="s" hint-placeholder-count="3"><div style="flex: 1; background: {{t.card}}; border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 14px; color: {{t.sub}}">{{s.k}}</span><span style="font-size: 26px; font-weight: 500; letter-spacing: -0.5px; font-variant-numeric: tabular-nums">{{s.v}}</span></div></sc-for>
+</section>
+</div>
+</sc-if>
+
+<sc-if value="{{showTable}}" hint-placeholder-val="{{ true }}">
+<section aria-label="{{pageTitle}}" style="margin-top: 14px; background: {{t.card}}; border-radius: 16px; padding: 6px 0; overflow-x: auto">
+<table style="width: 100%; min-width: 820px; border-collapse: collapse; font-size: 15px">
+<thead><tr style="color: {{t.sub}}; font-size: 13px">
+<sc-for list="{{cols}}" as="c" hint-placeholder-count="5"><th scope="col" style="{{c.th}}">{{c.label}}</th></sc-for>
+</tr></thead>
+<tbody>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+<tr onClick="{{r.open}}" style="border-top: 1px solid {{t.line}}; cursor: pointer">
+<sc-for list="{{r.cells}}" as="c" hint-placeholder-count="5">
+<td style="{{c.td}}"><span style="{{c.wrap}}"><span aria-hidden="true" style="{{c.iniStyle}}">{{c.ini}}</span><span style="display: flex; flex-direction: column; gap: 1px; min-width: 0"><span style="{{c.mainStyle}}">{{c.main}}</span><span style="{{c.subStyle}}">{{c.sub}}</span></span></span></td>
+</sc-for>
+</tr>
+</sc-for>
+</tbody>
+</table>
+<sc-if value="{{noRows}}" hint-placeholder-val="{{ false }}"><div style="padding: 56px 20px; text-align: center; font-size: 15px; color: {{t.sub}}">{{emptyText}}</div></sc-if>
+<div style="display: flex; align-items: center; gap: 8px; padding: 12px 20px 8px; border-top: 1px solid {{t.line}}; font-size: 14px; color: {{t.sub}}">
+<span style="margin-right: auto">{{pageLabel}}</span>
+<button type="button" aria-label="Page précédente" style="width: 36px; height: 36px; border: 0; border-radius: 18px; background: {{t.soft}}; color: {{t.text}}; display: flex; align-items: center; justify-content: center; opacity: 0.4"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button>
+<button type="button" aria-label="Page suivante" style="width: 36px; height: 36px; border: 0; border-radius: 18px; background: {{t.soft}}; color: {{t.text}}; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></button>
+</div>
+</section>
+</sc-if>
+
+<sc-if value="{{isSettings}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 24px; margin-top: 18px; max-width: 760px">
+<sc-for list="{{groups}}" as="grp" hint-placeholder-count="2">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 15px; color: {{t.sub}}; padding: 0 4px">{{grp.title}}</span>
+<section aria-label="{{grp.title}}" style="background: {{t.card}}; border-radius: 16px; padding: 4px 20px">
+<sc-for list="{{grp.fields}}" as="f" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 16px; min-height: 60px; border-top: {{f.border}}">
+<label for="{{f.id}}" style="flex: 1; font-size: 16px">{{f.label}}</label>
+<sc-if value="{{f.isText}}" hint-placeholder-val="{{ true }}"><input id="{{f.id}}" type="text" value="{{f.value}}" onInput="{{f.input}}" style="width: 220px; height: 42px; box-sizing: border-box; padding: 0 14px; border: 0; border-radius: 12px; background: {{t.soft2}}; color: {{t.text}}; font-size: 15px; text-align: right; outline: none"></sc-if>
+<sc-if value="{{f.isSwitch}}" hint-placeholder-val="{{ false }}"><button id="{{f.id}}" type="button" role="switch" aria-checked="{{f.checked}}" onClick="{{f.flip}}" style="{{f.track}}"><span style="{{f.knob}}"></span></button></sc-if>
+</div>
+</sc-for>
+</section>
+</div>
+</sc-for>
+<div style="display: flex; gap: 10px">
+<button type="button" onClick="{{save}}" style="height: 48px; padding: 0 24px; border: 0; border-radius: 24px; background: {{t.invBg}}; color: {{t.invFg}}; font-size: 15px; font-weight: 500; cursor: pointer">Enregistrer</button>
+<button type="button" onClick="{{reset}}" style="height: 48px; padding: 0 20px; border: 0; border-radius: 24px; background: {{t.card}}; color: {{t.text}}; font-size: 15px; font-weight: 500; cursor: pointer">Annuler</button>
+</div>
+</div>
+</sc-if>
+</sc-if>
+</div>
+</main>
+
+<sc-if value="{{projOpen}}" hint-placeholder-val="{{ false }}">
+<div onClick="{{closeProj}}" aria-hidden="true" style="position: fixed; inset: 0; background: {{t.scrim}}; z-index: 20"></div>
+<aside aria-label="Fiche projet" style="position: fixed; top: 16px; right: 16px; bottom: 16px; width: 620px; max-width: calc(100vw - 32px); box-sizing: border-box; overflow-y: auto; z-index: 21; background: {{t.panel}}; border-radius: 24px; padding: 0 0 20px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 20px 60px rgba(0,0,0,0.18)">
+<div style="{{proj.cover}}"><sc-if value="{{proj.hasPhoto}}" hint-placeholder-val="{{ false }}"><img src="{{proj.photo}}" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover"></sc-if><sc-if value="{{proj.noPhoto}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="position: absolute; inset: 14px 40px 6px"><dc-import name="Illustration" kind="{{proj.kind}}" dark="{{dark}}" accent="{{accent}}" hint-size="100%,100%"></dc-import></span></sc-if>
+<button type="button" onClick="{{closeProj}}" aria-label="Fermer" style="position: absolute; top: 16px; left: 16px; width: 40px; height: 40px; border: 0; border-radius: 20px; background: {{t.card}}; color: {{t.text}}; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+</div>
+<div style="padding: 0 20px; display: flex; flex-direction: column; gap: 4px"><span style="{{proj.chipStyle}}">{{proj.status}}</span><span style="font-size: 26px; font-weight: 500; letter-spacing: -0.5px; margin-top: 6px">{{proj.name}}</span><span style="font-size: 15px; color: {{t.sub}}">{{proj.sub}}</span></div>
+<div role="tablist" aria-label="Sections du projet" style="display: flex; gap: 4px; margin: 0 20px; padding: 3px; border-radius: 20px; background: {{t.soft}}; overflow-x: auto"><sc-for list="{{proj.tabs}}" as="tb" hint-placeholder-count="5"><button type="button" role="tab" aria-selected="{{tb.selected}}" onClick="{{tb.pick}}" style="{{tb.style}}">{{tb.label}}</button></sc-for></div>
+<sc-if value="{{proj.isCollecte}}" hint-placeholder-val="{{ true }}">
+<div style="margin: 0 20px; background: {{t.card}}; border-radius: 16px; padding: 18px 18px 8px">
+<div style="font-size: 32px; font-weight: 500; letter-spacing: -0.8px; font-variant-numeric: tabular-nums">{{proj.raised}}</div>
+<div style="font-size: 15px; color: {{t.sub}}; margin: 2px 0 12px">{{proj.raisedSub}}</div>
+<span style="position: relative; display: block; height: 8px; border-radius: 4px; background: {{t.soft}}; margin-bottom: 6px"><span style="{{proj.bar}}"></span><span style="{{proj.floorMark}}"></span></span>
+<div style="display: flex; justify-content: space-between; font-size: 13px; color: {{t.sub}}; margin-bottom: 8px"><span>0 €</span><span>{{proj.floorLabel}}</span><span>{{proj.capLabel}}</span></div>
+<sc-for list="{{proj.kv}}" as="r" hint-placeholder-count="5"><div style="display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; font-size: 15px; border-top: 1px solid {{t.line}}"><span style="color: {{t.sub}}">{{r.k}}</span><span style="font-variant-numeric: tabular-nums">{{r.v}}</span></div></sc-for>
+</div>
+</sc-if>
+<sc-if value="{{proj.isList}}" hint-placeholder-val="{{ false }}">
+<div style="margin: 0 20px; background: {{t.card}}; border-radius: 16px; padding: 4px 0">
+<sc-for list="{{proj.rows}}" as="r" hint-placeholder-count="3"><div style="display: flex; align-items: center; gap: 12px; padding: 12px 18px; border-bottom: 1px solid {{t.line}}"><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.left}}</span><span style="font-size: 13px; color: {{t.sub}}">{{r.sub}}</span></span><span style="font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap">{{r.right}}</span><span style="{{r.chipStyle}}">{{r.chip}}</span></div></sc-for>
+<sc-if value="{{proj.noRows}}" hint-placeholder-val="{{ false }}"><div style="padding: 20px 18px; font-size: 14px; color: {{t.sub}}">{{proj.emptyText}}</div></sc-if>
+</div>
+</sc-if>
+<div style="display: flex; gap: 8px; margin: 0 20px"><sc-for list="{{proj.actions}}" as="a" hint-placeholder-count="2"><button type="button" onClick="{{a.run}}" style="{{a.style}}">{{a.label}}</button></sc-for></div>
+</aside>
+</sc-if>
+
+<sc-if value="{{evOpen}}" hint-placeholder-val="{{ false }}">
+<div onClick="{{closeEv}}" aria-hidden="true" style="position: fixed; inset: 0; background: {{t.scrim}}; z-index: 20"></div>
+<aside aria-label="Échéance" style="position: fixed; top: 16px; right: 16px; bottom: 16px; width: 420px; max-width: calc(100vw - 32px); box-sizing: border-box; overflow-y: auto; z-index: 21; background: {{t.panel}}; border-radius: 24px; padding: 20px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 20px 60px rgba(0,0,0,0.18)">
+<button type="button" onClick="{{closeEv}}" aria-label="Fermer" style="width: 40px; height: 40px; border: 0; border-radius: 20px; background: {{t.card}}; color: {{t.text}}; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="{{ev.chipStyle}}">{{ev.status}}</span><span style="font-size: 24px; font-weight: 500; letter-spacing: -0.4px; margin-top: 6px">{{ev.project}}</span><span style="font-size: 15px; color: {{t.sub}}">{{ev.kind}} · {{ev.dateLong}}</span></div>
+<div style="background: {{t.card}}; border-radius: 16px; padding: 16px 18px 6px">
+<div style="font-size: 30px; font-weight: 500; letter-spacing: -0.8px; font-variant-numeric: tabular-nums">{{ev.amount}}</div>
+<div style="font-size: 15px; color: {{t.sub}}; margin: 2px 0 8px">Montant dû par le promoteur</div>
+<sc-for list="{{ev.kv}}" as="r" hint-placeholder-count="4"><div style="display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; font-size: 15px; border-top: 1px solid {{t.line}}"><span style="color: {{t.sub}}">{{r.k}}</span><span style="font-variant-numeric: tabular-nums">{{r.v}}</span></div></sc-for>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px"><sc-for list="{{ev.actions}}" as="a" hint-placeholder-count="2"><button type="button" onClick="{{a.run}}" style="{{a.style}}">{{a.label}}</button></sc-for></div>
+</aside>
+</sc-if>
+
+<sc-if value="{{edOpen}}" hint-placeholder-val="{{ false }}">
+<div onClick="{{closeEd}}" aria-hidden="true" style="position: fixed; inset: 0; background: {{t.scrim}}; z-index: 20"></div>
+<aside aria-label="Éditeur d'actualité" style="position: fixed; top: 16px; right: 16px; bottom: 16px; width: 640px; max-width: calc(100vw - 32px); box-sizing: border-box; overflow-y: auto; z-index: 21; background: {{t.panel}}; border-radius: 24px; padding: 20px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 20px 60px rgba(0,0,0,0.18)">
+<div style="display: flex; align-items: center; gap: 10px">
+<button type="button" onClick="{{closeEd}}" aria-label="Fermer" style="width: 40px; height: 40px; border: 0; border-radius: 20px; background: {{t.card}}; color: {{t.text}}; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+<span style="font-size: 20px; font-weight: 500">{{ed.heading}}</span>
+<div role="group" aria-label="Mode" style="margin-left: auto; display: flex; padding: 3px; border-radius: 20px; background: {{t.soft}}"><sc-for list="{{ed.modes}}" as="m" hint-placeholder-count="2"><button type="button" aria-pressed="{{m.pressed}}" onClick="{{m.pick}}" style="{{m.style}}">{{m.label}}</button></sc-for></div>
+</div>
+<sc-if value="{{ed.editing}}" hint-placeholder-val="{{ true }}">
+<div style="background: {{t.card}}; border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 14px">
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: {{t.sub}}">Projet<select value="{{ed.project}}" onChange="{{ed.setProject}}" style="height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: {{t.soft2}}; color: {{t.text}}; font-size: 15px"><sc-for list="{{ed.projects}}" as="p" hint-placeholder-count="4"><option value="{{p.value}}">{{p.value}}</option></sc-for></select></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: {{t.sub}}">Titre<input type="text" value="{{ed.title}}" onInput="{{ed.setTitle}}" placeholder="Ex. Démarrage du gros œuvre" style="height: 48px; padding: 0 14px; border: 0; border-radius: 12px; background: {{t.soft2}}; color: {{t.text}}; font-size: 17px; font-weight: 500"></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: {{t.sub}}">Texte<textarea value="{{ed.body}}" onInput="{{ed.setBody}}" rows="8" placeholder="Racontez l'avancement aux investisseurs…" style="padding: 12px 14px; border: 0; border-radius: 12px; background: {{t.soft2}}; color: {{t.text}}; font-size: 15px; line-height: 1.55; font-family: inherit; resize: vertical"></textarea></label>
+<div style="display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 12px; border: 1.5px dashed {{t.soft}}; font-size: 14px; color: {{t.sub}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16l4-4 4 4 3-3 5 5M4 4h16v16H4zM9 9h.01"></path></svg>Glissez des photos du chantier ici</div>
+</div>
+</sc-if>
+<sc-if value="{{ed.previewing}}" hint-placeholder-val="{{ false }}">
+<div style="background: {{t.card}}; border-radius: 16px; overflow: hidden">
+<div style="{{ed.cover}}"></div>
+<div style="padding: 20px 22px; display: flex; flex-direction: column; gap: 8px"><span style="font-size: 13px; color: {{t.sub}}">{{ed.project}} · Actualité du projet</span><span style="font-size: 24px; font-weight: 500; letter-spacing: -0.4px">{{ed.titleShown}}</span><span style="font-size: 15px; line-height: 1.6; white-space: pre-line">{{ed.bodyShown}}</span></div>
+</div>
+<span style="font-size: 13px; color: {{t.sub}}; padding: 0 4px">Aperçu tel que le verront les investisseurs du projet.</span>
+</sc-if>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" onClick="{{ed.publish}}" style="flex: 1; height: 48px; border: 0; border-radius: 24px; background: {{t.invBg}}; color: {{t.invFg}}; font-size: 15px; font-weight: 500; cursor: pointer">Publier</button>
+<button type="button" onClick="{{ed.schedule}}" style="height: 48px; padding: 0 18px; border: 0; border-radius: 24px; background: {{t.card}}; color: {{t.text}}; font-size: 15px; font-weight: 500; cursor: pointer">Programmer</button>
+<button type="button" onClick="{{ed.draft}}" style="height: 48px; padding: 0 18px; border: 0; border-radius: 24px; background: {{t.card}}; color: {{t.text}}; font-size: 15px; font-weight: 500; cursor: pointer">Brouillon</button>
+</div>
+</aside>
+</sc-if>
+
+<sc-if value="{{panelOpen}}" hint-placeholder-val="{{ false }}">
+<div onClick="{{closePanel}}" aria-hidden="true" style="position: fixed; inset: 0; background: {{t.scrim}}; z-index: 20"></div>
+<aside aria-label="Détail" style="position: fixed; top: 16px; right: 16px; bottom: 16px; width: 420px; max-width: calc(100vw - 32px); box-sizing: border-box; overflow-y: auto; z-index: 21; background: {{t.panel}}; border-radius: 24px; padding: 20px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 20px 60px rgba(0,0,0,0.18)">
+<div style="display: flex; align-items: flex-start; justify-content: space-between">
+<button type="button" onClick="{{closePanel}}" aria-label="Fermer" style="width: 40px; height: 40px; border: 0; border-radius: 20px; background: {{t.card}}; color: {{t.text}}; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+<span aria-hidden="true" style="width: 56px; height: 56px; border-radius: 28px; background: {{t.card}}; font-size: 18px; font-weight: 500; display: flex; align-items: center; justify-content: center">{{panel.ini}}</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 24px; font-weight: 500; letter-spacing: -0.4px">{{panel.title}}</span><span style="font-size: 15px; color: {{t.sub}}">{{panel.sub}}</span></div>
+<div style="background: {{t.card}}; border-radius: 16px; padding: 6px 18px">
+<sc-for list="{{panel.kv}}" as="r" hint-placeholder-count="4"><div style="display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; font-size: 15px"><span style="color: {{t.sub}}">{{r.k}}</span><span style="{{r.vStyle}}">{{r.v}}</span></div></sc-for>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px; margin-top: 4px">
+<sc-for list="{{panel.actions}}" as="a" hint-placeholder-count="2"><button type="button" onClick="{{a.run}}" style="{{a.style}}">{{a.label}}</button></sc-for>
+</div>
+<sc-if value="{{panel.refusing}}" hint-placeholder-val="{{ false }}">
+<div style="background: {{t.card}}; border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 15px; font-weight: 500">Motif du refus</span>
+<div style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{panel.reasons}}" as="r" hint-placeholder-count="4"><button type="button" onClick="{{r.pick}}" style="height: 36px; padding: 0 14px; border: 1px solid {{t.soft}}; border-radius: 18px; background: transparent; color: {{t.text}}; font-size: 14px; cursor: pointer">{{r.label}}</button></sc-for></div>
+<button type="button" onClick="{{cancelRefuse}}" style="align-self: flex-start; height: 32px; padding: 0; border: 0; background: transparent; color: {{t.sub}}; font-size: 14px; cursor: pointer">Annuler</button>
+</div>
+</sc-if>
+<sc-if value="{{panel.hasCalls}}" hint-placeholder-val="{{ false }}">
+<div style="font-size: 14px; color: {{t.sub}}; padding: 8px 4px 0">Suivi des appels</div>
+<div style="background: {{t.card}}; border-radius: 16px; padding: 14px 18px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{panel.outcomes}}" as="o" hint-placeholder-count="4"><button type="button" onClick="{{o.pick}}" style="height: 34px; padding: 0 14px; border: 0; border-radius: 17px; background: {{t.soft}}; color: {{t.text}}; font-size: 14px; cursor: pointer">{{o.label}}</button></sc-for></div>
+<div style="display: flex; flex-direction: column; gap: 6px; border-top: 1px solid {{t.line}}; padding-top: 10px"><sc-for list="{{panel.log}}" as="l" hint-placeholder-count="2"><span style="font-size: 14px; color: {{t.sub}}">{{l.text}}</span></sc-for></div>
+</div>
+</sc-if>
+</aside>
+</sc-if>
+
+<sc-if value="{{toastOn}}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 30; display: flex; align-items: center; gap: 14px; height: 52px; padding: 0 8px 0 22px; border-radius: 26px; background: {{t.invBg}}; color: {{t.invFg}}; font-size: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); white-space: nowrap">{{toastText}}<button type="button" onClick="{{undoToast}}" style="height: 36px; padding: 0 14px; border: 0; border-radius: 18px; background: {{t.toastBtn}}; color: {{t.invFg}}; font-size: 14px; font-weight: 500; cursor: pointer">OK</button></div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"scale":{"editor":"range","default":80,"min":60,"max":100,"step":5,"unit":"%","section":"Général"},"page":{"editor":"enum","default":"Souscriptions","options":["Souscriptions","Documents KYC","Comptes bancaires","Projets","Bonus","Commissions","Échéances obligataires","Exports","Configuration du site","Synchronisations CRM"],"section":"Général"},"dark":{"editor":"boolean","default":false,"section":"Général"},"onNavigate":{"editor":null},"onToggleDark":{"editor":null},"halo":{"editor":"range","default":35,"min":0,"max":100,"step":5,"unit":"%","section":"Général"},"$preview":{"width":1440,"height":1400}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { projPage: null, views: {}, qOff: {}, qRefusing: false, projOpen: null, projTab: 'Collecte', calYM: [2026, 11], evOpen: null, evDone: {}, payStage: {}, paidGroups: {}, edOpen: false, ed: null, dark: null, page: props.page || 'Projets', scope: 'Tous', query: '', panel: null, toast: null, form: {}, done: {}, variant: null, refusing: false, calls: {}, techOpen: false };
+  }
+  checkOpenFlag() {
+    let k = null; try { k = window.localStorage.getItem('tokimo-open-project'); } catch (e) {}
+    if (!k) return; try { window.localStorage.removeItem('tokimo-open-project'); } catch (e) {}
+    this.setState({ projPage: k });
+  }
+  componentDidMount() { this.checkOpenFlag(); }
+  componentDidUpdate(prev) {
+    if (prev.page !== this.props.page) { this.setState({ projPage: null }); this.checkOpenFlag(); }
+    if (prev.page !== this.props.page) this.setState({ scope: 'Tous', query: '', panel: null, form: {}, variant: null, refusing: false, projOpen: null, evOpen: null, edOpen: false, qRefusing: false });
+  }
+  componentWillUnmount() { clearTimeout(this.timer); }
+  showToast(text) {
+    clearTimeout(this.timer);
+    this.setState({ toast: text });
+    this.timer = setTimeout(() => this.setState({ toast: null }), 4000);
+  }
+  renderVals() {
+    const P = this.props;
+    const st = this.state;
+    const accent = P.accent ?? '#7F84F6';
+    const ink = P.ink ?? '#191C1F';
+    const green = P.green ?? '#61CEA6';
+    const red = P.red ?? '#DC575D';
+    const dark = typeof P.onToggleDark === 'function' ? !!P.dark : (st.dark ?? (P.dark ?? false));
+    const halo = (P.halo ?? 35) / 100;
+    const hex6 = (c) => (typeof c === 'string' && /^#[0-9a-fA-F]{6}/.test(c)) ? c.slice(0, 7) : c;
+    const a2 = (x) => Math.round(Math.max(0, Math.min(1, x)) * 255).toString(16).padStart(2, '0');
+    const tint = (c, a) => /^#[0-9a-fA-F]{6}/.test(c || '') ? hex6(c) + a2(a) : c;
+    const t = dark
+      ? { bg: P.darkBg ?? '#000000', card: ink, soft: P.darkSoft ?? '#2A2D31', soft2: '#22252A', panel: '#0E1012', text: '#FFFFFF', sub: P.darkSub ?? '#8B8E94', logo: '#FFFFFF', invBg: '#FFFFFF', invFg: ink, navOn: P.darkSoft ?? '#2A2D31', ghostTop: 'rgba(255,255,255,0.13)', ghostBottom: 'rgba(255,255,255,0)', scrim: 'rgba(0,0,0,0.55)', toastBtn: 'rgba(0,0,0,0.10)', line: 'rgba(255,255,255,0.08)' }
+      : { bg: P.lightBg ?? '#F5F5F6', card: P.lightCard ?? '#FFFFFF', soft: P.lightSoft ?? '#EBEBED', soft2: '#F5F5F6', panel: '#EFEFF1', text: ink, sub: P.lightSub ?? '#6E6E73', logo: '#000000', invBg: ink, invFg: '#FFFFFF', navOn: P.lightCard ?? '#FFFFFF', ghostTop: 'rgba(25,28,31,0.11)', ghostBottom: 'rgba(25,28,31,0)', scrim: 'rgba(25,28,31,0.25)', toastBtn: 'rgba(255,255,255,0.16)', line: 'rgba(25,28,31,0.07)' };
+    t.hover = dark ? 'rgba(255,255,255,0.045)' : 'rgba(25,28,31,0.028)'; t.ring = dark ? 'rgba(255,255,255,0.55)' : 'rgba(25,28,31,0.45)'; t.shadow = dark ? 'rgba(0,0,0,0.5)' : 'rgba(25,28,31,0.08)'; t.btnHover = dark ? 'brightness(1.14)' : 'brightness(0.955)';
+    t.zoom = String((P.scale ?? 80) / 100); t.minH = Math.round(10000 / (P.scale ?? 80)) + 'vh';
+    t.glow = tint(accent, halo * (dark ? 0.8 : 1));
+    const pill = (on) => 'height: 32px; padding: 0 14px; border: 0; border-radius: 16px; font-size: 14px; font-weight: 500; cursor: pointer; ' + (on ? 'background: ' + t.card + '; color: ' + t.text + ';' : 'background: transparent; color: ' + t.sub + ';');
+    const fmt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+
+    const navItems = [
+      ['Tableau de bord', 'M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z', false, ''],
+      ['Utilisateurs', 'M16 20v-1a4 4 0 00-4-4H6a4 4 0 00-4 4v1M9 11a4 4 0 100-8 4 4 0 000 8M22 20v-1a4 4 0 00-3-3.9M16 3.1a4 4 0 010 7.8', true, '67'],
+      ['Projets', 'M4 21V8l8-5 8 5v13M9 21v-6h6v6', false, ''],
+      ['Exports', 'M4 17v3h16v-3M12 3v12M7 8l5-5 5 5', false, ''],
+      ['Plateforme', 'M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 01-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 010-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 014 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 010 4h-.1a1.7 1.7 0 00-1.5 1z', false, '']
+    ];
+    // ---- Contenu des pages (chiffres réels repris de l'admin quand connus, le reste en exemple, noms fictifs) ----
+    const PAGES = {
+      'Profils': { section: 'Utilisateurs', title: 'Profils', total: '34 475', scopeCol: 3,
+        kpis: [['Profils', '34 475', ''], ['KYC à renouveler', '63', 'red'], ['Personnes morales', '1 912', '']],
+        scopes: [['Tous', '34 475'], ['Validé', ''], ['À renouveler', '63'], ['Incomplet', '']],
+        cols: [['Profil', 'user'], ['Type', 'muted'], ['Ville', 'muted'], ['Statut KYC', 'chip'], ['Expiration KYC', 'muted']],
+        rows: [['Clara Vernisse|clara.vernisse@exemple.test', 'Personne physique', 'Lyon', 'Validé', '14/03/2028'], ['Adrien Castelroc|a.castelroc@exemple.test', 'Personne physique', 'Nice', 'À renouveler', '28/11/2026'], ['SCI Les Arbousiers|contact@sci-arbousiers.exemple.test', 'Personne morale', 'Marseille', 'Validé', '02/06/2027'], ['Théo Calmant|theo.calmant@exemple.test', 'Personne physique', 'Paris', 'Incomplet', '—'], ['Bastien Quérand|bastien.querand@exemple.test', 'Personne physique', 'Cannes', 'Validé', '09/01/2028'], ['Holding Montravel|e.montravel@holding-montravel.exemple.test', 'Personne morale', 'Toulon', 'À renouveler', '30/11/2026'], ['Romane Vallorée|romane.valloree@exemple.test', 'Personne physique', 'Bordeaux', 'Validé', '21/07/2027']],
+        actions: ['Demander un renouvellement', 'Ouvrir le profil'] },
+      'Porteurs de projet': { section: 'Utilisateurs', title: 'Porteurs de projet', total: '122', cta: 'Nouveau porteur', views: [['Cartes', 'cards'], ['Tableau', 'table']],
+        cols: [['Porteur', 'user'], ['Contact', 'muted'], ['Projets', 'num'], ['Montant levé', 'money']],
+        rows: [['Terrefial Promotion|SAS · Le Cannet', 'Anne Ricard', '4', '1 284 000 €'], ['Matelots Immobilier|SAS · Peypin', 'Bruno Lacaze', '2', '895 600 €'], ['Bellevue Développement|SARL · Var', 'Chloé Mercier', '1', '214 400 €'], ['Alliés Habitat|SAS · Villeurbanne', 'David Henry', '3', '1 062 800 €'], ['Riviera Patrimoine|SAS · Tourrette-Levens', 'Élise Morel', '2', '655 200 €'], ['Deux Rives Promotion|SAS · Montereau', 'Franck Leroy', '1', '480 000 €']],
+        actions: ['Ouvrir le porteur'] },
+      'Documents KYC': { section: 'Utilisateurs', title: 'Documents KYC', total: '14 509', scopeCol: 3, calls: true, views: [['File de traitement', 'queue'], ['Tableau', 'table']], queueStatus: 'Soumis',
+        kpis: [['Documents', '14 509', ''], ['À valider', '67', 'dark'], ['Refusés à relancer', '12', 'red'], ['Délai moyen de validation', '1,4 jour', '']],
+        scopes: [['Tous', '14 509'], ['Soumis', '67'], ['Refusé', '12'], ['Validé', '']],
+        cols: [['Utilisateur', 'user'], ['Document', 'text'], ['Soumis le', 'muted'], ['Statut', 'chip'], ['Motif du refus', 'muted']],
+        rows: [['Théo Calmant|theo.calmant@exemple.test', 'Pièce d’identité', '02/12/2026 · 14:12', 'Soumis', '—'], ['Yanis Kervallec|yanis.k@exemple.test', 'Justificatif de domicile', '02/12/2026 · 11:40', 'Soumis', '—'], ['Elsa Montravel|elsa.montravel@exemple.test', 'Pièce d’identité', '01/12/2026 · 18:03', 'Soumis', '—'], ['Holding Montravel|e.montravel@holding-montravel.exemple.test', 'Extrait Kbis', '01/12/2026 · 09:27', 'Soumis', '—'], ['Adrien Castelroc|a.castelroc@exemple.test', 'Pièce d’identité', '28/11/2026 · 16:55', 'Refusé', 'Document expiré'], ['Gaspard Lanvière|gaspard.lanviere@exemple.test', 'Justificatif de domicile', '27/11/2026 · 12:20', 'Refusé', 'Justificatif de plus de 3 mois'], ['Clara Vernisse|clara.vernisse@exemple.test', 'Justificatif de domicile', '27/11/2026 · 10:02', 'Validé', '—'], ['Lina Morvaux|lina.morvaux@exemple.test', 'Pièce d’identité', '26/11/2026 · 08:44', 'Validé', '—']],
+        log: { 4: ['30/11 · 15:20 · Message laissé'] },
+        reasons: ['Document illisible', 'Document expiré', 'Nom différent du titulaire', 'Justificatif de plus de 3 mois', 'Recto ou verso manquant'],
+        actionsByStatus: { 'Soumis': ['Valider', 'Refuser', 'Appeler'], 'Refusé': ['Appeler', 'Redemander le document'], 'Validé': ['Ouvrir le profil'] },
+        outcomes: [['Pas de réponse', null], ['Message laissé', null], ['À rappeler', null], ['Document renvoyé', 'Soumis']],
+        actions: ['Ouvrir le profil'] },
+      'Comptes bancaires': { section: 'Utilisateurs', title: 'Comptes bancaires', total: '5 865', scopeCol: 4, views: [['File de traitement', 'queue'], ['Tableau', 'table']], queueStatus: 'En attente',
+        kpis: [['Comptes', '5 865', ''], ['En attente', '41', 'dark'], ['Validés ce mois', '214', '']],
+        scopes: [['Tous', '5 865'], ['En attente', '41'], ['Validé', ''], ['Refusé', '']],
+        cols: [['Titulaire', 'user'], ['IBAN', 'mono'], ['Banque', 'muted'], ['Ajouté le', 'muted'], ['Statut', 'chip']],
+        rows: [['Gaspard Lanvière|gaspard.lanviere@exemple.test', 'FR76 •••• •••• 4417', 'Crédit Agricole', '30/11/2026', 'En attente'], ['Nora Belkadine|n.belkadine@exemple.test', 'FR76 •••• •••• 0932', 'BoursoBank', '29/11/2026', 'En attente'], ['Victor Saulnes|victor.saulnes@exemple.test', 'FR76 •••• •••• 7781', 'Société Générale', '28/11/2026', 'Validé'], ['Maëlle Dorsange|maelle.dorsange@exemple.test', 'FR76 •••• •••• 2205', 'LCL', '26/11/2026', 'Refusé'], ['Bastien Quérand|bastien.querand@exemple.test', 'FR76 •••• •••• 6640', 'BNP Paribas', '22/11/2026', 'Validé'], ['Romane Vallorée|romane.valloree@exemple.test', 'FR76 •••• •••• 1198', 'Qonto', '20/11/2026', 'En attente']],
+        reasons: ['IBAN au nom d\u2019un tiers', 'RIB illisible', 'Banque hors zone SEPA'],
+        actionsByStatus: { 'En attente': ['Valider', 'Refuser'], 'Refusé': ['Appeler'] },
+        actions: ['Ouvrir le profil'] },
+      'Mandats SEPA': { section: 'Utilisateurs', title: 'Mandats SEPA', total: '1 290', scopeCol: 4,
+        scopes: [['Tous', '1 290'], ['Actif', ''], ['Révoqué', '']],
+        cols: [['Titulaire', 'user'], ['Référence', 'mono'], ['IBAN', 'mono'], ['Signé le', 'muted'], ['Statut', 'chip']],
+        rows: [['Bastien Quérand|bastien.querand@exemple.test', 'TKM-001284', 'FR76 •••• 6640', '12/11/2026', 'Actif'], ['Lina Morvaux|lina.morvaux@exemple.test', 'TKM-001283', 'FR76 •••• 3310', '10/11/2026', 'Actif'], ['Adrien Castelroc|a.castelroc@exemple.test', 'TKM-001279', 'FR76 •••• 8852', '02/11/2026', 'Révoqué'], ['Clara Vernisse|clara.vernisse@exemple.test', 'TKM-001271', 'FR76 •••• 5023', '24/10/2026', 'Actif'], ['Victor Saulnes|victor.saulnes@exemple.test', 'TKM-001266', 'FR76 •••• 7781', '19/10/2026', 'Actif']],
+        actions: ['Révoquer le mandat'] },
+      'Opérations financières': { section: 'Utilisateurs', title: 'Opérations financières', total: '1 280 000', scopeCol: 2, views: [['Relevé', 'statement'], ['Tableau', 'table']],
+        scopes: [['Tous', '≈ 1,28 M'], ['Souscription', ''], ['Remboursement', ''], ['Retrait', ''], ['Bonus', '']],
+        cols: [['Utilisateur', 'user'], ['Date', 'muted'], ['Type', 'text'], ['Projet', 'muted'], ['Montant', 'signed'], ['Statut', 'chip']],
+        rows: [['Victor Saulnes|victor.saulnes@exemple.test', '03/12 · 08:47', 'Souscription', 'Peypin — Matelots', '-3 000 €', 'Réussie'], ['Yanis Kervallec|yanis.k@exemple.test', '03/12 · 07:58', 'Retrait', '—', '-1 200 €', 'En cours'], ['Clara Vernisse|clara.vernisse@exemple.test', '02/12 · 14:02', 'Souscription', 'Peypin — Matelots', '-1 000 €', 'Réussie'], ['Gaspard Lanvière|gaspard.lanviere@exemple.test', '02/12 · 11:47', 'Retrait', '—', '-2 500 €', 'Réussie'], ['Nora Belkadine|n.belkadine@exemple.test', '02/12 · 11:18', 'Souscription', 'Parc Bellevue', '-5 000 €', 'En cours'], ['Lina Morvaux|lina.morvaux@exemple.test', '02/12 · 08:00', 'Bonus', 'Peypin — Matelots', '+30 €', 'Réussie'], ['Bastien Quérand|bastien.querand@exemple.test', '01/12 · 12:30', 'Remboursement', 'Tregunc — Finistère', '+214,60 €', 'Réussie'], ['Maëlle Dorsange|maelle.dorsange@exemple.test', '01/12 · 09:12', 'Souscription', 'Le Cannet — Terrefial', '-2 500 €', 'Échouée'], ['Romane Vallorée|romane.valloree@exemple.test', '30/11 · 17:40', 'Remboursement', 'Lyon 8 — Ferret', '+42,10 €', 'Réussie']],
+        actions: ['Voir le détail Lemonway'] },
+      'Administrateurs': { section: 'Utilisateurs', title: 'Administrateurs', total: '6', cta: 'Inviter un administrateur', scopeCol: 1,
+        scopes: [['Tous', '6'], ['Super admin', ''], ['Admin', ''], ['Lecture', '']],
+        cols: [['Administrateur', 'user'], ['Rôle', 'chip'], ['Dernière connexion', 'muted']],
+        rows: [['Jules B.|jules@tokimo.fr', 'Super admin', 'Aujourd’hui · 20:41'], ['Sarah N.|sarah@tokimo.fr', 'Admin', 'Aujourd’hui · 18:02'], ['Olivier P.|olivier@tokimo.fr', 'Admin', 'Hier · 16:15'], ['Camille R.|camille@tokimo.fr', 'Lecture', '28/11/2026'], ['Mathieu D.|mathieu@tokimo.fr', 'Admin', '25/11/2026'], ['Support|support@tokimo.fr', 'Lecture', '19/11/2026']],
+        actions: ['Modifier le rôle', 'Retirer l’accès'] },
+      'Apporteurs d’affaires': { section: 'Utilisateurs', title: 'Apporteurs d’affaires', total: '14', cta: 'Nouvel apporteur',
+        cols: [['Apporteur', 'user'], ['Code', 'mono'], ['Investisseurs apportés', 'num'], ['Commissions en attente', 'money']],
+        rows: [['Cabinet Orsenne Conseil|c.orsenne@exemple.test', 'ORSENNE', '86', '298,00 €'], ['Patrimoine Sud|contact@patrimoine-sud.exemple.test', 'PSUD', '41', '220,50 €'], ['Laurent Ferrandel|l.ferrandel@exemple.test', 'LFERRAN', '9', '17,00 €'], ['Réseau Azur Invest|azur@exemple.test', 'AZUR', '12', '20,00 €']],
+        actions: ['Ouvrir l’apporteur'] },
+      'Commissions': { section: 'Utilisateurs', title: 'Commissions', variants: {
+        'Par commission': { views: [['Vue d\u2019ensemble', 'payout'], ['Tableau', 'table']], payout: { label: 'Commissions à payer', sub: '22 commissions · 4 apporteurs', cta: 'Tout payer', detailTitle: 'Par apporteur', groupAction: 'Payer', groups: [['Cabinet Orsenne Conseil', '9 commissions · depuis août', 298], ['Patrimoine Sud', '8 commissions · depuis septembre', 220.5], ['Réseau Azur Invest', '3 commissions', 20], ['Laurent Ferrandel', '2 commissions', 17]] },  total: '22', scopeCol: 4,
+        kpis: [['Commissions', '22', ''], ['En attente', '22', 'dark'], ['Montant à verser', '555,50 €', '']],
+        scopes: [['Tous', '22'], ['En attente', '22'], ['Payée', '0']],
+        cols: [['Apporteur', 'user'], ['Investisseur', 'muted'], ['Projet', 'muted'], ['Montant', 'money'], ['Statut', 'chip']],
+        rows: [['Cabinet Orsenne Conseil|ORSENNE', 'Clara Vernisse', 'Peypin — Matelots', '20,00 €', 'En attente'], ['Cabinet Orsenne Conseil|ORSENNE', 'Victor Saulnes', 'Le Cannet — Terrefial', '45,00 €', 'En attente'], ['Patrimoine Sud|PSUD', 'Romane Vallorée', 'Parc Bellevue', '30,00 €', 'En attente'], ['Patrimoine Sud|PSUD', 'Yanis Kervallec', 'Peypin — Matelots', '12,50 €', 'En attente'], ['Laurent Ferrandel|LFERRAN', 'Elsa Montravel', 'Tourrette-Levens', '17,00 €', 'En attente'], ['Réseau Azur Invest|AZUR', 'Théo Calmant', 'Villeurbanne — Alliés T2', '20,00 €', 'En attente']],
+        actions: ['Marquer comme payée'] },
+        'Par mois': { total: '4',
+        kpis: [['Total non payé', '555,50 €', 'dark'], ['Mois concernés', '4', '']],
+        cols: [['Mois', 'text'], ['Apporteurs', 'num'], ['Montant', 'money'], ['Statut', 'chip']],
+        rows: [['Novembre 2026', '2', '298,00 €', 'Non payé'], ['Octobre 2026', '2', '220,50 €', 'Non payé'], ['Septembre 2026', '1', '17,00 €', 'Non payé'], ['Août 2026', '1', '20,00 €', 'Non payé']],
+        actions: ['Marquer le mois comme payé', 'Exporter le relevé'] } } },
+
+      'Projets': { section: 'Projets', title: 'Projets', total: '144', cta: 'Nouveau projet', scopeCol: 1, views: [['Par étape', 'kanban'], ['Tableau', 'table']],
+        kpis: [['Projets obligataires', '144', ''], ['En collecte', '6', ''], ['Échéances non payées', '1 791', 'red']],
+        scopes: [['Tous', '144'], ['Publié', '6'], ['Financé', ''], ['Clôturé', ''], ['Partiellement remboursé', ''], ['Échec', '']],
+        cols: [['Projet', 'user'], ['Statut', 'chip'], ['Souscrit', 'money'], ['Plafond', 'money'], ['Souscriptions', 'num']],
+        rows: [['Peypin — Matelots|Obligataire · bonus jusqu’au 05/12', 'Publié', '419 600 €', '476 000 €', '975'], ['Le Cannet — Terrefial|Obligataire · bonus jusqu’au 12/12', 'Publié', '214 200 €', '377 000 €', '536'], ['Parc Bellevue sur Mer — 83|Obligataire · bonus jusqu’au 22/12', 'Publié', '289 300 €', '785 000 €', '662'], ['Tourrette-Levens|Obligataire · bonus terminé', 'Publié', '255 200 €', '454 000 €', '680'], ['Villeurbanne — Alliés T2|Obligataire · complet', 'Publié', '127 800 €', '127 800 €', '420'], ['Co-invest Morzine|Obligataire', 'Publié', '—', '500 000 €', '—'], ['Tregunc — Finistère|Obligataire', 'Financé', '620 000 €', '620 000 €', '1 412'], ['Lyon 8 — Ferret|Obligataire', 'Partiellement remboursé', '284 000 €', '300 000 €', '702'], ['Revest les Eaux — Foche|Obligataire', 'Financé', '410 000 €', '450 000 €', '988'], ['Montereau — Deux Rives|Obligataire', 'Financé', '480 000 €', '480 000 €', '1 105'], ['Hyères — Costebelle|Obligataire', 'Clôturé', '350 000 €', '350 000 €', '812'], ['Résidence Les Pins — Antibes|Obligataire · en préparation', 'En préparation', '—', '1 200 000 €', '—'], ['Lotissement — Draguignan|Obligataire · en préparation', 'En préparation', '—', '900 000 €', '—']],
+        meta: [{ key: 'Peypin', sector: 'Résidentiel', structure: 'Plusieurs lots', lots: 14, floors: 3, surface: 980, dept: 13, tags: ['Neuf', 'Périurbain'], city: 'Peypin (13)', floor: 300000, rate: '10 %', dur: '24 mois', bonus: '05/12/2026', porteur: 'Matelots Immobilier' }, { key: 'Cannet', sector: 'Résidentiel', structure: 'Plusieurs lots', lots: 22, floors: 6, surface: 1450, dept: 6, tags: ['Neuf', 'Centre-ville'], city: 'Le Cannet (06)', floor: 300000, rate: '10,5 %', dur: '18 mois', bonus: '12/12/2026', porteur: 'Terrefial Promotion' }, { key: 'Bellevue', sector: 'Résidentiel', structure: 'Bien unique', lots: 1, floors: 2, surface: 178, dept: 83, tags: ['Achat-revente', 'Vue mer'], city: 'Bandol (83)', floor: 500000, rate: '11 %', dur: '15 mois', bonus: '22/12/2026', porteur: 'Bellevue Développement' }, { key: 'Tourrette', sector: 'Résidentiel', structure: 'Bien unique', lots: 1, floors: 2, surface: 210, dept: 6, tags: ['Rénovation', 'Piscine'], city: 'Tourrette-Levens (06)', floor: 300000, rate: '10 %', dur: '20 mois', bonus: 'terminé le 28/11', porteur: 'Riviera Patrimoine' }, { key: 'Villeurbanne', sector: 'Résidentiel', structure: 'Plusieurs lots', lots: 30, floors: 7, surface: 1980, dept: 69, tags: ['Neuf', 'Tranche 2'], city: 'Villeurbanne (69)', floor: 100000, rate: '9,5 %', dur: '18 mois', bonus: 'terminé le 24/11', porteur: 'Alliés Habitat' }, { key: 'Morzine', sector: 'Résidentiel', structure: 'Bien unique', lots: 1, floors: 3, surface: 240, dept: 74, tags: ['Co-invest', 'Montagne'], city: 'Morzine (74)', floor: 200000, rate: '10 %', dur: '24 mois', bonus: '—' }, { key: 'Tregunc', sector: 'Résidentiel', structure: 'Lotissement', lots: 8, floors: 1, surface: 760, dept: 29, tags: ['Terrains à bâtir', 'Littoral'], city: 'Tregunc (29)', floor: 400000, rate: '10 %', dur: '24 mois' }, { key: 'Lyon 8', sector: 'Résidentiel', structure: 'Plusieurs lots', lots: 18, floors: 6, surface: 1240, dept: 69, tags: ['Réhabilitation'], city: 'Lyon 8e (69)', floor: 200000, rate: '9 %', dur: '18 mois' }, { key: 'Revest', sector: 'Résidentiel', structure: 'Bien unique', lots: 1, floors: 2, surface: 160, dept: 83, tags: ['Rénovation'], city: 'Le Revest (83)', floor: 300000, rate: '10,5 %', dur: '24 mois' }, { key: 'Montereau', sector: 'Résidentiel', structure: 'Plusieurs lots', lots: 12, floors: 4, surface: 820, dept: 77, tags: ['Neuf', 'Bords de Seine'], city: 'Montereau (77)', floor: 300000, rate: '11 %', dur: '24 mois', porteur: 'Deux Rives Promotion' }, { key: 'Hyères', sector: 'Résidentiel', structure: 'Bien unique', lots: 1, floors: 2, surface: 190, dept: 83, tags: ['Achat-revente', 'Vue mer'], city: 'Hyères (83)', floor: 250000, rate: '9,5 %', dur: '18 mois' }, { key: 'Antibes', sector: 'Résidentiel', structure: 'Plusieurs lots', lots: 16, floors: 4, surface: 1120, dept: 6, tags: ['Neuf', 'Pinède'], city: 'Antibes (06)', floor: 800000, rate: '10 %', dur: '24 mois', step: 'Comité le 12/12' }, { key: 'Draguignan', sector: 'Résidentiel', structure: 'Lotissement', lots: 10, floors: 1, surface: 1050, dept: 83, tags: ['Lotissement', 'Maisons individuelles'], city: 'Draguignan (83)', floor: 600000, rate: '10,5 %', dur: '22 mois', step: 'Prêt à publier' }],
+        actions: ['Ouvrir le projet', 'Voir les souscriptions'] },
+      'Souscriptions': { section: 'Projets', title: 'Souscriptions', total: '96 460', scopeCol: 4, calls: true,
+        kpis: [['Souscriptions', '96 460', ''], ['Bulletins à signer', '38', 'dark'], ['Autoréservations', '9 727', ''], ['Paiements échoués', '2', 'red']],
+        banner: { text: '38 souscriptions payées attendent la signature du bulletin', sub: '54 300 € bloqués · la plus ancienne attend depuis 6 jours', scope: 'Bulletin à signer', cta: 'Voir la liste' },
+        scopes: [['Tous', '96 460'], ['Bulletin à signer', '38'], ['Créée', ''], ['Payée', ''], ['Complétée', ''], ['Annulée', ''], ['Paiement échoué', '2']],
+        cols: [['Investisseur', 'user'], ['Projet', 'muted'], ['Type', 'muted'], ['Montant', 'money'], ['État', 'chip'], ['Date', 'muted']],
+        rows: [['Bastien Quérand|n° 96421', 'Le Cannet — Terrefial', 'Souscription', '10 000 €', 'Bulletin à signer', 'Payée le 27/11 · il y a 6 j'], ['Elsa Montravel|n° 96418', 'Peypin — Matelots', 'Réservation', '1 500 €', 'Bulletin à signer', 'Payée le 28/11 · il y a 5 j'], ['Gaspard Lanvière|n° 96447', 'Parc Bellevue', 'Souscription', '5 000 €', 'Bulletin à signer', 'Payée le 30/11 · il y a 3 j'], ['Romane Vallorée|n° 96458', 'Peypin — Matelots', 'Souscription', '2 000 €', 'Bulletin à signer', 'Payée le 02/12 · aujourd’hui'], ['Clara Vernisse|n° 96460', 'Peypin — Matelots', 'Souscription', '1 000 €', 'Payée', '02/12 · 14:02'], ['Nora Belkadine|n° 96459', 'Parc Bellevue', 'Réservation', '5 000 €', 'Créée', '02/12 · 11:18'], ['Théo Calmant|n° 96455', 'Le Cannet — Terrefial', 'Autoréservation', '500 €', 'Complétée', '02/12 · 09:41'], ['Maëlle Dorsange|n° 96451', 'Le Cannet — Terrefial', 'Souscription', '2 500 €', 'Paiement échoué', '01/12 · 09:12'], ['Victor Saulnes|n° 96440', 'Peypin — Matelots', 'Souscription', '3 000 €', 'Complétée', '30/11 · 16:20'], ['Yanis Kervallec|n° 96432', 'Tourrette-Levens', 'Réservation', '1 500 €', 'Annulée', '29/11 · 10:05']],
+        log: { 0: ['01/12 · 10:14 · Pas de réponse', '29/11 · 16:40 · Message laissé'], 1: ['01/12 · 11:02 · À rappeler'] },
+        actionsByStatus: { 'Bulletin à signer': ['Appeler', 'Renvoyer le lien de signature'], 'Paiement échoué': ['Appeler', 'Relancer le paiement'], 'Créée': ['Relancer le paiement', 'Annuler la souscription'] },
+        outcomes: [['Pas de réponse', null], ['Message laissé', null], ['À rappeler', null], ['Signé pendant l’appel', 'Complétée']],
+        actions: ['Voir l’investisseur'] },
+      'Parrainages': { section: 'Projets', title: 'Parrainages', total: '25 535', views: [['Classement', 'board'], ['Tableau', 'table']],
+        board: [['Bastien Quérand', '9 filleuls · 6 ont investi', '312 €'], ['Lina Morvaux', '7 filleuls · 5 ont investi', '244 €'], ['Clara Vernisse', '5 filleuls · 3 ont investi', '128 €'], ['Victor Saulnes', '4 filleuls · 4 ont investi', '121 €'], ['Romane Vallorée', '3 filleuls · 1 a investi', '36 €']],
+        boardStats: [['Parrainages sur 30 jours', '412'], ['Filleuls qui investissent', '38 %'], ['Bonus de parrainage versés', '4 120 €']],
+        cols: [['Parrain', 'user'], ['Filleul', 'muted'], ['Date', 'muted'], ['Statut', 'chip']],
+        rows: [['Bastien Quérand|bastien.querand@exemple.test', 'Elsa Montravel', '01/12/2026', 'En cours'], ['Clara Vernisse|clara.vernisse@exemple.test', 'Théo Calmant', '30/11/2026', 'En cours'], ['Lina Morvaux|lina.morvaux@exemple.test', 'Romane Vallorée', '18/11/2026', 'Versé'], ['Victor Saulnes|victor.saulnes@exemple.test', 'Yanis Kervallec', '12/11/2026', 'Versé'], ['Adrien Castelroc|a.castelroc@exemple.test', 'Maëlle Dorsange', '04/11/2026', 'Annulé']],
+        actions: ['Ouvrir le parrainage'] },
+      'Actualités': { section: 'Projets', title: 'Actualités', total: '312', cta: 'Nouvelle actualité', scopeCol: 3, views: [['Fil', 'feed'], ['Tableau', 'table']],
+        scopes: [['Tous', '312'], ['Publiée', ''], ['Brouillon', '']],
+        cols: [['Titre', 'user'], ['Projet', 'muted'], ['Date', 'muted'], ['Statut', 'chip']],
+        rows: [['Démarrage du gros œuvre|Photos du chantier', 'Peypin — Matelots', '01/12/2026', 'Publiée'], ['Purge des recours terminée|Permis obtenu en juin, aucun recours', 'Parc Bellevue sur Mer', '27/11/2026', 'Publiée'], ['Point d’avancement trimestriel|Brouillon en relecture', 'Lyon 8 — Ferret', '—', 'Brouillon'], ['Remboursement anticipé partiel|Versé aux investisseurs', 'Lyon 8 — Ferret', '15/11/2026', 'Publiée'], ['Livraison des premiers lots|Vidéo de visite', 'Tregunc — Finistère', '08/11/2026', 'Publiée']],
+        actions: ['Modifier', 'Dépublier'] },
+      'Bonus': { section: 'Projets', title: 'Bonus', total: '8 074', scopeCol: 4, views: [['Vue d\u2019ensemble', 'payout'], ['Tableau', 'table']],
+        payout: { label: 'Bonus générés à verser', sub: '1 219 bonus · 4 projets', cta: 'Préparer le versement', detailTitle: 'Répartition par projet', groups: [['Peypin — Matelots', '512 bonus', 2860], ['Le Cannet — Terrefial', '318 bonus', 1640], ['Tourrette-Levens', '214 bonus · projet échu, en retard', 1105.17], ['Villeurbanne — Alliés T2', '175 bonus · projet échu, en retard', 634.83]] },
+        kpis: [['Bonus', '8 074', ''], ['Générés à verser', '1 219', 'dark'], ['Bonus de projets échus non payés', '405,31 €', 'red']],
+        scopes: [['Tous', '8 074'], ['En cours', '2 009'], ['Généré', '1 219'], ['Versé', '4 784'], ['Annulé', '62']],
+        cols: [['Investisseur', 'user'], ['Projet', 'muted'], ['Taux', 'num'], ['Montant', 'money'], ['Statut', 'chip']],
+        rows: [['Clara Vernisse|Souscription du 02/12', 'Peypin — Matelots', '3 %', '30,00 €', 'En cours'], ['Victor Saulnes|Souscription du 30/11', 'Peypin — Matelots', '2 %', '60,00 €', 'En cours'], ['Elsa Montravel|Souscription du 20/11', 'Tourrette-Levens', '2 %', '20,00 €', 'Généré'], ['Lina Morvaux|Souscription du 23/11', 'Villeurbanne — Alliés T2', '3 %', '60,00 €', 'Généré'], ['Romane Vallorée|Souscription du 02/10', 'Tregunc — Finistère', '2 %', '15,00 €', 'Versé'], ['Yanis Kervallec|Souscription du 29/11', 'Tourrette-Levens', '2 %', '30,00 €', 'Annulé']],
+        actions: ['Verser le bonus'] },
+      'Échéances obligataires': { section: 'Projets', title: 'Échéances obligataires', variants: {
+        'Par projet': { views: [['Calendrier', 'calendar'], ['Tableau', 'table']],  total: '1 214', scopeCol: 5,
+        scopes: [['Tous', '1 214'], ['À venir', ''], ['Payée', ''], ['En retard', '']],
+        cols: [['Projet', 'user'], ['Date', 'muted'], ['Intérêts', 'money'], ['Capital', 'money'], ['Investisseurs', 'num'], ['Statut', 'chip']],
+        rows: [['Tregunc — Finistère|Échéance 6 / 8', '05/12/2026', '8 940 €', '0 €', '412', 'À venir'], ['Revest les Eaux — Foche|Échéance 3 / 4', '10/12/2026', '12 310 €', '0 €', '988', 'À venir'], ['Lyon 8 — Ferret|Remboursement in fine', '15/12/2026', '6 120 €', '284 000 €', '702', 'À venir'], ['Montereau — Deux Rives|Échéance 4 / 4', '19/11/2026', '6 720 €', '0 €', '1 105', 'En retard'], ['Tregunc — Finistère|Échéance 5 / 8', '05/09/2026', '8 940 €', '0 €', '412', 'Payée']],
+        actions: ['Lancer le paiement', 'Voir les échéances investisseurs'] },
+        'Par investisseur': { total: '338 977', scopeCol: 5,
+        kpis: [['Échéances', '338 977', ''], ['Non payées', '1 791', 'red'], ['Prélèvements 2026', '12,8 % + 18,6 %', '']],
+        scopes: [['Tous', '338 977'], ['Payée', ''], ['Non payée', '1 791']],
+        cols: [['Investisseur', 'user'], ['Projet', 'muted'], ['Date', 'muted'], ['Brut', 'money'], ['Net', 'money'], ['Statut', 'chip']],
+        rows: [['Bastien Quérand|bastien.querand@exemple.test', 'Tregunc — Finistère', '05/09/2026', '312,50 €', '214,38 €', 'Payée'], ['Clara Vernisse|clara.vernisse@exemple.test', 'Lyon 8 — Ferret', '15/09/2026', '61,25 €', '42,02 €', 'Payée'], ['Adrien Castelroc|a.castelroc@exemple.test', 'Montereau — Deux Rives', '19/11/2026', '145,00 €', '99,47 €', 'Non payée'], ['Victor Saulnes|victor.saulnes@exemple.test', 'Montereau — Deux Rives', '19/11/2026', '58,00 €', '39,79 €', 'Non payée'], ['Lina Morvaux|lina.morvaux@exemple.test', 'Revest les Eaux — Foche', '10/06/2026', '87,50 €', '60,03 €', 'Payée']],
+        actions: ['Relancer le paiement'] } } },
+      'Autoréservation': { section: 'Projets', title: 'Autoréservation (simulation)', total: '9 727', scopeCol: 3,
+        scopes: [['Tous', '9 727'], ['Active', ''], ['Suspendue', '']],
+        cols: [['Investisseur', 'user'], ['Montant par projet', 'money'], ['Plafond total', 'money'], ['Statut', 'chip']],
+        rows: [['Bastien Quérand|Tous projets', '1 000 €', '20 000 €', 'Active'], ['Clara Vernisse|Résidentiel uniquement', '500 €', '6 000 €', 'Active'], ['Théo Calmant|Tous projets', '500 €', '2 000 €', 'Active'], ['Adrien Castelroc|Durée ≤ 24 mois', '2 000 €', '30 000 €', 'Suspendue'], ['Romane Vallorée|Tous projets', '250 €', '3 000 €', 'Active']],
+        actions: ['Simuler sur un projet', 'Suspendre'] },
+      'Intentions de souscription': { section: 'Projets', title: 'Intentions de souscription', total: '79 044', scopeCol: 4,
+        kpis: [['Intentions', '79 044', ''], ['Refusées', '267', 'red']],
+        scopes: [['Tous', '79 044'], ['Acceptée', ''], ['En attente', ''], ['Refusée', '267']],
+        cols: [['Investisseur', 'user'], ['Projet', 'muted'], ['Montant', 'money'], ['Date', 'muted'], ['Statut', 'chip']],
+        rows: [['Elsa Montravel|elsa.montravel@exemple.test', 'Parc Bellevue sur Mer', '1 000 €', '02/12/2026', 'En attente'], ['Clara Vernisse|clara.vernisse@exemple.test', 'Peypin — Matelots', '1 000 €', '02/12/2026', 'Acceptée'], ['Yanis Kervallec|yanis.k@exemple.test', 'Le Cannet — Terrefial', '5 000 €', '01/12/2026', 'Refusée'], ['Gaspard Lanvière|gaspard.lanviere@exemple.test', 'Parc Bellevue sur Mer', '500 €', '30/11/2026', 'Acceptée']],
+        actions: ['Accepter', 'Refuser'] },
+
+      'Exports': { section: 'Exports', title: 'Historique des exports', total: '48', cta: 'Nouvel export',
+        cols: [['Export', 'user'], ['Format', 'muted'], ['Créé par', 'muted'], ['Date', 'muted'], ['Statut', 'chip']],
+        rows: [['Souscriptions|Toutes · 96 460 lignes', 'CSV', 'Jules B.', '02/12/2026 · 14:49', 'Prêt'], ['Échéances investisseur non payées|1 791 lignes', 'CSV', 'Sarah N.', '01/12/2026 · 10:12', 'Prêt'], ['Utilisateurs VIP|5 682 lignes', 'XLSX', 'Jules B.', '28/11/2026 · 17:30', 'Prêt'], ['Bonus générés|1 219 lignes', 'CSV', 'Olivier P.', '25/11/2026 · 09:05', 'Prêt']],
+        actions: ['Télécharger', 'Relancer l’export'] },
+
+      'Configuration du site': { section: 'Plateforme', title: 'Configuration du site', settings: [
+        ['Général', [['Nom de la plateforme', 'Tokimo', 'text'], ['E-mail de contact', 'contact@tokimo.fr', 'text'], ['Ticket minimum', '100 €', 'text']]],
+        ['Accès', [['Inscriptions ouvertes', true, 'switch'], ['Mode maintenance', false, 'switch'], ['Autoréservation activée', true, 'switch']]]] },
+      'Configurations parrainage': { section: 'Plateforme', title: 'Configurations parrainage', settings: [
+        ['Taux de parrainage', [['Taux 1', '1 %', 'text'], ['Taux 2', '2 %', 'text'], ['Taux 3', '1 %', 'text'], ['Taux 4', '1 %', 'text']]]] },
+      'Catégories FAQ': { section: 'Plateforme', title: 'Catégories FAQ', total: '7', cta: 'Nouvelle catégorie',
+        cols: [['Catégorie', 'user'], ['Questions', 'num'], ['Ordre', 'num']],
+        rows: [['Débuter sur Tokimo|Inscription, KYC', '9', '1'], ['Investir|Souscription, réservation', '14', '2'], ['Rendements et fiscalité|Intérêts, prélèvements', '11', '3'], ['Parrainage|Bonus, conditions', '6', '4'], ['Sécurité|Lemonway, fonds', '5', '5']],
+        actions: ['Modifier'] },
+      'Configurations des bonus': { section: 'Plateforme', title: 'Configurations des bonus', settings: [
+        ['Bonus de souscription', [['Taux le premier jour', '3 %', 'text'], ['Taux ensuite', '2 %', 'text'], ['Durée maximale', '20 jours', 'text']]]] },
+      'Tags': { section: 'Plateforme', title: 'Tags', total: '18', cta: 'Nouveau tag',
+        cols: [['Tag', 'user'], ['Utilisations', 'num']],
+        rows: [['LCDI|Segment', '114'], ['Réseau|Segment', '31'], ['VESTAP|Segment', '6'], ['LFDM|Segment', '3'], ['MCI|Segment', '1']],
+        actions: ['Renommer', 'Supprimer'] },
+      'Synchronisations CRM': { section: 'Plateforme', title: 'Synchronisations CRM', total: '130 222', scopeCol: 2,
+        kpis: [['Synchronisations HubSpot', '130 222', ''], ['En erreur', '162', 'red'], ['Relances épuisées', '66', 'red']],
+        scopes: [['Tous', '130 222'], ['Réussie', ''], ['Erreur', '162'], ['Relances épuisées', '66']],
+        cols: [['Objet', 'user'], ['Tentatives', 'num'], ['Statut', 'chip'], ['Date', 'muted']],
+        rows: [['Contact · Théo Calmant|Mise à jour du profil', '1', 'Réussie', '02/12 · 14:13'], ['Contact · Yanis Kervallec|E-mail invalide côté HubSpot', '3', 'Erreur', '02/12 · 11:41'], ['Transaction · n° 96451|Propriété manquante', '5', 'Relances épuisées', '01/12 · 09:13'], ['Contact · Elsa Montravel|Création', '1', 'Réussie', '01/12 · 18:04']],
+        actions: ['Relancer la synchronisation'] },
+      'Codes promo': { section: 'Plateforme', title: 'Codes promo', total: '78', cta: 'Nouveau code', scopeCol: 4,
+        scopes: [['Tous', '78'], ['Actif', ''], ['Expiré', '']],
+        cols: [['Code', 'user'], ['Avantage', 'muted'], ['Utilisations', 'num'], ['Expire le', 'muted'], ['Statut', 'chip']],
+        rows: [['NOEL2026|Campagne de fin d’année', '+1 % de bonus', '214', '31/12/2026', 'Actif'], ['BIENVENUE|Nouveaux inscrits', '20 € offerts', '1 902', '—', 'Actif'], ['SALON-RE|Salon immobilier', '+0,5 % de bonus', '88', '15/10/2026', 'Expiré']],
+        actions: ['Désactiver'] },
+      'Fiscalité': { section: 'Plateforme', title: 'Configurations de la fiscalité', settings: [
+        ['Année 2026', [['Impôt sur le revenu (PFU)', '12,8 %', 'text'], ['Prélèvements sociaux (CSG)', '18,6 %', 'text']]]] },
+      'Lemonway backfills': { section: 'Plateforme', title: 'Lemonway backfills', total: '12', cta: 'Lancer un backfill',
+        kpis: [['Verrou Lemonway', 'Ouvert', ''], ['Derniers backfills', '12', '']],
+        cols: [['Backfill', 'user'], ['Lignes', 'num'], ['Date', 'muted'], ['Statut', 'chip']],
+        rows: [['Transactions novembre|Portefeuilles investisseurs', '18 204', '01/12/2026 · 03:00', 'Réussie'], ['Transactions octobre|Portefeuilles investisseurs', '17 655', '01/11/2026 · 03:00', 'Réussie'], ['Correctif n° 96451|Souscription échouée', '1', '01/12/2026 · 09:30', 'Erreur']],
+        actions: ['Relancer'] },
+      'Pages statiques': { section: 'Plateforme', title: 'Pages statiques', total: '9', cta: 'Nouvelle page',
+        cols: [['Page', 'user'], ['Mise à jour', 'muted'], ['Statut', 'chip']],
+        rows: [['Mentions légales|/mentions-legales', '12/10/2026', 'Publiée'], ['Conditions générales|/cgu', '12/10/2026', 'Publiée'], ['Politique de confidentialité|/confidentialite', '03/09/2026', 'Publiée'], ['Comment ça marche|/comment-ca-marche', '21/11/2026', 'Brouillon']],
+        actions: ['Modifier'] }
+    };
+    const SECTIONS = {
+      'Utilisateurs': [['Utilisateurs', ''], ['Profils', ''], ['Porteurs de projet', ''], ['Documents KYC', '67'], ['Comptes bancaires', '41'], ['Mandats SEPA', ''], ['Opérations financières', ''], ['Administrateurs', ''], ['Apporteurs d’affaires', ''], ['Commissions', '22']],
+      'Projets': [['Projets', ''], ['Souscriptions', '38'], ['Parrainages', ''], ['Actualités', ''], ['Bonus', '1 219'], ['Échéances obligataires', ''], ['Autoréservation', ''], ['Intentions de souscription', '']],
+      'Exports': [['Exports', '']],
+      'Plateforme': [['Configuration du site', ''], ['Configurations parrainage', ''], ['Configurations des bonus', ''], ['Fiscalité', ''], ['Codes promo', ''], ['Catégories FAQ', ''], ['Pages statiques', '']]
+    };
+    const TECH = [['Synchronisations CRM', '162'], ['Lemonway backfills', ''], ['Tags', '']];
+    const ALIAS = { 'Commissions mensuelles': ['Commissions', 'Par mois'], 'Échéances obligataires investisseur': ['Échéances obligataires', 'Par investisseur'], 'Échéances locatives': ['Échéances obligataires', null], 'Échéances locatives investisseur': ['Échéances obligataires', 'Par investisseur'] };
+    const controlled = typeof P.onNavigate === 'function';
+    let pageKey = controlled ? (P.page || 'Projets') : st.page;
+    if (pageKey === 'Plateforme') pageKey = 'Configuration du site';
+    let aliasVariant = null;
+    if (ALIAS[pageKey]) { aliasVariant = ALIAS[pageKey][1]; pageKey = ALIAS[pageKey][0]; }
+    const base = PAGES[pageKey] || PAGES['Projets'];
+    const variantNames = base.variants ? Object.keys(base.variants) : [];
+    const variant = variantNames.length ? (st.variant || aliasVariant || variantNames[0]) : null;
+    const cfg = variant ? { ...base, ...base.variants[variant] } : base;
+    const dkey = pageKey + '|' + (variant || '');
+    const go = (target) => (e) => {
+      if (e && e.preventDefault) e.preventDefault();
+      if (controlled) { P.onNavigate(target); return; }
+      const key = target === 'Plateforme' ? 'Configuration du site' : target;
+      if (PAGES[key] || ALIAS[key]) this.setState({ page: key, scope: 'Tous', panel: null, form: {}, variant: null, refusing: false });
+      else this.showToast(target + ' · disponible dans la démo');
+    };
+    const sectionNav = cfg.section;
+    const nav = navItems.map(([label, d, on0, badge]) => {
+      const on = label === sectionNav;
+      return {
+        label, d, badge, go: go(label),
+        linkStyle: 'display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; text-decoration: none; color: ' + (on ? t.text : t.sub) + ';',
+        iconStyle: 'position: relative; width: 44px; height: 44px; border-radius: 22px; display: flex; align-items: center; justify-content: center; background: ' + (on ? t.navOn : 'transparent') + ';',
+        badgeStyle: badge ? 'position: absolute; top: -2px; right: -6px; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 10px; background: ' + t.invBg + '; color: ' + t.invFg + '; font-size: 11px; font-weight: 600; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px ' + t.bg + ';' : 'display: none;'
+      };
+    });
+    const isTech = TECH.some(([l]) => l === pageKey);
+    const techOpen = st.techOpen || isTech;
+    let subItems = (SECTIONS[sectionNav] || []).slice();
+    if (sectionNav === 'Plateforme') subItems = subItems.concat([['__tech', '']]).concat(techOpen ? TECH : []);
+    const subnav = subItems.map(([label, badge]) => {
+      if (label === '__tech') {
+        return { label: techOpen ? 'Technique ▾' : 'Technique ▸', badge: '', current: 'false', go: (e) => { if (e && e.preventDefault) e.preventDefault(); this.setState({ techOpen: !techOpen }); },
+          style: 'flex: 0 0 auto; height: 38px; padding: 0 14px; margin-left: 10px; border-radius: 19px; display: inline-flex; align-items: center; font-size: 14px; white-space: nowrap; text-decoration: none; background: transparent; color: ' + t.sub + ';', badgeStyle: 'display: none;' };
+      }
+      const cur = label === pageKey;
+      const tech = TECH.some(([l]) => l === label);
+      return { label, badge, go: go(label), current: cur ? 'page' : 'false',
+        style: 'flex: 0 0 auto; height: ' + (tech ? '34px' : '38px') + '; padding: 0 16px; border-radius: 19px; display: inline-flex; align-items: center; gap: 8px; font-size: ' + (tech ? '14px' : '15px') + '; white-space: nowrap; text-decoration: none; ' + (cur ? 'background: ' + t.invBg + '; color: ' + t.invFg + '; font-weight: 500;' : tech ? 'border: 1px solid ' + t.soft + '; color: ' + t.sub + ';' : 'background: ' + t.card + '; color: ' + t.text + ';'),
+        badgeStyle: badge ? 'min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 11px; background: ' + (cur ? t.toastBtn : t.soft) + '; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;' : 'display: none;' };
+    });
+
+    const kpis = (cfg.kpis || []).map(([label, value, tone]) => ({ label, value,
+      valueStyle: 'font-size: 30px; font-weight: 500; letter-spacing: -0.6px; font-variant-numeric: tabular-nums; color: ' + (tone === 'red' ? red : t.text) + ';' }));
+
+    // Puces d'état : 4 tons seulement
+    const ACTION = ['Soumis', 'En attente', 'Généré', 'À venir', 'Créée', 'Bulletin à signer', 'Brouillon'];
+    const BAD = ['Refusé', 'Refusée', 'Échec', 'Échouée', 'Erreur', 'Relances épuisées', 'Annulée', 'Annulé', 'Révoqué', 'Non payé', 'Non payée', 'À renouveler', 'Paiement échoué', 'En retard', 'Expiré', 'Suspendue'];
+    const DONE = ['Validé', 'Payée', 'Complétée', 'Versé', 'Actif', 'Active', 'Publié', 'Publiée', 'Financé', 'Réussie', 'Acceptée', 'Prêt', 'Super admin', 'Admin'];
+    const chipBase = 'display: inline-flex; height: 28px; padding: 0 12px; border-radius: 14px; align-items: center; font-size: 13px; font-weight: 500; white-space: nowrap; box-sizing: border-box; ';
+    const chip = (v) => ACTION.includes(v) ? chipBase + 'background: ' + t.invBg + '; color: ' + t.invFg + ';'
+      : BAD.includes(v) ? chipBase + 'border: 1px solid ' + red + '; color: ' + red + ';'
+      : DONE.includes(v) ? chipBase + 'background: ' + t.soft + '; color: ' + t.text + ';'
+      : chipBase + 'border: 1px solid ' + t.soft + '; color: ' + t.sub + ';';
+
+    const isList = !cfg.settings;
+    const colsDef = cfg.cols || [];
+    const right = (k) => k === 'money' || k === 'num' || k === 'signed';
+    const cols = colsDef.map(([label, kind], i) => ({ label,
+      th: 'padding: 12px ' + (i === colsDef.length - 1 ? '20px' : '12px') + ' 12px ' + (i === 0 ? '20px' : '12px') + '; font-weight: 400; white-space: nowrap; text-align: ' + (right(kind) ? 'right' : 'left') + ';' }));
+    const done = st.done[dkey] || {};
+    const reasonCol = (cfg.cols || []).findIndex(([l]) => l.startsWith('Motif'));
+    const q = (st.query || '').trim().toLowerCase();
+    const allRows = (cfg.rows || []).map((r, idx) => {
+      const arr = r.slice();
+      if (done[idx] && cfg.scopeCol != null) { arr[cfg.scopeCol] = done[idx].status; if (reasonCol >= 0) arr[reasonCol] = done[idx].motif || '—'; }
+      return { arr, idx };
+    });
+    const visible = allRows.filter(({ arr }) => {
+      if (st.scope !== 'Tous' && cfg.scopeCol != null && arr[cfg.scopeCol] !== st.scope) return false;
+      if (q && !arr.join(' ').toLowerCase().includes(q)) return false;
+      return true;
+    });
+    const hidden = 'display: none;';
+    const cellOf = (v, kind, i, n) => {
+      const pad = 'padding: 10px ' + (i === n - 1 ? '20px' : '12px') + ' 10px ' + (i === 0 ? '20px' : '12px') + ';';
+      const base = { ini: '', iniStyle: hidden, sub: '', subStyle: hidden, wrap: 'display: flex; align-items: center; gap: 12px;' + (right(kind) ? ' justify-content: flex-end;' : '') };
+      if (kind === 'user') {
+        const [main, sub] = String(v).split('|');
+        const ini = main.replace(/[^A-Za-zÀ-ÿ0-9 ]/g, ' ').split(' ').filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join('');
+        return { ...base, td: pad, main, sub: sub || '', ini, iniStyle: 'flex: 0 0 auto; width: 38px; height: 38px; border-radius: 19px; background: ' + t.soft + '; font-size: 13px; font-weight: 500; display: flex; align-items: center; justify-content: center;', mainStyle: 'white-space: nowrap;', subStyle: sub ? 'font-size: 14px; color: ' + t.sub + '; white-space: nowrap;' : hidden };
+      }
+      if (kind === 'chip') return { ...base, td: pad, main: v, mainStyle: chip(v) };
+      if (kind === 'signed') { const pos = String(v).startsWith('+'); return { ...base, td: pad, main: String(v).replace('-', '−'), mainStyle: 'white-space: nowrap; font-variant-numeric: tabular-nums; color: ' + (pos ? green : t.text) + ';' }; }
+      if (kind === 'money' || kind === 'num') return { ...base, td: pad, main: v, mainStyle: 'white-space: nowrap; font-variant-numeric: tabular-nums;' };
+      if (kind === 'mono') return { ...base, td: pad, main: v, mainStyle: 'white-space: nowrap; font-variant-numeric: tabular-nums; letter-spacing: 0.2px; color: ' + t.sub + ';' };
+      if (kind === 'muted') return { ...base, td: pad, main: v, mainStyle: 'white-space: nowrap; color: ' + t.sub + ';' };
+      return { ...base, td: pad, main: v, mainStyle: 'white-space: nowrap;' };
+    };
+    const rows = visible.map(({ arr, idx }) => ({
+      cells: arr.map((v, i) => cellOf(v, (colsDef[i] || ['', 'text'])[1], i, arr.length)),
+      open: () => this.setState({ panel: idx, refusing: false })
+    }));
+    const scopes = (cfg.scopes || []).map(([label, count]) => {
+      const on = label === st.scope;
+      return { label, count, pressed: String(on), pick: () => this.setState({ scope: label, panel: null }),
+        style: 'height: 34px; padding: 0 ' + (count ? '12px' : '14px') + ' 0 14px; border-radius: 17px; display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; ' + (on ? 'border: 0; background: ' + t.invBg + '; color: ' + t.invFg + ';' : 'border: 1px solid ' + t.soft + '; background: transparent; color: ' + t.text + ';'),
+        countStyle: count ? 'font-size: 13px; font-variant-numeric: tabular-nums; opacity: 0.6;' : hidden };
+    });
+    const scopeCount = ((cfg.scopes || []).find(([l]) => l === st.scope) || [])[1];
+    const total = st.scope !== 'Tous' && scopeCount ? scopeCount : cfg.total;
+    const pageLabel = visible.length ? '1–' + visible.length + ' sur ' + (q ? visible.length : (total || visible.length)) : '0 résultat';
+
+    // Fiche latérale
+    const pr = allRows.find((x) => x.idx === st.panel);
+    const phoneOf = (name) => { let h = 0; for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) % 10000; const d = String(h).padStart(4, '0'); return '06 39 98 ' + d.slice(0, 2) + ' ' + d.slice(2); };
+    const setStatus = (idx, status, motif) => { const d = { ...(st.done[dkey] || {}), [idx]: { status, motif } }; return { done: { ...st.done, [dkey]: d } }; };
+    const nowLabel = () => { const n = new Date(); return 'Aujourd’hui · ' + String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0'); };
+    let panel = { title: '', sub: '', ini: '', kv: [], actions: [], hasCalls: false, log: [], outcomes: [], refusing: false, reasons: [] };
+    if (pr) {
+      const first = String(pr.arr[0]).split('|');
+      const label0 = first[0];
+      const status = cfg.scopeCol != null ? pr.arr[cfg.scopeCol] : null;
+      const phone = phoneOf(label0);
+      const kv = pr.arr.slice(1).map((v, i) => ({ k: colsDef[i + 1][0], v: String(v).replace('-', '−'), vStyle: 'text-align: right; font-variant-numeric: tabular-nums; ' + (colsDef[i + 1][1] === 'chip' ? chip(v) : '') }));
+      if (cfg.calls) kv.unshift({ k: 'Téléphone', v: phone, vStyle: 'text-align: right; font-variant-numeric: tabular-nums;' });
+      const RESULT = { 'Valider': 'Validé', 'Accepter': 'Acceptée', 'Marquer comme payée': 'Payée', 'Révoquer le mandat': 'Révoqué', 'Verser le bonus': 'Versé', 'Suspendre': 'Suspendue', 'Désactiver': 'Expiré', 'Relancer la synchronisation': 'Réussie', 'Relancer': 'Réussie', 'Accepter l’intention': 'Acceptée' };
+      const TOAST = { 'Appeler': 'Appel en cours · ' + phone, 'Renvoyer le lien de signature': 'Lien de signature renvoyé par e-mail et SMS · ' + label0, 'Redemander le document': 'Demande de nouveau document envoyée · ' + label0, 'Relancer le paiement': 'Lien de paiement renvoyé · ' + label0 };
+      const labels = (cfg.actionsByStatus && status && cfg.actionsByStatus[status]) || cfg.actions || [];
+      const btn = (i) => 'height: 48px; border: 0; border-radius: 24px; font-size: 15px; font-weight: 500; cursor: pointer; ' + (i === 0 ? 'background: ' + t.invBg + '; color: ' + t.invFg + ';' : 'background: ' + t.card + '; color: ' + t.text + ';');
+      const logKey = dkey + '#' + pr.idx;
+      const seeded = (cfg.log && cfg.log[pr.idx]) || [];
+      const log = (st.calls[logKey] || []).concat(seeded);
+      panel = {
+        title: label0, sub: first[1] || cfg.title, ini: label0.replace(/[^A-Za-zÀ-ÿ0-9 ]/g, ' ').split(' ').filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join(''),
+        kv,
+        actions: labels.map((label, i) => ({ label, style: btn(i),
+          run: () => {
+            if (label === 'Refuser' && cfg.reasons) { this.setState({ refusing: true }); return; }
+            if (label === 'Appeler') { this.showToast(TOAST[label]); return; }
+            const res = RESULT[label];
+            if (res && cfg.scopeCol != null) this.setState({ ...setStatus(pr.idx, res), panel: null, refusing: false });
+            else if (TOAST[label]) { this.showToast(TOAST[label]); return; }
+            else this.setState({ panel: null, refusing: false });
+            this.showToast(label + ' · ' + label0);
+          } })),
+        refusing: !!st.refusing && !!cfg.reasons,
+        reasons: (cfg.reasons || []).map((r) => ({ label: r, pick: () => { this.setState({ ...setStatus(pr.idx, cfg.title === 'Comptes bancaires' ? 'Refusé' : 'Refusé', r), panel: null, refusing: false }); this.showToast('Refusé · ' + r); } })),
+        hasCalls: !!cfg.calls,
+        log: log.length ? log.map((x) => ({ text: x })) : [{ text: 'Aucun appel pour le moment' }],
+        outcomes: (cfg.outcomes || []).map(([label, next]) => ({ label,
+          pick: () => {
+            const entry = nowLabel() + ' · ' + label;
+            const calls = { ...st.calls, [logKey]: [entry].concat(st.calls[logKey] || []) };
+            if (next && cfg.scopeCol != null) { this.setState({ ...setStatus(pr.idx, next), calls, panel: null }); this.showToast(label + ' · ' + label0); }
+            else { this.setState({ calls }); this.showToast('Appel noté · ' + label); }
+          } }))
+      };
+    }
+
+    // Réglages
+    const groups = (cfg.settings || []).map(([title, fields], gi) => ({ title,
+      fields: fields.map(([label, val, kind], fi) => {
+        const key = pageKey + '|' + label;
+        const cur = st.form[key] !== undefined ? st.form[key] : val;
+        const on = !!cur;
+        return { label, id: 'f' + gi + '-' + fi, value: kind === 'text' ? cur : '', isText: kind === 'text', isSwitch: kind === 'switch',
+          border: fi ? '1px solid ' + t.line : '0',
+          input: (e) => this.setState({ form: { ...st.form, [key]: e && e.target ? e.target.value : '' } }),
+          checked: String(on), flip: () => this.setState({ form: { ...st.form, [key]: !on } }),
+          track: 'position: relative; width: 50px; height: 30px; flex: 0 0 auto; border: 0; border-radius: 15px; cursor: pointer; padding: 0; background: ' + (on ? t.invBg : t.soft) + ';',
+          knob: 'position: absolute; top: 3px; left: ' + (on ? '23px' : '3px') + '; width: 24px; height: 24px; border-radius: 12px; background: ' + (on ? t.invFg : (dark ? '#8B8E94' : '#FFFFFF')) + '; box-shadow: 0 1px 2px rgba(0,0,0,0.2); transition: left .34s cubic-bezier(.22,.8,.24,1);' };
+      }) }));
+
+
+    // ---- Échéances (données communes) ----
+    const TODAY0 = new Date(2026, 11, 3);
+    const EVDATA = [['e1', 2026, 10, 19, 'Montereau — Deux Rives', 'Montereau', 'Intérêts · échéance 4/4', 6720, 6720, 1105, 'late'], ['e2', 2026, 11, 1, 'Hyères — Costebelle', 'Hyères', 'Intérêts trimestriels', 3980, 3980, 356, 'paid'], ['e3', 2026, 11, 5, 'Tregunc — Finistère', 'Tregunc', 'Intérêts · échéance 6/8', 8940, 8940, 412, ''], ['e4', 2026, 11, 10, 'Revest les Eaux — Foche', 'Revest', 'Intérêts · échéance 3/4', 12310, 12310, 988, ''], ['e5', 2026, 11, 15, 'Lyon 8 — Ferret', 'Lyon 8', 'Remboursement in fine', 290120, 6120, 702, ''], ['e6', 2026, 11, 18, 'Saint-Raphaël — Les Dunes', 'St-Raphaël', 'Intérêts semestriels', 4150, 4150, 301, ''], ['e7', 2026, 11, 22, 'Aix — Jas de Bouffan', 'Aix', 'Intérêts trimestriels', 7300, 7300, 640, ''], ['e8', 2026, 10, 5, 'Tregunc — Finistère', 'Tregunc', 'Intérêts · échéance 5/8', 8940, 8940, 412, 'paid'], ['e9', 2026, 10, 12, 'Saint-Raphaël — Les Dunes', 'St-Raphaël', 'Intérêts', 4150, 4150, 301, 'paid'], ['e10', 2027, 0, 5, 'Tregunc — Finistère', 'Tregunc', 'Intérêts · échéance 7/8', 8940, 8940, 412, ''], ['e11', 2027, 0, 20, 'Revest les Eaux — Foche', 'Revest', 'Intérêts · échéance 4/4', 12310, 12310, 988, ''], ['e12', 2027, 0, 28, 'Montereau — Deux Rives', 'Montereau', 'Remboursement in fine', 486720, 6720, 1105, '']];
+    const MONTHS0 = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+    const EVENTS = EVDATA.map(([id, y, mo, d, project, short, kind, amount, interest, inv, stt]) => { const date = new Date(y, mo, d); return { id, date, project, short, kind, amount, interest, inv, st: stt, dateLong: d + ' ' + MONTHS0[mo] + ' ' + y }; });
+    const evStatus = (e) => (st.evDone && st.evDone[e.id]) || e.st === 'paid' ? 'Payée' : (e.st === 'late' || e.date < TODAY0 ? 'En retard' : 'À venir');
+    // ======== Nouvelles vues ========
+    const VIEWS = cfg.views || [];
+    const viewKey = dkey;
+    let view = (st.views && st.views[viewKey]) || (VIEWS[0] && VIEWS[0][1]) || 'table';
+    if (cfg.settings) view = 'settings';
+    const callsMode = pageKey === 'Souscriptions' && st.scope === 'Bulletin à signer';
+    if (callsMode) view = 'calls';
+    const viewSwitch = VIEWS.map(([label, id]) => ({ label, pressed: String(id === view), pick: () => this.setState({ views: { ...(st.views || {}), [viewKey]: id }, panel: null }),
+      style: 'height: 32px; padding: 0 14px; border: 0; border-radius: 16px; font-size: 14px; font-weight: 500; cursor: pointer; ' + (id === view ? 'background: ' + t.card + '; color: ' + t.text + ';' : 'background: transparent; color: ' + t.sub + ';') }));
+    const withTable = ['table', 'payout', 'board'].includes(view);
+    const num = (v) => parseFloat(String(v).replace(/[^\d,.-]/g, '').replace(/\s/g, '').replace(',', '.')) || 0;
+    const eur = (n) => { const neg = n < 0; const a = Math.abs(n); const r = Math.round(a * 100) / 100; const [i, d] = r.toFixed(2).split('.'); return (neg ? '−' : '') + i.replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + (d === '00' ? '' : ',' + d) + ' €'; };
+    const keur = (n) => n >= 1000000 ? String((n / 1000000).toFixed(2)).replace('.', ',') + ' M€' : Math.round(n / 1000) + ' k€';
+    const initials = (n) => String(n).replace(/[^A-Za-zÀ-ÿ0-9 ]/g, ' ').split(' ').filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join('');
+    const hash = (s) => { let h = 0; for (const ch of String(s)) h = (h * 33 + ch.charCodeAt(0)) % 100000; return h; };
+    const coverOf = (name, h) => { const k = hash(name); const a = 110 + (k % 70); const al = 0.16 + (k % 5) * 0.05; return 'position: relative; display: block; height: ' + h + 'px; overflow: hidden; background: linear-gradient(' + a + 'deg, ' + accent + Math.round((al * 0.45) * 255).toString(16).padStart(2, '0') + ' 0%, ' + t.soft2 + ' 55%, ' + t.card + ' 100%);'; };
+    const coverTextOf = (h) => 'position: absolute; right: 12px; bottom: -' + Math.round(h * 0.2) + 'px; font-size: ' + Math.round(h * 0.9) + 'px; font-weight: 600; letter-spacing: -0.06em; line-height: 1; background-image: linear-gradient(180deg, ' + t.ghostTop + ' 10%, ' + t.ghostBottom + ' 90%); -webkit-background-clip: text; background-clip: text; color: transparent;';
+    const chipBase2 = 'display: inline-flex; height: 26px; padding: 0 11px; border-radius: 13px; align-items: center; font-size: 12px; font-weight: 500; white-space: nowrap; box-sizing: border-box; align-self: flex-start; ';
+    const btnPrimary = 'flex: 1; height: 48px; border: 0; border-radius: 24px; font-size: 15px; font-weight: 500; cursor: pointer; background: ' + t.invBg + '; color: ' + t.invFg + ';';
+    const btnSecondary = 'flex: 1; height: 48px; border: 0; border-radius: 24px; font-size: 15px; font-weight: 500; cursor: pointer; background: ' + t.card + '; color: ' + t.text + ';';
+
+    // ---- File de traitement (KYC, IBAN) ----
+    let qd = { has: false, empty: false };
+    if (view === 'queue') {
+      const pendingStatus = cfg.queueStatus || 'Soumis';
+      const items = allRows.filter(({ arr }) => arr[cfg.scopeCol] === pendingStatus);
+      const off = (st.qOff && st.qOff[dkey]) || 0;
+      const order = items.length ? items.slice(off % items.length).concat(items.slice(0, off % items.length)) : [];
+      const cur = order[0];
+      if (!cur) qd = { has: false, empty: true };
+      else {
+        const [name, email] = String(cur.arr[0]).split('|');
+        const parts = name.split(' ');
+        const doc = pageKey === 'Comptes bancaires' ? 'RIB' : cur.arr[1];
+        const isId = /identit/i.test(doc), isRib = doc === 'RIB', isPaper = !isId && !isRib;
+        const late = hash(name) % 4 === 0;
+        const total = (cfg.scopes || []).find(([l]) => l === pendingStatus);
+        const totalN = total ? num(total[1]) : items.length;
+        const markRefuse = () => this.setState({ qRefusing: true });
+        const ok = (c) => ({ icon: c ? '✓' : '!', iconStyle: 'width: 26px; height: 26px; flex: 0 0 auto; border-radius: 13px; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; ' + (c ? 'background: ' + t.soft + '; color: ' + t.text + ';' : 'border: 1.5px solid ' + red + '; color: ' + red + ';') });
+        const checks = isRib
+          ? [{ label: 'Titulaire identique au compte', val: 'Oui', ...ok(true) }, { label: 'IBAN valide (zone SEPA)', val: 'Oui', ...ok(true) }, { label: 'Banque reconnue', val: cur.arr[2] || '—', ...ok(true) }]
+          : isId
+            ? [{ label: 'Nom identique au compte', val: 'Oui', ...ok(true) }, { label: 'Document lisible', val: 'Oui', ...ok(true) }, { label: 'Date de validité', val: late ? 'Expirée' : 'Valide', ...ok(!late) }]
+            : [{ label: 'Nom identique au compte', val: 'Oui', ...ok(true) }, { label: 'Adresse identique au profil', val: 'Oui', ...ok(true) }, { label: 'Moins de 3 mois', val: late ? 'Non, 4 mois' : 'Oui', ...ok(!late) }];
+        checks.forEach((c) => { c.valStyle = 'font-size: 14px; color: ' + (c.icon === '!' ? red : t.sub) + ';'; });
+        const nextItems = order.slice(1, 4).map(({ arr }) => { const n = String(arr[0]).split('|')[0]; return { ini: initials(n), name: n, doc: pageKey === 'Comptes bancaires' ? 'RIB' : arr[1] }; });
+        qd = {
+          has: true, empty: false, docType: doc === 'RIB' ? 'Relevé d’identité bancaire' : doc, submitted: pageKey === 'Comptes bancaires' ? 'Ajouté le ' + cur.arr[3] : 'Soumis le ' + cur.arr[2],
+          position: '1 sur ' + totalN, isId, isRib, isPaper,
+          lastName: (parts.slice(1).join(' ') || parts[0]).toUpperCase(), firstName: parts.length > 1 ? parts[0] : '—',
+          validUntil: late ? '12.08.2026' : '03.04.2031', validStyle: 'font-size: 15px; font-weight: 600; margin-top: -5px; color: ' + (late ? red : '#191C1F') + ';',
+          paperTitle: /Kbis/i.test(doc) ? 'Extrait Kbis' : 'Facture d’énergie', paperDate: late ? '14/07/2026' : '18/11/2026', paperDateStyle: 'font-weight: 600; color: ' + (late ? red : '#191C1F') + ';',
+          bank: cur.arr[2] || 'Banque', ribHolder: name.toUpperCase(), iban: cur.arr[1] || 'FR76 •••• •••• ••••',
+          fullName: name, email: email || '', ini: initials(name),
+          kv: [{ k: 'Téléphone', v: phoneOf(name) }, { k: 'Inscrit le', v: '1' + (hash(name) % 9) + '/11/2026' }, { k: 'Investi', v: hash(name) % 3 ? eur((hash(name) % 40) * 250) : 'Aucune souscription' }],
+          checks, refusing: !!st.qRefusing,
+          reasons: (cfg.reasons || []).map((r) => ({ label: r, pick: () => { this.setState({ ...setStatus(cur.idx, 'Refusé', r), qRefusing: false }); this.showToast('Refusé · ' + r + ' · ' + name); } })),
+          cancelRefuse: () => this.setState({ qRefusing: false }),
+          approve: () => { this.setState({ ...setStatus(cur.idx, 'Validé'), qRefusing: false }); this.showToast('Validé · ' + name); },
+          refuse: markRefuse,
+          skip: () => this.setState({ qOff: { ...(st.qOff || {}), [dkey]: off + 1 }, qRefusing: false }),
+          next: nextItems, noNext: nextItems.length === 0
+        };
+      }
+    }
+
+    // ---- Liste d'appels : bulletins à signer ----
+    let calls = [];
+    if (view === 'calls') {
+      calls = visible.map(({ arr, idx }) => {
+        const [name, ref] = String(arr[0]).split('|');
+        const days = (String(arr[5]).match(/il y a (\d+)/) || [0, 0])[1] | 0;
+        const logKey = dkey + '#' + idx;
+        const log = (st.calls[logKey] || []).concat((cfg.log && cfg.log[idx]) || []);
+        return { name, ini: initials(name), sub: arr[1] + ' · ' + arr[2] + ' · ' + ref, amount: arr[3], phone: phoneOf(name),
+          age: days ? 'Payée il y a ' + days + ' jours' : 'Payée aujourd’hui', ageStyle: 'font-size: 13px; color: ' + (days >= 4 ? red : t.sub) + ';',
+          last: log.length ? 'Dernier appel · ' + log[0] : 'Pas encore appelé',
+          call: () => this.showToast('Appel en cours · ' + phoneOf(name)),
+          resend: () => this.showToast('Lien de signature renvoyé par e-mail et SMS · ' + name),
+          outcomes: [['Pas de réponse', null], ['Message laissé', null], ['Signé', 'Complétée']].map(([label, next]) => ({ label, pick: () => {
+            const entry = nowLabel() + ' · ' + label; const cl = { ...st.calls, [logKey]: [entry].concat(st.calls[logKey] || []) };
+            if (next) { this.setState({ ...setStatus(idx, next), calls: cl }); this.showToast('Bulletin signé · ' + name); }
+            else { this.setState({ calls: cl }); this.showToast('Appel noté · ' + label); }
+          } })) };
+      });
+    }
+
+    // ---- Projets par étape + fiche projet ----
+    const PROJ = PAGES['Projets'];
+    const projMeta = (i) => (PROJ.meta && PROJ.meta[i]) || {};
+    const deriveIllu = (m) => {
+      const tags = (m.tags || []).join(' ').toLowerCase();
+      if (m.sector && m.sector !== 'Résidentiel') return ['immeuble', 'Secteur ' + m.sector.toLowerCase() + ' : dessin immeuble en attendant un dessin dédié'];
+      if ([5, 38, 73, 74].includes(m.dept) || /montagne|ski/.test(tags)) return ['chalet', 'Zone de montagne (' + m.dept + ')'];
+      if (m.structure === 'Lotissement') return ['maisons', 'Lotissement de ' + m.lots + ' maisons'];
+      if (m.structure === 'Bien unique') return ['villa', 'Bien unique de ' + m.surface + ' m²'];
+      if ((m.floors || 0) >= 5) return ['immeuble', m.lots + ' lots sur ' + m.floors + ' niveaux'];
+      return ['residence', m.lots + ' lots sur ' + m.floors + ' niveaux'];
+    };
+    const illuOverride = (key) => { try { return window.localStorage.getItem('tokimo-illu-' + key) || ''; } catch (e) { return ''; } };
+    const projData = (PROJ.rows || []).map((r, i) => {
+      const [name, sub] = String(r[0]).split('|'); const m0 = projMeta(i); const dv = deriveIllu(m0); const m = { ...m0, illu: illuOverride(m0.key) || dv[0], illuAuto: dv[0], illuWhy: dv[1] };
+      let ovS = null; try { ovS = (JSON.parse(window.localStorage.getItem('tokimo-fiche-' + m0.key) || 'null') || {}).summary || null; } catch (e) { ovS = null; }
+      const raw = { name, status: r[1], raised: num(r[2]), subs: r[4] };
+      return { i, name: ovS && ovS.name ? ovS.name : name, sub, status: ovS && ovS.status ? ovS.status : r[1], raised: ovS && ovS.raised != null ? ovS.raised : num(r[2]), cap: num(r[3]), subs: ovS && ovS.subs ? ovS.subs : r[4], m, raw };
+    });
+    let columns = [];
+    if (view === 'kanban') {
+      const COLS = [['En préparation', ['En préparation']], ['En collecte', ['Publié']], ['Financé', ['Financé']], ['En remboursement', ['Partiellement remboursé']], ['Clôturé', ['Clôturé', 'Échec']]];
+      columns = COLS.map(([label, sts]) => {
+        const list = projData.filter((p) => sts.includes(p.status));
+        const sum = list.reduce((n, p) => n + p.raised, 0);
+        return { label, count: String(list.length), total: sum ? keur(sum) : '', empty: list.length === 0,
+          cards: list.map((p) => {
+            const pct = p.cap ? Math.min(100, Math.round(p.raised / p.cap * 100)) : 0;
+            const floorOk = p.m.floor && p.raised >= p.m.floor;
+            const collecting = p.status === 'Publié';
+            return { ...((ph) => ({ photo: ph, hasPhoto: !!ph, noPhoto: !ph }))(photoDuProjet(p.m.key)), name: p.name, sub: p.m.city ? p.m.city + ' · ' + (p.m.rate || '') : p.sub, mono: initials(p.name).slice(0, 1), kind: p.m.illu, cover: coverOf(p.name, 172), coverText: coverTextOf(64),
+              hasGauge: collecting || p.status === 'En préparation', bar: 'position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; width: ' + pct + '%; background: ' + (floorOk || !collecting ? accent : t.sub) + ';',
+              floorMark: p.m.floor && p.cap ? 'position: absolute; top: -3px; bottom: -3px; width: 2px; border-radius: 1px; left: calc(' + Math.round(p.m.floor / p.cap * 100) + '% - 1px); background: ' + t.text + '; opacity: 0.35;' : 'display: none;',
+              amount: p.raised ? keur(p.raised) + ' / ' + keur(p.cap) : 'Objectif ' + keur(p.cap),
+              note: collecting ? (p.raised >= p.cap ? 'Complet' : floorOk ? 'Plancher atteint' : p.raised ? 'Plancher ' + Math.round(p.raised / p.m.floor * 100) + ' %' : 'À ouvrir') : p.status === 'En préparation' ? (p.m.step || 'En analyse') : (p.subs !== '—' ? p.subs + ' souscr.' : ''),
+              noteStyle: 'color: ' + (collecting && floorOk ? green : t.sub) + ';',
+              open: () => { this.setState({ projPage: p.m.key || p.name }); try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) {} } };
+          }) };
+      });
+    }
+    let proj = { tabs: [], kv: [], rows: [], actions: [] };
+    const pOpen = projData.find((p) => p.i === st.projOpen);
+    if (pOpen) {
+      const p = pOpen, m = p.m, key = m.key || p.name.split(' — ')[0];
+      const pct = p.cap ? Math.min(100, Math.round(p.raised / p.cap * 100)) : 0;
+      const TABS = ['Collecte', 'Souscriptions', 'Échéancier', 'Actualités', 'Porteur'];
+      const tab = st.projTab || 'Collecte';
+      const chipOf = (v) => chipBase2 + chip(v).replace(chipBase, '');
+      let rowsP = [], emptyText = '';
+      if (tab === 'Souscriptions') { rowsP = (PAGES['Souscriptions'].rows || []).filter((r) => String(r[1]).includes(key)).map((r) => ({ left: String(r[0]).split('|')[0], sub: r[2] + ' · ' + r[5], right: r[3], chip: r[4], chipStyle: chipOf(r[4]) })); emptyText = 'Aucune souscription récente.'; }
+      if (tab === 'Échéancier') { rowsP = EVENTS.filter((e) => e.project.includes(key)).sort((a, b) => a.date - b.date).map((e) => ({ left: e.kind, sub: e.dateLong, right: eur(e.amount), chip: evStatus(e), chipStyle: chipOf(evStatus(e) === 'En retard' ? 'En retard' : evStatus(e) === 'Payée' ? 'Payée' : 'À venir') })); emptyText = p.status === 'Publié' || p.status === 'En préparation' ? 'L’échéancier sera créé au financement du projet.' : 'Aucune échéance enregistrée.'; }
+      if (tab === 'Actualités') { rowsP = (PAGES['Actualités'].rows || []).filter((r) => String(r[1]).includes(key)).map((r) => ({ left: String(r[0]).split('|')[0], sub: r[2], right: '', chip: r[3], chipStyle: chipOf(r[3]) })); emptyText = 'Aucune actualité pour ce projet.'; }
+      if (tab === 'Porteur') { const pr2 = (PAGES['Porteurs de projet'].rows || []).find((r) => String(r[0]).startsWith(m.porteur || '§')); rowsP = pr2 ? [{ left: String(pr2[0]).split('|')[0], sub: String(pr2[0]).split('|')[1], right: '', chip: '', chipStyle: 'display: none;' }, { left: 'Contact', sub: pr2[1] + ' · ' + phoneOf(pr2[1]), right: '', chip: '', chipStyle: 'display: none;' }, { left: 'Historique', sub: pr2[2] + ' projets financés sur Tokimo', right: pr2[3], chip: '', chipStyle: 'display: none;' }] : []; emptyText = 'Porteur non renseigné.'; }
+      proj = {
+        name: p.name, sub: (m.city ? m.city + ' · ' : '') + 'Obligataire' + (m.rate ? ' · ' + m.rate + ' · ' + m.dur : ''), status: p.status === 'Publié' ? 'En collecte' : p.status, chipStyle: chipOf(p.status), mono: initials(p.name).slice(0, 1),
+        ...((ph) => ({ photo: ph, hasPhoto: !!ph, noPhoto: !ph }))(photoDuProjet(m.key)), kind: m.illu, cover: coverOf(p.name, 240).replace('display: block;', 'display: block; flex: 0 0 auto;'), coverText: coverTextOf(150),
+        tabs: TABS.map((l) => ({ label: l, selected: String(l === tab), pick: () => this.setState({ projTab: l }), style: 'flex: 0 0 auto; height: 34px; padding: 0 14px; border: 0; border-radius: 17px; font-size: 14px; font-weight: 500; cursor: pointer; ' + (l === tab ? 'background: ' + t.card + '; color: ' + t.text + ';' : 'background: transparent; color: ' + t.sub + ';') })),
+        isCollecte: tab === 'Collecte', isList: tab !== 'Collecte', rows: rowsP, noRows: rowsP.length === 0, emptyText,
+        raised: p.raised ? eur(p.raised) : '—', raisedSub: p.raised ? pct + ' % du plafond' : 'Collecte non ouverte',
+        bar: 'position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; width: ' + pct + '%; background: ' + accent + ';',
+        floorMark: m.floor && p.cap ? 'position: absolute; top: -4px; bottom: -4px; width: 2px; border-radius: 1px; left: calc(' + Math.round(m.floor / p.cap * 100) + '% - 1px); background: ' + t.text + '; opacity: 0.4;' : 'display: none;',
+        floorLabel: m.floor ? 'Plancher ' + keur(m.floor) : '', capLabel: 'Plafond ' + keur(p.cap),
+        kv: [{ k: 'Souscriptions', v: p.subs }, { k: 'Taux', v: m.rate || '—' }, { k: 'Durée', v: m.dur || '—' }, { k: 'Fin du bonus', v: m.bonus || '—' }, { k: 'Porteur', v: m.porteur || '—' }],
+        actions: [{ label: p.status === 'En préparation' ? 'Publier le projet' : 'Ouvrir le projet', run: () => this.showToast((p.status === 'En préparation' ? 'Publication préparée · ' : 'Ouverture · ') + p.name), style: btnPrimary }, { label: 'Rédiger une actualité', run: () => this.setState({ projOpen: null, edOpen: true, ed: { title: '', body: '', project: p.name, mode: 'edit' } }), style: btnSecondary }]
+      };
+    }
+
+    // ---- Calendrier des échéances ----
+    let cal = {};
+    const TODAY = new Date(2026, 11, 3);
+    const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+    if (view === 'calendar') {
+      const ym = st.calYM || [2026, 11];
+      const [Y, M] = ym;
+      const first = new Date(Y, M, 1); const startDow = (first.getDay() + 6) % 7; const dim = new Date(Y, M + 1, 0).getDate();
+      const cells = [];
+      for (let i = 0; i < 42; i++) { const d = new Date(Y, M, 1 - startDow + i); cells.push(d); if (i >= 34 && d.getMonth() !== M && i % 7 === 6) break; }
+      const evStyleOf = (e) => { const s = evStatus(e); return 'display: block; width: 100%; margin-top: 4px; padding: 4px 6px; border-radius: 7px; font-size: 11px; font-weight: 500; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; ' + (s === 'En retard' ? 'border: 1px solid ' + red + '; background: transparent; color: ' + red + ';' : s === 'Payée' ? 'border: 0; background: ' + t.soft + '; color: ' + t.sub + ';' : 'border: 0; background: ' + t.invBg + '; color: ' + t.invFg + ';'); };
+      const evItem = (e) => ({ label: e.short + ' · ' + keur(e.amount), title: e.project + ' · ' + eur(e.amount), style: evStyleOf(e), open: () => this.setState({ evOpen: e.id }) });
+      const days = cells.map((d) => {
+        const inM = d.getMonth() === M; const isToday = d.getTime() === TODAY.getTime();
+        const evs = EVENTS.filter((e) => e.date.getTime() === d.getTime());
+        return { num: String(d.getDate()), events: evs.map(evItem),
+          style: 'min-height: 92px; padding: 8px 6px 6px; border-radius: 12px; box-sizing: border-box; min-width: 0; background: ' + (inM ? t.soft2 : 'transparent') + ';' + (inM ? '' : ' opacity: 0.45;'),
+          numStyle: 'display: inline-flex; width: 26px; height: 26px; border-radius: 13px; align-items: center; justify-content: center; font-size: 13px; font-weight: ' + (isToday ? '600' : '400') + '; ' + (isToday ? 'background: ' + t.invBg + '; color: ' + t.invFg + ';' : 'color: ' + t.text + ';') };
+      });
+      const inMonth = EVENTS.filter((e) => e.date.getFullYear() === Y && e.date.getMonth() === M && evStatus(e) !== 'Payée');
+      const lateList = EVENTS.filter((e) => evStatus(e) === 'En retard');
+      const up = EVENTS.filter((e) => e.date >= TODAY && evStatus(e) !== 'Payée').sort((a, b) => a.date - b.date).slice(0, 4);
+      const go2 = (dm) => () => { let y = Y, mm = M + dm; if (mm < 0) { mm = 11; y--; } if (mm > 11) { mm = 0; y++; } this.setState({ calYM: [y, mm] }); };
+      cal = { label: MONTHS[M] + ' ' + Y, prev: go2(-1), next: go2(1), today: () => this.setState({ calYM: [2026, 11] }),
+        weekdays: ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'], days,
+        legend: [['À venir', 'background: ' + t.invBg + ';'], ['En retard', 'border: 1.5px solid ' + red + ';'], ['Payée', 'background: ' + t.soft + ';']].map(([label, sw]) => ({ label, swatch: 'width: 12px; height: 12px; border-radius: 4px; box-sizing: border-box; ' + sw })),
+        monthTotal: eur(inMonth.reduce((n, e) => n + e.amount, 0)), monthSub: inMonth.length + ' échéance' + (inMonth.length > 1 ? 's' : '') + ' · ' + inMonth.reduce((n, e) => n + e.inv, 0).toLocaleString('fr-FR').replace(/ /g, ' ') + ' versements investisseurs',
+        late: lateList.map((e) => ({ project: e.project, lateText: e.kind + ' · ' + eur(e.amount) + ' · en retard de ' + Math.round((TODAY - e.date) / 86400000) + ' jours', open: () => this.setState({ evOpen: e.id }) })), noLate: lateList.length === 0,
+        upcoming: up.map((e) => ({ day: String(e.date.getDate()), mon: ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'][e.date.getMonth()], project: e.project, kind: e.kind, amount: keur(e.amount), open: () => this.setState({ evOpen: e.id }) })) };
+    }
+    const evSel = EVENTS.find((e) => e.id === st.evOpen);
+    let ev = { kv: [], actions: [] };
+    if (evSel) {
+      const s = evStatus(evSel); const tax = Math.round(evSel.interest * 0.314 * 100) / 100;
+      ev = { project: evSel.project, kind: evSel.kind, status: s, chipStyle: chipBase2 + chip(s === 'Payée' ? 'Payée' : s === 'En retard' ? 'En retard' : 'À venir').replace(chipBase, ''),
+        dateLong: evSel.date.getDate() + ' ' + MONTHS[evSel.date.getMonth()] + ' ' + evSel.date.getFullYear(), amount: eur(evSel.amount),
+        kv: [{ k: 'Investisseurs', v: String(evSel.inv) }, { k: 'Intérêts bruts', v: eur(evSel.interest) }, { k: 'Prélèvements (31,4 %)', v: eur(tax) }, { k: 'Net versé aux investisseurs', v: eur(evSel.amount - tax) }, { k: 'Capital remboursé', v: evSel.amount - evSel.interest ? eur(evSel.amount - evSel.interest) : '—' }],
+        actions: s === 'Payée' ? [{ label: 'Voir les versements', run: () => this.showToast('Versements · ' + evSel.project), style: btnPrimary }]
+          : [{ label: 'Le promoteur a payé · lancer la distribution', run: () => { this.setState({ evOpen: null, evDone: { ...(st.evDone || {}), [evSel.id]: true } }); this.showToast('Distribution envoyée pour validation · ' + evSel.project); }, style: btnPrimary }, { label: s === 'En retard' ? 'Relancer le promoteur' : 'Prévenir le promoteur', run: () => this.showToast('Relance envoyée · ' + evSel.project), style: btnSecondary }] };
+    }
+
+    // ---- Relevé des opérations ----
+    let days = [];
+    if (view === 'statement') {
+      const DAYL = { '03/12': 'Aujourd’hui', '02/12': 'Hier · mercredi 2 décembre', '01/12': 'Mardi 1er décembre', '30/11': 'Lundi 30 novembre' };
+      const groups = {};
+      visible.forEach(({ arr, idx }) => { const d = String(arr[1]).split(' · ')[0]; (groups[d] = groups[d] || []).push({ arr, idx }); });
+      const ICON = { 'Souscription': 'M12 19V5M5 12l7-7 7 7', 'Retrait': 'M12 5v14M5 12l7 7 7-7', 'Remboursement': 'M12 5v14M5 12l7 7 7-7', 'Bonus': 'M20 12v9H4v-9M2 7h20v5H2zM12 21V7' };
+      days = Object.keys(groups).map((d) => {
+        const list = groups[d]; let inn = 0, out = 0;
+        list.forEach(({ arr }) => { if (arr[5] === 'Échouée') return; const v = num(arr[4]); if (String(arr[4]).trim().startsWith('+')) inn += v; else out += Math.abs(v); });
+        return { label: DAYL[d] || d, total: (inn ? 'Entrées ' + eur(inn) : '') + (inn && out ? ' · ' : '') + (out ? 'Sorties ' + eur(out) : ''),
+          rows: list.map(({ arr, idx }) => { const pos = String(arr[4]).trim().startsWith('+'); const failed = arr[5] === 'Échouée';
+            return { label: String(arr[0]).split('|')[0], sub: arr[2] + (arr[3] && arr[3] !== '—' ? ' · ' + arr[3] : '') + ' · ' + String(arr[1]).split(' · ')[1], amount: String(arr[4]).replace('-', '−'), status: arr[5] === 'Réussie' ? '' : arr[5],
+              icon: ICON[arr[2]] || 'M12 5v14', iconStyle: 'width: 42px; height: 42px; flex: 0 0 auto; border-radius: 21px; display: flex; align-items: center; justify-content: center; background: ' + t.soft + '; color: ' + t.text + ';',
+              amountStyle: 'font-size: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; ' + (failed ? 'text-decoration: line-through; color: ' + t.sub + ';' : pos ? 'color: ' + green + ';' : ''),
+              statusStyle: 'font-size: 13px; color: ' + (failed ? red : t.sub) + ';' + (arr[5] === 'Réussie' ? ' display: none;' : ''),
+              open: (e) => { if (e && e.preventDefault) e.preventDefault(); this.setState({ panel: idx }); } }; }) };
+      });
+    }
+
+    // ---- Versements groupés ----
+    let pay = { groups: [] };
+    if (view === 'payout' && cfg.payout) {
+      const P2 = cfg.payout; const stage = (st.payStage && st.payStage[dkey]) || 'idle';
+      const max = Math.max(...P2.groups.map((g) => g[2]));
+      const setStage = (s2) => this.setState({ payStage: { ...(st.payStage || {}), [dkey]: s2 } });
+      pay = { label: P2.label, amount: eur(P2.groups.reduce((n, g) => n + g[2], 0)), sub: P2.sub, cta: P2.cta, detailTitle: P2.detailTitle,
+        idle: stage === 'idle', confirming: stage === 'confirm', sent: stage === 'sent',
+        start: () => setStage('confirm'), cancel: () => setStage('idle'), confirm: () => { setStage('sent'); this.showToast('Demande envoyée à Laetitia B. pour validation'); },
+        groups: P2.groups.map(([name, sub, amount]) => { const paid = st.paidGroups && st.paidGroups[dkey + name];
+          return { name, sub: paid ? 'Paiement envoyé pour validation' : sub, amount: eur(amount), bar: 'display: block; height: 6px; border-radius: 3px; width: ' + Math.round(amount / max * 100) + '%; background: ' + accent + ';',
+            hasAction: !!P2.groupAction, action: paid ? 'Envoyé' : P2.groupAction || '', btnStyle: 'height: 36px; padding: 0 16px; border: 0; border-radius: 18px; font-size: 14px; font-weight: 500; cursor: pointer; ' + (paid ? 'background: transparent; color: ' + t.sub + ';' : 'background: ' + t.soft + '; color: ' + t.text + ';'),
+            run: () => { if (paid) return; this.setState({ paidGroups: { ...(st.paidGroups || {}), [dkey + name]: true } }); this.showToast(P2.groupAction + ' · ' + name + ' · ' + eur(amount)); } }; }) };
+    }
+
+    // ---- Fil d'actualités + éditeur ----
+    let feed = [];
+    const projectNames = projData.map((p) => p.name);
+    const openEditor = (art) => this.setState({ edOpen: true, ed: art ? { title: art.title, body: art.body, project: art.project, mode: 'edit' } : { title: '', body: '', project: projectNames[0], mode: 'edit' } });
+    if (view === 'feed') {
+      feed = visible.map(({ arr }) => { const [title, sub] = String(arr[0]).split('|'); const s = arr[3];
+        return { title, sub, project: arr[1], date: arr[2] === '—' ? 'Non publiée' : 'Publiée le ' + arr[2], status: s,
+          ...((ph) => ({ photo: ph, hasPhoto: !!ph, noPhoto: !ph }))(photoDuProjet((projData.find((x) => String(arr[1]).includes(x.m.key || '§')) || { m: {} }).m.key)), kind: (projData.find((x) => String(arr[1]).includes(x.m.key || '§')) || { m: {} }).m.illu, cover: coverOf(arr[1] + title, 180).replace('display: block;', 'display: flex; align-items: flex-start; padding: 12px; box-sizing: border-box;'),
+          chipStyle: 'position: relative; z-index: 1; ' + chipBase2 + (s === 'Publiée' ? 'background: ' + t.card + '; color: ' + t.text + ';' : 'background: ' + t.invBg + '; color: ' + t.invFg + ';'),
+          open: () => openEditor({ title, body: sub + '.\n\nLes travaux avancent conformément au calendrier prévu. Nous vous tiendrons informés des prochaines étapes.', project: arr[1] }) }; });
+    }
+    const E = st.ed || { title: '', body: '', project: projectNames[0], mode: 'edit' };
+    const setEd = (patch) => this.setState({ ed: { ...E, ...patch } });
+    const ed = { heading: E.title ? 'Modifier l’actualité' : 'Nouvelle actualité', editing: E.mode !== 'preview', previewing: E.mode === 'preview',
+      modes: [['Édition', 'edit'], ['Aperçu', 'preview']].map(([label, id]) => ({ label, pressed: String((E.mode || 'edit') === id), pick: () => setEd({ mode: id }), style: 'height: 32px; padding: 0 14px; border: 0; border-radius: 16px; font-size: 14px; font-weight: 500; cursor: pointer; ' + ((E.mode || 'edit') === id ? 'background: ' + t.card + '; color: ' + t.text + ';' : 'background: transparent; color: ' + t.sub + ';') })),
+      projects: projectNames.map((n) => ({ value: n })), project: E.project || projectNames[0], title: E.title || '', body: E.body || '',
+      titleShown: E.title || 'Titre de l’actualité', bodyShown: E.body || 'Le texte de votre actualité apparaîtra ici.',
+      cover: coverOf(E.project || 'x', 180),
+      setProject: (e) => setEd({ project: e && e.target ? e.target.value : E.project }),
+      setTitle: (e) => setEd({ title: e && e.target ? e.target.value : '' }),
+      setBody: (e) => setEd({ body: e && e.target ? e.target.value : '' }),
+      publish: () => { this.setState({ edOpen: false }); this.showToast('Actualité publiée · envoyée aux investisseurs de ' + (E.project || '')); },
+      schedule: () => { this.setState({ edOpen: false }); this.showToast('Actualité programmée pour demain 9:00'); },
+      draft: () => { this.setState({ edOpen: false }); this.showToast('Brouillon enregistré'); } };
+
+    // ---- Cartes porteurs ----
+    let cards = [];
+    if (view === 'cards') cards = visible.map(({ arr, idx }) => { const [name, sub] = String(arr[0]).split('|'); return { name, sub, mono: initials(name), raised: arr[3], projects: arr[2], contact: arr[1], open: () => this.setState({ panel: idx }) }; });
+
+    // ---- Classement parrainages ----
+    const board = (view === 'board' && cfg.board ? cfg.board : []).map(([name, sub, bonus], i) => ({ rank: String(i + 1), name, sub, bonus, ini: initials(name),
+      rankStyle: 'width: 34px; flex: 0 0 auto; font-size: 30px; font-weight: 500; letter-spacing: -0.05em; line-height: 1; text-align: center; background-image: linear-gradient(180deg, ' + (i < 3 ? t.text : t.ghostTop) + ' 10%, ' + t.ghostTop + ' 100%); -webkit-background-clip: text; background-clip: text; color: transparent;' }));
+    const boardStats = (cfg.boardStats || []).map(([k, v]) => ({ k, v }));
+
+
+
+    // ---- Fiche projet pleine page ----
+    const fp = st.projPage != null ? projData.find((p) => (p.m.key || p.name) === st.projPage) : null;
+    const ficheProject = fp ? { meta: fp.m, key: fp.m.key, i: fp.i, name: fp.raw.name, city: fp.m.city, kind: fp.m.illu, status: fp.raw.status, raised: fp.raw.raised, cap: fp.cap, floor: fp.m.floor, subs: fp.raw.subs, rate: fp.m.rate, dur: fp.m.dur, bonus: fp.m.bonus } : null;
+
+    return {
+      hasFiche: !!fp, noFiche: !fp, ficheProject: ficheProject || {}, closeFiche: () => this.setState({ projPage: null }), toastFn: (m) => this.showToast(m),
+      hasViews: VIEWS.length > 0 && !callsMode, viewSwitch, showTable: !cfg.settings && withTable, showScopes: (cfg.scopes || []).length > 0 && !['kanban', 'queue', 'calendar', 'cards'].includes(view),
+      isQueue: view === 'queue', q: qd, isCalls: view === 'calls', calls, noCalls: view === 'calls' && calls.length === 0,
+      isKanban: view === 'kanban', columns, projOpen: !!pOpen, proj, closeProj: () => this.setState({ projOpen: null }),
+      isCalendar: view === 'calendar', cal, evOpen: !!evSel, ev, closeEv: () => this.setState({ evOpen: null }),
+      isStatement: view === 'statement', days, noDays: view === 'statement' && days.length === 0,
+      isPayout: view === 'payout' && !!cfg.payout, pay,
+      openPublic: () => { if (typeof this.props.onNavigate === 'function') this.props.onNavigate('Page projet'); }, isFeed: view === 'feed', feed, edOpen: !!st.edOpen, ed, closeEd: () => this.setState({ edOpen: false }),
+      isCards: view === 'cards', cards, isBoard: view === 'board', board, boardStats,
+      customize: () => { try { window.localStorage.setItem('tokimo-open-custom', '1'); } catch (e) {} this.renderVals().navTo('Tableau de bord'); },
+      sidebarPage: pageKey, navTo: (target) => go(target)(),
+      t, accent, green, red, dark, light: !dark, nav, subnav,
+      section: ['Profils', 'Mandats SEPA', 'Apporteurs d\u2019affaires', 'Commissions', 'Administrateurs', 'Intentions de souscription', 'Autoréservation', 'Parrainages', 'Catégories FAQ', 'Pages statiques', 'Exports', 'Synchronisations CRM', 'Tags', 'Lemonway backfills'].includes(pageKey) ? 'Autre' : sectionNav === 'Plateforme' ? 'Gestion de la plateforme' : sectionNav, pageTitle: cfg.title,
+      hasKpis: kpis.length > 0, kpis,
+      hasBanner: !!cfg.banner && st.scope !== (cfg.banner || {}).scope, banner: cfg.banner || { text: '', sub: '', cta: '' },
+      bannerRun: () => this.setState({ scope: (cfg.banner || {}).scope, panel: null }),
+      hasVariants: variantNames.length > 0,
+      variants: variantNames.map((v) => ({ label: v, pressed: String(v === variant), pick: () => this.setState({ variant: v, scope: 'Tous', panel: null }),
+        style: 'height: 32px; padding: 0 14px; border: 0; border-radius: 16px; font-size: 14px; font-weight: 500; cursor: pointer; ' + (v === variant ? 'background: ' + t.card + '; color: ' + t.text + ';' : 'background: transparent; color: ' + t.sub + ';') })), hasScopes: (cfg.scopes || []).length > 0, scopes,
+      hasCta: !!cfg.cta, cta: cfg.cta || '', ctaRun: () => { if (pageKey === 'Actualités') openEditor(null); else this.showToast((cfg.cta || '') + ' · formulaire à concevoir'); },
+      isList, isSettings: !isList, cols, rows, noRows: isList && rows.length === 0, emptyText: cfg.empty || 'Aucun élément ne correspond à ces filtres.', pageLabel,
+      query: st.query, onSearch: (e) => this.setState({ query: e && e.target ? e.target.value : '' }),
+      groups, save: () => this.showToast('Modifications enregistrées'), reset: () => this.setState({ form: {} }),
+      panelOpen: !!pr, panel, closePanel: () => this.setState({ panel: null, refusing: false }), cancelRefuse: () => this.setState({ refusing: false }),
+      toastOn: !!st.toast, toastText: st.toast || '',
+      undoToast: () => { clearTimeout(this.timer); this.setState({ toast: null }); },
+      pressed: dark ? 'true' : 'false',
+      toggleLabel: dark ? 'Passer en mode clair' : 'Passer en mode sombre',
+      toggle: () => { if (typeof P.onToggleDark === 'function') P.onToggleDark(); else this.setState({ dark: !dark }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

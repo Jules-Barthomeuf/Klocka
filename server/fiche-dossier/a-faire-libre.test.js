@@ -51,3 +51,14 @@ test('un rappel ajouté à la main garde le jour choisi, puis se corrige', async
   assert.equal(ote.action.echeance, null);
   assert.ok(M.mesActions(nora).some((a) => a.titre === 'Relancer Marc pour le bail'));
 });
+
+// 4 déc. 2026 : la vraie suggestion rend { surs, choix }, pas une liste.
+test('ajouterAFaire lit les biens sûrs de { surs, choix }', async () => {
+  const r = await A.ajouterAFaire('Demander des documents pour Suez lundi', { email: 'jules@klocka.immo', full_name: 'Jules' },
+    { suggerer: async () => ({ surs: [{ genre: 'bien', cle: 'deal:d-mirabeau', nom: 'Nice - 1 avenue Mirabeau' }], choix: [] }) });
+  assert.equal(r.ok, true);
+  assert.equal(r.fiche.cle, 'deal:d-mirabeau');
+  const r2 = await A.ajouterAFaire('Demander des documents pour Suez lundi', { email: 'jules@klocka.immo', full_name: 'Jules' },
+    { suggerer: async () => ({ surs: [], choix: [] }) });
+  assert.equal(r2.ok, true);
+});

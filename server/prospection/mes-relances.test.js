@@ -46,6 +46,7 @@ test("l'ordre des cinq : engagement, biens jugés, fiche promise, retenter, poin
   assert.equal(M.estFaite({ cle: 'e', agent_id: 'f1' }, { appelsDuJour: [{ agent_id: 'f1' }], duesCles: new Set(['e']) }), true);
   assert.equal(M.estFaite({ cle: 'e', agent_id: 'f1' }, { appelsDuJour: [], duesCles: new Set(['e']) }), false);
   assert.equal(M.estFaite({ cle: 'e' }, { appelsDuJour: [], duesCles: new Set() }), true, 'plus due : faite autrement');
+  assert.equal(M.estFaite({ cle: 'e', faite_main: true }, { appelsDuJour: [], duesCles: new Set(['e']) }), true, 'Fait à la main');
 });
 
 test("mes relances : seulement les miennes, cinq figées dans la journée, « 5 de plus », et « Est-ce à toi ? »", async () => {

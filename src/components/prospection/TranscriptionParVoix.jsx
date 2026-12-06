@@ -10,7 +10,8 @@ import { enBlocs, niveauVisible } from "@/lib/qui-parle";
 /**
  * Les rubans sous la transcription. `voix` : une réf { niveau (RMS du micro), qui, simule } mise à jour hors de React.
  */
-export function RubansAppel({ voix }) {
+// `neutres` : du blanc au gris, sans la couleur de l'interface (pendant l'appel de la Prospection, 4 déc. 2026).
+export function RubansAppel({ voix, neutres = false, taille = "h-10 w-full" }) {
   const svg = useRef(null);
   const rubans = [useRef(null), useRef(null), useRef(null)];
   useEffect(() => {
@@ -38,7 +39,7 @@ export function RubansAppel({ voix }) {
     // Les réfs ne changent pas.
   }, []);
   return (
-    <svg ref={svg} className="k-rubans h-10 w-full flex-none overflow-visible" viewBox="0 0 300 40" preserveAspectRatio="none" aria-hidden>
+    <svg ref={svg} className={`k-rubans ${neutres ? "k-rubans-neutres" : ""} ${taille} flex-none overflow-visible`} viewBox="0 0 300 40" preserveAspectRatio="none" aria-hidden>
       {rubans.map((r, i) => <path key={i} ref={r} vectorEffect="non-scaling-stroke" />)}
     </svg>
   );
@@ -48,7 +49,9 @@ export function RubansAppel({ voix }) {
  * @param {{ lignes: Array<{cle, texte, qui}>, enCours: {texte, qui}|null, nomAutre: string,
  *   onCorriger: (cles: Array, qui: string) => void, notes: boolean, rates?: number, voix: {current: object} }} props
  */
-export default function TranscriptionParVoix({ lignes, enCours = null, nomAutre, onCorriger, notes, rates = 0, voix }) {
+// `grand` (refonte « tableau de bord », 4 déc. 2026, maquette Klocka-page-prospection) : ce qui vient d'être dit en
+// grand (DM Sans 30), son nom au-dessus ; ce qui précède en 15 gris, chaque bloc précédé de son nom.
+export default function TranscriptionParVoix({ lignes, enCours = null, nomAutre, onCorriger, notes, rates = 0, voix, grand = false }) {
   const zone = useRef(null);
   const colle = useRef(true);
   // La dernière phrase reste en vue, sauf si on est remonté lire.
@@ -68,6 +71,37 @@ export default function TranscriptionParVoix({ lignes, enCours = null, nomAutre,
       </span>
     ) : null;
   };
+  // Pendant l'appel de la Prospection (4 déc. 2026, Jules : « les mots arrivent en bas de la carte, à gauche ; puis le texte
+  // se met plus petit au fur et à mesure, remonte, et disparaît ») : la transcription part du bas ; la dernière phrase en
+  // grand, les précédentes rapetissent en douceur et s'effacent vers le haut ; on peut toujours remonter les lire. Les ondes,
+  // en petit, en bas à droite.
+  if (grand) {
+    return (
+      <div className="flex min-h-0 min-w-0 flex-1 items-end gap-5">
+        <div ref={zone} onScroll={(e) => { const el = e.currentTarget; colle.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40; }}
+          className="h-[380px] min-w-0 flex-1 overflow-y-auto [mask-image:linear-gradient(to_bottom,transparent_0%,#000_38%)] [scrollbar-width:none] max-md:h-[300px]">
+          <div className="flex min-h-full flex-col justify-end gap-3 pt-24">
+            {!blocs.length && !flux && <p className="m-0 text-[15px] text-ardoise">{notes ? "La transcription apparaît ici au fil de la parole, avec qui parle." : "Appel sans notes : rien n'est transcrit."}</p>}
+            {blocs.map((b, k) => {
+              const dernier = !flux && k === blocs.length - 1;
+              return (
+                <div key={b.cles[0]} className={`flex flex-col duration-500 animate-in fade-in-0 slide-in-from-bottom-2 ${dernier ? "mt-2 gap-1.5" : "gap-0.5"}`}>
+                  {nom(b.qui) && (
+                    <button type="button" onClick={() => onCorriger(b.cles, b.qui === "vous" ? "autre" : "vous")} title={`Ce n'est pas ${b.qui === "vous" ? "vous" : nomAutre} ? Un clic corrige`}
+                      className={`self-start p-0 transition-[font-size,color] duration-700 hover:opacity-75 ${dernier ? "text-[13.5px]" : "text-[12px]"} ${b.qui === "vous" ? "text-encre" : "text-ardoise"}`} style={{ background: "transparent" }}>{nom(b.qui)}</button>
+                  )}
+                  <p className={`m-0 [text-wrap:pretty] transition-[font-size,line-height,color,letter-spacing] duration-700 ease-out ${dernier ? "font-titre text-[30px] leading-[38px] tracking-[-0.02em] text-encre max-md:text-[22px] max-md:leading-[29px]" : "text-[15px] leading-[22px] tracking-normal text-ardoise"}`}>{b.textes.join(" ")}</p>
+                </div>
+              );
+            })}
+            {flux && <p className="m-0 mt-2 font-titre text-[30px] leading-[38px] tracking-[-0.02em] text-encre duration-300 animate-in fade-in-0 [text-wrap:pretty] max-md:text-[22px] max-md:leading-[29px]">{flux}</p>}
+            {rates > 0 && <p className="m-0 text-[13px] text-ambre">{rates} passage{rates > 1 ? "s" : ""} pas encore transcrit{rates > 1 ? "s" : ""} : nouvel essai au raccrochage.</p>}
+          </div>
+        </div>
+        {notes && <div className="w-[104px] flex-none pb-2"><RubansAppel voix={voix} neutres taille="h-8 w-full" /></div>}
+      </div>
+    );
+  }
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
       {/* Plus de titre ni de « Dernière phrase reçue » (16 nov. 2026, Jules) : la transcription seule. */}

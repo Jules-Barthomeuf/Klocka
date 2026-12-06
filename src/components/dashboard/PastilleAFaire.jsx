@@ -110,7 +110,7 @@ function AjouterRappel({ onAjoute }) {
     );
   }
   return (
-    <section className="rounded-[16px] bg-barre px-4 pb-3 pt-3">
+    <section className="k-voile-carte rounded-[16px] px-4 pb-3 pt-3">
       <div className="flex items-start gap-3">
         <span aria-hidden className="mt-[3px] h-[17px] w-[17px] flex-none rounded-[5px] border-[1.5px] border-bord-vif" />
         <input autoFocus value={texte} onChange={(e) => setTexte(e.target.value)} placeholder="Ce qu'il faut faire" aria-label="Le rappel"
@@ -216,8 +216,9 @@ export default function ListeAFaire() {
   const avecRelances = !!relances?.ok && ((relances.lot || []).length > 0 || (relances.questions || []).length > 0);
 
   return (
+    // Plus de « Aucune tâche faite aujourd'hui » (6 déc. 2026, Jules) : le pied n'existe que s'il y a des tâches faites.
     <CadreEpingle titre="À faire"
-      pied={(
+      pied={n ? (
         <div className="border-t border-trait">
           {/* Les faites du jour, barrées, à revoir ou à rouvrir d'un clic sur leur case. */}
           {voirFaites && n > 0 && (
@@ -238,17 +239,19 @@ export default function ListeAFaire() {
               className="w-full px-6 py-4 text-left text-[13.5px] text-ardoise transition-colors hover:text-encre" style={{ background: "transparent" }}>
               {`${n} tâche${n > 1 ? "s" : ""} faite${n > 1 ? "s" : ""} aujourd'hui`} · {voirFaites ? "Masquer" : "Voir"}
             </button>
-          ) : <p className="m-0 px-6 py-4 text-[13.5px] text-ardoise">Aucune tâche faite aujourd'hui</p>}
+          ) : null}
         </div>
-      )}>
+      ) : null}>
       {/* Une carte grise arrondie par partie, comme les Fiches (28 nov. 2026, Jules : « dans À faire, une card autour de
           chaque, avec À venir, etc. ») ; « Ajouter un rappel » sous la dernière, même quand la liste est vide (3 déc. 2026). */}
       <div className="flex flex-col gap-3 px-4 pb-4 pt-1">
+        {/* « Ajouter un rappel » en haut, sous le titre et au-dessus des Relances (6 déc. 2026, Jules) ; il était sous la dernière partie. */}
+        <AjouterRappel onAjoute={() => { refetch(); rafraichirFiches(); }} />
         {!parties.length && !avecRelances ? <p className="m-0 px-2 py-2 text-[14px] leading-[1.5] text-ardoise">Rien à faire : les actions de tes notes viendront ici.</p> : (
         <>
           <RelancesDuJour />
           {parties.map(([titre, liste]) => (
-            <section key={titre} className="rounded-[16px] bg-barre px-4 pb-2 pt-3">
+            <section key={titre} className="k-voile-carte rounded-[16px] px-4 pb-2 pt-3">
               <h3 className="m-0 pb-1 text-[12px] font-medium uppercase tracking-[0.08em] text-brume">{titre}</h3>
               <ul className="m-0 list-none p-0">
                 {liste.map((a) => {
@@ -299,7 +302,6 @@ export default function ListeAFaire() {
           ))}
         </>
         )}
-        <AjouterRappel onAjoute={() => { refetch(); rafraichirFiches(); }} />
       </div>
     </CadreEpingle>
   );

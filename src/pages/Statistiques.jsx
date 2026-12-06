@@ -6,7 +6,8 @@ import MesStatistiques from "@/components/monitoring/MesStatistiques";
 import { couleursDouces, useCouleurs } from "@/components/monitoring/GraphesAppels";
 import { CarteRecordPage } from "@/components/RecordEquipe";
 import AgentsFavoris from "@/components/monitoring/AgentsFavoris";
-import { Filtres, TitrePage } from "@/components/mandataire/elements";
+import { TitrePage } from "@/components/mandataire/elements";
+import { FiltresSuivi, PAGE_SUIVI } from "@/components/monitoring/DessinSuivi";
 import OngletsSuivi from "@/components/OngletsSuivi";
 import { useUser } from "@/components/providers/UserProvider";
 
@@ -33,21 +34,21 @@ export default function Statistiques() {
   const equipe = data ? [...data.analystes].sort((x, y) => y.fiches - x.fiches || x.prenom.localeCompare(y.prenom)).map((a) => ({ email: a.email, prenom: a.prenom, teinte: teintes[a.email] })) : [];
 
   return (
-    <div className="min-h-screen text-encre">
+    <div className={`min-h-screen text-encre ${PAGE_SUIVI}`}>
       <div className="mx-auto max-w-[1500px] px-5 py-[22px] md:px-8">
         <TitrePage titre="Statistiques" className="mb-3" />
         <OngletsSuivi className="mb-4" />
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-2.5">
           <p className="m-0 max-w-[760px] text-[13.5px] leading-[1.55] text-ardoise">Les fiches reçues par l'équipe, et ce qu'elles deviennent. Une fiche compte ses biens : un PDF de trois biens en vaut trois.</p>
-          <Filtres label="Période" valeur={jours} onChange={setJours} options={PERIODES} />
+          <FiltresSuivi label="Période" valeur={jours} onChange={setJours} options={PERIODES} />
         </div>
-        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
-          <div className="flex flex-col gap-4">
+        <div className="grid grid-cols-1 items-start gap-x-12 gap-y-10 lg:grid-cols-[300px_minmax(0,1fr)]">
+          <div className="flex flex-col gap-10">
             <CarteRecordPage r={data?.record_analyste} />
             {/* Sous le record, les agents étoilés par l'équipe (24 nov. 2026, Jules). */}
             <AgentsFavoris jours={jours} teintes={teintes} />
           </div>
-          <div className="flex min-w-0 flex-col gap-6">
+          <div className="flex min-w-0 flex-col gap-12">
             <ApercuStatistiques jours={jours} />
             {equipe.length > 0 && <MesStatistiques equipe={equipe} moi={String(user?.email || "").toLowerCase()} c={c} />}
           </div>

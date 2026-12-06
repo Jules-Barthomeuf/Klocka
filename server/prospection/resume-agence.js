@@ -11,7 +11,30 @@ const AGENCE = 'AgenceProspect';
 const APPEL = 'AppelAgent';
 const MODELE_RAPIDE = MODELE_LEGER;
 
-const SCHEMA = { type: 'object', properties: { texte: { type: 'string' } }, required: ['texte'] };
+// Le résumé en parties (4 déc. 2026, Jules : « beaucoup plus ordonné, structuré comme la capture, tout le temps ») : une
+// phrase d'ouverture, puis Secteur (les villes, une par ligne), Activité, Pourquoi l'appeler, Meilleur contact.
+// `FORME` : un résumé gardé d'une forme plus ancienne (le texte seul) est réécrit à la première lecture.
+// Forme 3 (même jour, Jules : « le paragraphe répète l'en-tête ») : ni nombre de collaborateurs ni « jamais appelée ».
+const FORME = 4;
+const SCHEMA = {
+  type: 'object',
+  properties: {
+    texte: { type: 'string' },
+    secteur: { type: 'array', items: { type: 'string' } },
+    activite: { type: 'string' },
+    pourquoi: { type: 'string' },
+    contact: { type: 'string' },
+  },
+  required: ['texte'],
+};
+
+const propre = (t, n = 240) => String(t || '').replace(/\s*—\s*/g, ', ').replace(/\s+/g, ' ').trim().slice(0, n);
+
+/** Pure : les parties du résumé, nettoyées ; une partie vide ne se montre pas. */
+export function partiesDuResume(brut) {
+  const secteur = (Array.isArray(brut?.secteur) ? brut.secteur : []).map((x) => propre(x, 60)).filter(Boolean).slice(0, 5);
+  return { secteur, activite: propre(brut?.activite) || null, pourquoi: propre(brut?.pourquoi) || null, contact: propre(brut?.contact) || null };
+}
 
 /** Pure : ce que le résumé peut dire de l'agence, rien d'autre. */
 export function faitsDeLAgence(a, { fiche = null, appels = [], ville = null, pertinence = null, contacts = [] } = {}) {
@@ -50,17 +73,19 @@ export const cleDesFaits = (faits) => createHash('sha1').update(JSON.stringify(f
 export function construirePrompt(faits) {
   return `Tu prépares un appel de prospection de Klocka. Klocka cherche, pour des investisseurs financés, des murs commerciaux loués à acheter, et appelle les agences immobilières pour recevoir leurs biens avant la mise en ligne.
 
-Écris le résumé de l'agence ci-dessous pour la personne qui va l'appeler, en français, en trois phrases au plus et 60 mots au plus, avec ce qui est utile à savoir avant de décrocher :
-1. ce qu'est l'agence : sa spécialité, les villes où elle dit intervenir, sa taille (nombre de collaborateurs) ;
-2. ce qu'elle a en offre d'après son site (vente ou location, types de biens, villes), le commerce surtout, sans jamais de nombre d'annonces ;
-3. où en est l'équipe avec elle (jamais appelée, ou ce que le dernier appel a donné) et qui demander.
+Écris le résumé de l'agence ci-dessous pour la personne qui va l'appeler, en français, en parties courtes, avec ce qui est utile à savoir avant de décrocher :
+- texte : une phrase d'ouverture, 12 mots au plus : le genre d'agence (indépendante, réseau, franchise) et sa spécialité (« Agence indépendante, tournée vers le commerce et les bureaux. ») ;
+- secteur : les villes ou quartiers où elle dit intervenir, un élément par ville, quatre au plus ;
+- activite : une phrase sur ce qu'elle fait et a en offre d'après son site (vente ou location, types de biens), le commerce surtout, sans jamais de nombre d'annonces ;
+- pourquoi : une phrase, ce qui rend l'appel utile (un indice de commerce, de murs, une annonce de local) ; si elle a déjà été appelée, ce que le dernier appel a donné ; vide si rien de tel ;
+- contact : une phrase, qui demander (« Appeler en priorité Prénom Nom, sa fonction. ») ; si aucun interlocuteur n'est connu, demander le responsable commerce.
 
-Règles : n'invente rien qui ne soit dans les faits ; un fait absent ou null ne se dit pas (jamais de nombre d'annonces, jamais « aucune information disponible » ni « aucun appel enregistré » : dis « jamais appelée »). Ne dis jamais ce que Klocka cherche ni quoi leur proposer (partenariat, recevoir des murs, biens avant mise en ligne) : l'appelant le sait. Phrases simples, ton neutre, pas de tiret cadratin, pas de liste, pas de titre, pas le nom de l'agence en tête. Si aucun interlocuteur n'est connu, dis de demander le responsable commerce.
+Règles : n'invente rien qui ne soit dans les faits ; une partie sans fait se laisse vide (chaîne vide ou liste vide), jamais « aucune information disponible » ni « aucun appel enregistré ». L'en-tête de l'écran dit déjà le nombre de collaborateurs, le numéro et si l'agence a été appelée : ne les répète nulle part (ni « 7 collaborateurs », ni « jamais appelée », ni « jamais contactée »). Ne dis jamais ce que Klocka cherche ni quoi leur proposer (partenariat, recevoir des murs, biens avant mise en ligne) : l'appelant le sait. Phrases simples, ton neutre, pas de tiret cadratin, pas le nom de l'agence en tête. Les noms de personnes en casse normale (« Charles Caunegre », jamais « Charles CAUNEGRE »).
 
 Faits (JSON) :
 ${JSON.stringify(faits, null, 1)}
 
-Rends un JSON { "texte": "..." }.`;
+Rends un JSON { "texte": "...", "secteur": ["..."], "activite": "...", "pourquoi": "...", "contact": "..." }.`;
 }
 
 const enCours = new Map();
@@ -78,7 +103,7 @@ export async function resumeDeLAgence(agenceId, { lire = null, refaire = false }
   const ville = (a.liste_id && Records.get('ListeAgences', a.liste_id)?.ville) || null;
   const faits = faitsDeLAgence(a, { fiche, appels, ville: ville === 'Essai' ? null : ville, pertinence: MA.pertinence(a), contacts: MA.contactsDe(a, fiche) });
   const cle = cleDesFaits(faits);
-  if (!refaire && a.resume_ia?.cle === cle && a.resume_ia.texte) return { ok: true, texte: a.resume_ia.texte, le: a.resume_ia.le };
+  if (!refaire && a.resume_ia?.cle === cle && a.resume_ia.texte && a.resume_ia.forme === FORME) return { ok: true, texte: a.resume_ia.texte, parties: a.resume_ia.parties || null, le: a.resume_ia.le };
   if (enCours.has(agenceId)) return enCours.get(agenceId);
   const p = (async () => {
     const prompt = construirePrompt(faits);
@@ -87,13 +112,14 @@ export async function resumeDeLAgence(agenceId, { lire = null, refaire = false }
     else {
       const { invokeLLM } = await import('../llm.js');
       const { mesurer } = await import('../llm-couts.js');
-      brut = (await mesurer({ operation: 'résumé agence', sur: agenceId }, () => invokeLLM({ prompt, response_json_schema: SCHEMA, modele: MODELE_RAPIDE, max_tokens: 600 }))).resultat;
+      brut = (await mesurer({ operation: 'résumé agence', sur: agenceId }, () => invokeLLM({ prompt, response_json_schema: SCHEMA, modele: MODELE_RAPIDE, max_tokens: 900 }))).resultat;
     }
-    const texte = String(brut?.texte || '').replace(/\s*—\s*/g, ', ').replace(/\s+/g, ' ').trim().slice(0, 600);
+    const texte = propre(brut?.texte, 600);
     if (!texte) return { ok: false, error: "Le résumé n'a pas abouti." };
+    const parties = partiesDuResume(brut);
     const le = new Date().toISOString();
-    Records.update(AGENCE, agenceId, { resume_ia: { texte, cle, le } });
-    return { ok: true, texte, le };
+    Records.update(AGENCE, agenceId, { resume_ia: { texte, parties, cle, le, forme: FORME } });
+    return { ok: true, texte, parties, le };
   })().finally(() => enCours.delete(agenceId));
   enCours.set(agenceId, p);
   return p;

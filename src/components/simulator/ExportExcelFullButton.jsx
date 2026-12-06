@@ -2,7 +2,8 @@ import React from "react";
 import { Button } from "@/components/ui/button";
 import { Download } from "lucide-react";
 
-export default function ExportExcelFullButton({ params, calculs, anneeRevente, formatCurrency }) {
+// `pastille` : la pastille ronde du Simulateur du dossier (5 déc. 2026, Jules).
+export default function ExportExcelFullButton({ params, calculs, anneeRevente, formatCurrency, pastille = false }) {
   const handleExport = () => {
     const rows = calculs.tableauAnnuel.slice(1, Math.min(anneeRevente + 6, 26));
     const BOM = "\uFEFF";
@@ -131,6 +132,7 @@ export default function ExportExcelFullButton({ params, calculs, anneeRevente, f
     URL.revokeObjectURL(url);
   };
 
+  if (pastille) return <button type="button" onClick={handleExport} className="k-pastille-ronde"><Download strokeWidth={1.8} />Export complet</button>;
   return (
     <Button variant="ghost" size="sm" onClick={handleExport} className="text-encre/50 hover:text-encre hover:bg-encre/[0.06] text-sm font-medium gap-1.5">
       <Download className="w-3.5 h-3.5" />

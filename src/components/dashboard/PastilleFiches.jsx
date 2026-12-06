@@ -64,7 +64,7 @@ function Ligne({ f, droite = null, avant = null }) {
 /** Un bloc gris arrondi : son titre, puis ses lignes. */
 function Bloc({ titre, children, pied = null }) {
   return (
-    <section className="rounded-[16px] bg-barre px-1.5 pb-1.5 pt-3">
+    <section className="k-voile-carte rounded-[16px] px-1.5 pb-1.5 pt-3">
       <h3 className="m-0 px-3 pb-1 text-[12px] font-medium uppercase tracking-[0.08em] text-brume">{titre}</h3>
       <ul className="m-0 list-none p-0">{children}</ul>
       {pied}
@@ -120,7 +120,7 @@ function ToutesLesFiches({ onFermer }) {
         {isLoading ? <p className="m-0 py-6 text-[14px] text-brume">Chargement…</p>
           : !vues.length ? <p className="m-0 py-6 text-[14px] text-ardoise">{toutes.length ? "Aucune fiche ne correspond." : "Aucune fiche pour l'instant."}</p>
             : (
-              <section className="rounded-[16px] bg-barre p-1.5">
+              <section className="k-voile-carte rounded-[16px] p-1.5">
                 <ul className="m-0 list-none p-0">
                   {vues.map((f) => <Ligne key={f.cle} f={f} avant={onFermer} droite={<Date_ texte={quand(f)} />} />)}
                 </ul>

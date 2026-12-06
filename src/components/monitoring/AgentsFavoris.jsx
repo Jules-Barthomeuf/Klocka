@@ -14,22 +14,23 @@ export default function AgentsFavoris({ jours = 30, teintes = {} }) {
   const { data } = useQuery({ queryKey: ["agents-favoris", jours], queryFn: () => base44.request("GET", `/api/statistiques/agents-favoris?jours=${jours}`), placeholderData: (prev) => prev, staleTime: 30_000 });
   const agents = data?.agents || [];
   return (
-    <section className="k-verre p-4">
-      <h2 className="m-0 flex items-center gap-1.5 text-[14px] font-normal text-encre"><Star aria-hidden className="h-3.5 w-3.5 fill-ambre text-ambre" strokeWidth={1.8} />Agents favoris</h2>
-      <p className="m-0 mb-3 mt-1 text-[12px] text-brume">Les agents étoilés par l'équipe, et leurs fiches reçues sur la période.</p>
-      {!data ? <p className="m-0 py-3 text-[12.5px] text-brume">Chargement…</p> : !agents.length ? (
-        <p className="m-0 pb-1 text-[12.5px] text-brume">Aucun agent étoilé pour l'instant : l'étoile se met à côté du nom, sur la fiche d'un agent.</p>
+    // Sans carte (6 déc. 2026) : le titre en DM Sans 17 px, la liste au dessin des tableaux de l'Analyse, un filet par ligne.
+    <section>
+      <h2 className="m-0 flex items-center gap-1.5 font-titre text-[17px] font-medium leading-6 text-encre"><Star aria-hidden className="h-4 w-4 fill-encre text-encre" strokeWidth={1.8} />Agents favoris</h2>
+      <p className="m-0 mb-3 mt-1 text-[12.5px] text-ardoise">Les agents étoilés par l'équipe, et leurs fiches reçues sur la période.</p>
+      {!data ? <p className="m-0 py-3 text-[13.5px] text-ardoise">Chargement…</p> : !agents.length ? (
+        <p className="m-0 pb-1 text-[13.5px] text-ardoise">Aucun agent étoilé pour l'instant : l'étoile se met à côté du nom, sur la fiche d'un agent.</p>
       ) : (
-        <ul className="m-0 flex list-none flex-col gap-1 p-0">
+        <ul className="m-0 flex list-none flex-col p-0">
           {agents.map((a) => (
-            <li key={a.cle} className="flex items-center gap-2.5 rounded-[12px] px-2.5 py-2 hover:bg-encre/[0.03]">
+            <li key={a.cle} className="flex items-center gap-2.5 border-t border-divider px-2 py-2.5 transition-colors first:border-t-0 hover:bg-encre/[0.05]">
               <PhotoFiche cle={a.cle} nom={a.nom} photo={a.photo} taille={34} />
               <button type="button" onClick={() => ouvrirFiche(a.cle)} title={`Voir la fiche de ${a.nom}`} className="flex min-w-0 flex-1 flex-col items-start overflow-hidden text-left" style={{ background: "transparent" }}>
-                <span className="max-w-full truncate text-[13.5px] text-encre hover:underline">{a.nom}</span>
-                <span className="max-w-full truncate text-[12px] text-ardoise">{[a.detail, `${a.fiches || 0} fiche${a.fiches > 1 ? "s" : ""}`].filter(Boolean).join(" · ")}</span>
+                <span className="max-w-full truncate text-[15px] text-encre hover:underline">{a.nom}</span>
+                <span className="max-w-full truncate text-[12.5px] text-ardoise">{[a.detail, `${a.fiches || 0} fiche${a.fiches > 1 ? "s" : ""}`].filter(Boolean).join(" · ")}</span>
               </button>
               {/* Qui l'a étoilé : sa pastille de couleur et son prénom ; à plusieurs, le premier et le nombre des autres. */}
-              <span className="flex max-w-[96px] flex-none items-center gap-1.5 text-[11.5px] text-ardoise" title={`Étoilé par ${a.par.map((p) => p.prenom).join(", ")}`}>
+              <span className="flex max-w-[96px] flex-none items-center gap-1.5 text-[12.5px] text-ardoise" title={`Étoilé par ${a.par.map((p) => p.prenom).join(", ")}`}>
                 <span aria-hidden className={`inline-block h-1.5 w-1.5 flex-none rounded-full ${teintes[a.par[0]?.email] ? "" : "bg-ambre"}`} style={teintes[a.par[0]?.email] ? { background: teintes[a.par[0].email] } : undefined} />
                 <span className="truncate">{a.par[0]?.prenom}{a.par.length > 1 ? ` +${a.par.length - 1}` : ""}</span>
               </span>

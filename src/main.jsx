@@ -1,12 +1,15 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from '@/App.jsx'
-import { appliquerPrefs, lirePrefs } from '@/lib/personnalisation'
+import { CLE_LOCALE, appliquerPrefs, lirePrefs } from '@/lib/personnalisation'
 import '@/index.css'
 
 // Les préférences avant le premier rendu : pas de clignotement pour qui a
 // choisi le clair, un autre accent ou une autre police.
 appliquerPrefs(lirePrefs());
+// Un réglage changé dans un autre onglet ou dans la page qui contient celle-ci (l'aperçu de la page Dossiers, 6 déc.
+// 2026) : la couleur, le halo et le thème suivent tout de suite.
+window.addEventListener('storage', (e) => { if (e.key === CLE_LOCALE) appliquerPrefs(lirePrefs()); });
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   // <React.StrictMode>

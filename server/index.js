@@ -46,7 +46,9 @@ import { RETOUR_POPUP, authResultPage, popupConnectePage } from './pages-oauth.j
 import { monterPreanalyse } from './routes/preanalyse.js';
 import { monterAnalysePieces } from './routes/analyse-pieces.js';
 import { monterAssistant } from './routes/assistant.js';
+import { monterSimulateurIA } from './routes/simulateur-ia.js';
 import { monterMarche } from './routes/marche.js';
+import { monterFormation } from './routes/formation.js';
 import { monterEntites } from './routes/entites.js';
 import { vueDuCompte, ecrireCompte, inviterFamille, listerFamilles, lier, delier, changerTitulaire } from './famille.js';
 import { monterAlexis } from './routes/alexis.js';
@@ -447,7 +449,9 @@ app.post('/api/auth/updateMe', wrap((req, res) => {
 // Les préférences d'affichage d'un compte : ce que règle la page
 // Personnalisation (thème, accent, police, menu...). Rien de secret, rien de
 // protégé : on ne garde que les clés connues, à plat, bornées en taille.
-const CLES_PREFERENCES = new Set(['mode', 'accent', 'fond_sombre', 'fond_clair', 'halo', 'surfaces', 'police', 'boutons', 'taille', 'animations', 'accueil', 'barre', 'menu_masques', 'menu_ordre', 'menu_autre', 'assistant', 'grille', 'grille_intensite', 'cartes_opacite', 'points_actions', 'agent_testeur', 'barre_sombre', 'barre_clair', 'accent_perso', 'personnage_haka', 'haka_longueur', 'haka_tableaux']);
+// `halo_teinte` et `design` ajoutés le 6 déc. 2026 (Jules : « je mets Prusse, et le simulateur remet Basalte ») : sans
+// eux, la couleur choisie ne restait que dans le navigateur, et chaque relecture du compte la remettait à Basalte.
+const CLES_PREFERENCES = new Set(['halo_teinte', 'design', 'mode', 'accent', 'fond_sombre', 'fond_clair', 'halo', 'surfaces', 'police', 'boutons', 'taille', 'animations', 'accueil', 'barre', 'menu_masques', 'menu_ordre', 'menu_autre', 'assistant', 'grille', 'grille_intensite', 'cartes_opacite', 'points_actions', 'agent_testeur', 'barre_sombre', 'barre_clair', 'accent_perso', 'personnage_haka', 'haka_longueur', 'haka_tableaux']);
 app.post('/api/moi/preferences', wrap((req, res) => {
   const user = currentUser(req);
   if (!user) return res.status(401).json({ error: 'Not authenticated' });
@@ -1374,8 +1378,10 @@ monterPreanalyse(app);
 monterAnalysePieces(app);
 
 monterAssistant(app);
+monterSimulateurIA(app);
 
 monterMarche(app);
+monterFormation(app);
 
 monterEntites(app);
 

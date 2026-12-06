@@ -25,7 +25,7 @@ export default function SuiviHaka() {
         <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
           <div>
             <OngletsSuivi className="mb-3.5" />
-            <h1 className="m-0 text-[34px] font-light tracking-[-.02em] max-md:text-[24px]">L'Assistant Klocka</h1>
+            <h1 className="k-titre-page m-0">L'Assistant Klocka</h1>
           </div>
           <div className="flex flex-wrap gap-1.5 md:pr-14">{PERIODES.map(([j, mot]) => <button key={j} type="button" onClick={() => setJours(j)} className={filtre(jours === j)}>{mot}</button>)}</div>
         </div>

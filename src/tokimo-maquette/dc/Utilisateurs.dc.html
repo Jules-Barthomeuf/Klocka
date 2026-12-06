@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Tokimo Admin — Utilisateurs</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300..700&display=swap" rel="stylesheet">
+<style>
+.u-row .u-acts{opacity:0;transition:opacity .2s}
+.u-row:hover .u-acts,.u-row:focus-within .u-acts{opacity:1}
+.u-row{transition:background-color .2s}
+.u-row:hover{background-color:var(--tk-hover)}
+.u-tip{position:relative;display:inline-flex}
+.u-bubble{position:absolute;left:0;top:calc(100% + 8px);z-index:40;width:250px;padding:12px 14px;border-radius:14px;background:#191C1F;color:#FFFFFF;font-size:13px;font-weight:400;line-height:1.5;white-space:normal;text-align:left;box-shadow:0 14px 34px rgba(0,0,0,.2);opacity:0;visibility:hidden;transform:translateY(-4px);transition:opacity .2s,transform .2s,visibility .2s;pointer-events:none}
+.u-tip:hover .u-bubble,.u-tip:focus-within .u-bubble{opacity:1;visibility:visible;transform:none}
+.u-kpi{transition:box-shadow .25s,transform .25s cubic-bezier(.22,.8,.24,1)}
+.u-kpi:hover{transform:translateY(-2px)}
+.u-pop{animation:uPop .4s cubic-bezier(.22,.8,.24,1) both}
+@keyframes uPop{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+body{margin:0}
+button,input,select{font-family:inherit}
+@keyframes tkPulse{0%{box-shadow:0 0 0 0 rgba(97,206,166,0.55)}70%{box-shadow:0 0 0 8px rgba(97,206,166,0)}100%{box-shadow:0 0 0 0 rgba(97,206,166,0)}}
+@keyframes tkRollDown{from{transform:translateY(-1em)}to{transform:translateY(0)}}
+@keyframes tkRollUp{from{transform:translateY(0)}to{transform:translateY(-1em)}}
+@keyframes tkPop{0%{opacity:0;transform:translateY(6px)}20%{opacity:1;transform:translateY(0)}80%{opacity:1}100%{opacity:0;transform:translateY(-10px)}}
+*{-webkit-tap-highlight-color:transparent}
+::selection{background:rgba(127,132,246,0.22)}
+button,a,label,[role=switch],input{transition:background-color .28s cubic-bezier(.22,.8,.24,1),color .28s cubic-bezier(.22,.8,.24,1),border-color .28s cubic-bezier(.22,.8,.24,1),box-shadow .32s cubic-bezier(.22,.8,.24,1),transform .22s cubic-bezier(.22,.8,.24,1),filter .28s cubic-bezier(.22,.8,.24,1),opacity .28s cubic-bezier(.22,.8,.24,1)}
+button:hover,label:hover{filter:var(--tk-btn-hover)}
+button:active,a:active,label:active{transform:scale(.97);transition-duration:.12s}
+button[aria-disabled=true]:hover{filter:none}
+button[aria-disabled=true]:active{transform:none}
+a:hover{opacity:1}
+:focus{outline:none}
+:focus-visible{outline:2px solid var(--tk-ring);outline-offset:2px}
+input:focus-visible{outline:none;box-shadow:0 0 0 2px var(--tk-ring)}
+tbody tr{transition:background-color .25s cubic-bezier(.22,.8,.24,1)}
+tbody tr:hover{background-color:var(--tk-hover)}
+section a:hover,section > div > a:hover{background-color:var(--tk-hover)}
+button[style*="min-height: 210px"]:hover{transform:translateY(-3px);box-shadow:0 14px 34px var(--tk-shadow);filter:none}
+button[style*="min-height: 210px"]:active{transform:translateY(-1px) scale(.99)}
+[role=switch] span{transition:left .34s cubic-bezier(.22,.8,.24,1),background-color .3s cubic-bezier(.22,.8,.24,1)!important}
+aside{animation:tkSlideIn .46s cubic-bezier(.22,.8,.24,1) both}
+div[aria-hidden="true"][style*="inset: 0"]{animation:tkFade .36s cubic-bezier(.22,.8,.24,1) both}
+div[role=status]{animation:tkToast .42s cubic-bezier(.22,.8,.24,1) both}
+main > div{animation:tkPage .5s cubic-bezier(.22,.8,.24,1) both}
+main > div > div > div[style*="order:"]{animation:tkRise .55s cubic-bezier(.22,.8,.24,1) both}
+main > div > div > div[style*="order: 1;"]{animation-delay:.04s}
+main > div > div > div[style*="order: 2;"]{animation-delay:.08s}
+main > div > div > div[style*="order: 3;"]{animation-delay:.12s}
+main > div > div > div[style*="order: 4;"]{animation-delay:.16s}
+main > div > div > div[style*="order: 5;"]{animation-delay:.2s}
+main > div > div > div[style*="order: 6;"]{animation-delay:.24s}
+@keyframes tkSlideIn{from{opacity:0;transform:translateX(28px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes tkFade{from{opacity:0}to{opacity:1}}
+@keyframes tkToast{from{opacity:0;transform:translate(-50%,14px) scale(.98)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes tkPage{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes tkRise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}
+</style>
+</helmet>
+<div style="zoom: {{t.zoom}}; min-height: {{t.minH}}; position: relative; overflow: hidden; display: flex; flex-wrap: wrap; font-family: 'DM Sans', system-ui, sans-serif; color: {{t.text}}; background: {{t.bg}}; transition: background .45s cubic-bezier(.22,.8,.24,1), color .45s cubic-bezier(.22,.8,.24,1); --tk-hover: {{t.hover}}; --tk-ring: {{t.ring}}; --tk-shadow: {{t.shadow}}; --tk-btn-hover: {{t.btnHover}}">
+<div aria-hidden="true" style="position: absolute; top: -280px; left: 50%; margin-left: -440px; width: 880px; height: 580px; border-radius: 50%; background: radial-gradient(closest-side, {{t.glow}}, transparent)"></div>
+
+<div style="position: relative; flex: 0 0 272px; min-width: 0"><dc-import name="Sidebar" page="{{sidebarPage}}" dark="{{dark}}" on-go="{{navTo}}" hint-size="272px,900px"></dc-import></div>
+
+<main style="position: relative; flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 24px 32px 56px 8px">
+<div style="width: 100%">
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<h1 style="margin: 0; font-size: 28px; font-weight: 500; letter-spacing: -0.4px">Utilisateurs</h1>
+<label style="flex: 1 1 280px; max-width: 420px; height: 44px; margin-left: auto; padding: 0 16px; border-radius: 22px; background: {{t.card}}; display: flex; align-items: center; gap: 10px; color: {{t.sub}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg><input type="search" value="{{query}}" onInput="{{onSearch}}" placeholder="Rechercher dans les utilisateurs" aria-label="Rechercher dans les utilisateurs : nom, e-mail, téléphone" style="flex: 1; min-width: 0; border: 0; background: transparent; color: {{t.text}}; font-size: 15px; outline: none"></label>
+<button type="button" onClick="{{askExportAll}}" style="height: 44px; padding: 0 18px 0 14px; border: 0; border-radius: 22px; background: {{t.soft}}; color: {{t.text}}; font-size: 15px; font-weight: 500; display: flex; align-items: center; gap: 8px; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17v3h16v-3M12 3v12M7 8l5-5 5 5"></path></svg>Exporter</button>
+<button type="button" onClick="{{toggle}}" aria-label="{{toggleLabel}}" aria-pressed="{{pressed}}" style="width: 44px; height: 44px; border: 0; border-radius: 22px; background: {{t.soft}}; color: {{t.text}}; display: flex; align-items: center; justify-content: center; cursor: pointer">
+<sc-if value="{{dark}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg></sc-if>
+<sc-if value="{{light}}" hint-placeholder-val="{{ true }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"></path></svg></sc-if>
+</button>
+<dc-import name="Profil" dark="{{dark}}" on-toggle-dark="{{toggle}}" on-customize="{{customize}}" hint-size="44px,44px"></dc-import>
+</header>
+<div style="margin-top: 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 14px 16px 14px 14px; border-radius: 20px; background: {{t.card}}">
+<span aria-hidden="true" style="width: 46px; height: 46px; flex: 0 0 auto; border-radius: 23px; background: {{t.soft}}; font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: center">JB</span>
+<span style="flex: 1 1 260px; display: flex; flex-direction: column; gap: 3px"><span style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><span style="font-size: 16px; font-weight: 500">Jules Bartomeuf</span><span style="{{demoBadge}}">Démo</span><span style="{{pinBadge}}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5M9 3h6l-1 6 3 3H7l3-3z"></path></svg>Épinglé</span></span><span style="font-size: 14px; color: {{t.sub}}">Compte de démonstration, exclu des statistiques · 9 projets · 8 100 € investis</span><span style="font-size: 13px; color: {{t.sub}}">{{julesAudit}}</span></span>
+<button type="button" onClick="{{openJules}}" style="height: 40px; padding: 0 16px; border: 0; border-radius: 20px; background: {{t.soft}}; color: {{t.text}}; font-size: 14px; font-weight: 500; cursor: pointer">Ouvrir la fiche</button>
+<button type="button" onClick="{{loginJules}}" style="height: 40px; padding: 0 16px 0 12px; border: 0; border-radius: 20px; background: {{t.soft}}; color: {{t.text}}; font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4M10 17l5-5-5-5M15 12H3"></path></svg>Se connecter en tant que Jules</button>
+</div>
+
+
+<section aria-label="Chiffres clés" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-top: 24px">
+<sc-for list="{{kpis}}" as="k" hint-placeholder-count="5">
+<span class="u-tip" style="display: flex"><button type="button" class="u-kpi" onClick="{{k.pick}}" aria-pressed="{{k.pressed}}" aria-describedby="{{k.tipId}}" style="{{k.style}}">
+<span style="display: flex; align-items: center; gap: 8px; font-size: 14px; color: {{t.sub}}"><span style="{{k.dot}}"></span>{{k.label}}</span>
+<span style="font-size: 30px; font-weight: 500; letter-spacing: -0.6px; font-variant-numeric: tabular-nums; color: {{t.text}}">{{k.value}}</span>
+<span style="{{k.subStyle}}">{{k.sub}}</span>
+</button><sc-if value="{{k.hasTip}}" hint-placeholder-val="{{ false }}"><span role="tooltip" id="{{k.tipId}}" class="u-bubble">{{k.tip}}</span></sc-if></span>
+</sc-for>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 36px; padding: 0 4px">
+<h2 style="margin: 0; font-size: 22px; font-weight: 500; letter-spacing: -0.3px">Tous les utilisateurs</h2>
+<div style="margin-left: auto; display: flex; flex-wrap: wrap; gap: 10px">
+<div role="group" aria-label="Statut d’onboarding" style="display: flex; padding: 3px; border-radius: 20px; background: {{t.soft}}"><sc-for list="{{statusFilters}}" as="sf" hint-placeholder-count="4"><button type="button" aria-pressed="{{sf.pressed}}" onClick="{{sf.pick}}" style="{{sf.style}}">{{sf.label}}</button></sc-for></div>
+<div role="group" aria-label="Population" style="display: flex; padding: 3px; border-radius: 20px; background: {{t.soft}}"><sc-for list="{{scopes}}" as="p" hint-placeholder-count="3"><button type="button" aria-pressed="{{p.pressed}}" onClick="{{p.pick}}" style="{{p.style}}">{{p.label}}</button></sc-for></div>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; padding: 0 4px">
+<span style="font-size: 14px; color: {{t.sub}}; align-self: center; margin-right: 4px">Segment apporteur</span>
+<sc-for list="{{segments}}" as="g" hint-placeholder-count="6"><span class="u-tip"><button type="button" aria-pressed="{{g.pressed}}" onClick="{{g.pick}}" aria-describedby="{{g.tipId}}" style="{{g.style}}">{{g.label}}<span style="{{g.countStyle}}">{{g.count}}</span></button><span role="tooltip" id="{{g.tipId}}" class="u-bubble">{{g.tip}}</span></span></sc-for>
+</div>
+
+<sc-if value="{{hasSel}}" hint-placeholder-val="{{ false }}">
+<div role="toolbar" aria-label="Actions groupées" style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; padding: 8px 8px 8px 20px; border-radius: 26px; background: {{t.invBg}}; color: {{t.invFg}}">
+<span style="font-size: 15px; margin-right: auto">{{selLabel}}</span>
+<sc-for list="{{bulk}}" as="b" hint-placeholder-count="3"><button type="button" onClick="{{b.run}}" style="height: 36px; padding: 0 14px; border: 0; border-radius: 18px; background: {{t.toastBtn}}; color: {{t.invFg}}; font-size: 14px; font-weight: 500; cursor: pointer">{{b.label}}</button></sc-for>
+<button type="button" onClick="{{clearSel}}" aria-label="Annuler la sélection" style="width: 36px; height: 36px; border: 0; border-radius: 18px; background: transparent; color: {{t.invFg}}; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+</div>
+</sc-if>
+
+<section aria-label="Liste des utilisateurs" style="margin-top: 14px; background: {{t.card}}; border-radius: 16px; padding: 6px 0; overflow-x: auto">
+<table style="width: 100%; min-width: 1180px; border-collapse: collapse; font-size: 15px">
+<thead><tr style="color: {{t.sub}}; font-size: 13px; text-align: left">
+<th scope="col" style="width: 52px; padding: 12px 0 12px 20px; font-weight: 400"><button type="button" role="checkbox" aria-checked="{{allChecked}}" onClick="{{toggleAll}}" aria-label="Tout sélectionner" style="{{allBox}}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{allTick}}"></path></svg></button></th>
+<sc-for list="{{heads}}" as="h" hint-placeholder-count="10"><th scope="col" aria-sort="{{h.aria}}" style="{{h.thStyle}}"><sc-if value="{{h.sortable}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{h.sort}}" style="{{h.btnStyle}}">{{h.label}}<span aria-hidden="true" style="{{h.arrowStyle}}">{{h.arrow}}</span></button></sc-if><sc-if value="{{h.plain}}" hint-placeholder-val="{{ false }}">{{h.label}}</sc-if></th></sc-for>
+</tr></thead>
+<tbody>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="10">
+<tr class="u-row" style="border-top: 1px solid {{t.line}}">
+<td style="padding: 0 0 0 20px"><button type="button" role="checkbox" aria-checked="{{r.checked}}" onClick="{{r.check}}" aria-label="{{r.checkLabel}}" style="{{r.box}}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></button></td>
+<td style="padding: 10px 12px"><button type="button" onClick="{{r.open}}" style="border: 0; background: transparent; padding: 0; display: flex; align-items: center; gap: 12px; color: {{t.text}}; font: inherit; text-align: left; cursor: pointer">
+<span aria-hidden="true" style="flex: 0 0 auto; width: 38px; height: 38px; border-radius: 19px; background: {{t.soft}}; font-size: 13px; font-weight: 500; display: flex; align-items: center; justify-content: center">{{r.ini}}</span>
+<span style="display: flex; flex-direction: column; gap: 1px; min-width: 0"><span style="display: flex; align-items: center; gap: 8px; white-space: nowrap">{{r.name}}<span style="{{r.vipStyle}}">VIP</span><span style="{{r.demoStyle}}">Démo</span></span><span style="font-size: 14px; color: {{t.sub}}">{{r.email}}</span></span>
+</button></td>
+<td style="padding: 10px 12px; color: {{t.sub}}; white-space: nowrap">{{r.type}}</td>
+<td style="padding: 10px 12px; color: {{t.sub}}; white-space: nowrap">{{r.date}}</td>
+<td style="padding: 10px 12px; color: {{t.sub}}; white-space: nowrap">{{r.last}}</td>
+<td style="padding: 10px 12px"><span style="{{r.chipStyle}}"><span style="{{r.chipDot}}"></span>{{r.onb}}</span></td>
+<td style="padding: 10px 12px; color: {{t.sub}}">{{r.segment}}</td>
+<td style="padding: 10px 12px; text-align: right; font-variant-numeric: tabular-nums">{{r.subs}}</td>
+<td style="padding: 10px 12px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap">{{r.invested}}</td>
+<td style="padding: 10px 12px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap">{{r.balance}}</td>
+<td style="padding: 6px 16px 6px 4px; width: 128px"><span class="u-acts" style="display: flex; justify-content: flex-end; gap: 4px"><sc-for list="{{r.acts}}" as="ra" hint-placeholder-count="3"><button type="button" onClick="{{ra.run}}" aria-label="{{ra.label}}" title="{{ra.label}}" style="width: 34px; height: 34px; border: 0; border-radius: 17px; background: {{t.soft}}; color: {{t.text}}; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ra.icon}}"></path></svg></button></sc-for></span></td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+<sc-if value="{{noRows}}" hint-placeholder-val="{{ false }}"><div style="padding: 48px 20px; text-align: center; font-size: 15px; color: {{t.sub}}">Aucun utilisateur ne correspond à ces filtres.</div></sc-if>
+<div style="display: flex; align-items: center; gap: 8px; padding: 12px 20px 8px; border-top: 1px solid {{t.line}}; font-size: 14px; color: {{t.sub}}">
+<span style="margin-right: auto">{{pageLabel}}</span>
+<button type="button" aria-label="Page précédente" style="width: 36px; height: 36px; border: 0; border-radius: 18px; background: {{t.soft}}; color: {{t.text}}; display: flex; align-items: center; justify-content: center; cursor: pointer; opacity: 0.4"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button>
+<button type="button" aria-label="Page suivante" style="width: 36px; height: 36px; border: 0; border-radius: 18px; background: {{t.soft}}; color: {{t.text}}; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></button>
+</div>
+</section>
+</div>
+</main>
+
+<sc-if value="{{panelOpen}}" hint-placeholder-val="{{ false }}">
+<div onClick="{{closePanel}}" aria-hidden="true" style="position: fixed; inset: 0; background: {{t.scrim}}; z-index: 20"></div>
+<aside aria-label="Fiche utilisateur" style="position: fixed; top: 16px; right: 16px; bottom: 16px; width: 600px; max-width: calc(100vw - 32px); box-sizing: border-box; overflow-y: auto; z-index: 21; background: {{t.panel}}; border-radius: 24px; padding: 20px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 20px 60px rgba(0,0,0,0.18)">
+<div style="display: flex; align-items: flex-start; justify-content: space-between">
+<button type="button" onClick="{{closePanel}}" aria-label="Fermer" style="width: 40px; height: 40px; border: 0; border-radius: 20px; background: {{t.card}}; color: {{t.text}}; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+<span aria-hidden="true" style="width: 56px; height: 56px; border-radius: 28px; background: {{t.card}}; font-size: 18px; font-weight: 500; display: flex; align-items: center; justify-content: center">{{panel.ini}}</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 24px; font-weight: 500; letter-spacing: -0.4px">{{panel.name}}</span><span style="font-size: 15px; color: {{t.sub}}">{{panel.email}}</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" onClick="{{panel.call}}" style="height: 40px; padding: 0 16px 0 12px; border: 0; border-radius: 20px; background: {{t.invBg}}; color: {{t.invFg}}; font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2"></path></svg>{{panel.phone}}</button>
+<button type="button" onClick="{{panel.mail}}" style="height: 40px; padding: 0 16px; border: 0; border-radius: 20px; background: {{t.card}}; color: {{t.text}}; font-size: 14px; font-weight: 500; cursor: pointer">Envoyer un e-mail</button>
+<button type="button" onClick="{{panel.impersonate}}" style="height: 40px; padding: 0 16px 0 12px; border: 0; border-radius: 20px; background: {{t.card}}; color: {{t.text}}; font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4M10 17l5-5-5-5M15 12H3"></path></svg>{{panel.impLabel}}</button>
+<span style="{{panel.vipStyle}}">VIP</span><span style="{{panel.demoStyle}}">Démo</span>
+</div>
+<div role="tablist" aria-label="Sections de la fiche" style="display: flex; gap: 4px; padding: 3px; border-radius: 20px; background: {{t.soft}}; overflow-x: auto"><sc-for list="{{panel.tabs}}" as="tb" hint-placeholder-count="5"><button type="button" role="tab" aria-selected="{{tb.selected}}" onClick="{{tb.pick}}" style="{{tb.style}}">{{tb.label}}</button></sc-for></div>
+<sc-if value="{{panel.isOverview}}" hint-placeholder-val="{{ true }}">
+<div style="background: {{t.card}}; border-radius: 16px; padding: 16px 18px 6px">
+<div style="font-size: 30px; font-weight: 500; letter-spacing: -0.8px">{{panel.invested}}</div>
+<div style="font-size: 15px; margin: 4px 0 6px">Total investi</div>
+<sc-for list="{{panel.kv1}}" as="r" hint-placeholder-count="4"><div style="display: flex; justify-content: space-between; padding: 9px 0; font-size: 15px"><span style="color: {{t.sub}}">{{r.k}}</span><span style="font-variant-numeric: tabular-nums">{{r.v}}</span></div></sc-for>
+</div>
+<div style="font-size: 14px; color: {{t.sub}}; padding: 4px 4px 0">Conformité</div>
+<div style="background: {{t.card}}; border-radius: 16px; padding: 6px 18px">
+<sc-for list="{{panel.kv2}}" as="r" hint-placeholder-count="4"><div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 0; font-size: 15px"><span style="color: {{t.sub}}">{{r.k}}</span><span style="{{r.vStyle}}">{{r.v}}</span></div></sc-for>
+</div>
+</sc-if>
+<sc-if value="{{panel.isList}}" hint-placeholder-val="{{ false }}">
+<sc-if value="{{panel.hasSummary}}" hint-placeholder-val="{{ false }}"><div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px"><sc-for list="{{panel.summary}}" as="sm" hint-placeholder-count="3"><div style="padding: 14px 16px; border-radius: 14px; background: {{t.card}}; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; color: {{t.sub}}">{{sm.k}}</span><span style="font-size: 20px; font-weight: 500; font-variant-numeric: tabular-nums">{{sm.v}}</span></div></sc-for></div></sc-if>
+<div style="background: {{t.card}}; border-radius: 16px; padding: 4px 0">
+<sc-for list="{{panel.rows}}" as="r" hint-placeholder-count="4"><div style="display: flex; align-items: center; gap: 12px; padding: 12px 18px; border-bottom: 1px solid {{t.line}}"><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.left}}</span><span style="font-size: 13px; color: {{t.sub}}">{{r.sub}}</span></span><span style="{{r.rightStyle}}">{{r.right}}</span><span style="{{r.chipStyle}}">{{r.chip}}</span></div></sc-for>
+<sc-if value="{{panel.noRows}}" hint-placeholder-val="{{ false }}"><div style="padding: 20px 18px; font-size: 14px; color: {{t.sub}}">{{panel.emptyText}}</div></sc-if>
+</div>
+</sc-if>
+<sc-if value="{{panel.isCalls}}" hint-placeholder-val="{{ false }}">
+<div style="background: {{t.card}}; border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px">
+<span style="font-size: 15px; font-weight: 500">Noter un appel</span>
+<div style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{panel.outcomes}}" as="o" hint-placeholder-count="4"><button type="button" onClick="{{o.pick}}" style="height: 36px; padding: 0 14px; border: 0; border-radius: 18px; background: {{t.soft}}; color: {{t.text}}; font-size: 14px; cursor: pointer">{{o.label}}</button></sc-for></div>
+<div style="display: flex; flex-direction: column; gap: 8px; border-top: 1px solid {{t.line}}; padding-top: 12px"><sc-for list="{{panel.log}}" as="l" hint-placeholder-count="2"><span style="font-size: 14px; color: {{t.sub}}">{{l.text}}</span></sc-for></div>
+</div>
+</sc-if>
+<div style="display: flex; align-items: center; gap: 10px; margin-top: 4px">
+<button type="button" onClick="{{openUser}}" style="flex: 1; height: 48px; border: 0; border-radius: 24px; background: {{t.invBg}}; color: {{t.invFg}}; font-size: 15px; font-weight: 500; cursor: pointer">Ouvrir la fiche</button>
+<button type="button" onClick="{{archiveUser}}" style="height: 48px; padding: 0 18px; border: 0; border-radius: 24px; background: {{t.card}}; color: {{t.text}}; font-size: 15px; font-weight: 500; cursor: pointer">Archiver</button>
+</div>
+</aside>
+</sc-if>
+
+<sc-if value="{{hasConfirm}}" hint-placeholder-val="{{ false }}">
+<div onClick="{{closeConfirm}}" aria-hidden="true" style="position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,0.42)"></div>
+<div style="position: fixed; inset: 0; z-index: 41; display: flex; align-items: center; justify-content: center; padding: 16px; pointer-events: none"><div role="dialog" aria-modal="true" aria-label="{{cf.title}}" class="u-pop" style="pointer-events: auto; width: 460px; max-width: 100%; box-sizing: border-box; background: {{t.card}}; color: {{t.text}}; border-radius: 26px; padding: 24px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 30px 80px rgba(0,0,0,0.3)">
+<span style="font-size: 21px; font-weight: 500; letter-spacing: -0.3px">{{cf.title}}</span>
+<span style="font-size: 15px; line-height: 1.55; color: {{t.sub}}">{{cf.text}}</span>
+<div style="display: flex; flex-direction: column; border-radius: 16px; background: {{t.soft2}}; padding: 4px 16px"><sc-for list="{{cf.rows}}" as="cr" hint-placeholder-count="3"><div style="display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: {{cr.border}}; font-size: 14px"><span style="color: {{t.sub}}">{{cr.k}}</span><span style="font-weight: 500; text-align: right">{{cr.v}}</span></div></sc-for></div>
+<div style="display: flex; gap: 8px; margin-top: 4px"><button type="button" onClick="{{closeConfirm}}" style="flex: 1; height: 48px; border: 0; border-radius: 24px; background: {{t.soft}}; color: {{t.text}}; font-size: 15px; font-weight: 500; cursor: pointer">Annuler</button><button type="button" onClick="{{cf.go}}" style="flex: 1.4; height: 48px; border: 0; border-radius: 24px; background: {{t.invBg}}; color: {{t.invFg}}; font-size: 15px; font-weight: 600; cursor: pointer">{{cf.cta}}</button></div>
+</div></div>
+</sc-if>
+<sc-if value="{{toastOn}}" hint-placeholder-val="{{ false }}">
+<div role="status" style="position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 30; display: flex; align-items: center; gap: 14px; height: 52px; padding: 0 8px 0 22px; border-radius: 26px; background: {{t.invBg}}; color: {{t.invFg}}; font-size: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); white-space: nowrap">{{toastText}}<button type="button" onClick="{{undoToast}}" style="height: 36px; padding: 0 14px; border: 0; border-radius: 18px; background: {{t.toastBtn}}; color: {{t.invFg}}; font-size: 14px; font-weight: 500; cursor: pointer">OK</button></div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false,"section":"Général"},"scale":{"editor":"range","default":80,"min":60,"max":100,"step":5,"unit":"%","section":"Général"},"onNavigate":{"editor":null},"onToggleDark":{"editor":null},"halo":{"editor":"range","default":35,"min":0,"max":100,"step":5,"unit":"%","section":"Général"},"accent":{"editor":"color","default":"#7F84F6","section":"Marque"},"ink":{"editor":"color","default":"#191C1F","section":"Marque"},"green":{"editor":"color","default":"#61CEA6","section":"Signaux"},"red":{"editor":"color","default":"#DC575D","section":"Signaux"},"lightBg":{"editor":"color","default":"#F5F5F6","section":"Mode clair"},"lightCard":{"editor":"color","default":"#FFFFFF","section":"Mode clair"},"lightSoft":{"editor":"color","default":"#EBEBED","section":"Mode clair"},"lightSub":{"editor":"color","default":"#6E6E73","section":"Mode clair"},"darkBg":{"editor":"color","default":"#000000","section":"Mode sombre"},"darkSoft":{"editor":"color","default":"#2A2D31","section":"Mode sombre"},"darkSub":{"editor":"color","default":"#8B8E94","section":"Mode sombre"},"$preview":{"width":1440,"height":1480}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { dark: null, scope: 'Tous', segment: 'Tous', status: 'Tous statuts', query: '', sel: {}, panel: null, toast: null, archived: {}, sort: null, confirm: null, auditTick: 0 };
+  }
+  componentWillUnmount() { clearTimeout(this.timer); }
+  showToast(text) {
+    clearTimeout(this.timer);
+    this.setState({ toast: text });
+    this.timer = setTimeout(() => this.setState({ toast: null }), 4000);
+  }
+  renderVals() {
+    const P = this.props;
+    const st = this.state;
+    const accent = P.accent ?? '#7F84F6';
+    const ink = P.ink ?? '#191C1F';
+    const green = P.green ?? '#61CEA6';
+    const red = P.red ?? '#DC575D';
+    const dark = typeof P.onToggleDark === 'function' ? !!P.dark : (st.dark ?? (P.dark ?? false));
+    const halo = (P.halo ?? 35) / 100;
+    const hex6 = (c) => (typeof c === 'string' && /^#[0-9a-fA-F]{6}/.test(c)) ? c.slice(0, 7) : c;
+    const a2 = (x) => Math.round(Math.max(0, Math.min(1, x)) * 255).toString(16).padStart(2, '0');
+    const tint = (c, a) => /^#[0-9a-fA-F]{6}/.test(c || '') ? hex6(c) + a2(a) : c;
+    const t = dark
+      ? { bg: P.darkBg ?? '#000000', card: ink, soft: P.darkSoft ?? '#2A2D31', soft2: '#22252A', panel: '#0E1012', text: '#FFFFFF', sub: P.darkSub ?? '#8B8E94', logo: '#FFFFFF', invBg: '#FFFFFF', invFg: ink, navOn: P.darkSoft ?? '#2A2D31', ghostTop: 'rgba(255,255,255,0.13)', ghostBottom: 'rgba(255,255,255,0)', scrim: 'rgba(0,0,0,0.55)', toastBtn: 'rgba(0,0,0,0.10)', line: 'rgba(255,255,255,0.08)' }
+      : { bg: P.lightBg ?? '#F5F5F6', card: P.lightCard ?? '#FFFFFF', soft: P.lightSoft ?? '#EBEBED', soft2: '#F5F5F6', panel: '#EFEFF1', text: ink, sub: P.lightSub ?? '#6E6E73', logo: '#000000', invBg: ink, invFg: '#FFFFFF', navOn: P.lightCard ?? '#FFFFFF', ghostTop: 'rgba(25,28,31,0.11)', ghostBottom: 'rgba(25,28,31,0)', scrim: 'rgba(25,28,31,0.25)', toastBtn: 'rgba(255,255,255,0.16)', line: 'rgba(25,28,31,0.07)' };
+    t.hover = dark ? 'rgba(255,255,255,0.045)' : 'rgba(25,28,31,0.028)'; t.ring = dark ? 'rgba(255,255,255,0.55)' : 'rgba(25,28,31,0.45)'; t.shadow = dark ? 'rgba(0,0,0,0.5)' : 'rgba(25,28,31,0.08)'; t.btnHover = dark ? 'brightness(1.14)' : 'brightness(0.955)';
+    t.zoom = String((P.scale ?? 80) / 100); t.minH = Math.round(10000 / (P.scale ?? 80)) + 'vh';
+    t.glow = tint(accent, halo * (dark ? 0.8 : 1));
+    const pill = (on) => 'height: 32px; padding: 0 14px; border: 0; border-radius: 16px; font-size: 14px; font-weight: 500; cursor: pointer; ' + (on ? 'background: ' + t.card + '; color: ' + t.text + ';' : 'background: transparent; color: ' + t.sub + ';');
+    const fmt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+
+    const navItems = [
+      ['Tableau de bord', 'M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z', false, ''],
+      ['Utilisateurs', 'M16 20v-1a4 4 0 00-4-4H6a4 4 0 00-4 4v1M9 11a4 4 0 100-8 4 4 0 000 8M22 20v-1a4 4 0 00-3-3.9M16 3.1a4 4 0 010 7.8', true, '67'],
+      ['Projets', 'M4 21V8l8-5 8 5v13M9 21v-6h6v6', false, ''],
+      ['Exports', 'M4 17v3h16v-3M12 3v12M7 8l5-5 5 5', false, ''],
+      ['Plateforme', 'M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 01-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 010-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 014 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 010 4h-.1a1.7 1.7 0 00-1.5 1z', false, '']
+    ];
+    const go = (target) => (e) => { if (e && e.preventDefault) e.preventDefault(); if (typeof P.onNavigate === 'function') P.onNavigate(target); };
+    const nav = navItems.map(([label, d, on, badge]) => ({
+      label, d, badge, go: go(label),
+      linkStyle: 'display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; text-decoration: none; color: ' + (on ? t.text : t.sub) + ';',
+      iconStyle: 'position: relative; width: 44px; height: 44px; border-radius: 22px; display: flex; align-items: center; justify-content: center; background: ' + (on ? t.navOn : 'transparent') + ';',
+      badgeStyle: badge ? 'position: absolute; top: -2px; right: -6px; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 10px; background: ' + t.invBg + '; color: ' + t.invFg + '; font-size: 11px; font-weight: 600; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px ' + t.bg + ';' : 'display: none;'
+    }));
+
+    // Sous-navigation de la section
+    const subs = [['Utilisateurs', ''], ['Profils', ''], ['Porteurs de projet', ''], ['Documents KYC', '67'], ['Comptes bancaires', '41'], ['Mandats SEPA', ''], ['Opérations financières', ''], ['Administrateurs', ''], ['Apporteurs d’affaires', ''], ['Commissions', '22']];
+    const subnav = subs.map(([label, badge], i) => ({
+      label, badge, go: go(label), current: i === 0 ? 'page' : 'false',
+      style: 'flex: 0 0 auto; height: 38px; padding: 0 16px; border-radius: 19px; display: inline-flex; align-items: center; gap: 8px; font-size: 15px; white-space: nowrap; text-decoration: none; ' + (i === 0 ? 'background: ' + t.invBg + '; color: ' + t.invFg + '; font-weight: 500;' : 'background: ' + t.card + '; color: ' + t.text + ';'),
+      badgeStyle: badge ? 'min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 11px; background: ' + t.soft + '; color: ' + t.text + '; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;' : 'display: none;'
+    }));
+
+    const subS = (cl) => 'font-size: 14px; color: ' + cl + ';';
+    const LS = (() => { try { return window.localStorage; } catch (e) { return null; } })();
+    const lsGet = (k) => { try { return LS ? LS.getItem(k) : null; } catch (e) { return null; } };
+    const lsSet = (k, v) => { try { if (LS) LS.setItem(k, v); } catch (e) {} };
+    // Une seule définition, partagée avec le tableau de bord : investisseurs inscrits, hors comptes de démonstration
+    const BASE30 = 32896;
+    const invCount = Math.max(BASE30, parseInt(lsGet('tokimo-investor-count') || '34180', 10) || 34180);
+    const growthN = invCount - BASE30;
+    const growthPct = (growthN / BASE30 * 100).toFixed(1).replace('.', ',');
+    const audit = (() => { try { const a = JSON.parse(lsGet('tokimo-audit-log') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } })();
+    const pushAudit = (action, target) => { const nw = new Date(); const at = String(nw.getDate()).padStart(2, '0') + '/' + String(nw.getMonth() + 1).padStart(2, '0') + '/' + nw.getFullYear() + ' à ' + String(nw.getHours()).padStart(2, '0') + ':' + String(nw.getMinutes()).padStart(2, '0'); const next = [{ at, action, target, by: 'Administrateur' }].concat(audit).slice(0, 50); lsSet('tokimo-audit-log', JSON.stringify(next)); this.setState({ auditTick: (st.auditTick || 0) + 1 }); };
+
+    const statusOf = { 'KYC à valider': 'KYC à valider', 'KYC à renouveler': 'KYC à renouveler', 'RIB à valider': 'RIB à valider', 'En cours': 'Incomplet' };
+    const kpiDefs = [
+      { label: 'Investisseurs inscrits', value: fmt(invCount), sub: '▲ ' + fmt(growthN) + ' sur 30 jours · +' + growthPct + ' %', subColor: green, on: st.scope === 'Tous' && st.status === 'Tous statuts' && st.segment === 'Tous segments', pick: () => this.setState({ scope: 'Tous', status: 'Tous statuts', segment: 'Tous segments', sel: {} }), tip: 'Comptes inscrits, hors comptes de démonstration et archivés. Même chiffre que le tableau de bord.' },
+      { label: 'KYC à valider', value: '67', sub: 'Pièces en attente de revue', dot: '#D98A12', on: st.status === 'KYC à valider', pick: () => this.setState({ scope: 'Tous', status: 'KYC à valider', sel: {} }) },
+      { label: 'KYC à renouveler', value: '63', sub: 'Pièce expirée', dot: red, on: st.status === 'KYC à renouveler', pick: () => this.setState({ scope: 'Tous', status: 'KYC à renouveler', sel: {} }) },
+      { label: 'VIP', value: '5 682', sub: '16,6 % des inscrits', on: st.scope === 'VIP', pick: () => this.setState({ scope: 'VIP', status: 'Tous statuts', sel: {} }), tip: 'Critère VIP à confirmer avec Tokimo (seuil d’encours ou nombre de souscriptions).' },
+      { label: 'Archivés', value: '280', sub: 'Exclus des envois et des statistiques', on: st.scope === 'Archivés', pick: () => this.setState({ scope: 'Archivés', status: 'Tous statuts', sel: {} }) }
+    ];
+    const kpis = kpiDefs.map((k, i) => ({ ...k, pressed: String(!!k.on), tipId: 'u-kpi-tip-' + i, hasTip: !!k.tip, tip: k.tip || '',
+      dot: k.dot ? 'width: 8px; height: 8px; border-radius: 4px; background: ' + k.dot + ';' : 'display: none;',
+      subStyle: subS(k.subColor || t.sub),
+      style: 'width: 100%; text-align: left; border: 0; border-radius: 20px; padding: 18px 20px; display: flex; flex-direction: column; gap: 6px; cursor: pointer; font: inherit; background: ' + t.card + '; color: ' + t.text + '; box-shadow: ' + (k.on ? 'inset 0 0 0 2px ' + t.text : 'none') + ';' }));
+
+    // Données fictives : [nom, e-mail, inscription, onboarding, segment, vip, souscriptions, investi, type, dernière connexion (jours), solde, démo]
+    const people = [
+      ['Jules Bartomeuf', 'jules.bartomeuf@exemple.test', '14/03/2025', 'Validé', '', false, 9, 8100, 'Physique', 0, 1240.5, true],
+      ['Clara Vernisse', 'clara.vernisse@exemple.test', '02/12/2026', 'Validé', '', true, 14, 18400, 'Physique', 0, 320, false],
+      ['Théo Calmant', 'theo.calmant@exemple.test', '02/12/2026', 'KYC à valider', '', false, 0, 0, 'Physique', 1, 0, false],
+      ['SCI Les Arbousiers', 'gestion@sci-arbousiers.exemple.test', '01/12/2026', 'KYC à valider', 'LCDI', false, 0, 0, 'Morale', 1, 25000, false],
+      ['Nora Belkadine', 'n.belkadine@exemple.test', '01/12/2026', 'Validé', 'Réseau', false, 3, 2500, 'Physique', 2, 85.4, false],
+      ['Gaspard Lanvière', 'gaspard.lanviere@exemple.test', '30/11/2026', 'RIB à valider', '', false, 0, 0, 'Physique', 3, 0, false],
+      ['Lina Morvaux', 'lina.morvaux@exemple.test', '28/11/2026', 'Validé', 'LCDI', true, 22, 41250, 'Physique', 0, 2180.75, false],
+      ['Yanis Kervallec', 'yanis.k@exemple.test', '27/11/2026', 'En cours', '', false, 0, 0, 'Physique', 6, 0, false],
+      ['Maëlle Dorsange', 'maelle.dorsange@exemple.test', '25/11/2026', 'Validé', 'LCDI', false, 6, 6000, 'Physique', 9, 142.3, false],
+      ['Romane Vallorée', 'romane.valloree@exemple.test', '19/11/2026', 'Validé', 'LFDM', false, 2, 1500, 'Physique', 12, 0, false],
+      ['Bastien Quérand', 'bastien.querand@exemple.test', '14/11/2026', 'Validé', '', true, 47, 126800, 'Physique', 1, 9650, false],
+      ['Elsa Montravel', 'elsa.montravel@exemple.test', '09/11/2026', 'En cours', 'Réseau', false, 0, 0, 'Physique', 22, 0, false],
+      ['Victor Saulnes', 'victor.saulnes@exemple.test', '03/11/2026', 'Validé', 'MCI', false, 9, 12000, 'Physique', 5, 610, false],
+      ['Adrien Castelroc', 'a.castelroc@exemple.test', '21/11/2023', 'KYC à renouveler', 'VESTAP', true, 31, 87300, 'Physique', 41, 4310, false]
+    ].map(([name, email, date, onb, segment, vip, subs, inv, type, lastD, bal, demo]) => ({ name, email, date, onb, segment, vip, subs, inv, type, lastD, bal, demo }));
+    const ago = (d) => d === 0 ? 'Aujourd’hui' : d === 1 ? 'Hier' : d < 31 ? 'Il y a ' + d + ' j' : 'Il y a ' + Math.round(d / 30) + ' mois';
+    const dkey = (d) => { const [a, b, c] = d.split('/'); return c + b + a; };
+
+    const scopes = ['Tous', 'VIP', 'Archivés'].map((label) => ({ label, pressed: String(label === st.scope), style: pill(label === st.scope), pick: () => this.setState({ scope: label, sel: {} }) }));
+    const statusFilters = ['Tous statuts', 'KYC à valider', 'KYC à renouveler', 'RIB à valider', 'Incomplet'].map((label) => ({ label, pressed: String(label === st.status), style: pill(label === st.status), pick: () => this.setState({ status: label, sel: {} }) }));
+    const segTip = (code, n) => 'Investisseurs rattachés à l’apporteur d’affaires « ' + code + ' » (' + n + '). Le nom complet et les conditions sont dans Utilisateurs › Apporteurs d’affaires.';
+    const segs = [['Tous segments', fmt(invCount), 'Tous les investisseurs, avec ou sans apporteur d’affaires.'], ['LCDI', '114'], ['Réseau', '31'], ['VESTAP', '6'], ['LFDM', '3'], ['MCI', '1']];
+    const segCur = st.segment === 'Tous' ? 'Tous segments' : st.segment;
+    const segments = segs.map(([label, count, tip], i) => {
+      const on = label === segCur;
+      return { label, count, pressed: String(on), pick: () => this.setState({ segment: label, sel: {} }), tipId: 'u-seg-tip-' + i, tip: tip || segTip(label, count),
+        style: 'height: 34px; padding: 0 12px 0 14px; border-radius: 17px; display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; ' + (on ? 'border: 0; background: ' + t.invBg + '; color: ' + t.invFg + ';' : 'border: 1px solid ' + t.soft + '; background: transparent; color: ' + t.text + ';'),
+        countStyle: 'font-size: 13px; font-variant-numeric: tabular-nums; opacity: 0.6;' };
+    });
+
+    // Statuts : pastilles neutres avec un point de couleur
+    const amber = '#D98A12';
+    const chipBase = 'display: inline-flex; height: 28px; padding: 0 12px 0 10px; gap: 7px; border-radius: 14px; align-items: center; font-size: 13px; font-weight: 500; white-space: nowrap; box-sizing: border-box; background: ' + t.soft2 + '; color: ' + t.text + ';';
+    const dotOf = (onb) => onb === 'KYC à renouveler' ? red : (onb === 'KYC à valider' || onb === 'RIB à valider') ? amber : onb === 'En cours' ? (dark ? '#5A5E64' : '#C4C4C9') : (dark ? '#8B8E94' : '#9A9AA0');
+    const chip = (onb) => chipBase + (onb === 'Validé' ? ' color: ' + t.sub + ';' : '');
+    const chipDot = (onb) => 'width: 7px; height: 7px; border-radius: 4px; flex: 0 0 auto; background: ' + dotOf(onb) + ';';
+    const box = (on) => 'width: 22px; height: 22px; padding: 0; border-radius: 7px; display: flex; align-items: center; justify-content: center; cursor: pointer; ' + (on ? 'border: 0; background: ' + t.invBg + '; color: ' + t.invFg + ';' : 'border: 1.5px solid ' + (dark ? '#4A4E54' : '#C9C9CE') + '; background: transparent; color: transparent;');
+
+    const q = (st.query || '').trim().toLowerCase();
+    const visible0 = people.filter((p) => {
+      const arch = !!st.archived[p.email];
+      if (st.scope === 'Archivés') { if (!arch) return false; } else if (arch) return false;
+      if (st.scope === 'VIP' && !p.vip) return false;
+      if (segCur !== 'Tous segments' && p.segment !== segCur) return false;
+      if (st.status !== 'Tous statuts' && statusOf[p.onb] !== st.status) return false;
+      if (q && !(p.name.toLowerCase().includes(q) || p.email.includes(q))) return false;
+      return true;
+    });
+    const SORTS = { name: (p) => p.name.toLowerCase(), type: (p) => p.type, date: (p) => dkey(p.date), last: (p) => p.lastD, onb: (p) => p.onb, segment: (p) => p.segment || '~', subs: (p) => p.subs, inv: (p) => p.inv, bal: (p) => p.bal };
+    const srt = st.sort;
+    const visible = srt && SORTS[srt.key] ? visible0.slice().sort((a, b) => { const x = SORTS[srt.key](a), y = SORTS[srt.key](b); return (x < y ? -1 : x > y ? 1 : 0) * (srt.dir === 'asc' ? 1 : -1); }) : visible0;
+    const headDefs = [['Utilisateur', 'name', false], ['Type', 'type', false], ['Inscription', 'date', false], ['Dernière connexion', 'last', false], ['Onboarding', 'onb', false], ['Segment', 'segment', false], ['Souscriptions', 'subs', true], ['Investi', 'inv', true], ['Solde', 'bal', true], ['', '', false]];
+    const heads = headDefs.map(([label, key, right]) => {
+      const on = srt && srt.key === key; const dir = on ? srt.dir : '';
+      return { label, sortable: !!key, plain: !key, aria: on ? (dir === 'asc' ? 'ascending' : 'descending') : 'none',
+        arrow: on ? (dir === 'asc' ? '↑' : '↓') : '↕',
+        sort: () => this.setState({ sort: on ? (dir === 'desc' ? { key, dir: 'asc' } : null) : { key, dir: key === 'name' || key === 'type' || key === 'segment' || key === 'onb' ? 'asc' : 'desc' } }),
+        thStyle: 'padding: 12px; font-weight: 400; white-space: nowrap; text-align: ' + (right ? 'right' : 'left') + ';',
+        btnStyle: 'border: 0; background: transparent; padding: 4px 6px; margin: -4px -6px; border-radius: 8px; font: inherit; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; color: ' + (on ? t.text : t.sub) + ';' + (right ? ' flex-direction: row;' : ''),
+        arrowStyle: 'font-size: 12px; opacity: ' + (on ? '1' : '0.35') + ';' };
+    });
+    const sel = st.sel;
+    const selCount = visible.filter((p) => sel[p.email]).length;
+    const all = visible.length > 0 && selCount === visible.length;
+    const ICO = { open: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z', kyc: 'M4 4h16v16H4zM22 6l-10 7L2 6', arch: 'M21 8v13H3V8M1 3h22v5H1zM10 12h4' };
+    const rows = visible.map((p) => ({
+      ...p, ini: p.type === 'Morale' ? 'SCI' : p.name.split(' ').map((x) => x[0]).join('').slice(0, 2),
+      invested: p.inv ? fmt(p.inv) + ' €' : '—', subs: String(p.subs || '—'), segment: p.segment || '—',
+      onb: p.onb === 'En cours' ? 'Incomplet' : p.onb, last: ago(p.lastD),
+      balance: p.bal ? p.bal.toFixed(2).replace('.', ',').replace(',00', '').replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' €' : '—',
+      vipStyle: p.vip ? 'font-size: 11px; font-weight: 600; letter-spacing: 0.3px; height: 18px; padding: 0 7px; border-radius: 9px; display: inline-flex; align-items: center; background: ' + t.soft + '; color: ' + t.text + ';' : 'display: none;',
+      demoStyle: p.demo ? 'font-size: 11px; font-weight: 600; letter-spacing: 0.3px; height: 18px; padding: 0 7px; border-radius: 9px; display: inline-flex; align-items: center; border: 1px dashed ' + t.sub + '; color: ' + t.sub + '; box-sizing: border-box;' : 'display: none;',
+      chipStyle: chip(p.onb), chipDot: chipDot(p.onb), checked: String(!!sel[p.email]), box: box(!!sel[p.email]), checkLabel: 'Sélectionner ' + p.name,
+      check: () => this.setState({ sel: { ...sel, [p.email]: !sel[p.email] } }),
+      open: () => this.setState({ panel: p.email, uTab: 'Aperçu' }),
+      acts: [{ label: 'Ouvrir la fiche de ' + p.name, icon: ICO.open, run: () => this.setState({ panel: p.email, uTab: 'Aperçu' }) }]
+        .concat(p.onb !== 'Validé' ? [{ label: (p.onb === 'RIB à valider' ? 'Relancer pour le RIB · ' : 'Relancer le KYC · ') + p.name, icon: ICO.kyc, run: () => this.showToast((p.onb === 'RIB à valider' ? 'Relance RIB envoyée à ' : 'Relance KYC envoyée à ') + p.email) }] : [])
+        .concat(p.demo ? [] : [{ label: (st.archived[p.email] ? 'Désarchiver ' : 'Archiver ') + p.name, icon: ICO.arch, run: () => { const a = { ...st.archived }; if (a[p.email]) delete a[p.email]; else a[p.email] = true; this.setState({ archived: a }); this.showToast(p.name + (a[p.email] ? ' archivé·e' : ' désarchivé·e')); } }])
+    }));
+
+    const scopeTotal = st.scope === 'VIP' ? '5 682' : st.scope === 'Archivés' ? '280' : fmt(invCount);
+    const statusTotal = { 'KYC à valider': '67', 'KYC à renouveler': '63', 'RIB à valider': '41', 'Incomplet': '1 912' }[st.status];
+    const segTotal = (segs.find(([l]) => l === segCur) || segs[0])[1];
+    const total = (st.status !== 'Tous statuts' && segCur === 'Tous segments' && st.scope === 'Tous') ? statusTotal : (segCur !== 'Tous segments' || st.status !== 'Tous statuts') ? (st.status === 'Tous statuts' && st.scope === 'Tous' ? segTotal : String(visible.length)) : scopeTotal;
+    const pageLabel = visible.length ? '1–' + visible.length + ' sur ' + (q ? visible.length : total) : '0 résultat';
+    const totalN = parseInt(String(total).replace(/\D/g, ''), 10) || visible.length;
+
+    const p = people.find((x) => x.email === st.panel);
+    const eurS = (n) => { const r = Math.round(n * 100) / 100; const [i, d] = r.toFixed(2).split('.'); return i.replace(/\B(?=(\d{3})+(?!\d))/g, '\u00A0') + (d === '00' ? '' : ',' + d) + ' €'; };
+    const okS = (ok) => 'font-variant-numeric: tabular-nums; color: ' + (ok ? t.text : red) + ';';
+    const doImpersonate = (name) => { lsSet('tokimo-client-name', name); lsSet('tokimo-impersonate', JSON.stringify({ name, readOnly: true, since: Date.now() })); pushAudit('Connexion en tant que', name); this.setState({ confirm: null, panel: null }); if (typeof P.onNavigate === 'function') P.onNavigate('Espace client'); else this.showToast('Connexion en tant que ' + name + ' · journalisée'); };
+    const impersonate = (name) => this.setState({ confirm: { kind: 'imp', name } });
+    const panelBase = p ? {
+      name: p.name, email: p.email, ini: p.name.split(' ').map((x) => x[0]).join(''),
+      invested: p.inv ? fmt(p.inv) + ' €' : '0 €',
+      kv1: [{ k: 'Inscription', v: p.date }, { k: 'Type', v: p.type === 'Morale' ? 'Personne morale' : 'Personne physique' }, { k: 'Dernière connexion', v: ago(p.lastD) }, { k: 'Solde disponible', v: p.bal ? eurS(p.bal) : '0 €' }, { k: 'Souscriptions', v: String(p.subs) }, { k: 'Segment', v: p.segment || '—' }, { k: 'Statut', v: p.demo ? 'Démo · exclu des statistiques' : p.vip ? 'VIP' : 'Standard' }],
+      kv2: [
+        { k: 'Onboarding', v: p.onb === 'En cours' ? 'Incomplet' : p.onb, vStyle: okS(p.onb === 'Validé') },
+        { k: 'Document KYC', v: p.onb === 'KYC à valider' ? 'Soumis' : p.onb === 'KYC à renouveler' ? 'Expiré' : p.onb === 'En cours' ? 'Manquant' : 'Validé', vStyle: okS(p.onb === 'Validé' || p.onb === 'RIB à valider') },
+        { k: 'RIB', v: p.onb === 'RIB à valider' ? 'À valider' : p.subs ? 'Validé' : '—', vStyle: okS(p.onb !== 'RIB à valider') },
+        { k: 'Mandat SEPA', v: p.subs > 10 ? 'Actif' : '—', vStyle: okS(true) }
+      ]
+    } : { name: '', email: '', ini: '', invested: '', kv1: [], kv2: [], impLabel: '', demoStyle: 'display: none;' };
+    const hsh = (x) => { let h = 0; for (const ch of String(x)) h = (h * 31 + ch.charCodeAt(0)) % 100000; return h; };
+    const phoneOf = (name) => { const d = String(hsh(name) % 10000).padStart(4, '0'); return '06 39 98 ' + d.slice(0, 2) + ' ' + d.slice(2); };
+    const eur = (n) => { const r = Math.round(n * 100) / 100; const [i, d] = r.toFixed(2).split('.'); return i.replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + (d === '00' ? '' : ',' + d) + ' €'; };
+    const chipB = 'display: inline-flex; height: 26px; padding: 0 11px; border-radius: 13px; align-items: center; font-size: 12px; font-weight: 500; white-space: nowrap; box-sizing: border-box; ';
+    const chipT = (v) => ['Complétée', 'Validé', 'Actif', 'Reçu', 'Versé'].includes(v) ? chipB + 'background: ' + t.soft + '; color: ' + t.text + ';' : ['Bulletin à signer', 'Soumis', 'À venir', 'En attente'].includes(v) ? chipB + 'background: ' + t.invBg + '; color: ' + t.invFg + ';' : ['Expiré', 'Refusé', 'Manquant'].includes(v) ? chipB + 'border: 1px solid ' + red + '; color: ' + red + ';' : chipB + 'border: 1px solid ' + t.soft + '; color: ' + t.sub + ';';
+    const TABS = ['Aperçu', 'Investissements', 'Mouvements', 'Documents', 'Appels'];
+    const tab = st.uTab || 'Aperçu';
+    let panel = { ...panelBase, tabs: [], rows: [], summary: [], outcomes: [], log: [] };
+    if (p) {
+      const PROJS = [['Peypin — Matelots', 'En collecte'], ['Le Cannet — Terrefial', 'En collecte'], ['Tregunc — Finistère', 'En remboursement'], ['Lyon 8 — Ferret', 'En remboursement'], ['Revest les Eaux — Foche', 'En remboursement'], ['Hyères — Costebelle', 'Remboursé']];
+      const n = Math.min(p.subs, 5); const h = hsh(p.name);
+      const invs = []; let left = p.inv;
+      for (let i = 0; i < n; i++) { const pr = PROJS[(h + i) % PROJS.length]; const amt = i === n - 1 ? left : Math.max(100, Math.round(p.inv / n / 100) * 100); left -= amt; invs.push({ project: pr[0], phase: pr[1], amt, date: (10 + (h + i * 7) % 18) + '/' + String(1 + (h + i) % 11).padStart(2, '0') + '/2026', state: p.name === 'Bastien Quérand' && pr[0].startsWith('Le Cannet') ? 'Bulletin à signer' : 'Complétée' }); }
+      const interests = invs.filter((x) => x.phase !== 'En collecte').map((x) => Math.round(x.amt * 0.025 * 0.686 * 100) / 100);
+      const recv = interests.reduce((a2, b2) => a2 + b2, 0);
+      const logKey = p.email;
+      const log = ((st.uCalls || {})[logKey] || []).concat(p.onb !== 'Validé' ? ['28/11 · 15:20 · Message laissé'] : []);
+      let rows = [], summary = [], emptyText = '';
+      if (tab === 'Investissements') { summary = [{ k: 'Total investi', v: eur(p.inv) }, { k: 'Projets', v: String(n) }, { k: 'Intérêts reçus', v: eur(recv) }]; rows = invs.map((x) => ({ left: x.project, sub: x.phase + ' · souscrit le ' + x.date, right: eur(x.amt), rightStyle: 'font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap;', chip: x.state, chipStyle: chipT(x.state) })); emptyText = 'Aucun investissement pour le moment.'; }
+      if (tab === 'Mouvements') { rows = invs.flatMap((x, i) => { const out = [{ left: 'Souscription · ' + x.project, sub: x.date, right: '−' + eur(x.amt), rightStyle: 'font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap;', chip: '', chipStyle: 'display: none;' }]; if (x.phase !== 'En collecte') out.unshift({ left: 'Intérêts · ' + x.project, sub: '05/' + String(9 + i % 3).padStart(2, '0') + '/2026 · net de prélèvements', right: '+' + eur(interests[invs.filter((y) => y.phase !== 'En collecte').indexOf(x)] || 0), rightStyle: 'font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; color: ' + green + ';', chip: '', chipStyle: 'display: none;' }); return out; }); summary = [{ k: 'Solde du portefeuille', v: eur((h % 30) * 100) }, { k: 'Entrées sur 12 mois', v: eur(recv) }]; emptyText = 'Aucun mouvement.'; }
+      if (tab === 'Documents') { const kyc = panelBase.kv2[1].v; const iban = panelBase.kv2[2].v; rows = [{ left: 'Pièce d’identité', sub: kyc === 'Expiré' ? 'Expirée le 12/08/2026' : 'Valable jusqu’au 03/04/2031', chip: kyc === 'Manquant' ? 'Manquant' : kyc, chipStyle: chipT(kyc === 'Manquant' ? 'Manquant' : kyc) }, { left: 'Justificatif de domicile', sub: 'Facture d’énergie · 18/11/2026', chip: kyc === 'Manquant' ? 'Manquant' : 'Validé', chipStyle: chipT(kyc === 'Manquant' ? 'Manquant' : 'Validé') }, { left: 'RIB · FR76 •••• ' + String(h % 10000).padStart(4, '0'), sub: 'Compte de remboursement', chip: iban === '—' ? 'Manquant' : iban, chipStyle: chipT(iban === '—' ? 'Manquant' : iban) }, { left: 'Test de connaissances', sub: 'Réussi le 1' + (h % 9) + '/03/2025 · à refaire en 2027', chip: 'Validé', chipStyle: chipT('Validé') }, { left: 'Mandat SEPA', sub: p.subs > 10 ? 'Signé · TKM-00' + (1200 + h % 90) : 'Aucun mandat', chip: p.subs > 10 ? 'Actif' : '—', chipStyle: p.subs > 10 ? chipT('Actif') : 'display: none;' }].map((r) => ({ ...r, right: '', rightStyle: 'display: none;' })); }
+      panel = { ...panelBase, phone: phoneOf(p.name),
+        vipStyle: p.vip ? 'height: 40px; padding: 0 14px; border-radius: 20px; background: ' + t.soft + '; font-size: 13px; font-weight: 600; letter-spacing: 0.3px; display: inline-flex; align-items: center;' : 'display: none;',
+        call: () => this.showToast('Appel en cours · ' + phoneOf(p.name)), impersonate: () => impersonate(p.name), impLabel: 'Se connecter en tant que ' + p.name.split(' ')[0],
+        demoStyle: p.demo ? 'height: 40px; padding: 0 14px; border-radius: 20px; border: 1px dashed ' + t.sub + '; color: ' + t.sub + '; font-size: 13px; font-weight: 600; letter-spacing: 0.3px; display: inline-flex; align-items: center; box-sizing: border-box;' : 'display: none;', mail: () => this.showToast('Nouvel e-mail à ' + p.email),
+        tabs: TABS.map((l) => ({ label: l, selected: String(l === tab), pick: () => this.setState({ uTab: l }), style: 'flex: 0 0 auto; height: 34px; padding: 0 14px; border: 0; border-radius: 17px; font-size: 14px; font-weight: 500; cursor: pointer; ' + (l === tab ? 'background: ' + t.card + '; color: ' + t.text + ';' : 'background: transparent; color: ' + t.sub + ';') })),
+        isOverview: tab === 'Aperçu', isList: ['Investissements', 'Mouvements', 'Documents'].includes(tab), isCalls: tab === 'Appels',
+        rows, noRows: rows.length === 0, emptyText, summary, hasSummary: summary.length > 0,
+        log: log.length ? log.map((x) => ({ text: x })) : [{ text: 'Aucun appel pour le moment' }],
+        outcomes: ['Pas de réponse', 'Message laissé', 'À rappeler', 'Échange effectué'].map((label) => ({ label, pick: () => { const nw = new Date(); const entry = 'Aujourd’hui · ' + String(nw.getHours()).padStart(2, '0') + ':' + String(nw.getMinutes()).padStart(2, '0') + ' · ' + label; this.setState({ uCalls: { ...(st.uCalls || {}), [logKey]: [entry].concat((st.uCalls || {})[logKey] || []) } }); this.showToast('Appel noté · ' + label); } })) };
+    }
+
+
+    const julesLast = audit.find((a) => a.action === 'Connexion en tant que' && a.target === 'Jules Bartomeuf');
+    const julesAudit = julesLast ? 'Dernière connexion en tant que ce compte : ' + julesLast.at + ' · journalisée' : 'Chaque connexion en tant que ce compte est journalisée';
+    const badgeS = 'font-size: 11px; font-weight: 600; letter-spacing: 0.3px; height: 20px; padding: 0 8px; border-radius: 10px; display: inline-flex; align-items: center; gap: 4px; box-sizing: border-box; ';
+    const cfS = st.confirm;
+    const exportRows = (n) => [{ k: 'Lignes', v: fmt(n) + ' utilisateur' + (n > 1 ? 's' : '') }, { k: 'Contenu', v: 'Identité, e-mail, téléphone, encours' }, { k: 'Accès', v: 'Rôles Administrateur et Conformité' }, { k: 'Traçabilité', v: 'Export enregistré dans le journal' }];
+    const cf = !cfS ? { title: '', text: '', rows: [], cta: '', go: () => {} }
+      : cfS.kind === 'imp' ? { title: 'Se connecter en tant que ' + cfS.name + ' ?', text: 'Vous verrez son espace investisseur tel qu’il le voit, en lecture seule : aucune souscription ni modification possible. Un bandeau rappelle la session en cours.', cta: 'Se connecter',
+          rows: [{ k: 'Compte', v: cfS.name }, { k: 'Mode', v: 'Lecture seule' }, { k: 'Journal d’audit', v: 'Connexion enregistrée à votre nom' }], go: () => doImpersonate(cfS.name) }
+      : { title: cfS.kind === 'bulk' ? 'Exporter la sélection ?' : 'Exporter la liste ?', text: 'Le fichier contient des données personnelles. Partagez-le uniquement dans les outils validés par Tokimo.', cta: 'Exporter en CSV',
+          rows: exportRows(cfS.n), go: () => { pushAudit('Export CSV', fmt(cfS.n) + ' utilisateurs'); this.setState({ confirm: null, sel: cfS.kind === 'bulk' ? {} : st.sel }); this.showToast('Export lancé · ' + fmt(cfS.n) + ' ligne' + (cfS.n > 1 ? 's' : '') + ' · enregistré dans le journal'); } };
+    cf.rows = cf.rows.map((r, i) => ({ ...r, border: i ? '1px solid ' + t.line : '0' }));
+
+    return {
+      demoBadge: badgeS + 'border: 1px dashed ' + t.sub + '; color: ' + t.sub + ';',
+      pinBadge: badgeS + 'background: ' + t.soft + '; color: ' + t.text + ';',
+      julesAudit, heads, statusFilters,
+      hasConfirm: !!cfS, cf, closeConfirm: () => this.setState({ confirm: null }),
+      askExportAll: () => this.setState({ confirm: { kind: 'all', n: totalN } }),
+      customize: () => { try { window.localStorage.setItem('tokimo-open-custom', '1'); } catch (e) {} this.renderVals().navTo('Tableau de bord'); },
+      openJules: () => this.setState({ panel: 'jules.bartomeuf@exemple.test', uTab: 'Aperçu' }), loginJules: () => impersonate('Jules Bartomeuf'),
+      sidebarPage: 'Utilisateurs', navTo: (target) => { if (typeof P.onNavigate === 'function') P.onNavigate(target); else this.showToast(target + ' · disponible dans la démo'); },
+      t, accent, green, red, dark, light: !dark, nav, subnav, kpis, scopes, segments, rows, noRows: rows.length === 0, pageLabel,
+      query: st.query, onSearch: (e) => this.setState({ query: e && e.target ? e.target.value : '' }),
+      allChecked: String(all), allBox: box(all), allTick: all ? 'M5 12l5 5 9-10' : (selCount ? 'M6 12h12' : 'M5 12l5 5 9-10'),
+      toggleAll: () => { const n = {}; if (!all) visible.forEach((x) => { n[x.email] = true; }); this.setState({ sel: n }); },
+      hasSel: selCount > 0, selLabel: selCount + ' sélectionné' + (selCount > 1 ? 's' : ''),
+      clearSel: () => this.setState({ sel: {} }),
+      bulk: [
+        { label: 'Exporter', run: () => this.setState({ confirm: { kind: 'bulk', n: selCount } }) },
+        { label: 'Passer VIP', run: () => { this.setState({ sel: {} }); this.showToast('Statut VIP appliqué'); } },
+        { label: 'Archiver', run: () => { const a = { ...st.archived }; visible.forEach((x) => { if (sel[x.email]) a[x.email] = true; }); this.setState({ archived: a, sel: {} }); this.showToast(selCount + ' archivé' + (selCount > 1 ? 's' : '')); } }
+      ],
+      panelOpen: !!p, panel,
+      closePanel: () => this.setState({ panel: null }),
+      openUser: () => { const n = panel.name; this.setState({ panel: null }); this.showToast('Ouverture · ' + n); },
+      archiveUser: () => { const a = { ...st.archived, [st.panel]: true }; const n = panel.name; this.setState({ archived: a, panel: null }); this.showToast(n + ' archivé·e'); },
+      toastOn: !!st.toast, toastText: st.toast || '',
+      undoToast: () => { clearTimeout(this.timer); this.setState({ toast: null }); },
+      pressed: dark ? 'true' : 'false',
+      toggleLabel: dark ? 'Passer en mode clair' : 'Passer en mode sombre',
+      toggle: () => { if (typeof P.onToggleDark === 'function') P.onToggleDark(); else this.setState({ dark: !dark }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

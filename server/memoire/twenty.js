@@ -32,6 +32,16 @@ export async function agentTwenty(agent, T) {
   const existant = await T.trouver(AGENTS, { 'eMail.primaryEmail': email });
   if (existant?.id) return existant.id;
   const { versTwenty } = await import('../crm/monday-sur-twenty.js');
+  // L'agent appelé avant d'avoir envoyé une fiche a souvent sa ligne sans mail (5 déc. 2026, Jules : « il faut que
+  // sourcing identifie l'agent ») : la ligne au même nom, sans mail, prend ce mail au lieu d'un doublon qui serait seul à
+  // passer dans Mes agents, l'agent appelé restant en Prospection.
+  if (agent?.nom) {
+    const homonyme = await T.trouver(AGENTS, { name: String(agent.nom).trim() }).catch(() => null);
+    if (homonyme?.id && !homonyme.eMail?.primaryEmail) {
+      await T.modifier(AGENTS, homonyme.id, { eMail: versTwenty('EMAILS', email) });
+      return homonyme.id;
+    }
+  }
   const cree = await T.creer(AGENTS, {
     name: agent.nom || email,
     eMail: versTwenty('EMAILS', email),

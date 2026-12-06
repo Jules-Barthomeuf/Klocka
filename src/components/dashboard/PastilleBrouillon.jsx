@@ -187,7 +187,7 @@ export default function ListeBrouillon() {
               const n = notesTous.data.notes.find((x) => x.par === lue);
               if (!n) return null;
               return (
-                <section className="rounded-[16px] bg-barre px-5 py-4">
+                <section className="k-voile-carte rounded-[16px] px-5 py-4">
                   <button type="button" onClick={() => setLue(null)} className="mb-2 inline-flex items-center gap-1.5 text-[13px] text-ardoise hover:text-encre" style={{ background: "transparent" }}>
                     <ArrowLeft className="h-3.5 w-3.5" /> Toutes les notes
                   </button>
@@ -215,7 +215,7 @@ export default function ListeBrouillon() {
             )}
         </div>
       ) : (
-      <div className="mx-4 mb-4 mt-1 flex min-h-0 flex-1 flex-col rounded-[16px] bg-barre">
+      <div className="k-voile-carte mx-4 mb-4 mt-1 flex min-h-0 flex-1 flex-col rounded-[16px]">
         <textarea ref={champ} value={texte} onChange={(e) => setTexte(e.target.value)} disabled={!charge}
           placeholder="À vous maintenant"
           aria-label="La note"

@@ -77,7 +77,7 @@ export default function ContexteVente({ project }) {
       <Bloc id="bien-contexte-vente" titre="Contexte de la vente">
         <ZoneContexte key={project.id} url={`/api/projets/${encodeURIComponent(project.id)}/contexte-vente`} initial={texte}
           onGarde={(t) => ecritDansLEditeur.set(project.id, t)}
-          note={project.deal_id ? "Le même texte que dans l'Analyse, onglet Bien/Contexte : il s'y met aussi." : null} />
+          note={project.deal_id ? "Le même texte que dans l'Analyse, onglet Bien et contexte : il s'y met aussi." : null} />
       </Bloc>
     );
   }

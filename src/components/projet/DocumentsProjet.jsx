@@ -78,7 +78,10 @@ export function typeDePartie(nom) {
 }
 
 /** Un trait de texte gris, de la largeur donnée ; `v` le décale un peu d'une page à l'autre. */
-const Trait = ({ l, h = 5, fonce = false }) => <span className={`block flex-none rounded-full ${fonce ? "bg-black" : "bg-black/[0.12]"}`} style={{ width: l, height: h }} />;
+// Au style de la page (5 déc. 2026, Jules : « la partie Documents, adaptée comme Géorisques ») : les pages dessinées en
+// verre sombre (`k-page-verre`), leurs traits en `encre` (`--p`), leurs aplats dans la couleur système ; plus de blanc ni
+// de noir.
+const Trait = ({ l, h = 5, fonce = false }) => <span className={`block flex-none rounded-full ${fonce ? "bg-[rgb(var(--p))]" : "bg-[rgb(var(--p)/0.14)]"}`} style={{ width: l, height: h }} />;
 const pc = (base, v, pas = 7) => `${Math.max(30, Math.min(96, base - ((v * pas) % 21)))}%`;
 
 /**
@@ -94,7 +97,7 @@ export function PageDessinee({ type = "autre", v = 0 }) {
         <>
           <span className="flex items-center justify-between gap-1.5">
             <Trait l="52%" h={5} fonce />
-            <span className="flex gap-[3px]">{[0, 1, 2].map((i) => <span key={i} className="block h-[6px] w-[7px] rounded-[2px] bg-menthe" />)}</span>
+            <span className="flex gap-[3px]">{[0, 1, 2].map((i) => <span key={i} className="block h-[6px] w-[7px] rounded-[2px] bg-[rgb(var(--k-couleur-rgb)/0.6)]" />)}</span>
           </span>
           <span className="flex gap-1.5">
             {[0, 1].map((i) => (
@@ -104,37 +107,37 @@ export function PageDessinee({ type = "autre", v = 0 }) {
             ))}
           </span>
           <span className="relative mt-0.5 flex items-center">
-            <span className="absolute inset-x-0 top-1/2 h-[2px] -translate-y-1/2 bg-black/15" />
-            {[0, 1, 2].map((i) => <span key={i} className={`relative z-10 h-[5px] flex-1 ${i ? "ml-[3px]" : ""} rounded-full ${i === 0 ? "bg-menthe" : "bg-menthe/45"}`} />)}
+            <span className="absolute inset-x-0 top-1/2 h-[2px] -translate-y-1/2 bg-[rgb(var(--p)/0.18)]" />
+            {[0, 1, 2].map((i) => <span key={i} className={`relative z-10 h-[5px] flex-1 ${i ? "ml-[3px]" : ""} rounded-full ${i === 0 ? "bg-[rgb(var(--k-couleur-rgb)/0.6)]" : "bg-[rgb(var(--k-couleur-rgb)/0.45)]"}`} />)}
           </span>
           <Trait l={pc(92, v)} h={4} /><Trait l={pc(74, v + 1)} h={4} />
           <span className="mt-auto flex items-end justify-between">
             <svg viewBox="0 0 60 18" className="h-[14px] w-[46%]" aria-hidden="true"><path d="M2 13 C 8 2, 12 2, 14 10 S 22 16, 26 7 S 34 3, 38 11 S 50 14, 58 5" fill="none" stroke="black" strokeWidth="2" strokeLinecap="round" /></svg>
-            <span className="grid h-[18px] w-[18px] place-items-center rounded-full border-2 border-menthe"><span className="block h-[6px] w-[6px] rounded-full bg-menthe" /></span>
+            <span className="grid h-[18px] w-[18px] place-items-center rounded-full border-2 border-[rgb(var(--k-couleur-rgb))]"><span className="block h-[6px] w-[6px] rounded-full bg-[rgb(var(--k-couleur-rgb)/0.6)]" /></span>
           </span>
         </>
       );
       case "quittance": return (
         <>
-          <span className="flex items-start justify-between"><span className="block h-4 w-4 rounded-[3px] bg-black" /><span className="block h-5 w-[44%] rounded-[3px] bg-menthe" /></span>
+          <span className="flex items-start justify-between"><span className="block h-4 w-4 rounded-[3px] bg-[rgb(var(--p))]" /><span className="block h-5 w-[44%] rounded-[3px] bg-[rgb(var(--k-couleur-rgb)/0.6)]" /></span>
           <Trait l="42%" h={4} fonce />
           <span className="mt-1 flex flex-col">
             {[0, 1, 2, 3].map((i) => (
               <span key={i} className="flex items-center justify-between border-b border-black/10 py-[5px]"><Trait l={pc(56, v + i, 9)} h={4} /><Trait l="18%" h={4} /></span>
             ))}
           </span>
-          <span className="mt-auto flex items-center justify-between rounded-[3px] bg-menthe/25 px-1.5 py-1"><Trait l="28%" h={4} fonce /><Trait l="22%" h={6} fonce /></span>
+          <span className="mt-auto flex items-center justify-between rounded-[3px] bg-[rgb(var(--k-couleur-rgb)/0.22)] px-1.5 py-1"><Trait l="28%" h={4} fonce /><Trait l="22%" h={6} fonce /></span>
         </>
       );
       case "pv": return (
         <>
-          <span className="mx-auto block h-[5px] w-[70%] rounded-full bg-black" />
-          <span className="mx-auto block h-[3px] w-[44%] rounded-full bg-black/35" />
+          <span className="mx-auto block h-[5px] w-[70%] rounded-full bg-[rgb(var(--p))]" />
+          <span className="mx-auto block h-[3px] w-[44%] rounded-full bg-[rgb(var(--p)/0.35)]" />
           {[0, 1, 2].map((i) => (
             <span key={i} className="mt-0.5 flex items-start gap-1.5">
-              <span className="mt-[1px] grid h-3 w-3 flex-none place-items-center rounded-full bg-black text-[6px] font-bold leading-none text-white">{i + 1}</span>
+              <span className="mt-[1px] grid h-3 w-3 flex-none place-items-center rounded-full bg-[rgb(var(--p))] text-[6px] font-bold leading-none text-[rgb(var(--k-surface-pleine-rgb))]">{i + 1}</span>
               <span className="flex flex-1 flex-col gap-1"><Trait l={pc(92, v + i)} h={4} /><Trait l={pc(66, v + i + 1)} h={4} /></span>
-              <span className={`mt-[1px] block h-2.5 w-4 flex-none rounded-full ${i === 1 ? "bg-black/20" : "bg-menthe"}`} />
+              <span className={`mt-[1px] block h-2.5 w-4 flex-none rounded-full ${i === 1 ? "bg-[rgb(var(--p)/0.22)]" : "bg-[rgb(var(--k-couleur-rgb)/0.6)]"}`} />
             </span>
           ))}
         </>
@@ -157,8 +160,8 @@ export function PageDessinee({ type = "autre", v = 0 }) {
           <span className="mt-1 flex flex-col gap-[3px]">
             {[0.25, 0.4, 0.55, 0.7, 0.85, 1].map((o, i) => (
               <span key={i} className="flex items-center gap-1.5">
-                <span className="block h-[7px] rounded-r-full bg-menthe" style={{ width: `${30 + i * 12}%`, opacity: o }} />
-                {i === (v % 3) + 1 && <span className="block h-[7px] w-3 rounded-l-full bg-black" />}
+                <span className="block h-[7px] rounded-r-full bg-[rgb(var(--k-couleur-rgb)/0.6)]" style={{ width: `${30 + i * 12}%`, opacity: o }} />
+                {i === (v % 3) + 1 && <span className="block h-[7px] w-3 rounded-l-full bg-[rgb(var(--p))]" />}
               </span>
             ))}
           </span>
@@ -168,52 +171,52 @@ export function PageDessinee({ type = "autre", v = 0 }) {
       case "taxe": return (
         <>
           <span className="flex items-center gap-1.5"><span className="block h-4 w-4 rounded-full border-2 border-black" /><Trait l="46%" h={5} fonce /></span>
-          <span className="block h-[2px] w-full bg-black" />
+          <span className="block h-[2px] w-full bg-[rgb(var(--p))]" />
           <span className="grid grid-cols-3 gap-1">
             {Array.from({ length: 6 }).map((_, i) => <span key={i} className="block h-4 rounded-[2px] border border-black/15" />)}
           </span>
           <Trait l={pc(76, v)} h={4} /><Trait l={pc(58, v + 1)} h={4} />
-          <span className="mt-auto ml-auto block h-6 w-[48%] rounded-[3px] bg-menthe" />
+          <span className="mt-auto ml-auto block h-6 w-[48%] rounded-[3px] bg-[rgb(var(--k-couleur-rgb)/0.6)]" />
         </>
       );
       case "plan": return (
         <>
           <Trait l="50%" h={5} fonce />
           <span className="relative mt-1 flex-1 rounded-[2px] border-2 border-black/70">
-            <span className="absolute left-[40%] top-0 h-[55%] w-[2px] bg-black/70" />
-            <span className="absolute left-0 top-[55%] h-[2px] w-[65%] bg-black/70" />
-            <span className="absolute bottom-[12%] right-[12%] block h-[22%] w-[26%] rounded-[2px] bg-menthe" />
+            <span className="absolute left-[40%] top-0 h-[55%] w-[2px] bg-[rgb(var(--p)/0.6)]" />
+            <span className="absolute left-0 top-[55%] h-[2px] w-[65%] bg-[rgb(var(--p)/0.6)]" />
+            <span className="absolute bottom-[12%] right-[12%] block h-[22%] w-[26%] rounded-[2px] bg-[rgb(var(--k-couleur-rgb)/0.6)]" />
           </span>
           <Trait l={pc(40, v)} h={4} />
         </>
       );
       case "kbis": return (
         <>
-          <span className="block h-5 w-full rounded-[3px] bg-black" />
+          <span className="block h-5 w-full rounded-[3px] bg-[rgb(var(--p))]" />
           {[0, 1, 2, 3].map((i) => (
             <span key={i} className="flex gap-2"><Trait l="30%" h={4} fonce /><Trait l={pc(52, v + i)} h={4} /></span>
           ))}
-          <span className="mt-auto block h-6 w-6 self-end rounded-full border-2 border-menthe" />
+          <span className="mt-auto block h-6 w-6 self-end rounded-full border-2 border-[rgb(var(--k-couleur-rgb))]" />
         </>
       );
       default: return (
         <>
-          <span className="block h-5 w-full rounded-[4px] bg-black" />
+          <span className="block h-5 w-full rounded-[4px] bg-[rgb(var(--p))]" />
           <Trait l={pc(78, v)} /><Trait l={pc(56, v + 1)} />
-          <span className="flex gap-1.5"><span className="block h-8 flex-1 rounded-[4px] bg-menthe" /><span className="block h-8 flex-1 rounded-[4px] bg-menthe/25" /></span>
+          <span className="flex gap-1.5"><span className="block h-8 flex-1 rounded-[4px] bg-[rgb(var(--k-couleur-rgb)/0.6)]" /><span className="block h-8 flex-1 rounded-[4px] bg-[rgb(var(--k-couleur-rgb)/0.22)]" /></span>
           <Trait l={pc(70, v + 2)} />
         </>
       );
     }
   })();
-  return <span aria-hidden="true" className="flex h-full w-full flex-col gap-2 bg-white p-3">{corps}</span>;
+  return <span aria-hidden="true" className="flex h-full w-full flex-col gap-2 p-3">{corps}</span>;
 }
 
 /** Une page de la pile : la page dessinée du type de sa partie ; un clic ouvre le document. */
 function Page({ f, type, largeur, pose, rang, onOuvrir }) {
   return (
     <button type="button" onClick={(ev) => { ev.stopPropagation(); onOuvrir(f); }} title={f.nom}
-      className="k-pile-page pointer-events-auto absolute bottom-0 right-0 overflow-hidden rounded-[8px] bg-white text-left shadow-[0_12px_30px_rgb(0_0_0/0.25)]"
+      className="k-pile-page k-page-verre pointer-events-auto absolute bottom-0 right-0 overflow-hidden rounded-[8px] text-left"
       style={{ width: largeur, height: Math.round(largeur * 1.3), zIndex: 10 - rang, "--repos": pose.repos, "--survol": pose.survol }}>
       <PageDessinee type={type} v={rang + (f.idx || 0)} />
     </button>
@@ -232,7 +235,7 @@ export function PileDocuments({ fichiers, onOuvrir, type = "autre", largeur = 11
       <div className="absolute" style={{ right: droite, bottom: bas, width: largeur, height: Math.round(largeur * 1.3) }}>
         {pages.map((f, i) => <Page key={f.idx ?? i} f={f} type={type} largeur={largeur} pose={POSES[i]} rang={i} onOuvrir={onOuvrir} />).reverse()}
       </div>
-      {reste > 0 && <span className="absolute bottom-3 right-3 rounded-full bg-black/80 px-2 py-0.5 text-[12px] font-medium text-white">+{reste}</span>}
+      {reste > 0 && <span className="absolute bottom-3 right-3 rounded-full bg-panel-solid/90 px-2 py-0.5 text-[12px] font-medium text-encre">+{reste}</span>}
     </div>
   );
 }
@@ -256,11 +259,11 @@ function CartePartie({ partie, onOuvrir }) {
   const n = partie.fichiers.length;
   return (
     <div className="k-carte group relative overflow-visible transition-colors hover:z-30 hover:border-bord-vif">
-      <div onClick={() => onOuvrir(partie.fichiers[0])} className="relative h-[176px] cursor-pointer rounded-t-[16px] text-black">
-        <div className="absolute inset-0 overflow-hidden rounded-t-[16px] bg-menthe" />
+      <div onClick={() => onOuvrir(partie.fichiers[0])} className="relative h-[176px] cursor-pointer rounded-t-[16px] text-encre">
+        <div className="absolute inset-0 overflow-hidden rounded-t-[16px]" style={{ background: "radial-gradient(90% 120% at 80% 100%, rgb(var(--k-couleur-rgb) / 0.22), transparent 65%)" }} />
         <div className="absolute left-6 top-1/2 z-10 max-w-[48%] -translate-y-1/2">
-          <p className="m-0 line-clamp-2 text-[28px] font-bold leading-[1.05] tracking-[-0.02em]">{partie.nom}</p>
-          <p className="m-0 mt-2 text-[14px] font-medium">{nombre(n)}</p>
+          <p className="m-0 line-clamp-2 font-titre text-[26px] font-medium leading-[1.05] tracking-[-0.02em]">{partie.nom}</p>
+          <p className="m-0 mt-2 text-[14px] text-ardoise">{nombre(n)}</p>
         </div>
         <PileDocuments fichiers={partie.fichiers} onOuvrir={onOuvrir} type={typeDePartie(partie.nom)} />
       </div>

@@ -58,3 +58,11 @@ test('une ligne à 4 SPOC n’entre dans le portefeuille de personne ; les Fiche
   assert.ok(!fiches.find((v) => v.nom === 'Mes fiches').filtres.some((f) => f.op === 'pas_a_tous'));
   assert.equal(filtreTwenty({ nom: 'spoc', type: 'TEXT' }, { op: 'pas_a_tous' }), 'not(spoc[ilike]:"%,%,%,%")');
 });
+
+// 5 déc. 2026, Jules : « il faut que sourcing identifie l'agent ; souvent on transfère juste ».
+test('une fiche transférée compte à l’agent appelé sans mail, par son nom d’origine', () => {
+  const agents = [{ id: 'a1', name: 'Francis ZANY', eMail: { primaryEmail: '' } }, { id: 'a2', name: 'Agence', eMail: {} }];
+  const m = fichesParAgent({ agents, fiches: [{ agent: 'Francis Zany', agent_email: 'zf.cessiopro@orange.fr' }, { agent: 'Agence', agent_email: 'x@y.fr' }] });
+  assert.equal(m.get('a1'), 1);
+  assert.equal(m.get('a2'), 0);
+});

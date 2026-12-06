@@ -16,6 +16,8 @@ const PAGES = [
   { to: "/SuiviExtension", page: "SuiviExtension", mot: "Extension" },
   // Statistiques, sortie de la carte du profil (3 déc. 2026, Jules : « Statistiques mets dans Suivi »).
   { to: "/Statistiques", page: "Statistiques", mot: "Statistiques" },
+  // Les clients sur le simulateur, en direct, et leurs questions à l'IA (5 déc. 2026, Jules : « une mine d'or »).
+  { to: "/SuiviSimulateur", page: "SuiviSimulateur", mot: "Simulateur" },
   // Réunion et Corrections retirées le 25 nov. 2026 (Jules : « dans Suivi, enlève Corrections ; Réunion, je veux qu'elle
   // soit dans le mode Enregistrement de l'assistant ») : la Réunion s'ouvre depuis « Mode » dans le chat de l'Assistant ;
   // les deux pages restent à leur adresse.
@@ -27,9 +29,11 @@ export default function OngletsSuivi({ className = "" }) {
   const { pathname } = useLocation();
   // Sous le titre, centrés, en pilules comme les sections de Paramètres (15 nov. 2026, Jules : posés au-dessus du titre,
   // ils passaient sous lui, que la page cale à hauteur du logo ; « Usage, Appels, Réunion, Corrections au milieu »).
+  // En pastilles rondes séparées (6 déc. 2026, Jules : « toute la partie Suivi au design du simulateur ») : celles de
+  // Graphiques / Revente / Négociation, 6 px d'écart, la page ouverte sur `seg-on`.
   return (
     <nav aria-label="Pages du Suivi" className={`flex justify-center ${className}`}>
-      <div className="inline-flex max-w-full gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="inline-flex max-w-full gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {PAGES.map((p) => {
           const actif = pathname.toLowerCase() === p.to.toLowerCase();
           return (
@@ -39,7 +43,7 @@ export default function OngletsSuivi({ className = "" }) {
               aria-current={actif ? "page" : undefined}
               onMouseEnter={() => prechargerAuSurvol(p.page)}
               onFocus={() => prechargerAuSurvol(p.page)}
-              className={`inline-flex h-7 flex-none items-center whitespace-nowrap rounded-full px-3 text-[13px] transition-colors max-md:h-10 max-md:px-3.5 ${actif ? "bg-rail-actif text-encre" : "text-craie hover:bg-relief hover:text-encre"}`}
+              className={`k-pastille-ronde k-pastille-ronde--texte flex-none no-underline max-md:h-10 ${actif ? "bg-seg-on" : ""}`}
             >
               {p.mot}
             </Link>

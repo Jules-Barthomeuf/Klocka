@@ -59,3 +59,6 @@ server/nouveautes.json
 # Exports qui contiennent des noms et des numéros réels (scripts/exporter-appels.mjs)
 exports-prives/
 docs/appels/
+
+# Les têtes d essai des recherches clients (en local seulement, src/lib/tetes-essai.js), photos de test jamais publiées.
+public/essai/

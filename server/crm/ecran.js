@@ -233,10 +233,19 @@ async function copieGardee() {
     return c && Date.now() - c.le < COPIE_MAX && Array.isArray(c.objets) && Array.isArray(c.roles) ? c : null;
   } catch { return null; }
 }
-async function garderCopie(c) {
+// La copie se compresse hors du fil du serveur et se réécrit au plus tous les quarts d'heure (6 déc. 2026, Jules : « réduis le
+// temps de chargement des pages les plus utilisées ») : compressée d'un bloc à chaque relecture, elle figeait le serveur et
+// la page du CRM qui venait de lancer la relecture attendait ~2 s (130 lectures lentes en une semaine en ligne).
+const COPIE_ESPACEMENT = 15 * 60e3;
+let copieLe = 0;
+async function garderCopie(c, { forcer = false } = {}) {
+  if (!forcer && Date.now() - copieLe < COPIE_ESPACEMENT) return;
+  // Une copie effacée (oublierSchema) laisse la suivante s'écrire tout de suite.
+  copieLe = forcer ? 0 : Date.now();
   try {
     const leger = c.vues ? { ...c, vues: c.vues.map((v) => Object.fromEntries(Object.entries(v).filter(([k]) => !IMBRIQUEES.includes(k)))) } : c;
-    (await import('../db.js')).Meta.set(CLE_COPIE, zlib.gzipSync(JSON.stringify(leger)).toString('base64'));
+    const zippe = await new Promise((ok, ko) => zlib.gzip(JSON.stringify(leger), (e, b) => (e ? ko(e) : ok(b))));
+    (await import('../db.js')).Meta.set(CLE_COPIE, zippe.toString('base64'));
   } catch (e) { console.warn('[crm] copie du schéma :', e.message); }
 }
 /** Une lecture de Twenty, partagée par ceux qui l'attendent ; un échec ne laisse pas de rejet sans preneur. */
@@ -246,10 +255,18 @@ const lancerLecture = () => {
   relecture = p;
   return p;
 };
+// Une copie de plus de deux minutes sert telle quelle ; sa relecture part quelques secondes plus tard (6 déc. 2026) : lancée
+// tout de suite, son décodage (7 Mo) passait avant la réponse de la page qui l'avait demandée.
+let relectureProgrammee = null;
+const programmerRelecture = () => {
+  if (relecture || relectureProgrammee) return;
+  relectureProgrammee = setTimeout(() => { relectureProgrammee = null; if (!relecture) lancerLecture(); }, 4000);
+  relectureProgrammee.unref?.();
+};
 async function schema() {
   if (cache && Date.now() - cache.le < 120_000) return cache;
   if (!cache && !relecture) cache = await copieGardee();
-  if (cache) { if (!relecture) lancerLecture(); return cache; }
+  if (cache) { programmerRelecture(); return cache; }
   return relecture || lancerLecture();
 }
 /** Au démarrage du serveur : la copie gardée en mémoire, puis Twenty relu, pour que le premier venu n'attende pas. */
@@ -297,7 +314,7 @@ export const oublierSchema = () => {
   generation += 1;
   cache = null;
   relecture = null;
-  garderCopie({ le: 0 });
+  garderCopie({ le: 0 }, { forcer: true });
   lancerLecture();
 };
 

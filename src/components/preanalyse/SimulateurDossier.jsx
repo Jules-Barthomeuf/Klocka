@@ -1,3 +1,4 @@
+import ExportExcelFullButton from "@/components/simulator/ExportExcelFullButton";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { SlidersHorizontal, AlertTriangle, Loader2, Check } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
@@ -5,15 +6,11 @@ import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/avis";
 import { calculerTableauAnnuel, travauxParDefaut } from "@/components/simulator/CalculFinancier";
 import SimControlRail from "@/components/simulator/layout/SimControlRail";
-import SimKpiRow from "@/components/simulator/layout/SimKpiRow";
-import SimBudgetDonut from "@/components/simulator/layout/SimBudgetDonut";
-import SimChartCarousel from "@/components/simulator/layout/SimChartCarousel";
-import SimReventeSynthese from "@/components/simulator/layout/SimReventeSynthese";
-import SimDataTable from "@/components/simulator/layout/SimDataTable";
-import SimScenarios from "@/components/simulator/layout/SimScenarios";
 import SimParametresAvances from "@/components/simulator/layout/SimParametresAvances";
-import { VERRE } from "@/lib/verre";
+import SimulateurCadre from "@/components/simulator/layout/SimulateurCadre";
+import { lignesHypotheses } from "@/lib/simulateur-analyses";
 import { useApportSuitPrixRevient, PART_APPORT_PAR_DEFAUT } from "@/lib/apport-suit-prix-revient";
+import { DEFAUTS_SIMULATEUR } from "@/lib/simulateur-defauts";
 
 // Le simulateur complet, embarqué dans la préanalyse et pré-rempli avec le
 // dossier. Il remplace l'ancien calcul AEM figé : un dossier incomplet reste
@@ -21,49 +18,8 @@ import { useApportSuitPrixRevient, PART_APPORT_PAR_DEFAUT } from "@/lib/apport-s
 // projet tient. Même moteur que la page Simulateur (calculerTableauAnnuel), donc
 // un chiffre vu ici ne diffère jamais de la simulation complète.
 
-// Hypothèses de départ, alignées sur les valeurs par défaut du simulateur.
-const DEFAUTS = {
-  surface: 0,
-  loyerInitialHTHC: 0,
-  prixBienFAI: 0,
-  prixBienNegocie: 0,
-  loyerSoumisTVA: false,
-  tauxTVA: 20,
-  chargesCoproRefacturables: true,
-  chargesCopropriete: 0,
-  taxeFonciereRefacturable: true,
-  taxeFonciere: 0,
-  loyerRevalorise: 0,
-  anneeRevalorisation: null,
-  revalorisationActive: false,
-  gestionLocative: 0,
-  comptabilite: 600,
-  chargesDiverses: 0,
-  assurancePNE: 400,
-  fraisDossierBancaire: 1000,
-  fraisCourtage: 0,
-  coutCreationSociete: 1000,
-  tauxCommissionAgent: 5,
-  commissionAgentType: "pourcentage",
-  commissionAgentInclusFAI: true,
-  tauxDroitsEnregistrement: 8,
-  tauxFeesKlocka: 8,
-  feesKlockaType: "pourcentage",
-  tauxIncentiveKlocka: 20,
-  dureeCredit: 20,
-  tauxInteret: 3.9,
-  tauxAssuranceCredit: 0.25,
-  pretInFine: false,
-  sansCredit: false,
-  renegociationActive: false,
-  anneeRenegociation: 10,
-  nouveauTauxRenegociation: 2.5,
-  iraRenegociation: 0,
-  indexation: 2,
-  anneeRevente: 20,
-  tauxCommissionAgentRevente: 5,
-  rendementBrutAcheteur: 6.5,
-};
+// Hypothèses de départ, alignées sur les valeurs par défaut du simulateur (src/lib/simulateur-defauts.js).
+const DEFAUTS = DEFAUTS_SIMULATEUR;
 
 // Champs pilotés par des curseurs / onglets : un seul état par clé.
 const CHAMPS = Object.keys(DEFAUTS);
@@ -107,12 +63,6 @@ export function indicateursSimulateur(duLot, depuisAnalyse = null) {
   return calculerTableauAnnuel({ ...base, apport }).indicateurs;
 }
 
-const ONGLETS = [
-  { id: "graphiques", label: "Graphiques" },
-  { id: "revente", label: "Revente" },
-  { id: "scenarios", label: "Négociation" },
-  { id: "avance", label: "Paramètres avancés" },
-];
 
 const formatCurrency = (value) =>
   new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", minimumFractionDigits: 0, maximumFractionDigits: 0 })
@@ -127,7 +77,7 @@ const formatCurrency = (value) =>
 // reçoit les mêmes chiffres, une seconde après la dernière retouche, à la place de l'enregistrement sur le lot.
 // reglagesOuverts : un projet qu'on monte (13 nov. 2026, Jules : « il faut le panneau avec tous les paramètres, comme
 // avant ») : toutes les sections du rail dépliées, et en colonne étroite le rail montré d'emblée.
-export default function SimulateurDossier({ parametres: duLot, depuisAnalyse = null, compact = false, dealId = null, lotIndex = 0, onEnregistre = undefined, onChange = null, reglagesOuverts = false }) {
+export default function SimulateurDossier({ parametres: duLot, depuisAnalyse = null, compact = false, dealId = null, lotIndex = 0, onEnregistre = undefined, onChange = null, reglagesOuverts = false, contexteIA = null }) {
   const parametres = useMemo(() => avecAnalyse(duLot, depuisAnalyse), [duLot, depuisAnalyse]);
   const [etat, setEtat] = useState(() => etatInitial(parametres));
   // Les champs tapés à la main : l'analyse ne les remplace plus.
@@ -260,132 +210,59 @@ export default function SimulateurDossier({ parametres: duLot, depuisAnalyse = n
       activeTab={ongletActif}
       afficherScenario={false}
       titre="Simulateur"
-      fermeParDefaut={!reglagesOuverts}
+      // Toutes les cartes ouvertes d'office dans l'étape Simulateur (5 déc. 2026, Jules) ; repliées dans la colonne étroite.
+      fermeParDefaut={compact && !reglagesOuverts}
       ouvertes={["ACQUISITION"]}
       alertes={{ prixBienFAI: !etat.prixBienFAI ? "Prix FAI à renseigner : sans lui, rien ne se calcule." : null, prixBienNegocie: !etat.prixBienNegocie ? "Prix négocié à 0." : null }}
     />
   );
 
-  // Le dessin du simulateur partout (10 nov. 2026, Jules) : deux cartes, les réglages à gauche, le contenu à droite,
-  // comme la page Simulateur ; fond de la barre en clair, transparent en sombre (remplace le fond unique du 17 oct.).
-  return (
-    <div data-zone="listes" className="k-sim k-sim-verre k-points flex min-h-0 items-start gap-4 [&_.bg-surface]:!bg-transparent [&_:is(td,th).sticky]:!bg-rail">
-        {/* Rail d'hypothèses : colonne à gauche sur grand écran */}
-        {!compact && (
-          <aside className={`sticky top-4 hidden w-[250px] flex-shrink-0 overflow-hidden ${VERRE} lg:block`}>{rail}</aside>
-        )}
-
-        <div className={`relative flex-1 w-0 min-w-0 overflow-hidden ${VERRE}`}>
-            {venusDeLAnalyse.length > 0 && (
-              <div className="px-4 py-2 border-b border-trait text-[11px] text-ardoise">
-                Rempli depuis l'analyse : {venusDeLAnalyse.map(([cle, source]) => `${LIBELLES_ANALYSE[cle] || cle} (${source.toLowerCase()})`).join(", ")}.
-              </div>
-            )}
-            {manquants.length > 0 && (
-              <div className="px-4 py-2 border-b border-trait flex items-start gap-2 text-[11px] text-menthe/80">
-                <AlertTriangle className="w-3 h-3 flex-shrink-0 mt-0.5" />
-                <span>
-                  Absent du dossier : {manquants.join(", ")}. Les hypothèses sont à poser à la main dans les
-                  curseurs — la simulation reste exploitable pour dégrossir.
-                </span>
-              </div>
-            )}
-
-          {/* Onglets + actions */}
-          {/* Au téléphone, les onglets puis les actions, sur deux rangées. */}
-          <div className="flex items-center justify-between border-b border-trait px-3 h-10 gap-2 max-md:h-auto max-md:flex-col max-md:items-stretch max-md:gap-0 max-md:pb-2">
-            <div className="flex items-center gap-4 h-full overflow-x-auto max-md:h-10">
-              {ONGLETS.map((o) => (
-                <button
-                  key={o.id}
-                  onClick={() => { setOngletActif(o.id); if (o.id !== "scenarios") setNegoPct(0); }}
-                  className={`text-sm font-medium h-full flex items-center border-b-2 whitespace-nowrap transition-colors ${
-                    ongletActif === o.id
-                      ? "k-sim-onglet-actif border-menthe text-encre"
-                      : "border-transparent text-ardoise hover:text-craie"
-                  }`}
-                  style={{ background: "transparent" }}
-                >
-                  <span className="k-sim-onglet">{o.label}</span>
-                </button>
-              ))}
-            </div>
-            <div className="flex items-center gap-2 flex-shrink-0 max-md:flex-wrap">
-              <button
-                onClick={() => setRailOuvert((o) => !o)}
-                className={`${compact ? "" : "lg:hidden "}flex items-center gap-1.5 px-2.5 h-7 max-md:h-8 rounded-full border border-bord text-craie hover:text-encre text-sm font-medium`}
-              >
-                <SlidersHorizontal className="w-3 h-3" /> Simulateur
-              </button>
-              {dealId && (enregistrer.isPending || parametres?.enregistre_le) && (
-                <span className="flex items-center gap-1.5 text-[11px] text-ardoise" aria-live="polite">
-                  {enregistrer.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3 text-menthe" />}
-                  {enregistrer.isPending ? "Enregistrement" : "Enregistré"}
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* Rail replié sur petit écran */}
-          {railOuvert && <div className={`${compact ? "" : "lg:hidden "}border-b border-trait`}>{rail}</div>}
-
-          <div className="p-4 space-y-4 max-w-full overflow-hidden">
-            {negoActive && (
-              <div className="text-xs text-menthe bg-menthe/10 border border-menthe/25 rounded-lg px-3 py-2">
-                Négociation -{negoPct} % appliquée : les chiffres ci-dessus et le tableau reflètent ce scénario.
-              </div>
-            )}
-
-            {ongletActif === "scenarios" ? (
-              <SimScenarios
-                params={{
-                  prixBienFAI: etat.prixBienFAI,
-                  prixBienNegocieRef: etat.prixBienNegocie,
-                  apport,
-                  tauxDroitsEnregistrement: etat.tauxDroitsEnregistrement,
-                  tauxFeesKlocka: etat.tauxFeesKlocka,
-                  feesKlockaType: etat.feesKlockaType,
-                  tauxIncentiveKlocka: etat.tauxIncentiveKlocka,
-                  fraisDossierBancaire: etat.fraisDossierBancaire,
-                  coutCreationSociete: etat.coutCreationSociete,
-                  fraisCourtage: etat.fraisCourtage,
-                  dureeCredit: etat.dureeCredit,
-                  tauxInteret: etat.tauxInteret,
-                  loyerInitialHTHC: etat.loyerInitialHTHC,
-                  indexation: etat.indexation,
-                  anneeRevente: etat.anneeRevente,
-                  tauxCommissionAgentRevente: etat.tauxCommissionAgentRevente,
-                  rendementBrutAcheteur: etat.rendementBrutAcheteur,
-                }}
-                formatCurrency={formatCurrency}
-                selectedNiveau={negoPct}
-                onSelectNiveau={setNegoPct}
-              />
-            ) : ongletActif === "avance" ? (
-              <SimParametresAvances values={values} advanced={advanced} calculs={calculs} formatCurrency={formatCurrency} />
-            ) : (
-              <>
-                {ongletActif !== "revente" && (
-                  <SimBudgetDonut calculs={calculs} prixBienNegocie={prixNegocieEffectif} formatCurrency={formatCurrency} />
-                )}
-                <SimKpiRow calculs={calculs} anneeRevente={etat.anneeRevente} formatCurrency={formatCurrency} />
-                {ongletActif === "revente" ? (
-                  <SimReventeSynthese calculs={calculs} anneeRevente={etat.anneeRevente} formatCurrency={formatCurrency} />
-                ) : (
-                  <SimChartCarousel calculs={calculs} anneeRevente={etat.anneeRevente} formatCurrency={formatCurrency} />
-                )}
-              </>
-            )}
-
-            {ongletActif !== "avance" && (
-              <SimDataTable calculs={calculs} anneeRevente={etat.anneeRevente} formatCurrency={formatCurrency} dureeCredit={etat.dureeCredit} />
-            )}
-
-            <p className="text-[11px] text-brume italic px-1">
-              Projection financière : hypothèses par défaut du simulateur là où le dossier est muet.
-            </p>
-          </div>
-        </div>
+  // Le dessin de la page Simulateur, partout (5 déc. 2026, Jules : « le simulateur de /Simulateur doit être exactement
+  // pareil dans la pré-analyse, etc. ») : SimulateurCadre. En colonne étroite (`compact`), le rail se déplie au-dessus.
+  // Plus de « Rempli depuis l'analyse… » (5 déc. 2026, Jules : « enlève la mention »).
+  const bandeaux = (manquants.length > 0 || negoActive) && (
+    <div className="flex flex-col gap-2">
+      {negoActive && <span className="k-pastille self-start">Négociation −{negoPct} % appliquée : les chiffres et le tableau suivent ce scénario.</span>}
+      {manquants.length > 0 && (
+        <p className="m-0 flex items-start gap-2 px-1 text-[13px] text-ambre">
+          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" />
+          <span>Absent du dossier : {manquants.join(", ")}. Posez-les dans les réglages ; la simulation reste exploitable pour dégrossir.</span>
+        </p>
+      )}
     </div>
+  );
+  const actions = (
+    <>
+      {compact && (
+        <button type="button" onClick={() => setRailOuvert((o) => !o)} aria-expanded={railOuvert} className="k-btn k-btn--secondaire">
+          <SlidersHorizontal className="h-3.5 w-3.5" /> Réglages
+        </button>
+      )}
+      {/* Plus d'« Export complet » dans l'étape Simulateur (5 déc. 2026, Jules : « enlève le bouton Export complet »). */}
+      {/* Plus d'« Enregistré » dans l'étape Simulateur (5 déc. 2026, Jules : « enlève le truc Enregistré ») ; la colonne étroite le garde. */}
+      {dealId && compact && (enregistrer.isPending || parametres?.enregistre_le) && (
+        <span className="flex items-center gap-1.5 text-[12px] text-ardoise" aria-live="polite">
+          {enregistrer.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}
+          {enregistrer.isPending ? "Enregistrement" : "Enregistré"}
+        </span>
+      )}
+    </>
+  );
+  // Les hypothèses : d'où vient chaque chiffre (tapé ici, un document de l'analyse, la fiche), et l'écart à la valeur par défaut.
+  const hypotheses = lignesHypotheses({ ...etat, apport }, { ...DEFAUTS, apport: undefined }, {
+    saisis: [...saisis.current],
+    sources: Object.fromEntries(Object.entries(depuisAnalyse?.sources || {}).filter(([cle]) => !saisis.current.has(cle))),
+    fiche: Object.keys(duLot || {}).filter((cle) => CHAMPS.includes(cle) && duLot[cle] != null && duLot[cle] !== DEFAUTS[cle]),
+  });
+
+  return (
+    <SimulateurCadre className="k-sim-nu" vuesADroite titreAGauche={!compact && ongletActif === "graphiques" ? "Budget total" : null} idCadre={`dossier-${dealId || "x"}-${lotIndex}`} compact={compact} railOuvert={railOuvert}
+      rail={rail} vue={ongletActif} onVue={(v) => { setOngletActif(v); if (v !== "scenarios") setNegoPct(0); }}
+      nego={{ prixRef: etat.prixBienNegocie, niveau: negoPct, onNiveau: setNegoPct }}
+      parametres={{ ...parametresCalcul, apport }} calculs={calculs} anneeRevente={etat.anneeRevente} prixBienNegocie={prixNegocieEffectif}
+      onChange={maj} formatCurrency={formatCurrency} hypotheses={hypotheses} advanced={advanced} contexteIA={contexteIA}
+      avances={<SimParametresAvances values={values} advanced={advanced} calculs={calculs} formatCurrency={formatCurrency} />}
+      actions={actions} bandeaux={bandeaux}
+      pied={<p className="m-0 mt-4 px-1 text-[12px] text-ardoise">Projection financière : hypothèses par défaut du simulateur là où le dossier est muet.</p>} />
   );
 }

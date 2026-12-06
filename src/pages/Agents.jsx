@@ -141,7 +141,7 @@ export default function Agents() {
   return (
     <div className="mx-auto flex max-w-[1360px] flex-col gap-6 px-5 pb-16 pt-9 md:px-11 max-md:pt-6">
       <header className="flex flex-wrap items-baseline gap-3.5 md:pr-14">
-        <h1 className="m-0 text-[34px] font-medium leading-[1.05] tracking-[-0.01em] text-encre max-md:text-[26px]">Agents</h1>
+        <h1 className="k-titre-page m-0 text-encre">Agents</h1>
         {agents.length > 0 && <span className="text-[15px] text-ardoise">{contactes} contactés · {agents.length} dans le carnet</span>}
       </header>
       <p className="m-0 -mt-3 text-[14px] text-ardoise">Un clic sur un agent : tout ce qui s'est dit avec lui, chaque appel en entier, et qui de l'équipe lui a parlé.</p>

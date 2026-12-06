@@ -21,6 +21,20 @@ const { Records } = await import('../db.js');
 const T = await import('./taches.js');
 const F = await import('./file.js');
 const { surFicheRecue, surReleve } = await import('./declencheurs.js');
+const { brancherLecturePourTests } = await import('../llm.js');
+// La lecture de la fiche, comme le modèle la rend (6 déc. 2026 : les tests ne parlent plus au vrai modèle) : l'adresse,
+// le prix, le loyer et la surface, chacun avec sa citation, que le garde-fou retrouve dans le texte.
+brancherLecturePourTests(({ prompt, response_json_schema }) => {
+  if (!response_json_schema?.properties?.lots) return undefined;
+  const doc = String(prompt).split('--- DOCUMENT ---')[1] || '';
+  const ligne = (re) => doc.split('\n').find((l) => re.test(l)) || '';
+  const nombre = (re) => { const l = ligne(re); const m = l.match(/([\d ]+) (EUR|m2)/); return m ? { valeur: Number(m[1].replace(/ /g, '')), citation: l.trim() } : { absent: true }; };
+  const a = ligne(/^Adresse/).match(/Adresse : (.+), (\d{5}) (.+)$/);
+  return { lots: [{
+    adresse: a ? { valeur: { rue: a[1], code_postal: a[2], ville: a[3] }, citation: ligne(/^Adresse/).trim() } : { absent: true },
+    prix_fai: nombre(/^Prix/), loyer_annuel_ht_hc: nombre(/^Loyer/), surface_m2: nombre(/^Surface/),
+  }] };
+});
 
 Records.create('User', { email: 'jules@test.local', role: 'admin', full_name: 'Jules B' });
 const nora = Records.create('User', { email: 'nora@test.local', role: 'admin', full_name: 'Nora L' });

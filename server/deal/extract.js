@@ -7,7 +7,7 @@
 // adossée à une citation littérale retrouvable dans le texte source. Une
 // citation introuvable fait tomber la valeur, quelle que soit sa vraisemblance.
 
-import { invokeLLM, llmEnabled } from '../llm.js';
+import { invokeLLM, llmEnabled, lectureBranchee } from '../llm.js';
 
 export const CHAMPS = [
   'adresse',
@@ -343,7 +343,7 @@ export async function extraire(texteSource, { cible = null, modele = null, effor
   if (!texteSource || !texteSource.trim()) {
     return { lots: [lotVide()], incidents: [], ia: false };
   }
-  if (!llmEnabled) {
+  if (!llmEnabled && !lectureBranchee()) {
     // Sans IA, on ne devine rien : tous les champs sont absents et le dossier
     // ressortira INSUFFISANT, ce qui est le comportement honnête.
     return { lots: [lotVide()], incidents: [{ lot: 0, champ: '*', motif: 'ia_non_configuree' }], ia: false };

@@ -369,6 +369,9 @@ test('trouverDansMonday : le nom dicté retrouve la ligne, trait d\'union compri
 test('en essai, la note retrouve le vrai carnet et identifie une copie d\'essai, jamais « Créer le contact »', async () => {
   const vrai = Records.create('AgentImmo', { nom: 'Louis de LARROCHE BARON', agence: 'Barnes Bordeaux', ville: 'Bordeaux', telephones: ['06 55 44 33 22'] });
   const avant = Records.list('AgentImmo').filter((a) => !a.essai).length;
+  // La lecture de la note, comme le modèle la rend : les tests ne parlent plus au vrai modèle (6 déc. 2026).
+  const { brancherLecturePourTests } = await import('../llm.js');
+  brancherLecturePourTests(({ prompt }) => (/Roche-Baron/.test(prompt) ? { nom: 'Louis de la Roche-Baron', agence: '', ville: '', telephone: '', email: '' } : undefined));
   const o = await RP.ouvrirEssaiRappel(NORA, { sens: 'entrant' });
   assert.equal(o.ok, true, o.error);
   const r = await RP.finir(o.rappel.id, { morceaux: [], audios: [], notes: '', duree_s: 20, note_vocale: "C'était Louis de la Roche-Baron, il rappelle pour le local." }, NORA);
@@ -378,6 +381,7 @@ test('en essai, la note retrouve le vrai carnet et identifie une copie d\'essai,
   assert.match(r.rappel.agent.nom, /LARROCHE BARON/);
   assert.equal(Records.get('AgentImmo', r.rappel.agent.id).essai, true);
   assert.equal(Records.list('AgentImmo').filter((a) => !a.essai).length, avant, 'le vrai carnet n\'a rien gagné');
+  brancherLecturePourTests(null);
 });
 
 test("essai : l'agence fictive qui se présente sort en candidate (la « ville » Essai n'efface plus son nom, 21 oct. 2026)", async () => {

@@ -18,9 +18,14 @@ import { createHash } from 'node:crypto';
 import { Records } from './db.js';
 import { MODELE_LEGER } from './modeles.js';
 
-const GEMINI_KEY = process.env.GEMINI_API_KEY || process.env.GOOGLE_AI_API_KEY || '';
+// Les tests ne parlent jamais à un vrai modèle (6 déc. 2026) : `dotenv/config` leur donnait les clés de .env, et chaque
+// `npm test` envoyait une vingtaine d'appels payés ; le samedi 5 déc., ~80 lancements par les sessions de développement
+// ont fait les 17 $ de la facture. TEST_IA_REELLE=1 rouvre les modèles pour un essai voulu.
+const SANS_IA_EN_TEST = !!process.env.NODE_TEST_CONTEXT && process.env.TEST_IA_REELLE !== '1';
+const cleHorsTest = (v) => (SANS_IA_EN_TEST ? '' : v || '');
+const GEMINI_KEY = cleHorsTest(process.env.GEMINI_API_KEY || process.env.GOOGLE_AI_API_KEY);
 const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.6-flash';
-const ANTHROPIC_KEY = process.env.ANTHROPIC_API_KEY || '';
+const ANTHROPIC_KEY = cleHorsTest(process.env.ANTHROPIC_API_KEY);
 // Sonnet par défaut : Opus coûtait deux fois et demie plus cher au jeton, décidé le 24 septembre.
 const ANTHROPIC_MODEL = process.env.ANTHROPIC_MODEL || 'claude-sonnet-5';
 
@@ -64,6 +69,12 @@ const estResultatEnEchec = (r) => !!(r && typeof r === 'object' && (r.ok === fal
 // Les tests de la boucle d'outils remplacent le client (12 oct. 2026) : seulement sous `node --test`.
 let clientAgentDeTest = null;
 export function brancherClientAgentPourTests(client) { clientAgentDeTest = process.env.NODE_TEST_CONTEXT ? client : null; }
+// Les tests qui ont besoin d'une vraie lecture remplacent invokeLLM (6 déc. 2026) : seulement sous `node --test` ;
+// la fonction rend undefined pour laisser la valeur de remplissage.
+let lectureDeTest = null;
+export function brancherLecturePourTests(fn) { lectureDeTest = process.env.NODE_TEST_CONTEXT ? fn : null; }
+/** Une lecture de test est-elle branchée ? (les gardes « sans IA » la laissent passer). */
+export const lectureBranchee = () => !!lectureDeTest;
 
 // ---------------------------------------------------------------------------
 // Utilitaires communs
@@ -479,6 +490,7 @@ async function signalerErreurIA(message, { prompt = '', texte = '', modele = nul
 export async function invokeLLM({ prompt, response_json_schema, file_urls, resolveFileText, effort = 'low', modele = null, max_tokens = 16000 } = {}) {
   const wantsJson = !!response_json_schema;
 
+  if (lectureDeTest) { const r = await lectureDeTest({ prompt, response_json_schema, file_urls, modele }); if (r !== undefined) return r; }
   if (!llmEnabled) {
     // Les tests tournent sans clé et lisent ces valeurs de remplissage ; ailleurs, c'est une configuration manquante.
     if (process.env.NODE_TEST_CONTEXT) return wantsJson ? stubFromSchema(response_json_schema) : stubFromSchema(null);
@@ -612,7 +624,7 @@ async function texteDeLaPiece({ buffer, mimetype, nom }) {
  * @param {{buffer: Buffer, mimetype?: string}} audio
  * @returns {Promise<string>}
  */
-const MISTRAL_KEY = (process.env.MISTRAL_API_KEY || '').trim();
+const MISTRAL_KEY = cleHorsTest(process.env.MISTRAL_API_KEY).trim();
 const VOXTRAL_MODEL = (process.env.VOXTRAL_MODEL || 'voxtral-mini-latest').trim();
 
 /** L'audio transcrit par Voxtral (Mistral) : rapide, français, déjà ponctué. */
@@ -1257,7 +1269,7 @@ export async function chatDocuments({ system, messages = [], documents = [], pro
  * @param {{buffer?:Buffer, mimetype?:string, texte?:string}} piece
  */
 export async function compterJetons({ buffer, mimetype, texte, consigne = '' } = {}) {
-  const cle = (process.env.ANTHROPIC_API_KEY || '').trim();
+  const cle = cleHorsTest(process.env.ANTHROPIC_API_KEY).trim();
   if (provider !== 'anthropic' || !cle) return null;
   try {
     const content = buffer?.length && LISIBLE_NATIF(mimetype)

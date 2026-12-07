@@ -202,14 +202,14 @@ body.dans-un-mode .menu { left: 42px; }
 
 @media (prefers-reduced-motion: reduce) { .ligne, .envoye { animation: none; } .etape.ici .libelle { animation: none; color: var(--brume); background-image: none; } }
 
-/* Les réglages de la roue (29 nov. 2026, Jules) : le thème, l'une des quatre couleurs, l'agenda pour la visio. */
+/* Les réglages de la roue (29 nov. 2026, Jules) : le thème, l'une des sept couleurs, l'agenda pour la visio. */
 .menu { width: 290px; }
 .segments-menu { display: inline-flex; gap: 2px; padding: 2px; border-radius: 999px; background: var(--barre-relief); }
 .segments-menu button { height: 26px; padding: 0 10px; border-radius: 999px; font-size: 13px; color: var(--ardoise); }
 .segments-menu button[aria-selected="true"] { background: var(--fond); color: var(--encre); }
-.pastilles-accent { display: inline-flex; gap: 8px; }
-.pastille-accent { width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(var(--encre-rgb) / 0.12); }
-.pastille-accent[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--barre), 0 0 0 4px var(--encre); }
+.pastilles-teinte { display: inline-flex; gap: 9px; }
+.pastille-teinte { width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(var(--encre-rgb) / 0.12); }
+.pastille-teinte[aria-checked="true"] { box-shadow: 0 0 0 2px var(--barre), 0 0 0 3.5px var(--encre); }
 .menu-ligne.agenda { align-items: flex-start; }
 .textes-agenda { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .textes-agenda .note { padding: 0; }
@@ -281,6 +281,8 @@ body.dans-un-mode .roue, body.dans-un-mode .menu { left: auto; }
 .accueil-centre { margin: auto 0; padding: 0 20px 24px; display: flex; flex-direction: column; align-items: center; text-align: center; }
 .salut { margin: 0; font-family: "DM Sans", Inter, sans-serif; font-size: 26px; font-weight: 400; line-height: 1.2; letter-spacing: -0.02em; padding-bottom: .08em; background-image: linear-gradient(rgb(var(--encre-rgb)) 28%, rgb(var(--encre-rgb) / .3) 88%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .ici { margin: 6px 0 0; max-width: 300px; font-size: 12.5px; line-height: 1.45; color: var(--ardoise); }
+.ici .lien-action { color: var(--ardoise); font-size: inherit; }
+.ici .lien-action:hover { color: var(--encre); }
 .ici b { font-weight: 400; color: var(--encre); }
 .raccourcis { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 20px; }
 .raccourci { height: 30px; padding: 0 12px; border-radius: 999px; background: var(--ctl); font-size: 13.5px; color: var(--encre); transition: background-color .25s cubic-bezier(.22, 1, .36, 1); }

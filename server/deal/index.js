@@ -824,8 +824,9 @@ export async function enregistrerSimulateur(dealId, indexLot, parametres = {}, u
  * « incertain » quand on doute, rien pour revenir au calcul. Elle ne change pas
  * le verdict, elle dit où en est la relecture humaine.
  */
-// Les lignes de la fiche du bien qui portent une note.
-export const LIGNES_NOTEES = ['prix', 'prix_marche', 'rendement', 'loyer', 'loyer_marche', 'occupe', 'activite', 'enseigne', 'emplacement'];
+// Les lignes de la fiche du bien qui portent une note : toutes celles de LIGNES_BIEN (DealResultat.jsx), un test le
+// vérifie, et celles d'avant, dont les notes restent.
+export const LIGNES_NOTEES = ['prix', 'prix_marche', 'rendement', 'loyer', 'loyer_marche', 'occupe', 'activite', 'enseigne', 'emplacement', 'surface', 'equipements', 'nom_locataire', 'bail'];
 
 /**
  * La note d'une ligne, réécrite à la main : elle remplace la note calculée

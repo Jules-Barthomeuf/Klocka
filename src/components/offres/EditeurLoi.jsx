@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Download, FileText, LayoutTemplate, Loader2, RotateCcw, X } from "lucide-react";
+import { Check, Download, FileText, LayoutTemplate, Loader2, PenLine, RotateCcw, X } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/avis";
 import { MiseAJourDocument } from "@/components/mandataire/GenerationDocument";
@@ -16,6 +16,10 @@ import "./lettre-intention.css";
 // clic dans un paragraphe le modifie (Cmd+B pour le gras) ; un champ des
 // parties (l'acquéreur, le vendeur) change la lettre entière. Le chat, lui,
 // corrige les champs ou réécrit un paragraphe. Word et PDF sortent du serveur.
+
+// La signature se lance sur Yousign par l'équipe, plus par Paul (7 déc. 2026, Jules).
+// L'entrée de l'application : elle renvoie d'elle-même à auth.yousign.app/u/login quand on n'est pas connecté.
+const YOUSIGN = "https://yousign.app/";
 
 const echapper = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 /** « **gras** » → HTML pour l'écran. */
@@ -52,7 +56,9 @@ export default function EditeurLoi({ id = null, dealId = null, titre = null, onF
   const qm = marque ? `?marque=${marque}` : "";
   const { data, isLoading, error } = useQuery({ queryKey: cle, queryFn: () => base44.request("GET", id ? `/api/offres/${id}${qm}` : `/api/offres/vierge?${new URLSearchParams({ ...(dealId ? { deal_id: dealId } : {}), ...(marque ? { marque } : {}) })}`) });
   const creation = useRef(null);
+  const cleRetouche = ["offre-retouche", id || "vierge"];
   const modifier = useMutation({
+    mutationKey: cleRetouche,
     mutationFn: async (corps) => {
       if (id) return base44.request("PATCH", `/api/offres/${id}${qm}`, { body: corps });
       // Deux retouches coup sur coup dans la lettre vierge : une seule lettre, la seconde la retouche.
@@ -78,9 +84,11 @@ export default function EditeurLoi({ id = null, dealId = null, titre = null, onF
   // Le design d'un élément (28 oct. 2026, Jules : « tous les composants éditables ») : gardé sur la lettre.
   const surStyle = (cible, st) => modifier.mutate({ styles: { [cible]: st } });
   const [telechargement, setTelechargement] = useState(null);
-  const telecharger = async (format) => {
-    setTelechargement(format);
+  const telecharger = async (format, geste = format) => {
+    setTelechargement(geste);
     try {
+      // Le clic sort du paragraphe qu'on retouchait : le fichier attend que la retouche soit gardée.
+      while (queryClient.isMutating({ mutationKey: cleRetouche })) await new Promise((r) => setTimeout(r, 50));
       const blob = await base44.fichier(`/api/offres/${id}/fichier?format=${format}${marque ? `&marque=${marque}` : ""}`);
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -88,11 +96,23 @@ export default function EditeurLoi({ id = null, dealId = null, titre = null, onF
       a.download = `LOI ${data?.lettre?.adresse || "local"}.${format}`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 4000);
+      return true;
     } catch (e) {
       toast.error(e?.message || "Téléchargement impossible");
+      return false;
     } finally {
       setTelechargement(null);
     }
+  };
+  // Le PDF se télécharge, puis Yousign s'ouvre dans un autre onglet. L'onglet s'ouvre dès le clic : après l'attente du
+  // fichier, le navigateur le bloquerait.
+  const envoyerYousign = async () => {
+    const onglet = window.open("", "_blank");
+    if (onglet) onglet.opener = null;
+    const ok = await telecharger("pdf", "yousign");
+    if (!ok) { onglet?.close(); return; }
+    // Un instant pour que le téléchargement parte avant de changer de page.
+    setTimeout(() => { if (onglet) onglet.location.replace(YOUSIGN); else window.location.assign(YOUSIGN); }, 600);
   };
 
   // Pendant que le chat travaille, ses étapes à la place de la lettre, puis elle revient.
@@ -132,6 +152,8 @@ export default function EditeurLoi({ id = null, dealId = null, titre = null, onF
 
   // Les boutons de la bande à la hauteur de la recherche, 44 px (5 déc. 2026, Jules : « même hauteur que la barre de recherche, sur toutes les pages »).
   const bouton = "inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-[14px] disabled:opacity-40 max-md:px-3";
+  // Le compte Yousign est celui de l'équipe : les mandataires gardent Word et PDF. Sur téléphone, pas la place.
+  const yousign = marque !== "kp";
   const actions = (
     <>
       {modele && mode === "edition" && (
@@ -145,9 +167,17 @@ export default function EditeurLoi({ id = null, dealId = null, titre = null, onF
         {telechargement === "docx" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}Word
       </button>
       <button type="button" onClick={() => telecharger("pdf")} disabled={vierge || !data || !modele || !!telechargement}
-        className={`${bouton} bg-menthe text-sur-menthe hover:bg-menthe-survol`}>
+        className={`${bouton} ${yousign ? "border border-bord-doux text-craie hover:border-bord-vif hover:text-encre" : "bg-menthe text-sur-menthe hover:bg-menthe-survol"}`}
+        style={yousign ? { background: "transparent" } : undefined}>
         {telechargement === "pdf" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />}PDF
       </button>
+      {yousign && (
+        <button type="button" onClick={envoyerYousign} disabled={vierge || !data || !modele || !!telechargement}
+          title="Télécharge l'offre en PDF, puis ouvre Yousign"
+          className={`${bouton} whitespace-nowrap bg-menthe text-sur-menthe hover:bg-menthe-survol max-md:hidden`}>
+          {telechargement === "yousign" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <PenLine className="h-3.5 w-3.5" />}Envoyer à Yousign
+        </button>
+      )}
       {onFermer && (
         <button type="button" onClick={onFermer} aria-label="Fermer la lettre" title="Fermer"
           className="ml-1 grid h-9 w-9 flex-none place-items-center rounded-full text-ardoise hover:bg-relief hover:text-encre max-md:ml-0" style={{ background: "transparent" }}>

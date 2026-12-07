@@ -113,16 +113,17 @@ function etoile() {
 /**
  * Un écran d'attente, au milieu de la fenêtre (30 nov. 2026, maquette de Jules, « quand on arrive sur une discussion
  * qu'on n'a pas encore activée ; pareil dans les mails et les autres pages comme ça ») : la petite étoile, la phrase en
- * blanc, un seul bouton pervenche dessous ; rien d'autre jusqu'à « Un problème ? ».
+ * blanc, un bouton plein dessous, et parfois un second geste en texte (« Ne pas lire », 7 déc. 2026).
  */
-function ecranCentre(texte, bouton = null) {
+function ecranCentre(texte, bouton = null, second = null) {
   const e = etoile();
   e.setAttribute("class", "etoile-centre");
   e.setAttribute("aria-hidden", "true");
   return el("div", { classe: "accueil oups" }, el("div", { classe: "accueil-milieu centre ecran-centre" },
     e,
     el("p", { classe: "texte-centre" }, texte),
-    bouton ? el("button", { type: "button", classe: "bouton-centre", onclick: bouton.faire }, bouton.libelle) : null));
+    bouton ? el("button", { type: "button", classe: "bouton-centre", onclick: bouton.faire }, bouton.libelle) : null,
+    second ? el("button", { type: "button", classe: "lien-mode", onclick: second.faire }, second.libelle) : null));
 }
 
 /** Une ligne de l'assistant : l'étoile, puis ce qu'il dit. */
@@ -274,6 +275,20 @@ async function siteDeLOnglet() {
   return SITES.find((x) => x.hote === hote) || (tardive ? { nom: tardive.nom, hote, visio: true, tardif: true } : null);
 }
 
+// Continuer sans la page, pour la fenêtre ouverte seulement : l'Assistant répond alors sans rien lire ni écrire dans la messagerie.
+let sansLire = false;
+const SANS_LIRE = { libelle: "Continuer sans lire", faire: () => { sansLire = true; if (modeCourant === "message") retourAccueil(); else dessiner(); } };
+
+/** Autorise ou non la lecture d'un lieu (une conversation, une boîte) ; `refuser` : ne plus le demander. */
+async function autoriser(cle, oui, { refuser = false } = {}) {
+  const { lieux: l, refus: f } = await reglages();
+  const lieux = { ...l };
+  const refus = { ...f };
+  if (oui) lieux[cle] = true; else delete lieux[cle];
+  if (refuser) refus[cle] = true; else delete refus[cle];
+  await api.storage.local.set({ lieux, refus });
+}
+
 /** Une messagerie dont le script ne répond pas : un accès refusé, ou une page ouverte avant l'extension. */
 async function sansReponse() {
   const manquants = [];
@@ -282,11 +297,11 @@ async function sansReponse() {
     const noms = manquants.map((x) => x.nom).join(", ").replace(/, ([^,]*)$/, " et $1");
     // La demande part tout de suite, dans le clic : le navigateur la refuse après une attente.
     return ecranCentre(`Le navigateur ne m'a pas encore donné accès à ${noms}. Autorise-le, puis recharge la page de la conversation.`,
-      { libelle: `Autoriser ${noms}`, faire: () => api.permissions.request({ origins: manquants.map((x) => x.origine) }).then((ok) => (ok ? recharger() : dessiner())).catch(() => dessiner()) });
+      { libelle: `Autoriser ${noms}`, faire: () => api.permissions.request({ origins: manquants.map((x) => x.origine) }).then((ok) => (ok ? recharger() : dessiner())).catch(() => dessiner()) }, SANS_LIRE);
   }
   const site = await siteDeLOnglet();
   if (site?.messagerie) {
-    return ecranCentre(`Cette page ${site.nom} était ouverte avant que je sois chargé : recharge-la, et je la lis.`, { libelle: "Recharger la page", faire: recharger });
+    return ecranCentre(`Cette page ${site.nom} était ouverte avant que je sois chargé : recharge-la, et je la lis.`, { libelle: "Recharger la page", faire: recharger }, SANS_LIRE);
   }
   // Hors d'une messagerie (29 nov. 2026, Jules : « un petit truc sympa pour dire : non, retourne au message ; un peu
   // drôle ») : au milieu, la police de l'accueil.
@@ -373,12 +388,14 @@ function accueil(genre, site, brut) {
     const actif = !!(brut?.cle && r?.lieux?.[brut.cle]);
     const qui = prenom(brut?.dernier);
     if (actif) {
-      ici = brut.site === "gmail" ? ["Je lis le mail ", el("b", {}, brut.sujet || brut.libelle || "ouvert"), "."] : ["Je lis la conversation avec ", el("b", {}, brut.libelle), "."];
+      ici = brut.site === "gmail" ? ["Je lis le mail ", el("b", {}, brut.sujet || brut.libelle || "ouvert"), ". "] : ["Je lis la conversation avec ", el("b", {}, brut.libelle), ". "];
+      ici.push(el("button", { type: "button", classe: "lien-action", onclick: () => autoriser(brut.cle, false, { refuser: true }) }, "Ne plus lire"));
       const libelle = qui ? `Répondre à ${qui}` : "Écrire la réponse";
       raccs.push([libelle, () => repondreDepuisAccueil(libelle)]);
     } else {
-      ici = brut?.cle ? ["Je ne lis pas encore cette conversation sur ", el("b", {}, nomSite), "."] : ["Tu es sur ", el("b", {}, nomSite), "."];
-      raccs.push(["Message", () => choisirMode("message", site)]);
+      // Un refus : rien n'est lu ni écrit ici, et on peut changer d'avis.
+      ici = brut?.cle ? [brut.site === "gmail" ? "Je ne lis pas cette boîte." : "Je ne lis pas cette conversation."] : ["Tu es sur ", el("b", {}, nomSite), "."];
+      raccs.push(brut?.cle ? ["Autoriser la lecture", () => autoriser(brut.cle, true)] : ["Message", () => choisirMode("message", site)]);
     }
     raccs.push(["Visio", () => ouvrirVisio(site)], ["Notes", () => choisirMode("notes", site)]);
   } else if (genre === "visio") {
@@ -591,8 +608,22 @@ async function construire(m, lieu) {
   $("bouton-lier").hidden = mode !== "assistant";
   if (mode !== "assistant") { liens = []; $("lier").hidden = true; }
   dessinerLiens();
-  if (!mode) { accueilGenre = { genre, site }; m.push(accueil(genre, site, brut)); return { ouverte: true, occupe: false }; }
   accueilGenre = null;
+  // L'autorisation d'abord (7 déc. 2026, Jules : « lorsqu'on arrive sur la conversation, on doit pouvoir faire comme avant,
+  // autoriser à lire ou non »). Depuis l'accueil du 6 déc., on écrivait à l'Assistant sans l'avoir donnée : il ne voyait pas
+  // la conversation et rendait un texte à copier au lieu de l'écrire dans la case. Vaut aussi quand on change de conversation.
+  if (genre === "message" && mode !== "notes") {
+    if (!messagerie && !sansLire) { ou = null; m.push(await sansReponse()); return ferme; }
+    if (brut?.cle && !r.lieux[brut.cle] && (mode === "message" || !r.refus[brut.cle])) {
+      const boite = brut.site === "gmail";
+      ou = brut;
+      m.push(ecranCentre(boite ? `Est-ce que je peux lire la boîte ${brut.cle.replace(/^gmail:/, "")} et y écrire tes brouillons\u00a0?` : `Est-ce que je peux lire la conversation avec ${brut.libelle} et écrire dans sa case\u00a0?`,
+        { libelle: "Autoriser la lecture", faire: () => autoriser(brut.cle, true) },
+        { libelle: "Ne pas lire", faire: async () => { if (mode === "message") await etats.set({ [cleMode()]: "accueil" }); await autoriser(brut.cle, false, { refuser: true }); } }));
+      return ferme;
+    }
+  }
+  if (!mode) { accueilGenre = { genre, site }; m.push(accueil(genre, site, brut)); return { ouverte: true, occupe: false }; }
   if (mode === "notes") return vueNotes(m);
   if (mode === "assistant") {
     ou = { site: "libre", cle: "libre", libelle: "Assistant Klocka" };
@@ -604,27 +635,14 @@ async function construire(m, lieu) {
   if (!messagerie) { ou = null; m.push(await sansReponse()); return ferme; }
   ou = brut;
   if (!ou.cle) { m.push(ecranCentre(ou.site === "gmail" ? "Ouvre un mail, et je t'aide à y répondre." : "Ouvre une conversation, et je t'aide à y répondre.")); return ferme; }
-  const actif = !!r.lieux[ou.cle];
-  const activer = async (v) => {
-    const lieux = { ...r.lieux };
-    if (v) lieux[ou.cle] = true; else delete lieux[ou.cle];
-    await api.storage.local.set({ lieux });
-  };
   // WhatsApp et Google Chat : une conversation, activée une à une ; Gmail : la boîte.
   const whatsapp = ou.site !== "gmail";
   const appli = ou.site === "gchat" ? "Google Chat" : "WhatsApp";
-  // Pas encore activée : l'écran centré seul, sans la ligne d'état ni l'interrupteur (maquette de Jules, 30 nov. 2026).
-  if (!actif) {
-    m.push(ecranCentre(whatsapp ? `Je ne lis pas la conversation avec ${ou.libelle} tant que tu ne l'as pas activée.` : "Je ne lis pas cette boîte tant que tu ne l'as pas activée.",
-      { libelle: whatsapp ? "Activer pour cette discussion" : "Activer pour cette boîte", faire: () => activer(true) }));
-    return ferme;
-  }
   lieu.push(
     el("div", { classe: "quoi" },
       el("div", { classe: "nom" }, whatsapp ? ou.libelle : ou.sujet || ou.libelle),
-      el("div", { classe: "etat" }, el("span", { classe: `point${actif ? " lue" : ""}` }),
-        whatsapp ? (actif ? `Conversation ${appli} lue` : `Conversation ${appli} non lue`) : (actif ? "Mail lu" : "Boîte non lue"))),
-    interrupteur(actif, activer, whatsapp ? "Lire cette conversation" : "Lire cette boîte"),
+      el("div", { classe: "etat" }, el("span", { classe: "point lue" }), whatsapp ? `Conversation ${appli} lue` : "Mail lu")),
+    interrupteur(true, (v) => autoriser(ou.cle, v), whatsapp ? "Lire cette conversation" : "Lire cette boîte"),
   );
   return remplirChat(m);
 }
@@ -677,7 +695,7 @@ $("fermer").addEventListener("click", () => {
   if (dansPage) window.parent.postMessage({ klocka: "fenetre", quoi: "fermer" }, "*");
   else window.close();
 });
-api.storage.onChanged.addListener((changes) => { if (Object.keys(changes).some((k) => k === cleChat() || k === "lieux" || k === "active" || k === cleMode()) && modeCourant !== "notes") dessiner(); });
+api.storage.onChanged.addListener((changes) => { if (Object.keys(changes).some((k) => k === cleChat() || k === "lieux" || k === "refus" || k === "active" || k === cleMode()) && modeCourant !== "notes") dessiner(); });
 
 // La roue (28 nov. 2026, Jules : « une petite roue de paramètres en haut à gauche, pour zoomer plus ou moins ; et on doit
 // pouvoir élargir, modifier les dimensions et déplacer l'extension comme on veut ») : la taille du texte, et « Ouvrir
@@ -709,15 +727,20 @@ async function changerZoom(sens) {
   appliquerZoom();
   await api.storage.local.set({ zoom });
 }
-// L'apparence (29 nov. 2026, Jules) : sombre ou clair, et l'une des quatre couleurs (apparence.js, commun au panneau).
+// L'apparence (29 nov. 2026, Jules) : sombre ou clair, et l'une des sept couleurs de la plateforme (apparence.js, commun au panneau).
 const A = globalThis.klockaApparence;
 let apparence = A.PAR_DEFAUT;
 function majApparence(a) {
   apparence = A.propre(a);
   A.poser(document.documentElement, apparence);
   for (const b of $("themes").querySelectorAll("button")) b.setAttribute("aria-selected", String(b.dataset.theme === apparence.theme));
-  $("accents").replaceChildren(...Object.entries(A.ACCENTS).map(([k, x]) => el("button", { type: "button", classe: "pastille-accent", title: x.nom, "aria-label": x.nom, "aria-pressed": String(k === apparence.accent), style: `background: ${x.accent}`, onclick: () => api.storage.local.set({ apparence: { ...apparence, accent: k } }) })));
+  // Les ronds restent en place d'un choix à l'autre : le clavier garde son focus.
+  for (const b of $("teintes").children) {
+    b.setAttribute("aria-checked", String(b.dataset.teinte === apparence.teinte));
+    b.style.backgroundColor = `rgb(${A.TEINTES[b.dataset.teinte][apparence.theme].pastille})`;
+  }
 }
+$("teintes").replaceChildren(...Object.entries(A.TEINTES).map(([k, x]) => el("button", { type: "button", role: "radio", classe: "pastille-teinte", title: x.nom, "aria-label": x.nom, "data-teinte": k, onclick: () => api.storage.local.set({ apparence: { ...apparence, teinte: k } }) })));
 for (const b of $("themes").querySelectorAll("button")) b.addEventListener("click", () => api.storage.local.set({ apparence: { ...apparence, theme: b.dataset.theme } }));
 api.storage.onChanged.addListener((c) => { if (c.apparence) majApparence(c.apparence.newValue); });
 majApparence((await api.storage.local.get("apparence")).apparence);

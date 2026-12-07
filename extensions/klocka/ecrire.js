@@ -6,7 +6,8 @@
 // mais l'extension disait « je n'ai pas trouvé la case ») : on laisse passer deux images avant de vérifier, et la
 // vérification ne compare que les lettres et les chiffres (WhatsApp change les espaces, les retours et les guillemets).
 const lettres = (t) => String(t || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
-const deuxImages = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(ok, 60))));
+// Une page cachée (la fenêtre à part posée par-dessus) ne dessine plus d'images : on n'attend pas plus de 300 ms.
+const deuxImages = () => new Promise((ok) => { setTimeout(ok, 300); requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(ok, 60))); });
 
 globalThis.klockaPoser = async function poser(champ, texte, { remplacer = true } = {}) {
   const selectionner = () => {

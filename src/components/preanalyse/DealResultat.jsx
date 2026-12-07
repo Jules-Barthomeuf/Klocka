@@ -314,7 +314,7 @@ function NotesLigne({ textes, manuelle = null, onNoter = null, enCours = false }
 
   return (
     <div className="group">
-      <TexteEnPlace valeur={affiches.join("\n")} disabled={enCours} placeholder="—"
+      <TexteEnPlace libre valeur={affiches.join("\n")} placeholder="—"
         onEnregistrer={(t) => onNoter(t)}
         className="whitespace-pre-line text-[12.5px] leading-[1.5] text-craie placeholder:text-brume max-md:text-[16px]" />
       {manuelle && (
@@ -1421,7 +1421,7 @@ export function CarteLot({ lot, dossier, onSaisie, onRefresh, enCours, apercu = 
   // Réécrire la note d'une ligne, ou la vider pour revenir à la note calculée.
   const noter = useMutation({
     mutationFn: ({ ligne, texte }) => base44.request("POST", `/api/preanalyse/dossiers/${dossier.deal_id}/lots/${lot.index ?? 0}/note`, { body: { ligne, texte } }),
-    onSuccess: (_, v) => { toast.success(v.texte ? "Note enregistrée" : "Note calculée remise"); onRefresh?.(); },
+    onSuccess: (_, v) => { if (!v.texte) toast.success("Note retirée"); onRefresh?.(); },
     onError: (e) => toast.error(e?.message || "Note non enregistrée"),
   });
   // Le détail (critères, données extraites, enrichissement, lieu, marché) se

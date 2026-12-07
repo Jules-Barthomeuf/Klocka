@@ -46,23 +46,24 @@ async function klocka(chemin, { methode = "GET", corps = null } = {}) {
 const page = (tabId, msg) => api.tabs.sendMessage(tabId, msg);
 
 /** Lit l'écran, seulement si l'extension est allumée et ce lieu (conversation, boîte) activé. */
-async function lireSiPermis(tabId) {
+async function lireSiPermis(tabId, { vide = false } = {}) {
   const { active, lieux } = await reglages();
   if (!active) throw new Error("L'extension est éteinte.");
   const ou = await page(tabId, { quoi: "ou" });
   if (!ou?.cle || !lieux[ou.cle]) throw new Error("Active d'abord l'extension pour cette conversation.");
   const lu = await page(tabId, { quoi: "lire" });
   // Gmail sans mail ouvert : un mail à écrire de zéro, rien à lire.
-  if (!lu?.fil && ou.site !== "gmail") throw new Error("Je ne vois aucun message à l'écran.");
+  // `vide` : une conversation autorisée où rien ne se lit encore (un premier message) ; on peut tout de même y écrire.
+  if (!lu?.fil && ou.site !== "gmail" && !vide) throw new Error("Je ne vois aucun message à l'écran.");
   return { ou, lu: lu || { fil: "", titre: "" } };
 }
 
-/** Pour le mode Assistant : la messagerie ouverte si elle est activée et montre un fil, sinon rien de la page. */
+/** Pour le mode Assistant : la conversation ouverte si elle est autorisée (ou le mail ouvert), sinon rien de la page. */
 async function lirePageOuverte(tabId) {
   const rien = { ou: { site: "libre" }, lu: { fil: "", titre: "" } };
   try {
-    const { ou, lu } = await lireSiPermis(tabId);
-    return ["gmail", "whatsapp", "gchat"].includes(ou?.site) && lu?.fil ? { ou, lu } : rien;
+    const { ou, lu } = await lireSiPermis(tabId, { vide: true });
+    return ["whatsapp", "gchat"].includes(ou?.site) || (ou?.site === "gmail" && lu?.fil) ? { ou, lu } : rien;
   } catch { return rien; }
 }
 
@@ -323,7 +324,7 @@ async function repondreAssistant(tabId, lieu, cle, avant, texte) {
     // boîte ou la conversation activée, il lit ce qui est ouvert et écrit dans sa case, comme le mode Message (1er déc.
     // 2026, Jules : « réponds au dernier mail de Pierre-Alexis » depuis l'Assistant, dans Gmail, donnait un texte à
     // copier sans avoir lu le mail).
-    const { ou, lu } = lieu === "libre" ? await lirePageOuverte(tabId) : await lireSiPermis(tabId);
+    const { ou, lu } = lieu === "libre" ? await lirePageOuverte(tabId) : await lireSiPermis(tabId, { vide: true });
     if (ou.site !== "libre") await ecrireChat(cle, (c) => ({ ...c, titre: lu.titre || ou.libelle || c.titre || null, site: ou.site }));
     const { lieux } = await reglages();
     // Ce que ses outils avaient lu (une autre conversation, un dossier) revient avec chaque réponse : sans cela, il

@@ -21,6 +21,20 @@ test('une note écrite à la main remplace la calculée, et se vide pour y reven
   assert.equal(noterLigne('n1', 0, 'nimporte', 'x', null).error, 'Ligne inconnue');
 });
 
+// 6 déc. 2026, Jules : « lorsque je rentre une note, ça me met Ligne inconnue » (surface, équipements, locataire, bail).
+test('chaque ligne affichée de la fiche du bien accepte une note', () => {
+  const source = fs.readFileSync(new URL('../../src/components/preanalyse/DealResultat.jsx', import.meta.url), 'utf8');
+  const bloc = source.match(/const LIGNES_BIEN = \[([\s\S]*?)\n\];/)[1];
+  const ids = [...bloc.matchAll(/\{ id: "([a-z_]+)"/g)].map((m) => m[1]);
+  assert.ok(ids.length >= 9);
+  Records.create('Deal', { deal_id: 'n2', lots: [{ lot: {}, evaluation: { grille: [] } }] });
+  for (const id of ids) {
+    const r = noterLigne('n2', 0, id, 'À revoir', null);
+    assert.equal(r.error, undefined, id);
+    assert.equal(r.lot.notes_manuelles[id].texte, 'À revoir');
+  }
+});
+
 test('une adresse corrigée périme les lectures faites à l\'ancienne, et relance le marché s\'il y en avait un', async () => {
   const { lecturesPerimees } = await import('./index.js');
   const adr = (rue, cp, ville) => ({ adresse: { valeur: { rue, code_postal: cp, ville } } });

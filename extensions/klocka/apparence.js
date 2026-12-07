@@ -1,9 +1,8 @@
-// L'apparence de l'extension (29 nov. 2026, Jules : « dans les paramètres, sombre ou clair, et la couleur d'accent ;
-// pas tous les choix possibles : pervenche, sauge, la couleur Klocka et bleu »). Un seul endroit pour la fenêtre
-// (fenetre.html) et le panneau du mode visio (visio.js, posé dans la page) : un script simple, sans module, qui pose
-// `globalThis.klockaApparence`. Les teintes sont celles de src/design/jetons.json (couleurs, couleurs_clair, accents) ;
-// le texte posé sur un accent est celui que calcule src/lib/personnalisation.js (la teinte de l'accent, 55 points plus
-// sombre). Le choix se garde dans storage.local, clé `apparence` : { theme: 'sombre' | 'clair', accent }.
+// L'apparence de l'extension : sombre ou clair, et la couleur (7 déc. 2026, Jules : « dans l'extension on doit pouvoir
+// changer les couleurs »). Un seul endroit pour la fenêtre (fenetre.html) et le panneau du mode visio (visio.js, posé dans
+// la page) : un script simple, sans module, qui pose `globalThis.klockaApparence`. Les couleurs sont les sept du réglage
+// « Couleur » de la plateforme (halo_teinte) : elles teintent le halo, les boutons restent blancs. Le choix se garde dans
+// storage.local, clé `apparence` : { theme: 'sombre' | 'clair', teinte }.
 (() => {
   if (globalThis.klockaApparence) return;
   // La refonte « tableau de bord » de la plateforme (6 déc. 2026, Jules : « les mêmes couleurs, le même design que la
@@ -24,41 +23,41 @@
       ambre: "#c2392d", or: "#1c1d1c", alerte: "#c2392d", vert: "#157a55", ombre: "rgb(0 0 0 / 0.16)", "schema": "light",
     },
   };
-  // Le blanc de la refonte d'abord (le bouton principal de la plateforme), puis les accents d'avant. Le blanc s'inverse
-  // en clair (encre sur fond clair), comme sur la plateforme.
-  const ACCENTS = {
-    blanc: { nom: "Blanc", accent: "#f2f2f0", sur: "#000000", rgb: "242 242 240", clair: { accent: "#1c1d1c", sur: "#ffffff", rgb: "28 29 28" } },
-    pervenche: { nom: "Pervenche", accent: "#a6abf2", sur: "#10166f", rgb: "166 171 242" },
-    sauge: { nom: "Sauge", accent: "#a9c5a0", sur: "#212f1d", rgb: "169 197 160" },
-    menthe: { nom: "Klocka", accent: "#96c0b8", sur: "#172624", rgb: "150 192 184" },
-    bleu: { nom: "Bleu", accent: "#8fb6e8", sur: "#102b4e", rgb: "143 182 232" },
-    // Le rose des accents de la plateforme (jetons accents.rose), ajouté le 30 nov. 2026 (Jules).
-    rose: { nom: "Rose", accent: "#e85c8a", sur: "#260510", rgb: "232 92 138" },
+  // L'accent, le blanc de la plateforme (son bouton principal) ; il s'inverse en clair.
+  const ACCENT = {
+    sombre: { accent: "#f2f2f0", sur: "#000000", rgb: "242 242 240" },
+    clair: { accent: "#1c1d1c", sur: "#ffffff", rgb: "28 29 28" },
   };
-  // Le halo des pages de la plateforme (.k-halo-haut) : une seule lueur, en haut au centre, éteinte avant le milieu.
-  // En clair, pas de halo, comme ailleurs.
-  // Depuis le 6 déc. 2026 (Jules, planche de l'extension, fond A), le halo gris des pages de la plateforme
-  // (--k-halo-rgb 42 46 40, mêmes paliers .9 / .52 / .21), à l'échelle de la fenêtre, quel que soit l'accent.
-  const halo = () =>
-    "radial-gradient(ellipse 560px 380px at 50% 0%, rgb(42 46 40 / 0.9) 0%, rgb(42 46 40 / 0.52) 35%, rgb(42 46 40 / 0.21) 65%, rgb(42 46 40 / 0) 100%)";
-  const PAR_DEFAUT = { theme: "sombre", accent: "blanc", design: 2 };
-  // L'accent est le blanc de la plateforme, toujours (6 déc. 2026, Jules : « très bien pour l'extension », le prototype
-  // sans choix de couleur) : le choix « Couleur » a quitté la roue ; un réglage gardé d'avant n'y change rien.
-  const propre = (a) => ({ theme: a?.theme === "clair" ? "clair" : "sombre", accent: "blanc", design: 2 });
+  // Les valeurs de src/index.css (--k-halo-rgb et --k-pastille-rgb), par thème ; server/extension-apparence.test.js vérifie
+  // qu'elles restent les mêmes. `halo` : la lueur de la page ; `pastille` : le rond du réglage, plus vif.
+  const TEINTES = {
+    sauge: { nom: "Basalte", sombre: { halo: "46 46 40", pastille: "103 112 97" }, clair: { halo: "180 186 176", pastille: "103 112 97" } },
+    pervenche: { nom: "Prusse", sombre: { halo: "35 36 67", pastille: "169 171 242" }, clair: { halo: "178 180 236", pastille: "110 116 216" } },
+    bleu: { nom: "Azur", sombre: { halo: "20 38 74", pastille: "138 168 234" }, clair: { halo: "168 190 236", pastille: "80 120 210" } },
+    klocka: { nom: "Émeraude", sombre: { halo: "39 53 50", pastille: "151 180 173" }, clair: { halo: "176 200 194", pastille: "90 130 120" } },
+    rose: { nom: "Framboise", sombre: { halo: "43 24 37", pastille: "214 159 183" }, clair: { halo: "232 201 216", pastille: "190 110 150" } },
+    graphite: { nom: "Graphite", sombre: { halo: "31 32 41", pastille: "120 122 146" }, clair: { halo: "196 198 214", pastille: "96 100 132" } },
+    petrole: { nom: "Pétrole", sombre: { halo: "23 34 40", pastille: "92 132 150" }, clair: { halo: "172 198 210", pastille: "52 110 132" } },
+  };
+  // Le halo des pages de la plateforme (.k-halo-haut), à l'échelle de la fenêtre : mêmes paliers, plus doux en clair.
+  const halo = (rgb, [a, b, c]) =>
+    `radial-gradient(ellipse 560px 380px at 50% 0%, rgb(${rgb} / ${a}) 0%, rgb(${rgb} / ${b}) 35%, rgb(${rgb} / ${c}) 65%, rgb(${rgb} / 0) 100%)`;
+  const PAR_DEFAUT = { theme: "sombre", teinte: "sauge" };
+  // Un accent gardé d'avant la refonte (`accent`) ne compte plus.
+  const propre = (a) => ({ theme: a?.theme === "clair" ? "clair" : "sombre", teinte: Object.hasOwn(TEINTES, a?.teinte ?? "") ? a.teinte : PAR_DEFAUT.teinte });
 
   /** Les variables CSS d'une apparence. `--pervenche` reste le nom de l'accent dans les feuilles de style. */
   function variables(a) {
-    const { theme, accent } = propre(a);
+    const { theme, teinte } = propre(a);
     const n = NEUTRES[theme];
-    const base = ACCENTS[accent];
-    const c = theme === "clair" && base.clair ? { ...base, ...base.clair } : base;
+    const c = ACCENT[theme];
     const v = {};
     for (const [k, x] of Object.entries(n)) if (k !== "schema") v[`--${k}`] = x;
     v["--pervenche"] = c.accent;
     v["--pervenche-fonce"] = c.sur;
     // Un voile de l'accent, pour éclairer une ligne (la dernière réponse, une fiche liée), lisible sur les deux fonds.
-    v["--accent-voile"] = `rgb(${c.rgb} / ${accent === "blanc" ? 0.12 : theme === "clair" ? 0.32 : 0.2})`;
-    v["--halo"] = theme === "clair" ? "none" : halo();
+    v["--accent-voile"] = `rgb(${c.rgb} / 0.12)`;
+    v["--halo"] = halo(TEINTES[teinte][theme].halo, theme === "clair" ? [0.7, 0.38, 0.14] : [0.9, 0.52, 0.21]);
     return v;
   }
   /** Pose l'apparence sur un élément (la racine de la fenêtre, le panneau dans sa racine fantôme). */
@@ -68,5 +67,5 @@
     el.style.colorScheme = NEUTRES[theme].schema;
     el.dataset.theme = theme;
   }
-  globalThis.klockaApparence = { ACCENTS, PAR_DEFAUT, propre, variables, poser };
+  globalThis.klockaApparence = { TEINTES, PAR_DEFAUT, propre, variables, poser };
 })();

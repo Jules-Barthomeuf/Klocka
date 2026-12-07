@@ -74,7 +74,7 @@ dansPage=1` dans un cadre) ; « Visio » ramène le panneau, la croix ferme tout
 
 ## Les réglages de la roue (29 nov. 2026, Jules)
 
-Taille du texte ; thème Sombre ou Clair ; couleur Pervenche, Sauge, Klocka (la menthe) ou Bleu (`apparence.js`, commun
+Taille du texte ; thème Sombre ou Clair ; couleur Basalte, Prusse, Azur, Émeraude, Framboise, Graphite ou Pétrole, celles de la plateforme (`apparence.js`, commun
 à la fenêtre et au panneau, clé `apparence`) ; Agenda : « Connecter » ouvre la connexion de l'agenda Google dans Klocka
 (lecture seule, celle des absences). Avec l'agenda, le panneau visio retrouve l'événement de la visio ouverte (par son
 lien Meet, Teams ou Zoom, sinon celui en cours) et nomme le client avant l'appel (`GET /api/visio/agenda`) ; l'adresse
@@ -232,3 +232,7 @@ changement d'icône prend des noms de fichiers neufs : Firefox garde l'image d'u
 Dans la fenêtre et dans le chat d'après la visio, les messages de l'assistant portent l'étoile de Klocka, sans fond, à la
 couleur du texte, à la place du portrait choisi dans Klocka. Les portraits (`images/haka-*.png`) sont retirés de
 l'extension.
+
+## L'autorisation de lire, demandée en arrivant (7 déc. 2026, Jules)
+
+« Ça n'écrit plus dans la case de message dans WhatsApp ; lorsqu'on arrive sur la conversation, on doit pouvoir faire comme avant, autoriser à lire ou non. » L'accueil du 6 déc. laissait écrire à l'Assistant sur une conversation jamais autorisée : il ne la voyait pas et rendait un texte à copier. La fenêtre demande maintenant d'abord, sur chaque nouvelle conversation (ou boîte Gmail) : « Autoriser la lecture » ou « Ne pas lire ». Le refus est gardé (`refus`, storage.local) et ne se redemande pas ; l'accueil porte « Autoriser la lecture » après un refus, « Ne plus lire » sinon. Une messagerie dont le script ne répond pas (accès à donner, page à recharger) le dit aussi d'emblée, avec « Continuer sans lire ». Une conversation autorisée sans message lisible reçoit tout de même le brouillon.

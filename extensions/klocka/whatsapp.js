@@ -101,7 +101,8 @@ api.runtime.onMessage.addListener((msg, _de, repondre) => {
     lireAutre(String(msg.nom || "")).then(repondre);
     return true;
   } else if (msg?.quoi === "ecrire") {
-    const champ = document.querySelector('#main footer div[contenteditable="true"]');
+    // La case du bas ; si WhatsApp la sort de son pied de page, la dernière zone d'écriture de la conversation.
+    const champ = document.querySelector('#main footer [contenteditable="true"]') || [...document.querySelectorAll('#main [contenteditable="true"][role="textbox"]')].pop();
     if (!champ) { repondre({ ok: false }); return false; }
     const ici = titre();
     globalThis.klockaPoser(champ, msg.texte).then((ok) => {

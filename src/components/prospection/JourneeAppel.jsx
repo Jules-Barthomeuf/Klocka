@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Check, ChevronRight, Mail, Phone } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronRight, Mail, Phone } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { createPageUrl } from "@/utils";
 import { useMesRelances } from "@/components/dashboard/RelancesDuJour";
@@ -477,6 +477,56 @@ let vueGardee = "suivre";
 const ligneColonne = (k) => `flex w-full items-baseline gap-3 border-t border-divider px-3 py-2.5 text-left text-[15px] leading-[22px] transition-colors ${k % 2 ? "hover:bg-encre/[0.03]" : "bg-encre/[0.03] hover:bg-encre/[0.05]"}`;
 const FONDU_BAS = "linear-gradient(#000 calc(100% - 36px), transparent)";
 
+const DEFILE = "overflow-y-auto overscroll-contain pb-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
+const videColonne = (texte) => <p className="m-0 border-t border-divider px-3 py-2.5 text-[14px] leading-[22px] text-ardoise">{texte}</p>;
+const adresseRelance = (cle) => `${createPageUrl("Prospection")}?relances=1&cle=${encodeURIComponent(cle)}`;
+
+/**
+ * Les relances en tableau, les mêmes sur Prospection et sur Relances : celles du jour qui restent, puis celles d'après,
+ * jour par jour. `courante` : celle qu'on a ouverte, marquée « En cours ». Sans `onOuvrir` (pendant l'appel), rien ne
+ * s'ouvre ; sans `apercu`, rien ne se montre au survol.
+ */
+function ListeRelances({ mr, courante = null, apercu = null, onOuvrir = null }) {
+  const lot = mr.lot || [];
+  const jour = lot.filter((x) => !x.fait);
+  // Celles d'après, jour par jour ; sans aucune en vue, l'écran le dit (en local, des exemples montrent le dessin).
+  const apres = mr.suivantes?.length ? mr.suivantes : relancesEssai(mr.jour);
+  const groupes = groupesParJour(apres, mr.jour, jour.length);
+  const intercalaire = (mot) => <h4 className="m-0 px-3 pb-2 pt-5 text-[13px] font-normal leading-[18px] text-ardoise">{mot}</h4>;
+  const ligne = (x, k, { aVenir = false } = {}) => {
+    const motif = typeof x.motif === "string" ? x.motif : x.motif?.libelle || null;
+    const titre = [x.nom || x.agence, x.agence !== x.nom && x.nom ? x.agence : null, x.ville, motif ? String(motif).toLowerCase() : null].filter(Boolean).join(" · ");
+    const enCours = !!courante && x.cle === courante;
+    const cliquable = !aVenir && !enCours && !!onOuvrir;
+    const contenu = (
+      <>
+        <span className="w-6 flex-none font-titre tabular-nums text-ardoise">{k + 1}</span>
+        <span className="min-w-0 flex-1 truncate text-encre">{x.nom || x.agence}</span>
+        {enCours && <span className="flex-none text-[13px] text-ardoise">En cours</span>}
+      </>
+    );
+    return (
+      <li key={x.cle} aria-current={enCours || undefined} title={apercu && x.agence_id ? undefined : titre} className={cliquable ? undefined : ligneColonne(k)}
+        {...(apercu ? apercu.ligne({ cle: x.cle, agence_id: x.agence_id, nom: x.nom || x.agence, ville: String(x.ville || "").replace(/ \d+$/, "") || null, etat: motif, relance: true, duJour: cliquable }) : {})}>
+        {cliquable ? <button type="button" onClick={() => onOuvrir(x.cle)} className={ligneColonne(k)}>{contenu}</button> : contenu}
+      </li>
+    );
+  };
+  return (
+    <>
+      {jour.length ? <ul className="m-0 list-none p-0">{jour.map((x, k) => ligne(x, k))}</ul>
+        : videColonne(lot.length ? "Les relances du jour sont faites." : "Aucune relance au programme aujourd'hui.")}
+      {groupes.map(([mot, lignes, depuis]) => (
+        <React.Fragment key={mot}>
+          {intercalaire(mot)}
+          <ul className="m-0 list-none p-0">{lignes.map((x, k) => ligne(x, depuis + k, { aVenir: true }))}</ul>
+        </React.Fragment>
+      ))}
+      {!groupes.length && <>{intercalaire("Ensuite")}{videColonne("Aucune autre relance prévue pour l'instant.")}</>}
+    </>
+  );
+}
+
 export function ColonneDroite({ agences = [], rang = null, restantes = null }) {
   const navigate = useNavigate();
   const [vue, setVue] = useState(vueGardee);
@@ -485,32 +535,11 @@ export function ColonneDroite({ agences = [], rang = null, restantes = null }) {
   const ecart = restantes != null ? Math.max(0, restantes - file.length) : 0;
   const lot = mr?.lot || [];
   const faites = lot.filter((x) => x.fait).length;
-  const jour = lot.filter((x) => !x.fait);
-  // Celles d'après, jour par jour ; sans aucune en vue, l'écran le dit (en local, des exemples montrent le dessin).
-  const apres = mr?.suivantes?.length ? mr.suivantes : relancesEssai(mr?.jour);
-  const groupes = groupesParJour(apres, mr?.jour, jour.length);
   const choisir = (v) => { vueGardee = v; setVue(v); };
   const apercu = useApercu();
-  const ouvrir = (cle) => navigate(`${createPageUrl("Prospection")}?relances=1&cle=${encodeURIComponent(cle)}`);
-  const relance = (x, n, k, { aVenir = false } = {}) => {
-    const motif = typeof x.motif === "string" ? x.motif : x.motif?.libelle || null;
-    const titre = [x.nom || x.agence, x.agence !== x.nom && x.nom ? x.agence : null, x.ville, motif ? String(motif).toLowerCase() : null].filter(Boolean).join(" · ");
-    const contenu = (
-      <>
-        <span className="w-6 flex-none font-titre tabular-nums text-ardoise">{n}</span>
-        <span className="min-w-0 flex-1 truncate text-encre">{x.nom || x.agence}</span>
-      </>
-    );
-    return (
-      <li key={x.cle} title={x.agence_id ? undefined : titre} className={aVenir ? ligneColonne(k) : undefined}
-        {...apercu.ligne({ cle: x.cle, agence_id: x.agence_id, nom: x.nom || x.agence, ville: String(x.ville || "").replace(/ \d+$/, "") || null, etat: motif, relance: true, duJour: !aVenir })}>
-        {aVenir ? contenu : <button type="button" onClick={() => ouvrir(x.cle)} className={ligneColonne(k)}>{contenu}</button>}
-      </li>
-    );
-  };
+  const ouvrir = (cle) => navigate(adresseRelance(cle));
   // Sous l'aperçu, la liste s'efface en gardant sa place et son défilement.
   const voile = `transition-[opacity,visibility] duration-200 ${apercu.vu ? "invisible opacity-0" : ""}`;
-  const vide = (texte) => <p className="m-0 border-t border-divider px-3 py-2.5 text-[14px] leading-[22px] text-ardoise">{texte}</p>;
   return (
     <section className="relative flex min-h-0 flex-col max-xl:max-h-[520px] xl:absolute xl:inset-0" aria-label="À suivre et relances" {...apercu.zone}>
       {apercu.vu && <ApercuAgence key={apercu.vu.cle} x={apercu.vu} onFermer={apercu.fermer} onOuvrir={apercu.vu.duJour ? () => ouvrir(apercu.vu.cle) : null} />}
@@ -524,7 +553,7 @@ export function ColonneDroite({ agences = [], rang = null, restantes = null }) {
           ? <span className="k-section-info ml-auto tabular-nums" title={ecart > 0 ? `${ecart} ${pl(ecart, "agence")} de côté pour l'instant : passée${ecart > 1 ? "s" : ""} à demain, tenue${ecart > 1 ? "s" : ""} par un collègue ou déjà en contact sans relance due` : undefined}>{file.length}</span>
           : lot.length > 0 && <span className="k-section-info ml-auto tabular-nums" title="Faites aujourd'hui, sur les relances du jour"><span className={faites >= lot.length ? "text-pos" : "text-encre"}>{faites}</span> / {lot.length}</span>}
       </div>
-      <div key={vue} role="tabpanel" aria-label={vue === "suivre" ? "À suivre" : "Relances"} {...apercu.liste} className={`min-h-0 flex-auto overflow-y-auto overscroll-contain pb-8 duration-300 animate-in fade-in-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${voile}`} style={{ maskImage: FONDU_BAS, WebkitMaskImage: FONDU_BAS }}>
+      <div key={vue} role="tabpanel" aria-label={vue === "suivre" ? "À suivre" : "Relances"} {...apercu.liste} className={`min-h-0 flex-auto duration-300 animate-in fade-in-0 ${DEFILE} ${voile}`} style={{ maskImage: FONDU_BAS, WebkitMaskImage: FONDU_BAS }}>
         {vue === "suivre" ? (
           file.length ? (
             <ul className="m-0 list-none p-0">
@@ -538,89 +567,39 @@ export function ColonneDroite({ agences = [], rang = null, restantes = null }) {
                 );
               })}
             </ul>
-          ) : vide("Plus personne après celle-ci.")
-        ) : !mr ? null : (
-          <>
-            {jour.length ? <ul className="m-0 list-none p-0">{jour.map((x, k) => relance(x, k + 1, k))}</ul>
-              : vide(faites ? "Les relances du jour sont faites." : "Aucune relance au programme aujourd'hui.")}
-            {groupes.map(([mot, lignes, depuis]) => (
-              <React.Fragment key={mot}>
-                <h4 className="m-0 px-3 pb-2 pt-5 text-[13px] font-normal leading-[18px] text-ardoise">{mot}</h4>
-                <ul className="m-0 list-none p-0">{lignes.map((x, k) => relance(x, depuis + k + 1, depuis + k, { aVenir: true }))}</ul>
-              </React.Fragment>
-            ))}
-            {!groupes.length && <><h4 className="m-0 px-3 pb-2 pt-5 text-[13px] font-normal leading-[18px] text-ardoise">Ensuite</h4>{vide("Aucune autre relance prévue pour l'instant.")}</>}
-          </>
-        )}
+          ) : videColonne("Plus personne après celle-ci.")
+        ) : mr ? <ListeRelances mr={mr} apercu={apercu} onOuvrir={ouvrir} /> : null}
       </div>
     </section>
   );
 }
 
-/** Une relance en ligne : sa tête, son nom, « agence · motif », le rond du geste (téléphone, e-mail, coche si faite). */
-function LigneRelance({ x, k, courante = null, onOuvrir }) {
-  const motif = typeof x.motif === "string" ? x.motif : x.motif?.libelle || null;
-  const enCours = courante && x.cle === courante && !x.fait;
-  // Le rond dit le geste (4 déc. 2026, maquette) : l'e-mail pour une relance par mail, le téléphone sinon.
-  const parMail = /mail/i.test(motif || "");
-  // Sa photo, sinon en local une tête d'essai (en partant de la fin, pour ne pas reprendre celles des clients).
-  const photo = x.photo || (tetesEssai() ? teteEssai(7 - k) : null);
-  const contenu = (
-    <>
-      <span aria-hidden className={`grid h-[38px] w-[38px] flex-none place-items-center overflow-hidden rounded-full bg-ctl text-[13px] ${x.fait ? "text-ardoise opacity-60" : "text-craie"}`}>
-        {photo ? <img src={photo} alt="" className="h-full w-full object-cover object-[50%_18%]" /> : initiales(x.nom || x.agence)}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className={`block truncate text-[15px] leading-[22px] ${x.fait ? "text-ardoise line-through decoration-ardoise" : "text-encre"}`}>{x.nom || x.agence}</span>
-        <span className="block truncate text-[13px] leading-[18px] text-ardoise">{[x.agence && x.agence !== x.nom ? x.agence : null, motif ? String(motif).toLowerCase() : null].filter(Boolean).join(" · ")}</span>
-      </span>
-      {/* Celle qu'on a ouverte : « En cours » en pastille blanche (maquette Klocka-page-relances, 4 déc. 2026). */}
-      {enCours && <span className="inline-flex h-6 flex-none items-center rounded-full bg-encre px-2.5 text-[12px] text-on-inverse">En cours</span>}
-      {!enCours && (
-        <span className={`grid h-8 w-8 flex-none place-items-center rounded-full ${x.fait ? "bg-[var(--k-pos-tint)] text-pos" : "bg-ctl text-encre"}`}>
-          {x.fait ? <Check className="h-4 w-4" strokeWidth={2} /> : parMail ? <Mail className="h-4 w-4" strokeWidth={1.8} /> : <Phone className="h-4 w-4" strokeWidth={1.8} />}
-        </span>
-      )}
-    </>
-  );
-  const classe = `flex w-full flex-none items-center gap-3 px-[22px] text-left h-[74px] ${k ? "border-t border-trait" : ""} ${enCours ? "!bg-encre/[0.05]" : ""}`;
-  if (!onOuvrir) return <div className={classe}>{contenu}</div>;
-  return (
-    <button type="button" onClick={() => onOuvrir(x.cle)} title="Ouvrir la relance" className={`${classe} transition-colors hover:bg-encre/[0.025]`} style={{ background: "transparent" }}>
-      {contenu}
-    </button>
-  );
-}
-
 /**
- * La page Relances, à droite (maquette Klocka-page-relances, 4 déc. 2026) : « Relances restantes », les relances du lot
- * du jour, celle ouverte en tête marquée « En cours », puis les autres à faire, puis les faites (barrées) ; le compte dit
- * combien il en reste sur le lot. Un clic ouvre la relance. `etire` : la carte prend la hauteur qui reste.
+ * La page Relances, à droite : « Relances restantes », la liste « Relances » de la Prospection (7 déc. 2026, Jules : « que
+ * les relances restantes soient comme dans Relances sur la page Prospection ») : même tableau, jours d'après, aperçu au
+ * survol. Celle qu'on a ouverte garde sa place, marquée « En cours ». La liste défile dans sa hauteur, l'historique reste
+ * dessous. `sansTitre` : la liste seule. `enAppel` : rien ne s'ouvre, changer de relance couperait l'appel en cours.
  */
-// `enAppel` : les lignes ne s'ouvrent pas, changer de relance couperait l'appel en cours.
-export function RelancesRestantes({ courante = null, etire = false, sansTitre = false, enAppel = false }) {
+export function RelancesRestantes({ courante = null, sansTitre = false, enAppel = false }) {
   const navigate = useNavigate();
   const { data: mr } = useMesRelances();
+  const apercu = useApercu();
   if (!mr) return null;
+  const ouvrir = (cle) => navigate(adresseRelance(cle));
+  const fondu = { maskImage: FONDU_BAS, WebkitMaskImage: FONDU_BAS };
+  if (sansTitre) return <div className={`h-[270px] ${DEFILE}`} style={fondu}><ListeRelances mr={mr} courante={courante} apercu={enAppel ? null : apercu} onOuvrir={enAppel ? null : ouvrir} /></div>;
   const lot = mr.lot || [];
-  const ouverte = lot.filter((x) => x.cle === courante && !x.fait);
-  const ordre = [...ouverte, ...lot.filter((x) => !x.fait && x.cle !== courante), ...lot.filter((x) => x.fait)];
-  const reste = lot.filter((x) => !x.fait).length;
-  const ouvrir = (cle) => navigate(`${createPageUrl("Prospection")}?relances=1${cle ? `&cle=${encodeURIComponent(cle)}` : ""}`);
-  const carte = (
-    <div className={`${CARTE} ${etire ? "flex flex-auto flex-col" : ""}`}>
-      {ordre.length ? ordre.map((x, k) => <LigneRelance key={x.cle} x={x} k={k} courante={courante} onOuvrir={enAppel ? null : ouvrir} />)
-        : <p className="m-0 px-[22px] py-4 text-[14px] text-ardoise">Aucune relance au programme aujourd'hui.</p>}
-    </div>
-  );
-  if (sansTitre) return carte;
+  const voile = `transition-[opacity,visibility] duration-200 ${apercu.vu ? "invisible opacity-0" : ""}`;
   return (
-    <section className={`flex flex-col gap-3 ${etire ? "flex-auto" : ""}`} aria-label="Relances restantes">
-      <div className="flex items-baseline justify-between gap-3 px-1">
-        <h3 className="k-section-titre">Relances restantes</h3>
-        <span className="k-section-info tabular-nums">{reste} sur {lot.length}</span>
+    <section className="relative flex flex-none flex-col" aria-label="Relances restantes" {...apercu.zone}>
+      {apercu.vu && <ApercuAgence key={apercu.vu.cle} x={apercu.vu} onFermer={apercu.fermer} onOuvrir={apercu.vu.duJour ? () => ouvrir(apercu.vu.cle) : null} />}
+      <div className={`flex items-baseline justify-between gap-3 px-1 pb-3 ${voile}`}>
+        <h3 className="k-section-titre k-titre-degrade">Relances restantes</h3>
+        {lot.length > 0 && <span className="k-section-info tabular-nums">{lot.filter((x) => !x.fait).length} sur {lot.length}</span>}
       </div>
-      {carte}
+      <div {...apercu.liste} className={`h-[340px] ${DEFILE} ${voile}`} style={fondu}>
+        <ListeRelances mr={mr} courante={courante} apercu={apercu} onOuvrir={ouvrir} />
+      </div>
     </section>
   );
 }

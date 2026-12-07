@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/avis";
-import { ArrowLeft, Check, File, Folder, Loader2, Search, X } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, File, Folder, Loader2, Search, X } from "lucide-react";
 import MiniaturePiece from "@/components/preanalyse/MiniaturePiece";
 import { ouvrirGoogleDrive } from "@/components/ui/ajout-fichier";
 import { Visionneuse } from "@/components/preanalyse/AnalyseDocuments";
@@ -131,21 +131,26 @@ export function FenetreImportDrive({ dealId, type = null, titreType = null, onFe
 
 // Le même habit pour toutes les étapes (2 déc. 2026, Jules : « l'écran de chargement, la sélection des documents :
 // exactement le même style que ce qu'il y a après, et la data room ; tout dans le même style ») : un en-tête centré (le
-// grand compte, la croix et le retour en ronds), une carte pleine pour la liste, le même pied.
+// grand compte, la croix et le retour en ronds), les lignes en cartes, le même pied.
+// 7 déc. 2026 (Jules, planche, « je préfère la C », layout inchangé) : une carte pleine par ligne, 8 px entre elles, celle
+// qu'on regarde cerclée ; les cases et le bouton en blanc ; la pièce d'un bord à l'autre de sa carte.
 function EnTete({ children, onFermer, onRetour = null }) {
   return (
     <header className="relative flex flex-none flex-col items-center gap-3 px-16 pb-4 pt-6 text-center">
-      {onRetour && <button type="button" onClick={onRetour} className="absolute left-5 top-5 grid h-9 w-9 place-items-center rounded-full bg-barre text-ardoise hover:text-encre" aria-label="Revenir" title="Revenir"><ArrowLeft className="h-4 w-4" /></button>}
+      {onRetour && <button type="button" onClick={onRetour} className="absolute left-5 top-5 grid h-9 w-9 place-items-center rounded-full bg-ctl text-ardoise hover:text-encre" aria-label="Revenir" title="Revenir"><ArrowLeft className="h-4 w-4" /></button>}
       {children}
-      <button type="button" onClick={onFermer} className="absolute right-5 top-5 grid h-9 w-9 place-items-center rounded-full bg-barre text-ardoise hover:text-encre" aria-label="Fermer" title="Fermer (Échap)"><X className="h-4 w-4" /></button>
+      <button type="button" onClick={onFermer} className="absolute right-5 top-5 grid h-9 w-9 place-items-center rounded-full bg-ctl text-ardoise hover:text-encre" aria-label="Fermer" title="Fermer (Échap)"><X className="h-4 w-4" /></button>
     </header>
   );
 }
-const Compte = ({ n, sur, mot }) => <p className="m-0 text-[15px] text-ardoise"><span className="text-[34px] font-medium tabular-nums leading-none text-encre">{n}</span> / {pluriel(sur, mot)}</p>;
+const Compte = ({ n, sur, mot }) => <p className="m-0 text-[15px] text-ardoise"><span className="font-titre text-[34px] font-normal tabular-nums leading-none tracking-[-0.02em] text-encre">{n}</span> / {pluriel(sur, mot)}</p>;
 const Pied = ({ children }) => <footer className="flex flex-none flex-wrap items-center gap-4 px-6 py-5">{children}</footer>;
-const CARTE_LISTE = "min-h-0 flex-1 overflow-y-auto rounded-[16px] k-carte-fond p-2";
-const LIGNE = "flex w-full items-center gap-3 rounded-[12px] px-2.5 py-2.5 text-left transition-colors";
-const BOUTON = "inline-flex h-11 items-center gap-1.5 rounded-full bg-pervenche px-6 text-[14px] font-medium text-sur-pervenche hover:opacity-90 disabled:opacity-50";
+const CARTE = "rounded-[16px] bg-surface-pleine";
+const CARTE_LISTE = "flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto rounded-[16px]";
+const LIGNE = `flex w-full flex-none items-center gap-3 border-0 px-3.5 py-3 text-left transition-colors ${CARTE}`;
+const SURVOL = "hover:bg-[image:linear-gradient(rgb(var(--k-encre-rgb)/0.04),rgb(var(--k-encre-rgb)/0.04))]";
+const ICI = "bg-[image:linear-gradient(rgb(var(--k-encre-rgb)/0.05),rgb(var(--k-encre-rgb)/0.05))] outline outline-[1.5px] -outline-offset-[1.5px] outline-encre/[0.55]";
+const BOUTON = "k-btn k-btn--principal !px-6";
 
 // 1. Le dossier : un lien collé, ou un dossier de la liste (les plus récents d'abord, filtrés par nom).
 function ChoixDossier({ base, erreur, onChoisir, onFermer }) {
@@ -168,10 +173,10 @@ function ChoixDossier({ base, erreur, onChoisir, onFermer }) {
         <div className="flex gap-2 max-md:flex-col">
           <form className="flex flex-1 gap-2" onSubmit={(e) => { e.preventDefault(); if (lien.trim()) onChoisir({ ref: lien.trim(), nom: null }); }}>
             <input value={lien} onChange={(e) => setLien(e.target.value)} placeholder="Coller le lien du dossier Drive" aria-label="Lien du dossier Drive"
-              className="h-10 min-w-0 flex-1 rounded-full border-0 bg-barre px-4 text-[14px] text-encre outline-none placeholder:text-brume focus:ring-1 focus:ring-pervenche max-md:text-[16px]" />
-            <button type="submit" disabled={!lien.trim()} className="inline-flex h-10 flex-none items-center rounded-full bg-pervenche px-5 text-[13.5px] font-medium text-sur-pervenche hover:opacity-90 disabled:opacity-50">Ouvrir</button>
+              className="h-10 min-w-0 flex-1 rounded-full border-0 bg-ctl px-4 text-[14px] text-encre outline-none placeholder:text-brume focus:ring-1 focus:ring-encre/50 max-md:text-[16px]" />
+            <button type="submit" disabled={!lien.trim()} className="k-btn k-btn--principal !h-10 flex-none">Ouvrir</button>
           </form>
-          <label className="flex h-10 flex-1 items-center gap-2.5 rounded-full bg-barre px-4">
+          <label className="flex h-10 flex-1 items-center gap-2.5 rounded-full bg-ctl px-4">
             <Search className="h-4 w-4 flex-none text-brume" />
             <input value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Chercher un dossier par nom" aria-label="Chercher un dossier"
               className="w-full border-0 bg-transparent text-[14px] text-encre outline-none placeholder:text-brume max-md:text-[16px]" />
@@ -187,7 +192,7 @@ function ChoixDossier({ base, erreur, onChoisir, onFermer }) {
           ) : !data?.dossiers?.length ? (
             <p className="m-0 px-3 py-6 text-[13.5px] text-brume">Aucun dossier{cherche ? ` ne contient « ${cherche} »` : ""}.</p>
           ) : data.dossiers.map((d) => (
-            <button key={d.id} type="button" onClick={() => onChoisir({ ref: d.id, nom: d.nom })} className={`${LIGNE} hover:bg-relief/40`} style={{ background: "transparent" }}>
+            <button key={d.id} type="button" onClick={() => onChoisir({ ref: d.id, nom: d.nom })} className={`${LIGNE} ${SURVOL}`}>
               <Folder className="h-4 w-4 flex-none text-ardoise" />
               <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-encre">{d.nom}</span>
               <span className="flex-none text-[12.5px] text-brume">{quand(d.modifie_le)}</span>
@@ -222,9 +227,9 @@ function ContenuDossier({ base, dossier, occupe, onRetour, onImporter, onFermer 
     <>
       <EnTete onFermer={onFermer} onRetour={onRetour}>
         {data ? <Compte n={coches.length} sur={fichiers.length} mot="fichier" /> : <p className="m-0 text-[24px] leading-[1.2] text-encre">{dossier.nom || "Le dossier"}</p>}
-        <div className="inline-flex items-center gap-1 rounded-full bg-barre p-1">
+        <div className="inline-flex items-center gap-1 rounded-full bg-ctl p-1">
           <button type="button" onClick={() => setDecoches(tout ? new Set(importables.map((f) => f.drive_id)) : new Set())} aria-pressed={tout}
-            className={`h-8 rounded-full px-4 text-[13px] transition-colors ${tout ? "bg-rail-actif text-encre" : "text-craie hover:text-encre"}`} style={tout ? undefined : { background: "transparent" }}>Tout le dossier</button>
+            className={`h-8 rounded-full px-4 text-[13px] transition-colors ${tout ? "bg-seg-on text-encre" : "text-craie hover:text-encre"}`} style={tout ? undefined : { background: "transparent" }}>Tout le dossier</button>
           <span className="truncate px-3 text-[13px] text-ardoise">{data?.dossier?.nom || dossier.nom || ""}</span>
         </div>
       </EnTete>
@@ -238,13 +243,13 @@ function ContenuDossier({ base, dossier, occupe, onRetour, onImporter, onFermer 
           ) : !fichiers.length ? (
             <p className="m-0 px-3 py-6 text-[13.5px] text-brume">Ce dossier est vide.</p>
           ) : groupes.map(([chemin, liste]) => (
-            <div key={chemin || "racine"}>
-              {chemin && <p className="m-0 px-2.5 pb-1 pt-3 text-[12px] text-brume">{chemin}</p>}
+            <div key={chemin || "racine"} className="flex flex-none flex-col gap-2">
+              {chemin && <p className="m-0 px-3.5 pt-2 text-[12px] text-brume">{chemin}</p>}
               {liste.map((f) => {
                 const coche = f.importable && !decoches.has(f.drive_id);
                 return (
                   <div key={f.drive_id} onClick={() => f.importable && basculer(f.drive_id)}
-                    className={`${LIGNE} ${f.importable ? "cursor-pointer hover:bg-relief/40" : "opacity-50"}`}>
+                    className={`${LIGNE} ${f.importable ? `cursor-pointer ${SURVOL}` : "opacity-50"}`}>
                     <CaseP coche={coche} onClick={f.importable ? () => basculer(f.drive_id) : null} label={`${coche ? "Décocher" : "Cocher"} ${f.nom}`} />
                     <File className="h-4 w-4 flex-none text-ardoise" strokeWidth={1.7} />
                     <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-encre" title={f.nom}>{f.nom}</span>
@@ -267,11 +272,11 @@ function ContenuDossier({ base, dossier, occupe, onRetour, onImporter, onFermer 
   );
 }
 
-/** La case à cocher des étapes, en pervenche ; sans `onClick`, elle n'est que montrée. */
+/** La case à cocher des étapes, blanche comme le bouton principal ; sans `onClick`, elle n'est que montrée. */
 function CaseP({ coche, onClick = null, label }) {
   return (
     <button type="button" role="checkbox" aria-checked={coche} aria-label={label} disabled={!onClick} onClick={(ev) => { ev.stopPropagation(); onClick?.(); }}
-      className={`grid h-5 w-5 flex-none place-items-center rounded-[6px] border transition-colors ${coche ? "border-pervenche bg-pervenche text-sur-pervenche" : "border-bord-vif text-transparent"} disabled:cursor-default`}>
+      className={`grid h-5 w-5 flex-none place-items-center rounded-[6px] border transition-colors ${coche ? "border-transparent bg-[var(--k-inverse)] text-[var(--k-on-inverse)]" : "border-bord-vif text-transparent"} disabled:cursor-default`}>
       <Check className="h-3.5 w-3.5" strokeWidth={3} />
     </button>
   );
@@ -347,8 +352,8 @@ export function Relecture({ imp, cases, base, onRecommencer, onFini, onFermer = 
           {imp.total == null ? <p className="m-0 text-[24px] leading-[1.2] text-encre">Le contenu du dossier…</p> : <Compte n={lus} sur={aLire} mot="document" />}
           <div className="flex w-[min(420px,80vw)] gap-1" aria-hidden>
             {aLire <= 40
-              ? Array.from({ length: Math.max(aLire, 1) }, (_, i) => <span key={i} className={`h-1.5 flex-1 rounded-full transition-colors duration-500 ${i < lus ? "bg-pervenche" : "bg-relief"}`} />)
-              : <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-relief"><span className="block h-full rounded-full bg-pervenche transition-[width] duration-500" style={{ width: `${Math.round((lus / aLire) * 100)}%` }} /></span>}
+              ? Array.from({ length: Math.max(aLire, 1) }, (_, i) => <span key={i} className={`h-1.5 flex-1 rounded-full transition-colors duration-500 ${i < lus ? "bg-encre" : "bg-relief"}`} />)
+              : <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-relief"><span className="block h-full rounded-full bg-encre transition-[width] duration-500" style={{ width: `${Math.round((lus / aLire) * 100)}%` }} /></span>}
           </div>
           <p className="m-0 text-[13px] text-ardoise">{imp.dossier?.nom || "Le dossier Drive"}</p>
         </EnTete>
@@ -361,9 +366,9 @@ export function Relecture({ imp, cases, base, onRecommencer, onFini, onFermer = 
                 const saute = ["ecarte", "deja", "non_choisi"].includes(f.etat);
                 const ici = enCours?.id === f.id;
                 return (
-                  <div key={f.id} className={`${LIGNE} ${ici ? "bg-rail-actif" : ""}`}>
-                    <span className={`grid h-5 w-5 flex-none place-items-center rounded-full ${fait ? "bg-pervenche text-sur-pervenche" : ""}`}>
-                      {fait ? <Check className="h-3 w-3" strokeWidth={3} /> : ici ? <Loader2 className="h-4 w-4 animate-spin text-pervenche" /> : <span className={`h-1.5 w-1.5 rounded-full ${saute ? "bg-transparent" : "bg-brume"}`} />}
+                  <div key={f.id} className={`${LIGNE} ${ici ? ICI : ""}`}>
+                    <span className={`grid h-5 w-5 flex-none place-items-center rounded-full ${fait ? "bg-[var(--k-inverse)] text-[var(--k-on-inverse)]" : ""}`}>
+                      {fait ? <Check className="h-3 w-3" strokeWidth={3} /> : ici ? <Loader2 className="h-4 w-4 animate-spin text-encre" /> : <span className={`h-1.5 w-1.5 rounded-full ${saute ? "bg-transparent" : "bg-brume"}`} />}
                     </span>
                     <span className={`min-w-0 flex-1 truncate text-[13.5px] font-medium ${saute ? "text-brume" : "text-encre"}`} title={f.nom_origine}>{f.nom_origine}</span>
                     <span className="flex-none text-[12px] text-brume">{saute ? (f.raison || "Reste dans le Drive") : fait ? "Lu" : ici ? "Lecture…" : f.chemin || ""}</span>
@@ -372,13 +377,13 @@ export function Relecture({ imp, cases, base, onRecommencer, onFini, onFermer = 
               })}
             </div>
           </div>
-          <div className="flex min-h-[420px] flex-col items-center justify-center gap-3 rounded-[16px] k-carte-fond max-lg:hidden">
+          <div className={`flex min-h-[420px] flex-col items-center justify-center gap-3 ${CARTE} max-lg:hidden`}>
             <Loader2 className="h-5 w-5 animate-spin text-ardoise" />
             <p className="m-0 text-[13px] text-ardoise">La première pièce s'ouvrira ici.</p>
           </div>
         </div>
         <Pied>
-          <button type="button" onClick={onRecommencer} className="text-[13.5px] text-alerte hover:underline" style={{ background: "transparent" }}>Tout annuler</button>
+          <button type="button" onClick={onRecommencer} className="text-[13.5px] text-ardoise transition-colors hover:text-alerte" style={{ background: "transparent" }}>Tout annuler</button>
           <span className="min-w-0 flex-1 text-[12.5px] text-ardoise">Le bouton de la Data Room rouvre cette fenêtre où elle en est.</span>
           {imp.statut === "interrompu" && <button type="button" onClick={onRecommencer} className={BOUTON}>Recommencer</button>}
         </Pied>
@@ -406,10 +411,9 @@ export function Relecture({ imp, cases, base, onRecommencer, onFini, onFermer = 
     <>
       <EnTete onFermer={onFermer}>
         <Compte n={gardes.length} sur={imp.total ?? fichiers.length} mot="document" />
-        <div className="inline-flex flex-wrap items-center gap-1 rounded-full bg-barre p-1" role="tablist">
+        <div className="k-seg max-md:!h-auto max-md:flex-wrap max-md:justify-center max-md:!rounded-[20px]">
           {[["importees", "Importées", importees.length], ["non", "Non importées", nonImportees.length], ["deja", "Déjà dans la Data Room", dejaLa.length]].map(([id, mot, n]) => (
-            <button key={id} type="button" role="tab" aria-selected={onglet === id} onClick={() => { setOnglet(id); setOuvert(null); }}
-              className={`h-8 rounded-full px-4 text-[13px] transition-colors ${onglet === id ? "bg-rail-actif text-encre" : "text-craie hover:text-encre"}`} style={onglet === id ? undefined : { background: "transparent" }}>{mot} · {n}</button>
+            <button key={id} type="button" aria-pressed={onglet === id} onClick={() => { setOnglet(id); setOuvert(null); }}>{mot} · {n}</button>
           ))}
         </div>
       </EnTete>
@@ -425,9 +429,9 @@ export function Relecture({ imp, cases, base, onRecommencer, onFini, onFermer = 
               const part = partants.has(f.id);
               return (
                 <div key={f.id} onClick={() => !lecture && setOuvert(f.id)}
-                  className={`flex items-start gap-3 overflow-hidden rounded-[12px] px-2.5 transition-all duration-300 ${part ? "max-h-0 -translate-x-3 py-0 opacity-0" : "max-h-40 py-2.5"} ${f.ajoute_le && importee ? "animate-in fade-in slide-in-from-top-2 duration-500" : ""} ${lecture ? "cursor-default" : "cursor-pointer"} ${ici ? "bg-rail-actif" : "hover:bg-relief/40"} ${importee && !lecture && !v.garde ? "opacity-50" : ""}`}>
-                  <span className="mt-2">
-                    {lecture ? <Loader2 className="h-5 w-5 animate-spin text-pervenche" />
+                  className={`flex flex-none items-center gap-3 overflow-hidden px-3.5 ${CARTE} transition-all duration-300 ${part ? "max-h-0 -translate-x-3 py-0 opacity-0" : "max-h-40 py-3"} ${f.ajoute_le && importee ? "animate-in fade-in slide-in-from-top-2 duration-500" : ""} ${lecture ? "cursor-default" : "cursor-pointer"} ${ici ? ICI : SURVOL} ${importee && !lecture && !v.garde ? "opacity-50" : ""}`}>
+                  <span className="flex-none">
+                    {lecture ? <Loader2 className="h-5 w-5 animate-spin text-encre" />
                       : <CaseP coche={!!v.garde} onClick={importee ? () => poser(f.id, { garde: !v.garde }) : onglet === "non" && importable(f) ? () => importerRestee(f) : null} label={importee ? `${v.garde ? "Enlever" : "Garder"} ${f.nom_origine}` : `Importer ${f.nom_origine}`} />}
                   </span>
                   <MiniaturePiece url={importee && !lecture ? f.url : null} largeur={30} />
@@ -438,24 +442,27 @@ export function Relecture({ imp, cases, base, onRecommencer, onFini, onFermer = 
                           <form className="flex h-8 md:w-[190px] md:flex-none" onSubmit={(e) => { e.preventDefault(); creerType(); }}>
                             <input autoFocus value={nouveauType.texte} onChange={(e) => setNouveauType({ id: f.id, texte: e.target.value })} placeholder="Nom du type" aria-label="Nom du nouveau type"
                               onKeyDown={(e) => { if (e.key === "Escape") setNouveauType(null); }} onBlur={() => { if (!String(nouveauType.texte || "").trim()) setNouveauType(null); }}
-                              className="h-8 min-w-0 flex-1 rounded-l-full border-0 bg-barre-relief px-3 text-[13px] font-medium text-encre outline-none placeholder:text-brume max-md:text-[16px]" />
-                            <button type="submit" disabled={creation} aria-label="Créer le type" className="grid h-8 w-9 flex-none place-items-center rounded-r-full bg-pervenche text-sur-pervenche disabled:opacity-60">
+                              className="h-8 min-w-0 flex-1 rounded-l-full border-0 bg-ctl px-3 text-[13px] text-encre outline-none placeholder:text-brume max-md:text-[16px]" />
+                            <button type="submit" disabled={creation} aria-label="Créer le type" className="grid h-8 w-9 flex-none place-items-center rounded-r-full bg-[var(--k-inverse)] text-[var(--k-on-inverse)] disabled:opacity-60">
                               {creation ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" strokeWidth={3} />}
                             </button>
                           </form>
                         ) : (
+                          <span className="relative md:w-[150px] md:flex-none">
                           <select value={v.type || "autre"} onChange={(e) => (e.target.value === "__nouveau__" ? setNouveauType({ id: f.id, texte: "" }) : poser(f.id, { type: e.target.value }))} disabled={!v.garde} aria-label={`Case de ${f.nom_origine}`}
                             onFocus={() => setOuvert(f.id)}
-                            className="h-8 rounded-full border-0 bg-barre-relief px-3 text-[13px] font-medium text-encre outline-none md:w-[150px] md:flex-none">
+                            className="h-8 w-full cursor-pointer appearance-none text-ellipsis rounded-full border-0 bg-ctl bg-none pl-3 pr-7 text-[13px] text-encre outline-none transition-colors hover:bg-seg-on focus-visible:bg-seg-on max-md:text-[16px]">
                             {toutesCases.filter((c) => c.id !== "autre" || (v.type || "autre") === "autre").map((c) => <option key={c.id} value={c.id}>{c.id === "autre" ? "Sans type" : c.titre}</option>)}
                             <option value="__nouveau__">+ Ajouter un type…</option>
                           </select>
+                          <ChevronDown aria-hidden className="pointer-events-none absolute right-2.5 top-2.5 h-3 w-3 text-ardoise" />
+                          </span>
                         )}
                         <input value={v.nom} onChange={(e) => poser(f.id, { nom: e.target.value })} disabled={!v.garde} aria-label={`Nom de ${f.nom_origine}`} onFocus={() => setOuvert(f.id)}
-                          className="h-8 min-w-0 flex-1 rounded-[10px] border-0 bg-barre px-3 text-[13.5px] font-medium text-encre outline-none focus:ring-1 focus:ring-pervenche max-md:text-[16px]" />
+                          className="h-8 min-w-0 flex-1 text-ellipsis rounded-[10px] border-0 bg-transparent px-3 text-[14px] text-encre outline-none transition-colors focus:bg-ctl max-md:text-[16px]" />
                       </div>
                     ) : (
-                      <p className="m-0 truncate pt-1.5 text-[13.5px] font-medium text-encre" title={f.nom_origine}>{f.nom_origine}</p>
+                      <p className="m-0 truncate text-[14px] text-encre" title={f.nom_origine}>{f.nom_origine}</p>
                     )}
                     {/* Sous les deux champs d'une pièce importée, plus de ligne grise (2 déc. 2026, Jules) ; les autres onglets gardent leur raison. */}
                     {(lecture || !importee) && (
@@ -470,18 +477,18 @@ export function Relecture({ imp, cases, base, onRecommencer, onFini, onFermer = 
           </div>
         </div>
         {/* La pièce ouverte, à droite : la première d'office. */}
-        <div className="flex min-h-[420px] flex-col overflow-hidden rounded-[16px] k-carte-fond max-lg:hidden">
+        <div className={`relative flex min-h-[420px] flex-col overflow-hidden ${CARTE} max-lg:hidden`}>
           {vue ? (
             <>
-              {/* Le nom est déjà à gauche (2 déc. 2026, Jules) : au-dessus de la pièce, « Ouvrir » seul. */}
-              <div className="flex justify-end px-4 pb-2 pt-3">
-                <a href={vue.url ? vue.url : surDrive(vue)} target="_blank" rel="noopener noreferrer" className="flex-none text-[13px] text-pervenche hover:underline">Ouvrir</a>
+              {/* Le nom est déjà à gauche (2 déc. 2026, Jules) : sur la pièce, « Ouvrir » seul, en verre sombre comme le zoom. */}
+              <div className="absolute right-3 top-3 z-20">
+                <a href={vue.url ? vue.url : surDrive(vue)} target="_blank" rel="noopener noreferrer" className="k-verre-doc inline-flex h-9 items-center rounded-full px-4 text-[13px] no-underline">Ouvrir</a>
               </div>
-              <div className="min-h-0 flex-1 px-4 pb-4">
+              <div className="min-h-0 flex-1">
                 {vue.url ? (
-                  <Visionneuse key={vue.id} extraction={{ document_url: vue.url, document_nom: onglet === "importees" ? val(vue).nom : vue.nom_origine, document_mime: vue.mime }} sansCadre sansEnTete hauteur="h-full min-h-[380px]" />
+                  <Visionneuse key={vue.id} extraction={{ document_url: vue.url, document_nom: onglet === "importees" ? val(vue).nom : vue.nom_origine, document_mime: vue.mime }} sansCadre sansEnTete bordABord hauteur="h-full min-h-[380px]" />
                 ) : vue.drive_id ? (
-                  <iframe key={vue.id} title={vue.nom_origine} src={`https://drive.google.com/file/d/${encodeURIComponent(vue.drive_id)}/preview`} className="h-full min-h-[380px] w-full rounded-[10px] border-0 bg-relief" allow="autoplay" />
+                  <iframe key={vue.id} title={vue.nom_origine} src={`https://drive.google.com/file/d/${encodeURIComponent(vue.drive_id)}/preview`} className="h-full min-h-[380px] w-full border-0 bg-relief" allow="autoplay" />
                 ) : <p className="m-0 py-8 text-center text-[13px] text-brume">Pas d'aperçu.</p>}
               </div>
             </>
@@ -489,7 +496,7 @@ export function Relecture({ imp, cases, base, onRecommencer, onFini, onFermer = 
         </div>
       </div>
       <Pied>
-        <button type="button" onClick={onRecommencer} disabled={valider.isPending} className="text-[13.5px] text-alerte hover:underline" style={{ background: "transparent" }}>Tout annuler</button>
+        <button type="button" onClick={onRecommencer} disabled={valider.isPending} className="text-[13.5px] text-ardoise transition-colors hover:text-alerte" style={{ background: "transparent" }}>Tout annuler</button>
         <span className="flex-1" />
         <button type="button" onClick={() => valider.mutate()} disabled={!gardes.length || valider.isPending} className={BOUTON}>
           {valider.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Ajouter {pluriel(gardes.length, "pièce")} à la Data Room

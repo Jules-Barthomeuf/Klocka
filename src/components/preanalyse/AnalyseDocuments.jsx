@@ -171,7 +171,8 @@ function PageRendue({ doc, n, largeur, taille, marques, premiere, onRef }) {
 
 // `unePage` : la page du passage seule, entière dans le cadre (26 nov. 2026, Jules : « on ne doit voir qu'une page, là
 // c'est beaucoup trop long ») ; le zoom reste.
-export function PagePdfSurlignee({ url, page: pageDite = null, citation = null, unePage = false, transparent = false }) {
+// `bordABord` (7 déc. 2026, la relecture de l'import) : la page remplit sa carte, sans marge autour.
+export function PagePdfSurlignee({ url, page: pageDite = null, citation = null, unePage = false, transparent = false, bordABord = false }) {
   const cadre = useRef(null);
   const pages = useRef([]);
   const premiere = useRef(null);
@@ -265,7 +266,7 @@ export function PagePdfSurlignee({ url, page: pageDite = null, citation = null, 
   // Une page seule : assez petite pour tenir entière, en largeur comme en hauteur (24 px de marge en haut et en bas).
   const base = unePage && tailleUne && hauteurCadre
     ? Math.max(200, Math.min(largeurCadre - 34, ((hauteurCadre - 48) * tailleUne.w) / tailleUne.h))
-    : Math.max(280, largeurCadre - 34);
+    : Math.max(280, largeurCadre - (bordABord ? 0 : 34));
   const largeur = Math.round(base * zoom);
   // On arrive sur le passage (ou la page dite), une fois la page posée.
   const amene = useRef(null);
@@ -340,7 +341,7 @@ export function PagePdfSurlignee({ url, page: pageDite = null, citation = null, 
       ) : !doc || !largeurCadre ? (
         <div className="grid h-full min-h-[200px] place-items-center"><Loader2 className="h-5 w-5 animate-spin text-brume" /></div>
       ) : (
-        <div className={`flex w-max min-w-full flex-col items-center gap-3 px-4 ${unePage ? "py-6" : "pb-6 pt-14"}`}>
+        <div className={`flex w-max min-w-full flex-col items-center gap-3 ${bordABord ? "" : `px-4 ${unePage ? "py-6" : "pb-6 pt-14"}`}`}>
           {tailles.map((t, i) => (unePage && i !== cible.page - 1 ? null :
             <PageRendue key={i} doc={doc} n={i + 1} largeur={largeur} taille={t} marques={cible.page === i + 1 ? cible.marques : []}
               premiere={cible.page === i + 1 ? premiere : undefined} onRef={(el) => { pages.current[i] = el; }} />
@@ -485,7 +486,7 @@ export const nomLisible = (nom) => String(nom || "")
 // `enTeteCarte` : l'en-tête à la taille d'un titre de carte, à côté d'une carte (26 nov. 2026, Jules : « de la même
 // taille que La clause »). `sansCadre` : posée dans la carte d'un autre (la clause et sa pièce dans un seul cadre).
 // `sansEnTete` : la page seule, ni nom, ni page, ni Document / Texte, ni Plein écran (26 nov. 2026, Jules : « enlève tout ça »).
-export function Visionneuse({ extraction, ligne, onFermer, dealId = null, hauteur = null, enTeteCarte = false, sansCadre = false, sansEnTete = false, unePage = false }) {
+export function Visionneuse({ extraction, ligne, onFermer, dealId = null, hauteur = null, enTeteCarte = false, sansCadre = false, sansEnTete = false, unePage = false, bordABord = false }) {
   const page = ligne?.page || null;
   // Le document est rapporté par le client authentifié, puis affiché depuis la
   // mémoire du navigateur. Un <iframe src="/uploads/…"> n'emporte ni le jeton
@@ -568,7 +569,7 @@ export function Visionneuse({ extraction, ligne, onFermer, dealId = null, hauteu
           <p className="m-0 text-[12.5px] text-brume">Il a peut-être été supprimé du dossier, ou votre session a expiré.</p>
         </div>
       ) : estPdf && local?.url ? (
-        <PagePdfSurlignee url={local.url} page={page} citation={ligne?.citation || null} unePage={unePage} />
+        <PagePdfSurlignee url={local.url} page={page} citation={ligne?.citation || null} unePage={unePage} transparent={bordABord} bordABord={bordABord} />
       ) : affichable ? (
         <>
           <iframe

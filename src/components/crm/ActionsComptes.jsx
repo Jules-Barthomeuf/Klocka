@@ -21,7 +21,7 @@ export default function ActionsComptes({ singulier }) {
       <button
         type="button"
         onClick={() => setFamilles((f) => !f)}
-        className={`inline-flex h-8 items-center gap-2 rounded-full border px-4 text-[14px] transition-colors ${familles ? "border-transparent bg-rail-actif text-encre" : "border-trait text-craie hover:text-encre"}`}
+        className={`inline-flex h-8 items-center gap-2 rounded-full border px-4 text-[14px] transition-colors ${familles ? "border-transparent bg-rail-actif text-encre" : "border-trait text-encre hover:bg-ctl"}`}
         style={familles ? undefined : { background: "transparent" }}
       >
         {familles ? <X className="h-4 w-4" /> : <Users className="h-4 w-4" />} Familles

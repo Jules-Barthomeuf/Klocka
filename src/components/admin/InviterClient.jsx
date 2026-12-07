@@ -66,7 +66,7 @@ export default function InviterClient({ onCree, compact = false } = {}) {
     return (
       <button
         onClick={() => setOuvert(true)}
-        className={`inline-flex items-center gap-2 rounded-full bg-menthe text-[14px] text-sur-menthe transition-colors hover:bg-menthe-survol ${compact ? "h-8 px-4" : "h-11 px-5"}`}
+        className={`inline-flex items-center gap-2 rounded-full text-[14px] transition-colors ${compact ? "h-8 bg-ctl px-4 text-encre hover:bg-seg-on" : "h-11 bg-menthe px-5 text-sur-menthe hover:bg-menthe-survol"}`}
       >
         <UserPlus className="h-4 w-4" /> Inviter
       </button>

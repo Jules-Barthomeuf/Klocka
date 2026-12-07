@@ -1,0 +1,51 @@
+/* Le CRM (7 déc. 2026, Jules : « voici le CRM que je veux », sa maquette de la page Clients). Les mesures viennent d'elle. */
+
+/* « CRM › Clients » : chaque mot s'éteint en descendant, la page en encre, « CRM » en gris. */
+.k-crm-titre { padding-bottom: .08em !important; color: transparent; -webkit-background-clip: text; background-clip: text; background-image: linear-gradient(180deg, rgb(var(--k-encre-rgb)) 28%, rgb(var(--k-encre-rgb) / .55) 92%); }
+.k-crm-titre--racine { background-image: linear-gradient(180deg, rgb(var(--k-ardoise-rgb)) 20%, rgb(var(--k-ardoise-rgb) / .5) 92%); cursor: pointer; transition: filter .15s; }
+.k-crm-titre--racine:hover { filter: brightness(1.4); }
+
+/* Les couleurs des choix : le CRM les garde, le reste de la plateforme est en gris, vert et rouge (index.css). */
+html.k-page-crm:not([data-theme="clair"]) {
+  --k-statut-bleu-rgb: 155 182 255; --k-statut-menthe-rgb: 143 224 191; --k-statut-ambre-rgb: 245 185 113; --k-statut-corail-rgb: 240 166 158;
+  --k-statut-lavande-rgb: 201 184 255; --k-statut-turquoise-rgb: 134 210 211; --k-statut-orchidee-rgb: 240 163 198; --k-statut-gris-rgb: 176 178 175;
+}
+html.k-page-crm[data-theme="clair"] {
+  --k-statut-bleu-rgb: 45 96 178; --k-statut-menthe-rgb: 47 122 85; --k-statut-ambre-rgb: 138 90 18; --k-statut-corail-rgb: 184 65 47;
+  --k-statut-lavande-rgb: 94 99 196; --k-statut-turquoise-rgb: 31 122 123; --k-statut-orchidee-rgb: 138 63 148; --k-statut-gris-rgb: 92 95 107;
+}
+.k-crm-choix { display: inline-flex; max-width: 100%; align-items: center; gap: 7px; height: 26px; padding: 0 10px; border-radius: 999px; font-size: 13px; white-space: nowrap; background: color-mix(in srgb, currentColor 12%, transparent); }
+
+/* Les initiales d'une personne, six teintes qui tournent le long du tableau. */
+.k-crm-initiales { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 999px; background: #f5b971; color: #111113; font-size: 13px; font-weight: 600; }
+.k-crm-initiales[data-teinte="1"] { background: #9bb6ff; }
+.k-crm-initiales[data-teinte="2"] { background: #8fe0bf; }
+.k-crm-initiales[data-teinte="3"] { background: #f0a3c6; }
+.k-crm-initiales[data-teinte="4"] { background: #c9b8ff; }
+.k-crm-initiales[data-teinte="5"] { background: #e6e6ea; }
+
+/* Le tableau, posé sur la page (même jour, Jules : « voici le style du tableau ») : des lignes de 60 px aux coins de 16, qui
+   se touchent, une sur deux sous un voile ; un filet continu entre les colonnes (pas entre la case et le nom) et sous leurs
+   noms. Le fond va sur les cases : une ligne de tableau ne s'arrondit pas. */
+html.k-page-crm .k-tableau-crm { overflow: visible; }
+html.k-page-crm .k-tableau-crm table { border-spacing: 0; }
+html.k-page-crm .k-tableau-crm tr > :nth-child(n + 3) { border-left: 1px solid var(--k-bord-doux); }
+html.k-page-crm .k-tableau-crm thead th { border-bottom: 1px solid var(--k-bord-doux); }
+html.k-page-crm .k-tableau-crm td { transition: background-color .25s; }
+html.k-page-crm .k-tableau-crm tbody tr:nth-child(even) > td { background-color: rgb(var(--k-encre-rgb) / .035); }
+html.k-page-crm .k-tableau-crm tbody tr:nth-child(n):hover > td { background-color: rgb(var(--k-encre-rgb) / .065); }
+html.k-page-crm .k-tableau-crm tbody tr[data-choisie]:nth-child(n) > td { background-color: rgb(var(--k-encre-rgb) / .11); }
+html.k-page-crm .k-tableau-crm td:first-child { border-radius: 16px 0 0 16px; }
+html.k-page-crm .k-tableau-crm td:last-child { border-radius: 0 16px 16px 0; }
+/* Les noms des colonnes restent en haut : transparents au repos, sur le fond de la page dès qu'on défile. */
+html.k-page-crm .k-tableau-crm thead th { background: transparent; }
+html.k-page-crm .k-crm-defile[data-defile] .k-tableau-crm thead th { background: rgb(var(--k-fond-rgb)); }
+
+/* La barre de Klocka réduite à ses icônes, un filet à sa droite, la page ouverte dans un carré de 40 px. */
+@media (min-width: 768px) {
+  html.k-page-crm .k-barre-laterale { border-right: 1px solid var(--k-divider) !important; }
+  html.k-page-crm .k-barre-laterale a.w-9 { width: 40px; height: 40px; margin-inline: -4px; border-radius: 12px; }
+  html.k-page-crm .k-barre-laterale .border-t { border-top: 0; }
+  html.k-page-crm .k-barre-laterale a.w-9[data-actif] { background: var(--k-ctl); }
+}
+@media (prefers-reduced-motion: reduce) { html.k-page-crm .k-tableau-crm td { transition: none; } }

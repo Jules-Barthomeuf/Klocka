@@ -8,16 +8,18 @@ import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/avis";
 import Chargement from "@/components/ui/Chargement";
 import { montant } from "../../server/montants.js";
-import LogoKP from "@/components/mandataire/LogoKP";
 import { CLASSES_STATUT, couleurStatut } from "@/lib/couleur-statut";
 import { usePersonnalisation } from "@/components/providers/PersonnalisationProvider";
-import { CLAIR, definirCadreCrm, themeEffectif } from "@/lib/personnalisation";
+import { CLAIR, themeEffectif } from "@/lib/personnalisation";
+import { decimal, milliers } from "@/lib/chiffres";
+import MenuProfil from "@/components/MenuProfil";
 import { useUser } from "@/components/providers/UserProvider";
 import DossiersSuivis, { OBJETS_SUIVIS } from "@/components/fiche-dossier/DossiersSuivis";
 import { FicheDossierHote } from "@/components/fiche-dossier/FicheDossier";
 import { ouvrirFiche } from "@/lib/fiche-dossier";
 import { EtoileCrm, useEtoiles } from "@/components/fiche-dossier/EtoileAgent";
 import { barreGardee, cleBarreCrm, espaceCrm, garderBarre, lireBarreCrm } from "@/lib/crm-barre";
+import "./crm.css";
 
 // Des pages de Klocka dans le CRM (6 nov. 2026, Jules : « mets la page utilisateurs dans le CRM en gardant celle
 // actuelle aussi », puis « fais pareil pour Mandataires ») : en bas de l'espace Klocka, pour l'équipe seule, et pas des
@@ -66,6 +68,35 @@ const telFr = (t) => {
 };
 const NUMERIQUES = ["NUMBER", "CURRENCY", "DATE", "DATE_TIME", "RATING"];
 const SANS_NOM = { type: "TEXT" };
+// Le dessin du tableau (7 déc. 2026, Jules, sa maquette de la page Clients) : des noms de colonnes courts, les montants en
+// euros à droite, les choix en pastilles, la personne avec ses initiales et son mail sous son nom.
+const LIBELLES = { clients: { name: "Client", statutClient: "Statut", mandatSigne: "Mandat", fondPropre: "Fonds propres" } };
+const EUROS = new Set(["prix", "loyer", "budget", "revenu", "fondPropre", "fondsPropre", "prixNegocie", "prixAffiche", "honoraires", "retrocession"]);
+const enEuros = (c) => c.type === "CURRENCY" || (c.type === "NUMBER" && EUROS.has(c.nom));
+const aDroite = (c) => c.type === "NUMBER" || c.type === "CURRENCY";
+const estMail = (c) => c.type === "EMAILS" || c.nom === "email";
+const LARGEURS = { personnes: 88, PHONES: 164, SELECT: 164, MULTI_SELECT: 164, NUMBER: 144, CURRENCY: 144, DATE: 144, DATE_TIME: 144, BOOLEAN: 134 };
+const largeurDefaut = (c, premiere) => (premiere ? 304 : c.personnes ? LARGEURS.personnes : c.nom === "mandatSigne" ? 134 : LARGEURS[c.type] || 164);
+const initialesDe = (nom) => { const m = String(nom || "").split(/[\s-]+/).filter((x) => /^\p{L}/u.test(x)); return m.length ? (m[0][0] + (m.length > 1 ? m[m.length - 1][0] : "")).toUpperCase() : "?"; };
+
+/** Un montant : le nombre, puis « € » en petit et en gris ; dès le million, en M. */
+function Euros({ v }) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return null;
+  return <span className="whitespace-nowrap">{n >= 1e6 ? `${decimal(n / 1e6, 2)}\u00a0M` : `${n < 0 ? "-" : ""}${milliers(n)}`}<span className="ml-[3px] text-[0.72em] text-ardoise">€</span></span>;
+}
+
+/** Un choix (Statut, Mandat, Source…) en pastille de sa couleur ; un point devant quand c'est un statut. */
+function Choisi({ c, vu }) {
+  // « Recherche » en vert chez les clients, comme sur la maquette : elle se distingue ainsi de « Négociation ».
+  const couleur = c.nom === "statutClient" && /^recherche$/i.test(vu) ? "menthe" : couleurStatut(vu);
+  const mot = c.nom === "mandatSigne" ? (/^non$/i.test(vu) ? "Non signé" : "Signé") : vu;
+  return (
+    <span className={`k-crm-choix ${CLASSES_STATUT[couleur].split(" ")[1]}`}>
+      {/statut|^contact$/i.test(c.nom) && <span aria-hidden="true" className="h-1.5 w-1.5 flex-none rounded-full bg-current" />}<span className="truncate">{mot}</span>
+    </span>
+  );
+}
 // Les membres de l'équipe dans Twenty : le choix d'un champ Personnes (SPOC…).
 const Membres = createContext([]);
 // Les personnes qu'on choisit dans un SPOC : nom affiché, valeur écrite (nom Monday), membre Twenty (sa photo).
@@ -153,15 +184,19 @@ function ChoixLien({ c, onChoisir }) {
 
 /** La tête d'une personne de l'équipe (SPOC…) : sa photo de Twenty CRM, ou ses initiales sur la couleur d'accent. Le nom
  *  peut être celui de Monday (« JulesB ») : les alias des membres le retrouvent. */
+const PORTRAITS = { "jules barthomeuf": "jules", "maxime pama": "maxime", "nora lorinquer": "nora", "coralie guillaud": "coralie", "paul de zulueta": "paul" };
 function Tete({ nom, className = "", taille = "h-7 w-7 text-[11px]" }) {
   const membres = useContext(Membres);
   const [sansPhoto, setSansPhoto] = useState(false);
   const norme = (t) => String(t || "").trim().replace(/\s+/g, " ").toLowerCase();
   const choix = useContext(Spoc).find((p) => norme(p.nom) === norme(nom) || norme(p.valeur) === norme(nom));
   const m = membres.find((x) => x.id === choix?.membre) || membres.find((x) => (x.alias || [x.nom]).some((a) => norme(a) === norme(nom)));
+  // Les portraits validés de l'équipe (public/equipe, 6 déc. 2026), puis la photo de Twenty, puis les initiales.
+  const portrait = PORTRAITS[norme(choix?.nom || m?.nom || nom)];
   const initiales = String(choix?.nom || m?.nom || nom || "").split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]).join("").toUpperCase();
+  if (portrait) return <img src={`/equipe/${portrait}.jpg`} alt={nom} title={choix?.nom || nom} className={`${taille} rounded-full object-cover ${className}`} />;
   if (m && !sansPhoto) return <img src={`/api/crm/ecran-photo/${m.id}`} alt={nom} title={choix?.nom || nom} onError={() => setSansPhoto(true)} className={`${taille} rounded-full object-cover ${className}`} />;
-  return <span title={nom} className={`grid ${taille} place-items-center rounded-full bg-menthe font-medium text-sur-menthe ${className}`}>{initiales}</span>;
+  return <span title={nom} className={`grid ${taille} place-items-center rounded-full bg-barre-relief font-medium text-encre ${className}`}>{initiales}</span>;
 }
 
 /** Le contenu d'une fenêtre de saisie, selon le type du champ ; `onFini(valeur)` enregistre, `onFini()` annule. */
@@ -442,7 +477,6 @@ function useSupprimer(objet, apres) {
 /** La fiche d'une ligne, à droite (au téléphone, par-dessus la page), en onglets comme dans Twenty. */
 // Les collaborateurs d'une agence (18 nov. 2026, Jules) : en lignes, la photo ou les initiales, le nom complet, le poste,
 // le numéro (un clic appelle) ; ceux de la carte d'appel, sinon la colonne Interlocuteurs de Twenty.
-const initialesDe = (nom) => String(nom || "").split(/\s+/).filter(Boolean).slice(0, 2).map((m) => m[0].toUpperCase()).join("");
 function Collaborateurs({ gens }) {
   if (!gens.length) return <p className="m-0 text-[13.5px] text-brume">Aucun encore.</p>;
   return (
@@ -910,11 +944,12 @@ function ReglageColonnes({ objet, colonnes, onValider }) {
 }
 
 /** Le menu d'une vue, comme celui de Twenty : colonnes, enregistrer les filtres, nouvelle vue, renommer, supprimer. */
-function MenuVue({ objet, vue, filtres, tri, onVue, declencheur = "menu" }) {
+/** Les réglages d'une vue ; `ancreDe` et `onFermer` : ouvert depuis le menu d'« Ajouter », sans bouton à lui. */
+function MenuVue({ objet, vue, filtres, tri, onVue, ancreDe, onFermer }) {
   const queryClient = useQueryClient();
-  const [ouvert, setOuvert] = useState(null);
+  const [ouvert, poserOuvert] = useState("menu");
+  const setOuvert = (v) => { poserOuvert(v); if (!v) onFermer(); };
   const [nom, setNom] = useState("");
-  const ancre = useRef(null);
   const relireBarre = () => queryClient.invalidateQueries({ queryKey: ["crm-barre"] });
   const agir = useMutation({
     mutationFn: ({ methode, chemin, corps }) => req(methode, `${API}/${objet.singulier}/vues${chemin}`, corps ? { body: corps } : undefined),
@@ -938,13 +973,8 @@ function MenuVue({ objet, vue, filtres, tri, onVue, declencheur = "menu" }) {
   const ligne = (mot, faire, danger = false) => <button type="button" onClick={faire} className={`${ligneMenu} ${danger ? "hover:text-alerte" : ""}`} style={{ background: "transparent" }}>{mot}</button>;
   return (
     <>
-      {declencheur === "plus" ? (
-        <button ref={ancre} type="button" onClick={() => { setNom(""); setOuvert("nouvelle"); }} aria-label="Nouvelle vue" title="Nouvelle vue" className="grid h-7 w-7 place-items-center rounded-[8px] text-ardoise hover:bg-relief hover:text-encre" style={{ background: "transparent" }}><Plus className="h-4 w-4" /></button>
-      ) : (
-        <button ref={ancre} type="button" onClick={() => setOuvert("menu")} aria-label="Options de la vue" title="Options de la vue" className="grid h-6 w-6 place-items-center rounded-[6px] text-ardoise hover:bg-relief hover:text-encre" style={{ background: "transparent" }}>{agir.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <MoreHorizontal className="h-4 w-4" />}</button>
-      )}
       {ouvert && (
-        <Flottant ancre={ancre.current} onFermer={() => setOuvert(null)} largeur={ouvert === "colonnes" ? 320 : 280}>
+        <Flottant ancre={ancreDe} onFermer={() => setOuvert(null)} largeur={ouvert === "colonnes" ? 320 : 280}>
           {ouvert === "menu" && (
             <>
               {ligne(<span className="inline-flex items-center gap-2"><Columns3 className="h-3.5 w-3.5" />Colonnes</span>, () => setOuvert("colonnes"))}
@@ -986,7 +1016,7 @@ const LARGEUR_MIN = 70;
 function EnTeteColonne({ c, tri, reglage, onTri, onReglage, alignementDefaut, premiere = false, onDeplacer = null, onRetirer = null }) {
   const [ouvert, setOuvert] = useState(false);
   const [renommer, setRenommer] = useState(null);
-  const libelle = reglage.libelle || c.libelle;
+  const libelle = reglage.libelle || c.court || c.libelle;
   const roue = useRef(null);
   const cellule = useRef(null);
   const alignement = reglage.align || alignementDefaut;
@@ -1004,14 +1034,14 @@ function EnTeteColonne({ c, tri, reglage, onTri, onReglage, alignementDefaut, pr
     window.addEventListener("pointerup", lacher);
   };
   return (
-    <th ref={cellule} className={`group relative h-[35px] overflow-hidden whitespace-nowrap border-b border-r border-trait font-normal ${premiere ? "px-4" : "px-2.5"}`}>
+    <th ref={cellule} className={`group relative h-10 overflow-hidden whitespace-nowrap font-normal ${premiere ? "pl-2 pr-3" : "px-3"}`}>
       <div className={`flex items-center gap-1 ${CLASSES_ALIGNEMENT[alignement]}`}>
-        <button type="button" onClick={() => onTri()} className="inline-flex min-w-0 items-center gap-1 text-encre hover:text-menthe" style={{ background: "transparent" }}>
+        <button type="button" onClick={() => onTri()} className="inline-flex min-w-0 items-center gap-1 text-[13px] text-ardoise hover:text-encre" style={{ background: "transparent" }}>
           <span className="truncate">{libelle}</span>
           {tri?.champ === c.nom && (tri.sens === "desc" ? <ArrowDown className="h-3 w-3 flex-none" /> : <ArrowUp className="h-3 w-3 flex-none" />)}
         </button>
         <button ref={roue} type="button" onClick={() => setOuvert(true)} aria-label={`Réglages de la colonne ${libelle}`} title="Réglages de la colonne"
-          className={`grid h-6 w-6 flex-none place-items-center rounded-[6px] text-ardoise hover:bg-relief hover:text-encre group-hover:opacity-100 max-md:opacity-100 ${ouvert ? "opacity-100" : "opacity-0 focus:opacity-100"}`} style={{ background: "transparent" }}>
+          className={`absolute right-1.5 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-full bg-surface-pleine text-ardoise hover:text-encre group-hover:opacity-100 ${ouvert ? "opacity-100" : "opacity-0 focus:opacity-100"}`}>
           <Settings2 className="h-3.5 w-3.5" />
         </button>
       </div>
@@ -1064,7 +1094,7 @@ function AjoutColonne({ champs, onChoisir }) {
   const [ouvert, setOuvert] = useState(false);
   const ancre = useRef(null);
   return (
-    <th className="h-[35px] border-b border-trait p-0 align-middle">
+    <th className="h-10 p-0 align-middle">
       <button ref={ancre} type="button" onClick={() => setOuvert(true)} aria-label="Ajouter une colonne" title="Ajouter une colonne" className="mx-auto grid h-6 w-6 place-items-center rounded-[6px] text-ardoise hover:bg-relief hover:text-encre" style={{ background: "transparent" }}><Plus className="h-3.5 w-3.5" /></button>
       {ouvert && (
         <Flottant ancre={ancre.current} onFermer={() => setOuvert(false)} largeur={240}>
@@ -1078,15 +1108,11 @@ function AjoutColonne({ champs, onChoisir }) {
   );
 }
 
-// Les cases d'un choix (Groupe, Mandat, Statut…) sont colorées, pas en pastille (Jules, 5 nov. 2026) : texte et fond de
-// la couleur du statut, une couleur un sens partout (src/lib/couleur-statut.js) ; le gris pour ce qui est neutre.
-const couleurCase = (c, v) => `text-center ${CLASSES_STATUT[couleurStatut(c.options.find((o) => o.valeur === v)?.libelle || v)]}`;
-
 /** La case à cocher d'une ligne, comme celle de Monday : un carré bordé aux coins doux, centré dans sa colonne. */
 function Case({ cochee, onChange, label }) {
   return (
     <button type="button" role="checkbox" aria-checked={cochee} aria-label={label} onClick={onChange}
-      className={`mx-auto grid h-[17px] w-[17px] place-items-center rounded-[4px] border transition-colors ${cochee ? "border-menthe bg-menthe text-sur-menthe" : "border-bord-vif hover:border-craie"}`}
+      className={`mx-auto grid h-[17px] w-[17px] place-items-center rounded-[6px] border transition-colors ${cochee ? "border-menthe bg-menthe text-sur-menthe" : "border-bord-vif hover:border-craie"}`}
       style={cochee ? undefined : { background: "transparent" }}>
       {cochee && <Check className="h-3 w-3" strokeWidth={3} />}
     </button>
@@ -1114,12 +1140,12 @@ function GroupeCrm({ objet, vue, q, tri, filtres, libelle, ferme, onBasculer, re
   if (liste.isLoading || liste.isError || (!fiches.length && !glisseEnCours)) return null;
   const total = liste.data.pages[0]?.total ?? fiches.length;
   return (
-    <section {...depot} className={`mt-6 rounded-[12px] transition-shadow first:mt-4 ${surDepot ? "ring-2 ring-menthe ring-offset-4 ring-offset-fond" : ""}`}>
-      <button type="button" onClick={onBasculer} className="mb-2.5 inline-flex items-center gap-2 text-[19px] text-menthe" style={{ background: "transparent" }}>
-        {ferme ? <ChevronRight className="h-[18px] w-[18px]" /> : <ChevronDown className="h-[18px] w-[18px]" />}{libelle}<span className="text-[13px] tabular-nums text-ardoise">{total}</span>
+    <section {...depot} className={`mt-8 rounded-[16px] transition-shadow first:mt-4 ${surDepot ? "ring-2 ring-inset ring-menthe" : ""}`}>
+      <button type="button" onClick={onBasculer} className="k-section-titre mb-2.5 inline-flex items-center gap-2" style={{ background: "transparent" }}>
+        {ferme ? <ChevronRight className="h-4 w-4 text-ardoise" /> : <ChevronDown className="h-4 w-4 text-ardoise" />}{libelle}<span className="font-sans text-[13px] font-normal tracking-normal tabular-nums text-ardoise">{total}</span>
       </button>
       {!ferme && !fiches.length && <div className="grid h-[52px] place-items-center rounded-[12px] border border-dashed border-trait text-[13.5px] text-ardoise">Lâcher ici</div>}
-      {!ferme && fiches.length > 0 && <div className="k-tableau-crm rounded-[12px] border border-trait border-l-[3px] border-l-menthe bg-crm-tableau">{rendre(fiches, liens)}</div>}
+      {!ferme && fiches.length > 0 && <div className="k-tableau-crm">{rendre(fiches, liens)}</div>}
       {!ferme && liste.hasNextPage && (
         <div className="flex justify-center pt-3">
           <button type="button" onClick={() => liste.fetchNextPage()} disabled={liste.isFetchingNextPage} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-trait px-4 text-[13.5px] text-craie hover:text-encre" style={{ background: "transparent" }}>
@@ -1129,13 +1155,6 @@ function GroupeCrm({ objet, vue, q, tri, filtres, libelle, ferme, onBasculer, re
       )}
     </section>
   );
-}
-
-/** Le logo d'un espace : celui de K Partners pour KPartners (Jules, 5 nov. 2026), l'initiale sinon. */
-function LogoEspace({ nom, ferme = false, petit = false }) {
-  const taille = petit ? "h-6 w-6 rounded-[6px]" : "h-7 w-7 rounded-[7px]";
-  if (nom === "KPartners") return <span className={`grid flex-none place-items-center bg-relief ${taille} ${ferme ? "opacity-50" : ""}`}><LogoKP fond="theme" className={petit ? "text-[11px]" : "text-[13px]"} /></span>;
-  return <span className={`grid flex-none place-items-center font-semibold ${taille} ${petit ? "text-[12px]" : "text-[13px]"} ${ferme ? "bg-relief text-brume" : "bg-menthe text-sur-menthe"}`}>{(nom || "C")[0]}</span>;
 }
 
 export default function CrmTwenty() {
@@ -1241,7 +1260,6 @@ export default function CrmTwenty() {
     queryClient.setQueryData(["crm-barre", ESPACE()], (d) => (d ? { ...d, ordre: { ...(d.ordre || {}), [esp.nom]: pages } } : d));
     ordrePages.mutate({ espace: esp.nom, pages });
   };
-  const [rechercheOuverte, setRechercheOuverte] = useState(false);
   const [grouper, setGrouper] = useState(false);
   const [groupesFermes, setGroupesFermes] = useState([]);
   const [groupes, setGroupes] = useState(() => lireLocal("crm-groupes", {}));
@@ -1250,15 +1268,18 @@ export default function CrmTwenty() {
   const boutonGrouper = useRef(null);
   const boutonNouveau = useRef(null);
   const [menuNouveau, setMenuNouveau] = useState(false);
+  const [reglerVue, setReglerVue] = useState(false);
+  const boutonVue = useRef(null);
+  const [choixVue, setChoixVue] = useState(false);
+  const [defile, setDefile] = useState(false);
   const boutonFiltre = useRef(null);
   const boutonDeplacer = useRef(null);
   useEffect(() => { const t = setTimeout(() => setQ(recherche), 300); return () => clearTimeout(t); }, [recherche]);
-  // La barre de navigation et la bande du haut ne font qu'un bloc sur cette page (index.css, .k-cadre-crm).
-  // Seul le mode du compte s'applique au CRM, jamais le reste de la personnalisation (personnalisation.js, definirCadreCrm).
+  // Le fond, le halo et la barre du reste de la plateforme (7 déc. 2026, Jules) : plus de cadre neutre au CRM. La page porte
+  // elle-même la photo du profil ; celle du coin de l'écran s'efface (k-avatar-page).
   useEffect(() => {
-    document.documentElement.classList.add("k-cadre-crm");
-    definirCadreCrm(true);
-    return () => { document.documentElement.classList.remove("k-cadre-crm"); definirCadreCrm(false); };
+    document.documentElement.classList.add("k-page-crm", "k-avatar-page");
+    return () => document.documentElement.classList.remove("k-page-crm", "k-avatar-page");
   }, []);
   useEffect(() => { setRecherche(""); setQ(""); setTri(null); setFiltres([]); setChoisies([]); }, [objet?.singulier, vue?.id]);
 
@@ -1402,12 +1423,20 @@ export default function CrmTwenty() {
   const champGroupe = champsGroupe.find((c) => c.nom === groupe) || null;
   // Le champ du groupement ne se répète pas en colonne : chaque groupe le dit déjà. Le SPOC prend sa place, juste après
   // le nom, avec les têtes des gens (5 nov. 2026, Jules : « à la place de groupe, on doit avoir SPOC »).
+  // Le mail se lit sous le nom, pas dans sa colonne (7 déc. 2026, Jules, sa maquette) ; retiré de la vue, il disparaît aussi.
+  const champMail = colonnesVue.slice(1).find(estMail) || null;
+  const personnes = !!objet?.champs.some((c) => estMail(c) || c.type === "PHONES");
   const colonnes = (() => {
-    const restent = colonnesVue.filter((c) => c.nom !== champGroupe?.nom);
-    const spoc = restent.find((c, i) => i > 0 && c.personnes) || (champPersonne && !restent.includes(champPersonne) ? champPersonne : null);
+    const restent = colonnesVue.filter((c) => c.nom !== champGroupe?.nom && c !== champMail).map((c) => ({ ...c, court: LIBELLES[vrai(objet.singulier)]?.[c.nom] || (c.personnes ? "Suivi" : null) }));
+    const spoc = restent.find((c, i) => i > 0 && c.personnes) || (champPersonne && !restent.some((c) => c.nom === champPersonne.nom) ? { ...champPersonne, court: "Suivi" } : null);
     if (!spoc || !restent.length) return restent;
-    return [restent[0], spoc, ...restent.slice(1).filter((c) => c !== spoc)];
+    return [restent[0], spoc, ...restent.slice(1).filter((c) => c.nom !== spoc.nom)];
   })();
+  // Des vues qui ne font que choisir un groupe (Clients signés, en cours…) répètent les groupes du tableau : le choix de la
+  // vue ne se montre pas, sauf si l'on est arrivé sur l'une d'elles.
+  const vuesRepetees = !!champGroupe && (objet?.vues || []).every((v) => v === vueDefaut || (!v.kanban && v.filtres?.length === 1 && v.filtres[0].champ === champGroupe.nom));
+  const montrerVues = (objet?.vues.length || 0) > 1 && (!vuesRepetees || vue !== vueDefaut);
+  const nomDeVue = (v) => `${v.nom === "Tout" ? (objet.vues.some((x) => x.klocka) ? "Tout" : "Tableau principal") : v.nom}${v.kanban ? " · Kanban" : ""}`;
   const choisirGroupe = (nom) => { setGrouper(false); const n = { ...groupes, [objet.singulier]: nom }; setGroupes(n); ecrireLocal("crm-groupes", n); };
   // Plus de bloc « Sans groupe » (9 nov. 2026, Jules) : une fiche sans groupe se voit par Grouper > Aucun groupe.
   const groupesDuTableau = !champGroupe ? []
@@ -1434,15 +1463,14 @@ export default function CrmTwenty() {
     onDragLeave: (e) => { if (!e.currentTarget.contains(e.relatedTarget)) setSurDepot((x) => (x === cle ? null : x)); },
     onDrop: (e) => { e.preventDefault(); const g = ficheGlissee; finirGlisseFiche(); deposerIci(g); },
   } : {});
-  const outil = "inline-flex h-8 items-center gap-1.5 rounded-[8px] px-2.5 text-[14px] text-craie hover:bg-relief hover:text-encre";
+  const outil = "inline-flex h-8 flex-none items-center gap-1.5 rounded-full bg-ctl px-[13px] text-[14px] text-encre transition-colors hover:bg-seg-on [&>svg]:text-ardoise";
 
   /** Le tableau d'un groupe : cases à traits pleins, comme Monday ; la première colonne ouvre la fiche. */
   // Les réglages des colonnes de ce tableau (alignement, largeur) ; une colonne sans largeur partage la place qui reste.
   const reglagesTableau = reglagesColonnes[objet?.singulier] || {};
   const reglageDe = (c) => reglagesTableau[c.nom] || {};
-  // La première colonne (le nom de la fiche) part plus large que les autres.
-  const largeurDe = (c, i) => reglageDe(c).largeur || (i === 0 ? 220 : null);
-  const alignementDefaut = (i) => (i === 0 ? "gauche" : "centre");
+  const largeurDe = (c, i) => reglageDe(c).largeur || largeurDefaut(c, i === 0);
+  const alignementDefaut = (c) => (aDroite(c) ? "droite" : c.personnes ? "centre" : "gauche");
   const regler = (c, change) => {
     const r = { ...reglageDe(c), ...change };
     for (const k of Object.keys(r)) if (r[k] == null) delete r[k];
@@ -1462,49 +1490,52 @@ export default function CrmTwenty() {
   };
   const retirerColonne = (c) => vue && poserColonnes.mutate((vue.colonnes || []).filter((n) => n !== c.nom));
   const colonnesAjoutables = objet && vue ? objet.champs.filter((c) => !(vue.colonnes || []).includes(c.nom) && !COLONNES_CACHEES[objet.singulier]?.includes(c.nom)) : [];
-  const toutesReglees = colonnes.length > 0 && colonnes.every((c, i) => largeurDe(c, i));
-  const largeurMini = 37 + colonnes.reduce((s, c, i) => s + (largeurDe(c, i) || 140), 0);
+  const toutesReglees = colonnes.length > 0 && colonnes.every((c) => reglageDe(c).largeur);
+  const largeurMini = 40 + colonnes.reduce((s, c, i) => s + largeurDe(c, i), 0) + (colonnesAjoutables.length > 0 && !objet?.local ? 40 : 0);
   const tableau = (lignes, liensT = liens) => (
-    <table className="w-full table-fixed border-separate border-spacing-0 text-[14px] [&_tbody_tr:last-child_td]:border-b-0 [&_td:last-child]:border-r-0 [&_th:last-child]:border-r-0" style={{ minWidth: Math.max(720, largeurMini) }}>
+    <table className="w-full table-fixed border-separate text-[15px]" style={{ minWidth: Math.max(720, largeurMini) }}>
       <colgroup>
-        <col style={{ width: 37 }} />
-        {colonnes.map((c, i) => <col key={c.nom} data-col={c.nom} style={largeurDe(c, i) ? { width: largeurDe(c, i) } : undefined} />)}
+        <col style={{ width: 40 }} />
+        {colonnes.map((c, i) => <col key={c.nom} data-col={c.nom} style={{ width: largeurDe(c, i) }} />)}
         {/* Quand toutes les colonnes ont leur largeur, une colonne vide prend le reste au lieu de les élargir. */}
         {toutesReglees && <col />}
         {colonnesAjoutables.length > 0 && !objet.local && <col style={{ width: 40 }} />}
       </colgroup>
       <thead>
-        <tr className="text-encre">
-          <th className="h-[35px] border-b border-r border-trait p-0 align-middle">
+        <tr>
+          <th className="h-10 p-0 align-middle">
             <Case cochee={lignes.every((f) => choisies.includes(f.id))} label="Tout cocher" onChange={() => { const tous = lignes.every((f) => choisies.includes(f.id)); setChoisies((t) => (tous ? t.filter((x) => !lignes.some((f) => f.id === x)) : [...new Set([...t, ...lignes.map((f) => f.id)])])); }} />
           </th>
           {colonnes.map((c, i) => (
-            <EnTeteColonne key={c.nom} c={c} premiere={i === 0} tri={triVu} reglage={reglageDe(c)} alignementDefaut={alignementDefaut(i)} onReglage={(change) => regler(c, change)}
+            <EnTeteColonne key={c.nom} c={c} premiere={i === 0} tri={triVu} reglage={reglageDe(c)} alignementDefaut={alignementDefaut(c)} onReglage={(change) => regler(c, change)}
               onDeplacer={i > 0 && vue && !objet.local ? Object.assign((sens) => deplacerColonne(c, sens), { gauche: i > 1, droite: i < colonnes.length - 1 }) : null}
               onRetirer={i > 0 && vue && !objet.local && c.nom !== champGroupe?.nom ? () => retirerColonne(c) : null}
               onTri={(sens) => setTri((t) => (sens ? { champ: c.nom, sens } : t?.champ === c.nom ? (t.sens === "asc" ? { champ: c.nom, sens: "desc" } : null) : { champ: c.nom, sens: "asc" }))} />
           ))}
-          {toutesReglees && <th className="border-b border-trait" />}
+          {toutesReglees && <th />}
           {colonnesAjoutables.length > 0 && !objet.local && <AjoutColonne champs={colonnesAjoutables} onChoisir={(c) => poserColonnes.mutate([...(vue.colonnes || []), c.nom])} />}
         </tr>
       </thead>
       <tbody>
-        {lignes.map((f) => {
+        {lignes.map((f, n) => {
           const cochee = choisies.includes(f.id);
           return (
-            <tr key={f.id} className={`${f.id === ficheId || cochee ? "bg-relief" : "hover:bg-relief/60"} ${ficheGlissee?.ids.includes(f.id) ? "opacity-40" : ""}`}
+            <tr key={f.id} data-choisie={f.id === ficheId || cochee ? "" : undefined} className={`${ficheGlissee?.ids.includes(f.id) ? "opacity-40" : ""}`}
               draggable={peutGlisser || undefined}
               onPointerDown={peutGlisser ? (e) => { e.currentTarget.draggable = !e.target.closest("input, textarea, select, [contenteditable='true']"); } : undefined}
               onDragStart={peutGlisser ? (e) => commencerGlisseFiche(e, f) : undefined}
               onDragEnd={peutGlisser ? finirGlisseFiche : undefined}>
-              <td className="border-b border-r border-trait p-0 align-middle">
+              <td className="p-0 align-middle">
                 <Case cochee={cochee} label="Cocher la fiche" onChange={() => setChoisies((t) => (cochee ? t.filter((x) => x !== f.id) : [...t, f.id]))} />
               </td>
               {colonnes.map((c, i) => (
-                <td key={c.nom} className={`h-[36px] overflow-hidden border-b border-r border-trait p-0 ${i === 0 ? "text-encre" : c.type === "SELECT" && f[c.nom] ? couleurCase(c, f[c.nom]) : "text-craie"} ${NUMERIQUES.includes(c.type) ? "tabular-nums" : ""}`}>
+                <td key={c.nom} className={`h-[60px] overflow-hidden p-0 ${i === 0 || ["budget", "prix", "prixNegocie"].includes(c.nom) ? "text-encre" : "text-craie"} ${NUMERIQUES.includes(c.type) || c.type === "PHONES" ? "tabular-nums" : ""}`}>
                   {i === 0 && nomEnCours === f.id ? (
                     <SaisieEnPlace c={c} valeur={f[c.nom]} onFini={(v) => { setNomEnCours(null); if (v !== undefined) changerCase.mutate({ id: f.id, champ: c.nom, valeur: v }); }} className="px-4" />
                   ) : i === 0 ? (
+                    <div className="flex items-center gap-3 pl-2 pr-3">
+                    {personnes && <span aria-hidden="true" data-teinte={n % 6} className="k-crm-initiales">{initialesDe(affiche(c, f[c.nom], liensT))}</span>}
+                    <div className="min-w-0 flex-1">
                     <AvecTexteEntier texte={affiche(c, f[c.nom], liensT)} className="group/case relative">
                     <button type="button" onPointerDown={() => {
                       if (objet.local) return;
@@ -1512,7 +1543,7 @@ export default function CrmTwenty() {
                       // Jules : « que ça aille plus vite ») ; les autres tableaux préchargent leur fiche du CRM.
                       if (equipe && (AVEC_FICHE_KLOCKA.has(vrai(objet.singulier)) || objet.singulier === "agence")) queryClient.prefetchQuery({ queryKey: ["crm-klocka", vrai(objet.singulier), f.id], queryFn: () => req("GET", `/api/crm/klocka/${vrai(objet.singulier)}/${f.id}`), staleTime: 5 * 60_000 });
                       else queryClient.prefetchQuery({ queryKey: ["crm-fiche", objet.singulier, f.id], queryFn: () => req("GET", `${API}/${objet.singulier}/${f.id}`), staleTime: 30_000 });
-                    }} onClick={() => ouvrirLigne(objet.singulier, f.id, nomDeFiche(f), f)} className={`block w-full truncate px-4 py-1.5 text-encre hover:text-menthe ${CLASSES_ALIGNEMENT[reglageDe(c).align || "gauche"].split(" ")[1]}`} style={{ background: "transparent" }}>
+                    }} onClick={() => ouvrirLigne(objet.singulier, f.id, nomDeFiche(f), f)} className={`block w-full truncate leading-[21px] text-encre ${CLASSES_ALIGNEMENT[reglageDe(c).align || "gauche"].split(" ")[1]}`} style={{ background: "transparent" }}>
                       {/* L'étoile d'un agent préféré de l'équipe, devant son nom (20 nov. 2026, Jules). */}
                       {vrai(objet.singulier) === "agentImmobilier" && etoilesAgents?.length ? (
                         <span className="inline-flex max-w-full items-center gap-1.5 align-middle"><EtoileCrm nom={[f.prenom, affiche(c, f[c.nom], liensT)].filter(Boolean).join(" ")} etoiles={etoilesAgents} /><span className="truncate">{affiche(c, f[c.nom], liensT) || <span className="text-brume">Sans nom</span>}</span></span>
@@ -1521,26 +1552,34 @@ export default function CrmTwenty() {
                     {/* Le nom se corrige à son crayon : le clic sur le nom ouvre la fiche (24 nov. 2026, Jules). */}
                     {c.modifiable && enPlace(c, f[c.nom]) && <Crayon onClick={() => setNomEnCours(f.id)} libelle="Modifier le nom" />}
                     </AvecTexteEntier>
+                    {champMail && (
+                      <Corrigeable c={champMail} valeur={f[champMail.nom]} liens={liensT} onEnregistrer={(champ, valeur) => changerCase.mutate({ id: f.id, champ, valeur })} onMail={(a) => setEnvoi({ a, objet: objet.singulier, id: f.id, nom: nomDeFiche(f) })} className="rounded-[6px] text-[12.5px] leading-[18px] text-ardoise">
+                        {(vu) => <span className={`block truncate ${vu ? "" : "text-brume"}`}>{vu || "Sans e-mail"}</span>}
+                      </Corrigeable>
+                    )}
+                    </div>
+                    </div>
                   ) : (
                     <Corrigeable c={c} valeur={f[c.nom]} liens={liensT} onEnregistrer={(champ, valeur) => changerCase.mutate({ id: f.id, champ, valeur })} onMail={(a) => setEnvoi({ a, objet: objet.singulier, id: f.id, nom: nomDeFiche(f) })}
-                      className={`flex min-h-[36px] items-center truncate px-2.5 py-1 ${CLASSES_ALIGNEMENT[reglageDe(c).align || alignementDefaut(i)]}`}>
+                      className={`flex min-h-[60px] items-center truncate px-3 py-1 ${CLASSES_ALIGNEMENT[reglageDe(c).align || alignementDefaut(c)]}`}>
                       {(vu, lien) => (c.personnes && vu
                         // Un champ Personnes (SPOC) : les têtes des gens (photo de Twenty CRM, sinon initiales), comme dans Monday.
-                        ? <span className="flex -space-x-1.5" title={vu}>{vu.split(",").map((n) => n.trim()).filter(Boolean).map((n) => <Tete key={n} nom={n} className="border-2 border-crm-tableau" />)}</span>
+                        ? <span className="flex -space-x-1.5" title={vu}>{vu.split(",").map((n) => n.trim()).filter(Boolean).map((n) => <Tete key={n} nom={n} taille="h-[26px] w-[26px] text-[11px]" />)}</span>
                         : c.type === "RELATION" && vu && objets.some((o) => o.singulier === c.cible)
                           ? <button type="button" onClick={(e) => { e.stopPropagation(); ouvrir(c.cible, f[c.nom]); }} className="max-w-full truncate text-encre underline decoration-trait underline-offset-2 hover:text-menthe" style={{ background: "transparent" }}>{vu}</button>
-                          : c.type === "SELECT" && vu ? <span className="truncate">{vu}</span>
+                          : c.type === "SELECT" && vu ? <Choisi c={c} vu={vu} />
+                          : enEuros(c) && vu ? <Euros v={c.type === "CURRENCY" ? f[c.nom].amountMicros / 1e6 : f[c.nom]} />
                           // Plus d'icône à droite d'un mail ou d'un téléphone dans le tableau (24 nov. 2026, Jules) : la valeur seule.
-                          : (c.type === "EMAILS" || c.type === "PHONES") && vu ? <span className="block min-w-0 truncate text-encre">{vu}</span>
+                          : (c.type === "EMAILS" || c.type === "PHONES") && vu ? <span className="block min-w-0 truncate">{vu}</span>
                           : c.type === "LINKS" && vu ? <ValeurAction vu={vu} lien={lien} type={c.type} />
                           // Un texte long ne montre que son début (8 nov. 2026, Jules) : la première ligne, coupée ; le clic ouvre le détail.
-                          : vu ? <span className="block min-w-0 truncate">{String(vu).split("\n")[0]}</span> : vu)}
+                          : vu ? <span className="block min-w-0 truncate">{String(vu).split("\n")[0]}</span> : <span className="text-brume">—</span>)}
                     </Corrigeable>
                   )}
                 </td>
               ))}
-              {toutesReglees && <td className="border-b border-trait" />}
-              {colonnesAjoutables.length > 0 && !objet.local && <td className="border-b border-trait" />}
+              {toutesReglees && <td />}
+              {colonnesAjoutables.length > 0 && !objet.local && <td />}
             </tr>
           );
         })}
@@ -1550,47 +1589,43 @@ export default function CrmTwenty() {
 
   return (
     <Membres.Provider value={barre.data.membres || []}><Spoc.Provider value={spoc}>
-    {/* Le cadre de la page, sur le modèle de Monday (Jules, 5 nov. 2026) : une bande en haut de la couleur de la barre de
-        navigation (Twenty CRM, la recherche), puis le panneau de l'espace de travail et ses pages, puis le tableau. */}
-    <div className="k-cadre-l flex h-[100dvh] min-h-0 flex-col bg-rail max-md:h-auto">
-      {/* Le logo « crm_ » en haut à gauche (Jules, 5 nov. 2026) : centré dans la bande de 48 px comme la recherche, et
-          autant d'espace à sa gauche qu'au-dessus et au-dessous de lui. Posé au-dessus de la barre de navigation. */}
-      {/* Le cadre centre le logo dans la bande ; le logo garde son alignement sur la ligne de base : le trait en bas, comme kp_. */}
-      {createPortal(<span className="pointer-events-none fixed left-[15px] top-0 z-[45] flex h-12 items-center max-md:hidden"><span className="logo-kp logo-kp-theme text-[24px] tracking-[-0.03em]" role="img" aria-label="CRM">crm<span className="logo-kp-trait" style={{ width: "0.4em", marginLeft: "0.17em" }} aria-hidden="true" /></span></span>, document.body)}
-      <header className="k-verre-barre relative flex h-12 flex-none items-center gap-4 px-4">
-        <div className="mx-auto flex h-8 w-full max-w-[480px] items-center gap-2.5 rounded-full bg-relief px-4 focus-within:ring-1 focus-within:ring-bord-doux max-md:hidden">
-          <Search className="h-4 w-4 flex-none text-ardoise" />
-          <input value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder={objet ? `Rechercher dans ${objet.nom}…` : "Rechercher…"} aria-label="Rechercher" className="w-full border-none bg-transparent text-[14px] text-encre outline-none placeholder:text-brume" />
+    {/* La page (7 déc. 2026, Jules, sa maquette) : « CRM › Clients », la recherche et le profil sur une ligne ; dessous,
+        l'espace et ses pages à gauche, le tableau à droite, posés sur le fond et le halo de la plateforme. */}
+    <div className="flex h-[100dvh] min-h-0 flex-col max-md:h-auto">
+      <header className="mb-2 mt-4 flex h-12 flex-none items-center gap-3 px-4 max-md:mb-0 max-md:mt-2">
+        <nav aria-label="Fil d'Ariane" className="flex min-w-0 flex-1 items-center gap-3 whitespace-nowrap pl-0.5">
+          <button type="button" onClick={() => objets[0] && aller({ t: objets[0].singulier, v: null, f: null, ft: null })} className="k-titre-page k-crm-titre k-crm-titre--racine flex-none border-0 p-0 !text-[28px]" style={{ backgroundColor: "transparent" }}>CRM</button>
+          {objet && <><ChevronRight className="h-3.5 w-3.5 flex-none text-ardoise" strokeWidth={2.4} /><h1 className="k-titre-page k-crm-titre m-0 truncate !text-[28px]">{objet.nom}</h1></>}
+        </nav>
+        <label className="flex h-9 min-w-0 flex-[0_1_480px] items-center gap-2.5 rounded-full bg-panel px-4 text-ardoise shadow-[inset_0_0_0_1px_var(--k-bord-doux)] focus-within:shadow-[inset_0_0_0_1px_var(--k-bord-vif)] max-md:hidden">
+          <Search className="h-4 w-4 flex-none" />
+          <input value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder={objet ? `Rechercher dans ${objet.nom}…` : "Rechercher…"} aria-label="Rechercher" className="w-full min-w-0 border-none bg-transparent p-0 text-[14px] text-encre outline-none placeholder:text-ardoise" />
+          {recherche && <button type="button" onClick={() => setRecherche("")} aria-label="Effacer" className="flex-none hover:text-encre" style={{ background: "transparent" }}><X className="h-3.5 w-3.5" /></button>}
+        </label>
+        <div className="flex flex-1 items-center justify-end gap-3 max-md:hidden">
+          <button type="button" onClick={() => changerPrefs({ mode: clair ? "sombre" : "clair" })} aria-label={clair ? "Passer en mode sombre" : "Passer en mode clair"} title={clair ? "Mode sombre" : "Mode clair"} className="grid h-8 w-8 place-items-center rounded-full text-craie hover:bg-ctl hover:text-encre" style={{ background: "transparent" }}>
+            {clair ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+          </button>
+          {moi && <MenuProfil user={moi} vue={equipe && !ESPACE() ? "admin" : "mandataire"} onDeconnexion={() => base44.auth.logout(window.location.origin + "/Connexion")} />}
         </div>
-        {/* Le mode, en haut à droite (Jules, 5 nov. 2026) : clair ou sombre, rien d'autre ; la bascule écrit la préférence du compte. */}
-        <button type="button" onClick={() => changerPrefs({ mode: clair ? "sombre" : "clair" })} aria-label={clair ? "Passer en mode sombre" : "Passer en mode clair"} title={clair ? "Mode sombre" : "Mode clair"} className="absolute right-4 grid h-8 w-8 place-items-center rounded-full text-ardoise hover:bg-relief hover:text-encre max-md:hidden" style={{ background: "transparent" }}>
-          {clair ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
-        </button>
       </header>
 
-      <div className="k-crm-contenu flex min-h-0 flex-1 overflow-hidden rounded-tl-[16px] bg-fond max-md:flex-col max-md:rounded-none">
+      <div className="flex min-h-0 flex-1 overflow-hidden max-md:flex-col">
         {/* L'espace de travail : son choix (Klocka, KPartners, Autres), puis ses pages. */}
         {!panneauReplie && (
-          <nav aria-label="Espace de travail" className="flex w-[236px] flex-none flex-col border-r border-trait max-md:w-auto max-md:border-b max-md:border-r-0">
-            <div className="flex items-center justify-between px-[18px] pb-3 pt-4 max-md:hidden">
-              <p className="m-0 text-[14px] text-craie">Espace de travail</p>
-              <button type="button" onClick={() => replier(true)} aria-label="Replier le panneau" title="Replier" className="grid h-8 w-8 place-items-center rounded-[8px] text-ardoise hover:bg-relief hover:text-encre" style={{ background: "transparent" }}><ChevronsLeft className="h-4 w-4" /></button>
-            </div>
-            <div className="px-4 pb-3 max-md:pt-3">
+          <nav aria-label="Espace de travail" className="flex w-[235px] flex-none flex-col px-3 pt-5 max-md:w-auto max-md:pt-3">
+            <div className="px-1 pb-3">
               <div className="flex gap-2">
-              <button ref={boutonEspace} type="button" onClick={() => setChoixEspace(true)} className="flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-[10px] border border-bord-doux px-2 text-left hover:border-bord-vif" style={{ background: "transparent" }}>
-                <LogoEspace nom={espace?.nom} />
-                <span className="min-w-0 flex-1 truncate text-[13px] uppercase tracking-[.04em] text-encre">{espace?.nom || "Pages"}</span>
+              <button ref={boutonEspace} type="button" onClick={() => setChoixEspace(true)} className="flex h-8 min-w-0 flex-1 items-center gap-2.5 rounded-full bg-ctl pl-3.5 pr-2.5 text-left text-[14px] text-encre transition-colors hover:bg-seg-on max-md:h-10">
+                <span className="min-w-0 flex-1 truncate">{espace?.nom || "Pages"}</span>
                 <ChevronDown className="h-4 w-4 flex-none text-ardoise" />
               </button>
-              {/* Le « + » à côté de l'espace, comme dans Monday : une nouvelle fiche dans la page ouverte. */}
-              <button type="button" onClick={() => plein && ajouter.mutate()} disabled={!plein || ajouter.isPending} aria-label="Nouvelle fiche" title={plein ? "Nouvelle fiche" : "Page en lecture"} className="grid h-10 w-10 flex-none place-items-center rounded-[10px] border border-bord-doux text-craie hover:border-bord-vif hover:text-encre disabled:opacity-40" style={{ background: "transparent" }}><Plus className="h-[18px] w-[18px]" /></button>
+              <button type="button" onClick={() => replier(true)} aria-label="Replier le panneau" title="Replier" className="grid h-8 w-8 flex-none place-items-center rounded-full bg-ctl text-ardoise transition-colors hover:bg-seg-on hover:text-encre max-md:hidden"><ChevronsLeft className="h-4 w-4" /></button>
               </div>
               {choixEspace && (
                 <Flottant ancre={boutonEspace.current} onFermer={() => setChoixEspace(false)} largeur={268}>
                   {espaces.map((d) => (
                     <button key={d.nom} type="button" onClick={() => choisirEspace(d)} className={`${ligneMenu} flex items-center gap-2.5 ${d.ferme ? "text-brume" : ""}`} style={{ background: "transparent" }}>
-                      <LogoEspace nom={d.nom} ferme={d.ferme} petit />
                       <span className="min-w-0 flex-1 truncate">{d.nom}</span>
                       {d.ferme ? <Lock className="h-3.5 w-3.5 flex-none" /> : d.nom === espace?.nom ? <Check className="h-3.5 w-3.5 flex-none text-menthe" /> : null}
                     </button>
@@ -1598,7 +1633,7 @@ export default function CrmTwenty() {
                 </Flottant>
               )}
             </div>
-            <div className={`min-h-0 flex-1 overflow-y-auto px-3 pb-6 ${glisse ? "cursor-grabbing select-none" : ""} max-md:flex max-md:gap-1.5 max-md:overflow-x-auto max-md:pb-3`}>
+            <div className={`min-h-0 flex-1 overflow-y-auto pb-6 ${glisse ? "cursor-grabbing select-none" : ""} max-md:flex max-md:gap-1.5 max-md:overflow-x-auto max-md:pb-3`}>
               {(espace?.objets || []).map((o) => {
                 const ici = o.singulier === objet?.singulier && !o.ferme;
                 // Glisser une page pour la ranger : un filet dans la couleur d'accent montre où elle tombera.
@@ -1612,11 +1647,11 @@ export default function CrmTwenty() {
                     onPointerDown={(e) => commencerGlisse(e, espace, o.singulier)}
                     {...zoneDepot(`page:${o.singulier}`, !!option, (g) => deposer.mutate({ ids: g.ids, corps: { action: "deplacer", vers: option.valeur }, vers: o.nom }))}
                     title={o.ferme ? o.raison : o.niveau === "lecture" ? "En lecture" : undefined}
-                    className={`relative flex h-9 w-full items-center gap-2.5 rounded-[8px] px-2.5 text-left text-[14px] transition-colors max-md:w-auto max-md:flex-none max-md:whitespace-nowrap ${o.ferme ? "text-brume max-md:hidden" : depotIci ? "bg-relief text-encre ring-1 ring-menthe" : ici ? "bg-rail-actif text-encre" : "text-craie hover:bg-relief hover:text-encre"} ${glisse?.de === o.singulier || (ficheGlissee && !option && !ici) ? "opacity-40" : ""}`}
+                    className={`relative flex h-9 w-full items-center gap-2.5 rounded-[12px] px-3 text-left text-[15px] transition-colors max-md:w-auto max-md:flex-none max-md:whitespace-nowrap ${o.ferme ? "text-brume max-md:hidden" : depotIci ? "bg-relief text-encre ring-1 ring-menthe" : ici ? "bg-ctl text-encre" : "text-craie hover:bg-ctl hover:text-encre"} ${glisse?.de === o.singulier || (ficheGlissee && !option && !ici) ? "opacity-40" : ""}`}
                     style={ici || depotIci ? undefined : { background: "transparent" }}>
                     {cible && <span className={`pointer-events-none absolute inset-x-1 h-0.5 rounded-full bg-menthe ${glisse.apres ? "-bottom-px" : "-top-px"}`} />}
                     {/* L'icône d'une page : un tableau ; un cadenas dessus quand elle est fermée ou en lecture. */}
-                    <span className="relative flex-none max-md:hidden">
+                    <span className={`relative flex-none max-md:hidden ${ici ? "" : "text-ardoise"}`}>
                       <PanelLeft className="h-4 w-4" strokeWidth={1.7} />
                       {(o.ferme || o.niveau === "lecture") && <Lock className="absolute -bottom-1 -right-1 h-2.5 w-2.5 rounded-[2px] bg-fond" strokeWidth={2.2} />}
                     </span>
@@ -1631,68 +1666,54 @@ export default function CrmTwenty() {
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
           {objet && !objet.local && (
             <>
-              {/* Le titre de la page, puis ses vues en onglets soulignés (le … de la vue ouverte, + pour une nouvelle vue). */}
-              <div className="flex flex-wrap items-center gap-3 px-10 pb-1 pt-[18px] max-md:px-4">
-                {panneauReplie && <button type="button" onClick={() => replier(false)} aria-label="Ouvrir le panneau" title="Espace de travail" className="grid h-8 w-8 place-items-center rounded-[8px] text-ardoise hover:bg-relief hover:text-encre" style={{ background: "transparent" }}><ChevronsRight className="h-4 w-4" /></button>}
-                <h1 className="k-titre-page m-0 truncate text-encre">{objet.nom}</h1>
-                {total != null && <span className="text-[13px] tabular-nums text-ardoise">{total}</span>}
-                {objet.niveau === "lecture" && <span className="rounded-full bg-relief px-2.5 py-1 text-[12px] text-ardoise">En lecture</span>}
-                {equipe && (objet.singulier === "utilisateurs" || objet.singulier === "clients") && (
-                  <Suspense fallback={null}><ActionsComptes singulier={objet.singulier} /></Suspense>
-                )}
-              </div>
-              <div className="mx-10 flex items-end gap-1 overflow-x-auto border-b border-trait max-md:mx-4">
-                {objet.vues.map((v) => {
-                  const active = v.id === vue?.id;
-                  return (
-                    <span key={v.id} className={`-mb-px flex flex-none items-center gap-1 border-b-2 px-1.5 pb-1.5 pt-1.5 ${active ? "border-menthe" : "border-transparent"}`}>
-                      <button type="button" onClick={() => aller({ v: v.id === vueDefaut?.id ? null : v.id, f: null, ft: null })} className={`whitespace-nowrap rounded-[6px] px-1.5 py-1 text-[14px] ${active ? "text-encre" : "text-ardoise hover:bg-relief hover:text-encre"}`} style={{ background: "transparent" }}>
-                        {v.nom === "Tout" ? (objet.vues.some((x) => x.klocka) ? "Tout" : "Tableau principal") : v.nom}{v.kanban ? " · Kanban" : ""}
-                      </button>
-                      {active && plein && <MenuVue objet={objet} vue={v} filtres={filtres} tri={tri} onVue={(id) => { setFiltres([]); setTri(null); aller({ v: id, f: null, ft: null }); }} />}
-                    </span>
-                  );
-                })}
-                {plein && vue && <span className="flex-none pb-2"><MenuVue objet={objet} vue={vue} filtres={filtres} tri={tri} declencheur="plus" onVue={(id) => { setFiltres([]); setTri(null); aller({ v: id, f: null, ft: null }); }} /></span>}
-              </div>
-
-              {/* La barre d'outils, comme celle de Monday : Nouveau (et sa flèche), Rechercher, Personne, Filtre, Grouper par. */}
-              <div className="flex flex-wrap items-center gap-1.5 px-10 pb-2 pt-4 max-md:px-4">
+              {/* La barre d'outils : Ajouter (sa flèche : exporter, régler la vue), la vue quand il y en a plusieurs, Filtre,
+                  Grouper par ; à droite, les gestes des comptes. Au téléphone, la recherche y revient. */}
+              <div className="flex min-h-[38px] flex-none flex-wrap items-center gap-2 pb-2 pl-10 pr-4 pt-[17px] max-md:px-4">
+                {panneauReplie && <button type="button" onClick={() => replier(false)} aria-label="Ouvrir le panneau" title="Espace de travail" className="grid h-8 w-8 flex-none place-items-center rounded-full bg-ctl text-ardoise transition-colors hover:bg-seg-on hover:text-encre"><ChevronsRight className="h-4 w-4" /></button>}
                 {plein && (
-                  <span className="mr-2 inline-flex h-8 overflow-hidden rounded-[8px] bg-menthe text-sur-menthe">
-                    <button type="button" onClick={() => ajouter.mutate()} disabled={ajouter.isPending} className="inline-flex items-center gap-1.5 px-3 text-[14px] disabled:opacity-60" style={{ background: "transparent" }}>
+                  <span className="inline-flex h-8 flex-none overflow-hidden rounded-full bg-ctl text-encre">
+                    <button type="button" onClick={() => ajouter.mutate()} disabled={ajouter.isPending} className="inline-flex items-center gap-1.5 pl-3.5 pr-1.5 text-[14px] transition-colors hover:bg-seg-on disabled:opacity-60" style={ajouter.isPending ? { background: "transparent" } : undefined}>
                       {ajouter.isPending && <Loader2 className="h-4 w-4 animate-spin" />}Ajouter {String(objet.nom_un || "fiche").replace(/^KP\s*·\s*/i, "").toLowerCase()}
                     </button>
-                    <button ref={boutonNouveau} type="button" onClick={() => setMenuNouveau(true)} aria-label="Plus d'actions" className="grid w-8 place-items-center border-l border-sur-menthe/20" style={{ background: "transparent" }}><ChevronDown className="h-4 w-4" /></button>
+                    <button ref={boutonNouveau} type="button" onClick={() => setMenuNouveau(true)} aria-label="Plus d'actions" className="grid w-8 place-items-center text-ardoise transition-colors hover:bg-seg-on hover:text-encre"><ChevronDown className="h-4 w-4" /></button>
                   </span>
                 )}
                 {menuNouveau && (
                   <Flottant ancre={boutonNouveau.current} onFermer={() => setMenuNouveau(false)} largeur={240}>
                     <a href={avecEspace(`${API}/${objet.singulier}/export?${new URLSearchParams({ q, ...(triVu ? { tri: triVu.champ, sens: triVu.sens } : {}), filtres: JSON.stringify(tousFiltres), colonnes: (vue?.colonnes || []).join(",") })}`)}
                       onClick={() => setMenuNouveau(false)} className={`${ligneMenu} flex items-center gap-2`}><Download className="h-3.5 w-3.5" />Exporter en CSV</a>
+                    {vue && <button type="button" onClick={() => { setMenuNouveau(false); setReglerVue(true); }} className={`${ligneMenu} flex items-center gap-2`} style={{ background: "transparent" }}><Columns3 className="h-3.5 w-3.5" />Vue et colonnes</button>}
                   </Flottant>
                 )}
-                {rechercheOuverte || recherche ? (
-                  <span className="inline-flex h-8 items-center gap-2 rounded-[8px] border border-bord-doux px-2.5">
-                    <Search className="h-4 w-4 flex-none text-ardoise" />
-                    <input autoFocus value={recherche} onChange={(e) => setRecherche(e.target.value)} onBlur={() => setRechercheOuverte(false)} placeholder="Rechercher" aria-label="Rechercher dans le tableau" className="w-[200px] border-none bg-transparent text-[13px] text-encre outline-none placeholder:text-brume max-md:text-[16px]" />
-                    {recherche && <button type="button" onClick={() => setRecherche("")} aria-label="Effacer" className="text-ardoise hover:text-encre" style={{ background: "transparent" }}><X className="h-3.5 w-3.5" /></button>}
-                  </span>
-                ) : <button type="button" onClick={() => setRechercheOuverte(true)} className={outil} style={{ background: "transparent" }}><Search className="h-4 w-4" />Rechercher</button>}
-                <button ref={boutonFiltre} type="button" onClick={() => setAjoutFiltre(true)} className={outil} style={{ background: "transparent" }}><ListFilter className="h-4 w-4" />Filtre<ChevronDown className="h-3.5 w-3.5" /></button>
+                {reglerVue && vue && <MenuVue key={vue.id} objet={objet} vue={vue} filtres={filtres} tri={tri} ancreDe={boutonNouveau.current} onFermer={() => setReglerVue(false)} onVue={(id) => { setFiltres([]); setTri(null); aller({ v: id, f: null, ft: null }); }} />}
+                {montrerVues && <button ref={boutonVue} type="button" onClick={() => setChoixVue(true)} className={outil}><span className="max-w-[220px] truncate">{nomDeVue(vue)}</span><ChevronDown className="h-3.5 w-3.5" /></button>}
+                {choixVue && (
+                  <Flottant ancre={boutonVue.current} onFermer={() => setChoixVue(false)} largeur={260}>
+                    {objet.vues.map((v) => <button key={v.id} type="button" onClick={() => { setChoixVue(false); aller({ v: v.id === vueDefaut?.id ? null : v.id, f: null, ft: null }); }} className={`${ligneMenu} flex items-center justify-between gap-2`} style={{ background: "transparent" }}><span className="truncate">{nomDeVue(v)}</span>{v.id === vue?.id && <Check className="h-3.5 w-3.5 flex-none" />}</button>)}
+                  </Flottant>
+                )}
+                <label className="flex h-10 min-w-0 flex-[1_1_100%] items-center gap-2 rounded-full bg-ctl px-4 text-ardoise md:hidden">
+                  <Search className="h-4 w-4 flex-none" />
+                  <input value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Rechercher" aria-label="Rechercher dans le tableau" className="w-full min-w-0 border-none bg-transparent p-0 text-[16px] text-encre outline-none placeholder:text-ardoise" />
+                </label>
+                <button ref={boutonFiltre} type="button" onClick={() => setAjoutFiltre(true)} className={outil}><ListFilter className="h-4 w-4" />Filtre<ChevronDown className="h-3.5 w-3.5" /></button>
                 {ajoutFiltre && <Flottant ancre={boutonFiltre.current} onFermer={() => setAjoutFiltre(false)} largeur={300}><EditeurFiltre champs={objet.champs} onValider={(f) => { setAjoutFiltre(false); setFiltres((t) => [...t, f]); }} /></Flottant>}
-                {!kanban && champsGroupe.length > 0 && <button ref={boutonGrouper} type="button" onClick={() => setGrouper(true)} className={outil} style={{ background: "transparent" }}><Rows3 className="h-4 w-4" />{champGroupe ? `Groupé par ${champGroupe.libelle}` : "Grouper par"}</button>}
+                {!kanban && champsGroupe.length > 0 && <button ref={boutonGrouper} type="button" onClick={() => setGrouper(true)} className={outil}><Rows3 className="h-4 w-4" />{champGroupe ? `Groupé par ${champGroupe.libelle}` : "Grouper par"}</button>}
                 {grouper && (
                   <Flottant ancre={boutonGrouper.current} onFermer={() => setGrouper(false)} largeur={240}>
                     <button type="button" onClick={() => choisirGroupe(null)} className={`${ligneMenu} flex items-center justify-between`} style={{ background: "transparent" }}>Aucun groupe{!champGroupe && <Check className="h-3.5 w-3.5 text-menthe" />}</button>
                     {champsGroupe.map((c) => <button key={c.nom} type="button" onClick={() => choisirGroupe(c.nom)} className={`${ligneMenu} flex items-center justify-between`} style={{ background: "transparent" }}>{c.libelle}{champGroupe?.nom === c.nom && <Check className="h-3.5 w-3.5 text-menthe" />}</button>)}
                   </Flottant>
                 )}
+                {objet.niveau === "lecture" && <span className="px-2 text-[13px] text-ardoise">En lecture</span>}
+                {equipe && (objet.singulier === "utilisateurs" || objet.singulier === "clients") && (
+                  <Suspense fallback={null}><ActionsComptes singulier={objet.singulier} /></Suspense>
+                )}
               </div>
 
               {/* Les filtres posés : ceux de la vue en gris, les siens dans la couleur d'accent. */}
               {((vue?.filtres || []).length > 0 || filtres.length > 0) && (
-                <div className="flex flex-wrap items-center gap-2 px-10 pb-2 max-md:px-4">
+                <div className="flex flex-none flex-wrap items-center gap-2 pl-10 pr-4 pt-3 max-md:px-4">
                   {(vue?.filtres || []).map((f, i) => { const c = objet.champs.find((x) => x.nom === f.champ); return c ? <PastilleFiltre key={`v${i}`} c={c} f={f} champs={objet.champs} deVue /> : null; })}
                   {filtres.map((f, i) => {
                     const c = objet.champs.find((x) => x.nom === f.champ);
@@ -1704,7 +1725,7 @@ export default function CrmTwenty() {
 
               {/* Le bandeau des lignes cochées, comme dans Twenty. */}
               {choisies.length > 0 && (
-                <div className="mx-10 mb-2 flex flex-wrap items-center gap-2 k-verre px-3 py-2 max-md:mx-4">
+                <div className="ml-10 mr-4 mt-3 flex flex-none flex-wrap items-center gap-2 k-verre px-3 py-2 max-md:mx-4">
                   <span className="px-1 text-[13.5px] text-encre">{choisies.length} sélectionnée{choisies.length > 1 ? "s" : ""}</span>
                   {plein && objet.deplacer.length > 0 && (
                     <button ref={boutonDeplacer} type="button" onClick={() => setDeplacer(true)} disabled={enLot.isPending} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-trait px-3 text-[13px] text-craie hover:text-encre" style={{ background: "transparent" }}>Déplacer vers<ChevronDown className="h-3.5 w-3.5" /></button>
@@ -1739,11 +1760,16 @@ export default function CrmTwenty() {
               )}
 
               {/* La largeur du tableau donnée au cadre (16 nov. 2026) : le cadre s'élargit, cette zone défile de côté, l'en-tête reste collé en haut. */}
-              <div className="min-h-0 flex-1 overflow-auto px-10 pb-10 max-md:px-4" style={{ "--k-crm-largeur": `${Math.max(720, largeurMini) + 4}px` }}>
+              <div data-defile={defile ? "" : undefined} onScroll={(e) => setDefile(e.currentTarget.scrollTop > 60)} className="k-crm-defile ml-10 min-h-0 flex-1 overflow-auto pb-10 pr-4 max-md:ml-0 max-md:px-4" style={{ "--k-crm-largeur": `${Math.max(720, largeurMini)}px` }}>
                 {liste.isLoading ? <Chargement /> : liste.isError ? <p className="py-16 text-center text-[14px] text-ardoise">{liste.error?.message || "Twenty ne répond pas."}</p>
                   : !fiches.length ? <p className="py-16 text-center text-[14px] text-brume">{q || tousFiltres.length ? "Rien ne correspond." : "Aucune fiche."}</p>
-                  : kanban ? <Kanban objet={objet} champ={kanban} fiches={fiches} liens={liens} colonnes={vue.colonnes} onOuvrir={(id) => { const x = fiches.find((y) => y.id === id); ouvrirLigne(objet.singulier, id, x ? nomDeFiche(x) : null, x || null); }} onChanger={(id, champ, valeur) => changerCase.mutate({ id, champ, valeur })} />
-                  : !champGroupe ? <div className="k-tableau-crm mt-4 rounded-[12px] border border-trait border-l-[3px] border-l-menthe bg-crm-tableau">{tableau(fiches)}</div>
+                  : kanban ? <div className="pt-6"><Kanban objet={objet} champ={kanban} fiches={fiches} liens={liens} colonnes={vue.colonnes} onOuvrir={(id) => { const x = fiches.find((y) => y.id === id); ouvrirLigne(objet.singulier, id, x ? nomDeFiche(x) : null, x || null); }} onChanger={(id, champ, valeur) => changerCase.mutate({ id, champ, valeur })} /></div>
+                  : !champGroupe ? (
+                    <section className="mt-4">
+                      <h2 className="k-section-titre mb-2.5 flex items-center gap-2">{vue && vue !== vueDefaut ? vue.nom : objet.nom}<span className="font-sans text-[13px] font-normal tracking-normal tabular-nums text-ardoise">{total}</span></h2>
+                      <div className="k-tableau-crm">{tableau(fiches)}</div>
+                    </section>
+                  )
                   // Groupé : chaque groupe lit ses fiches à part, 50 par 50, avec son « Voir plus » (8 nov. 2026, Jules).
                   : groupesDuTableau.map((g) => (
                     <GroupeCrm key={g.cle} objet={objet} vue={vue} q={q} tri={triVu} filtres={[...tousFiltres, g.filtre]} libelle={g.libelle}

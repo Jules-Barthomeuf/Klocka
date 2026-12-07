@@ -267,7 +267,9 @@ function LayoutContent({ children, currentPageName }) {
   // Sur l'étape Simulateur, les icônes reprennent leur nom dessous (5 déc. 2026, Jules : « dans le simulateur, pas les
   // petites icônes, les icônes avec le texte dessous ; garde la ligne verticale »).
   const surSimulateur = etatBarre.vue === "analyse" && etatBarre.partie === "simulateur";
-  const railIcones = barreNue && dossierCompact && !nueOuverte && !surSimulateur;
+  // Le CRM aussi (7 déc. 2026, Jules, sur sa maquette) : les icônes seules, sans l'étoile.
+  const surCrm = currentPageName === "CrmTwenty";
+  const railIcones = barreNue && !nueOuverte && (surCrm || (dossierCompact && !surSimulateur));
   const largeurRail = barreNue ? (nueOuverte ? "228px" : railIcones ? "56px" : "88px") : sidebarCollapsed ? "64px" : "228px";
   // Les étapes d'un dossier ouvert sont dans la page, sous son en-tête (même maquette) : la barre du dossier fixe ne reste
   // qu'au projet d'un dossier, où elle compte dans la navigation, 208 px de plus (24 + 184).
@@ -560,14 +562,14 @@ function LayoutContent({ children, currentPageName }) {
     })();
     // Au téléphone, 40 px : la taille d'un doigt.
     const bouton = "grid h-8 w-8 place-items-center rounded-[8px] text-ardoise transition-colors hover:bg-rail-actif hover:text-encre max-md:h-10 max-md:w-10";
-    const sansBande = !isMobile && vue !== "mandataire" && !(["CrmTwenty", "Emailing"].includes(currentPageName) || cadreOutils);
+    const sansBande = !isMobile && vue !== "mandataire" && currentPageName !== "Emailing" && !cadreOutils;
     return (
       <div className="flex h-full flex-col">
         {/* La marque, et le repli. Côté équipe, sur ordinateur, plus de logo ni de bande : les icônes remontent (25 nov. 2026,
             Jules : « enlève le logo Klocka en haut à gauche », puis « remonte les icônes »). */}
         {!sansBande && <div className={`k-barre-marque flex h-[56px] flex-shrink-0 items-center ${replie ? "justify-center" : "gap-2.5 pl-4 pr-2.5"}`}>
-          {["CrmTwenty", "Emailing"].includes(currentPageName) || cadreOutils ? (
-            // Sur la page du CRM, la marque laisse la place au logo « crm_ », posé par la page au-dessus de la barre (5 nov. 2026).
+          {currentPageName === "Emailing" || cadreOutils ? (
+            // Dans l'Emailing et les Outils, la marque laisse la place au logo posé par la page au-dessus de la barre.
             <span aria-hidden="true" className="h-6" />
           ) : vue === "mandataire" ? (
             // Côté mandataire, le logo K Partners à la place de Klocka OS (25 oct. 2026, Jules).
@@ -591,7 +593,7 @@ function LayoutContent({ children, currentPageName }) {
 
         {/* L'étoile de Klocka en haut de la barre, au-dessus de l'Assistant, côté équipe (29 nov. 2026, Jules : « mets le
             logo en haut, au-dessus de l'assistant, pour les admins »). Elle mène au Dashboard. */}
-        {sansBande && vue === "admin" && (
+        {sansBande && vue === "admin" && !(surCrm && replie) && (
           <Link to={createPageUrl("Dashboard")} onClick={isMobile ? closeMobile : undefined} title="Klocka"
             className={`mt-4 flex flex-none ${empile || replie ? "justify-center" : "pl-4"}`}>
             {/* L'étoile seule, sans fond, 28 px (moins grande, 29 nov. 2026, Jules), à la couleur du texte (blanche en sombre, foncée en clair). */}
@@ -650,7 +652,7 @@ function LayoutContent({ children, currentPageName }) {
             (Admin, Client, Mandataire), sans menu. Elle vivait en haut de la barre, sous le choix Klocka | Outils. */}
         {/* La barre repliée de la page Projets ne garde en bas que le bouton qui l'ouvre (14 nov. 2026, Jules, sur une
             capture) : la vue, Paramètres et la déconnexion sont dans la barre ouverte. */}
-        {isAdmin && !empile && !compact && (
+        {isAdmin && !empile && !compact && !(surCrm && replie && !isMobile) && (
           <div className={`flex-shrink-0 pb-0.5 ${replie ? "" : "px-3"}`}>
             {(() => {
               const vues = [["admin", "Admin"], ["client", "Client"], ["mandataire", "Mandataire"]];
@@ -694,7 +696,7 @@ function LayoutContent({ children, currentPageName }) {
               <PanelLeft className="h-4 w-4" strokeWidth={1.7} />
             </button>
           )}
-          {!empile && !(compact && replie) && (
+          {!empile && !((compact || surCrm) && replie && !isMobile) && (
             <button type="button" onClick={() => base44.auth.logout(window.location.origin + '/Connexion')} aria-label="Déconnexion" title="Déconnexion" className={bouton} style={{ background: "transparent" }}>
               <LogOut className="h-4 w-4" strokeWidth={1.7} />
             </button>

@@ -3,10 +3,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Star } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/avis";
+import "./etoile.css";
 
 // Les agents préférés (20 nov. 2026, Jules : « à droite de son nom, une petite étoile : c'est un très bon agent ; on la
-// retrouve dans le CRM ; chacun de l'équipe peut en avoir cinq »). L'étoile pleine (ambre) : c'est un des miens ; son
-// contour ambre : un collègue l'a mis en préféré ; grise : personne. Le survol dit qui.
+// retrouve dans le CRM ; chacun de l'équipe peut en avoir cinq »). L'étoile pleine (dorée) : c'est un des miens ; son
+// contour doré : un collègue l'a mis en préféré ; grise : personne. Le survol dit qui.
 
 const CLE = ["agents-preferes"];
 const sansAccent = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
@@ -47,7 +48,7 @@ export function EtoileAgent({ cle, className = "" }) {
   return (
     <button type="button" onClick={() => basculer.mutate()} disabled={basculer.isPending} aria-pressed={plein} title={titre(e)} aria-label={titre(e)}
       className={`grid h-8 w-8 flex-none place-items-center rounded-full transition-colors hover:bg-relief disabled:opacity-60 ${className}`} style={{ background: "transparent" }}>
-      <Star className={`h-[18px] w-[18px] transition-transform duration-200 ${plein ? "scale-110 fill-ambre text-ambre" : e ? "text-ambre" : "text-brume"}`} strokeWidth={1.8} />
+      <Star className={`h-[18px] w-[18px] transition-transform duration-200 ${plein ? "k-etoile k-etoile--pleine scale-110" : e ? "k-etoile" : "text-brume"}`} strokeWidth={1.8} />
     </button>
   );
 }
@@ -62,7 +63,7 @@ export function EtoileCrm({ nom, etoiles }) {
   const e = (etoiles || []).find((x) => { const m = sansAccent(x.nom); return m && (m === n || (m.length > 5 && n.length > 5 && (m.includes(n) || n.includes(m)))); });
   if (!e) return null;
   return (
-    <Star aria-label={titre(e)} className={`h-3.5 w-3.5 flex-none ${e.moi ? "fill-ambre text-ambre" : "text-ambre"}`} strokeWidth={1.8}>
+    <Star aria-label={titre(e)} className={`h-3.5 w-3.5 flex-none ${e.moi ? "k-etoile k-etoile--pleine" : "k-etoile"}`} strokeWidth={1.8}>
       <title>{titre(e).split(" · ")[0]}</title>
     </Star>
   );

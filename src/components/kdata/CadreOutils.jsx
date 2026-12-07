@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import ProfilBande from "@/components/ProfilBande";
 import { createPortal } from "react-dom";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Moon, PanelLeftClose, PanelLeftOpen, Search, Sun } from "lucide-react";
@@ -71,9 +72,12 @@ export default function CadreOutils({ page, children }) {
           <Search className="h-4 w-4 flex-none text-ardoise" />
           <input value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Une adresse à lire…" aria-label="Une adresse à lire" className="w-full border-none bg-transparent text-[14px] text-encre outline-none placeholder:text-brume" />
         </form>
-        <button type="button" onClick={() => changer({ mode: clair ? "sombre" : "clair" })} aria-label={clair ? "Passer en mode sombre" : "Passer en mode clair"} className="absolute right-4 grid h-8 w-8 place-items-center rounded-full text-ardoise hover:bg-relief hover:text-encre" style={{ background: "transparent" }}>
-          {clair ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
-        </button>
+        <div className="absolute inset-y-0 right-4 flex items-center gap-3">
+          <button type="button" onClick={() => changer({ mode: clair ? "sombre" : "clair" })} aria-label={clair ? "Passer en mode sombre" : "Passer en mode clair"} className="grid h-8 w-8 place-items-center rounded-full text-ardoise hover:bg-relief hover:text-encre" style={{ background: "transparent" }}>
+            {clair ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+          </button>
+          <ProfilBande />
+        </div>
       </header>
       <div className="k-crm-contenu flex min-h-0 flex-1 overflow-hidden rounded-tl-[16px] max-md:flex-col max-md:overflow-visible max-md:rounded-none">
         {replie && (

@@ -6,6 +6,12 @@
 - No emojis or em-dashes.
 - Do not guess APIs, versions, flags, commit SHAs, or package names. Verify by reading code or docs before asserting.
 
+## Dépenses
+- Avant toute tâche coûteuse, s'arrêter, dire ce qu'elle va coûter et attendre le oui de Jules (7 déc. 2026, pour toutes les sessions). Le mode autonome ne dispense pas de demander, et un oui vaut pour cette tâche seulement.
+- Est coûteux : un service payant appelé pour de vrai (IA, Google, Apollo, Equimmox, Data-B…), un traitement ou une recherche en masse, une tâche de fond ou un automatisme qui appellerait un service payant, plusieurs agents ou un workflow, un gros chantier de code.
+- La demande tient en quelques lignes : ce qui sera fait, le coût estimé (et ce qui n'est pas mesuré), l'option gratuite ou moins chère s'il y en a une.
+- Par défaut, se servir de ce qui est déjà en base. Ne jamais lancer une recherche payante que Jules n'a pas demandée.
+
 ## Continuité
 - `docs/etat-plateforme.md` dit l'usage réel : qui travaille, quelles pages comptent, ce que l'IA coûte par geste, et les leviers qui attendent une décision. Lisez-le avant de proposer une amélioration, une refonte ou une économie : ce fichier évite de reproposer ce qui est déjà mesuré ou déjà en place.
 - Il est écrit par le serveur au démarrage puis une fois par jour, et à la main par `npm run etat` (`npm run etat -- 90` pour 90 jours). Écrit, jamais édité : une correction se fait dans `server/etat-plateforme.js` ou dans les leviers de `server/llm-couts.js`.

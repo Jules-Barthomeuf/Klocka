@@ -7,22 +7,21 @@
 
 /* Les couleurs des choix : le CRM les garde, le reste de la plateforme est en gris, vert et rouge (index.css). */
 html.k-page-crm:not([data-theme="clair"]) {
-  --k-statut-bleu-rgb: 155 182 255; --k-statut-menthe-rgb: 143 224 191; --k-statut-ambre-rgb: 245 185 113; --k-statut-corail-rgb: 240 166 158;
+  --k-crm-recherche: #f5f4d6;
+  --k-statut-bleu-rgb: 99 141 255; --k-statut-menthe-rgb: 187 252 197; --k-statut-ambre-rgb: 255 200 129; --k-statut-corail-rgb: 240 166 158;
   --k-statut-lavande-rgb: 201 184 255; --k-statut-turquoise-rgb: 134 210 211; --k-statut-orchidee-rgb: 240 163 198; --k-statut-gris-rgb: 176 178 175;
 }
 html.k-page-crm[data-theme="clair"] {
+  --k-crm-recherche: #857a2e;
   --k-statut-bleu-rgb: 45 96 178; --k-statut-menthe-rgb: 47 122 85; --k-statut-ambre-rgb: 138 90 18; --k-statut-corail-rgb: 184 65 47;
   --k-statut-lavande-rgb: 94 99 196; --k-statut-turquoise-rgb: 31 122 123; --k-statut-orchidee-rgb: 138 63 148; --k-statut-gris-rgb: 92 95 107;
 }
 .k-crm-choix { display: inline-flex; max-width: 100%; align-items: center; gap: 7px; height: 26px; padding: 0 10px; border-radius: 999px; font-size: 13px; white-space: nowrap; background: color-mix(in srgb, currentColor 12%, transparent); }
 
-/* Les initiales d'une personne, six teintes qui tournent le long du tableau. */
-.k-crm-initiales { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 999px; background: #f5b971; color: #111113; font-size: 13px; font-weight: 600; }
-.k-crm-initiales[data-teinte="1"] { background: #9bb6ff; }
-.k-crm-initiales[data-teinte="2"] { background: #8fe0bf; }
-.k-crm-initiales[data-teinte="3"] { background: #f0a3c6; }
-.k-crm-initiales[data-teinte="4"] { background: #c9b8ff; }
-.k-crm-initiales[data-teinte="5"] { background: #e6e6ea; }
+/* La personne d'une ligne (7 déc. 2026, Jules) : sa photo remplit le rond ; sans photo, ses initiales en `encre` (blanches en
+   sombre) sur le voile des boutons, plus de teintes vives. */
+.k-crm-portrait { display: grid; flex: none; place-items: center; overflow: hidden; width: 36px; height: 36px; border-radius: 999px; background: var(--k-ctl); color: rgb(var(--k-encre-rgb)); font-size: 13px; font-weight: 500; }
+.k-crm-portrait > img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
 
 /* Le tableau, posé sur la page (même jour, Jules : « voici le style du tableau ») : des lignes de 60 px aux coins de 16, qui
    se touchent, une sur deux sous un voile ; un filet continu entre les colonnes (pas entre la case et le nom) et sous leurs
@@ -35,6 +34,13 @@ html.k-page-crm .k-tableau-crm td { transition: background-color .25s; }
 html.k-page-crm .k-tableau-crm tbody tr:nth-child(even) > td { background-color: rgb(var(--k-encre-rgb) / .035); }
 html.k-page-crm .k-tableau-crm tbody tr:nth-child(n):hover > td { background-color: rgb(var(--k-encre-rgb) / .065); }
 html.k-page-crm .k-tableau-crm tbody tr[data-choisie]:nth-child(n) > td { background-color: rgb(var(--k-encre-rgb) / .11); }
+/* La case d'un statut et d'un mandat (7 déc. 2026, Jules, ses notes) : toute la case à la couleur du choix, en dégradé vers la
+   droite, 23 % puis 14 % au tiers puis 6 % ; posé en image, il laisse dessous le voile alterné, le survol et la ligne cochée.
+   « Non signé » n'a pas de fond. « Recherche » a sa crème à elle (foncée en clair, où elle ne se verrait pas). */
+html.k-page-crm .k-tableau-crm td[data-case] { background-image: linear-gradient(90deg, color-mix(in srgb, currentColor 23%, transparent) 0%, color-mix(in srgb, currentColor 14%, transparent) 34%, color-mix(in srgb, currentColor 6%, transparent) 100%); }
+.k-crm-recherche { color: var(--k-crm-recherche); }
+.k-crm-statut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: #e4e5e2; }
+:root[data-theme="clair"] .k-crm-statut { color: rgb(var(--k-encre-rgb)); }
 html.k-page-crm .k-tableau-crm td:first-child { border-radius: 16px 0 0 16px; }
 html.k-page-crm .k-tableau-crm td:last-child { border-radius: 0 16px 16px 0; }
 /* Les noms des colonnes restent en haut : transparents au repos, sur le fond de la page dès qu'on défile. */
@@ -48,4 +54,8 @@ html.k-page-crm .k-crm-defile[data-defile] .k-tableau-crm thead th { background:
   html.k-page-crm .k-barre-laterale .border-t { border-top: 0; }
   html.k-page-crm .k-barre-laterale a.w-9[data-actif] { background: var(--k-ctl); }
 }
+/* Le « + » sous chaque tableau : une ligne à remplir ; l'icône dans la colonne des cases, qui ne part pas au défilement. */
+.k-crm-plus { display: block; width: 100%; height: 44px; border-radius: 16px; text-align: left; font-size: 14px; color: rgb(var(--k-ardoise-rgb)); background: transparent; transition: background-color .25s, color .25s; }
+.k-crm-plus:hover, .k-crm-plus:focus-visible { background: rgb(var(--k-encre-rgb) / .065); color: rgb(var(--k-encre-rgb)); }
+.k-crm-plus > span { position: sticky; left: 0; display: inline-flex; align-items: center; gap: 20px; padding-left: 12px; }
 @media (prefers-reduced-motion: reduce) { html.k-page-crm .k-tableau-crm td { transition: none; } }

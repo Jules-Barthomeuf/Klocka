@@ -664,7 +664,10 @@ export async function tableauVu(qui, singulier) {
  * champs) ajouté aux autres ; `limite`, la taille de la page ; `favoris: false`, sans les agents préférés en tête.
  */
 export async function page(email, singulier, { q: texte = '', tri = null, sens = 'asc', apres = null, filtres = [], brut = null, limite = PAR_PAGE, favoris: avecFavoris = true, ecran = false } = {}) {
-  if (TABLEAUX_KLOCKA[singulier]) return parTranche(await (await U(email, singulier)).page({ q: texte, tri, sens, filtres }), apres);
+  if (TABLEAUX_KLOCKA[singulier]) {
+    const r = parTranche(await (await U(email, singulier)).page({ q: texte, tri, sens, filtres }), apres);
+    return ecran ? { ...r, fiches: await tetesDesLignes(email, singulier, r.fiches) } : r;
+  }
   const { dossiers, membreId, s, proprio } = await contexte(email);
   const o = objetDe(dossiers, singulier);
   const params = new URLSearchParams({ limit: String(Math.max(1, Math.min(200, Number(limite) || PAR_PAGE))), depth: '0' });
@@ -688,7 +691,13 @@ export async function page(email, singulier, { q: texte = '', tri = null, sens =
   const [r, premiers] = await Promise.all([requeteTwenty('GET', `/${o.pluriel}?${params}`), enTete()]);
   const fiches = [...premiers, ...(r?.data?.[o.pluriel] || [])].map((f) => sansCaches(f, o.champs));
   const total = r?.totalCount == null ? null : r.totalCount + premiers.length;
-  return { fiches, liens: await nomsLies(o, fiches, dossiers, membresDe(s.roles)).catch(() => ({})), suite: r?.pageInfo?.hasNextPage ? r.pageInfo.endCursor : null, total, favoris: premiers.length };
+  return { fiches: ecran ? await tetesDesLignes(email, reel(singulier), fiches) : fiches, liens: await nomsLies(o, fiches, dossiers, membresDe(s.roles)).catch(() => ({})), suite: r?.pageInfo?.hasNextPage ? r.pageInfo.endCursor : null, total, favoris: premiers.length };
+}
+
+// Les photos déjà en base, pour l'équipe et à l'écran seulement (7 déc. 2026, Jules) ; une lecture ratée laisse les initiales.
+async function tetesDesLignes(qui, singulier, fiches) {
+  if (!qui?.admin || qui.mandataire) return fiches;
+  try { return (await import('./photos-lignes.js')).avecPhotos(singulier, fiches); } catch (e) { console.warn('[crm] photos :', e?.message || e); return fiches; }
 }
 
 // Les favoris ne regardent que l'équipe de Klocka (pas la vue mandataire) ; une lecture ratée laisse la liste telle quelle.
@@ -814,6 +823,9 @@ export function corpsDeCreation(o, nom, valeurs = {}) {
   const champNom = o.champs.find((c) => c.nom === o.principal);
   const corps = { [o.principal]: valeurPourTwenty(champNom?.type || 'TEXT', nom || '') };
   for (const [k, v] of Object.entries(valeurs || {})) {
+    const c = o.champs.find((x) => x.nom === k);
+    // Les cases déjà remplies d'une ligne ajoutée dans le tableau (7 déc. 2026, Jules) : les champs que l'écran corrige.
+    if (c?.modifiable && c.type !== 'SELECT') { corps[c.type === 'RELATION' ? c.cle : c.nom] = valeurPourTwenty(c.type, v); continue; }
     if (typeof v !== 'string') continue;
     // Une fiche créée depuis la liste liée d'une autre (une Propriété depuis son Agent) y reste attachée.
     if (/^[a-zA-Z0-9]+Id$/.test(k)) corps[k] = v;
@@ -823,14 +835,19 @@ export function corpsDeCreation(o, nom, valeurs = {}) {
 }
 
 export async function ajouter(email, singulier, nom, valeurs = {}) {
-  const { dossiers, proprio } = await contexte(email);
+  const { dossiers, s, proprio } = await contexte(email);
   const o = objetDe(dossiers, singulier);
   if (o.niveau !== 'plein') throw erreur(403, 'Ce tableau est en lecture.');
   const corps = corpsDeCreation(o, nom, valeurs);
   if (filtreDuMandataire(o, proprio)) corps[CHAMP_MANDATAIRE] = proprio;
+  // Ajouté depuis la page Mes agents, un agent sans fiche reçue y reste (sinon il n'apparaîtrait que dans la Prospection).
+  if (singulier === 'agentImmobilier') corps.dansMesAgents = true;
   const f = await creer(o.pluriel, corps);
+  const gens = Object.fromEntries(o.champs.filter((c) => c.personnes && corps[c.nom]).map((c) => [c.nom, corps[c.nom]]));
+  if (Object.keys(gens).length) (await import('./membres.js')).apresEcriture(reel(singulier), f.id, gens).catch(() => {});
   await versMonday(singulier, 'created', f).catch(() => {});
-  return { fiche: sansCaches(f, o.champs) };
+  const visibles = sansCaches(f, o.champs);
+  return { fiche: visibles, liens: await nomsLies(o, [visibles], dossiers, membresDe(s.roles)).catch(() => ({})) };
 }
 
 /** Les actions en lot de Twenty : Supprimer (corbeille), Dupliquer, Déplacer vers. */

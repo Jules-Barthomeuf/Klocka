@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import ProfilBande from "@/components/ProfilBande";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -69,9 +70,12 @@ export default function Emailing() {
           <Search className="h-4 w-4 flex-none text-ardoise" />
           <input value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Rechercher un contact…" aria-label="Rechercher un contact" className="w-full border-none bg-transparent text-[14px] text-encre outline-none placeholder:text-brume" />
         </form>
-        <button type="button" onClick={() => changerPrefs({ mode: clair ? "sombre" : "clair" })} aria-label={clair ? "Passer en mode sombre" : "Passer en mode clair"} className="absolute right-4 grid h-8 w-8 place-items-center rounded-full text-ardoise hover:bg-relief hover:text-encre max-md:hidden" style={{ background: "transparent" }}>
-          {clair ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
-        </button>
+        <div className="absolute inset-y-0 right-4 flex items-center gap-3 max-md:hidden">
+          <button type="button" onClick={() => changerPrefs({ mode: clair ? "sombre" : "clair" })} aria-label={clair ? "Passer en mode sombre" : "Passer en mode clair"} className="grid h-8 w-8 place-items-center rounded-full text-ardoise hover:bg-relief hover:text-encre" style={{ background: "transparent" }}>
+            {clair ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+          </button>
+          <ProfilBande />
+        </div>
       </header>
       <div className="k-crm-contenu flex min-h-0 flex-1 overflow-hidden rounded-tl-[16px] bg-fond max-md:flex-col max-md:rounded-none">
         <nav aria-label="Pages de l'emailing" className="flex w-[236px] flex-none flex-col overflow-y-auto border-r border-trait px-3 pb-6 pt-3 max-md:w-auto max-md:flex-row max-md:gap-1.5 max-md:overflow-x-auto max-md:border-b max-md:border-r-0 max-md:pb-3">

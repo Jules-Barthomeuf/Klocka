@@ -1,0 +1,5 @@
+/* L'étoile d'un agent préféré, dorée (7 déc. 2026, Jules : « mets l'étoile en doré pour les agents ») : `ambre` est devenu le
+   rouge des alertes et `or` le blanc dans la refonte du 4 déc. Pleine : un des miens ; en contour : celui d'un collègue. */
+.k-etoile { color: #f2c14e; }
+.k-etoile--pleine { fill: currentColor; }
+:root[data-theme="clair"] .k-etoile { color: #b57f0c; }

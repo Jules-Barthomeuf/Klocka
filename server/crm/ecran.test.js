@@ -219,6 +219,12 @@ test('corpsDeCreation : une fiche neuve naît dans le groupe donné, une option 
   assert.deepEqual(corpsDeCreation(o, 'X', { groupe: 'INCONNU', personne: 'Paul', clientsFicheId: 'abc' }), { name: 'X', clientsFicheId: 'abc' });
 });
 
+test('corpsDeCreation : une ligne ajoutée dans le tableau naît avec ses cases remplies, chacune à son format', () => {
+  const o = { principal: 'name', champs: [{ nom: 'name', type: 'TEXT', modifiable: true }, { nom: 'spoc', type: 'TEXT', personnes: true, modifiable: true }, { nom: 'budget', type: 'NUMBER', modifiable: true }, { nom: 'agent', cle: 'agentId', type: 'RELATION', modifiable: true }, { nom: 'fichesRecues', type: 'NUMBER' }] };
+  assert.deepEqual(corpsDeCreation(o, '', { spoc: 'JulesB', budget: '1 200', agent: 'a1', fichesRecues: '4' }), { name: '', spoc: 'JulesB', budget: 1200, agentId: 'a1' });
+  assert.throws(() => corpsDeCreation(o, '', { budget: 'abc' }), /nombre/);
+});
+
 test('structurePour : chaque choix de « Déplacer vers » nomme la page d’arrivée, où une ligne se glisse', () => {
   const avecDeplacer = objets.map((o) => (o.id !== 'o1' ? o : { ...o, fields: [...o.fields, { id: 'f9', name: 'deplacerVers', label: 'Déplacer vers', type: 'SELECT', options: [{ value: 'DEPLACEMENTS', label: 'Déplacements', position: 0 }, { value: 'INCONNU', label: 'Inconnu', position: 1 }] }] }));
   const o = structurePour(TOUT, { ...schema, objets: avecDeplacer })[0].objets[0];

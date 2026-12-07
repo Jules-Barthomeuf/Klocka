@@ -2261,30 +2261,24 @@ html[data-vue="mandataire"] .k-verre .k-grid { --k-grid-fond: transparent; }
 @media (prefers-reduced-motion: reduce) { .k-chrono-etape { transition: none; } }
 
 
-/* Les recherches clients de la Prospection en accordéon (refonte « tableau de bord », 4 déc. 2026, maquette
-   Klocka-page-prospection) : une carte étroite de 96 px par client (son rang en filigrane, son nom en vertical) ; la
-   carte ouverte (la première, ou celle survolée) prend toute la place restante et montre sa recherche. Sous 768 px,
-   les cartes s'empilent, toutes ouvertes. */
-.k-acc { display: flex; gap: 12px; height: 240px; }
-.k-acc > .k-acc-item { position: relative; flex: 0 0 96px; min-width: 0; border-radius: 24px; background: var(--k-panel); border: var(--k-card-border); cursor: default; transition: flex-grow .75s cubic-bezier(.4, 0, .2, 1); }
-.k-acc > .k-acc-item[data-fiche] { cursor: pointer; }
-.k-acc:not(:hover) > .k-acc-item.on, .k-acc:hover > .k-acc-item:hover { flex-grow: 1; }
-.k-acc .k-acc-ferme { opacity: 1; transition: opacity .45s ease .2s; }
-.k-acc:not(:hover) > .k-acc-item.on .k-acc-ferme, .k-acc:hover > .k-acc-item:hover .k-acc-ferme { opacity: 0; transition: opacity .3s ease; }
-.k-acc .k-acc-ouvert { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .3s ease, visibility 0s linear .3s; }
-.k-acc:not(:hover) > .k-acc-item.on .k-acc-ouvert, .k-acc:hover > .k-acc-item:hover .k-acc-ouvert { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .55s ease .18s, visibility 0s; }
-.k-acc .k-acc-texte > * { opacity: 0; transform: translateY(8px); transition: opacity .2s ease, transform .2s ease; }
-.k-acc:not(:hover) > .k-acc-item.on .k-acc-texte > *, .k-acc:hover > .k-acc-item:hover .k-acc-texte > * { opacity: 1; transform: none; transition: opacity .5s ease, transform .6s cubic-bezier(.2, .7, .2, 1); transition-delay: calc(.3s + var(--k-rang, 0) * .07s); }
-.k-acc .k-acc-texte > * { flex: none; }
-.k-acc-vertical { writing-mode: vertical-rl; transform: rotate(180deg); }
-@media (max-width: 767px) {
-  .k-acc { flex-direction: column; height: auto; }
-  .k-acc > .k-acc-item { flex: none; min-height: 200px; }
-  .k-acc .k-acc-ferme { display: none; }
-  .k-acc .k-acc-ouvert, .k-acc .k-acc-texte > * { opacity: 1 !important; visibility: visible !important; transform: none !important; pointer-events: auto; }
-}
-@media (prefers-reduced-motion: reduce) { .k-acc *, .k-acc > .k-acc-item { transition-duration: .01s !important; transition-delay: 0s !important; } }
-:root[data-animations="reduites"] :is(.k-acc *, .k-acc > .k-acc-item) { transition-duration: .01s !important; transition-delay: 0s !important; }
+/* Les recherches clients de la Prospection en carrousel (7 déc. 2026, Jules) : la carte du centre allumée, les autres
+   s'éteignent avec la distance ; le glissement et la lumière vont ensemble. */
+.k-client { transition: transform .65s cubic-bezier(.22, 1, .36, 1), opacity .65s cubic-bezier(.22, 1, .36, 1); will-change: transform, opacity; }
+@media (prefers-reduced-motion: reduce) { .k-client { transition-duration: .01s !important; } }
+:root[data-animations="reduites"] .k-client { transition-duration: .01s !important; }
 
 /* Le cadre d'aperçu de la page Dossiers (6 déc. 2026, lib/apercu.js) : rien ne flotte par-dessus le dossier. */
 html.k-apercu [data-sonner-toaster], html.k-apercu #k-haut-droite, html.k-apercu .k-flottant-haut { display: none !important; }
+
+/* Le titre de page en dégradé, du haut vers le bas (6 déc. 2026, Jules : « l'effet du titre de l'analyse », sur Dossiers /
+   Projets puis Prospection / Relances) : le mot de la page en encre, l'autre vue en brume, plus claire au survol. */
+.k-titre-degrade, .k-titre-degrade--autre { padding-bottom: .08em; -webkit-background-clip: text; background-clip: text; color: transparent; }
+.k-titre-degrade { background-image: linear-gradient(180deg, rgb(var(--k-encre-rgb)) 28%, rgb(var(--k-encre-rgb) / var(--k-titre-fondu-etape, .3)) 88%); }
+.k-titre-degrade--autre { background-image: linear-gradient(180deg, rgb(var(--k-brume-rgb)) 28%, rgb(var(--k-brume-rgb) / var(--k-titre-fondu-dossier, .22)) 88%); transition: filter .15s; }
+.k-titre-degrade--autre:hover { filter: brightness(1.5); }
+
+/* Des cartes un peu plus carrées (6 déc. 2026, Jules, d'après sa capture : « les nôtres sont trop arrondies, mais pas
+   trop carré ») : 22 px au lieu de 28 (« 18. Non, en fait, 22 »), sur la Prospection d'abord. */
+.k-cartes-carrees :is(.k-card, .rounded-carte) { border-radius: 22px; }
+/* Le voile clair d'une carte posée sur la page (7 déc. 2026, capture de Revolut) : la lumière tombe du haut. */
+.k-carte-voile { background-image: linear-gradient(180deg, rgb(var(--k-encre-rgb) / .075), rgb(var(--k-encre-rgb) / .02) 34%, transparent 70%); }

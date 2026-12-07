@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import FicheContact from "@/components/prospection/FicheContact";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { appelMicro } from "@/lib/appel-micro";
 import { usePanneauEpingle } from "@/components/dashboard/CadreEpingle";
 import { base44 } from "@/api/base44Client";
@@ -965,7 +965,14 @@ function BoutonNotes() {
 
 const ZOOM_PAGE = 0.9;
 
+// Une relance cliquée dans la colonne de droite change l'adresse sans quitter la page : elle repart alors de zéro sur cette
+// relance (7 déc. 2026 ; avant, l'adresse changeait et l'écran restait sur l'agence).
 export default function Prospection() {
+  const q = new URLSearchParams(useLocation().search);
+  return <PageProspection key={`${q.get("relances") || ""}|${q.get("cle") || ""}`} />;
+}
+
+function PageProspection() {
   const queryClient = useQueryClient();
   const [onglet, setOnglet] = useState(() => new URLSearchParams(window.location.search).get("onglet") || "grille");
   // Les parties de la page : À appeler (qui appeler aujourd'hui, ce qui attend,
@@ -1024,17 +1031,20 @@ export default function Prospection() {
         {/* Le menu des villes sur la ligne du titre (17 nov. 2026, Jules) : le mode appel s'y pose (#prospection-ville). */}
         <LigneTitre className="relative flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2 md:pr-[112px]">
           {/* Refonte « tableau de bord » (4 déc. 2026, maquette Klocka-page-prospection) : « Prospection » et « Relances »
-              côte à côte au titre de page (.k-titre-page), la vue ouverte en blanc, l'autre en gris et cliquable. */}
+              côte à côte au titre de page (.k-titre-page), la vue ouverte en blanc, l'autre en gris et cliquable ; en
+              dégradé depuis le 6 déc. 2026, comme Dossiers / Projets (.k-titre-degrade). */}
           <nav aria-label="Vue" className="k-titre-page mr-1.5 flex items-baseline gap-[22px]">
             {[["Prospection", !(courante || mesRelances), "/Prospection"], ["Relances", !!(courante || mesRelances), "/Prospection?relances=1"]].map(([mot, ici, lien]) => (
-              ici ? <h1 key={mot} aria-current="page" className="k-titre-page m-0 text-encre">{mot}</h1>
-                : <a key={mot} href={lien} className="text-ardoise no-underline transition-colors hover:text-encre">{mot}</a>
+              ici ? <h1 key={mot} aria-current="page" className="k-titre-page k-titre-degrade m-0">{mot}</h1>
+                : <a key={mot} href={lien} className="k-titre-degrade--autre no-underline">{mot}</a>
             ))}
           </nav>
           {partie === "appels" && <div id="prospection-ville" className="flex min-w-0 flex-1 items-center" />}
           {/* Le micro (dicter une note à l'assistant) et Notes, comme l'en-tête de Dossiers (4 déc. 2026, maquette). */}
           <button type="button" onClick={appelMicro} aria-label="Dicter une note" title="Dicter une note à l'assistant" className="k-btn k-btn--verre k-btn--rond relative flex-none text-encre"><Mic className="h-[18px] w-[18px]" strokeWidth={1.7} /></button>
           <BoutonNotes />
+          {/* Ouvrir ou fermer la colonne de droite (7 déc. 2026, Jules) : la carte d'avant l'appel y pose son rond (ModeAppel, BoutonDroite). */}
+          <div id="prospection-droite" className="contents" />
         </LigneTitre>
         {partie === "prospecter" && <nav className="inline-flex max-w-full gap-0.5 self-start overflow-x-auto rounded-full border border-trait p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Onglets de la prospection">
           {onglets.map(([cle, mot, n]) => (
@@ -1047,7 +1057,7 @@ export default function Prospection() {
         </nav>}
       </header>
       {/* Chaque partie entre en fondu (8 oct. 2026). */}
-      <div key={partie} className="duration-300 ease-out animate-in fade-in-0" style={apresAppel ? undefined : { zoom: ZOOM_PAGE }}>
+      <div key={partie} className="k-cartes-carrees duration-300 ease-out animate-in fade-in-0" style={apresAppel ? undefined : { zoom: ZOOM_PAGE }}>
         {partie === "appels" && (
           <ModeAppelUnique key={listeInitiale || "appels"} courante={courante} setCourante={setCourante} listeInitiale={listeInitiale} onApresAppel={setApresAppel} mesRelances={mesRelances} cleDepart={cleDepart} />
         )}

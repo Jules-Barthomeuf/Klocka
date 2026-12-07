@@ -651,6 +651,13 @@ export function monterProspection(app) {
     if (!r.ok) return res.status(400).json({ error: r.error });
     ok(res, r);
   }));
+  // L'aperçu au survol d'une ligne (7 déc. 2026) : le résumé déjà écrit ou ce qu'on sait de l'agence, sans IA.
+  app.get('/api/prospection/mode-appel/agences/:id/apercu', wrap(async (req, res) => {
+    if (!admin(req, res)) return;
+    const r = await (await import('../prospection/resume-agence.js')).apercuDeLAgence(req.params.id);
+    if (!r.ok) return res.status(404).json({ error: r.error });
+    ok(res, r);
+  }));
   // Les biens des collaborateurs de la carte d'appel (25 nov. 2026, Jules : « voir leurs biens pour cibler celui qu'on
   // appelle ») : l'écran envoie ses personnes, la Mémoire rend les annonces Equimmox et les fiches reçues de chacune.
   app.post('/api/prospection/mode-appel/agences/:id/biens', wrap(async (req, res) => {

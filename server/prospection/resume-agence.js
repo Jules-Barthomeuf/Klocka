@@ -88,6 +88,31 @@ ${JSON.stringify(faits, null, 1)}
 Rends un JSON { "texte": "...", "secteur": ["..."], "activite": "...", "pourquoi": "...", "contact": "..." }.`;
 }
 
+/**
+ * L'aperçu d'une agence, au survol de sa ligne (7 déc. 2026, Jules : « il va y avoir le résumé de cette agence ») : le
+ * résumé déjà écrit, même un peu ancien, sinon ce que son site ou Apollo disent d'elle. Jamais d'appel au modèle : passer
+ * la souris sur une liste ne coûte rien. `situation` : où on en est, si la reprise d'une relance l'a déjà écrit.
+ */
+export async function apercuDeLAgence(agenceId) {
+  const a = Records.get(AGENCE, agenceId);
+  if (!a) return { ok: false, error: 'Agence introuvable.' };
+  const MA = await import('./mode-appel.js');
+  const fiche = a.carnet_id ? Records.get('AgentImmo', a.carnet_id) : null;
+  const contacts = MA.contactsDe(a, fiche);
+  const gens = contacts.filter((x) => !x.standard);
+  const garde = a.resume_ia?.texte ? a.resume_ia : null;
+  const site = a.site_lu && !a.site_lu.illisible ? a.site_lu : null;
+  return {
+    ok: true,
+    ecrit: !!garde,
+    texte: garde ? garde.texte : propre(site?.specialite || a.apollo_description, 400) || null,
+    parties: garde ? garde.parties || null : { secteur: (site?.zones || []).slice(0, 4), activite: propre((site?.faits || []).slice(0, 2).join(' '), 300) || null, pourquoi: null, contact: gens[0] ? [gens[0].nom, gens[0].fonction].filter(Boolean).join(', ') : null },
+    situation: a.reprise_relance?.texte?.situation || null,
+    telephone: contacts.find((x) => x.standard)?.telephone || a.telephone || null,
+    collaborateurs: gens.length,
+  };
+}
+
 const enCours = new Map();
 
 /**

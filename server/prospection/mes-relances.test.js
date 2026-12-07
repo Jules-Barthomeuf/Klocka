@@ -192,3 +192,12 @@ test("« Pas à moi » : l'agent n'est plus à moi, sa place se remplit, il va �
   const r3 = await M.mesRelances(JULES, { maintenantD: MAINTENANT });
   assert.equal(r3.lot[1].cle, vise.cle, 'revenue à sa place');
 });
+
+test("les relances d'après : cinq par jour ouvré, jamais avant leur date", () => {
+  // Le vendredi 4 déc. 2026 : le jour d'après est le lundi 7.
+  const dues = Array.from({ length: 6 }, (_, i) => ({ cle: `d${i}`, le: '2026-11-20' }));
+  const r = M.repartirParJour([...dues, { cle: 'v1', le: '2026-12-08' }, { cle: 'v2', le: '2026-12-12' }], '2026-12-04');
+  assert.deepEqual(r.map((x) => x.prevu), ['2026-12-07', '2026-12-07', '2026-12-07', '2026-12-07', '2026-12-07', '2026-12-08', '2026-12-08', '2026-12-14']);
+  assert.deepEqual(r.slice(5).map((x) => x.cle), ['d5', 'v1', 'v2']);
+  assert.deepEqual(M.repartirParJour([], '2026-12-04'), []);
+});

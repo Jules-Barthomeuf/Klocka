@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import CeQueKlockaSait from "@/components/layer/CeQueKlockaSait";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Briefcase, Building2, Check, ChevronDown, ExternalLink, Link2, Loader2, Mail, Mic, MoreHorizontal, Phone, PhoneMissed, PhoneOff, Sparkles, Square, Trash2, X } from "lucide-react";
+import { ArrowRight, Briefcase, Building2, Check, ChevronDown, ExternalLink, Link2, Loader2, Mail, Mic, MoreHorizontal, PanelRight, Phone, PhoneMissed, PhoneOff, Sparkles, Square, Trash2, X } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/avis";
 import { useDictee, versWav } from "@/lib/dictee";
@@ -31,7 +31,7 @@ import TranscriptionParVoix from "@/components/prospection/TranscriptionParVoix"
 import ActionRonde from "@/components/prospection/ActionRonde";
 import RechercheAgence from "@/components/prospection/RechercheAgence";
 import MaSession from "@/components/prospection/MaSession";
-import { ClientsDeLaZone, Ensuite, HistoriqueRelance, RelancesFaites, RelancesRestantes } from "@/components/prospection/JourneeAppel";
+import { BlocsResume, blocsDuResume, ClientsDeLaZone, ColonneDroite, Ensuite, HistoriqueRelance, RelancesRestantes, TitreDeCarte } from "@/components/prospection/JourneeAppel";
 import { useMesRelances } from "@/components/dashboard/RelancesDuJour";
 
 // Ma session cachée du mode appel (27 nov. 2026, Jules : « pour l'instant on cache, juste la carte d'appel normale ;
@@ -201,6 +201,7 @@ function PourReprendre({ a }) {
  * standard et le dernier appel.
  */
 function ResumeEtReprise({ a, resume }) {
+  const [enGrand, setEnGrand] = useState(false);
   const r = a.relance;
   const essai = String(r?.phrase || "").startsWith("Essai");
   // Pour une relance, un seul texte qui dit où on en est (1er déc. 2026, Jules : « au lieu de tout ça, un texte qui
@@ -225,34 +226,46 @@ function ResumeEtReprise({ a, resume }) {
   const p = resume.data?.parties || null;
   const situation = r ? (q.data?.situation || r.phrase || null) : null;
   const texte = r ? (p ? resume.data?.texte || null : situation) : resume.data?.texte || null;
-  const parties = p ? [["Secteur", p.secteur?.length ? p.secteur : null], ["Activité", p.activite], ["Pourquoi l'appeler", r ? situation : p.pourquoi], ["Meilleur contact", p.contact]].filter(([, v]) => v) : [];
-  // Refonte du 4 déc. 2026 (maquette Klocka-page-prospection) : « Résumé IA », une carte du design system à la hauteur
-  // des collaborateurs (le texte défile dedans), le texte en 15.
+  // Au dessin du « Fil d'actu » de la capture de Jules (6 déc. 2026, planche, R1) : « Résumé IA › » dans la carte, puis
+  // des blocs, une phrase en 17 `encre` et son détail en 15 `ardoise` juste dessous : l'agence, pourquoi l'appeler, qui
+  // demander. La carte a la hauteur des collaborateurs, quelle que soit la longueur du texte, qui défile dedans.
+  const blocs = p ? blocsDuResume({ texte, parties: { ...p, pourquoi: r ? situation : p.pourquoi } }) : [];
+  const enCours = r ? q.isLoading || resume.isLoading : resume.isLoading;
+  const contenu = enCours ? chargement : !texte ? <p className="m-0 text-[14px] text-ardoise">Pas encore de résumé pour cette agence.</p>
+    : !blocs.length ? <p className="k-entree m-0 whitespace-pre-line text-[15px] leading-[22px] text-encre [text-wrap:pretty]">{texte}</p>
+      : <BlocsResume blocs={blocs} />;
   return (
-    <section className="flex min-w-0 flex-[35_1_0] flex-col gap-3 max-md:min-w-full md:min-w-[250px]">
-      <h3 className="k-section-titre px-1">Résumé IA</h3>
-      <div className="relative flex-auto md:min-h-[340px]">
-        <div className="k-card h-full px-[22px] pb-4 pt-4 [scrollbar-width:none]">
-          {(r ? q.isLoading || resume.isLoading : resume.isLoading) ? chargement
-            : texte ? (
-              <div className="text-[15px] leading-[22px] text-encre [text-wrap:pretty]">
-                <p className="k-entree m-0 whitespace-pre-line" style={{ "--k-delai": "0.15s" }}>{texte}</p>
-                {parties.map(([titre, valeur], k) => (
-                  <div key={titre} className="k-entree -mx-[22px] mt-3.5 border-t border-trait px-[22px] pt-3" style={{ "--k-delai": `${0.37 + k * 0.22}s` }}>
-                    <div className="text-[12px] leading-4 text-ardoise">{titre}</div>
-                    <div className="mt-1">
-                      {Array.isArray(valeur)
-                        ? <div className="flex flex-col">{valeur.map((v) => <div key={v} className="flex gap-2"><span className="text-ardoise">–</span><span>{v}</span></div>)}</div>
-                        : valeur}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : <p className="m-0 text-[14px] text-ardoise">Pas encore de résumé pour cette agence.</p>}
-        </div>
+    // Hors du flux à partir de md : ce sont les collaborateurs qui donnent la hauteur.
+    <section className="relative min-w-0 flex-[35_1_0] max-md:min-w-full md:min-h-[260px] md:min-w-[250px]" aria-label="Résumé IA">
+      <div className="k-card flex flex-col md:absolute md:inset-0">
+        <TitreDeCarte onClick={() => setEnGrand(true)}>Résumé IA</TitreDeCarte>
+        <div className="min-h-0 flex-auto overflow-y-auto overscroll-contain px-[22px] pb-5 pt-1 [scrollbar-width:none]">{contenu}</div>
       </div>
+      {enGrand && <FenetreResume nom={nomLisible(a.nom)} onFermer={() => setEnGrand(false)}>{contenu}</FenetreResume>}
     </section>
   );
+}
+
+/** Le résumé en grand, ouvert par son chevron : le même texte, en entier, dans une fenêtre (Échap, la croix ou un clic dehors). */
+function FenetreResume({ nom, onFermer, children }) {
+  useEffect(() => {
+    const echap = (e) => { if (e.key === "Escape") onFermer(); };
+    document.addEventListener("keydown", echap);
+    return () => document.removeEventListener("keydown", echap);
+  }, []);
+  return createPortal(
+    <div className="fixed inset-0 z-[80] grid place-items-center bg-fond/60 p-4 backdrop-blur-sm duration-200 animate-in fade-in-0" onMouseDown={(e) => { if (e.target === e.currentTarget) onFermer(); }}>
+      <div role="dialog" aria-label={`Résumé IA de ${nom}`} className="flex max-h-[min(720px,90vh)] w-[min(520px,100%)] flex-col overflow-hidden rounded-[22px] border border-card-border bg-panel-solid shadow-[0_24px_60px_rgb(0_0_0/0.55)] duration-200 animate-in zoom-in-95">
+        <div className="flex items-center justify-between gap-3 px-6 pb-3 pt-5">
+          <div className="min-w-0">
+            <div className="k-section-info">Résumé IA</div>
+            <h3 className="k-section-titre truncate">{nom}</h3>
+          </div>
+          <button type="button" onClick={onFermer} aria-label="Fermer" className="grid h-9 w-9 flex-none place-items-center rounded-full text-ardoise transition-colors hover:bg-ctl hover:text-encre" style={{ background: "transparent" }}><X className="h-[18px] w-[18px]" strokeWidth={1.8} /></button>
+        </div>
+        <div className="min-h-0 flex-auto overflow-y-auto px-6 pb-6 pt-1 [scrollbar-width:none]">{children}</div>
+      </div>
+    </div>, document.body);
 }
 
 /**
@@ -543,9 +556,40 @@ function BiensDeSaPage({ biens }) {
  * ligne directe (13, gris) ; à droite, des ronds de 34 px : écrire, sa page. La ligne s'éclaire au survol ; un clic la
  * choisit et l'ouvre en grand (photo, ce qu'on sait, ses biens), un second la referme.
  */
-const COLONNES_COLLABORATEURS = "grid-cols-[minmax(0,60fr)_minmax(0,40fr)_74px] max-md:grid-cols-[minmax(0,1fr)_74px]";
+// Le tableau de l'Analyse (6 déc. 2026, Jules : « le même style de tableau que dans l'analyse ») : Collaborateur, Mail,
+// Ligne directe, puis les gestes en ronds sans fond ; une ligne sur deux teintée, filet entre les lignes, texte en 15/22.
+const COLONNES_COLLABORATEURS = "grid-cols-[minmax(0,42fr)_minmax(0,34fr)_minmax(0,24fr)_76px] max-md:grid-cols-[minmax(0,1fr)_76px]";
 
-function LigneCollaborateur({ x, actif, ouvert, agence, onClic, biens = null, dirigeant = false, premier = false }) {
+/**
+ * Ce qui se déplie sous une ligne (7 déc. 2026, Jules : « quand ça s'ouvre, il faut que ce soit beaucoup plus smooth ») :
+ * la hauteur grandit et le contenu arrive ensemble, en 500 ms ; à la fermeture, il reste là jusqu'au bout. Une fois
+ * ouvert, la liste glisse juste ce qu'il faut pour le montrer en entier.
+ */
+const DOUX = "[transition-timing-function:cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none";
+function Deplie({ ouvert, children }) {
+  const ref = useRef(null);
+  const [garde, setGarde] = useState(ouvert);
+  if (ouvert && !garde) setGarde(true);
+  useEffect(() => {
+    if (ouvert) return undefined;
+    const t = setTimeout(() => setGarde(false), 520);
+    return () => clearTimeout(t);
+  }, [ouvert]);
+  const fini = (e) => {
+    if (e.target !== ref.current || !ouvert) return;
+    const liste = ref.current.closest(".overflow-y-auto");
+    if (!liste || liste.scrollHeight <= liste.clientHeight) return;
+    const bas = ref.current.getBoundingClientRect().bottom - liste.getBoundingClientRect().bottom;
+    if (bas > 0) liste.scrollBy({ top: bas + 8, behavior: "smooth" });
+  };
+  return (
+    <div ref={ref} onTransitionEnd={fini} aria-hidden={!ouvert} className={`relative grid transition-[grid-template-rows] duration-500 ${DOUX} ${ouvert ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
+      <div className={`min-h-0 overflow-hidden transition-[opacity,transform] ${DOUX} ${ouvert ? "translate-y-0 opacity-100 duration-500" : "-translate-y-1.5 opacity-0 duration-300"}`}>{(ouvert || garde) && children}</div>
+    </div>
+  );
+}
+
+function LigneCollaborateur({ x, actif, ouvert, agence, onClic, biens = null, dirigeant = false, premier = false, rang = 0 }) {
   // Sa ligne directe seule : le standard est dans l'en-tête de l'agence (1er déc. 2026, Jules).
   const tel = x.telephone || null;
   // Le mail de chacun (18 nov. 2026, Jules : « à chaque fois ») : le connu, sinon celui déduit du format de l'agence.
@@ -554,7 +598,10 @@ function LigneCollaborateur({ x, actif, ouvert, agence, onClic, biens = null, di
   const nbBiens = (biens?.length || 0) + (x.biens_page?.length || 0);
   const nom = nomPropre(x.nom);
   const tete = x.photo ? <img src={x.photo} alt="" className="h-full w-full object-cover object-[50%_18%]" loading="lazy" /> : initiales(nom);
-  const rond = "grid h-[34px] w-[34px] place-items-center rounded-full bg-ctl text-encre transition-[transform,background-color] duration-200 hover:scale-[1.06] hover:bg-encre/[0.22]";
+  // Les gestes de l'Analyse (l'œil, « ··· ») : des ronds sans fond, éclairés au survol.
+  const rond = "grid h-8 w-8 place-items-center rounded-full text-craie transition-colors hover:bg-ctl hover:text-encre";
+  // Une ligne sur deux sur le fond du survol, comme l'Analyse ; choisie, un cran plus clair.
+  const fond = actif ? "bg-encre/[0.06]" : rang % 2 ? "bg-encre/[0.03] group-hover/ligne:bg-encre/[0.05]" : "group-hover/ligne:bg-encre/[0.03]";
   // Téléphone : on compose sur son téléphone (pas de lien tel:, 7 oct. 2026) ; le rond copie le numéro et choisit la personne.
   const copierTel = (e) => {
     e.stopPropagation();
@@ -564,9 +611,10 @@ function LigneCollaborateur({ x, actif, ouvert, agence, onClic, biens = null, di
   return (
     // Le dessin des tableaux du dossier (Bail, fiche du bien ; 6 déc. 2026, Jules : « comme dans la partie dossier ») :
     // lignes 15/22 à 22 px des bords, filet `trait` en haut, sans case teintée ; le survol à peine marqué.
-    <div className={premier ? "" : "border-t border-trait"}>
+    <div className={`relative ${premier ? "" : "border-t border-divider"}`}>
+    <span aria-hidden className={`pointer-events-none absolute inset-0 transition-colors duration-500 ${fond}`} />
     <div role="row" aria-selected={actif} aria-expanded={ouvert} onClick={onClic} title={ouvert ? "Refermer" : "Choisir et voir en grand"}
-      className={`grid cursor-pointer ${COLONNES_COLLABORATEURS} items-center gap-4 px-[22px] py-3.5 text-[15px] leading-[22px] transition-colors max-md:px-4 ${actif ? "bg-encre/[0.05]" : "hover:bg-encre/[0.025]"}`}>
+      className={`group/ligne relative grid cursor-pointer ${COLONNES_COLLABORATEURS} items-center gap-5 px-3 py-[13px] text-[15px] leading-[22px] max-md:px-2`}>
       {/* La tête de chacun (18 nov. 2026, Jules) : la photo de la page équipe, ses initiales à défaut. */}
       <span className="flex min-w-0 items-center gap-3.5">
         <span className="grid h-8 w-8 flex-none place-items-center overflow-hidden rounded-full bg-ctl text-[12px] text-craie">{tete}</span>
@@ -582,13 +630,16 @@ function LigneCollaborateur({ x, actif, ouvert, agence, onClic, biens = null, di
           </span>
         </span>
       </span>
-      {/* Ce qui manque ne prend pas de ligne (4 déc. 2026, Jules) : le mail, la ligne directe dessous, un seul « — » sans rien. */}
+      {/* Le mail et la ligne directe chacun dans sa colonne (6 déc. 2026) ; « — » en `brume` quand on ne l'a pas. */}
       <span className="min-w-0 max-md:hidden">
-        {mail && <span className="block truncate text-[14px] leading-5 text-encre" title={titreMail}><span className="select-all" onClick={(e) => e.stopPropagation()}>{mail}</span></span>}
-        {tel && <span className={`block truncate font-titre tabular-nums ${mail ? "mt-0.5 text-[13px] leading-[18px] text-ardoise" : "text-[14px] leading-5 text-encre"}`}><span className="select-all" onClick={(e) => e.stopPropagation()}>{tel}</span></span>}
-        {!mail && !tel && <span className="text-[14px] text-ardoise">—</span>}
+        {mail ? <span className="block truncate text-[15px] leading-[22px] text-encre" title={titreMail}><span className="select-all" onClick={(e) => e.stopPropagation()}>{mail}</span>{!x.email && <span className="ml-1.5 text-[12px] text-brume">déduit</span>}</span>
+          : <span className="text-[15px] text-brume">—</span>}
       </span>
-      <span className="flex justify-end gap-1.5">
+      <span className="min-w-0 max-md:hidden">
+        {tel ? <span className="block truncate text-[15px] leading-[22px] tabular-nums text-encre"><span className="select-all" onClick={(e) => e.stopPropagation()}>{tel}</span></span>
+          : <span className="text-[15px] text-brume">—</span>}
+      </span>
+      <span className="flex justify-end gap-0.5">
         {tel && <button type="button" onClick={copierTel} title={`Appeler : copier ${tel}`} aria-label="Appeler" className={rond}><Phone className="h-4 w-4" strokeWidth={1.8} /></button>}
         {mail && <a href={`mailto:${mail}`} onClick={(e) => e.stopPropagation()} title="Écrire" aria-label="Écrire" className={rond}><Mail className="h-4 w-4" strokeWidth={1.8} /></a>}
         {/* Sa page, seulement quand on n'a ni mail ni numéro. */}
@@ -602,8 +653,8 @@ function LigneCollaborateur({ x, actif, ouvert, agence, onClic, biens = null, di
     {/* La personne en grand (18 nov. 2026, Jules : « cliquables, et la photo s'agrandit ») : un clic la choisit et
         l'ouvre sous sa ligne, la photo en 4/5 sur 160 px (une tête ronde de 64 px sans photo), puis ce qu'on sait
         d'elle ; un second clic la referme. */}
-    {ouvert && (
-      <div className="flex gap-5 px-[22px] pb-4 pt-1 duration-200 animate-in fade-in-0 max-md:flex-col max-md:px-4">
+    <Deplie ouvert={ouvert}>
+      <div className="flex gap-5 px-3 pb-4 pt-1 max-md:flex-col max-md:px-2">
         {x.photo
           ? <span className="aspect-[4/5] w-[160px] flex-none overflow-hidden rounded-[18px] bg-ctl">{tete}</span>
           : <span className="grid h-16 w-16 flex-none place-items-center overflow-hidden rounded-full bg-ctl text-[18px] text-craie">{tete}</span>}
@@ -635,7 +686,7 @@ function LigneCollaborateur({ x, actif, ouvert, agence, onClic, biens = null, di
           </div>
         )}
       </div>
-    )}
+    </Deplie>
     </div>
   );
 }
@@ -667,7 +718,7 @@ const dateLisible = (q) => { const m = /^(\d{1,2})\/(\d{1,2})/.exec(String(q || 
 /**
  * L'en-tête de l'agence (refonte « tableau de bord », 4 déc. 2026, maquette Klocka-page-prospection) : une carte du
  * design system, alignée à gauche. En petit « Agence 34 sur 207 · Toulon », le nom en DM Sans 46 et ses liens, les
- * pastilles (standard, activité, collaborateurs, état, dernier appel) ; à droite les actions en ronds. Le rang en
+ * le standard à leur droite, les pastilles (collaborateurs, état ou dernier appel) ; à droite les actions en ronds. Le rang en
  * filigrane de 190 px. `rang` : { n, total } (null pour une relance). `actions` remplace les ronds (pendant l'appel),
  * `pastillesEnPlus` s'ajoute devant les pastilles (la personne en ligne, la durée).
  */
@@ -681,8 +732,7 @@ export function EnteteAgence({ a, standard = null, nbContacts = 0, rang = null, 
   const etat = /^d[ée]j[àa] en contact$/i.test(String(etat0 || "")) ? null : etat0;
   const dernier = (a.historique_detail || [])[0];
   const quand = dernierAppel !== undefined ? dernierAppel : dernier ? `Appelée le ${dateLisible(dernier.quand) || "?"}` : null;
-  // Trois pastilles sur une ligne (4 déc. 2026, Jules) : le standard, les collaborateurs, l'état (à défaut, le dernier
-  // appel) ; la spécialité passe dans la ligne du haut (« Agence 18 sur 98 · Rennes · Immobilier d'entreprise »).
+  // Les pastilles sur une ligne (4 déc. 2026, Jules) : les collaborateurs, l'état (à défaut, le dernier appel) ; la spécialité passe dans la ligne du haut (« Agence 18 sur 98 · Rennes · Immobilier d'entreprise »).
   const pastilles = [nbContacts ? `${nbContacts} collaborateur${nbContacts > 1 ? "s" : ""}` : null, etat || quand].filter(Boolean);
   const specialite = activite.join(" - ") || null;
   const ligneHaut = [sur || (rang ? `Agence ${rang.n} sur ${rang.total}` : null), sur ? null : ville, sur ? null : specialite].filter(Boolean).join(" · ");
@@ -698,11 +748,16 @@ export function EnteteAgence({ a, standard = null, nbContacts = 0, rang = null, 
         {ligneHaut && <div className="text-[14px] text-ardoise">{ligneHaut}</div>}
         <div className="mt-2 flex flex-wrap items-center gap-3.5">
           <h2 className="m-0 min-w-0 break-words font-titre text-[46px] font-medium leading-[52px] tracking-[-0.03em] text-encre max-md:text-[32px] max-md:leading-[38px]">{nom}</h2>
-          <LiensAgence a={a} />
+          {/* Le standard en simple texte, à droite des icônes et à leur taille (6 déc. 2026, Jules : « pas dans une
+              pastille ; un chiffre normal, à droite du lien et du bâtiment ») ; les autres pastilles prennent sa place. Toujours
+              sous le nom (7 déc. 2026) : ouvrir ou fermer la colonne de droite ne le fait pas sauter de ligne. */}
+          <span className="flex flex-none items-center gap-2.5 md:basis-full">
+            <LiensAgence a={a} />
+            {standard && <span title="Le standard de l'agence" className="select-all whitespace-nowrap font-titre text-[20px] leading-8 tabular-nums text-encre">{standard}</span>}
+          </span>
         </div>
-        <div className="mt-3.5 flex flex-wrap gap-2 whitespace-nowrap">
+        <div className="mt-3.5 flex flex-wrap gap-2 whitespace-nowrap empty:hidden">
           {pastillesEnPlus}
-          {standard && <span className={`${PASTILLE_AGENCE} select-all font-titre tabular-nums`}>{standard}</span>}
           {!sansPastilles && pastilles.map((p) => <span key={p} className={PASTILLE_AGENCE}>{p}</span>)}
           {pastillesFin}
         </div>
@@ -720,12 +775,35 @@ export function EnteteAgence({ a, standard = null, nbContacts = 0, rang = null, 
 }
 
 /**
+ * La colonne de droite s'ouvre et se ferme (7 déc. 2026, Jules : « qu'on puisse ouvrir et fermer la partie de droite ») :
+ * le rond de l'en-tête de la page (#prospection-droite), là seulement tant qu'il y a une colonne à fermer. Fermée, la
+ * carte principale, le résumé et les collaborateurs prennent sa place ; le choix est gardé dans le navigateur et vaut
+ * aussi pour Relances. Sous xl la colonne est sous le corps : elle reste ouverte et le rond n'est pas montré.
+ */
+const CLE_DROITE = "prospection.droite-fermee";
+function BoutonDroite({ ferme, onBasculer }) {
+  const [place, setPlace] = useState(null);
+  useEffect(() => { setPlace(document.getElementById("prospection-droite")); }, []);
+  const mot = ferme ? "Ouvrir la colonne de droite" : "Fermer la colonne de droite";
+  return place && createPortal(
+    <button type="button" onClick={onBasculer} aria-expanded={!ferme} aria-label={mot} title={mot} className={`k-btn k-btn--verre k-btn--rond relative flex-none max-xl:!hidden ${ferme ? "text-ardoise" : "text-encre"}`}>
+      <PanelRight className="h-[18px] w-[18px]" strokeWidth={1.7} />
+    </button>, place);
+}
+// Le contenu garde ses 340 px pendant que la colonne se ferme : il glisse et s'efface, sans se resserrer.
+const GRILLE_DROITE = "grid items-stretch xl:overflow-x-clip xl:transition-[grid-template-columns,column-gap] xl:duration-500 xl:[transition-timing-function:cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none";
+const colonnes = (ferme) => (ferme ? "gap-x-5 xl:gap-x-0 xl:grid-cols-[minmax(0,1fr)_0px]" : "gap-x-5 xl:grid-cols-[minmax(0,1fr)_340px]");
+const voletDroit = (ferme) => `flex min-w-0 flex-col xl:w-[340px] xl:transition-[opacity,visibility] xl:duration-300 ${ferme ? "xl:invisible xl:opacity-0" : ""}`;
+
+/**
  * L'agence avant l'appel : l'en-tête (EnteteAgence) et ses actions en ronds (Appeler, Passer, Absent, Historique pour
  * une relance, Plus avec Message laissé et Supprimer), puis le corps de la carte (résumé IA et collaborateurs). À
- * droite (`droite`), « Ensuite » et « Relances du jour », en colonne de 340 px.
+ * droite (`droite`), « À suivre » ou « Relances », en colonne de 340 px.
  */
 function EnteteEtCorps({ a, contacts, standard, choisi, onChoisir, histo, essai, onMicro, onPasser, passerEnCours, onSupprimer, onSansConversation, occupe, siteLe, onSupprimerRelance = null, onFait = null, droite = null, rang = null }) {
   const [plus, setPlus] = useState(false);
+  const [ferme, setFerme] = useState(() => !!lireLocal(CLE_DROITE));
+  const bouton = <BoutonDroite ferme={ferme} onBasculer={() => { poserLocal(CLE_DROITE, ferme ? null : true); setFerme(!ferme); }} />;
   // Une relance (maquette Klocka-page-relances, 4 déc. 2026) : Appeler, Fait, Passer, Plus ; l'historique passe à droite,
   // sous les relances restantes, et « Pas de réponse » dans Plus.
   const relance = !!a.relance;
@@ -761,12 +839,24 @@ function EnteteEtCorps({ a, contacts, standard, choisi, onChoisir, histo, essai,
     </div>
   );
   if (!droite) return <div className="flex flex-col gap-8">{entete}{corps}</div>;
+  // Hors relances (7 déc. 2026, Jules : « une colonne », deux listes) : la colonne a la hauteur de la carte principale et du
+  // corps réunis, jamais l'inverse (elle est hors du flux) ; sous xl, elle passe après le corps.
+  if (droite.seule) {
+    return (
+      <div className={`${GRILLE_DROITE} gap-y-8 ${colonnes(ferme)}`}>
+        {bouton}
+        <div className="flex min-w-0 flex-col gap-8">{entete}{corps}</div>
+        <aside className={`relative ${voletDroit(ferme)}`}>{droite.seule}</aside>
+      </div>
+    );
+  }
   // Deux colonnes (maquette du 4 déc. 2026) : à gauche l'en-tête puis le corps, à droite « Ensuite » puis « Relances du
   // jour », 340 px ; sous xl, la colonne de droite passe après le corps.
   return (
-    <div className="grid items-stretch gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+    <div className={`${GRILLE_DROITE} gap-y-5 ${colonnes(ferme)}`}>
+      {bouton}
       <div className="flex min-w-0 flex-col gap-8">{entete}{corps}</div>
-      <aside className="flex min-w-0 flex-col gap-8">
+      <aside className={`gap-8 ${voletDroit(ferme)}`}>
         {droite.haut}
         <div className="flex flex-auto flex-col">{droite.bas}</div>
       </aside>
@@ -847,18 +937,18 @@ function AppelEnCours({ a, rang = null, relances = false, courante = null, apres
           {/* Une relance (maquette Klocka-page-relances, 4 déc. 2026, Jules : « à droite de Ensuite, un toggle pour voir
               l'historique ; on arrive dans l'appel sur Historique ») : Historique ou Ensuite (les relances restantes). */}
           {relances && <section className="flex flex-col gap-3">
-            <div className="k-seg self-start" role="group" aria-label="Historique ou Ensuite">
+            <div className="k-seg self-start" role="group" aria-label="Historique ou À suivre">
               <button type="button" aria-pressed={vue === "historique"} onClick={() => setVue("historique")}>Historique</button>
-              <button type="button" aria-pressed={vue === "ensuite"} onClick={() => setVue("ensuite")}>Ensuite</button>
+              <button type="button" aria-pressed={vue === "ensuite"} onClick={() => setVue("ensuite")}>À suivre</button>
             </div>
             {vue === "historique"
               ? <div className="flex h-[270px] flex-col"><HistoriqueRelance lignes={lignesHisto(a)} sansTitre /></div>
-              : <RelancesRestantes courante={courante} sansTitre />}
+              : <RelancesRestantes courante={courante} sansTitre enAppel />}
           </section>}
           {!relances && (apres || <section className="flex flex-col gap-3">
-            <div className="k-seg self-start" role="group" aria-label="Historique ou Ensuite">
+            <div className="k-seg self-start" role="group" aria-label="Historique ou À suivre">
               <button type="button" aria-pressed={vue === "historique"} onClick={() => setVue("historique")}>Historique</button>
-              <button type="button" aria-pressed={vue === "ensuite"} onClick={() => setVue("ensuite")}>Ensuite<span className="k-seg-compte">{Math.max(0, agences.length - 1)}</span></button>
+              <button type="button" aria-pressed={vue === "ensuite"} onClick={() => setVue("ensuite")}>À suivre<span className="k-seg-compte">{Math.max(0, agences.length - 1)}</span></button>
             </div>
             <div className="overflow-hidden rounded-carte border border-card-border bg-panel">
               {vue === "ensuite" && !relances ? (
@@ -977,23 +1067,26 @@ export function CorpsAgence({ a, contacts, standard = null, choisi = null, onCho
             <h3 className="k-section-titre m-0">Collaborateurs</h3>
             {contacts.length > 0 && <span className="k-section-info tabular-nums">{contacts.length} {contacts.length > 1 ? "personnes" : "personne"}</span>}
           </div>
-          <div className="k-card min-h-0 flex-auto overflow-y-auto pb-1 lg:max-h-[520px] [scrollbar-width:none]">
+          {/* Sans carte ni contour (6 déc. 2026, Jules : « enlève complètement l'outline, un tableau exactement comme
+              l'analyse du bail ») : le tableau posé sur la page. */}
+          <div className="min-h-0 flex-auto overflow-y-auto pb-1 lg:max-h-[520px] [scrollbar-width:none]">
             {/* L'en-tête des colonnes, comme les tableaux du dossier (6 déc. 2026, Jules). */}
             {contacts.length > 0 && (
-              <div className={`grid ${COLONNES_COLLABORATEURS} items-center gap-4 px-[22px] pb-2.5 pt-4 text-[12px] text-ardoise max-md:px-4`}>
-                <span>Collaborateur</span><span className="max-md:hidden">Contact</span><span />
+              <div className={`grid ${COLONNES_COLLABORATEURS} items-center gap-5 px-3 py-2.5 text-[15px] text-ardoise max-md:px-2`}>
+                {/* « Nom », sur les noms et pas sur les têtes (6 déc. 2026, Jules) : la tête (32 px) et son écart (14 px). */}
+                <span className="pl-[46px]">Nom</span><span className="max-md:hidden">Mail</span><span className="max-md:hidden">Ligne directe</span><span />
               </div>
             )}
-            {contactsTries.map((x) => <LigneCollaborateur key={x.id} x={x} premier={false} dirigeant={estDirigeant(x)} actif={choisi?.id === x.id} ouvert={ouvertId === x.id} standard={standard} agence={a.nom} agenceId={essai ? null : a.id} biens={biens.data?.par_contact?.[x.id] || null}
+            {contactsTries.map((x, i) => <LigneCollaborateur key={x.id} x={x} rang={i} premier={false} dirigeant={estDirigeant(x)} actif={choisi?.id === x.id} ouvert={ouvertId === x.id} standard={standard} agence={a.nom} agenceId={essai ? null : a.id} biens={biens.data?.par_contact?.[x.id] || null}
               onClic={() => { if (choisi?.id === x.id) setOuvertId((o) => (o === x.id ? null : x.id)); else { onChoisir(x.id); setOuvertId(x.id); } }} />)}
             {autresBiens.length > 0 && (
               <div className="border-t border-trait">
                 <button type="button" onClick={() => setAutresOuverts((o) => !o)} aria-expanded={autresOuverts}
-                  className="flex w-full items-center justify-between gap-3 px-[22px] py-3.5 text-left text-[14px] text-ardoise transition-colors hover:bg-encre/[0.025] hover:text-encre" style={{ background: "transparent" }}>
+                  className="flex w-full items-center justify-between gap-3 px-3 py-3.5 text-left text-[14px] text-ardoise transition-colors hover:bg-encre/[0.03] hover:text-encre" style={{ background: "transparent" }}>
                   <span>Autres biens de l'agence, sans agent connu · <span className="tabular-nums">{autresBiens.length}</span></span>
                   <ChevronDown className={`h-4 w-4 flex-none transition-transform ${autresOuverts ? "rotate-180" : ""}`} strokeWidth={1.8} />
                 </button>
-                {autresOuverts && <div className="px-[22px] pb-3"><ListeBiens biens={autresBiens} /></div>}
+                {autresOuverts && <div className="px-3 pb-3"><ListeBiens biens={autresBiens} /></div>}
               </div>
             )}
             {/* Personne de connu : la phrase au milieu de la carte (4 déc. 2026, Jules). */}
@@ -1062,7 +1155,7 @@ export function CorpsAgence({ a, contacts, standard = null, choisi = null, onCho
               </p>
               {contacts.length ? (
                 <div role="table" aria-label="Collaborateurs">
-                  {contactsTries.map((x, k) => <LigneCollaborateur key={x.id} x={x} premier={k === 0} dirigeant={estDirigeant(x)} actif={choisi?.id === x.id} ouvert={ouvertId === x.id} standard={standard} agence={a.nom} agenceId={essai ? null : a.id} biens={biens.data?.par_contact?.[x.id] || null}
+                  {contactsTries.map((x, k) => <LigneCollaborateur key={x.id} x={x} rang={k} premier={k === 0} dirigeant={estDirigeant(x)} actif={choisi?.id === x.id} ouvert={ouvertId === x.id} standard={standard} agence={a.nom} agenceId={essai ? null : a.id} biens={biens.data?.par_contact?.[x.id] || null}
                     onClic={() => { if (choisi?.id === x.id) setOuvertId((o) => (o === x.id ? null : x.id)); else { onChoisir(x.id); setOuvertId(x.id); } }} />)}
                 </div>
               ) : null}
@@ -2290,7 +2383,7 @@ export default function ModeAppel({ relances = false, relance = null, onSuivante
                       onFait={relances && onSupprimerRelance && !session.essai ? faitRelance : null}
                       onSansConversation={session.essai && scenario !== LIBRE ? null : sansConversation}
                       rang={relances ? rangRelance : !rappel && c && onglet !== ESSAI ? { n: c.appelees + 1, total: c.agences - c.mortes } : null}
-                      droite={relances ? { haut: <RelancesRestantes courante={relance?.cle || null} />, bas: <HistoriqueRelance lignes={lignesHisto(a)} /> } : { haut: <Ensuite agences={agences} rang={c && onglet !== ESSAI && !rappel ? c.appelees + 1 : null} restantes={c && onglet !== ESSAI && !rappel ? Math.max(0, c.agences - c.mortes - c.appelees - 1) : null} />, bas: <RelancesFaites /> }} />
+                      droite={relances ? { haut: <RelancesRestantes courante={relance?.cle || null} />, bas: <HistoriqueRelance lignes={lignesHisto(a)} /> } : { seule: <ColonneDroite agences={agences} rang={c && onglet !== ESSAI && !rappel ? c.appelees + 1 : null} restantes={c && onglet !== ESSAI && !rappel ? Math.max(0, c.agences - c.mortes - c.appelees - 1) : null} /> }} />
                   )}
                   {/* Le paquet de cartes (17 nov. 2026) laisse la place à « Ensuite », à droite (1er déc. 2026). */}
                 </div>

@@ -57,3 +57,18 @@ test('le résumé se rend en parties : ouverture, secteur, activité, pourquoi, 
   await R.resumeDeLAgence(a.id, { lire: async () => { n += 1; return { texte: 'Refait.' }; } });
   assert.equal(n, 1, 'un résumé de l\'ancienne forme est réécrit');
 });
+
+test('l\'aperçu au survol rend le résumé gardé, sinon ce que dit le site, et n\'écrit rien', async () => {
+  const a = Records.create('AgenceProspect', { nom: 'Agence Vue', telephone: '05 59 00 00 00', site_lu: { specialite: 'Commerces et bureaux', zones: ['Bayonne', 'Anglet'], faits: ['Vend des murs occupés.'] }, agents: [{ nom: 'Léa Roux', fonction: 'Négociatrice', source: 'page équipe du site' }] });
+  const sans = await R.apercuDeLAgence(a.id);
+  assert.equal(sans.ecrit, false);
+  assert.equal(sans.texte, 'Commerces et bureaux');
+  assert.deepEqual(sans.parties.secteur, ['Bayonne', 'Anglet']);
+  assert.equal(sans.collaborateurs, 1);
+  assert.equal(Records.get('AgenceProspect', a.id).resume_ia, undefined, 'rien n\'est écrit');
+  Records.update('AgenceProspect', a.id, { resume_ia: { texte: 'Agence indépendante.', parties: { secteur: [], contact: 'Appeler Léa Roux.' }, cle: 'ancienne', forme: 1 } });
+  const avec = await R.apercuDeLAgence(a.id);
+  assert.equal(avec.ecrit, true);
+  assert.equal(avec.texte, 'Agence indépendante.', 'gardé même si les faits ont bougé depuis');
+  assert.equal((await R.apercuDeLAgence('inconnue')).ok, false);
+});

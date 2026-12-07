@@ -102,6 +102,22 @@ export function completerLot(items = [], miennes = [], cible = PAR_JOUR) {
   return out;
 }
 
+/**
+ * Pure : les relances d'après, jour par jour (7 déc. 2026, Jules : « on voit les cinq du jour, et en dessous celles de
+ * demain ; c'est toujours complet »). `lignes` : dans l'ordre, les dues d'abord ; chacune va au premier jour ouvré après
+ * `jour` qui a encore de la place, jamais avant sa date. Rend les lignes avec `prevu`, dans l'ordre des jours.
+ */
+export function repartirParJour(lignes = [], jour, parJour = PAR_JOUR) {
+  const pris = new Map();
+  const demain = R.plusJoursOuvres(jour, 1);
+  return lignes.map((l, i) => {
+    let j = l.le && l.le > demain ? R.ouvre(l.le) : demain;
+    while ((pris.get(j) || 0) >= parJour) j = R.plusJoursOuvres(j, 1);
+    pris.set(j, (pris.get(j) || 0) + 1);
+    return { ...l, prevu: j, i };
+  }).sort((x, y) => x.prevu.localeCompare(y.prevu) || x.i - y.i).map(({ i, ...l }) => l);
+}
+
 /** Mes relances du jour (le lot figé, ce qui est fait), ce qui reste, et les agents dont on me demande s'ils sont à moi. */
 export async function mesRelances(user, { maintenantD = new Date(), plus = false } = {}) {
   const moi = bas(user?.email);
@@ -121,6 +137,7 @@ export async function mesRelances(user, { maintenantD = new Date(), plus = false
     }
   }
   const ordre = ordonner(miennes);
+  const aVenir = (r.a_venir || []).filter((l) => proprietaireDe({ fiche: ctx.fiches.get(l.agent_id) || null, agence: ctx.agences.get(l.agence_id) || null, appels: appelsDeLaLigne(l, ctx) }).qui === moi);
   // Le lot du jour se remplit une fois, à la première lecture, puis seulement par « 5 de plus » (1er déc. 2026, Jules :
   // « si on l'a fait, on n'a pas une autre directe qui se remplace ; sinon c'est pas motivant ») : une relance faite ou
   // supprimée n'est jamais remplacée.
@@ -152,8 +169,9 @@ export async function mesRelances(user, { maintenantD = new Date(), plus = false
     // Toutes celles du jour faites (ou supprimées) : « Bravo » et, s'il en reste, « 5 de plus ».
     terminees: items.length > 0 && faites === lignes.length,
     restantes: ordre.filter((l) => !dansLeLot.has(l.cle)).length,
-    // Les suivantes, hors du lot, pour « Tout voir » (4 déc. 2026, Jules : « voir d'autres relances qu'on peut faire »).
-    suivantes: ordre.filter((l) => !dansLeLot.has(l.cle)).slice(0, 15).map(instantane),
+    // Celles d'après, sous les relances du jour (colonne de la Prospection) : les dues hors du lot puis celles qui arrivent,
+    // chacune avec le jour où elle viendra (`prevu`).
+    suivantes: repartirParJour([...ordre, ...aVenir].filter((l) => !dansLeLot.has(l.cle)).map(instantane), jour).slice(0, 20),
     questions: qs.slice(0, 5),
     questions_total: qs.length,
   };

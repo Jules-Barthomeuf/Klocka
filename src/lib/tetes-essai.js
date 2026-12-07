@@ -11,3 +11,10 @@ export function tetesEssai() {
 
 /** La k-ième tête d'essai (huit en boucle). */
 export const teteEssai = (k) => `/essai/clients/${(k % 8) + 1}.png`;
+
+const plus = (jour, n) => { const d = new Date(`${jour}T12:00:00Z`); for (let i = 0; i < n; i++) do d.setUTCDate(d.getUTCDate() + 1); while ([0, 6].includes(d.getUTCDay())); return d.toISOString().slice(0, 10); };
+/**
+ * Des relances d'exemple pour les jours d'après (7 déc. 2026, Jules : « je ne vois pas Demain et l'autre tableau ») : en
+ * local seulement, quand la base du poste n'en a pas. `jour` : aujourd'hui. Rien n'est écrit, rien ne s'ouvre.
+ */
+export const relancesEssai = (jour) => (tetesEssai() && jour ? Array.from({ length: 10 }, (_, k) => ({ cle: `exemple-${k}`, nom: `Exemple ${k + 1}`, agence: null, agence_id: null, prevu: plus(jour, k < 5 ? 1 : 2) })) : []);

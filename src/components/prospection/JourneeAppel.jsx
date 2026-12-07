@@ -1,13 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { Check, Mail, Phone, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronRight, Mail, Phone } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { createPageUrl } from "@/utils";
 import { useMesRelances } from "@/components/dashboard/RelancesDuJour";
 import { ouvrirFiche } from "@/lib/fiche-dossier";
-import { teteEssai, tetesEssai } from "@/lib/tetes-essai";
+import { relancesEssai, teteEssai, tetesEssai } from "@/lib/tetes-essai";
 
 // Le mode appel des villes, sur la maquette de Jules (1er déc. 2026 : « en haut, le résumé de la session, juste sous le
 // titre ; à droite de la carte d'appel actuelle, les prochains appels ; en bas, les recherches clients avec la tête du
@@ -76,53 +75,60 @@ const villeDe = (x) => x.ville || String(x.lieu || "").split(" · ")[0] || null;
 const CARTE = "k-card";
 
 /**
- * « Ensuite », à droite de la carte (refonte « tableau de bord », 4 déc. 2026, maquette Klocka-page-prospection) : les
- * trois agences suivantes en lignes numérotées (leur rang dans la ville, `rang` étant celui de l'agence ouverte), le nom
- * en 15 et dessous « ville · ce qu'on en sait » en 13 gris ; « Tout voir » déplie toute la file dans la même carte.
+ * « À suivre », à droite de la carte principale (6 déc. 2026, Jules, planche des parties, E3 allégée : « juste À suivre ;
+ * enlève 25 à appeler, la colonne Équipe et le mot Agence ; Tout voir au niveau du bas de la carte principale ») : les
+ * quatre agences suivantes en tableau posé sur la page, au dessin des Collaborateurs (filet, une ligne sur deux teintée),
+ * leur rang dans la ville puis leur nom ; pourquoi on l'appelle se lit au survol. « Tout voir · n » en pied ouvre toute la
+ * file par-dessus, sans rien pousser (Échap, un clic dehors ou « Replier » la referment).
  */
 // `restantes` : ce qui reste dans la ville après l'agence ouverte ; la file en compte parfois moins (passées à demain,
-// tenues par un collègue, déjà en contact sans relance due) : l'écart se dit (4 déc. 2026, Jules : « 77 au lieu de 80 »).
-// `etire` : la carte descend jusqu'au bas de sa rangée (pendant l'appel, alignée sur la transcription).
-export function Ensuite({ agences = [], rang = null, restantes = null, etire = false }) {
+// tenues par un collègue, déjà en contact sans relance due) : l'écart se dit au survol de « Tout voir ».
+// Pendant l'appel seulement depuis le 7 déc. 2026 ; avant l'appel, ColonneDroite.
+const SUIVANTES = 4;
+export function Ensuite({ agences = [], rang = null, restantes = null }) {
   const [tout, setTout] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!tout) return undefined;
+    const dehors = (e) => { if (!ref.current?.contains(e.target)) setTout(false); };
+    const echap = (e) => { if (e.key === "Escape") setTout(false); };
+    document.addEventListener("mousedown", dehors);
+    document.addEventListener("keydown", echap);
+    return () => { document.removeEventListener("mousedown", dehors); document.removeEventListener("keydown", echap); };
+  }, [tout]);
   const file = agences.slice(1);
   const reste = file.length;
   // Seulement quand il reste quelque chose (1er déc. 2026, Jules).
   if (!reste) return null;
-  const montrees = tout ? file : file.slice(0, 3);
   const ecart = restantes != null ? Math.max(0, restantes - reste) : 0;
+  const ligne = (x, k) => {
+    const [mot] = badgeDe(x.badge);
+    const phrase = mot === "Premier appel" ? "jamais appelée" : phraseDe(x);
+    return (
+      <li key={x.id} title={[x.nom, villeDe(x), phrase].filter(Boolean).join(" · ")}
+        className={`flex items-baseline gap-3 border-t border-divider px-3 py-2.5 text-[15px] leading-[22px] transition-colors ${k % 2 ? "hover:bg-encre/[0.03]" : "bg-encre/[0.03] hover:bg-encre/[0.05]"}`}>
+        <span className="w-6 flex-none font-titre tabular-nums text-ardoise">{rang ? rang + k + 1 : k + 1}</span>
+        <span className="min-w-0 flex-1 truncate text-encre">{x.nom}</span>
+      </li>
+    );
+  };
+  const geste = "block w-full px-3 text-left text-[14px] leading-5 text-ardoise transition-colors hover:text-encre";
   return (
-    <section className={`flex flex-col gap-3 ${etire ? "flex-auto" : ""}`} aria-label="Les prochains appels">
-      <div className="flex items-baseline justify-between gap-3 px-1">
-        <h3 className="k-section-titre">Ensuite</h3>
-        <span className="k-section-info tabular-nums" title={ecart > 0 ? `${ecart} ${pl(ecart, "agence")} de côté pour l'instant : passée${ecart > 1 ? "s" : ""} à demain, tenue${ecart > 1 ? "s" : ""} par un collègue ou déjà en contact sans relance due` : undefined}>
-          {reste} à appeler{ecart > 0 && <> · {ecart} de côté</>}
-        </span>
-      </div>
-      <div className={`${CARTE} ${etire ? "flex flex-auto flex-col" : ""}`}>
-        <ul className={`m-0 list-none p-0 ${etire ? "flex-auto" : ""} ${tout ? "max-h-[520px] overflow-y-auto [scrollbar-width:none]" : ""}`}>
-          {montrees.map((x, k) => {
-            const [mot] = badgeDe(x.badge);
-            // Un premier appel : « jamais appelée » ; une relance ou une tentative : sa raison.
-            const phrase = mot === "Premier appel" ? "jamais appelée" : phraseDe(x);
-            return (
-              <li key={x.id} className={`flex items-center gap-3 px-[22px] py-3.5 transition-colors hover:bg-encre/[0.025] ${k ? "border-t border-trait" : ""}`}>
-                <span className="w-[22px] flex-none font-titre text-[13px] tabular-nums text-ardoise">{rang ? rang + k + 1 : k + 1}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[15px] leading-[22px] text-encre">{x.nom}</span>
-                  <span className="block truncate text-[13px] leading-[18px] text-ardoise">{[villeDe(x), phrase].filter(Boolean).join(" · ")}</span>
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-        {reste > 3 && (
-          <button type="button" onClick={() => setTout((v) => !v)} aria-expanded={tout}
-            className="w-full border-t border-trait px-[22px] pb-4 pt-3.5 text-left text-[14px] text-ardoise transition-colors hover:text-encre" style={{ background: "transparent" }}>
-            {tout ? "Replier" : `Tout voir · ${reste}`}
-          </button>
-        )}
-      </div>
+    <section ref={ref} className="relative flex flex-col gap-3" aria-label="Les prochains appels">
+      <h3 className="k-section-titre px-1">À suivre</h3>
+      <ul className={`m-0 list-none p-0 ${tout ? "invisible" : ""}`}>{file.slice(0, SUIVANTES).map(ligne)}</ul>
+      {reste > SUIVANTES && (
+        <button type="button" onClick={() => setTout(true)} aria-expanded={tout} className={`${geste} mt-auto`} style={{ background: "transparent" }}
+          title={ecart > 0 ? `${ecart} ${pl(ecart, "agence")} de côté pour l'instant : passée${ecart > 1 ? "s" : ""} à demain, tenue${ecart > 1 ? "s" : ""} par un collègue ou déjà en contact sans relance due` : undefined}>
+          Tout voir · <span className="tabular-nums">{reste}</span>
+        </button>
+      )}
+      {tout && (
+        <div className="absolute inset-x-0 top-9 z-20 flex max-h-[560px] flex-col overflow-hidden rounded-[20px] border border-card-border bg-panel-solid shadow-[0_24px_60px_rgb(0_0_0/0.45)] duration-200 animate-in fade-in-0">
+          <ul className="m-0 min-h-0 flex-auto list-none overflow-y-auto p-0 [scrollbar-width:none] [&>li:first-child]:border-t-0">{file.map(ligne)}</ul>
+          <button type="button" onClick={() => setTout(false)} className={`${geste} flex-none border-t border-divider py-3`} style={{ background: "transparent" }}>Replier</button>
+        </div>
+      )}
     </section>
   );
 }
@@ -154,192 +160,143 @@ export function budgetLisible({ budget_min: lo = null, budget_max: hi = null, bu
 /** Pure : le nom montré d'un client ; pour un couple (« Davy Rocher & Sandrine Martin »), le premier seul. */
 export const nomCourt = (nom) => String(nom || "").split(/\s+(?:&|et)\s+/i)[0].trim();
 
-// Le contour de la France, simplifié, en longitude et latitude : la vignette et la grande carte le projettent de la même
-// façon, si bien qu'une ville géocodée tombe à sa place.
-const CONTOUR = [[2.55, 51.09], [3.15, 50.78], [4.15, 50.25], [4.8, 50.15], [5.4, 49.6], [6.36, 49.46], [7.0, 49.15], [8.2, 48.97], [7.6, 47.6], [7.0, 47.45], [6.1, 46.15], [6.8, 45.9], [7.1, 45.2], [7.0, 44.2], [7.53, 43.78], [7.25, 43.7], [6.6, 43.15], [5.9, 43.1], [5.35, 43.3], [4.65, 43.35], [4.0, 43.55], [3.1, 43.1], [3.15, 42.43], [2.2, 42.4], [1.4, 42.6], [0.7, 42.8], [-0.3, 42.85], [-1.4, 43.25], [-1.8, 43.38], [-1.45, 44.0], [-1.25, 44.65], [-1.15, 45.6], [-1.2, 46.15], [-2.15, 46.85], [-2.2, 47.25], [-3.0, 47.5], [-4.35, 47.8], [-4.75, 48.35], [-4.0, 48.7], [-3.0, 48.8], [-2.0, 48.65], [-1.55, 48.65], [-1.6, 49.2], [-1.9, 49.7], [-1.25, 49.7], [-1.1, 49.35], [0.1, 49.45], [1.2, 49.95], [1.6, 50.4], [1.6, 50.9], [2.37, 51.05]];
-const CORSE = [[9.4, 43.0], [9.55, 42.6], [9.4, 41.4], [8.8, 41.6], [8.6, 42.3], [9.0, 42.8]];
-/** Pure : un point (longitude, latitude) dans le carré 0-100 de la carte. */
-export const projeter = (lon, lat) => [(lon + 5.3) * 6.9, (51.4 - lat) * 9.6];
-const chemin = (pts) => `M${pts.map(([lo, la]) => projeter(lo, la).map((v) => v.toFixed(1)).join(" ")).join(" L")} Z`;
-const FRANCE = chemin(CONTOUR);
-const FRANCE_CORSE = chemin(CORSE);
-
-function DessinFrance({ trait = 3, plein = false }) {
-  return (
-    <>
-      <path d={FRANCE} fill={plein ? "currentColor" : "none"} fillOpacity={plein ? 0.14 : 0} stroke="currentColor" strokeWidth={trait} strokeLinejoin="round" />
-      <path d={FRANCE_CORSE} fill={plein ? "currentColor" : "none"} fillOpacity={plein ? 0.14 : 0} stroke="currentColor" strokeWidth={trait} strokeLinejoin="round" />
-    </>
-  );
-}
-
-/**
- * La carte d'un client, au-dessus de la vignette (4 déc. 2026, Jules : « on clique sur la petite carte de France, on voit
- * la carte au-dessus, là où il vit si on le sait, et un cercle là où il cherche ; toute la France : le cercle partout »).
- * En portail, pour sortir de la carte du client ; se ferme d'un clic dehors ou d'Échap.
- */
-function CarteDuClient({ c, ancre, onFermer }) {
-  const ref = useRef(null);
-  const q = useQuery({ queryKey: ["carte-client", c.id], queryFn: () => base44.request("GET", `/api/prospection/mode-appel/clients/${encodeURIComponent(c.id)}/carte`), staleTime: 3600_000, retry: false });
-  useEffect(() => {
-    const fermer = (e) => { if (!ref.current?.contains(e.target) && !ancre?.contains(e.target)) onFermer(); };
-    const echap = (e) => { if (e.key === "Escape") onFermer(); };
-    document.addEventListener("mousedown", fermer);
-    document.addEventListener("keydown", echap);
-    window.addEventListener("scroll", onFermer, true);
-    return () => { document.removeEventListener("mousedown", fermer); document.removeEventListener("keydown", echap); window.removeEventListener("scroll", onFermer, true); };
-  }, []);
-  const r = ancre?.getBoundingClientRect();
-  if (!r) return null;
-  const d = q.data;
-  const ici = c.partout ? "Toute la France" : c.zone || c.correspond || null;
-  return createPortal(
-    <div ref={ref} role="dialog" aria-label={`Où cherche ${c.nom}`}
-      className="fixed z-[80] w-[340px] rounded-[24px] border border-card-border bg-panel-solid p-5 text-encre shadow-[0_24px_60px_rgb(0_0_0/0.55)] duration-200 animate-in fade-in-0 slide-in-from-bottom-2"
-      style={{ left: Math.min(window.innerWidth - 352, Math.max(12, r.left + r.width / 2 - 170)), bottom: window.innerHeight - r.top + 12 }}>
-      <div className="flex items-baseline justify-between gap-3">
-        <div className="min-w-0">
-          <div className="text-[12px] text-ardoise">Vit à</div>
-          <div className="truncate font-titre text-[22px] font-medium leading-7 tracking-[-0.02em]">{d?.lieu_vie || "Pas connu"}</div>
-        </div>
-        <div className="min-w-0 text-right text-[13px] leading-[18px] text-ardoise">Cherche à<br /><span className="text-encre">{ici || "—"}</span></div>
-      </div>
-      <svg viewBox="0 0 106 102" className="mt-3 h-[260px] w-full text-encre" aria-hidden>
-        {d?.partout || (!d && c.partout)
-          ? <><DessinFrance trait={0.8} plein /><circle cx={52} cy={50} r={47} fill="none" stroke="currentColor" strokeWidth="0.8" strokeDasharray="2 2" opacity=".7" /></>
-          : <DessinFrance trait={0.8} />}
-        {(d?.zones || []).map((z) => { const [x, y] = projeter(z.lon, z.lat); return <g key={z.nom}><circle cx={x} cy={y} r={5} fill="currentColor" fillOpacity=".12" stroke="currentColor" strokeWidth="0.8" /></g>; })}
-        {d?.domicile && (() => { const [x, y] = projeter(d.domicile.lon, d.domicile.lat); return <circle cx={x} cy={y} r={1.8} fill="currentColor" />; })()}
-      </svg>
-      <div className="mt-2 flex gap-4 text-[12px] text-ardoise">
-        <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-encre" />Domicile</span>
-        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full border-[1.5px] border-ardoise" />Zone recherchée</span>
-        {q.isLoading && <span className="ml-auto">…</span>}
-      </div>
-    </div>, document.body);
-}
-
-/**
- * La France au milieu d'un client ouvert, entre la photo et le texte (4 déc. 2026, Jules : « juste la forme blanche, sans
- * rien autour ; on passe la souris dessus et ça affiche ce qu'on voit au clic ») : le survol ouvre la carte du client
- * au-dessus, un clic la garde ouverte.
- */
-function VignetteFrance({ c, className = "" }) {
-  const [survol, setSurvol] = useState(false);
-  const [epinglee, setEpinglee] = useState(false);
-  const ref = useRef(null);
-  const ouverte = survol || epinglee;
-  return (
-    <>
-      <button ref={ref} type="button" aria-expanded={ouverte} aria-label={`Où vit et où cherche ${c.nom}`}
-        onMouseEnter={() => setSurvol(true)} onMouseLeave={() => setSurvol(false)} onFocus={() => setSurvol(true)} onBlur={() => setSurvol(false)}
-        onClick={(e) => { e.stopPropagation(); setEpinglee((v) => !v); }}
-        className={`grid h-[76px] w-[76px] place-items-center p-0 text-encre transition-[opacity,transform] duration-300 hover:scale-105 ${ouverte ? "opacity-100" : "opacity-80"} ${className}`} style={{ background: "transparent" }}>
-        <svg viewBox="0 0 106 102" className="h-full w-full" aria-hidden><DessinFrance trait={2.6} /></svg>
-      </button>
-      {ouverte && <CarteDuClient c={c} ancre={ref.current} onFermer={() => { setSurvol(false); setEpinglee(false); }} />}
-    </>
-  );
-}
-
 /** Le budget : « 800 000 € – 1,5 M€ », le tiret bien détaché, l'unité petite et grise. */
 function Budget({ b }) {
   const [de, a] = b.nombre.split(" – ");
   const petit = (t) => String(t).replace(/ (€|M€)$/, "");
   const uniteDe = / €$/.test(de || "") ? "€" : null;
   return (
-    <span className="whitespace-nowrap font-titre text-[19px] text-encre">
+    <span className="whitespace-nowrap font-titre text-[17px]">
       {a != null ? (
-        <>{petit(de)}{uniteDe && <span className="ml-[0.18em] text-[0.6em] text-ardoise">{uniteDe}</span>}<span className="mx-2.5 text-ardoise">–</span>{a}</>
+        <>{petit(de)}{uniteDe && <span className="ml-[0.18em] text-[0.66em] opacity-70">{uniteDe}</span>}<span className="mx-1.5 opacity-60">–</span>{a}</>
       ) : b.nombre}
-      <span className="ml-[0.18em] text-[0.6em] text-ardoise">{b.unite}</span>
+      <span className="ml-[0.18em] text-[0.66em] opacity-70">{b.unite}</span>
     </span>
   );
 }
 
-/** Un client de l'accordéon : fermé, son rang en filigrane et son nom en vertical ; ouvert, sa recherche à droite. */
-function ClientAccordeon({ c, rang, on }) {
-  const ancien = enDeux(c.recherche);
-  const quoi = c.quoi || ancien.quoi || "Murs de commerce";
-  const budget = budgetLisible(c);
-  const nom = nomCourt(c.nom);
-  const [prenom, ...reste] = nom.split(/\s+/);
-  const ouvrir = c.fiche ? () => ouvrirFiche(c.fiche, { nom: c.nom }) : undefined;
-  const filigrane = { backgroundImage: "var(--k-ghost-grad)", WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" };
-  // La photo à gauche, pleine, qui se fond dans le fond sombre de la carte vers la droite (4 déc. 2026, Jules) : un dégradé
-  // posé dessus, pas une photo rendue transparente (ce qui la grisait) ; sans photo, les initiales sur le même panneau.
+// Le carrousel : la largeur d'une carte, son pas, et la lumière selon la distance au centre (au-delà de trois, éteinte).
+const CARTE_CLIENT = 230;
+const PAS_CLIENT = CARTE_CLIENT + 14;
+// Le centre à peine plus clair que ses voisines (7 déc. 2026, Jules : « je veux pas qu'elle soit autant illuminée », « encore moins »).
+const LUMIERE = [0.62, 0.44, 0.26, 0.12];
+// Assez de clients pour faire le tour : celle qui passe d'un bord à l'autre est alors éteinte.
+const TOUR_DES = 8;
+
+/** Pure : la place d'une carte par rapport au centre (0), de -n/2 à n/2 quand le carrousel tourne en rond. */
+export function placeAuCarrousel(k, centre, n) {
+  if (n < TOUR_DES) return k - centre;
+  const d = (((k - centre) % n) + n) % n;
+  return d > n / 2 ? d - n : d;
+}
+
+/**
+ * Les recherches clients en carrousel de portraits (7 déc. 2026, Jules, planche, C6 : « tu mets un carrousel, la carte du
+ * centre normale, et plus les cartes sont loin du centre, moins elles sont allumées ») : la photo, le nom, où il cherche, son
+ * budget. Les flèches du titre, celles du clavier, un glissé ou un balayage de côté font tourner ; un clic sur une carte de
+ * côté l'amène au centre, sur celle du centre il ouvre sa fiche.
+ */
+function CarrouselClients({ clients, centre, onCentre }) {
+  const n = clients.length;
+  const zone = useRef(null);
+  const [tire, setTire] = useState(null);
+  // Celle qui fait le tour change de bord sans traverser l'écran.
+  const places = useRef({});
+  useEffect(() => { places.current = Object.fromEntries(clients.map((c, k) => [c.id, placeAuCarrousel(k, centre, n)])); });
+  const geste = useRef({ x0: 0, dx: 0, bouge: false, roue: 0, repos: 0 });
+  // Le balayage à deux doigts : un cran à la fois ; écouté à la main pour que le navigateur ne revienne pas en arrière.
+  const aller = useRef(onCentre);
+  aller.current = onCentre;
+  useEffect(() => {
+    const el = zone.current;
+    if (!el) return undefined;
+    const roue = (e) => {
+      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+      e.preventDefault();
+      const g = geste.current;
+      const t = Date.now();
+      if (t < g.repos) return;
+      g.roue += e.deltaX;
+      if (Math.abs(g.roue) > 40) { const s = Math.sign(g.roue); g.roue = 0; g.repos = t + 380; aller.current((x) => x + s); }
+    };
+    el.addEventListener("wheel", roue, { passive: false });
+    return () => el.removeEventListener("wheel", roue);
+  }, []);
+  const prendre = (e) => { if (e.button > 0) return; const l = e.currentTarget; Object.assign(geste.current, { x0: e.clientX, dx: 0, bouge: false, pris: true, echelle: l.getBoundingClientRect().width / l.offsetWidth || 1 }); };
+  const tirer = (e) => {
+    const g = geste.current;
+    if (!g.pris) return;
+    // La page est à 90 % (Prospection) : la carte suit la souris au pixel.
+    g.dx = (e.clientX - g.x0) / g.echelle;
+    if (!g.bouge && Math.abs(g.dx) > 6) { g.bouge = true; e.currentTarget.setPointerCapture?.(e.pointerId); }
+    if (g.bouge) setTire(g.dx);
+  };
+  const lacher = () => {
+    const g = geste.current;
+    if (!g.pris) return;
+    g.pris = false;
+    if (g.bouge) { const crans = Math.round(-g.dx / PAS_CLIENT) || (Math.abs(g.dx) > 50 ? -Math.sign(g.dx) : 0); if (crans) onCentre((x) => x + crans); }
+    setTire(null);
+  };
   return (
-    <li className={`k-acc-item ${on ? "on" : ""}`} data-fiche={c.fiche ? "" : undefined} onClick={ouvrir}>
-      <div className="absolute inset-0 overflow-hidden rounded-[23px]">
-        {/* Fermé : la photo en gris à 30 %, le rang, le nom de bas en haut. */}
-        <div className="k-acc-ferme absolute inset-0">
-          {c.photo && (
-            <>
-              <img src={c.photo} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover object-[50%_25%] opacity-30" />
-              {/* Le voile de la maquette : le nom reste lisible sur la photo. */}
-              <div aria-hidden className="absolute inset-0" style={{ background: "linear-gradient(rgb(var(--k-fond-rgb) / .25), rgb(var(--k-fond-rgb) / .8))" }} />
-            </>
-          )}
-          <span aria-hidden className="pointer-events-none absolute left-2.5 top-[-8px] select-none font-titre text-[84px] font-medium leading-none tracking-[-0.06em]" style={filigrane}>{rang}</span>
-          <div className="k-acc-vertical absolute bottom-5 left-5 max-h-[150px] font-titre text-[14px] font-medium uppercase leading-[19px] tracking-[0.14em] text-encre" title={c.nom}>
-            <span className="block overflow-hidden text-ellipsis whitespace-nowrap">{prenom}</span>
-            {reste.length > 0 && <span className="block overflow-hidden text-ellipsis whitespace-nowrap">{reste.join(" ")}</span>}
-          </div>
-        </div>
-        {/* Ouvert : la photo (ou les initiales) à gauche, la recherche à droite. */}
-        <div className="k-acc-ouvert absolute inset-0 md:min-w-[500px]">
-          {c.photo
-            ? (
-              <div aria-hidden className="absolute inset-y-0 left-0 w-[min(360px,58%)] [mask-image:linear-gradient(90deg,#000_0%,#000_62%,transparent_100%)]">
-                <img src={c.photo} alt="" loading="lazy" className="h-full w-full object-cover object-[50%_22%]" />
-                {/* Assombrie vers la droite puis effacée : elle se fond dans le noir, sans trait ni voile gris. */}
-                <div className="absolute inset-0" style={{ background: "linear-gradient(90deg, rgb(var(--k-surface-pleine-rgb) / 0) 0%, rgb(var(--k-surface-pleine-rgb) / 0) 35%, rgb(var(--k-surface-pleine-rgb) / .6) 65%, rgb(var(--k-surface-pleine-rgb) / .9) 100%)" }} />
-              </div>
-            )
-            : (
-              <div aria-hidden className="absolute inset-y-0 left-0 grid w-[min(340px,55%)] place-items-center" style={{ background: "linear-gradient(90deg, var(--k-ctl) 0%, var(--k-ctl) 45%, transparent 100%)" }}>
-                <span className="select-none font-titre text-[96px] font-medium leading-none tracking-[-0.04em] text-ardoise">{initiales(nom)}</span>
-              </div>
-            )}
-          {/* La France au milieu, entre la photo et le texte. */}
-          <div className="absolute left-1/2 top-1/2 z-[2] -translate-x-1/2 -translate-y-1/2 max-md:hidden"><VignetteFrance c={c} /></div>
-          <div className="k-acc-texte absolute inset-y-0 left-[min(280px,45%)] right-0 flex min-w-0 flex-col items-end px-[22px] py-5 text-right">
-            <div style={{ "--k-rang": 0 }} className="min-w-0 max-w-full">
-              <div className="truncate font-titre text-[22px] font-medium leading-[27px] tracking-[-0.02em] text-encre" title={c.nom}>{nom}</div>
-              <div className="mt-0.5 text-[13px] text-ardoise">{c.profil || "Client"}</div>
+    <ul ref={zone} role="listbox" aria-label="Les clients" tabIndex={0} onPointerDown={prendre} onPointerMove={tirer} onPointerUp={lacher} onPointerCancel={lacher}
+      onKeyDown={(e) => { const s = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (s) { e.preventDefault(); onCentre((x) => x + s); } }}
+      className="relative m-0 h-[264px] cursor-grab touch-pan-y select-none list-none overflow-hidden rounded-[22px] p-0 outline-none focus-visible:shadow-[inset_0_0_0_1px_var(--k-bord-doux)] active:cursor-grabbing">
+      {clients.map((c, k) => {
+        const place = placeAuCarrousel(k, centre, n);
+        const d = Math.abs(place);
+        const b = budgetLisible(c);
+        const nom = nomCourt(c.nom);
+        const auCentre = d === 0;
+        return (
+          <li key={c.id} role="option" aria-selected={auCentre} aria-hidden={d > 3 || undefined} title={auCentre ? (c.fiche ? "Ouvrir sa fiche" : c.recherche || undefined) : `Voir ${nom}`}
+            onClick={() => { if (geste.current.bouge) return; if (!auCentre) onCentre((x) => x + place); else if (c.fiche) ouvrirFiche(c.fiche, { nom: c.nom }); }}
+            className={`k-client absolute left-1/2 top-0 h-full overflow-hidden rounded-carte border border-card-border bg-panel ${auCentre && !c.fiche ? "" : "cursor-pointer"} ${d > 3 ? "pointer-events-none" : ""}`}
+            style={{ width: CARTE_CLIENT, marginLeft: -CARTE_CLIENT / 2, transform: `translate3d(${place * PAS_CLIENT + (tire || 0)}px, 0, 0)`, opacity: LUMIERE[d] ?? 0, transitionDuration: tire != null || Math.abs(place - (places.current[c.id] ?? place)) > n / 2 ? "0s" : undefined }}>
+            {c.photo
+              ? <img src={c.photo} alt="" draggable={false} loading="lazy" className="absolute inset-0 h-full w-full object-cover object-[50%_20%]" />
+              : <span aria-hidden className="absolute inset-x-0 top-0 grid h-[68%] place-items-center font-titre text-[64px] font-medium leading-none tracking-[-0.04em] text-ardoise">{initiales(nom)}</span>}
+            {/* Le voile du bas : le texte reste lisible sur la photo. */}
+            <div className={`absolute inset-x-0 bottom-0 px-4 pb-3.5 pt-16 ${c.photo ? "k-sur-photo text-white" : "text-encre"}`} style={c.photo ? { background: "linear-gradient(transparent, rgb(0 0 0 / .86) 62%)" } : undefined}>
+              <div className="truncate text-[16px] leading-[22px]">{nom}</div>
+              <div className={`truncate text-[13px] leading-[18px] ${c.photo ? "text-white/70" : "text-ardoise"}`}>{c.partout ? "Toute la France" : c.zone || c.correspond || c.quoi || "Murs de commerce"}</div>
+              <div className="mt-1.5 whitespace-nowrap leading-[22px]">{b ? <Budget b={b} /> : <span className={`text-[14px] ${c.photo ? "text-white/70" : "text-ardoise"}`}>Budget à préciser</span>}</div>
             </div>
-            <div style={{ "--k-rang": 1 }} className="mt-auto text-[12px] text-ardoise">Recherche</div>
-            <div style={{ "--k-rang": 2 }} className="mt-0.5 line-clamp-2 text-[16px] leading-[21px] text-encre">{quoi}</div>
-            {(c.zone || c.correspond) && <div style={{ "--k-rang": 3 }} className="mt-px text-[13px] text-ardoise">{c.zone || c.correspond}</div>}
-            {(budget || c.rendement_min) && (
-              <div style={{ "--k-rang": 4 }} className="mt-2.5 flex items-baseline justify-end gap-3.5">
-                {c.rendement_min && <span className="whitespace-nowrap text-[13px] text-ardoise">≥ {String(c.rendement_min).replace(".", ",")} %</span>}
-                {budget && <Budget b={budget} />}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-    </li>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
 /**
  * Les clients qui cherchent dans la ville (refonte « tableau de bord », 4 déc. 2026, maquette Klocka-page-prospection) :
- * en accordéon, une carte étroite par client, la première ouverte, celle survolée s'ouvre. `etroit` (la colonne de
- * droite d'une relance) : une carte, un client par ligne.
+ * en carrousel depuis le 7 déc. 2026 (CarrouselClients). `etroit` (la colonne de droite d'une relance) : une carte, un
+ * client par ligne.
  */
 export function ClientsDeLaZone({ clients = [], recherches = [], etroit = false }) {
   // Toujours huit, déjà triés par le serveur (4 déc. 2026, Jules) : la ville, la région, ceux qui cherchent partout (ils
   // cherchent ici), puis ceux d'ailleurs. Plus de ligne repliée « cherchent partout en France ».
   // En local, des têtes d'essai sur les clients sans photo (src/lib/tetes-essai.js).
   const montres = tetesEssai() ? clients.map((c, k) => (c.photo ? c : { ...c, photo: teteEssai(k) })) : clients;
+  const n = montres.length;
+  const [choisi, setCentre] = useState(0);
+  // D'une agence à l'autre la liste peut raccourcir : le centre reste dedans.
+  const centre = n ? Math.min(choisi, n - 1) : 0;
+  const tourne = n >= TOUR_DES;
+  const bouger = (f) => setCentre((x) => { const v = f(Math.min(x, Math.max(0, n - 1))); return tourne ? ((v % n) + n) % n : Math.max(0, Math.min(n - 1, v)); });
   if (!clients.length && !recherches.length) return null;
+  const fleche = (sens, Icone, mot) => (
+    <button type="button" onClick={() => bouger((x) => x + sens)} disabled={!tourne && (sens < 0 ? centre === 0 : centre === n - 1)} aria-label={mot} title={mot}
+      className="grid h-8 w-8 place-items-center rounded-full bg-ctl text-encre transition-colors hover:bg-seg-on disabled:opacity-35"><Icone className="h-4 w-4" strokeWidth={1.8} /></button>
+  );
   return (
     <section className="flex flex-col gap-3">
-      <div className="flex items-baseline justify-between gap-3 px-1">
+      <div className="flex items-center justify-between gap-3 px-1">
         <h3 className="k-section-titre">Recherches clients</h3>
-        {clients.length > 0 && <span className="k-section-info">{montres.length} active{montres.length > 1 ? "s" : ""}</span>}
+        {n > 1 && !etroit
+          ? <span className="flex items-center gap-1.5"><span className="k-section-info mr-1.5 tabular-nums"><span className="text-encre">{centre + 1}</span> / {n}</span>{fleche(-1, ArrowLeft, "Client précédent")}{fleche(1, ArrowRight, "Client suivant")}</span>
+          : clients.length > 0 && <span className="k-section-info">{n} active{n > 1 ? "s" : ""}</span>}
       </div>
       {clients.length ? (
         <>
@@ -363,9 +320,7 @@ export function ClientsDeLaZone({ clients = [], recherches = [], etroit = false 
               })}
             </ul>
           ) : (
-            <ul className="k-acc m-0 list-none p-0">
-              {montres.map((c, k) => <ClientAccordeon key={c.id} c={c} rang={k + 1} on={k === 0} />)}
-            </ul>
+            <CarrouselClients clients={montres} centre={centre} onCentre={bouger} />
           )}
         </>
       ) : (
@@ -378,53 +333,232 @@ export function ClientsDeLaZone({ clients = [], recherches = [], etroit = false 
 }
 
 /**
- * Les relances du jour (refonte « tableau de bord », 4 déc. 2026, maquette Klocka-page-prospection) : le titre et le
- * compte au-dessus (« 0 / 4 », au-delà le compte continue), puis une carte, une relance par ligne : ses initiales, son
- * nom, « agence · motif », un rond à droite (une flèche, une coche quand elle est faite, grisée). Un clic ouvre le mode
- * appel sur mes relances, sur celle-ci.
+ * Le titre d'une carte, dedans, en gris avec son chevron (6 déc. 2026, Jules, d'après sa capture « Fil d'actu › ») : un
+ * clic ouvre la carte en grand. `droite` : ce qui se lit au bout de la ligne (un compte).
  */
-const OBJECTIF_RELANCES = 3;
+export function TitreDeCarte({ children, onClick, droite = null }) {
+  return (
+    <div className="flex flex-none items-center justify-between gap-3 px-[22px] pb-3 pt-4">
+      <h3 className="m-0">
+        <button type="button" onClick={onClick} className="group/titre inline-flex items-center gap-1.5 text-[17px] font-normal leading-6 text-ardoise transition-colors hover:text-encre" style={{ background: "transparent" }}>
+          {children}<ChevronRight aria-hidden className="h-4 w-4 transition-transform duration-300 group-hover/titre:translate-x-0.5" strokeWidth={2.4} />
+        </button>
+      </h3>
+      {droite}
+    </div>
+  );
+}
 
-export function RelancesFaites({ courante = null }) {
+const majuscule = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
+const deuxTemps = (t) => { const i = String(t || "").indexOf(", "); return i > 0 ? [t.slice(0, i), majuscule(t.slice(i + 2).replace(/\.$/, ""))] : [t, null]; };
+/** Pure : le résumé d'une agence en blocs [phrase, détail] : ce qu'elle est, pourquoi l'appeler, qui demander. */
+export const blocsDuResume = ({ texte = null, parties: p = null } = {}) => [
+  [texte, [p?.secteur?.length ? p.secteur.join(", ") : null, p?.activite].filter(Boolean).join(" · ") || null],
+  p?.pourquoi ? ["Pourquoi l'appeler", p.pourquoi] : null,
+  p?.contact ? deuxTemps(p.contact) : null,
+].filter((x) => x && x[0]);
+/** Les blocs du résumé : la phrase en 17 `encre`, son détail en 15 `ardoise` (la carte Résumé IA et l'aperçu d'une ligne). */
+export function BlocsResume({ blocs, rythme = 0.2, depart = 0.15 }) {
+  return blocs.map(([phrase, detail], k) => (
+    <div key={phrase} className={`k-entree [text-wrap:pretty] ${k ? "mt-5" : ""}`} style={{ "--k-delai": `${depart + k * rythme}s` }}>
+      <p className="m-0 text-[17px] leading-6 text-encre">{phrase}</p>
+      {detail && <p className="m-0 mt-[3px] text-[15px] leading-[22px] text-ardoise">{detail}</p>}
+    </div>
+  ));
+}
+
+/**
+ * L'aperçu d'une agence (7 déc. 2026, Jules, d'après sa capture de Revolut : « quand on passe la souris sur une ligne, une
+ * carte prend la place de toute la partie À suivre et Relances, avec le résumé de l'agence ») : la carte au voile clair, la
+ * flèche et le nom en tête, le résumé, ce qu'on sait d'autre en pastilles. Le survol lit ce qui est déjà écrit et n'appelle
+ * jamais l'IA ; sans résumé, un bouton le fait écrire. Pour une relance du jour, le bouton blanc l'ouvre.
+ */
+function ApercuAgence({ x, onFermer, onOuvrir = null }) {
+  const client = useQueryClient();
+  const cle = ["apercu-agence", x.agence_id];
+  const q = useQuery({ queryKey: cle, queryFn: () => base44.request("GET", `${API}/agences/${encodeURIComponent(x.agence_id)}/apercu`), staleTime: 60_000, retry: false });
+  const ecrire = useMutation({
+    mutationFn: () => base44.request("GET", `${API}/agences/${encodeURIComponent(x.agence_id)}/resume`),
+    onSuccess: (r) => client.setQueryData(cle, (d) => ({ ...d, ecrit: true, texte: r.texte, parties: r.parties })),
+  });
+  const d = q.data;
+  const pourquoi = x.relance ? d?.situation || null : d?.parties?.pourquoi || null;
+  const blocs = d ? blocsDuResume({ texte: d.texte, parties: { ...d.parties, pourquoi } }) : [];
+  const infos = [x.ville, d?.collaborateurs ? `${d.collaborateurs} ${pl(d.collaborateurs, "collaborateur")}` : null, x.etat].filter(Boolean);
+  return (
+    <div role="region" aria-label={`Aperçu de ${x.nom}`} className="k-card k-carte-voile absolute inset-0 z-10 flex flex-col duration-300 animate-in fade-in-0 slide-in-from-right-2">
+      <div className="flex flex-none items-center gap-3 px-4 pb-2 pt-4">
+        <button type="button" onClick={onFermer} aria-label="Revenir à la liste" className="grid h-9 w-9 flex-none place-items-center rounded-full bg-ctl text-encre transition-colors hover:bg-seg-on"><ArrowLeft className="h-[18px] w-[18px]" strokeWidth={1.8} /></button>
+        <h3 className="m-0 min-w-0 flex-1 truncate text-center text-[16px] font-medium leading-6 text-encre" title={x.nom}>{x.nom}</h3>
+        <span aria-hidden className="w-9 flex-none" />
+      </div>
+      <div className="min-h-0 flex-auto overflow-y-auto overscroll-contain px-[22px] pb-5 pt-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {q.isLoading ? (
+          <div aria-label="En cours" className="flex flex-col gap-2 pt-1">{["92%", "80%", "60%"].map((l) => <span key={l} className="h-3 animate-pulse rounded-full bg-rail-actif" style={{ width: l }} />)}</div>
+        ) : (
+          <>
+            {blocs.length ? <BlocsResume blocs={blocs} depart={0.05} rythme={0.06} /> : <p className="m-0 text-[15px] leading-[22px] text-ardoise">{q.isError ? "L'aperçu n'a pas pu être lu." : "On ne sait encore rien de cette agence."}</p>}
+            {d?.telephone && <p className="m-0 mt-5 select-all font-titre text-[17px] leading-6 tabular-nums text-encre">{d.telephone}</p>}
+            {infos.length > 0 && <div className="mt-4 flex flex-wrap gap-1.5">{infos.map((t) => <span key={t} className="inline-flex h-7 items-center rounded-full bg-ctl px-3 text-[13px] text-encre">{t}</span>)}</div>}
+          </>
+        )}
+      </div>
+      {(onOuvrir || (d && !d.ecrit)) && (
+        <div className="flex flex-none flex-col gap-2 px-4 pb-4">
+          {d && !d.ecrit && <button type="button" onClick={() => ecrire.mutate()} disabled={ecrire.isPending} className="k-btn k-btn--verre w-full">{ecrire.isPending ? "Écriture…" : ecrire.isError ? "Réessayer" : "Écrire le résumé"}</button>}
+          {onOuvrir && <button type="button" onClick={onOuvrir} className="k-btn k-btn--principal w-full">Ouvrir la relance</button>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// L'aperçu ne s'ouvre qu'une fois la souris posée : on traverse la liste, ou on la fait défiler, sans rien ouvrir.
+const POSE_MS = 350;
+const SORTIE_MS = 150;
+function useApercu() {
+  const [vu, setVu] = useState(null);
+  const t = useRef({ ouvre: null, ferme: null, sur: null, defile: 0 });
+  const oublier = () => { clearTimeout(t.current.ouvre); t.current.sur = null; };
+  useEffect(() => () => { clearTimeout(t.current.ouvre); clearTimeout(t.current.ferme); }, []);
+  useEffect(() => {
+    if (!vu) return undefined;
+    const echap = (e) => { if (e.key === "Escape") setVu(null); };
+    document.addEventListener("keydown", echap);
+    return () => document.removeEventListener("keydown", echap);
+  }, [vu]);
+  return {
+    vu,
+    fermer: () => { oublier(); setVu(null); },
+    // Sur une ligne : seule une vraie souris qui bouge compte (ni le doigt, ni la liste qui défile sous elle).
+    ligne: (x) => (x.agence_id ? {
+      onPointerMove: (e) => {
+        if (e.pointerType !== "mouse" || t.current.sur === x.cle || Date.now() - t.current.defile < 200) return;
+        oublier();
+        t.current.sur = x.cle;
+        t.current.ouvre = setTimeout(() => setVu(x), POSE_MS);
+      },
+      onPointerLeave: oublier,
+    } : {}),
+    liste: { onScroll: () => { t.current.defile = Date.now(); oublier(); } },
+    zone: {
+      onPointerEnter: () => clearTimeout(t.current.ferme),
+      onPointerLeave: () => { oublier(); clearTimeout(t.current.ferme); t.current.ferme = setTimeout(() => setVu(null), SORTIE_MS); },
+    },
+  };
+}
+
+/** Pure : le jour d'une relance à venir, vu d'aujourd'hui : « Demain », « Lundi » dans la semaine, « Jeudi 14 janvier » après. */
+export function motDuJour(prevu, jour) {
+  const ecart = Math.round((Date.parse(`${prevu}T12:00:00Z`) - Date.parse(`${jour}T12:00:00Z`)) / 86400000);
+  if (ecart === 1) return "Demain";
+  return majuscule(new Date(`${prevu}T12:00:00Z`).toLocaleDateString("fr-FR", { weekday: "long", timeZone: "UTC", ...(ecart > 6 ? { day: "numeric", month: "long" } : {}) }));
+}
+/** Pure : les relances d'après en groupes [mot du jour, lignes, combien avant elles]. */
+export function groupesParJour(lignes = [], jour, depuis = 0) {
+  const out = [];
+  lignes.forEach((x, i) => {
+    const mot = motDuJour(x.prevu, jour);
+    if (out.at(-1)?.[0] === mot) out.at(-1)[1].push(x); else out.push([mot, [x], depuis + i]);
+  });
+  return out;
+}
+
+/**
+ * La colonne de droite d'avant l'appel (7 déc. 2026, Jules, planche de la colonne, T4 et S2 : « à suivre, on voit que ça ;
+ * à droite il y a Relances, on clique dessus et on voit les relances à faire ») : deux listes au même dessin, leurs titres
+ * côte à côte, le compte de la liste ouverte au bout (les agences qui restent, ou les relances faites sur celles du jour).
+ * Les relances : celles du jour qui restent, puis celles d'après sous un intercalaire, pour que la liste reste pleine
+ * (« il n'y a pas que les cinq ») ; le lot du jour, lui, ne se remplit pas (mes-relances.js). Un clic sur une relance du
+ * jour l'ouvre. La colonne a la hauteur de la partie gauche et défile dedans.
+ */
+// La liste ouverte se garde d'une agence à l'autre, le temps de la page ; on arrive sur « À suivre ».
+let vueGardee = "suivre";
+const ligneColonne = (k) => `flex w-full items-baseline gap-3 border-t border-divider px-3 py-2.5 text-left text-[15px] leading-[22px] transition-colors ${k % 2 ? "hover:bg-encre/[0.03]" : "bg-encre/[0.03] hover:bg-encre/[0.05]"}`;
+const FONDU_BAS = "linear-gradient(#000 calc(100% - 36px), transparent)";
+
+export function ColonneDroite({ agences = [], rang = null, restantes = null }) {
   const navigate = useNavigate();
-  const [tout, setTout] = useState(false);
-  const { data: d } = useQuery({ queryKey: ["mode-appel-aujourdhui"], queryFn: () => base44.request("GET", `${API}/aujourdhui`), refetchInterval: 60_000, retry: false });
+  const [vue, setVue] = useState(vueGardee);
   const { data: mr } = useMesRelances();
-  if (!d && !mr) return null;
-  // Trois relances montrées, l'objectif à trois (4 déc. 2026, Jules : « s'il y en a 5, tu gardes 3 et tu mets 3 sur 3 ;
-  // après on peut continuer, 5 sur 3 ») : celles qui restent d'abord, puis les faites ; le compte dit toutes les faites du lot.
+  const file = agences.slice(1);
+  const ecart = restantes != null ? Math.max(0, restantes - file.length) : 0;
   const lot = mr?.lot || [];
   const faites = lot.filter((x) => x.fait).length;
-  const sur = OBJECTIF_RELANCES;
-  const montrees = [...lot.filter((x) => !x.fait), ...lot.filter((x) => x.fait)].slice(0, OBJECTIF_RELANCES);
-  const ouvrir = (cle) => navigate(`${createPageUrl("Prospection")}?relances=1${cle ? `&cle=${encodeURIComponent(cle)}` : ""}`);
-  const autres = lot.length - montrees.length + (mr?.restantes || 0);
-  // La carte descend jusqu'au bas des cartes de gauche (4 déc. 2026, Jules : « prolongée juste en dessous, sur la même
-  // ligne que les deux de gauche ») ; « Tout voir » en pied ouvre toutes les relances dans une fenêtre.
+  const jour = lot.filter((x) => !x.fait);
+  // Celles d'après, jour par jour ; sans aucune en vue, l'écran le dit (en local, des exemples montrent le dessin).
+  const apres = mr?.suivantes?.length ? mr.suivantes : relancesEssai(mr?.jour);
+  const groupes = groupesParJour(apres, mr?.jour, jour.length);
+  const choisir = (v) => { vueGardee = v; setVue(v); };
+  const apercu = useApercu();
+  const ouvrir = (cle) => navigate(`${createPageUrl("Prospection")}?relances=1&cle=${encodeURIComponent(cle)}`);
+  const relance = (x, n, k, { aVenir = false } = {}) => {
+    const motif = typeof x.motif === "string" ? x.motif : x.motif?.libelle || null;
+    const titre = [x.nom || x.agence, x.agence !== x.nom && x.nom ? x.agence : null, x.ville, motif ? String(motif).toLowerCase() : null].filter(Boolean).join(" · ");
+    const contenu = (
+      <>
+        <span className="w-6 flex-none font-titre tabular-nums text-ardoise">{n}</span>
+        <span className="min-w-0 flex-1 truncate text-encre">{x.nom || x.agence}</span>
+      </>
+    );
+    return (
+      <li key={x.cle} title={x.agence_id ? undefined : titre} className={aVenir ? ligneColonne(k) : undefined}
+        {...apercu.ligne({ cle: x.cle, agence_id: x.agence_id, nom: x.nom || x.agence, ville: String(x.ville || "").replace(/ \d+$/, "") || null, etat: motif, relance: true, duJour: !aVenir })}>
+        {aVenir ? contenu : <button type="button" onClick={() => ouvrir(x.cle)} className={ligneColonne(k)}>{contenu}</button>}
+      </li>
+    );
+  };
+  // Sous l'aperçu, la liste s'efface en gardant sa place et son défilement.
+  const voile = `transition-[opacity,visibility] duration-200 ${apercu.vu ? "invisible opacity-0" : ""}`;
+  const vide = (texte) => <p className="m-0 border-t border-divider px-3 py-2.5 text-[14px] leading-[22px] text-ardoise">{texte}</p>;
   return (
-    <section className="flex flex-auto flex-col gap-3">
-      <div className="flex items-baseline justify-between gap-3 px-1">
-        <h3 className="k-section-titre">Relances du jour</h3>
-        <span className="k-section-info tabular-nums"><span className="font-titre text-encre">{faites}</span> / {sur}</span>
+    <section className="relative flex min-h-0 flex-col max-xl:max-h-[520px] xl:absolute xl:inset-0" aria-label="À suivre et relances" {...apercu.zone}>
+      {apercu.vu && <ApercuAgence key={apercu.vu.cle} x={apercu.vu} onFermer={apercu.fermer} onOuvrir={apercu.vu.duJour ? () => ouvrir(apercu.vu.cle) : null} />}
+      <div className={`flex flex-none items-baseline gap-[18px] px-1 pb-3 ${voile}`}>
+        <div role="tablist" aria-label="La liste montrée" className="flex items-baseline gap-[18px]">
+          {[["suivre", "À suivre"], ["relances", "Relances"]].map(([v, mot]) => (
+            <button key={v} type="button" role="tab" aria-selected={vue === v} onClick={() => choisir(v)} className={`k-section-titre whitespace-nowrap p-0 ${vue === v ? "k-titre-degrade" : "k-titre-degrade--autre"}`}>{mot}</button>
+          ))}
+        </div>
+        {vue === "suivre"
+          ? <span className="k-section-info ml-auto tabular-nums" title={ecart > 0 ? `${ecart} ${pl(ecart, "agence")} de côté pour l'instant : passée${ecart > 1 ? "s" : ""} à demain, tenue${ecart > 1 ? "s" : ""} par un collègue ou déjà en contact sans relance due` : undefined}>{file.length}</span>
+          : lot.length > 0 && <span className="k-section-info ml-auto tabular-nums" title="Faites aujourd'hui, sur les relances du jour"><span className={faites >= lot.length ? "text-pos" : "text-encre"}>{faites}</span> / {lot.length}</span>}
       </div>
-      <div className={`${CARTE} flex flex-auto flex-col`}>
-        {montrees.length ? montrees.map((x, k) => <LigneRelance key={x.cle} x={x} k={k} courante={courante} onOuvrir={ouvrir} />) : (
-          <p className="m-0 px-[22px] py-4 text-[14px] text-ardoise">Aucune relance au programme aujourd'hui.</p>
+      <div key={vue} role="tabpanel" aria-label={vue === "suivre" ? "À suivre" : "Relances"} {...apercu.liste} className={`min-h-0 flex-auto overflow-y-auto overscroll-contain pb-8 duration-300 animate-in fade-in-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${voile}`} style={{ maskImage: FONDU_BAS, WebkitMaskImage: FONDU_BAS }}>
+        {vue === "suivre" ? (
+          file.length ? (
+            <ul className="m-0 list-none p-0">
+              {file.map((x, k) => {
+                const [mot] = badgeDe(x.badge);
+                return (
+                  <li key={x.id} className={ligneColonne(k)} {...apercu.ligne({ cle: x.id, agence_id: x.id, nom: x.nom, ville: villeDe(x), etat: mot === "Premier appel" ? "Jamais contactée" : mot })}>
+                    <span className="w-6 flex-none font-titre tabular-nums text-ardoise">{rang ? rang + k + 1 : k + 1}</span>
+                    <span className="min-w-0 flex-1 truncate text-encre">{x.nom}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : vide("Plus personne après celle-ci.")
+        ) : !mr ? null : (
+          <>
+            {jour.length ? <ul className="m-0 list-none p-0">{jour.map((x, k) => relance(x, k + 1, k))}</ul>
+              : vide(faites ? "Les relances du jour sont faites." : "Aucune relance au programme aujourd'hui.")}
+            {groupes.map(([mot, lignes, depuis]) => (
+              <React.Fragment key={mot}>
+                <h4 className="m-0 px-3 pb-2 pt-5 text-[13px] font-normal leading-[18px] text-ardoise">{mot}</h4>
+                <ul className="m-0 list-none p-0">{lignes.map((x, k) => relance(x, depuis + k + 1, depuis + k, { aVenir: true }))}</ul>
+              </React.Fragment>
+            ))}
+            {!groupes.length && <><h4 className="m-0 px-3 pb-2 pt-5 text-[13px] font-normal leading-[18px] text-ardoise">Ensuite</h4>{vide("Aucune autre relance prévue pour l'instant.")}</>}
+          </>
         )}
-        {faites > sur && <span className="border-t border-trait px-[22px] py-3 text-[13px] text-pos">{faites - sur} de plus que l'objectif</span>}
-        <span aria-hidden className="flex-auto" />
-        <button type="button" onClick={() => setTout(true)}
-          className="w-full border-t border-trait px-[22px] pb-4 pt-3.5 text-left text-[14px] text-ardoise transition-colors hover:text-encre" style={{ background: "transparent" }}>
-          Tout voir{autres > 0 ? ` · ${lot.length + (mr?.restantes || 0)}` : ""}
-        </button>
       </div>
-      {tout && <FenetreRelances mr={mr} courante={courante} onOuvrir={(cle) => { setTout(false); ouvrir(cle); }} onFermer={() => setTout(false)} />}
     </section>
   );
 }
 
 /** Une relance en ligne : sa tête, son nom, « agence · motif », le rond du geste (téléphone, e-mail, coche si faite). */
-function LigneRelance({ x, k, courante = null, onOuvrir, avenir = false }) {
+function LigneRelance({ x, k, courante = null, onOuvrir }) {
   const motif = typeof x.motif === "string" ? x.motif : x.motif?.libelle || null;
   const enCours = courante && x.cle === courante && !x.fait;
   // Le rond dit le geste (4 déc. 2026, maquette) : l'e-mail pour une relance par mail, le téléphone sinon.
@@ -442,15 +576,15 @@ function LigneRelance({ x, k, courante = null, onOuvrir, avenir = false }) {
       </span>
       {/* Celle qu'on a ouverte : « En cours » en pastille blanche (maquette Klocka-page-relances, 4 déc. 2026). */}
       {enCours && <span className="inline-flex h-6 flex-none items-center rounded-full bg-encre px-2.5 text-[12px] text-on-inverse">En cours</span>}
-      {!avenir && !enCours && (
+      {!enCours && (
         <span className={`grid h-8 w-8 flex-none place-items-center rounded-full ${x.fait ? "bg-[var(--k-pos-tint)] text-pos" : "bg-ctl text-encre"}`}>
           {x.fait ? <Check className="h-4 w-4" strokeWidth={2} /> : parMail ? <Mail className="h-4 w-4" strokeWidth={1.8} /> : <Phone className="h-4 w-4" strokeWidth={1.8} />}
         </span>
       )}
     </>
   );
-  const classe = `flex h-[74px] w-full flex-none items-center gap-3 px-[22px] text-left ${k ? "border-t border-trait" : ""} ${enCours ? "!bg-encre/[0.05]" : ""}`;
-  if (avenir) return <div className={`${classe} opacity-70`}>{contenu}</div>;
+  const classe = `flex w-full flex-none items-center gap-3 px-[22px] text-left h-[74px] ${k ? "border-t border-trait" : ""} ${enCours ? "!bg-encre/[0.05]" : ""}`;
+  if (!onOuvrir) return <div className={classe}>{contenu}</div>;
   return (
     <button type="button" onClick={() => onOuvrir(x.cle)} title="Ouvrir la relance" className={`${classe} transition-colors hover:bg-encre/[0.025]`} style={{ background: "transparent" }}>
       {contenu}
@@ -463,7 +597,8 @@ function LigneRelance({ x, k, courante = null, onOuvrir, avenir = false }) {
  * du jour, celle ouverte en tête marquée « En cours », puis les autres à faire, puis les faites (barrées) ; le compte dit
  * combien il en reste sur le lot. Un clic ouvre la relance. `etire` : la carte prend la hauteur qui reste.
  */
-export function RelancesRestantes({ courante = null, etire = false, sansTitre = false }) {
+// `enAppel` : les lignes ne s'ouvrent pas, changer de relance couperait l'appel en cours.
+export function RelancesRestantes({ courante = null, etire = false, sansTitre = false, enAppel = false }) {
   const navigate = useNavigate();
   const { data: mr } = useMesRelances();
   if (!mr) return null;
@@ -474,7 +609,7 @@ export function RelancesRestantes({ courante = null, etire = false, sansTitre = 
   const ouvrir = (cle) => navigate(`${createPageUrl("Prospection")}?relances=1${cle ? `&cle=${encodeURIComponent(cle)}` : ""}`);
   const carte = (
     <div className={`${CARTE} ${etire ? "flex flex-auto flex-col" : ""}`}>
-      {ordre.length ? ordre.map((x, k) => <LigneRelance key={x.cle} x={x} k={k} courante={courante} onOuvrir={ouvrir} />)
+      {ordre.length ? ordre.map((x, k) => <LigneRelance key={x.cle} x={x} k={k} courante={courante} onOuvrir={enAppel ? null : ouvrir} />)
         : <p className="m-0 px-[22px] py-4 text-[14px] text-ardoise">Aucune relance au programme aujourd'hui.</p>}
     </div>
   );
@@ -541,51 +676,4 @@ export function HistoriqueRelance({ lignes = [], sansTitre = false }) {
       {carte}
     </section>
   );
-}
-
-/**
- * Toutes les relances, en fenêtre (4 déc. 2026, Jules : « on clique sur Tout voir et on voit toutes les relances sur une
- * pop-up bien classe, d'autres relances qu'on peut faire ») : celles du jour, puis celles qui suivent ; « Ajouter 5 » les
- * fait entrer dans le jour (mes-relances.js, cinqDePlus).
- */
-function FenetreRelances({ mr, courante, onOuvrir, onFermer }) {
-  const queryClient = useQueryClient();
-  const plus = useMutation({
-    mutationFn: () => base44.request("POST", "/api/prospection/mes-relances/plus"),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["mes-relances"] }),
-  });
-  useEffect(() => {
-    const echap = (e) => { if (e.key === "Escape") onFermer(); };
-    document.addEventListener("keydown", echap);
-    return () => document.removeEventListener("keydown", echap);
-  }, []);
-  const lot = mr?.lot || [];
-  const jour = [...lot.filter((x) => !x.fait), ...lot.filter((x) => x.fait)];
-  const suivantes = mr?.suivantes || [];
-  return createPortal(
-    <div className="fixed inset-0 z-[80] grid place-items-center bg-fond/60 p-4 backdrop-blur-sm duration-200 animate-in fade-in-0" onMouseDown={(e) => { if (e.target === e.currentTarget) onFermer(); }}>
-      <div role="dialog" aria-label="Toutes mes relances" className="flex max-h-[min(720px,90vh)] w-[min(520px,100%)] flex-col overflow-hidden rounded-carte border border-card-border bg-panel-solid shadow-[0_24px_60px_rgb(0_0_0/0.55)] duration-200 animate-in zoom-in-95">
-        <div className="flex items-center justify-between gap-3 px-[22px] pb-3 pt-5">
-          <div>
-            <h3 className="k-section-titre">Mes relances</h3>
-            <div className="k-section-info mt-0.5">{lot.filter((x) => x.fait).length} faite{lot.filter((x) => x.fait).length > 1 ? "s" : ""} aujourd'hui · {mr?.restantes || 0} à venir</div>
-          </div>
-          <button type="button" onClick={onFermer} aria-label="Fermer" className="grid h-9 w-9 place-items-center rounded-full text-ardoise transition-colors hover:bg-ctl hover:text-encre" style={{ background: "transparent" }}><X className="h-[18px] w-[18px]" strokeWidth={1.8} /></button>
-        </div>
-        <div className="min-h-0 flex-auto overflow-y-auto [scrollbar-width:none]">
-          <div className="px-[22px] pb-1 pt-2 text-[12px] text-ardoise">Aujourd'hui</div>
-          {jour.length ? jour.map((x, k) => <LigneRelance key={x.cle} x={x} k={k} courante={courante} onOuvrir={onOuvrir} />)
-            : <p className="m-0 px-[22px] py-3 text-[14px] text-ardoise">Aucune relance aujourd'hui.</p>}
-          {suivantes.length > 0 && (
-            <>
-              <div className="mt-2 flex items-center justify-between border-t border-trait px-[22px] pb-1 pt-4">
-                <span className="text-[12px] text-ardoise">Ensuite</span>
-                <button type="button" onClick={() => plus.mutate()} disabled={plus.isPending} className="k-btn k-btn--verre !h-8 !px-3.5 !text-[13px] disabled:opacity-50">{plus.isPending ? "Ajout…" : "Ajouter 5 à aujourd'hui"}</button>
-              </div>
-              {suivantes.map((x, k) => <LigneRelance key={x.cle} x={x} k={k} avenir onOuvrir={onOuvrir} />)}
-            </>
-          )}
-        </div>
-      </div>
-    </div>, document.body);
 }

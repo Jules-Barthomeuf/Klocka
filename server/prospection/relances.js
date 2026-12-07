@@ -502,6 +502,8 @@ export async function relances({ maintenantD = new Date() } = {}) {
     motifs: Object.entries(MOTIFS).map(([cle, libelle]) => ({ cle, libelle, n: lignes.filter((x) => x.motif.cle === cle).length, urgent: ['bien_retenu', 'bien_refuse'].includes(cle) })),
     villes: [...new Set(lignes.map((x) => x.ville).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'fr')),
     lignes: ordreDesRelances(lignes),
+    // Celles qui ne sont pas encore dues (7 déc. 2026), la plus proche d'abord.
+    a_venir: [...aVenir].sort((x, y) => String(x.le).localeCompare(String(y.le))),
     prises: prises(maintenantD),
     mails: mailsAValider(),
     activite: activite({ appels, fiches: recues, jour }),

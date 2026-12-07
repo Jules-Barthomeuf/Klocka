@@ -31,6 +31,8 @@ const ETAPES = ETAPES_MENU.filter((e) => e.id !== "video");
 
 const RESSORT = { type: "spring", stiffness: 520, damping: 42, mass: 0.7 };
 const DOUX = { duration: 0.26, ease: [0.22, 1, 0.36, 1] };
+// Ouvrir et fermer les étapes (7 déc. 2026, Jules : « fais plus doux, c'est brusque ») : un départ lent et une arrivée posée.
+const glisse = (quoi) => `${quoi} 620ms cubic-bezier(0.45, 0.05, 0.15, 1)`;
 const CLE_REPLIE = "klocka.etapes-dossier.replie";
 
 /** Le fond de l'entrée choisie : un seul, qui glisse d'une entrée à l'autre. */
@@ -133,7 +135,7 @@ export default function BarreEtapesDossier({ vueParDefaut = null, dansLaPage = f
   const enCours = ETAPES.find((e) => !faites.includes(e.id))?.id || null;
 
   const carte = (
-    <nav aria-label="Étapes du dossier" className={`flex max-h-full flex-col gap-0.5 overflow-y-auto overflow-x-hidden transition-[width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] [scrollbar-width:none] ${flottante ? "rounded-[22px] bg-panel-solid p-2 shadow-[inset_0_0_0_1px_var(--k-bord-doux),0_18px_44px_rgb(0_0_0/0.45)] backdrop-blur-[18px]" : ""} ${replie ? (posee ? "w-0" : "w-10") : "w-[200px]"}`}>
+    <nav aria-label="Étapes du dossier" style={{ transition: glisse("width") }} className={`flex max-h-full flex-col gap-0.5 overflow-y-auto overflow-x-hidden motion-reduce:!transition-none [scrollbar-width:none] ${flottante ? "rounded-[22px] bg-panel-solid p-2 shadow-[inset_0_0_0_1px_var(--k-bord-doux),0_18px_44px_rgb(0_0_0/0.45)] backdrop-blur-[18px]" : ""} ${replie ? (posee ? "w-0" : "w-10") : "w-[200px]"}`}>
       {/* Sans carte (5 déc. 2026, Jules) : les étapes posées sur la page, en fil ; le bouton qui les replie en tête, à gauche. */}
       {!posee && <div className={`flex pb-2 ${flottante ? "justify-end" : "justify-start"}`}>
         <button type="button" onClick={basculer} aria-label={replie ? "Ouvrir les étapes" : "Fermer les étapes"} title={replie ? "Ouvrir les étapes" : "Fermer les étapes"}
@@ -143,8 +145,8 @@ export default function BarreEtapesDossier({ vueParDefaut = null, dansLaPage = f
       </div>}
       {/* Replié, le contenu reste posé à sa largeur et s'efface en fondu pendant que la carte se resserre (5 déc. 2026,
           Jules : « tout doit être soft ») : rien ne se replie ligne à ligne. */}
-      <div className={`grid transition-[grid-template-rows] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${replie ? "grid-rows-[0fr]" : "grid-rows-[1fr]"}`}>
-      <div className={`flex min-h-0 w-[184px] flex-col gap-0.5 overflow-hidden transition-opacity duration-300 ${replie ? "pointer-events-none opacity-0" : "opacity-100 delay-150"}`} aria-hidden={replie} inert={replie ? "" : undefined}>
+      <div style={{ transition: glisse("grid-template-rows") }} className={`grid motion-reduce:!transition-none ${replie && !posee ? "grid-rows-[0fr]" : "grid-rows-[1fr]"}`}>
+      <div className={`flex min-h-0 w-[184px] flex-col gap-0.5 overflow-hidden transition-opacity ${replie ? "pointer-events-none opacity-0 duration-300" : "opacity-100 delay-200 duration-500"}`} aria-hidden={replie} inert={replie ? "" : undefined}>
       {ETAPES.map((e) => {
         const analyse = e.id === "analyse";
         const ouverte = vue === e.id;
@@ -207,10 +209,12 @@ export default function BarreEtapesDossier({ vueParDefaut = null, dansLaPage = f
   if (dansLaPage) {
     return (
       <>
-      {/* Repliées, les étapes ne gardent plus de place (l'écart du flex) : le contenu prend toute la largeur. */}
+      {/* Repliées, les étapes ne gardent plus de place : leur largeur va à zéro et la marge reprend l'écart du flex (gap-8).
+          Jamais retirées de la page (7 déc. 2026, Jules : « dans le simulateur, quand on ouvre la navigation, c'est
+          brusque ») : la colonne s'ouvre, son contenu arrive et la page se décale, dans le même mouvement. */}
       {/* Plus de filet vertical sur le Simulateur (6 déc. 2026, Jules : « enlève la ligne » ; il passait sur les cartes). */}
-      <motion.aside initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={DOUX}
-        className={`sticky top-0 z-20 hidden max-h-[calc(100dvh-110px)] flex-none self-start ${replie ? "" : "md:flex"}`}>
+      <motion.aside initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={DOUX} style={{ transition: glisse("margin-right") }}
+        className={`sticky top-0 z-20 hidden max-h-[calc(100dvh-110px)] flex-none self-start motion-reduce:!transition-none md:flex ${replie ? "pointer-events-none -mr-8" : ""}`}>
         {carte}
       </motion.aside>
       </>

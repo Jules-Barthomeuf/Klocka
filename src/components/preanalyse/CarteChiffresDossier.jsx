@@ -66,7 +66,7 @@ const ETAPE = Object.fromEntries(GROUPES.map((g) => [g.id, g.label]));
 const POINT = { preanalyse: "var(--k-dot-pre)", analyse: "var(--k-dot-ana)", propose: "var(--k-dot-pro)" };
 // Les teintes des responsables de la maquette : Maxime pervenche, Coralie ambre, Jules vert, les autres en gris.
 const TEINTE = { maxime: "lavande", coralie: "ambre", jules: "vert" };
-const COLONNES = "grid-cols-[minmax(240px,2.2fr)_140px_130px_110px_100px_170px_120px]";
+const COLONNES = "grid-cols-[minmax(240px,2.2fr)_140px_130px_110px_100px_170px_120px_32px]";
 
 function Responsable({ noms }) {
   const premier = noms[0];
@@ -83,12 +83,12 @@ function Responsable({ noms }) {
 }
 
 /** La vue en liste de la maquette : une carte, une ligne par dossier, l'étape en pastille, le responsable, l'activité. */
-export function ListeDossiers({ dossiers, onOuvrir, onSurvol }) {
+export function ListeDossiers({ dossiers, onOuvrir, onSurvol, menu = null }) {
   return (
     <div className="overflow-x-auto rounded-carte border border-card-border bg-panel py-2">
-      <div className="min-w-[980px]">
+      <div className="min-w-[1024px]">
         <div className={`grid ${COLONNES} items-center gap-3 px-6 py-2.5 text-[12px] leading-4 text-ardoise`}>
-          <span>Dossier</span><span>Étape</span><span>Prix</span><span>Loyer / an</span><span>Rendement</span><span>Responsable</span><span>Activité</span>
+          <span>Dossier</span><span>Étape</span><span>Prix</span><span>Loyer / an</span><span>Rendement</span><span>Responsable</span><span>Activité</span><span aria-hidden />
         </div>
         {dossiers.map((d) => {
           const g = groupeDe(d);
@@ -111,6 +111,7 @@ export function ListeDossiers({ dossiers, onOuvrir, onSurvol }) {
               <Chiffre valeur={pourcent(rendementDe(d))} taille={14} unite={14} interligne={20} espacement="0" />
               <Responsable noms={responsablesDe(d)} />
               <span className="text-ardoise">{ilYa(d.maj_le)}</span>
+              <span onClick={(e) => e.stopPropagation()}>{menu?.(d)}</span>
             </div>
           );
         })}

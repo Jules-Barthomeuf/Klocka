@@ -649,7 +649,9 @@ export function monterProspection(app) {
     if (!admin(req, res)) return;
     const r = await (await import('../prospection/resume-agence.js')).resumeDeLAgence(req.params.id);
     if (!r.ok) return res.status(400).json({ error: r.error });
-    ok(res, r);
+    // Les mails échangés (7 déc. 2026), relus à chaque fois et jamais donnés à l'IA : aucun résumé ne se refait pour eux.
+    const agence = Records.get('AgenceProspect', req.params.id);
+    ok(res, { ...r, mails: agence ? (await import('../prospection/mails-agence.js')).mailsDeLAgence(agence) : null });
   }));
   // L'aperçu au survol d'une ligne (7 déc. 2026) : le résumé déjà écrit ou ce qu'on sait de l'agence, sans IA.
   app.get('/api/prospection/mode-appel/agences/:id/apercu', wrap(async (req, res) => {

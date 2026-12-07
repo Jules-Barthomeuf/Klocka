@@ -108,6 +108,7 @@ export async function apercuDeLAgence(agenceId) {
     texte: garde ? garde.texte : propre(site?.specialite || a.apollo_description, 400) || null,
     parties: garde ? garde.parties || null : { secteur: (site?.zones || []).slice(0, 4), activite: propre((site?.faits || []).slice(0, 2).join(' '), 300) || null, pourquoi: null, contact: gens[0] ? [gens[0].nom, gens[0].fonction].filter(Boolean).join(', ') : null },
     situation: a.reprise_relance?.texte?.situation || null,
+    mails: (await import('./mails-agence.js')).mailsDeLAgence(a),
     telephone: contacts.find((x) => x.standard)?.telephone || a.telephone || null,
     collaborateurs: gens.length,
   };

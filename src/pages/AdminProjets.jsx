@@ -1,13 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import LienPublic from "@/components/projet/LienPublic";
-import Pages from "@/components/ui/Pages";
 import { Onglets } from "@/components/ui/kit";
 import { Depliant, PanneauSources } from "@/components/haka/ReglagesDemande";
 import { createPageUrl } from "@/utils";
 import { useNavigate } from "react-router-dom";
 import { createPortal } from "react-dom";
 import { base44 } from "@/api/base44Client";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, useInfiniteQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -53,6 +52,8 @@ import { FField, FInput, FTextarea } from "../components/admin/FormField";
 
 import { travauxDuProjet, travauxParDefautListe } from "@/components/simulator/CalculFinancier";
 import TitreDossiersProjets from "@/components/preanalyse/TitreDossiersProjets";
+import ChoixVue from "@/components/socle/ChoixVue";
+import ProjetsApercu from "@/components/projet/ProjetsApercu";
 import MenuProfil from "@/components/MenuProfil";
 import { BoutonMicro, BoutonNotes } from "@/components/socle/BoutonsEnTete";
 import { useUser } from "@/components/providers/UserProvider";
@@ -167,6 +168,9 @@ export default function AdminProjets() {
   // Le sélecteur de la maquette Projets (4 déc. 2026) : Tous, Avec clients, Sans client, Archivés ; et le tri.
   const [vueProjets, setVueProjets] = useState("tous");
   const [triProjets, setTriProjets] = useState("recents");
+  // L'affichage, comme dans Dossiers (7 déc. 2026, Jules) : les cartes et l'aperçu, les cartes en grille, ou la liste.
+  const [affichage, setAffichage] = useState(() => { try { const v = localStorage.getItem("klocka-projets-vue"); return ["apercu", "cartes", "liste"].includes(v) ? v : "apercu"; } catch { return "apercu"; } });
+  const choisirAffichage = (v) => { setAffichage(v); try { localStorage.setItem("klocka-projets-vue", v); } catch { /* stockage refusé */ } };
   // Les filtres par étape (8 nov. 2026, Jules).
   const [etapeVue, setEtapeVue] = useState("tous");
   const [voirCarte, setVoirCarte] = useState(false);
@@ -366,15 +370,13 @@ export default function AdminProjets() {
 
   // Pas d'initialData : un tableau vide ferait passer le chargement (et toute
   // erreur réseau) pour « aucun projet », sans indice ni recours.
-  // 20 projets par page, le plus récent d'abord (30 oct. 2026, Jules) : le serveur filtre et ne renvoie que la page.
-  // La recherche part un quart de seconde après la dernière touche, et tout changement de filtre ramène à la page 1.
-  const [pageProjets, setPageProjets] = useState(1);
+  // 20 projets à la fois, le plus récent d'abord (30 oct. 2026, Jules) : le serveur filtre et ne renvoie que ceux-là ; les
+  // suivants arrivent au fil du défilement (7 déc. 2026). La recherche part un quart de seconde après la dernière touche.
   const [chercheProjets, setChercheProjets] = useState("");
   useEffect(() => {
     const t = setTimeout(() => setChercheProjets(searchTerm.trim()), 250);
     return () => clearTimeout(t);
   }, [searchTerm]);
-  useEffect(() => { setPageProjets(1); }, [chercheProjets, vueProjets, triProjets, statusFilter]);
   // L'avatar dans la ligne d'en-tête de la liste, comme Dossiers : celui du coin de l'écran est masqué (pas dans l'éditeur).
   useEffect(() => {
     if (isDialogOpen) return undefined;
@@ -382,12 +384,16 @@ export default function AdminProjets() {
     return () => document.documentElement.classList.remove("k-avatar-page");
   }, [isDialogOpen]);
   const utilisateur = useUser();
-  const { data: pageDeProjets, isLoading: chargementProjets, isError: erreurProjets, refetch: rechargerProjets } = useQuery({
-    queryKey: ['all-projects', 'page', pageProjets, chercheProjets, vueProjets, triProjets, statusFilter],
-    queryFn: () => base44.request("GET", `/api/projets/page?page=${pageProjets}&q=${encodeURIComponent(chercheProjets)}&vue=${vueProjets}&tri=${triProjets}&statut=${encodeURIComponent(statusFilter)}`),
+  const { data: pagesDeProjets, isLoading: chargementProjets, isError: erreurProjets, refetch: rechargerProjets, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({
+    queryKey: ['all-projects', 'pages', chercheProjets, vueProjets, triProjets, statusFilter],
+    queryFn: ({ pageParam }) => base44.request("GET", `/api/projets/page?page=${pageParam}&q=${encodeURIComponent(chercheProjets)}&vue=${vueProjets}&tri=${triProjets}&statut=${encodeURIComponent(statusFilter)}`),
+    initialPageParam: 1,
+    getNextPageParam: (p) => (p.page * p.par_page < p.total ? p.page + 1 : undefined),
     placeholderData: (avant) => avant,
   });
-  const projects = useMemo(() => pageDeProjets?.projets || [], [pageDeProjets]);
+  const pageDeProjets = pagesDeProjets?.pages?.[0];
+  // Un projet créé entre deux lectures décale les pages : jamais deux fois le même.
+  const projects = useMemo(() => [...new Map((pagesDeProjets?.pages || []).flatMap((p) => p.projets || []).map((p) => [p.id, p])).values()], [pagesDeProjets]);
 
   // À qui chaque projet pourrait correspondre, d'après les investisseurs tenus
   // dans Monday. Un seul appel pour toute la page.
@@ -2022,13 +2028,22 @@ export default function AdminProjets() {
   const projetsVisibles = etapeVue === "tous" ? projects : projects.filter((p) => (p.statut || "prospect") === etapeVue);
   const groupesProjets = pageDeProjets?.groupes || {};
   const aucunProjet = !pageDeProjets?.nb_projets;
+  // Un choix au-dessus des cartes, en pilule : le filtre, le tri.
+  const menuListe = (nom, valeur, choisir, options) => (
+    <label className={`relative flex h-9 min-w-0 items-center rounded-full bg-ctl ${affichage === "apercu" ? "flex-1" : ""}`}>
+      <select value={valeur} onChange={(e) => choisir(e.target.value)} aria-label={nom}
+        className="h-9 w-full min-w-0 cursor-pointer appearance-none truncate rounded-full border-0 bg-transparent pl-3.5 pr-8 text-[14px] text-encre outline-none max-md:text-[16px] [&>option]:bg-panel-solid">
+        {options.map(([v, mot]) => <option key={v} value={v}>{mot}</option>)}
+      </select>
+      <ChevronDown className="pointer-events-none absolute right-3 h-4 w-4 text-encre" />
+    </label>
+  );
 
   return (
-    // La page à la maquette Projets (4 déc. 2026, Jules, Klocka-page-projets.html), les marges et l'en-tête de Dossiers :
-    // Dossiers / Projets en DM Sans 30, la recherche en verre de 44 px, « Nouveau projet » en blanc, le micro, Notes et
-    // l'avatar ; 72 px dessous, « Tous les projets », le sélecteur et le tri ; les cartes en colonnes de 340 px au moins.
-    <div className="relative min-h-screen px-5 py-6 text-encre md:px-10 md:pb-16 md:pt-5">
-      <div className="relative mx-auto max-w-[1240px]">
+    // La page à la maquette Projets (4 déc. 2026, Jules, Klocka-page-projets.html), les marges et l'en-tête de Dossiers ; en
+    // deux parties depuis le 7 déc. 2026 (ProjetsApercu) : les cartes à gauche, l'aperçu du projet survolé à droite.
+    <div className="relative px-5 pt-6 text-encre md:px-10 md:pt-5">
+      <div className="relative mx-auto max-w-[1720px]">
         <header className="k-entete k-entree flex flex-wrap items-center gap-2.5">
           <TitreDossiersProjets actif="AdminProjets" />
           <label className="flex h-11 min-w-[220px] flex-[0_1_380px] items-center gap-2.5 rounded-full bg-panel px-[18px] text-ardoise shadow-[inset_0_0_0_1px_var(--k-bord-doux)] backdrop-blur-[18px] max-md:min-w-0 max-md:flex-1">
@@ -2043,35 +2058,26 @@ export default function AdminProjets() {
           <span className="-mt-1 flex max-md:hidden"><MenuProfil user={utilisateur} vue="admin" onDeconnexion={() => base44.auth.logout(window.location.origin + "/Connexion")} /></span>
         </header>
 
-        <div className="k-entree mt-[72px] flex flex-wrap items-center gap-2.5 max-md:mt-10">
-          <h2 className="m-0 mr-auto font-titre text-[22px] font-medium leading-7 tracking-[-0.01em] text-encre">Tous les projets</h2>
-          <div className="k-seg k-seg--36 max-w-full overflow-x-auto" role="radiogroup" aria-label="Filtrer les projets">
-            {[["tous", "Tous"], ["avec", "Avec clients"], ["sans", "Sans client"], ["archives", "Archivés"]].map(([id, mot]) => (
-              <button key={id} type="button" role="radio" aria-checked={vueProjets === id} aria-pressed={vueProjets === id} onClick={() => setVueProjets(id)}>
-                {mot}<span className="k-seg-compte">{groupesProjets[id] ?? ""}</span>
-              </button>
-            ))}
-          </div>
-          <label className="relative flex h-9 items-center gap-1 rounded-full bg-ctl pl-4 pr-1.5 text-[14px] text-ardoise">
-            Trier par
-            <select value={triProjets} onChange={(e) => setTriProjets(e.target.value)} aria-label="Trier les projets"
-              className="h-[30px] cursor-pointer appearance-none rounded-full border-0 bg-transparent pl-2.5 pr-7 text-[14px] text-encre outline-none [&>option]:bg-panel-solid">
-              {[["recents", "Récents"], ["rendement", "Rendement"], ["prix", "Prix"], ["clients", "Clients possibles"]].map(([v, mot]) => <option key={v} value={v}>{mot}</option>)}
-            </select>
-            <ChevronDown className="pointer-events-none absolute right-3 h-4 w-4 text-encre" />
-          </label>
-        </div>
-
-        <div className="k-serie mt-4 grid items-start gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(min(340px, 100%), 1fr))" }}>
-          {projetsVisibles.map((project) => (
-            <AdminProjectCard key={project.id} project={project} onEdit={handleEdit} onDuplicate={handleDuplicate} onDelete={handleDelete} onArchive={handleArchive} onShadow={handleShadow} onShadowWithNav={handleShadowWithNav} shadowRecord={getShadowForProject(project.id)} complement={<ClientsCorrespondants
-              clients={correspondances?.par_projet?.[project.id]}
-              chargement={chargementCorrespondances}
-              configure={correspondances?.configure}
-              erreur={erreurCorrespondances}
-            />} />
-          ))}
-
+        <div className="k-entree mt-10 max-md:mt-6">
+          <ProjetsApercu vue={affichage} projets={projetsVisibles} onFin={() => { if (hasNextPage && !isFetchingNextPage) fetchNextPage(); }}
+            entete={(
+              <div className={`mb-3 flex items-center gap-2 ${affichage === "apercu" ? "" : "mb-4"}`}>
+                {menuListe("Afficher", vueProjets, setVueProjets, [["tous", "Tous"], ["avec", "Avec clients"], ["sans", "Sans client"], ["archives", "Archivés"]].map(([id, mot]) => [id, groupesProjets[id] != null ? `${mot} · ${groupesProjets[id]}` : mot]))}
+                {menuListe("Trier les projets", triProjets, setTriProjets, [["recents", "Récents"], ["rendement", "Rendement"], ["prix", "Prix"], ["clients", "Clients possibles"]])}
+                {affichage !== "apercu" && <span className="flex-1" />}
+                <ChoixVue vue={affichage} onChoisir={choisirAffichage} />
+              </div>
+            )}
+            carte={(project, { ligne = false } = {}) => (
+              <AdminProjectCard ligne={ligne} project={project} onEdit={handleEdit} onDuplicate={handleDuplicate} onDelete={handleDelete} onArchive={handleArchive} onShadow={handleShadow} onShadowWithNav={handleShadowWithNav} shadowRecord={getShadowForProject(project.id)} complement={<ClientsCorrespondants
+                clients={correspondances?.par_projet?.[project.id]}
+                chargement={chargementCorrespondances}
+                configure={correspondances?.configure}
+                erreur={erreurCorrespondances}
+              />} />
+            )}
+            pied={isFetchingNextPage ? <div className="flex justify-center py-6"><div className="h-5 w-5 animate-spin rounded-full border-2 border-menthe/30 border-t-menthe" /></div> : null}
+            vide={<>
           {erreurProjets && (
             <div className="col-span-full border-t border-encre/[0.35] pt-10 pb-16 text-center">
               <Building2 className="w-8 h-8 text-encre/15 mx-auto mb-5" />
@@ -2116,9 +2122,8 @@ export default function AdminProjets() {
               )}
             </div>
           )}
+            </>} />
         </div>
-
-        {!chargementProjets && !erreurProjets && <Pages page={pageProjets} total={pageDeProjets?.total || 0} parPage={pageDeProjets?.par_page || 20} onPage={setPageProjets} />}
 
         {/* Shadow Editor Dialog */}
         <ShadowEditorDialog

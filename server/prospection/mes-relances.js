@@ -255,11 +255,11 @@ const SCHEMA = {
 };
 
 /** Pure : ce qu'on sait de l'agent pour reprendre : les appels, les mails partis, ce qui était convenu. */
-export function faitsDeReprise({ appels = [], mails = [], fiche = null, motif = null, crm = null } = {}) {
+export function faitsDeReprise({ appels = [], mails = [], fiche = null, motif = null, crm = null, recuLe = null } = {}) {
   const tries = [...appels].sort((x, y) => String(y.le).localeCompare(String(x.le)));
   const mail = [...mails].sort((x, y) => String(y.envoye_le).localeCompare(String(x.envoye_le)))[0] || null;
   const reponse = (fiche?.journal || []).find((j) => j.type === 'reponse') || null;
-  const sansReponse = !!mail && !(reponse && String(reponse.le) > String(mail.envoye_le));
+  const sansReponse = !!mail && ![reponse?.le, recuLe].some((le) => le && String(le) > String(mail.envoye_le));
   return {
     appels: tries.slice(0, 3).map((x) => ({ le: x.le, par: prenomMaj(x.par), issue: R.ISSUES[x.issue] || x.issue || null, resume: x.resume || null, notes: x.notes ? String(x.notes).slice(0, 600) : null })),
     mail: mail ? { le: mail.envoye_le, objet: mail.objet || null, sans_reponse: sansReponse } : null,
@@ -322,8 +322,10 @@ export async function reprise(agenceId, { motif = null, raison = null, lire = nu
   if (!ag) return { ok: false, error: 'Agence introuvable.' };
   const fiche = ag.carnet_id ? Records.get('AgentImmo', ag.carnet_id) : null;
   const appels = Records.list(APPEL).filter((x) => !x.essai && !x.essai_archive && x.etat === 'valide' && ((fiche && x.agent_id === fiche.id) || x.agence_id === ag.id));
-  const mails = Records.list('ProspectionMail').filter((m) => !m.essai && m.etat === 'envoye' && ((fiche && m.agent_id === fiche.id) || m.agence_id === ag.id));
-  const faits = faitsDeReprise({ appels, mails, fiche, motif: motif ? String(motif).slice(0, 60) : null, crm: ag.monday_connu || null });
+  // Tous les mails de l'agence (7 déc. 2026), pour que « où on en est » et les échanges montrés dessous disent la même chose.
+  const echanges = (await import('./mails-agence.js')).mailsDeLAgence(ag);
+  const mails = echanges?.dernier_envoi ? [{ envoye_le: echanges.dernier_envoi.le, objet: echanges.dernier_envoi.objet }] : [];
+  const faits = faitsDeReprise({ appels, mails, fiche, motif: motif ? String(motif).slice(0, 60) : null, crm: ag.monday_connu || null, recuLe: echanges?.dernier_recu || null });
   const sig = ['v3', faits.crm?.le || '', faits.motif || '', String(raison || '').slice(0, 200), faits.appels[0]?.le || '', faits.mail?.le || '', faits.mail?.sans_reponse ? 1 : 0, faits.convenu?.quoi || '', faits.convenu?.le || ''].join('|');
   const mail = faits.mail ? { le: faits.mail.le, objet: faits.mail.objet, sans_reponse: faits.mail.sans_reponse } : null;
   if (ag.reprise_relance?.sig === sig) return { ok: true, ...ag.reprise_relance.texte, mail };

@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Star } from "lucide-react";
 import { base44 } from "@/api/base44Client";
+import { EN_APERCU } from "@/lib/apercu";
 import { forcee, useEdition } from "./EditionEnPlace";
 
 // Les chiffres du secteur d'un projet, lus par le serveur (voir
@@ -17,14 +18,15 @@ export const nf = { format: (n) => format.format(n).replace(/\u202f/g, "\u00a0")
 export function useSecteurProjet(project, actif = true) {
   return useQuery({
     queryKey: ["secteur-projet", project?.id, project?.adresse_complete],
-    queryFn: () => base44.request("GET", `/api/projects/${project.id}/secteur`),
+    queryFn: () => base44.request("GET", `/api/projects/${project.id}/secteur${EN_APERCU ? "?garde=1" : ""}`),
     enabled: actif && !!project?.id && !!project?.adresse_complete,
     // Le calcul tourne en arrière-plan côté serveur : on repasse tant qu'il dure.
-    refetchInterval: (q) => (q.state.data?.en_cours ? 5000 : false),
+    refetchInterval: (q) => (q.state.data?.en_cours && !EN_APERCU ? 5000 : false),
     // Le Marché du dossier vient avec (14 nov. 2026, Jules : « il faut vraiment que ça se mette à jour automatiquement ») :
     // relu à chaque ouverture du projet et à chaque retour sur l'onglet, un outil relancé dans l'Analyse s'y voit.
-    staleTime: 0,
-    refetchOnWindowFocus: true,
+    // En aperçu (page Projets) : la fiche gardée, une fois, sans rien relancer.
+    staleTime: EN_APERCU ? 60_000 : 0,
+    refetchOnWindowFocus: !EN_APERCU,
     retry: false,
   });
 }

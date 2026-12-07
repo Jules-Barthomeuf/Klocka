@@ -612,7 +612,6 @@ function TableauBien({ lot, emplacement = null, outils = null, info = null, adre
             detail: null,
             // Des valeurs courtes, avec liens et marché : pas de coupe à deux lignes.
             sansLimite: true,
-            aUneNote: true,
             notes: () => (
               <NotesLigne
                 textes={st === "ok" ? [] : [...(lot.notes?.[id]?.textes || []), ...(cleMarche ? lot.notes?.[`${id}_marche`]?.textes || [] : []), ...(cleMarche && marche?.[cleMarche]?.jugement ? notesMarche(marche?.[cleMarche], marche) : [])]}

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { MapContainer, TileLayer, CircleMarker, Circle, Marker, Tooltip } from "react-leaflet";
+import AjusterCarte from "@/components/marche/AjusterCarte";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { Loader2 } from "lucide-react";
@@ -245,6 +246,7 @@ export default function CarteTransactions({ adresse, hauteur = 420, className = 
                 <Tooltip direction="top" offset={[0, ds.bien === "cible" ? -14 : -38]} opacity={1}><span className="block text-[13px] font-medium">Le bien</span><span className="block text-[12px] opacity-75">{d.bien.adresse}</span></Tooltip>
               </Marker>
             )}
+            <AjusterCarte />
           </MapContainer>
         )}
         {q.isLoading && (

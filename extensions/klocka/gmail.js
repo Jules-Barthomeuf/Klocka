@@ -19,6 +19,15 @@ function adressesDuFil() {
   return [...a];
 }
 
+// Le texte d'une copie, hors de la page, n'a plus ses retours à la ligne (« 2 100 €Rentabilité 8 % ») : on les y remet.
+function texteDeLaCopie(copie) {
+  copie.querySelectorAll("style, script").forEach((x) => x.remove());
+  copie.querySelectorAll("br").forEach((x) => x.replaceWith("\n"));
+  copie.querySelectorAll("td, th").forEach((x) => x.append(" "));
+  copie.querySelectorAll("div, p, li, tr, h1, h2, h3, h4").forEach((x) => { x.prepend("\n"); x.append("\n"); });
+  return copie.textContent.replace(/[ \t]*\n[ \t]*/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
 function lire() {
   const morceaux = [];
   const noms = new Set();
@@ -33,7 +42,7 @@ function lire() {
     const quand = m.querySelector("span.g3")?.getAttribute("title") || "";
     // Ses propres mails s'appellent « Vous » : Klocka y lit comment il tutoie ou vouvoie la personne.
     const moi = de?.getAttribute("email") && de.getAttribute("email") === compte();
-    morceaux.push(`De : ${moi ? "Vous" : nom}${de?.getAttribute("email") && !moi ? ` <${de.getAttribute("email")}>` : ""}${quand ? `, ${quand}` : ""}\n${copie.innerText.trim()}`);
+    morceaux.push(`De : ${moi ? "Vous" : nom}${de?.getAttribute("email") && !moi ? ` <${de.getAttribute("email")}>` : ""}${quand ? `, ${quand}` : ""}\n${texteDeLaCopie(copie)}`);
   }
   return { titre: objet(), fil: morceaux.join("\n\n---\n\n"), participants: [...noms], messages: morceaux.length, brouillon: brouillonDe(caseOuverte()), ...gmailIds() };
 }

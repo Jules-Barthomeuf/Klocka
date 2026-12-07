@@ -26,7 +26,7 @@ const ADMIN_AVATARS = {
 
 const avatarDe = (email) => (email ? ADMIN_AVATARS[email.toLowerCase()] || null : null);
 
-export default function AdminProjectCard({ project, onEdit, onDuplicate, onDelete, onArchive, onShadowWithNav, shadowRecord, complement = null }) {
+export default function AdminProjectCard({ project, onEdit, onDuplicate, onDelete, onArchive, onShadowWithNav, shadowRecord, complement = null, ligne = false }) {
   const [reportOpen, setReportOpen] = React.useState(false);
   const queryClient = useQueryClient();
   // « Étape suivante » : le projet passe au statut d'après, tout de suite.
@@ -99,6 +99,7 @@ export default function AdminProjectCard({ project, onEdit, onDuplicate, onDelet
       avatar={avatarDe(project.admin_principal)}
       sousLigne={project.client_email ? <span> · {project.client_email.split("@")[0]}</span> : null}
       compacte
+      ligne={ligne}
       pied={complement}
       menu={<MenuGestes gestes={gestes} />}
       dessous={rapport}

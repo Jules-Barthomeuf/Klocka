@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
+import { createPageUrl } from "@/utils";
 import Chiffre from "@/components/socle/Chiffre";
 import { PointNouveau } from "@/components/conversations/DossiersMandataire";
 import { nomEtSous } from "@/components/preanalyse/CarteDossier";
@@ -19,7 +20,7 @@ import { prixDe, responsablesDe, rendementDe, villeDe } from "@/lib/liste-dossie
 // La page montrée telle qu'on la voit sur un ordinateur (6 déc. 2026, Jules : « mettre la bonne page, sans déformer ni
 // revoir le layout ») : 1 440 px de large, réduite à la largeur de l'aperçu.
 const LARGEUR_PAGE = 1440;
-const COLONNES = "grid-cols-[128px_minmax(0,1fr)_104px_64px]";
+const COLONNES = "grid-cols-[128px_minmax(0,1fr)_104px_64px_32px]";
 // Le survol ne charge l'aperçu qu'une fois la souris posée : traverser la liste ne charge pas dix dossiers.
 const DELAI_SURVOL = 70;
 
@@ -42,9 +43,10 @@ function Personne({ noms, photos }) {
  * c'est très lent au survol ») : deux cadres seulement, démarrés une fois. L'un est montré ; l'autre, caché, va au dossier
  * survolé comme un clic dans l'application (sans redémarrer, App.jsx, PiloteApercu), et prend la place du premier dès
  * qu'il se dit prêt ; jusque-là, l'écran ne bouge pas. Au repos, le cadre caché va d'avance au voisin de la ligne choisie.
- * Aucun clic ne passe dans les cadres.
+ * Aucun clic ne passe dans les cadres. `projet` : l'identifiant est celui d'un projet, montré tel que le client le voit
+ * (page Projets, 7 déc. 2026) ; `donnees(id)` : ce projet déjà lu par la page, donné au cadre.
  */
-function Apercu({ dealId, avance = [] }) {
+export function Apercu({ dealId, avance = [], projet = false, donnees = null }) {
   const boite = useRef(null);
   const refs = [useRef(null), useRef(null)];
   const [taille, setTaille] = useState({ l: 0, h: 0 });
@@ -62,11 +64,11 @@ function Apercu({ dealId, avance = [] }) {
     mesurer();
     return () => ro.disconnect();
   }, []);
-  const adresse = (id) => `${window.location.pathname}?deal_id=${encodeURIComponent(id)}&apercu=1`;
+  const adresse = (id) => (projet ? `${createPageUrl("ProjetDetail")}?id=${encodeURIComponent(id)}&apercu=1` : `${window.location.pathname}?deal_id=${encodeURIComponent(id)}&apercu=1`);
   const envoyer = (i, id) => {
     setCadres((c) => c.map((x, k) => (k !== i ? x : x.src ? { ...x, id, pret: false } : { src: adresse(id), id, pret: false })));
     const w = refs[i].current?.contentWindow;
-    if (w && cadres[i].src) w.postMessage({ klocka: "apercu-aller", deal_id: id }, window.location.origin);
+    if (w && cadres[i].src) w.postMessage({ klocka: "apercu-aller", deal_id: id, projet, donnees: donnees?.(id) || null }, window.location.origin);
   };
   // « Prêt » : le message du cadre ; le cadre qui montre le dossier voulu passe devant.
   useEffect(() => {
@@ -99,11 +101,11 @@ function Apercu({ dealId, avance = [] }) {
   const echelle = taille.l ? taille.l / LARGEUR_PAGE : 1;
   const rien = !cadres.some((x) => x.pret);
   return (
-    <div ref={boite} className="relative h-full overflow-hidden rounded-carte border border-card-border bg-fond">
+    <div ref={boite} className={`relative h-full overflow-hidden rounded-carte bg-fond ${projet ? "" : "border border-card-border"}`}>
       {taille.l > 0 && cadres.map((x, i) => x.src && (
-        <iframe key={i} ref={refs[i]} title="Aperçu du dossier" tabIndex={-1} aria-hidden={i !== visible} src={x.src}
+        <iframe key={i} ref={refs[i]} title={projet ? "Aperçu du projet" : "Aperçu du dossier"} tabIndex={-1} aria-hidden={i !== visible} src={x.src}
           data-montre={x.id || ""}
-          className="pointer-events-none absolute left-0 top-0 origin-top-left border-0 transition-opacity duration-200"
+          className="pointer-events-none absolute left-0 top-0 origin-top-left border-0 transition-opacity duration-100"
           style={{ width: LARGEUR_PAGE, height: taille.h / echelle, transform: `scale(${echelle})`, opacity: i === visible && x.pret ? 1 : 0 }} />
       ))}
       {rien && <div className="absolute inset-0 grid place-items-center"><Loader2 className="h-5 w-5 animate-spin text-ardoise" /></div>}
@@ -111,7 +113,7 @@ function Apercu({ dealId, avance = [] }) {
   );
 }
 
-export default function DossiersApercu({ dossiers, photos = {}, entete = null, pied = null, onOuvrir, onSurvol, onFin = null }) {
+export default function DossiersApercu({ dossiers, photos = {}, entete = null, pied = null, onOuvrir, onSurvol, onFin = null, menu = null }) {
   const [choisi, setChoisi] = useState(() => dossiers.find((d) => !d.demo)?.deal_id || null);
   const minuterie = useRef(null);
   // La liste change (filtre, recherche, page) : on garde le choix s'il y est encore, sinon le premier.
@@ -137,7 +139,7 @@ export default function DossiersApercu({ dossiers, photos = {}, entete = null, p
         <div className="min-h-0 flex-1 overflow-y-auto pr-1 [scrollbar-width:thin]" onMouseLeave={() => clearTimeout(minuterie.current)}
           onScroll={(e) => { const el = e.currentTarget; if (onFin && el.scrollHeight - el.scrollTop - el.clientHeight < 400) onFin(); }}>
           <div className={`grid ${COLONNES} items-center gap-3 px-4 pb-2 text-[12.5px] text-ardoise`}>
-            <span>Personne</span><span>Dossier</span><span className="text-right">Prix</span><span className="text-right">Rdt</span>
+            <span>Personne</span><span>Dossier</span><span className="text-right">Prix</span><span className="text-right">Rdt</span><span aria-hidden />
           </div>
           {dossiers.map((d, i) => {
             const { nom } = nomEtSous(d.titre || d.nom_fichier || d.deal_id);
@@ -147,7 +149,7 @@ export default function DossiersApercu({ dossiers, photos = {}, entete = null, p
               <div key={d.deal_id} data-deal={d.deal_id} role="button" tabIndex={0} aria-current={ici || undefined} title="Ouvrir le dossier"
                 onClick={() => onOuvrir(d)} onMouseEnter={() => survoler(d)} onFocus={() => setChoisi(d.deal_id)}
                 onKeyDown={(e) => { if (e.key === "Enter") onOuvrir(d); }}
-                className={`grid ${COLONNES} cursor-pointer items-center gap-3 border-t border-divider px-4 py-3 outline-none transition-colors duration-300 focus-visible:bg-ctl
+                className={`group grid ${COLONNES} cursor-pointer items-center gap-3 border-t border-divider px-4 py-3 outline-none transition-colors duration-300 focus-visible:bg-ctl
                   ${ici ? "bg-encre/[0.07]" : i % 2 ? "bg-encre/[0.025] hover:bg-encre/[0.05]" : "hover:bg-encre/[0.04]"} ${estEcarte(d) ? "opacity-55" : ""}`}>
                 <Personne noms={responsablesDe(d)} photos={photos} />
                 <div className="min-w-0">
@@ -159,6 +161,8 @@ export default function DossiersApercu({ dossiers, photos = {}, entete = null, p
                 </div>
                 <span className="text-right"><Chiffre valeur={montant(prixDe(d))} taille={14.5} unite={12} interligne={20} espacement="0" /></span>
                 <span className="text-right"><Chiffre valeur={pourcent(rendementDe(d))} taille={14.5} unite={12} interligne={20} espacement="0" /></span>
+                {/* Le ⋯ du dossier, renommer, supprimer… (7 déc. 2026, Jules) : ses clics n'ouvrent pas la ligne. */}
+                <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} className={`transition-opacity max-lg:opacity-100 ${ici ? "opacity-100" : "opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"}`}>{menu?.(d)}</span>
               </div>
             );
           })}

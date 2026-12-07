@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import ChiffreDoux from "@/components/ui/ChiffreDoux";
+import { EN_APERCU } from "@/lib/apercu";
 import { nf, useSecteurProjet } from "./SecteurChiffres";
 import { trouverVille, REFERENCES_FR } from "@/data/villes";
 import { EnTeteOnglet } from "./Cartes";
@@ -329,7 +330,7 @@ function Emplacement({ e, transactions = null }) {
     <CarteMarche id="marche-emplacement" titre="Emplacement" grille={false} className="w-full">
       <EnTeteCarte libelle="Emplacement" precision={le ? `lu le ${le}` : null} />
       <div className="-mx-5 -mb-5 max-md:-mx-4 max-md:-mb-4">
-        <TooltipProvider delayDuration={100}><BlocEmplacement pts={pts} rue={e.rue} simple transactions={transactions} masque={masque} partie={(id, titre, el) => <Bloc key={id} id={id} titre={titre}>{el}</Bloc>} /></TooltipProvider>
+        <TooltipProvider delayDuration={100}><BlocEmplacement pts={pts} rue={e.rue} transactions={transactions} masque={masque} partie={(id, titre, el) => <Bloc key={id} id={id} titre={titre}>{el}</Bloc>} /></TooltipProvider>
       </div>
     </CarteMarche>
   );
@@ -424,10 +425,11 @@ export default function MarcheProjet({ project, isPublic = false, loyerM2 = 0, e
       )}
       <PartieDuDossier outil="ville" donnees={donnees} />
       {/* Une seule carte (24 nov. 2026, Jules) : les transactions sont un onglet de la carte de l'Emplacement. */}
-      {donnees?.emplacement?.points?.length > 0 && <Emplacement e={donnees.emplacement} transactions={!isPublic && project.adresse_complete ? { adresse: project.adresse_complete, avecMurs: equipe } : null} />}
+      {/* Pas en aperçu (page Projets, 7 déc. 2026), ni les transactions : leurs cartes chargent des fonds Google à chaque survol. */}
+      {!EN_APERCU && donnees?.emplacement?.points?.length > 0 && <Emplacement e={donnees.emplacement} transactions={!isPublic && project.adresse_complete ? { adresse: project.adresse_complete, avecMurs: equipe } : null} />}
       {/* Les transactions autour du commerce (17 nov. 2026, Jules : « cette carte se voit aussi dans le projet ») : sous le
           Prix dans l'Analyse ; un bloc qu'on masque dans l'éditeur. Pas sur le lien public, qui n'interroge pas le serveur. */}
-      {!isPublic && project.adresse_complete && !(donnees?.emplacement?.points?.length > 0 && donnees.emplacement.rue?.adresse) && (
+      {!EN_APERCU && !isPublic && project.adresse_complete && !(donnees?.emplacement?.points?.length > 0 && donnees.emplacement.rue?.adresse) && (
         <CarteMarche id="marche-transactions" titre="Transactions autour" grille={false} className="w-full">
           {/* Les ventes de murs pour l'équipe seulement, jamais dans la vue client (24 nov. 2026, Jules). */}
           <EnTeteCarte libelle="Transactions autour" precision={equipe ? "cessions de fonds et ventes de murs à 500 m" : "cessions de fonds de commerce à 500 m"} />

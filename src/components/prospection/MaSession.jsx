@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pause, Play } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/avis";
 import { base44 } from "@/api/base44Client";
 
 // « Ma session » sous la carte d'appel (17 nov. 2026, maquette de Jules). Une ligne « Ma session » à gauche, les

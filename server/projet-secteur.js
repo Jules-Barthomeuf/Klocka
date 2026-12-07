@@ -370,13 +370,15 @@ export function marcheLeDu(projet) {
     .map((l) => l.fini_le).sort().at(-1) || null;
 }
 
-export function lireSecteur(projet, { forcer = false, forcerLoyer = false, calculer = calculerSecteur } = {}) {
+// `relancer: false` : la fiche gardée seule (7 déc. 2026, l'aperçu de la page Projets) ; survoler une liste ne fait partir
+// aucune recherche Equimmox.
+export function lireSecteur(projet, { forcer = false, forcerLoyer = false, relancer = true, calculer = calculerSecteur } = {}) {
   const garde = dernier(projet.id);
   // Version 2 (5 oct. 2026) : l'adresse est cherchée avec la ville du projet ; les fiches d'avant se recalculent.
   const surface = Number(projet.sim_surface) || Number(projet.surface_m2) || null;
   const marcheLe = marcheLeDu(projet);
   const frais = garde && garde.version === VERSION && garde.adresse === projet.adresse_complete && (garde.surface ?? null) === surface && (garde.marche_le ?? null) === marcheLe && Date.now() - Date.parse(garde.le) < dureeDeGarde(garde.donnees);
-  if ((forcer || forcerLoyer || !frais) && projet.adresse_complete && !enCours.has(projet.id)) {
+  if (relancer && (forcer || forcerLoyer || !frais) && projet.adresse_complete && !enCours.has(projet.id)) {
     const tache = calculer(projet, forcerLoyer ? { forcerLoyer: true } : undefined)
       .then((donnees) => {
         const fiche = { project_id: projet.id, adresse: projet.adresse_complete, surface, marche_le: marcheLe, version: VERSION, donnees, le: new Date().toISOString() };

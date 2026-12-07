@@ -10,7 +10,7 @@ import MenuProfil from "@/components/MenuProfil";
 import { BoutonMicro, BoutonNotes, CLASSE_ICONE } from "@/components/socle/BoutonsEnTete";
 import useDupliquerDossier from "@/components/preanalyse/useDupliquerDossier";
 import { createPortal } from "react-dom";
-import { LayoutGrid, List, Columns2, FileSignature, ArrowLeft, Loader2, Plus, MoreHorizontal, Pencil, ImagePlus, ImageOff, Archive, RotateCcw, Trash2, X, UserRound, Folder, Search, SlidersHorizontal, ChevronDown, MessagesSquare, ArrowRight, PanelLeftClose, PanelLeftOpen, Library, Copy } from "lucide-react";
+import { FileSignature, ArrowLeft, Loader2, Plus, MoreHorizontal, Pencil, ImagePlus, ImageOff, Archive, RotateCcw, Trash2, X, UserRound, Folder, Search, SlidersHorizontal, ChevronDown, MessagesSquare, ArrowRight, PanelLeftClose, PanelLeftOpen, Library, Copy } from "lucide-react";
 import { toast } from "@/components/ui/avis";
 import WorkflowDeal from "@/components/preanalyse/WorkflowDeal";
 import { PoigneeEditeur, useLargeurChat } from "@/components/editeur/Editeur";
@@ -28,6 +28,7 @@ import { estEcarte, etapeEnCours } from "@/lib/dossiers-architecture";
 import { useLettres } from "@/components/preanalyse/ArchitectureDossier";
 import TitreDossiersProjets from "@/components/preanalyse/TitreDossiersProjets";
 import CarteChiffresDossier, { ListeDossiers } from "@/components/preanalyse/CarteChiffresDossier";
+import ChoixVue from "@/components/socle/ChoixVue";
 import DossiersApercu from "@/components/preanalyse/DossiersApercu";
 import { EN_APERCU } from "@/lib/apercu";
 import { GROUPES, TRIS, compterGroupes, groupeDe, trier } from "@/lib/liste-dossiers";
@@ -72,6 +73,7 @@ export default function Analyse() {
   const moi = utilisateur?.email || "";
   // Création d'un dossier nommé : nom + responsables, avant toute analyse.
   const [creationOuverte, setCreationOuverte] = useState(false);
+  const [similaires, setSimilaires] = useState(null); // les dossiers au nom proche de celui qu'on crée
   const [nomDossier, setNomDossier] = useState("");
   const [adminsChoisis, setAdminsChoisis] = useState([]);
   const [menuCarte, setMenuCarte] = useState(null); // deal_id du menu ⋯ ouvert
@@ -129,12 +131,16 @@ export default function Analyse() {
     setParams(suivant);
   };
 
+  const fermerCreation = () => { setCreationOuverte(false); setSimilaires(null); };
   const creerDossier = useMutation({
-    mutationFn: () =>
+    mutationFn: ({ quandMeme = false } = {}) =>
       base44.request("POST", "/api/preanalyse/dossiers", {
-        body: { nom: nomDossier.trim(), responsables: adminsChoisis },
+        body: { nom: nomDossier.trim(), responsables: adminsChoisis, verifier: !quandMeme },
       }),
     onSuccess: (d) => {
+      // Un dossier au nom proche existe déjà (7 déc. 2026, Jules) : rien n'est créé, la fenêtre le dit.
+      if (d.similaires) { setSimilaires(d.similaires); return; }
+      setSimilaires(null);
       setCreationOuverte(false);
       setNomDossier("");
       setAdminsChoisis([]);
@@ -146,7 +152,7 @@ export default function Analyse() {
 
   const renommer = useMutation({
     mutationFn: ({ id, nom }) => base44.request("POST", `/api/preanalyse/dossiers/${id}/renommer`, { body: { nom } }),
-    onSuccess: () => { rafraichirListes(); toast.success("Dossier renommé"); },
+    onSuccess: (_, { id, nom }) => { dansLaListe(id, { titre: nom }); rafraichirListes(); toast.success("Dossier renommé"); },
     onError: (e) => toast.error(e?.message || "Renommage impossible"),
   });
 
@@ -173,7 +179,7 @@ export default function Analyse() {
 
   const changerResponsables = useMutation({
     mutationFn: ({ id, responsables }) => base44.request("POST", `/api/preanalyse/dossiers/${id}/responsables`, { body: { responsables } }),
-    onSuccess: (r) => { rafraichirListes(); setProprio(null); toast.success(`Responsable${r.responsables.length > 1 ? "s" : ""} : ${r.responsables.join(", ")}`); },
+    onSuccess: (r, { id }) => { dansLaListe(id, { responsables: r.responsables }); rafraichirListes(); setProprio(null); toast.success(`Responsable${r.responsables.length > 1 ? "s" : ""} : ${r.responsables.join(", ")}`); },
     onError: (e) => toast.error(e?.message || "Changement impossible"),
   });
 
@@ -181,13 +187,14 @@ export default function Analyse() {
 
   const abandonner = useMutation({
     mutationFn: (id) => base44.request("POST", `/api/preanalyse/dossiers/${id}/abandonner`),
-    onSuccess: () => { rafraichirListes(); toast.success("Dossier abandonné"); },
+    onSuccess: (_, id) => { dansLaListe(id, { statut: "abandonne" }); rafraichirListes(); toast.success("Dossier abandonné"); },
     onError: (e) => toast.error(e?.message || "Abandon impossible"),
   });
 
   const supprimer = useMutation({
     mutationFn: (id) => base44.request("DELETE", `/api/preanalyse/dossiers/${id}`),
-    onSuccess: () => {
+    onSuccess: (_, id) => {
+      dansLaListe(id, null);
       rafraichirListes();
       queryClient.invalidateQueries({ queryKey: ["dossiers"] });
       queryClient.invalidateQueries({ queryKey: ["fiches-commerciales"] });
@@ -304,6 +311,9 @@ export default function Analyse() {
     const n = source.page || 1;
     setCumul((c) => (n <= 1 ? source.dossiers : [...c, ...source.dossiers.filter((d) => !c.some((x) => x.deal_id === d.deal_id))]));
   }, [source]);
+  // Un geste du ⋯ se voit tout de suite, même sur une ligne d'une page déjà lue, que la relecture ne reprend pas ;
+  // `maj` null : le dossier sort de la liste.
+  const dansLaListe = (id, maj) => setCumul((c) => (maj ? c.map((d) => (d.deal_id === id ? { ...d, ...maj } : d)) : c.filter((d) => d.deal_id !== id)));
   // La page ne défile plus en vue aperçu (6 déc. 2026, Jules : « on peut scroller dans la page, ça ne sert à rien ») :
   // la liste défile dans sa moitié, l'aperçu tient la sienne.
   const pageFixe = vue === "apercu" && !dealId;
@@ -332,14 +342,14 @@ export default function Analyse() {
     return (
     <div ref={zone} className="contents">
     <button
-      onClick={(e) => { e.stopPropagation(); const b = e.currentTarget.getBoundingClientRect(); setPosMenu({ bottom: b.bottom, right: b.right }); setMenuCarte(ouvert ? null : d.deal_id); }}
+      onClick={(e) => { e.stopPropagation(); const b = e.currentTarget.getBoundingClientRect(); setPosMenu({ top: b.top, bottom: b.bottom, right: b.right }); setMenuCarte(ouvert ? null : d.deal_id); }}
       className={`${bouton} text-ardoise hover:text-encre transition-colors`}
       aria-label="Actions" title="Actions" style={{ background: "transparent" }}
     >
       <MoreHorizontal className="w-4 h-4" />
     </button>
     {ouvert && r && createPortal(
-      <div onMouseDown={(e) => e.stopPropagation()} style={{ position: "fixed", top: r.bottom + 6, right: Math.max(8, window.innerWidth - r.right) }} className="z-[1000] min-w-[200px] rounded-interne border border-card-border bg-panel-solid p-1.5 shadow-[0_18px_40px_rgb(0_0_0/0.3)] [&>button]:rounded-[12px] [&>button]:text-[13px]">
+      <div onMouseDown={(e) => e.stopPropagation()} style={{ position: "fixed", ...(r.bottom + 320 > window.innerHeight ? { bottom: Math.max(8, window.innerHeight - r.top + 6) } : { top: r.bottom + 6 }), right: Math.max(8, window.innerWidth - r.right) }} className="z-[1000] min-w-[200px] rounded-interne border border-card-border bg-panel-solid p-1.5 shadow-[0_18px_40px_rgb(0_0_0/0.3)] [&>button]:rounded-[12px] [&>button]:text-[13px]">
         <button
           onClick={() => {
             setMenuCarte(null);
@@ -562,13 +572,7 @@ export default function Analyse() {
       <ChevronDown className="pointer-events-none absolute right-3 h-4 w-4 text-encre" />
     </label>
   );
-  const vuesControle = (
-    <div className="k-seg k-seg--36" role="radiogroup" aria-label="Affichage">
-      <button type="button" role="radio" aria-checked={vue === "apercu"} aria-pressed={vue === "apercu"} onClick={() => choisirVue("apercu")} aria-label="Liste et aperçu" title="Liste et aperçu" className="!w-10 !justify-center !px-0"><Columns2 className="h-4 w-4" strokeWidth={1.8} /></button>
-      <button type="button" role="radio" aria-checked={vue === "cartes"} aria-pressed={vue === "cartes"} onClick={() => choisirVue("cartes")} aria-label="Vue cartes" title="Vue cartes" className="!w-10 !justify-center !px-0"><LayoutGrid className="h-4 w-4" strokeWidth={1.8} /></button>
-      <button type="button" role="radio" aria-checked={vueListe} aria-pressed={vueListe} onClick={() => choisirVue("liste")} aria-label="Vue liste" title="Vue liste" className="!w-10 !justify-center !px-0"><List className="h-4 w-4" strokeWidth={1.8} /></button>
-    </div>
-  );
+  const vuesControle = <ChoixVue vue={vue} onChoisir={choisirVue} />;
   // Le dossier s'affiche ici avec sa propre ligne de titre (le retour y est).
   const dossierOuvertIci = !vueConversation && !(nouveau && !dealId) && dossier?.deal_id === dealId && !!dealId;
   // Le contenu d'un dossier ouvert : à droite du chat sur grand écran, seul au téléphone.
@@ -836,11 +840,11 @@ export default function Analyse() {
               </div>
             ) : vue === "apercu" ? (
               <div className="k-entree mt-10 max-md:mt-6">
-                <DossiersApercu dossiers={cumul.length ? cumul : tous} onFin={pageSuivante} pied={<div className="pt-6"><QuestionsMandataires /></div>} photos={source?.photos_equipe} entete={<div className="mb-3 flex items-center justify-between gap-2.5">{triControle}{vuesControle}</div>} onOuvrir={(d) => montrerDeal(d.deal_id)} onSurvol={(d) => survolerDossier(d.deal_id)} />
+                <DossiersApercu menu={(d) => (d.demo ? null : <MenuDossier d={d} bouton="grid h-8 w-8 place-items-center rounded-full hover:bg-ctl" />)} dossiers={cumul.length ? cumul : tous} onFin={pageSuivante} pied={<div className="pt-6"><QuestionsMandataires /></div>} photos={source?.photos_equipe} entete={<div className="mb-3 flex items-center justify-between gap-2.5">{triControle}{vuesControle}</div>} onOuvrir={(d) => montrerDeal(d.deal_id)} onSurvol={(d) => survolerDossier(d.deal_id)} />
               </div>
             ) : vueListe ? (
               <div className="k-entree mt-4">
-                <ListeDossiers dossiers={tous} onOuvrir={(d) => montrerDeal(d.deal_id)} onSurvol={(d) => survolerDossier(d.deal_id)} />
+                <ListeDossiers menu={(d) => (d.demo ? null : <MenuDossier d={d} bouton="grid h-8 w-8 place-items-center rounded-full hover:bg-ctl" />)} dossiers={tous} onOuvrir={(d) => montrerDeal(d.deal_id)} onSurvol={(d) => survolerDossier(d.deal_id)} />
               </div>
             ) : (
               // Les cartes de la maquette : 270 px au moins, 16 px entre elles, chacune à sa hauteur.
@@ -892,19 +896,19 @@ export default function Analyse() {
 
         {/* Nouveau dossier : nom + responsables */}
         {creationOuverte && (
-          <div className="animate-in fade-in duration-200 fixed inset-0 z-[60] flex items-center justify-center bg-black/70 px-4" onClick={() => setCreationOuverte(false)}>
+          <div className="animate-in fade-in duration-200 fixed inset-0 z-[60] flex items-center justify-center bg-black/70 px-4" onClick={fermerCreation}>
             <div className="w-full max-w-md max-h-[calc(100dvh-32px)] overflow-y-auto bg-surface border border-trait rounded-lg p-6 max-md:p-5" onClick={(e) => e.stopPropagation()}>
               <div className="flex items-center justify-between mb-4">
                 <h3 className="m-0 text-[18px] font-medium">Nouveau dossier</h3>
-                <button onClick={() => setCreationOuverte(false)} aria-label="Fermer" title="Fermer" className="text-ardoise hover:text-encre transition-colors"><X className="w-5 h-5" /></button>
+                <button onClick={fermerCreation} aria-label="Fermer" title="Fermer" className="text-ardoise hover:text-encre transition-colors"><X className="w-5 h-5" /></button>
               </div>
 
               <label className="block text-[11px] tracking-[0.14em] uppercase text-ardoise mb-1.5">Nom du dossier</label>
               <input
                 autoFocus
                 value={nomDossier}
-                onChange={(e) => setNomDossier(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter" && nomDossier.trim()) creerDossier.mutate(); }}
+                onChange={(e) => { setNomDossier(e.target.value); setSimilaires(null); }}
+                onKeyDown={(e) => { if (e.key === "Enter" && nomDossier.trim() && !similaires && !creerDossier.isPending) creerDossier.mutate({}); }}
                 placeholder="Ex. : Boulangerie — Marseille République"
                 className="w-full bg-surface border border-trait focus:border-menthe rounded-md px-3.5 py-2.5 text-[13.5px] text-encre outline-none placeholder:text-bord-vif transition-colors mb-4 max-md:text-[16px]"
               />
@@ -926,17 +930,31 @@ export default function Analyse() {
                 })}
               </div>
 
+              {similaires && (
+                <div role="alert" className="mb-5 rounded-[16px] bg-encre/[0.05] p-3.5 duration-200 animate-in fade-in-0">
+                  <p className="m-0 text-[14px] text-encre">Vous avez déjà {similaires.length > 1 ? "des dossiers" : "un dossier"} avec un nom similaire</p>
+                  <div className="mt-2 flex flex-col gap-1">
+                    {similaires.map((d) => (
+                      <button key={d.deal_id} type="button" onClick={() => { fermerCreation(); montrerDeal(d.deal_id); }} title="Ouvrir ce dossier"
+                        className="flex min-w-0 items-center justify-between gap-3 rounded-[10px] px-2.5 py-1.5 text-left text-[13.5px] text-craie transition-colors hover:bg-ctl hover:text-encre" style={{ background: "transparent" }}>
+                        <span className="truncate">{d.titre}</span><span className="flex-none text-ardoise">Ouvrir</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="flex justify-end gap-2.5">
-                <button onClick={() => setCreationOuverte(false)}
+                <button onClick={fermerCreation}
                   className="bg-transparent border border-encre/[0.14] text-craie rounded-md px-4 py-2.5 text-[13.5px] font-semibold hover:bg-encre/[0.06] transition-colors">
                   Annuler
                 </button>
                 <button
-                  onClick={() => creerDossier.mutate()}
+                  onClick={() => creerDossier.mutate({ quandMeme: !!similaires })}
                   disabled={!nomDossier.trim() || creerDossier.isPending}
                   className="inline-flex items-center gap-2 bg-menthe text-sur-menthe rounded-full px-5 py-2.5 text-[13.5px] font-semibold disabled:opacity-50 hover:bg-menthe-survol transition-colors"
                 >
-                  {creerDossier.isPending ? <><Loader2 className="w-4 h-4 animate-spin" />Création…</> : "Créer le dossier"}
+                  {creerDossier.isPending ? <><Loader2 className="w-4 h-4 animate-spin" />Création…</> : similaires ? "Le créer quand même" : "Créer le dossier"}
                 </button>
               </div>
             </div>

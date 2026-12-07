@@ -179,7 +179,8 @@ export function ChoixDrive({ multiple = true, onFichiers, onFermer }) {
 /**
  * Le « + » à deux sources. `onOrdinateur` ouvre le choix de fichiers de la page (son <input type="file">) ;
  * `onFichiers` reçoit les fichiers venus du Drive, comme ceux de l'ordinateur. Rend `ouvrir(ev)` à poser sur le « + »
- * et `rendu`, à placer n'importe où dans la page (le menu et la liste sont en portail).
+ * et `rendu`, à placer n'importe où dans la page (le menu et la liste sont en portail). `ouvrirDrive` va droit au Drive, pour
+ * un écran qui a ses propres boutons (les cases de la Data Room).
  */
 export function useAjoutFichier({ onOrdinateur, onFichiers, multiple = true }) {
   const [menu, setMenu] = useState(null);
@@ -234,5 +235,5 @@ export function useAjoutFichier({ onOrdinateur, onFichiers, multiple = true }) {
       {drive && <ChoixDrive multiple={multiple} onFichiers={onFichiers} onFermer={() => setDrive(false)} />}
     </>
   );
-  return { ouvrir, rendu };
+  return { ouvrir, ouvrirDrive, rendu };
 }

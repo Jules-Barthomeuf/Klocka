@@ -310,6 +310,12 @@ export function monterPreanalyse(app) {
     const user = currentUser(req);
     const nom = String(req.body?.nom || '').trim();
     if (!nom) return res.status(400).json({ error: 'Donnez un nom au dossier.' });
+    // `verifier` : un nom proche existe déjà, rien n'est créé, la page le dit et propose de le créer quand même.
+    if (req.body?.verifier) {
+      const { dossiersSimilaires } = await import('../deal/noms-similaires.js');
+      const similaires = dossiersSimilaires(nom, listerDossiers(200));
+      if (similaires.length) return ok(res, { similaires });
+    }
     const { creerCoquille } = await import('../deal/index.js');
     ok(res, creerCoquille({
       nom,
@@ -1096,7 +1102,7 @@ export function monterPreanalyse(app) {
 
   app.post('/api/preanalyse/dossiers/:dealId/grille/:id/note/:critere', wrap(async (req, res) => {
     const { noterCritere } = await import('../deal/grilles.js');
-    const r = noterCritere(req.params.dealId, req.params.id, req.params.critere, req.body?.texte ?? '', currentUser(req), { iaRetiree: !!req.body?.ia_retiree });
+    const r = noterCritere(req.params.dealId, req.params.id, req.params.critere, req.body?.texte ?? '', currentUser(req), { iaRetiree: !!req.body?.ia_retiree, detailRepris: req.body?.detail_repris || null });
     if (!r.ok) return res.status(400).json({ error: r.error });
     ok(res, r);
   }));

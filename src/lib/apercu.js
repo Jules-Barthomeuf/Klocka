@@ -4,7 +4,10 @@
 export const EN_APERCU = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("apercu");
 
 // Le cadre le dit à la page : index.css y cache ce qui flotte encore (avis, photo du compte, coin du haut).
-if (EN_APERCU && typeof document !== "undefined") document.documentElement.classList.add("k-apercu");
+// Une page regardée au survol se montre finie : ni entrée en fondu, ni glissé (index.css, et ProjetDetail pour framer-motion ; 7 déc. 2026, Jules : « trop long à afficher »).
+if (EN_APERCU && typeof document !== "undefined") {
+  document.documentElement.classList.add("k-apercu");
+}
 
 /** Le cadre dit à la page Dossiers qu'un dossier est montré, après `delai` millisecondes. */
 export function direPret(dealId, delai = 0) {
@@ -17,6 +20,7 @@ export function direPret(dealId, delai = 0) {
 // est dessiné.
 if (EN_APERCU && typeof window !== "undefined" && window.parent !== window) {
   const dealId = new URLSearchParams(window.location.search).get("deal_id");
-  const dire = () => direPret(dealId, 1500);
+  // Un projet (`?id=`, page Projets) se dit prêt lui-même (ProjetDetail).
+  const dire = () => { if (dealId) direPret(dealId, 1500); };
   if (document.readyState === "complete") dire(); else window.addEventListener("load", dire, { once: true });
 }

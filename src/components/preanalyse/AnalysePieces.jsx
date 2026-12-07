@@ -533,7 +533,7 @@ const MASQUE_NOTES = "linear-gradient(to right, black calc(var(--k-coupe, 9999px
  * d'état devant), Valeur (la réponse courte), Notes (le reste de la phrase lue ou le passage de la pièce, puis les notes),
  * et la colonne fixe à droite, l'œil et « ··· » ; deux lignes par case, le reste au survol ; « Tout afficher » passé
  * `limite` lignes. Chaque tableau donne ses lignes déjà faites :
- *   { id, intitule, intituleTitre, onIntitule, valeur, vide, onValeur, citation, notes(ouvrir, fermer), aUneNote,
+ *   { id, intitule, intituleTitre, onIntitule, valeur, vide, onValeur, citation, notes(ouvrir, fermer, detail),
  *     repere: { ton: "ia" | "neg" | "pos" | "vide", mot, title, onClick }, source: { titre, onOuvrir, ouverte },
  *     menu: [{ mot, icone, onClick, vue, disabled, title, danger }], choisie, reduireDefaut }
  */
@@ -629,7 +629,7 @@ export function TableauAnalyse({ titre, onRenommer = null, lignes, serre = false
         // Plus grand et plus visible (6 déc. 2026, Jules : « la ligne rouge plus grande, sans prendre toute la hauteur ; on n'y
         // voit pas assez en clair ») : 20 px de haut au lieu de 14, 3 px d'épaisseur au lieu de 2.
         const trait = `h-5 w-[3px] rounded-full ${{ pos: "bg-pos", neg: "bg-neg", ia: "bg-ardoise" }[rep.ton] || "bg-trait"}`;
-        const notes = l.notes ? l.notes(noteOuverte === l.id, () => setNoteOuverte(null)) : null;
+        const notes = l.notes ? l.notes(noteOuverte === l.id, () => setNoteOuverte(null), detail) : null;
         return (
           <React.Fragment key={l.id}>
           <div style={{ "--k-grille": grille }} onMouseEnter={() => entrer(l.id)} onMouseLeave={sortir}
@@ -656,14 +656,14 @@ export function TableauAnalyse({ titre, onRenommer = null, lignes, serre = false
                 ? <ValeurLue valeur={l.valeur} vide={l.vide} reduite={reduite} onEnregistrer={l.onValeur} />
                 : <span className={`block text-[15px] leading-[22px] tabular-nums ${l.valeur ? "text-encre" : "text-brume"} ${reduite ? "truncate" : ""}`}>{valeurCourte(l.valeur).court || l.vide}</span>}
             </DeuxLignes>
-            {/* Les notes : le détail de la valeur lue (en gris), puis celles du tableau ; un clic dans la case en écrit une.
+            {/* Les notes : le détail de la valeur lue (en gris), puis celles du tableau ; un clic dans la case l'ouvre, tout son
+                texte se modifie (7 déc. 2026, NoteCellule).
                 Réduite, la ligne les cache. */}
-            <DeuxLignes ouvert={ouvert || l.sansLimite} data-col="notes" className={`relative min-w-0 ${l.notes ? "cursor-text" : ""}`} onClick={() => { if (l.notes && !l.aUneNote) setNoteOuverte(l.id); }}
+            <DeuxLignes ouvert={ouvert || l.sansLimite} data-col="notes" className={`relative min-w-0 ${l.notes ? "cursor-text" : ""}`} onClick={() => { if (l.notes) setNoteOuverte(l.id); }}
               style={{ WebkitMaskImage: MASQUE_NOTES, maskImage: MASQUE_NOTES }}>
               {!reduite && (
                 <>
-                  {detail && <p className="m-0 text-[14px] leading-[22px] text-ardoise">{detail}</p>}
-                  {notes ? <div className={detail ? "mt-1" : ""}>{notes}</div> : !detail && <p className="m-0 text-[14px] leading-[22px] text-ardoise">—</p>}
+                  {notes || (detail ? <p className="m-0 text-[14px] leading-[22px] text-ardoise">{detail}</p> : <p className="m-0 text-[14px] leading-[22px] text-ardoise">—</p>)}
                 </>
               )}
             </DeuxLignes>
@@ -737,7 +737,6 @@ function TableauPieces({ g, titre, lignes, renommer, serre, dealId, notes, geste
     const tourne = !!l.valeur && ["ia", "corrige", "verifie"].includes(l.statut);
     const note = notes[`pieces-${g.id}.${l.id}`];
     const ia = noteIA(l);
-    const aUneNote = !!note?.texte || (!!ia && !note?.ia_retiree);
     const corps = (c) => geste.mutate({ chemin: `cases/${g.id}/${l.id}`, corps: c });
     return {
       id: l.id,
@@ -748,10 +747,7 @@ function TableauPieces({ g, titre, lignes, renommer, serre, dealId, notes, geste
       vide: l.perso ? "À compléter" : l.statut === "lecture" ? "En cours de lecture" : l.statut === "non_lu" ? "Pièce pas encore lue" : "Non trouvé dans les pièces",
       onValeur: (t) => corps(corpsDeLaSaisie(t)),
       citation: s?.citation || null,
-      aUneNote,
-      notes: (ouvrir, fermer) => (aUneNote || ouvrir
-        ? <NoteCellule grande dealId={dealId} tableau={`pieces-${g.id}`} ligne={l.id} note={note} noteIA={ia} ouvrir={ouvrir && !aUneNote} onFerme={fermer} />
-        : null),
+      notes: (ouvrir, fermer, detail) => <NoteCellule grande dealId={dealId} tableau={`pieces-${g.id}`} ligne={l.id} note={note} noteIA={ia} detail={detail} ouvrir={ouvrir} onFerme={fermer} />,
       repere: {
         ton: !tourne ? "vide" : etat.ton === "pos" ? "pos" : etat.ton === "neg" ? "neg" : "ia",
         mot: etat.mot,
@@ -882,9 +878,7 @@ function PanneauPiece({ dealId, ouverte, caseOuverte = null, onChange, onFermer,
       // par-dessus le tableau, qui ne bouge pas.
       <div ref={zone} className="k-volet-droit animate-in slide-in-from-right duration-300 ease-out fixed inset-y-0 right-0 z-[60] flex w-full flex-col bg-fond sm:top-[72px] sm:w-[clamp(440px,38vw,640px)] sm:bg-transparent"
         style={{ opacity: sortie ? 0 : 1, transform: sortie ? "translateX(48px)" : "none", transition: "opacity 420ms cubic-bezier(0.45, 0, 0.25, 1), transform 420ms cubic-bezier(0.45, 0, 0.25, 1)" }}>
-        {/* Le fond du bouton Notes de l'en-tête (5 déc. 2026, Jules) : le verre `k-btn--verre`. */}
-        <button type="button" onClick={onFermer} className="k-btn k-btn--verre k-verre-doc absolute right-3 top-3 z-20 !h-9 !w-9 !p-0 max-md:top-[max(12px,env(safe-area-inset-top))]" aria-label="Fermer" title="Fermer (Échap)"><X className="h-4 w-4" /></button>
-        <SourceSeule dealId={dealId} doc={doc} page={ouverte.page} citation={ouverte.citation} transparent />
+        <SourceSeule dealId={dealId} doc={doc} page={ouverte.page} citation={ouverte.citation} transparent onFermer={onFermer} />
       </div>,
       document.body,
     );

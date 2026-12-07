@@ -11,16 +11,15 @@ import { createPageUrl } from "@/utils";
 const MOTS = [["Analyse", "Dossiers"], ["AdminProjets", "Projets"]];
 // Le dégradé du titre de l'Analyse et du simulateur (6 déc. 2026, Jules : « un peu l'effet du titre de la page dans
 // l'analyse ») : chaque mot s'éclaircit en descendant ; celui de la page en `encre`, l'autre en `brume`, plus clair au survol.
-const DEGRADE_ACTIF = { backgroundImage: "linear-gradient(180deg, rgb(var(--k-encre-rgb)) 28%, rgb(var(--k-encre-rgb) / var(--k-titre-fondu-etape, 0.3)) 88%)" };
-const DEGRADE_AUTRE = { backgroundImage: "linear-gradient(180deg, rgb(var(--k-brume-rgb)) 28%, rgb(var(--k-brume-rgb) / var(--k-titre-fondu-dossier, 0.22)) 88%)" };
-const MOT = "k-titre-page truncate bg-clip-text pb-[0.08em] text-transparent";
+// Les classes sont dans index.css (.k-titre-degrade), partagées avec Prospection / Relances.
+const MOT = "k-titre-page truncate";
 
 export default function TitreDossiersProjets({ actif }) {
   return (
     <nav aria-label="Dossiers et projets" className="flex min-h-9 min-w-0 items-baseline gap-[22px] mr-auto max-md:pr-12">
       {MOTS.map(([page, mot]) => (page === actif
-        ? <h1 key={page} className={`m-0 ${MOT}`} style={DEGRADE_ACTIF}>{mot}</h1>
-        : <Link key={page} to={createPageUrl(page)} className={`${MOT} transition-[filter] hover:brightness-150`} style={DEGRADE_AUTRE}>{mot}</Link>))}
+        ? <h1 key={page} className={`m-0 ${MOT} k-titre-degrade`}>{mot}</h1>
+        : <Link key={page} to={createPageUrl(page)} className={`${MOT} k-titre-degrade--autre`}>{mot}</Link>))}
     </nav>
   );
 }

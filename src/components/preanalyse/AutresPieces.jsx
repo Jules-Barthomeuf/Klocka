@@ -69,7 +69,6 @@ export function TableauLibre({ dealId, piece, gestes, onSource, etroit = false, 
   const rangees = lignes.map((l) => {
     const rempli = !!String(l.valeur ?? "").trim();
     const note = notes[`libre-${piece.id}.${l.id}`];
-    const aUneNote = !!note?.texte;
     const ton = !rempli ? "vide" : l.statut === "verifie" ? "pos" : l.verifiee === false ? "neg" : "ia";
     const mot = { vide: "Non trouvé dans la pièce", pos: "Vérifiée", neg: "À vérifier : le passage n'a pas été retrouvé", ia: "Lu par l'IA" }[ton];
     return {
@@ -80,8 +79,7 @@ export function TableauLibre({ dealId, piece, gestes, onSource, etroit = false, 
       vide: l.main ? "À compléter" : "Non trouvé dans la pièce",
       onValeur: (t) => pose(l.id, { action: "valeur", valeur: t }),
       citation: l.citation,
-      aUneNote,
-      notes: dealId ? (ouvrir, fermer) => (aUneNote || ouvrir ? <NoteCellule grande dealId={dealId} tableau={`libre-${piece.id}`} ligne={l.id} note={note} ouvrir={ouvrir && !aUneNote} onFerme={fermer} /> : null) : null,
+      notes: dealId ? (ouvrir, fermer, detail) => <NoteCellule grande dealId={dealId} tableau={`libre-${piece.id}`} ligne={l.id} note={note} detail={detail} ouvrir={ouvrir} onFerme={fermer} /> : null,
       repere: { ton, mot, title: rempli ? `${mot} · cliquer pour changer` : mot, onClick: rempli ? () => pose(l.id, { action: "statut" }) : null },
       source: l.page || l.citation ? {
         titre: `${titreLibre(piece)}${l.page ? `, page ${l.page}` : ""}`,

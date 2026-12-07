@@ -229,7 +229,8 @@ function ResumeEtReprise({ a, resume }) {
   // Au dessin du « Fil d'actu » de la capture de Jules (6 déc. 2026, planche, R1) : « Résumé IA › » dans la carte, puis
   // des blocs, une phrase en 17 `encre` et son détail en 15 `ardoise` juste dessous : l'agence, pourquoi l'appeler, qui
   // demander. La carte a la hauteur des collaborateurs, quelle que soit la longueur du texte, qui défile dedans.
-  const blocs = p ? blocsDuResume({ texte, parties: { ...p, pourquoi: r ? situation : p.pourquoi } }) : [];
+  const mails = resume.data?.mails || null;
+  const blocs = p || mails ? blocsDuResume({ texte, parties: p && { ...p, pourquoi: r ? situation : p.pourquoi }, mails }) : [];
   const enCours = r ? q.isLoading || resume.isLoading : resume.isLoading;
   const contenu = enCours ? chargement : !texte ? <p className="m-0 text-[14px] text-ardoise">Pas encore de résumé pour cette agence.</p>
     : !blocs.length ? <p className="k-entree m-0 whitespace-pre-line text-[15px] leading-[22px] text-encre [text-wrap:pretty]">{texte}</p>

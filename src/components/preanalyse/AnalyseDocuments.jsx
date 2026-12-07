@@ -172,7 +172,7 @@ function PageRendue({ doc, n, largeur, taille, marques, premiere, onRef }) {
 // `unePage` : la page du passage seule, entière dans le cadre (26 nov. 2026, Jules : « on ne doit voir qu'une page, là
 // c'est beaucoup trop long ») ; le zoom reste.
 // `bordABord` (7 déc. 2026, la relecture de l'import) : la page remplit sa carte, sans marge autour.
-export function PagePdfSurlignee({ url, page: pageDite = null, citation = null, unePage = false, transparent = false, bordABord = false }) {
+export function PagePdfSurlignee({ url, page: pageDite = null, citation = null, unePage = false, transparent = false, bordABord = false, onFermer = null }) {
   const cadre = useRef(null);
   const pages = useRef([]);
   const premiere = useRef(null);
@@ -321,11 +321,15 @@ export function PagePdfSurlignee({ url, page: pageDite = null, citation = null, 
     return () => el.removeEventListener("wheel", molette);
   }, []);
 
+  const haut = bordABord ? 0 : unePage ? 24 : 16;
   const boutonZoom = "grid h-7 w-7 place-items-center rounded-full text-ardoise hover:text-encre disabled:opacity-40";
   return (
     <div ref={cadre} onScroll={surDefilement} className={`relative flex-1 overflow-auto ${transparent ? "bg-transparent" : "bg-fond"}`}>
-      {/* Le zoom et la page lue, en haut à gauche ; plus de flèches pour changer de page : on fait défiler. */}
-      <div className="sticky left-0 top-0 z-10 flex h-0 items-start gap-2 px-3 pt-3">
+      {/* Le zoom et la page lue, en haut à gauche ; plus de flèches pour changer de page : on fait défiler. Sur la page
+          elle-même, à 12 px de ses bords, et la croix à droite (7 déc. 2026, Jules : « les boutons dépassent du document ») ;
+          la barre suit la largeur de la page quand on dézoome. */}
+      <div className="sticky left-0 top-0 z-10 h-0" style={{ width: largeurCadre || "100%" }}>
+      <div className="absolute inset-x-0 top-0 flex items-start gap-2" style={{ paddingTop: haut + 12, paddingInline: Math.max(12, Math.min((largeurCadre - largeur) / 2, (largeurCadre - 232) / 2) + 12) }}>
         {/* Sur fond transparent (la pièce ouverte à côté du tableau), un verre (5 déc. 2026) ; sombre depuis le 6 déc., le
             verre clair disparaissait sur la page blanche (`.k-verre-doc`). */}
         <span className={`flex items-center gap-0.5 rounded-full px-1 py-0.5 text-[12px] ${transparent ? "k-verre-doc h-9" : "bg-surface-pleine/90 text-ardoise shadow-[0_6px_18px_rgb(0_0_0/0.18)]"}`}>
@@ -335,13 +339,15 @@ export function PagePdfSurlignee({ url, page: pageDite = null, citation = null, 
           {tailles.length > 1 && !unePage && <span className={`border-l pl-2 pr-2 tabular-nums ${transparent ? "border-white/20" : "border-trait"}`}>{courante} / {tailles.length}</span>}
         </span>
         {cible.ocr && <span className="grid h-8 w-8 place-items-center rounded-full bg-surface-pleine/90 shadow-[0_6px_18px_rgb(0_0_0/0.18)]" title="Lecture du scan pour retrouver le passage"><Loader2 className="h-4 w-4 animate-spin text-ambre" /></span>}
+        {onFermer && <CroixDocument onFermer={onFermer} className="ml-auto" />}
+      </div>
       </div>
       {erreur ? (
         <PasAffichable />
       ) : !doc || !largeurCadre ? (
         <div className="grid h-full min-h-[200px] place-items-center"><Loader2 className="h-5 w-5 animate-spin text-brume" /></div>
       ) : (
-        <div className={`flex w-max min-w-full flex-col items-center gap-3 ${bordABord ? "" : `px-4 ${unePage ? "py-6" : "pb-6 pt-14"}`}`}>
+        <div className={`flex w-max min-w-full flex-col items-center gap-3 ${bordABord ? "" : `px-4 ${unePage ? "py-6" : "py-4"}`}`}>
           {tailles.map((t, i) => (unePage && i !== cible.page - 1 ? null :
             <PageRendue key={i} doc={doc} n={i + 1} largeur={largeur} taille={t} marques={cible.page === i + 1 ? cible.marques : []}
               premiere={cible.page === i + 1 ? premiere : undefined} onRef={(el) => { pages.current[i] = el; }} />
@@ -352,8 +358,15 @@ export function PagePdfSurlignee({ url, page: pageDite = null, citation = null, 
   );
 }
 
+/** La croix d'un document ouvert, en verre sombre, posée sur la page. */
+function CroixDocument({ onFermer, className = "" }) {
+  return (
+    <button type="button" onClick={onFermer} className={`k-btn k-btn--verre k-verre-doc !h-9 !w-9 flex-none !p-0 ${className}`} aria-label="Fermer" title="Fermer (Échap)"><X className="h-4 w-4" /></button>
+  );
+}
+
 /** Une source seule : la page du PDF et son passage surligné, sans barre ni citation ; le texte surligné pour le reste. */
-export function SourceSeule({ dealId, doc, page = null, citation = null, transparent = false }) {
+export function SourceSeule({ dealId, doc, page = null, citation = null, transparent = false, onFermer = null }) {
   const { data: local, isLoading, isError } = useQuery({
     queryKey: ["fichier-source", doc.url],
     queryFn: async () => {
@@ -366,15 +379,19 @@ export function SourceSeule({ dealId, doc, page = null, citation = null, transpa
     retry: false,
   });
   const estPdf = /pdf/i.test(local?.type || doc.mime || doc.url || "");
-  if (isLoading) return <div className="grid flex-1 place-items-center"><Loader2 className="h-5 w-5 animate-spin text-brume" /></div>;
-  if (isError || !local) return <PasAffichable />;
-  if (estPdf) return <PagePdfSurlignee url={local.url} page={page} citation={citation} transparent={transparent} />;
+  // La croix : dans la barre du PDF ; posée au coin, sur la pièce, pour le reste.
+  const avecCroix = (contenu) => (onFermer ? (
+    <div className="relative flex min-h-0 flex-1 flex-col">{contenu}<CroixDocument onFermer={onFermer} className="!absolute right-7 top-7 z-20" /></div>
+  ) : contenu);
+  if (isLoading) return avecCroix(<div className="grid flex-1 place-items-center"><Loader2 className="h-5 w-5 animate-spin text-brume" /></div>);
+  if (isError || !local) return avecCroix(<PasAffichable />);
+  if (estPdf) return <PagePdfSurlignee url={local.url} page={page} citation={citation} transparent={transparent} onFermer={onFermer} />;
   // Une photo ou une image : l'image elle-même, jamais son texte (29 oct. 2026, Jules : « même si c'est une photo
   // je veux voir la photo »). Le texte lu ne reste que pour ce qu'un navigateur ne sait pas montrer (Word, Excel).
-  if (/^image\//i.test(local.type || doc.mime || "") || /\.(png|jpe?g|webp|gif|bmp)$/i.test(doc.nom || doc.url || "")) return <ImageSurlignee url={local.url} citation={citation} />;
+  if (/^image\//i.test(local.type || doc.mime || "") || /\.(png|jpe?g|webp|gif|bmp)$/i.test(doc.nom || doc.url || "")) return avecCroix(<ImageSurlignee url={local.url} citation={citation} />);
   // Un fichier Word : mis en page par mammoth, sur une feuille blanche, le paragraphe cité surligné.
-  if (/wordprocessingml|msword/i.test(local.type || doc.mime || "") || /\.docx$/i.test(doc.nom || doc.url || "")) return <WordSurligne url={local.url} citation={citation} />;
-  return <div className="flex-1 overflow-y-auto"><TextePage dealId={dealId} documentId={doc.id} page={page} citation={citation} /></div>;
+  if (/wordprocessingml|msword/i.test(local.type || doc.mime || "") || /\.docx$/i.test(doc.nom || doc.url || "")) return avecCroix(<WordSurligne url={local.url} citation={citation} />);
+  return avecCroix(<div className="flex-1 overflow-y-auto"><TextePage dealId={dealId} documentId={doc.id} page={page} citation={citation} /></div>);
 }
 
 /** Une pièce qui ne s'affiche pas : l'icône d'un document classique, au centre (29 oct. 2026, Jules). */

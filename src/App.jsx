@@ -305,6 +305,13 @@ function PiloteApercu() {
   useEffect(() => {
     const recu = (e) => {
       if (e.origin !== window.location.origin || e.data?.klocka !== "apercu-aller" || !e.data.deal_id) return;
+      // Un projet (page Projets, 7 déc. 2026) se dit prêt lui-même, une fois lu (ProjetDetail).
+      if (e.data.projet) {
+        // La page Projets a déjà lu ce projet : le cadre le dessine sans le redemander au serveur.
+        if (e.data.donnees) queryClientInstance.setQueryData(['project', e.data.deal_id], e.data.donnees);
+        naviguer(`${createPageUrl("ProjetDetail")}?id=${encodeURIComponent(e.data.deal_id)}&apercu=1`);
+        return;
+      }
       naviguer(`/Dossiers?deal_id=${encodeURIComponent(e.data.deal_id)}&apercu=1`);
       direPret(e.data.deal_id, 700);
     };

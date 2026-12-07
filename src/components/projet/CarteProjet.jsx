@@ -85,6 +85,9 @@ export function TramePhoto({ mot = "photo du local" }) {
   );
 }
 
+// Les colonnes de la vue liste : la photo, le projet, l'étape, le prix, le rendement, les clients, le ⋯.
+export const COLONNES_PROJET = "grid grid-cols-[64px_minmax(0,1fr)_120px_120px_80px_200px_36px] items-center gap-4 max-md:grid-cols-[56px_minmax(0,1fr)_auto_36px] max-md:gap-3";
+
 // Les étapes d'un projet, dans l'ordre : la barre de la carte les montre.
 export const ETAPES_PROJET = ["prospect", "analyse", "negociation", "financement", "signe"];
 
@@ -98,8 +101,9 @@ export const ETAPES_PROJET = ["prospect", "analyse", "negociation", "financement
  * @param {React.ReactNode} pied       ce qui se pose sous les chiffres (clients possibles, rapport)
  * @param {React.ReactNode} menu       carte compacte : le menu ⋯, à droite de la ligne sous la photo
  * @param {React.ReactNode} dessous    carte compacte : ce qui vient sous cette ligne (le rapport)
+ * @param {boolean} ligne             la vue liste de la page Projets (7 déc. 2026) : une ligne, les mêmes données que la carte
  */
-export default function CarteProjet({ project, onOuvrir, onEtapeSuivante = null, avatar = null, sousLigne = null, actions = null, pied = null, menu = null, dessous = null, compacte = false }) {
+export default function CarteProjet({ project, onOuvrir, onEtapeSuivante = null, avatar = null, sousLigne = null, actions = null, pied = null, menu = null, dessous = null, compacte = false, ligne = false }) {
   const { prixRevient, rendement, surface } = chiffresDuProjet(project);
   // Une photo dont l'hébergeur a disparu affichait son texte de remplacement
   // en travers de la carte : on retombe alors sur la trame.
@@ -114,13 +118,35 @@ export default function CarteProjet({ project, onOuvrir, onEtapeSuivante = null,
   // sur la suivante, le rendement en `pos` et gras à partir de 7 %. Dessous, une ligne : les clients possibles (le pied) et
   // le menu ⋯ des gestes. Remplace la carte de verre givré du 14 nov.
   const prixFai = Number(project.sim_prix_bien_fai) || Number(project.prix_acquisition) || prixRevient;
+  if (ligne) {
+    return (
+      <article onClick={(e) => { if (onOuvrir && !e.target.closest("button, a, input, select, textarea, label, [role=menu]")) onOuvrir(); }} title="Ouvrir le projet"
+        tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) onOuvrir?.(); }}
+        className={`${COLONNES_PROJET} cursor-pointer border-t border-divider px-4 py-2.5 text-[14.5px] text-encre outline-none transition-colors hover:bg-encre/[0.05] focus-visible:bg-ctl`}>
+        <span className="block h-11 w-full overflow-hidden rounded-[10px] bg-ctl">
+          {photo ? <img src={photo} alt="" loading="lazy" onError={() => setPhotoKo(true)} className="h-full w-full object-cover" /> : <TramePhoto mot="" />}
+        </span>
+        <span className="min-w-0">
+          <span className="block truncate">{titreSansAdresse(project.titre, project.adresse_complete)}</span>
+          <span className="mt-0.5 block truncate text-[12.5px] text-ardoise">{ligneLieu(project) || "Ville et adresse à compléter"}</span>
+        </span>
+        <span className="truncate text-[14px] text-ardoise max-md:hidden">{statutLabels[project.statut] || "Prospect"}</span>
+        <span className="whitespace-nowrap text-right tabular-nums">{prixFai > 0 ? `${Math.round(prixFai).toLocaleString("fr-FR")} €` : "—"}</span>
+        <span className={`whitespace-nowrap text-right tabular-nums max-md:hidden ${rendement >= 7 ? "text-pos" : ""}`}>{rendement > 0 ? `${Number(rendement).toFixed(1).replace(".", ",")} %` : "—"}</span>
+        <span className="min-w-0 text-[14px] max-md:hidden">{pied}</span>
+        <span className="justify-self-end">{menu}</span>
+        {dessous && <span className="col-span-full empty:hidden">{dessous}</span>}
+      </article>
+    );
+  }
   if (compacte) {
     const lieu = ligneLieu(project);
     return (
+      // Sans cadre (7 déc. 2026, Jules : « enlève le cadre autour dans tous les projets ») : la photo, et sa ligne dessous.
       <article onClick={(e) => { if (onOuvrir && !e.target.closest("button, a, input, select, textarea, label, [role=menu]")) onOuvrir(); }}
         title={onOuvrir ? "Ouvrir le projet" : undefined}
-        className={`k-entree group flex flex-col rounded-carte border border-card-border bg-panel px-2.5 pb-3 pt-2.5 shadow-[inset_0_1px_0_rgb(255_255_255/0.06),0_20px_44px_rgb(0_0_0/0.5)] transition-colors hover:border-bord-vif ${onOuvrir ? "cursor-pointer" : ""}`}>
-        <div className="k-sur-photo relative h-[220px] overflow-hidden rounded-[20px] bg-ctl">
+        className={`k-entree group flex flex-col ${onOuvrir ? "cursor-pointer" : ""}`}>
+        <div className="k-sur-photo relative h-[220px] overflow-hidden rounded-carte bg-ctl">
           {photo
             ? <img src={photo} alt="" loading="lazy" onError={() => setPhotoKo(true)} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]" />
             : <TramePhoto mot="" />}
@@ -135,7 +161,7 @@ export default function CarteProjet({ project, onOuvrir, onEtapeSuivante = null,
           </div>
           {actions && <div className="absolute left-3 top-3 flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 max-md:hidden">{actions}</div>}
         </div>
-        <div className="flex min-h-[44px] items-center gap-2.5 pl-2.5 pr-1.5 pt-3 text-[14px] leading-5">
+        <div className="flex min-h-[44px] items-center gap-2.5 pl-[18px] pr-2 pt-1.5 text-[14px] leading-5">
           <div className="min-w-0 flex-1">{pied}</div>
           {menu}
         </div>

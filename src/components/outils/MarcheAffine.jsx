@@ -1,17 +1,17 @@
-import React, { useEffect, useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import React, { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Check, Info, Loader2, RotateCw, Star } from "lucide-react";
 import { base44 } from "@/api/base44Client";
-import { toast } from "@/components/ui/avis";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Anneau, Barres, Calendrier, ClassementVacance, Fourchettes, Frise, Jauge, Legende, PointsSurAxe, noteFourchettes } from "@/components/outils/visuels";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Anneau, Calendrier, ClassementVacance, Jauge } from "@/components/outils/visuels";
 import { SOURCE_REPERES, lignesVacance, phraseVacance } from "@/lib/vacance-reperes";
-import { cleOutilsDossier, marquerVu, useOutilsDossier } from "@/components/analyse/ControlesHorsDocuments";
 import { MOT, montants, sansCode, suiteCourte, teteEtSuite, teteProcedure } from "@/lib/marche-texte";
 import CarteEmplacement from "@/components/marche/CarteEmplacement";
-import { VERRE } from "@/lib/verre";
 import GraphesSante from "@/components/outils/SanteLocataire";
 
+// Depuis le 7 déc. 2026, l'onglet Marché de l'Analyse est dans MarcheAnalyse.jsx ; ici, les pièces communes et les blocs que
+// la page du projet reprend (Emplacement, Ville).
+//
 // L'onglet Marché (12 nov. 2026, Jules, après une planche : « est-ce qu'on a besoin de tableaux ? juste les trucs
 // graphiques à la place ; supprime la note de l'IA » ; puis « enlève le truc de pop-up aussi ») : cinq blocs, un par
 // outil. Chaque bloc a son nom en 20 px, Relancer et Vérifié, puis une carte au seul bord dont les parties sont séparées
@@ -40,7 +40,7 @@ const GRILLE = {
 };
 const CELLULE = "flex min-w-0 flex-col gap-3 p-5 max-md:p-4";
 
-const sourceDe = (p) => (p?.source ? `Source : ${p.source}` : null);
+export const sourceDe = (p) => (p?.source ? `Source : ${p.source}` : null);
 
 /**
  * La source d'une partie, en bas à droite (12 nov. 2026, Jules : « un petit i », « au lieu de voir la page lue, Voir
@@ -48,7 +48,7 @@ const sourceDe = (p) => (p?.source ? `Source : ${p.source}` : null);
  * ventes DVF comparées, la photo Street View lue par l'IA, la fiche publique de la société) ; le « i » dit d'où vient
  * le chiffre, au survol ou d'un tap (un tap ailleurs le referme).
  */
-function Source({ lien = null, texte = null, enBas = true }) {
+export function Source({ lien = null, texte = null, enBas = true }) {
   const [ouvert, setOuvert] = useState(false);
   if (!lien && !texte) return null;
   return (
@@ -76,7 +76,7 @@ function Source({ lien = null, texte = null, enBas = true }) {
  * (« simulé ») ; `lien` et `source` remplacent ceux du point ; `visuelEnBas` pose le visuel au pied de la partie, pour
  * que deux jauges voisines s'alignent quelle que soit la longueur de leur phrase (Revenu et Chômage, 13 nov. 2026).
  */
-function Mesure({ p, chiffre, suite, sansLibelle = false, badge = null, lien, source, visuelEnBas = false, children }) {
+export function Mesure({ p, chiffre, suite, sansLibelle = false, badge = null, lien, source, visuelEnBas = false, children }) {
   if (!p) return null;
   const vide = p.statut === "vide";
   const [t0, s0] = vide ? [sansCode(p.resultat), ""] : teteEtSuite(p.resultat);
@@ -102,7 +102,7 @@ function Mesure({ p, chiffre, suite, sansLibelle = false, badge = null, lien, so
 // section, sans qu'on sache ce qu'elles font »).
 const GESTE = "inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[12.5px] text-ardoise transition-colors hover:bg-relief hover:text-encre disabled:opacity-50";
 
-function Entete({ o, onRelancer, onVerifier, relance, apercu }) {
+export function Entete({ o, onRelancer, onVerifier, relance, apercu }) {
   const l = o.lancement;
   return (
     <header className="flex min-h-[36px] flex-wrap items-center gap-x-3 gap-y-1">
@@ -300,108 +300,6 @@ export function BlocLocataire({ pts }) {
 
 // --- Les autres outils ------------------------------------------------------------------------------------------------
 
-const ECHELLE = { rue: "Rue", quartier: "Quartier", ville: "Ville" };
-
-/** Une partie du Loyer ou du Prix, au dessin de `Mesure` (point, libellé, chiffre en 20 px, jugement), le chiffre teinté par l'état. */
-const PartieLoyer = ({ statut, libelle, chiffre, suite = null, classe = "text-encre" }) => (
-  <div className="flex items-start gap-2.5">
-    <Point statut={statut} className="mt-[9px]" />
-    <p className="m-0 min-w-0 leading-[1.4]">
-      <span className="text-[12.5px] text-ardoise">{libelle}</span><br />
-      <span className={`text-[20px] tabular-nums ${classe}`}>{chiffre}</span>
-      {suite && <span className="text-[13px] text-ardoise"> {suite}</span>}
-    </p>
-  </div>
-);
-
-/**
- * Loyer (12 nov. 2026, Jules : « je ne lis pas nettement 74 % au-dessus du marché », « je ne vais pas cliquer sur
- * source ») : deux cases séparées, le loyer du bien puis son écart au marché, puis les fourchettes, la source en bas à
- * droite. L'écart se calcule comme `jugerLoyer` (server/outils/lancements.js) ; la couleur suit le point du serveur.
- */
-export function BlocLoyer({ pts }) {
-  const p = pts.loyer_marche;
-  const d = p?.detail || {};
-  const niveaux = Object.entries(d.niveaux || {}).filter(([, n]) => n);
-  if (!p || p.statut === "vide" || !(d.marche_m2 > 0)) return <div className={CELLULE}><Mesure p={p} sansLibelle /></div>;
-  const ecart = d.loyer_m2 > 0 ? Math.round((d.loyer_m2 / d.marche_m2 - 1) * 100) : null;
-  const couleur = ecart == null ? "text-brume" : p.statut === "alerte" ? "text-alerte" : p.statut === "a_voir" ? "text-menthe" : "text-encre";
-  const ancienne = String(p.resultat || "").match(/lecture Equimmox du .+$/)?.[0];
-  const lignesLoyer = niveaux.map(([k, n]) => ({ nom: ECHELLE[k] || k, bas: n.basse, moyenne: n.moyenne, haut: n.haute }));
-  const note = niveaux.length ? noteFourchettes(lignesLoyer) : null;
-  return (
-    <div className={GRILLE[1]}>
-      <div className={GRILLE[2]}>
-        <div className={CELLULE}><PartieLoyer statut={d.loyer_m2 > 0 ? "ok" : "vide"} libelle="Le bien" chiffre={d.loyer_m2 > 0 ? `${eurosM2(d.loyer_m2)}/an` : "—"} classe={d.loyer_m2 > 0 ? "text-encre" : "text-brume"} /></div>
-        <div className={CELLULE}><PartieLoyer statut={p.statut} libelle="Écart au marché" chiffre={ecart == null ? "—" : ecart === 0 ? "au marché" : `${ecart > 0 ? "+" : "−"}${Math.abs(ecart)} %`} suite={ecart == null ? null : Math.abs(ecart) <= 15 ? "dans le marché" : ecart > 0 ? "au-dessus du marché : le loyer risque de baisser au renouvellement" : "sous le marché : marge à la hausse au renouvellement"} classe={couleur} /></div>
-      </div>
-      <div className={CELLULE}>
-        {niveaux.length > 0 && <Fourchettes sansNote lignes={lignesLoyer} bien={d.loyer_m2 ?? null} unite={(v) => `${v} €/m²`} />}
-        {/* Plus de ligne « Chiffres d'Equimmox tels quels » ni de « Source : » en clair (12 nov. 2026, Jules) : la source
-            passe dans le « i », la page lue s'ouvre par « Voir source ». La phrase des moyennes hors fourchette sur la
-            même ligne que « Voir source » (5 déc. 2026, Jules). */}
-        <div className="mt-auto flex items-end justify-between gap-4">
-          {note ? <p className="m-0 min-w-0 flex-1 text-[12.5px] leading-[1.45] text-ardoise">{note}</p> : <span />}
-          <Source enBas={false} lien={p.lien} texte={`Source : ${p.source || "Equimmox"}, baux de commerce existants${ancienne ? ` · ${ancienne}` : ""}`} />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-export function BlocPrix({ pts }) {
-  const v = pts.verdict_prix;
-  const r = pts.rendement;
-  const c = v?.detail?.comparaison;
-  const cap = r?.detail?.capitalisation;
-  const lu = String(r?.resultat || "").match(/^(\d+(?:,\d+)?) %/)?.[1];
-  const rendement = cap?.rendement_affiche ?? (lu != null ? Number(lu.replace(",", ".")) : null);
-  const taux = cap?.taux ?? null;
-  const jauge = Number.isFinite(rendement) && Number.isFinite(taux);
-  const bas = jauge ? Math.max(0, Math.floor(Math.min(rendement, taux) - 2)) : 0;
-  const haut = jauge ? Math.ceil(Math.max(rendement, taux) + 2) : 10;
-  const nuage = c && <PointsSurAxe points={(c.ventes || []).map((s) => s.prix_m2).filter(Number.isFinite)} boite={c.prix_m2 || null} bien={c.bien_m2 ?? null} unite={(n) => eurosM2(n)} />;
-  const couleur = v?.statut === "alerte" ? "text-alerte" : v?.statut === "a_voir" ? "text-menthe" : "text-encre";
-  // « Voir source » ouvre l'image des ventes comparées (server/outils/releve-dvf.js), le « i » dit lesquelles.
-  const sourceVentes = c ? `Source : DVF, actes des notaires (fichiers publiés par Etalab) · ${c.n} vente${c.n > 1 ? "s" : ""} de locaux commerciaux ${c.cercle === "même rue" ? "dans la même rue" : `à ${c.cercle}`}${c.annees ? `, sur ${c.annees} ans` : ""}` : null;
-  // Prix (12 nov. 2026, Jules : « pareil que le Loyer, divisé en deux ») : à gauche, plus large, « Le bien » et « Face au
-  // marché » côte à côte puis les ventes ; à droite, plus étroit, le rendement en chiffre seul et sa jauge.
-  return (
-    <div className="grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] [&>*]:border-trait [&>*+*]:border-t lg:[&>*:nth-child(-n+2)]:border-t-0 lg:[&>*:nth-child(2n)]:border-l">
-      {c && c.bien_m2 > 0 ? (
-        <div className={GRILLE[1]}>
-          <div className={GRILLE[2]}>
-            <div className={CELLULE}><PartieLoyer statut="ok" libelle="Le bien" chiffre={`${eurosM2(c.bien_m2)}`} /></div>
-            <div className={CELLULE}><PartieLoyer statut={v.statut} libelle="Face au marché" chiffre={c.ecart == null ? "—" : c.ecart === 0 ? "au marché" : `${c.ecart > 0 ? "+" : "−"}${Math.abs(c.ecart)} %`} suite={v.detail?.verdict?.mot || null} classe={couleur} /></div>
-          </div>
-          <div className={CELLULE}>{nuage}<Source lien={v.lien} texte={sourceVentes} /></div>
-        </div>
-      ) : (
-        <div className={CELLULE}><Mesure p={v}>{nuage}</Mesure></div>
-      )}
-      <div className={CELLULE}>
-        {/* Les repères de la jauge sans chiffre (14 nov. 2026, Jules) : « le bien » en blanc (son rendement est déjà en grand
-            au-dessus), « marché » ; le taux du marché se lit dessous, dans les graduations. */}
-        {/* Sans taux validé pour la ville (13 nov. 2026, Jules : « rendement face au taux de la ville 5,45 %, et rien en
-            dessous ») : la phrase qui le dit, et le rendement placé dans la fourchette usuelle des murs de commerce,
-            4 à 10 % (server/taux-rendement.js), sans couleur : ce n'est pas un jugement. */}
-        <Mesure p={r} suite={jauge ? "" : undefined}>{!jauge && Number.isFinite(rendement) && r?.statut !== "vide" && <Jauge min={3} max={11} unite={(x) => pct(x, 0)} marques={[{ valeur: rendement, texte: "le bien", statut: "a_voir" }]} graduations={[4, 7, 10]} />}{jauge && <Jauge min={bas} max={haut} unite={(x) => pct(x, 2)} zones={[{ de: bas, a: taux - 0.75, statut: "alerte" }, { de: taux - 0.75, a: taux - 0.25, statut: "a_voir" }, { de: taux - 0.25, a: haut, statut: "ok" }]} marques={[{ valeur: rendement, texte: "le bien", statut: r.statut }, { valeur: taux, texte: "marché", sourd: true }]} graduations={[bas, taux, haut]} />}
-          {/* La légende des zones et ce que le taux vaut en euros (14 nov. 2026, revue de design : « trois zones de couleur
-              sans légende, un grand vide dessous »). */}
-          {jauge && <div className="mt-2"><Legende items={[["bg-alerte/20", "plus de 0,75 pt sous le marché"], ["bg-menthe/35", "0,25 à 0,75 pt sous"], ["bg-menthe/15", "au marché ou au-dessus"]]} /></div>}
-          {!jauge && Number.isFinite(rendement) && r?.statut !== "vide" && <div className="mt-2"><Legende items={[["bg-encre/20", "fourchette usuelle des murs de commerce, 4 à 10 %"]]} /></div>}
-          {jauge && cap?.moyenne > 0 && (
-            <p className="m-0 mt-4 text-[13px] leading-[1.45] text-ardoise">
-              Au taux du marché ({pct(taux, 2)}), les murs valent <span className="tabular-nums text-encre">{euros(cap.moyenne)}</span>
-              {cap.basse > 0 && cap.haute > 0 && <> (de {euros(cap.basse)} à {euros(cap.haute)})</>}.
-            </p>
-          )}
-        </Mesure>
-      </div>
-    </div>
-  );
-}
-
 /**
  * Une partie de l'Emplacement (12 nov. 2026, Jules, sur une image ; « même taille que les autres ») : le point et le
  * libellé en 12,5 px `brume`, le « i » de la source en haut à droite ; le chiffre en 20 px avec ce qui s'y accroche
@@ -433,7 +331,7 @@ function PartieEmplacement({ p, chiffre, a_cote = null, sous = null, lien, sourc
  * Commercialité, et mets les autres aussi ») : chacun sa note sur 10, sa barre, sa phrase et sa source ; lus par le
  * serveur (server/outils/indicateurs.js) sur la lecture de la rue déjà faite. Un indicateur non lu le dit.
  */
-function useIndicateurs(adresse, vacance) {
+export function useIndicateurs(adresse, vacance) {
   const v = vacance?.taux != null ? `&taux=${vacance.taux}&vacants=${vacance.vacants ?? ""}&tranches=${vacance.tranches ?? ""}` : "";
   return useQuery({
     queryKey: ["emplacement-indicateurs", adresse, vacance?.taux ?? null],
@@ -448,7 +346,7 @@ function useIndicateurs(adresse, vacance) {
  * Cinq étoiles, les demies comprises (25 nov. 2026, Jules : « Commercialité, plus de notes mais des étoiles sur 5 ») : la
  * note sur 10 du serveur, ramenée à la demi-étoile près.
  */
-function EtoilesSur5({ note }) {
+export function EtoilesSur5({ note }) {
   const n = Math.round(Number(note)) / 2;
   return (
     <span className="inline-flex items-center gap-1" role="img" aria-label={`${String(n).replace(".", ",")} étoile${n > 1 ? "s" : ""} sur 5`} title={`${String(n).replace(".", ",")} sur 5`}>
@@ -551,14 +449,12 @@ const TuileAttente = ({ q, nom }) => (
 // la carte de l'Emplacement (transports, enseignes, locaux vides) a pris sa place.
 // `partie(id, titre, element)` (page projet, 13 nov. 2026, Jules : « on doit pouvoir masquer chaque truc ») : enveloppe
 // chaque partie dans le bloc masquable de l'éditeur ; l'Analyse n'en passe pas.
-export function BlocEmplacement({ pts, rue, simple = false, partie = null, transactions = null, masque = null }) {
+export function BlocEmplacement({ pts, rue, partie = null, transactions = null, masque = null }) {
   const enveloppe = (id, titre, el) => (partie ? partie(id, titre, el) : el);
   const t = pts.vacance?.detail?.taux;
   const part = rue?.rue?.part_enseignes_pct;
-  const historique = [...(rue?.local?.historique || [])].sort((a, b) => String(b.ouvert || "").localeCompare(String(a.ouvert || ""))).slice(0, 6);
   // Les phrases du serveur, redites pour l'image : « 6 exploitants en dix ans pour 4 cellules : local stable »,
   // « 9,3 % sur la rue (4 vides sur 43 locaux) : … ».
-  const rotation = String(pts.rotation?.resultat || "").match(/^(\d+ exploitants?)\s+(.*)$/);
   const vacance = String(pts.vacance?.resultat || "");
   const vides = vacance.match(/\((\d+) vides? sur (\d+) locaux\)/);
   const reserve = vacance.split(" : ").slice(1).join(" : ");
@@ -601,13 +497,6 @@ export function BlocEmplacement({ pts, rue, simple = false, partie = null, trans
         </PartieEmplacement>
       </div>
   ));
-  const celRotation = enveloppe("emplacement-rotation", "Rotation du local", (
-      <div className={CELLULE}>
-        <PartieEmplacement p={pts.rotation} chiffre={rotation ? rotation[1] : teteEtSuite(pts.rotation?.resultat)[0]} sous={rotation ? rotation[2].replace(" : ", " · ") : null}>
-          {historique.length > 0 && <Frise lignes={historique.map((h) => ({ nom: h.nom, de: h.ouvert, a: h.ferme || null, actif: !h.ferme }))} />}
-        </PartieEmplacement>
-      </div>
-      ));
   const celEnseignes = enveloppe("emplacement-enseignes", "Enseignes nationales", (
       <div className={CELLULE}>
         <PartieEmplacement p={pts.enseignes} chiffre={null}>
@@ -647,7 +536,7 @@ export function BlocEmplacement({ pts, rue, simple = false, partie = null, trans
     return (
       <>
         {celCarte}
-        {simple ? <div className={GRILLE[2]}>{pts.vacance && celVacance}{pts.enseignes && celEnseignes}</div> : <div className={GRILLE[3]}>{celRotation}{celVacance}{celEnseignes}</div>}
+        <div className={GRILLE[2]}>{pts.vacance && celVacance}{pts.enseignes && celEnseignes}</div>
       </>
     );
   }
@@ -655,31 +544,20 @@ export function BlocEmplacement({ pts, rue, simple = false, partie = null, trans
   const tuilesAutres = autres.length
     ? autres.map((x) => <React.Fragment key={x.cle}>{enveloppe(`emplacement-${x.cle}`, x.nom, x.cle === "transports" && x.lignes ? <TuileTransports x={x} /> : <TuileIndicateur x={x} />)}</React.Fragment>)
     : q.data ? [] : [<React.Fragment key="attente">{enveloppe("emplacement-indicateurs", "Indicateurs", <TuileAttente q={q} nom="Transports" />)}</React.Fragment>];
-  // Le Signal de vacance prend toute la place que les autres indicateurs laissent dans la rangée (deux colonnes sur trois).
-  const largeur = ["lg:col-span-3", "lg:col-span-2", ""][Math.min(2, tuilesAutres.length)];
   // Le projet (25 nov. 2026) : sans Rotation, les parties lues seulement, rangées deux par deux (trois sur une rangée) ;
   // une partie que le dossier n'a pas lue ne laisse pas de case vide.
-  if (simple) {
-    // `masque(id)` : une partie masquée pour le client ne compte pas dans la grille.
-    const vue = (id) => !masque?.(id);
-    const cellules = [
-      vue("emplacement-commercialite") && celCommercial,
-      pts.enseignes && vue("emplacement-enseignes") && celEnseignes,
-      pts.vacance && vue("emplacement-vacance") && celVacance,
-      ...(autres.length ? autres.filter((x) => vue(`emplacement-${x.cle}`)).map((x) => tuilesAutres[autres.indexOf(x)]) : tuilesAutres),
-    ].filter(Boolean);
-    return (
-      <>
-        {celCarte}
-        <div className={cellules.length === 3 ? GRILLE[3] : GRILLE[2]}>{cellules.map((el, i) => <React.Fragment key={i}>{el}</React.Fragment>)}</div>
-      </>
-    );
-  }
+  // `masque(id)` : une partie masquée pour le client ne compte pas dans la grille.
+  const vue = (id) => !masque?.(id);
+  const cellules = [
+    vue("emplacement-commercialite") && celCommercial,
+    pts.enseignes && vue("emplacement-enseignes") && celEnseignes,
+    pts.vacance && vue("emplacement-vacance") && celVacance,
+    ...(autres.length ? autres.filter((x) => vue(`emplacement-${x.cle}`)).map((x) => tuilesAutres[autres.indexOf(x)]) : tuilesAutres),
+  ].filter(Boolean);
   return (
     <>
       {celCarte}
-      <div className={GRILLE[3]}>{celRotation}{celCommercial}{celEnseignes}</div>
-      <div className={`${GRILLE[3]} border-t border-trait`}><div className={`min-w-0 ${largeur}`}>{celVacance}</div>{tuilesAutres}</div>
+      <div className={cellules.length === 3 ? GRILLE[3] : GRILLE[2]}>{cellules.map((el, i) => <React.Fragment key={i}>{el}</React.Fragment>)}</div>
     </>
   );
 }
@@ -702,70 +580,5 @@ export function BlocVille({ pts }) {
         <Mesure p={pts.chomage} visuelEnBas>{Number.isFinite(tx) && <Jauge min={0} max={Math.max(15, Math.ceil(tx) + 3)} unite={(x) => `${String(x).replace(".", ",")} %`} zones={[{ de: 0, a: 8, statut: "ok" }, { de: 8, a: 11, statut: "a_voir" }, { de: 11, a: 30, statut: "alerte" }]} marques={[{ valeur: tx, texte: `${String(ch.taux_pct).replace(".", ",")} %`, statut: pts.chomage.statut }]} graduations={[0, 8, 11, Math.max(15, Math.ceil(tx) + 3)]} />}</Mesure>
       </div>
     </div>
-  );
-}
-
-const BLOCS = { locataire: BlocLocataire, loyer: BlocLoyer, prix: BlocPrix, emplacement: BlocEmplacement, ville: BlocVille };
-
-export default function MarcheAffine({ dealId, index = 0, apercu = false }) {
-  const queryClient = useQueryClient();
-  const q = useOutilsDossier(dealId, index);
-  const lancer = useMutation({
-    mutationFn: (outils) => base44.request("POST", `/api/preanalyse/dossiers/${encodeURIComponent(dealId)}/lots/${index}/outils`, { body: outils ? { outils } : {} }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: cleOutilsDossier(dealId, index) }),
-    onError: (e) => toast.error(e?.data?.error || e?.message || "Les outils n'ont pas pu partir"),
-  });
-  const siren = useMutation({
-    mutationFn: (valeur) => base44.request("POST", `/api/preanalyse/dossiers/${encodeURIComponent(dealId)}/lots/${index}/locataire-siren`, { body: { siren: valeur } }),
-    onSuccess: (r) => { toast.success(r.siren ? "Société fixée : l'outil Locataire repart avec elle" : "Société retirée : l'outil cherche à nouveau"); queryClient.invalidateQueries({ queryKey: cleOutilsDossier(dealId, index) }); },
-    onError: (e) => toast.error(e?.data?.error || e?.message || "La société n'a pas pu être fixée"),
-  });
-  const verifier = useMutation({
-    mutationFn: ({ id, verifie }) => base44.request("POST", `/api/outils/lancements/${id}/verifier`, { body: { verifie } }),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: cleOutilsDossier(dealId, index) }),
-  });
-  // Un dossier créé avant les outils n'a jamais été lancé : la première ouverture le fait.
-  const lanceUneFois = useRef(false);
-  useEffect(() => {
-    if (apercu || !q.data || lanceUneFois.current) return;
-    if (q.data.outils.some((o) => o.lancement)) return;
-    if (!q.data.entrees?.adresse && !q.data.entrees?.locataire) return;
-    lanceUneFois.current = true;
-    lancer.mutate(null);
-  }, [q.data, apercu]);
-  // L'onglet ouvert : ce qui est arrivé est vu, la pastille « nouveau » s'éteint.
-  useEffect(() => { if (!apercu && q.data) marquerVu(dealId, q.data); }, [q.data, dealId, apercu]);
-
-  if (q.isLoading) return <div className="flex items-center gap-2 py-8 text-[13.5px] text-ardoise"><Loader2 className="h-4 w-4 animate-spin" /> Chargement…</div>;
-  if (q.isError) return <p className="py-8 text-[13.5px] text-alerte">{q.error?.message || "Les outils ne se lisent pas."}</p>;
-  const { outils = [], entrees = {} } = q.data || {};
-
-  return (
-    <TooltipProvider delayDuration={100}>
-    <div className="flex flex-col">
-      {!entrees.adresse && !entrees.locataire && <p className="m-0 mb-6 text-[12.5px] text-brume">Ajoutez l'adresse ou le locataire dans la préanalyse : les outils partiront seuls.</p>}
-      {/* Un bloc par outil : son nom en 20 px, puis une carte au seul bord `trait`, sans fond, ses parties séparées d'un filet. */}
-      <div className="flex flex-col gap-8">
-        {outils.map((o) => {
-          const Bloc = BLOCS[o.cle];
-          const l = o.lancement;
-          const points = l?.resultat?.points || [];
-          const pts = Object.fromEntries(points.map((p) => [p.cle, p]));
-          return (
-            <section key={o.cle} id={`outil-${o.cle}`} className="flex scroll-mt-6 flex-col gap-3">
-              <Entete o={o} apercu={apercu} onRelancer={(c) => lancer.mutate(c)} onVerifier={(id, v) => verifier.mutate({ id, verifie: v })} relance={lancer.isPending} />
-              {/* Les blocs sur du verre (12 nov. 2026, Jules : essayé sur le Loyer, puis « pareil dans les autres parties »). */}
-              <div className={VERRE}>
-                {points.length ? <Bloc pts={pts} rue={l.resultat.rue} onSiren={apercu ? null : (v) => siren.mutate(v)} transactions={o.cle === "emplacement" && entrees.adresse && !apercu ? { adresse: entrees.adresse, avecMurs: true } : null} /> : <p className="m-0 p-5 text-[13.5px] text-brume max-md:p-4">{l?.statut === "en_cours" ? "Lecture en cours ; les autres outils s'affichent déjà." : l?.statut === "echec" ? `Échec : ${l.erreur || "la lecture n'a pas abouti"}` : "Pas encore lancé."}</p>}
-              </div>
-            </section>
-          );
-        })}
-      </div>
-      {!apercu && <button type="button" onClick={() => lancer.mutate(null)} disabled={lancer.isPending} className="mt-6 inline-flex h-8 items-center gap-1.5 self-start rounded-full border border-trait px-3.5 text-[13px] text-craie hover:border-bord-vif hover:text-encre disabled:opacity-50" style={{ background: "transparent" }}>
-        {lancer.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCw className="h-3.5 w-3.5" />}Tout relancer
-      </button>}
-    </div>
-    </TooltipProvider>
   );
 }

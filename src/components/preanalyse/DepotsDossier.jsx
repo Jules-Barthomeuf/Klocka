@@ -10,6 +10,7 @@ import { useFermerAuClicAilleurs } from "@/components/preanalyse/GrilleCriteres"
 import MiniaturePiece from "@/components/preanalyse/MiniaturePiece";
 import TexteEnPlace from "@/components/ui/texte-en-place";
 import BoutonImportDrive, { FenetreImportDrive, useOuvrirGoogleDrive } from "@/components/preanalyse/ImportDepuisDrive";
+import { useAjoutFichier } from "@/components/ui/ajout-fichier";
 import PanneauSource from "@/components/preanalyse/PanneauSource";
 import { Visionneuse } from "@/components/preanalyse/AnalyseDocuments";
 
@@ -61,6 +62,17 @@ export default function DepotsDossier({ dossier, apercu = false, onRefresh = nul
     onError: (e) => toast.error(e?.message || "Import impossible"),
     onSettled: () => setEnCours(null),
   });
+  // Un import Drive resté à valider sur le dossier : la case ne le rouvre pas, les fichiers choisis y vont droit, comme
+  // ceux de l'ordinateur (7 déc. 2026, Jules : « en cliquant dans un cadre, il faut pouvoir aller chercher sur le Drive »).
+  const caseDrive = useRef(null);
+  const [duDrive, setDuDrive] = useState(null);
+  const direct = useAjoutFichier({ onFichiers: (fichiers) => deposer.mutate({ type: caseDrive.current, fichiers }) });
+  const depuisDrive = async (e) => {
+    if (!drive.enCours || drive.enCours.statut === "erreur") { drive.ouvrir({ type: e.id === "autre" ? null : e.id, titreType: e.titre }); return; }
+    caseDrive.current = e.id;
+    setDuDrive(e.id);
+    try { await direct.ouvrirDrive(); } finally { setDuDrive(null); }
+  };
   const geste = useMutation({
     mutationFn: ({ chemin, corps, methode = "POST" }) => base44.request(methode, chemin, corps ? { body: corps } : undefined),
     onSuccess: (_, { message }) => { if (message) toast.success(message); rafraichir(); },
@@ -77,15 +89,16 @@ export default function DepotsDossier({ dossier, apercu = false, onRefresh = nul
     // rangées, 16 entre les colonnes ; les cases d'une rangée ont la même hauteur.
     <div className={seules ? `grid gap-3 ${titreSeules ? "" : "max-w-[560px]"}` : "grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] items-stretch gap-x-4 gap-y-7"}>
       {data.emplacements.filter((e) => !seules || seules.includes(e.id)).map((e) => (
-        <Depot key={e.id} e={titreSeules ? { ...e, titre: titreSeules } : e} style="pleine" occupe={enCours === e.id} infos={e.id === "fiche" ? <InfosDuBien dealId={dealId} onFait={rafraichir} /> : null}
+        <Depot key={e.id} e={titreSeules ? { ...e, titre: titreSeules } : e} style="pleine" occupe={enCours === e.id || duDrive === e.id} infos={e.id === "fiche" ? <InfosDuBien dealId={dealId} onFait={rafraichir} /> : null}
           onDeposer={(fichiers) => fichiers.length && deposer.mutate({ type: e.id, fichiers })}
-          onDrive={() => drive.ouvrir({ type: e.id === "autre" ? null : e.id, titreType: e.titre })} onVoir={setVue}
+          onDrive={() => depuisDrive(e)} onVoir={setVue}
           onRetirer={setARetirer}
           onRetirerType={() => geste.mutate({ chemin: url(`types/${e.id}/retirer`), corps: {}, message: "Type retiré" })}
           onContexte={(id, contexte) => geste.mutate({ chemin: url(`documents/${id}/contexte`), corps: { contexte } })}
           onAnalyser={(d) => geste.mutate({ chemin: url(`documents/${d.id}/analyser`), corps: {}, message: "Lecture lancée : seules les lignes vides se remplissent" })} />
       ))}
       {!seules && <NouveauType style="pleine" occupe={enCours === "nouveau"} onImporter={(titre, contexte, fichiers) => deposer.mutateAsync({ titre, contexte, fichiers })} />}
+      {direct.rendu}
       {drive.fenetre && <FenetreImportDrive dealId={dealId} type={drive.fenetre.type} titreType={drive.fenetre.titreType} onFermer={drive.fermer} onFait={rafraichir} />}
       {vue && (
         <PanneauSource key={vue.id} onFermer={() => setVue((x) => (x?.id === vue.id ? null : x))} className="overflow-y-auto overscroll-contain p-4 max-md:p-3 max-md:pt-[max(12px,env(safe-area-inset-top))]">
@@ -422,7 +435,7 @@ export function Depot({ e, occupe, infos = null, onDeposer, onDrive, onVoir, onR
           // Le choix de la source dans la case même (5 déc. 2026, Jules : « redesign pour que ce soit en accord avec notre
           // système de design ») : deux tuiles au dessin d'une pièce (carré d'icône `ctl`, nom, mot dessous), à la place de
           // « Cliquez ou glissez » ; plus de menu bordé posé sur les pièces. Un clic ailleurs ou Échap referme.
-          <div role="menu" aria-label={`Ajouter à ${e.titre}`} className={`grid flex-auto grid-cols-2 gap-2 duration-200 animate-in fade-in-0 zoom-in-[0.98] ${n ? "" : "min-h-24 content-center"}`}>
+          <div role="menu" aria-label={`Ajouter à ${e.titre}`} className={`grid flex-auto grid-cols-[repeat(auto-fit,minmax(168px,1fr))] gap-2 duration-200 animate-in fade-in-0 zoom-in-[0.98] ${n ? "" : "min-h-24 content-center"}`}>
             <ChoixSource icone={Monitor} titre="Ordinateur" detail="Choisir un fichier" autoFocus onClick={() => { setChoix(false); ref.current?.click(); }} />
             <ChoixSource icone={HardDrive} titre="Google Drive" detail="Dans votre Drive" onClick={() => { setChoix(false); onDrive(); }} />
           </div>
@@ -452,10 +465,10 @@ export function Depot({ e, occupe, infos = null, onDeposer, onDrive, onVoir, onR
 }
 
 /** Une source d'import, au dessin d'une pièce : le carré d'icône, le nom, un mot dessous. */
-function ChoixSource({ icone: Icone, titre, detail, onClick, autoFocus = false }) {
+function ChoixSource({ icone: Icone, titre, detail, onClick, autoFocus = false, menu = true, disabled = false }) {
   return (
-    <button type="button" role="menuitem" autoFocus={autoFocus} onClick={onClick}
-      className="group/source flex min-w-0 items-center gap-3 rounded-[18px] bg-encre/[0.04] p-2.5 text-left transition-colors hover:bg-encre/[0.08] focus-visible:bg-encre/[0.08] focus-visible:outline-none">
+    <button type="button" role={menu ? "menuitem" : undefined} autoFocus={autoFocus} onClick={onClick} disabled={disabled}
+      className="group/source flex min-w-0 items-center gap-3 rounded-[18px] bg-encre/[0.04] p-2.5 text-left transition-colors disabled:pointer-events-none disabled:opacity-50 hover:bg-encre/[0.08] focus-visible:bg-encre/[0.08] focus-visible:outline-none">
       <span className="grid h-9 w-9 flex-none place-items-center rounded-[10px] bg-ctl text-encre transition-transform duration-200 group-hover/source:scale-105">
         <Icone className="h-[18px] w-[18px]" strokeWidth={1.6} />
       </span>
@@ -518,7 +531,8 @@ function LignePiece({ d, lisible, onVoir, onRetirer, onContexte, onAnalyser }) {
   );
 }
 
-// Le « + » : on nomme le type de document, on peut dire son contexte, puis on choisit le fichier.
+// Le « + » : on nomme le type de document, on peut dire son contexte, puis on choisit le fichier, sur
+// l'ordinateur ou dans Google Drive (7 déc. 2026, Jules), avec les deux tuiles des autres cases.
 export function NouveauType({ occupe, onImporter, style = "verre" }) {
   const ref = useRef(null);
   const [ouvert, setOuvert] = useState(false);
@@ -530,6 +544,10 @@ export function NouveauType({ occupe, onImporter, style = "verre" }) {
     if (!fichiers.length || !titre.trim()) return;
     onImporter(titre.trim(), contexte, fichiers).then(fermer).catch(() => {});
   };
+  const [duDrive, setDuDrive] = useState(false);
+  const drive = useAjoutFichier({ onFichiers: importer });
+  const depuisDrive = async () => { setDuDrive(true); try { await drive.ouvrirDrive(); } finally { setDuDrive(false); } };
+  const attente = occupe || duDrive;
   const dehors = style === "pleine";
   // Hors de la carte, le titre est posé au-dessus comme celui des autres cases ; la carte garde le « + ».
   const avecTitre = (carte) => (dehors ? <div className="flex min-w-0 flex-col gap-3"><h2 className="k-section-titre px-1">Autre type de document</h2>{carte}</div> : carte);
@@ -558,10 +576,13 @@ export function NouveauType({ occupe, onImporter, style = "verre" }) {
       <textarea value={contexte} onChange={(ev) => setContexte(ev.target.value)} rows={3} placeholder="Contexte, facultatif : ce que l'IA doit savoir de ce document" aria-label="Contexte"
         className="w-full resize-y rounded-[10px] border border-trait bg-surface px-3 py-2 text-[13.5px] leading-[1.5] text-encre outline-none focus:border-menthe max-md:text-[16px]" />
       <input ref={ref} type="file" multiple className="hidden" onChange={(ev) => { importer([...ev.target.files]); ev.target.value = ""; }} />
-      <div className="mt-auto flex items-center gap-3">
-        <button type="button" disabled={!titre.trim() || occupe} onClick={() => ref.current?.click()} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-menthe px-4 text-[13px] text-sur-menthe hover:bg-menthe-survol disabled:opacity-50">
-          {occupe && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Choisir le fichier
-        </button>
+      <div className="mt-auto grid grid-cols-[repeat(auto-fit,minmax(168px,1fr))] gap-2">
+        <ChoixSource menu={false} icone={Monitor} titre="Ordinateur" detail="Choisir un fichier" disabled={!titre.trim() || attente} onClick={() => ref.current?.click()} />
+        <ChoixSource menu={false} icone={HardDrive} titre="Google Drive" detail="Dans votre Drive" disabled={!titre.trim() || attente} onClick={depuisDrive} />
+      </div>
+      {drive.rendu}
+      <div className="flex items-center justify-between gap-3 px-1">
+        <span className="inline-flex items-center gap-1.5 text-[12.5px] text-brume">{attente ? <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Import…</> : titre.trim() ? "" : "Nommez d'abord le type"}</span>
         <button type="button" onClick={fermer} className="text-[12.5px] text-ardoise hover:text-encre" style={{ background: "transparent" }}>Annuler</button>
       </div>
     </section>

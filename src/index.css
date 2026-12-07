@@ -1079,6 +1079,9 @@ input[type="number"] {
 }
 
 /* Sonner toaster z-index above dialogs */
+/* Un avis prend toute la largeur du calque, sa pilule au milieu : sans style de sonner, un avis court se collait à gauche
+   (7 déc. 2026, Jules : « les notifications sont pas au centre en bas »). */
+[data-sonner-toaster] > [data-sonner-toast] { width: 100%; }
 [data-sonner-toaster] {
   z-index: 9999 !important;
 }
@@ -2268,6 +2271,7 @@ html[data-vue="mandataire"] .k-verre .k-grid { --k-grid-fond: transparent; }
 :root[data-animations="reduites"] .k-client { transition-duration: .01s !important; }
 
 /* Le cadre d'aperçu de la page Dossiers (6 déc. 2026, lib/apercu.js) : rien ne flotte par-dessus le dossier. */
+html.k-apercu :is(.k-entree, .k-serie > *, .animate-in) { animation: none !important; }
 html.k-apercu [data-sonner-toaster], html.k-apercu #k-haut-droite, html.k-apercu .k-flottant-haut { display: none !important; }
 
 /* Le titre de page en dégradé, du haut vers le bas (6 déc. 2026, Jules : « l'effet du titre de l'analyse », sur Dossiers /

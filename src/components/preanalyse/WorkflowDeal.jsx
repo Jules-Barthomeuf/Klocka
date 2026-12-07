@@ -85,7 +85,7 @@ import { BoutonEtapes } from "@/components/preanalyse/BarreEtapesDossier";
 import RechercheDossiers from "@/components/socle/RechercheDossiers";
 import { BoutonMicro, BoutonNotes } from "@/components/socle/BoutonsEnTete";
 import { Onglets } from "@/components/ui/kit";
-import MarcheAffine from "@/components/outils/MarcheAffine";
+import MarcheAnalyse from "@/components/outils/MarcheAnalyse";
 import FicheAnalyse from "@/components/analyse/FicheAnalyse";
 import PresseDossier from "@/components/analyse/PresseDossier";
 import useDupliquerDossier from "@/components/preanalyse/useDupliquerDossier";
@@ -961,7 +961,7 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
             {grilleAnalyse.startsWith("libre:") && <AutresPieces key={grilleAnalyse} dossier={dossier} zone={grilleAnalyse.slice(6)} apercu={apercu} />}
             {/* L'ancien Marché (adresse, verdict de prix, journal des lectures) cède la place aux outils (11 nov. 2026). */}
             {grilleAnalyse === "fiche" && <FicheAnalyse dossier={dossier} onSaisie={onSaisie} onRefresh={onRefresh} enCours={enCours} apercu={apercu} />}
-            {grilleAnalyse === "marche" && dossier?.deal_id && <MarcheAffine dealId={dossier.deal_id} index={0} apercu={apercu} />}
+            {grilleAnalyse === "marche" && dossier?.deal_id && <MarcheAnalyse dealId={dossier.deal_id} index={0} apercu={apercu} />}
             {grilleAnalyse === "presse" && dossier?.deal_id && <PresseDossier dealId={dossier.deal_id} apercu={apercu} />}
             {/* L'onglet Historique retiré (29 oct. 2026, Jules). */}
             {grilleAnalyse === "simulateur" && (
@@ -984,8 +984,6 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
             </div>
           </div>
         )}
-        {/* La décision une seule fois, sous le dernier onglet, Simulateur (29 oct. 2026, Jules) : elle s'affichait sous tous. */}
-        {montre("analyse") && grilleAnalyse === "simulateur" && <EtapeDecisionFinale dossier={dossier} onRefresh={onRefresh} onOui={passerEtapeSuivante} apercu={apercu} />}
         {dossier && vue === "video" && (
           <div className="space-y-2.5 pt-4">
             <p className="m-0 text-[14px] text-encre">Vidéo</p>
@@ -1754,46 +1752,6 @@ function BlocVideoPresentation({ dossier, apercu }) {
         </div>
       )}
     </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Étape 4 — Décision finale : mail Oui / Non, comme à l'étape 2
-// ---------------------------------------------------------------------------
-
-function EtapeDecisionFinale({ dossier, onRefresh, onOui, apercu }) {
-  const statut = dossier?.statut || "analyse";
-  const actif = apercu || statut === "depouille" || statut === "documents_recus";
-
-  // Décision ni ouverte ni prise : le bloc n'aurait rien à dire, on le tait
-  // — titre compris, plutôt qu'un en-tête suivi d'un encart vide.
-  const decisionPrise =
-    statut === "abandonne" ||
-    (dossier?.suivi || []).some(
-      (e) =>
-        e.intention === "presentation_client" ||
-        e.intention === "abandon" ||
-        e.vers === "abandonne" ||
-        e.vers === "projet_cree"
-    );
-  if (!actif && !decisionPrise) return null;
-
-  return (
-    <>
-      {dossier.synthese_documents?.resume && (
-        <div className="bg-surface border border-trait rounded-md px-5 py-4">
-          <p className="text-ardoise text-xs mb-2">Rappel de la synthèse documentaire</p>
-          <p className="text-craie text-sm leading-relaxed">{dossier.synthese_documents.resume}</p>
-          {dossier.synthese_documents.points_a_verifier?.length > 0 && (
-            <p className="text-menthe/80 text-xs mt-2">
-              {dossier.synthese_documents.points_a_verifier.length} point(s) à vérifier — détail à l'étape
-              Documents.
-            </p>
-          )}
-        </div>
-      )}
-
-    </>
   );
 }
 

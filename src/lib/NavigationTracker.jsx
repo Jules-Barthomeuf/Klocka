@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { pageDeChemin } from './adresses';
+import { EN_APERCU } from './apercu';
 import { vueDe } from './vue';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from './AuthContext';
@@ -122,7 +123,8 @@ export default function NavigationTracker() {
             pageName = pageDeChemin(pathname) || null;
         }
 
-        if (isAuthenticated && pageName) {
+        // Un aperçu (listes des Dossiers et des Projets) n'est pas une page ouverte : il ne compte pas dans l'usage.
+        if (isAuthenticated && pageName && !EN_APERCU) {
             base44.appLogs.logUserInApp(pageName).catch(() => {
                 // Silently fail - logging shouldn't break the app
             });
@@ -132,7 +134,7 @@ export default function NavigationTracker() {
     // Le temps de chargement de la page ouverte (un changement d'adresse sans changer de page ne compte pas).
     useEffect(() => {
         const pageName = location.pathname === '/' || location.pathname === '' ? mainPageKey : pageDeChemin(location.pathname) || null;
-        if (!isAuthenticated || !pageName) return undefined;
+        if (!isAuthenticated || !pageName || EN_APERCU) return undefined;
         return chronometrer(pageName);
     }, [location.pathname, isAuthenticated, mainPageKey]);
 

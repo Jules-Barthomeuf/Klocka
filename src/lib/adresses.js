@@ -90,6 +90,8 @@ export const ADRESSES = {
   MemoireKlocka: "Memoire",
   // Twenty CRM dans Klocka (5 nov. 2026).
   CrmTwenty: "CRM",
+  // Déclarée pour que /tokimo, en minuscules, soit reconnue aussi : sans elle, la barre de Klocka revenait (7 déc. 2026).
+  Tokimo: "Tokimo",
   Portail: "Portail",
   Portail2Fois: "PortailDeuxFois",
   AdminBrouillons: "Verification",

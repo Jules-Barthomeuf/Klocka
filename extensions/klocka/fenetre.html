@@ -44,6 +44,13 @@
             <button type="button" data-type="presentation">Présentation</button>
           </span>
         </div>
+        <div class="menu-ligne">
+          <span>Calculatrice dans les mails</span>
+          <span class="segments-menu" id="calcul-mails" role="tablist" aria-label="Calculatrice dans les mails">
+            <button type="button" data-oui="1">Oui</button>
+            <button type="button" data-oui="0">Non</button>
+          </span>
+        </div>
         <div class="menu-ligne agenda">
           <span class="textes-agenda"><span>Agenda</span><span class="note" id="etat-agenda">Pour la visio : le client de l'heure, déjà nommé</span></span>
           <button id="agenda" type="button" class="bouton-menu">Connecter</button>
@@ -90,6 +97,8 @@
   <button id="feedback" type="button" class="lien-feedback" title="Signaler un problème ou proposer une idée">Un problème ?</button>
   <script src="apparence.js"></script>
   <script src="etoiles.js"></script>
+  <script src="calcul.js"></script>
+  <script src="calculatrice.js"></script>
   <script type="module" src="fenetre.js"></script>
 </body>
 </html>

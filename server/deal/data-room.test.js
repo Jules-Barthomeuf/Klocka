@@ -517,3 +517,15 @@ test("la pastille de l'analyse : les pièces lancées, lues une à une, puis fin
   D.fermerAnalyseSuivie('D-PAST');
   assert.equal(D.analysesSuivies('nora@klocka.immo').filter((x) => x.deal_id === 'D-PAST').length, 0);
 });
+
+// 7 déc. 2026, Jules : « pas possible de modifier les notes dans le tableau de l'analyse ».
+test('le détail lu, corrigé ou vidé dans la case Notes, est retenu avec la note', async () => {
+  const { noterCritere, notesDuDossier } = await import('./grilles.js');
+  dossier('DR-DETAIL', [{ id: 'b', nom: 'BAIL.pdf' }]);
+  noterCritere('DR-DETAIL', 'pieces-bail', 'echeance', 'Neuf ans, vérifié', null, { detailRepris: '« neuf années »' });
+  assert.equal(notesDuDossier('DR-DETAIL').notes['pieces-bail.echeance'].texte, 'Neuf ans, vérifié');
+  assert.equal(notesDuDossier('DR-DETAIL').notes['pieces-bail.echeance'].detail_repris, '« neuf années »');
+  noterCritere('DR-DETAIL', 'pieces-bail', 'echeance', '', null, { detailRepris: '« neuf années »' });
+  assert.equal(notesDuDossier('DR-DETAIL').notes['pieces-bail.echeance'].texte, '');
+  assert.equal(notesDuDossier('DR-DETAIL').notes['pieces-bail.echeance'].detail_repris, '« neuf années »');
+});

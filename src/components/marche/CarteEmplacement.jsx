@@ -2,6 +2,7 @@ import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } f
 import { motion } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
 import { MapContainer, TileLayer, Circle, Marker, useMap, useMapEvents } from "react-leaflet";
+import AjusterCarte from "@/components/marche/AjusterCarte";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import jetons from "@/design/jetons.json";
@@ -254,6 +255,7 @@ export default function CarteEmplacement({ rue, vides = null, transactions = nul
             <Marker position={[bien.lat, bien.lon]} icon={BIEN} zIndexOffset={1000} interactive={false} keyboard={false} />
             <Suivre point={point} carte={carte} />
             <Bulle x={point} />
+            <AjusterCarte />
           </MapContainer>
           <span className="absolute bottom-1.5 right-2 z-[500] text-[10.5px] text-brume">{fond.attribution} · {source}</span>
         </div>

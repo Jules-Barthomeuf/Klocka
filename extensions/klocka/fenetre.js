@@ -405,6 +405,8 @@ function accueil(genre, site, brut) {
     ici = ["Tu es sur ", el("b", {}, nomSite), "."];
     raccs.push(["Visio", () => ouvrirVisio(site)], ["Notes", () => choisirMode("notes", site)]);
   }
+  // La calculatrice (7 déc. 2026, Jules), sur toutes les pages ; ouverte sur un mail ou une conversation lue, ses chiffres y sont.
+  raccs.push(["Calculatrice", () => choisirMode("calculatrice", site)]);
   return el("div", { classe: "accueil-chat" },
     el("div", { classe: "accueil-centre" },
       el("h1", { classe: "salut" }, prenomCompte ? `Bonjour ${prenomCompte}.` : "Bonjour."),
@@ -473,6 +475,17 @@ async function vueNotes(m) {
   m.push(el("div", { classe: "note-libre" },
     el("div", { classe: "carte-note" }, champ, boutonCopier, el("span", { classe: "etat-note" + (note.erreur ? " rate" : "") }, note.erreur || ""))));
   setTimeout(() => { champ.focus(); champ.setSelectionRange(champ.value.length, champ.value.length); }, 30);
+  return { ouverte: false, occupe: false };
+}
+// --- La calculatrice (7 déc. 2026, Jules : « rajoute ce mode calculatrice dans l'extension ») : calculatrice.js, la même que
+// dans Gmail. Les chiffres du mail ou de la conversation ouverte, si sa lecture est autorisée. Sans IA ni réseau.
+const etatCalcul = {};
+async function vueCalculatrice(m, brut) {
+  let texte = "";
+  if (brut?.cle && r.lieux[brut.cle]) texte = (await onglets.sendMessage(onglet.id, { quoi: "lire" }).catch(() => null))?.fil || "";
+  const c = globalThis.klockaCalculatrice.creer({ texte, etat: etatCalcul });
+  m.push(c);
+  setTimeout(() => c.querySelector("input")?.focus(), 30);
   return { ouverte: false, occupe: false };
 }
 // Fermer la fenêtre n'attend pas la seconde : ce qui est tapé part tout de suite.
@@ -602,7 +615,7 @@ async function construire(m, lieu) {
   if (mode === "accueil") mode = null;
   modeCourant = mode;
   $("retour").hidden = !mode;
-  $("fil-mode").textContent = { message: "Message", notes: "Notes" }[mode] || "Assistant";
+  $("fil-mode").textContent = { message: "Message", notes: "Notes", calculatrice: "Calculatrice" }[mode] || "Assistant";
   $("nouveau").hidden = true;
   document.body.classList.toggle("dans-un-mode", !!mode);
   $("bouton-lier").hidden = mode !== "assistant";
@@ -612,7 +625,7 @@ async function construire(m, lieu) {
   // L'autorisation d'abord (7 déc. 2026, Jules : « lorsqu'on arrive sur la conversation, on doit pouvoir faire comme avant,
   // autoriser à lire ou non »). Depuis l'accueil du 6 déc., on écrivait à l'Assistant sans l'avoir donnée : il ne voyait pas
   // la conversation et rendait un texte à copier au lieu de l'écrire dans la case. Vaut aussi quand on change de conversation.
-  if (genre === "message" && mode !== "notes") {
+  if (genre === "message" && mode !== "notes" && mode !== "calculatrice") {
     if (!messagerie && !sansLire) { ou = null; m.push(await sansReponse()); return ferme; }
     if (brut?.cle && !r.lieux[brut.cle] && (mode === "message" || !r.refus[brut.cle])) {
       const boite = brut.site === "gmail";
@@ -625,6 +638,7 @@ async function construire(m, lieu) {
   }
   if (!mode) { accueilGenre = { genre, site }; m.push(accueil(genre, site, brut)); return { ouverte: true, occupe: false }; }
   if (mode === "notes") return vueNotes(m);
+  if (mode === "calculatrice") return vueCalculatrice(m, brut);
   if (mode === "assistant") {
     ou = { site: "libre", cle: "libre", libelle: "Assistant Klocka" };
     const { [cleChat()]: chat } = await etats.get(cleChat());
@@ -768,6 +782,13 @@ async function majVisioDefaut() {
 }
 for (const b of $("visio-defaut").querySelectorAll("button")) b.addEventListener("click", async () => { await api.storage.local.set({ visio_type_defaut: b.dataset.type }); majVisioDefaut(); });
 majVisioDefaut();
+// La calculatrice qui apparaît d'elle-même dans Gmail (gmail-calcul.js) : oui, sauf si on l'arrête ici.
+async function majCalculMails() {
+  const { calcul_mails: oui } = await api.storage.local.get({ calcul_mails: true });
+  for (const b of $("calcul-mails").querySelectorAll("button")) b.setAttribute("aria-selected", String((b.dataset.oui === "1") === (oui !== false)));
+}
+for (const b of $("calcul-mails").querySelectorAll("button")) b.addEventListener("click", async () => { await api.storage.local.set({ calcul_mails: b.dataset.oui === "1" }); majCalculMails(); });
+majCalculMails();
 // Le choix ne se montre que sur une extension chargée en développement (celle de Jules) : installée normalement, elle
 // parle toujours à Klocka en ligne.
 api.management?.getSelf?.().then((moi) => { $("ligne-adresse").hidden = moi?.installType !== "development"; }).catch(() => {});
@@ -823,7 +844,7 @@ if (seule) {
 // On change de conversation dans WhatsApp ou Google Chat : la fenêtre suit (la fenêtre à part reste ouverte longtemps).
 setInterval(async () => {
   const n = await lieuOuvert();
-  if ((n?.cle || null) !== (ouBrut?.cle || null) || n?.site !== ouBrut?.site || n?.dernier !== ouBrut?.dernier || n?.aToi !== ouBrut?.aToi) dessiner();
+  if ((n?.cle || null) !== (ouBrut?.cle || null) || n?.site !== ouBrut?.site || n?.dernier !== ouBrut?.dernier || (n?.sujet || null) !== (ouBrut?.sujet || null) || n?.aToi !== ouBrut?.aToi) dessiner();
 }, 1500);
 
 // `?onglet=` : la fenêtre posée sur un onglet donné (la fenêtre à part, et les essais hors de la barre).

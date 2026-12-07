@@ -178,8 +178,8 @@ function Budget({ b }) {
 // Le carrousel : la largeur d'une carte, son pas, et la lumière selon la distance au centre (au-delà de trois, éteinte).
 const CARTE_CLIENT = 230;
 const PAS_CLIENT = CARTE_CLIENT + 14;
-// Le centre à peine plus clair que ses voisines (7 déc. 2026, Jules : « je veux pas qu'elle soit autant illuminée », « encore moins »).
-const LUMIERE = [0.62, 0.44, 0.26, 0.12];
+// Le centre à 85 % (7 déc. 2026, Jules : 100 % était trop, 62 % pas assez : « que la photo centrale soit plus lumineuse »).
+const LUMIERE = [0.85, 0.44, 0.26, 0.12];
 // Assez de clients pour faire le tour : celle qui passe d'un bord à l'autre est alors éteinte.
 const TOUR_DES = 8;
 
@@ -351,10 +351,23 @@ export function TitreDeCarte({ children, onClick, droite = null }) {
 
 const majuscule = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
 const deuxTemps = (t) => { const i = String(t || "").indexOf(", "); return i > 0 ? [t.slice(0, i), majuscule(t.slice(i + 2).replace(/\.$/, ""))] : [t, null]; };
-/** Pure : le résumé d'une agence en blocs [phrase, détail] : ce qu'elle est, pourquoi l'appeler, qui demander. */
-export const blocsDuResume = ({ texte = null, parties: p = null } = {}) => [
+const jourMois = (iso) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", timeZone: "Europe/Paris" });
+/**
+ * Pure : les mails échangés en un bloc (7 déc. 2026, Jules : « si on leur a envoyé des mails, quels échanges on a eus ») :
+ * combien, sans réponse ou non, puis les derniers, un par ligne. Null sans aucun mail.
+ */
+export function blocDesMails(m) {
+  if (!m) return null;
+  const compte = [m.envoyes ? `${m.envoyes} ${pl(m.envoyes, "mail envoyé", "mails envoyés")}` : null, m.recus ? `${m.recus} ${m.envoyes ? pl(m.recus, "reçu") : pl(m.recus, "mail reçu", "mails reçus")}` : null].filter(Boolean).join(", ");
+  const geste = (x) => (x.sens === "recu" ? `${x.qui || "L'agence"} nous a écrit` : x.qui ? `${x.qui} a écrit` : "Mail envoyé");
+  const lignes = (m.derniers || []).map((x) => `${jourMois(x.le)} · ${geste(x)}${x.extrait || x.objet ? ` : « ${x.extrait || x.objet} »` : ""}`);
+  return [m.sans_reponse ? `${compte}, ${m.recus ? "le dernier sans réponse" : "sans réponse"}` : compte, lignes];
+}
+/** Pure : le résumé d'une agence en blocs [phrase, détail] : ce qu'elle est, pourquoi l'appeler, les mails, qui demander. */
+export const blocsDuResume = ({ texte = null, parties: p = null, mails = null } = {}) => [
   [texte, [p?.secteur?.length ? p.secteur.join(", ") : null, p?.activite].filter(Boolean).join(" · ") || null],
   p?.pourquoi ? ["Pourquoi l'appeler", p.pourquoi] : null,
+  blocDesMails(mails),
   p?.contact ? deuxTemps(p.contact) : null,
 ].filter((x) => x && x[0]);
 /** Les blocs du résumé : la phrase en 17 `encre`, son détail en 15 `ardoise` (la carte Résumé IA et l'aperçu d'une ligne). */
@@ -362,7 +375,7 @@ export function BlocsResume({ blocs, rythme = 0.2, depart = 0.15 }) {
   return blocs.map(([phrase, detail], k) => (
     <div key={phrase} className={`k-entree [text-wrap:pretty] ${k ? "mt-5" : ""}`} style={{ "--k-delai": `${depart + k * rythme}s` }}>
       <p className="m-0 text-[17px] leading-6 text-encre">{phrase}</p>
-      {detail && <p className="m-0 mt-[3px] text-[15px] leading-[22px] text-ardoise">{detail}</p>}
+      {[detail].flat().filter(Boolean).map((t, i) => <p key={i} className={`m-0 text-[15px] leading-[22px] text-ardoise ${i ? "mt-1.5" : "mt-[3px]"}`}>{t}</p>)}
     </div>
   ));
 }
@@ -383,7 +396,7 @@ function ApercuAgence({ x, onFermer, onOuvrir = null }) {
   });
   const d = q.data;
   const pourquoi = x.relance ? d?.situation || null : d?.parties?.pourquoi || null;
-  const blocs = d ? blocsDuResume({ texte: d.texte, parties: { ...d.parties, pourquoi } }) : [];
+  const blocs = d ? blocsDuResume({ texte: d.texte, parties: { ...d.parties, pourquoi }, mails: d.mails }) : [];
   const infos = [x.ville, d?.collaborateurs ? `${d.collaborateurs} ${pl(d.collaborateurs, "collaborateur")}` : null, x.etat].filter(Boolean);
   return (
     <div role="region" aria-label={`Aperçu de ${x.nom}`} className="k-card k-carte-voile absolute inset-0 z-10 flex flex-col duration-300 animate-in fade-in-0 slide-in-from-right-2">

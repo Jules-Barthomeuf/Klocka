@@ -2,30 +2,35 @@ import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
 import { useUser } from "@/components/providers/UserProvider";
-import { Building2 } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { useLocation } from "react-router-dom";
+import { EN_APERCU, direPret } from "@/lib/apercu";
+import { motion, AnimatePresence, MotionGlobalConfig } from "framer-motion";
 import ProjetContent from "../components/projet/ProjetContent";
+
+// Au survol de la page Projets, le projet se montre fini, sans ses entrées en fondu.
+if (EN_APERCU) MotionGlobalConfig.skipAnimations = true;
 
 export default function ProjetDetail() {
   const user = useUser();
-  const [projectId, setProjectId] = useState(null);
+  // Lu dans l'adresse : l'aperçu de la page Projets change de projet sans recharger la page.
+  const projectId = new URLSearchParams(useLocation().search).get("id");
   const [showDoorAnimation, setShowDoorAnimation] = useState(false);
-
-  useEffect(() => {
-    const urlParams = new URLSearchParams(window.location.search);
-    setProjectId(urlParams.get('id'));
-  }, []);
 
   const { data: project, isLoading } = useQuery({
     queryKey: ['project', projectId],
     queryFn: async () => {
+      // En aperçu, ce projet seul : lire tous les projets à chaque survol serait lent.
+      if (EN_APERCU) return base44.entities.Project.get(projectId);
       const projects = await base44.entities.Project.list();
       return projects.find((p) => p.id === projectId);
     },
     enabled: !!projectId,
-    staleTime: 0,
-    gcTime: 0,
+    staleTime: EN_APERCU ? 60_000 : 0,
+    gcTime: EN_APERCU ? 5 * 60_000 : 0,
   });
+  // En aperçu, le cadre passe devant dès que le projet est dessiné.
+  const pret = EN_APERCU && !isLoading && !!user && !!projectId;
+  useEffect(() => { if (pret) { window.scrollTo(0, 0); direPret(projectId, 30); } }, [pret, projectId]);
 
   if (!user || isLoading || !projectId) return (
     <div className="min-h-screen flex items-center justify-center">
@@ -59,7 +64,7 @@ export default function ProjetDetail() {
         )}
       </AnimatePresence>
 
-      <ProjetContent project={project} isAdmin={isAdmin} showAsClient={showAsClient} />
+      <ProjetContent key={project.id} project={project} isAdmin={isAdmin} showAsClient={showAsClient} />
     </>
   );
 }

@@ -239,3 +239,10 @@ test('le Marché du dossier : la dernière lecture finie de chaque outil, sans p
   for (const outil of ['locataire', 'prix', 'loyer']) assert.equal(outil in m, false);
   assert.deepEqual(marcheDuProjet({ adresse_complete: 'x' }), { emplacement: null, ville: null });
 });
+
+test("l'aperçu de la page Projets lit la fiche gardée sans rien relancer", () => {
+  let appels = 0;
+  const r = lireSecteur({ id: 'apercu-1', adresse_complete: '3 rue de la Paix, 75002 Paris' }, { relancer: false, calculer: async () => { appels += 1; return {}; } });
+  assert.equal(appels, 0);
+  assert.equal(r.en_cours, false);
+});

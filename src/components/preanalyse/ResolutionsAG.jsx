@@ -305,7 +305,6 @@ function ResolutionsTableau({ dealId, assemblees = [], onOuvrir, serre = false, 
     const passage = r.citation ? `« ${String(r.citation).trim()} »` : null;
     const ok = r.statut === "verifie";
     const note = notesDossier[`resolutions.${r.cle}`];
-    const aUneNote = !!note?.texte;
     const ton = ok ? "pos" : r.verifiee === false ? "neg" : "ia";
     return {
       id: r.cle,
@@ -313,8 +312,7 @@ function ResolutionsTableau({ dealId, assemblees = [], onOuvrir, serre = false, 
       valeur: issue,
       vide: "Non dit",
       detail: [chiffres, passage].filter(Boolean).join("\n") || null,
-      aUneNote,
-      notes: (ouvrir, fermer) => (aUneNote || ouvrir ? <NoteCellule grande dealId={dealId} tableau="resolutions" ligne={r.cle} note={note} ouvrir={ouvrir && !aUneNote} onFerme={fermer} /> : null),
+      notes: (ouvrir, fermer, detail) => <NoteCellule grande dealId={dealId} tableau="resolutions" ligne={r.cle} note={note} detail={detail} ouvrir={ouvrir} onFerme={fermer} />,
       repere: {
         ton,
         mot: ok ? "Vérifiée" : r.verifiee === false ? "Passage pas retrouvé dans le PV" : "À vérifier",

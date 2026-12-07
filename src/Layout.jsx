@@ -736,7 +736,7 @@ function LayoutContent({ children, currentPageName }) {
       {/* L'onglet « Se connecter en tant que » (3 déc. 2026, Jules) : qui on regarde, et le retour à son compte. */}
       <BandeauEnTantQue user={user} />
       {/* Un client sur le simulateur, ses questions à l'IA (5 déc. 2026, Jules) : toute l'équipe est prévenue, en bas de l'écran. */}
-      {isAdmin && !showClientView && !EN_APERCU && <NotificationsSimulateur />}
+      {isAdmin && !showClientView && !EN_APERCU && currentPageName !== "Tokimo" && <NotificationsSimulateur />}
       {apercuTelephone && <ApercuTelephone departInitial={typeof apercuTelephone === "string" ? apercuTelephone : null} onFermer={() => setApercuTelephone(false)} />}
 
       {modoKData || EN_APERCU ? null : (

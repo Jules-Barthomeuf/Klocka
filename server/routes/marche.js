@@ -435,7 +435,7 @@ export function monterMarche(app) {
     if (user.role !== 'admin' && !projetVisiblePar(user)(projet)) return res.status(403).json({ error: 'Accès refusé' });
     const { lireSecteur, marcheDuProjet } = await import('../projet-secteur.js');
     const admin = user.role === 'admin';
-    const fiche = lireSecteur(projet, { forcer: admin && req.query.forcer === '1', forcerLoyer: admin && req.query.relancer_loyer === '1' });
+    const fiche = lireSecteur(projet, { forcer: admin && req.query.forcer === '1', forcerLoyer: admin && req.query.relancer_loyer === '1', relancer: req.query.garde !== '1' });
     // Le Marché du dossier (Emplacement, Ville ; Prix et Loyer restent dans l'Analyse, 25 nov. 2026), relu à chaque ouverture : il ne vit pas dans
     // la fiche gardée du secteur, et un outil relancé dans l'Analyse se voit au prochain passage (14 nov. 2026, Jules).
     const { emplacement, ...marche } = marcheDuProjet(projet);

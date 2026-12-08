@@ -296,7 +296,7 @@ export default function RecordEquipe() {
   const fermer = () => { setRecord(null); navigate(createPageUrl("Statistiques")); };
 
   return createPortal(
-    <div className={`fixed inset-0 z-[200] grid place-items-center p-4 ${calme ? "krec-calme" : ""}`}>
+    <div className={`k-attend-pilote fixed inset-0 z-[200] grid place-items-center p-4 ${calme ? "krec-calme" : ""}`}>
       <style>{STYLE}</style>
       <div aria-hidden className="krec-a absolute inset-0" onClick={() => setRecord(null)}
         style={{ animation: "krec-voile .5s ease-out both", backdropFilter: "blur(10px) brightness(.55)", WebkitBackdropFilter: "blur(10px) brightness(.55)", background: `radial-gradient(circle at 50% 45%, ${or(0.22)} 0%, rgb(0 0 0 / .55) 55%, rgb(0 0 0 / .7) 100%)` }} />

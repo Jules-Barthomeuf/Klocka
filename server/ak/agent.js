@@ -1201,6 +1201,29 @@ async function executerOutilBrut({ name, input }, user, { fond = () => {}, apres
       O.modifierLettre(existante.id, { champs, textes: input.textes || null, origines });
       return { ok: true, loi_id: existante.id, lien: lien(existante.id), note: 'La LOI est à jour, à droite. Dis ce qui a changé en une ligne.' };
     }
+    // Le pilote (7 déc. 2026, Jules : « écris une offre, ça va se faire automatiquement, on voit l'écran ») : la lettre naît
+    // avec ce que le dossier sait ; l'écran y écrit ce qui a été dit dans le chat (src/lib/pilote-offre.js), sans autre appel à l'IA.
+    if (message?.pilote) {
+      // L'étape Offre reste fermée tant que la fiche du bien est incomplète (la même règle que le clic, routes/preanalyse.js).
+      const { etapeMax } = await import('../deal/etapes.js');
+      if (deal && etapeMax(deal) < 4 && !deal.test) {
+        const { infosDuBien } = await import('../deal/infos-du-bien.js');
+        const infos = infosDuBien(dealId);
+        if (infos && !infos.complet) return { ok: false, error: `L'étape Offre de ce dossier est encore fermée : il manque, dans la fiche du bien (Data Room), ${infos.manquants.join(', ')}. Dis-le en une ligne ; rien n'a été créé.` };
+      }
+      const depart = Object.fromEntries(Object.entries(champs).filter(([k]) => !(k in donnes)));
+      const originesDepart = Object.fromEntries(Object.entries(origines).filter(([k]) => !(k in donnes)));
+      const neuve = O.creerLettre({ champs: depart, origines: originesDepart, deal_id: dealId, projet_id: projetId, user, modele: 'classique' });
+      if (input.textes) O.modifierLettre(neuve.id, { textes: input.textes });
+      const pilote = { tache: 'offre', deal_id: dealId, loi_id: neuve.id, titre: deal ? deal.titre || deal.nom || deal.lots?.[0]?.synthese?.titre || null : projet?.titre || champs.adresse_bien || null, champs: donnes };
+      // Depuis l'extension, Klocka s'ouvre dans un autre onglet : le plan l'y attend (POST /api/offres/:id/pilote).
+      if (message.page === 'extension') Records.update(O.ENTITE, neuve.id, { pilote });
+      return {
+        ok: true, nouvelle: true, loi_id: neuve.id, ...(attention ? { a_l_attention_de: attention } : {}),
+        pilote,
+        note: "L'écran ouvre maintenant Klocka sur l'offre et remplit la lettre sous les yeux de la personne. Dis en une ligne courte que tu t'en occupes, sans lien, et sans dire qu'elle est finie.",
+      };
+    }
     const l = O.creerLettre({ champs, origines, deal_id: dealId, projet_id: projetId, user });
     if (input.textes) O.modifierLettre(l.id, { textes: input.textes });
     // Dans l'application, la lettre est prête tout de suite : une

@@ -22,6 +22,12 @@ export function marqueDe(l) {
 }
 const maintenant = () => new Date().toISOString();
 
+/**
+ * Pure : le modèle d'une lettre. Le classique d'office (7 déc. 2026, Jules : « j'arrive sur l'offre et c'est déjà prêt, j'ai
+ * rien à choisir ») ; null seulement quand on a cliqué « Changer de modèle ».
+ */
+export const modeleDe = (l) => (l?.modele === undefined ? 'classique' : l.modele || null);
+
 /** Ce que la liste montre d'une lettre. Pure. */
 export function resume(l) {
   const c = l.champs || {};
@@ -31,7 +37,7 @@ export function resume(l) {
     acquereur: [c.acquereur_nom, c.acquereur_societe].filter(Boolean).join(' · ') || null,
     vendeur: c.vendeur_societe || null,
     prix: c.prix ?? null,
-    modele: l.modele || null,
+    modele: modeleDe(l),
     marque: marqueDe(l),
     deal_id: l.deal_id || null,
     projet_id: l.projet_id || null,
@@ -94,7 +100,7 @@ async function lettreLue(l) {
     lettre: { ...resume(l), champs: l.champs || {}, textes: l.textes || {}, styles: l.styles || {} },
     ...version(l.modele || 'classique'),
     // Tant que le modèle n'est pas choisi, la page montre les deux versions côte à côte.
-    ...(l.modele ? {} : { versions: Object.fromEntries(MODELES.map((m) => [m, version(m)])) }),
+    ...(modeleDe(l) ? {} : { versions: Object.fromEntries(MODELES.map((m) => [m, version(m)])) }),
     manquants: manquants(l.champs || {}),
     // Le mode Sources de l'éditeur : d'où vient chaque champ, au survol.
     sources_champs: sourcesDesChamps(l, { completer, champsDepuisDeal, champsDepuisProjet }),
@@ -105,7 +111,7 @@ export function listerLettres() {
   return Records.list(ENTITE).map(resume).sort((a, b) => String(b.maj_le || '').localeCompare(String(a.maj_le || '')));
 }
 
-export function creerLettre({ champs, origines = {}, deal_id = null, projet_id = null, user = null, modele = undefined, marque = null }) {
+export function creerLettre({ champs, origines = {}, deal_id = null, projet_id = null, user = null, modele = 'classique', marque = null }) {
   return Records.create(ENTITE, { champs, origines, textes: {}, deal_id, projet_id, ...(marque === 'kp' ? { marque: 'kp' } : {}), ...(modele !== undefined ? { modele } : {}), cree_par: user?.email || null, cree_le: maintenant(), maj_le: maintenant() });
 }
 
@@ -153,6 +159,14 @@ export function modifierLettre(id, { champs = null, textes = null, styles = null
   return { ok: true, lettre: Records.update(ENTITE, id, { champs: nouveauxChamps, origines: nouvellesOrigines, textes: nouveauxTextes, ...(styles ? { styles: fusionnerStyles(l.styles, styles) } : {}), ...(modele !== undefined ? { modele } : {}), ...(conversation_id ? { conversation_id: String(conversation_id).slice(0, 80) } : {}),
     // Relier la lettre à sa conversation ne la remonte pas dans la liste.
     ...(champs || textes || styles || modele !== undefined ? { maj_le: maintenant() } : {}) }) };
+}
+
+/** Ce que l'écran doit encore écrire dans une lettre demandée depuis l'extension : rendu une fois, à qui l'a demandée. */
+export function prendrePlan(id, user) {
+  const l = Records.get(ENTITE, id);
+  if (!l?.pilote || String(l.cree_par || '').toLowerCase() !== String(user?.email || '').toLowerCase()) return null;
+  Records.update(ENTITE, id, { pilote: null });
+  return l.pilote;
 }
 
 export function supprimerLettre(id) {

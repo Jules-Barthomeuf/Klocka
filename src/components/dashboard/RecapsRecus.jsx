@@ -27,7 +27,7 @@ export default function RecapsRecus() {
     qc.invalidateQueries({ queryKey: ["recaps-recus"] });
   };
   return createPortal(
-    <div className="fixed inset-0 z-[120] grid place-items-center bg-black/50 p-4 duration-200 animate-in fade-in-0" role="dialog" aria-label={`Récap de ${r.de}`}>
+    <div className="k-attend-pilote fixed inset-0 z-[120] grid place-items-center bg-black/50 p-4 duration-200 animate-in fade-in-0" role="dialog" aria-label={`Récap de ${r.de}`}>
       <div className="k-verre-plein flex max-h-[min(720px,90dvh)] w-[min(640px,100%)] flex-col overflow-hidden rounded-[20px] shadow-[0_24px_60px_rgb(0_0_0/0.4)]">
         <div className="flex items-start justify-between gap-4 border-b border-trait px-6 py-4 max-md:px-4">
           <div className="min-w-0">

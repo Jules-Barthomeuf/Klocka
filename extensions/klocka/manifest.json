@@ -1,12 +1,13 @@
 {
   "manifest_version": 3,
   "name": "Klocka",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "description": "Écrire la réponse au message ouvert dans Gmail, WhatsApp Web ou Google Chat, ranger une conversation sur les fiches de Klocka, et suivre le questionnaire de découverte pendant une visio Google Meet ou Teams. Rien ne part sans vous.",
   "permissions": [
     "storage",
     "scripting",
-    "activeTab"
+    "activeTab",
+    "sidePanel"
   ],
   "host_permissions": [
     "https://web.whatsapp.com/*",
@@ -28,7 +29,6 @@
     "type": "module"
   },
   "action": {
-    "default_popup": "fenetre.html",
     "default_title": "Assistant Klocka (Cmd + K ou Option + K)",
     "default_icon": {
       "16": "images/icone-etoile2-16.png",
@@ -36,6 +36,19 @@
       "48": "images/icone-etoile2-48.png"
     },
     "default_area": "navbar"
+  },
+  "side_panel": {
+    "default_path": "fenetre.html?panneau=1"
+  },
+  "sidebar_action": {
+    "default_panel": "fenetre.html?panneau=1",
+    "default_title": "Klocka",
+    "default_icon": {
+      "16": "images/icone-etoile2-16.png",
+      "32": "images/icone-etoile2-32.png",
+      "48": "images/icone-etoile2-48.png"
+    },
+    "open_at_install": false
   },
   "content_scripts": [
     {

@@ -29,7 +29,7 @@ function Filigrane({ rendement }) {
 export default function CarteChiffresDossier({ d, menu = null, onOuvrir, onSurvol }) {
   const ecarte = estEcarte(d);
   return (
-    <article onClick={onOuvrir} onMouseEnter={onSurvol} onFocus={onSurvol} tabIndex={0} title="Ouvrir le dossier"
+    <article data-deal={d.deal_id} onClick={onOuvrir} onMouseEnter={onSurvol} onFocus={onSurvol} tabIndex={0} title="Ouvrir le dossier"
       onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) onOuvrir(); }}
       className={`k-entree group relative cursor-pointer overflow-hidden rounded-carte border border-card-border bg-panel pb-5 outline-none transition-[translate,box-shadow,border-color] duration-[450ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:[translate:0_-6px] hover:shadow-[0_22px_48px_-18px_rgb(0_0_0/0.75)] focus-visible:border-bord-vif motion-reduce:transition-none motion-reduce:hover:[translate:none] ${ecarte ? "opacity-55" : ""}`}>
       {/* Le survol A de la planche « Cartes » (6 déc. 2026) : la carte monte de 6 px, une ombre douce dessous, le fond
@@ -93,7 +93,7 @@ export function ListeDossiers({ dossiers, onOuvrir, onSurvol, menu = null }) {
         {dossiers.map((d) => {
           const g = groupeDe(d);
           return (
-            <div key={d.deal_id} role="button" tabIndex={0} title="Ouvrir le dossier" onClick={() => onOuvrir(d)} onMouseEnter={() => onSurvol(d)}
+            <div key={d.deal_id} data-deal={d.deal_id} role="button" tabIndex={0} title="Ouvrir le dossier" onClick={() => onOuvrir(d)} onMouseEnter={() => onSurvol(d)}
               onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) onOuvrir(d); }}
               className={`grid ${COLONNES} cursor-pointer items-center gap-3 border-t border-divider px-6 py-3 text-[14px] outline-none transition-colors hover:bg-ctl focus-visible:bg-ctl ${estEcarte(d) ? "opacity-55" : ""}`}>
               <div className="min-w-0">

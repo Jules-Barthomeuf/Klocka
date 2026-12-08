@@ -10,7 +10,8 @@ const api = globalThis.browser ?? globalThis.chrome;
 // la mémoire de session dans Firefox, elle ne voyait pas les réponses du fond). Vidée au démarrage du navigateur (fond.js).
 const etats = api.storage.local;
 
-export const cleChat = (tabId, lieu) => `chat:${tabId}:${lieu}`;
+// L'Assistant n'a qu'une conversation, la même d'un onglet à l'autre (7 déc. 2026 : le panneau reste ouvert à côté).
+export const cleChat = (tabId, lieu) => (lieu === "libre" ? "chat:panneau:libre" : `chat:${tabId}:${lieu}`);
 const nouvelId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 async function lireChat(cle) {
@@ -333,7 +334,7 @@ async function repondreAssistant(tabId, lieu, cle, avant, texte) {
     let fin = null;
     await klockaFlux("/api/extension/assistant", {
       texte, historique,
-      contexte: { canal: canalDe(ou.site), titre: lu.titre || ou.libelle, fil: lu.fil, brouillon: lu.brouillon || "", participants: lu.participants || [], compte: lu.compte || null, fil_id: lu.fil_id || null, messages_ids: lu.messages_ids || [], pieces: lu.pieces || [], conversations: conversationsActivees(lieux, ou.site) },
+      contexte: { pilote: true, canal: canalDe(ou.site), titre: lu.titre || ou.libelle, fil: lu.fil, brouillon: lu.brouillon || "", participants: lu.participants || [], compte: lu.compte || null, fil_id: lu.fil_id || null, messages_ids: lu.messages_ids || [], pieces: lu.pieces || [], conversations: conversationsActivees(lieux, ou.site) },
     }, async (l) => {
       if (l.etape) await etape(cle, l.etape);
       else if (l.outil_navigateur) {
@@ -343,6 +344,11 @@ async function repondreAssistant(tabId, lieu, cle, avant, texte) {
       } else if (l.resultat) fin = l.resultat;
       else if (l.erreur) throw new Error(l.erreur);
     });
+    // Une tâche à faire à l'écran (7 déc. 2026, Jules : « mon navigateur doit changer de page ») : Klocka s'ouvre, le pilote y travaille.
+    if (fin?.piloter) {
+      const { base } = await reglages();
+      await api.tabs.create({ url: `${base.replace(/\/+$/, "")}/TableauDeBord?piloter=${encodeURIComponent(fin.piloter)}`, active: true });
+    }
     // Un brouillon posé : de quoi le retoucher d'un clic.
     const { vives } = await lireChat(cle);
     // « Écrit dans WhatsApp » suffit : la phrase de l'assistant qui le redit (« c'est dans la case, à relire ») est tue.
@@ -542,13 +548,23 @@ api.runtime.onMessage.addListener((msg, de, rendre) => {
   return undefined;
 });
 
-// Cmd + K, entendu par la page (raccourci.js) : la fenêtre de la barre là où le navigateur la laisse ouvrir sans clic
+// Un clic sur l'icône (ou Option + K) ouvre le panneau à droite de la page (7 déc. 2026, Jules, capture de Claude dans Chrome :
+// « je veux que ce soit comme ça lorsqu'on ouvre l'extension »). Chrome et Firefox ont chacun le leur ; un navigateur sans
+// panneau (Safari) garde la petite fenêtre sous l'icône. L'appel part dans le clic même, sans attente : sinon il est refusé.
+if (api.sidePanel?.open || api.sidebarAction?.toggle) {
+  api.action.onClicked.addListener((onglet) => {
+    const ouvert = api.sidePanel?.open ? api.sidePanel.open({ windowId: onglet.windowId }) : api.sidebarAction.toggle();
+    Promise.resolve(ouvert).catch(() => ouvrir(onglet));
+  });
+} else api.action?.setPopup?.({ popup: "fenetre.html" });
+
+// Cmd + K, entendu par la page (raccourci.js) : le panneau là où le navigateur la laisse ouvrir sans clic
 // (Chrome) ; sinon, et toujours dans Firefox qui la refuse, la fenêtre à part, posée sur l'onglet, à sa place gardée.
 // Déjà ouverte pour cet onglet : elle revient devant.
 async function ouvrir(onglet) {
   if (!onglet?.id) return;
-  if (!globalThis.browser?.runtime?.getBrowserInfo && api.action?.openPopup) {
-    try { await api.action.openPopup(); return; } catch { /* la fenêtre à part */ }
+  if (api.sidePanel?.open) {
+    try { await api.sidePanel.open({ windowId: onglet.windowId }); return; } catch { /* la fenêtre à part */ }
   }
   const cle = `seule:${onglet.id}`;
   const { [cle]: id } = await etats.get(cle);

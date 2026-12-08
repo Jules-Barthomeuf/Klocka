@@ -1313,6 +1313,7 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
   // conversation de l'offre, le chat à gauche et l'offre à droite ») : une fois la conversation enregistrée, la lettre s'y
   // relie et la page Offres s'ouvre dessus.
   const loiAOuvrir = useRef(null);
+  const piloteALancer = useRef(null);
   useEffect(() => {
     // Un enregistrement se garde aussi sans rien tapé : il revient dans l'historique comme une conversation.
     if (repondre || !fil.some((m) => m.role === "user" || (m.role === "bloc" && m.type === "enregistrement"))) return undefined;
@@ -1324,6 +1325,11 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
         .then((r) => {
           if (r?.id && r.id !== conversationId) { setConversationId(r.id); setDeQui(null); filLu.current = null; }
           if (r?.titre) setTitreSauve(r.titre);
+          const plan = piloteALancer.current;
+          if (plan && r?.id) {
+            piloteALancer.current = null;
+            base44.request("PATCH", `/api/offres/${plan.loi_id}`, { body: { conversation_id: r.id } }).catch(() => {}).finally(() => window.dispatchEvent(new CustomEvent("klocka:piloter", { detail: { ...plan, conversation_id: r.id } })));
+          }
           const loi = loiAOuvrir.current;
           if (loi && r?.id) {
             loiAOuvrir.current = null;
@@ -1845,7 +1851,10 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
       // La mémoire des outils (ce qu'AK a lu ou fait) part avec le message : au tour suivant, il s'en souvient (13 oct. 2026).
       // Un échange raconté (noter_appel, 24 nov. 2026) : ses actions s'affichent sous la réponse, à valider ici.
       const loiNeuve = (r.actions || []).find((a) => a.name === "rediger_loi" && a.resultat?.nouvelle && a.resultat?.loi_id)?.resultat.loi_id;
-      if (loiNeuve && !/^\/(Offres|Dossiers)/i.test(window.location.pathname)) loiAOuvrir.current = loiNeuve;
+      // Sur un dossier (7 déc. 2026, Jules : « on voit l'écran ») : le pilote ouvre le dossier et remplit la lettre.
+      const aPiloter = (r.actions || []).find((a) => a.resultat?.pilote)?.resultat.pilote || null;
+      if (aPiloter) piloteALancer.current = aPiloter;
+      else if (loiNeuve && !/^\/(Offres|Dossiers)/i.test(window.location.pathname)) loiAOuvrir.current = loiNeuve;
       const recits = (r.actions || []).filter((a) => a.name === "noter_appel" && a.resultat?.ok && a.resultat?.echange_id && !a.resultat?.rien_de_nouveau).map((a) => a.resultat.echange_id);
       // Une note refaite (une précision sur l'échange d'avant) : l'ancienne se relit et se retire d'elle-même.
       if ((r.actions || []).some((a) => a.name === "noter_appel" && a.resultat?.refait)) queryClient.invalidateQueries({ queryKey: ["rappel-recit"] });
@@ -2287,7 +2296,8 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
     let ecran = null;
     try { ecran = lireEcran?.() || null; } catch { ecran = null; }
     const r = reglagesRef.current;
-    return { page: pageEnvoi, ...(choixDossier && dossierChoisi ? { deal_id: dossierChoisi.deal_id } : {}), ...(lierProjet && projetLie ? { projet_lie: projetLie } : {}), ...(r ? { sortie: r.sortie, sources: (r.sources || []).map((c) => ({ cle: c, nom: sourceDe(c).nom })), ...(r.competence ? { competence: r.competence.cle, sources_eteintes: (r.eteintes || []).map((c) => ({ cle: c, nom: sourceDe(c).nom })) } : {}) } : {}), ...(contexte || {}), ...(ecran ? { ecran } : {}), haka: { longueur: prefsHaka.haka_longueur, tableaux: prefsHaka.haka_tableaux } };
+    // `pilote` (7 déc. 2026) : cet écran sait montrer la tâche se faire (components/pilote) ; pas au téléphone.
+    return { page: pageEnvoi, ...(window.matchMedia("(min-width: 1024px)").matches ? { pilote: true } : {}), ...(choixDossier && dossierChoisi ? { deal_id: dossierChoisi.deal_id } : {}), ...(lierProjet && projetLie ? { projet_lie: projetLie } : {}), ...(r ? { sortie: r.sortie, sources: (r.sources || []).map((c) => ({ cle: c, nom: sourceDe(c).nom })), ...(r.competence ? { competence: r.competence.cle, sources_eteintes: (r.eteintes || []).map((c) => ({ cle: c, nom: sourceDe(c).nom })) } : {}) } : {}), ...(contexte || {}), ...(ecran ? { ecran } : {}), haka: { longueur: prefsHaka.haka_longueur, tableaux: prefsHaka.haka_tableaux } };
   };
   // Un début de fil posé par la page (les actions d'après l'appel, 15 nov. 2026) ouvre aussi la conversation.
   // Une conversation rouverte qui n'a que des blocs (un enregistrement, 20 nov. 2026, Jules : « je vois encore Bonjour
@@ -2372,6 +2382,18 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
     // La conversation s'ouvre avec les fonctions du rendu courant.
      
   }, [onHistorique, E.api, qs, cible]);
+  // Le pilote (7 déc. 2026) : la demande faite ailleurs continue dans le chat du dossier qu'il vient d'ouvrir.
+  const dealDuChat = espace === "dossier" ? contexte?.deal_id || null : null;
+  useEffect(() => {
+    if (!dealDuChat) return undefined;
+    const suivre = (e) => {
+      if (e.detail?.deal_id !== dealDuChat) return;
+      if (!e.detail.id) { if (e.detail.messages) ouvrirConversation({ id: null, messages: e.detail.messages }); return; }
+      base44.request("GET", `${E.api}/conversations/${e.detail.id}${qs}`).then((c) => ouvrirConversation(c)).catch(() => { /* le chat garde son mot d'ouverture */ });
+    };
+    window.addEventListener("klocka:suivre-conversation", suivre);
+    return () => window.removeEventListener("klocka:suivre-conversation", suivre);
+  }, [dealDuChat, E.api, qs]);
   const ouvrirLien = (lien) =>
     String(lien).startsWith("resultats:") ? onOuvrirResultats?.(String(lien).slice(10))
     : String(lien).startsWith("datab:") ? onRecherche?.({ datab_jeton: String(lien).slice(6) })

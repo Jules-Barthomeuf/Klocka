@@ -74,6 +74,13 @@ export function monterOffres(app) {
     ok(res, await M.lireLettre(req.params.id, { marque: req.query.marque || null }));
   }));
 
+  // L'extension a ouvert Klocka sur cette lettre (7 déc. 2026) : le pilote prend ce qu'il doit y écrire.
+  app.post('/api/offres/:id/pilote', wrap(async (req, res) => {
+    const user = admin(req, res);
+    if (!user) return;
+    ok(res, { plan: (await O()).prendrePlan(req.params.id, user) });
+  }));
+
   app.delete('/api/offres/:id', wrap(async (req, res) => {
     if (!admin(req, res)) return;
     const r = (await O()).supprimerLettre(req.params.id);

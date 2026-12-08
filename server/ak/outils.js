@@ -27,6 +27,9 @@ export function finDeBail(texte) {
   if (m) return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
   const MOIS = ['janvier', 'fevrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre'];
   const bas = t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  // Le jour écrit compte (7 déc. 2026 : « 14 septembre 2029 » devenait le 30/09/2029 dans l'offre) ; sans jour, la fin du mois.
+  m = bas.match(new RegExp(`\\b(\\d{1,2})(?:er)?\\s+(${MOIS.join('|')})\\s+(\\d{4})`));
+  if (m && +m[1] >= 1 && +m[1] <= 31) return new Date(Date.UTC(+m[3], MOIS.indexOf(m[2]), +m[1]));
   m = bas.match(new RegExp(`(${MOIS.join('|')})\\s+(\\d{4})`));
   if (m) return new Date(Date.UTC(+m[2], MOIS.indexOf(m[1]) + 1, 0));
   m = bas.match(/\b(20\d{2})\b/);

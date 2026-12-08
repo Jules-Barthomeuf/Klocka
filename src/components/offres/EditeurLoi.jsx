@@ -172,10 +172,10 @@ export default function EditeurLoi({ id = null, dealId = null, titre = null, onF
         {telechargement === "pdf" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />}PDF
       </button>
       {yousign && (
-        <button type="button" onClick={envoyerYousign} disabled={vierge || !data || !modele || !!telechargement}
+        <button type="button" data-pilote="yousign" onClick={envoyerYousign} disabled={vierge || !data || !modele || !!telechargement}
           title="Télécharge l'offre en PDF, puis ouvre Yousign"
           className={`${bouton} whitespace-nowrap bg-menthe text-sur-menthe hover:bg-menthe-survol max-md:hidden`}>
-          {telechargement === "yousign" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <PenLine className="h-3.5 w-3.5" />}Envoyer à Yousign
+          {telechargement === "yousign" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <PenLine className="h-3.5 w-3.5" />}<span><span className="max-[1100px]:hidden">Envoyer à </span>Yousign</span>
         </button>
       )}
       {onFermer && (
@@ -188,13 +188,13 @@ export default function EditeurLoi({ id = null, dealId = null, titre = null, onF
   );
   const bande = dansDossier && typeof document !== "undefined" ? document.getElementById("bande-dossier-droite") : null;
   return (
-    <div className={`flex h-full min-h-0 min-w-0 flex-col overflow-hidden ${surFond ? "" : "bg-rail"}`}>
+    <div data-loi={id || undefined} className={`flex h-full min-h-0 min-w-0 flex-col overflow-hidden ${surFond ? "" : "bg-rail"}`}>
       {dansDossier
         ? (bande ? createPortal(actions, bande) : null)
         : <BarreEditeur titre={titre || data?.lettre?.adresse || (vierge ? "Nouvelle lettre d'intention" : "Lettre d'intention")} statut={statut}
             mode={modele ? mode : null} onMode={setMode} actions={actions} />}
       {entete}
-      <div className="flex min-h-0 flex-1">
+      <div className="relative flex min-h-0 flex-1">
         {/* Le cadre ne défile pas : la fiche d'une source s'y pose à côté de l'élément survolé. */}
         <div ref={cadre} className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
           <div ref={defile} className="h-full overflow-y-auto" onScroll={() => survol && setSurvol(null)}>
@@ -218,7 +218,10 @@ export default function EditeurLoi({ id = null, dealId = null, titre = null, onF
           {mode === "sources" && source && <FicheSource source={source} ancre={survol.ancre} cadre={survol.cadre} />}
         </div>
         {mode === "edition" && choisi && data && modele && (
-          <PanneauLoi key={choisi} d={data} cible={choisi} sources={sources} onChamp={surChamp} onTexte={surTexte} onStyle={(st) => surStyle(choisi, st)} onFermer={() => setChoisi(null)} />
+          // Page étroite (le panneau de l'extension ouvert à côté, 7 déc. 2026) : par-dessus la lettre, qui garde sa largeur.
+          <div className="h-full flex-none max-[1360px]:absolute max-[1360px]:inset-y-0 max-[1360px]:right-0 max-[1360px]:z-10 max-[1360px]:bg-panel-solid">
+            <PanneauLoi key={choisi} d={data} cible={choisi} sources={sources} onChamp={surChamp} onTexte={surTexte} onStyle={(st) => surStyle(choisi, st)} onFermer={() => setChoisi(null)} />
+          </div>
         )}
       </div>
     </div>
@@ -283,7 +286,7 @@ function ChampPanneau({ cle, valeur, source, onChamp }) {
   return (
     <label className="flex flex-col gap-1">
       <span className="text-[12.5px] text-ardoise">{LIBELLES[cle] || cle}</span>
-      <input type={DATES.has(cle) ? "date" : "text"} inputMode={NOMBRES.has(cle) ? "decimal" : undefined} value={v} onChange={(e) => setV(e.target.value)} onBlur={garder}
+      <input data-champ={cle} type={DATES.has(cle) ? "date" : "text"} inputMode={NOMBRES.has(cle) ? "decimal" : undefined} value={v} onChange={(e) => setV(e.target.value)} onBlur={garder}
         onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} placeholder={source?.nature === "modele" ? source.origine.replace(/^[^:]+:\s*/, "") : "À compléter"}
         className="h-9 rounded-[10px] border border-trait bg-surface px-3 text-[13.5px] text-encre outline-none placeholder:text-brume focus:border-menthe max-md:text-[16px]" />
       {source && source.nature !== "a_remplir" && <span className="text-[11.5px] text-brume">{source.detail}</span>}

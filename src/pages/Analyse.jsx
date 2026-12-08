@@ -702,7 +702,8 @@ export default function Analyse() {
             </AnimatePresence>
           </div>
         )}
-        <div ref={gaucheRef} id="bande-dossier-gauche" className="flex flex-none items-center gap-1" />
+        {/* Dans l'Offre, page étroite (l'extension ouverte à côté, 7 déc. 2026) : le nom s'efface, les boutons tiennent. */}
+        <div ref={gaucheRef} id="bande-dossier-gauche" className={`flex flex-none items-center gap-1 ${etapesEnRond ? "max-[1360px]:hidden" : ""}`} />
         <span aria-hidden className="flex-1" />
         {/* Les flèches au bord droit des tableaux (12 nov. 2026, Jules) : la marge du dossier (32 px) et celle de la colonne des étapes (56 px). */}
         <div ref={droiteRef} id="bande-dossier-droite" className="flex flex-none items-center gap-2" />

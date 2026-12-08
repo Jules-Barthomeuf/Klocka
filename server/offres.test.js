@@ -109,8 +109,13 @@ test('depuis la page Offres : la lettre s\'ouvre à droite, sans notification', 
   assert.equal(Records.list('Notification').length, avant, 'pas de notification');
 });
 
-test("le modèle : rien de choisi, deux versions ; choisi, Word et PDF le suivent", async () => {
+test("le modèle : le classique d'office ; « Changer de modèle » montre les deux versions ; choisi, Word et PDF le suivent", async () => {
   let d = await O.lireLettre(id);
+  assert.equal(d.lettre.modele, 'classique');
+  assert.equal(d.versions, undefined, 'rien à choisir en arrivant');
+  assert.equal(O.modeleDe({}), 'classique', "une lettre d'avant, sans modèle, non plus");
+  O.modifierLettre(id, { modele: null });
+  d = await O.lireLettre(id);
   assert.equal(d.lettre.modele, null);
   assert.deepEqual(Object.keys(d.versions), ['classique', 'menthe']);
   assert.equal(d.versions.menthe.blocs.find((b) => b.cle === 'h-offre').num, '01');
@@ -205,4 +210,50 @@ test("l'étape Offre d'un dossier : la lettre vierge part du dossier et s'y ratt
   assert.equal(d.sources_champs.prix.nature, 'main');
   assert.match(d.sources_champs.prix.origine, /150[\s\u202f]000 €/);
   assert.equal(d.sources_champs.validite.nature, 'modele');
+});
+
+// Le pilote (7 déc. 2026) : sur un dossier, la lettre naît avec ce qu'il sait, et l'écran y écrit ce qui a été dit.
+test("depuis un écran qui sait le montrer : la lettre attend ce que le pilote va écrire, une correction passe toujours par le chat", async () => {
+  const deal = Records.create('Deal', { deal_id: 'D-PILOTE', etape_max: 4, titre: 'Cookietelier Nice', lots: [{ lot: { adresse: { valeur: { rue: '1 avenue Mirabeau', code_postal: '06000', ville: 'Nice' } }, prix_fai: { valeur: 220000 }, surface_m2: { valeur: 40 } } }] });
+  const ecran = { message: { ...APP.message, pilote: true } };
+  const manque = await executerOutil({ name: 'rediger_loi', input: { deal_id: deal.deal_id } }, JULES, ecran);
+  assert.equal(manque.ok, false, "sans acquéreur, rien ne se lance");
+  assert.equal(manque.pilote, undefined);
+  const r = await executerOutil({ name: 'rediger_loi', input: { deal_id: deal.deal_id, acquereur_nom: 'Olivier LUCCIONI', prix: 200000 } }, JULES, ecran);
+  assert.equal(r.ok, true, r.error);
+  assert.deepEqual(r.pilote.champs, { acquereur_nom: 'Olivier LUCCIONI', prix: 200000 });
+  assert.equal(r.pilote.deal_id, 'D-PILOTE');
+  const avant = (await O.lireLettre(r.loi_id)).lettre;
+  assert.equal(avant.champs.surface_m2, 40);
+  assert.equal(avant.champs.acquereur_nom, undefined);
+  assert.equal(avant.champs.prix, undefined, "le prix du dossier ne passe pas pour celui de l'offre");
+  const c = await executerOutil({ name: 'rediger_loi', input: { loi_id: r.loi_id, acquereur_nom: 'Olivier LUCCIONI', prix: 190000 } }, JULES, ecran);
+  assert.equal(c.pilote, undefined);
+  assert.equal((await O.lireLettre(r.loi_id)).lettre.champs.prix, 190000);
+  // L'étape Offre encore fermée : on le dit, et aucune lettre ne naît.
+  Records.create('Deal', { deal_id: 'D-FERME', etape_max: 2, titre: 'Sans fiche', lots: [{ lot: { adresse: { valeur: { rue: '2 rue Neuve', ville: 'Nice' } } } }] });
+  const nb = O.listerLettres().length;
+  const ferme = await executerOutil({ name: 'rediger_loi', input: { deal_id: 'D-FERME', acquereur_nom: 'Claire FONTAINE', prix: 100000 } }, JULES, ecran);
+  assert.equal(ferme.ok, false);
+  assert.match(ferme.error, /étape Offre/);
+  assert.equal(O.listerLettres().length, nb);
+});
+
+test("la fin du bail garde son jour quand il est écrit en lettres", async () => {
+  const { finDeBail } = await import('./ak/outils.js');
+  const iso = (t) => finDeBail(t).toISOString().slice(0, 10);
+  assert.equal(iso('14 septembre 2029'), '2029-09-14');
+  assert.equal(iso('1er janvier 2028'), '2028-01-01');
+  assert.equal(iso('janvier 2028'), '2028-01-31');
+});
+
+test("demandée depuis l'extension, l'offre attend le pilote dans Klocka : son plan se prend une fois, par la même personne", async () => {
+  const ecran = { message: { ...APP.message, pilote: true, page: 'extension' } };
+  // Sans dossier : la lettre s'ouvrira dans la page Offres.
+  const r = await executerOutil({ name: 'rediger_loi', input: { ...OFFRE, adresse_bien: '8 rue Paradis, 13001 Marseille' } }, JULES, ecran);
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.pilote.deal_id, null);
+  assert.equal(O.prendrePlan(r.loi_id, { email: 'coralie.g@klocka.immo' }), null);
+  assert.equal(O.prendrePlan(r.loi_id, JULES).champs.prix, 200000);
+  assert.equal(O.prendrePlan(r.loi_id, JULES), null);
 });

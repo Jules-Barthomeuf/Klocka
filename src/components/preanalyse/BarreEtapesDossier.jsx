@@ -157,7 +157,7 @@ export default function BarreEtapesDossier({ vueParDefaut = null, dansLaPage = f
           <div key={e.id} className="relative">
             {/* Le fil qui relie les repères, jusqu'à l'étape suivante (parties de l'Analyse comprises). */}
             {e.id !== ETAPES[ETAPES.length - 1].id && <span aria-hidden className="k-fil-etapes absolute bottom-[-2px] left-[20px] top-[29px] w-px bg-trait" />}
-            <button type="button" disabled={occupe} aria-current={eclairee ? "page" : undefined} onClick={() => aller(e.id)}
+            <button type="button" data-etape={e.id} disabled={occupe} aria-current={eclairee ? "page" : undefined} onClick={() => aller(e.id)}
               className={`relative flex h-10 w-full items-center gap-3 rounded-[12px] px-[11px] text-left text-[15px] transition-colors hover:bg-ctl ${eclairee ? "font-semibold text-encre" : ouverte ? "text-encre" : "text-craie hover:text-encre"}`}
               style={{ background: "transparent" }}>
               {eclairee && <Surlignage />}

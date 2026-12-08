@@ -181,7 +181,7 @@ export async function repondreApp({ texte, historique = [], user, surEtape = nul
   const espace = `app:${String(user?.email || 'inconnu').toLowerCase()}`;
   const prenom = String(user?.full_name || user?.email || 'Quelqu’un').split(/[ @]/)[0];
   const aujourdhui = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' });
-  const message = { espace, auteur: { nom: user?.email || null, affiche: prenom }, texte, pieces, groupe: false, page: contexte?.page || null };
+  const message = { espace, auteur: { nom: user?.email || null, affiche: prenom }, texte, pieces, groupe: false, page: contexte?.page || null, pilote: contexte?.pilote === true };
   const { blocs: natifs, lues } = blocsNatifs(pieces);
   // Les autres pièces (Excel, CSV, Word, PowerPoint…) vont dans le bac à sable du code (13 oct. 2026).
   const { deposerPourCode, OUTIL_CODE } = await import('../llm.js');
@@ -423,9 +423,9 @@ ASSETS DISPONIBLES :\n${resumeAssets()}`;
   // Une LOI rédigée sur la page Offres : elle est déjà ouverte à droite.
   // Sous la réponse, ses sources : d'où vient chaque champ, à ouvrir sans quitter la page.
   let sources = null;
-  const loi = contexte?.page === 'offres' ? actions.find((a) => a.name === 'rediger_loi' && a.resultat?.nouvelle) : null;
+  const loi = contexte?.page === 'offres' ? actions.find((a) => a.name === 'rediger_loi' && a.resultat?.nouvelle && !a.resultat?.pilote) : null;
   if (loi) {
-    reponse = 'Voici votre LOI rédigée, en deux modèles à droite : choisissez celui que vous préférez. Vous pourrez ensuite l’éditer directement, ou me dire ci-dessous ce qu’il faut changer.';
+    reponse = 'Votre LOI est prête, à droite. Éditez-la directement, ou dites-moi ci-dessous ce qu’il faut changer.';
     try {
       const { sourcesDe } = await import('../offres.js');
       const liste = await sourcesDe(loi.resultat.loi_id);

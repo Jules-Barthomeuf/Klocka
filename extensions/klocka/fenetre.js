@@ -54,7 +54,7 @@ let r = null;
 // Les frises dépliées.
 const deplies = new Set();
 
-const cleChat = () => `chat:${onglet?.id}:${ou?.cle}`;
+const cleChat = () => (ou?.cle === "libre" ? "chat:panneau:libre" : `chat:${onglet?.id}:${ou?.cle}`);
 const envoyer = (quoi, plus = {}) => api.runtime.sendMessage({ quoi, tabId: onglet.id, lieu: ou?.cle, ...plus });
 
 async function lieuOuvert() {
@@ -338,7 +338,8 @@ function ouverture(occupe) {
 // petite flèche à gauche de la roue pour revenir ; pas d'onglets sous Klocka : épuré au maximum. » L'accueil montre les
 // quatre modes, celui qui va avec la page en pervenche ; « Ouvrir directement » (messageries, visios) saute l'accueil.
 // `mode:<onglet>` vaut le mode choisi, ou « accueil » après la flèche (l'ouverture directe ne repasse pas par-dessus).
-const cleMode = () => `mode:${onglet?.id}`;
+// Le panneau garde son mode d'un onglet à l'autre.
+const cleMode = () => (panneau ? "mode:panneau" : `mode:${onglet?.id}`);
 let ouBrut = null;
 // L'accueil affiché (sa sorte de page et son site), pour la saisie : écrire y part à l'Assistant, ou nomme le client d'une visio.
 let accueilGenre = null;
@@ -370,7 +371,7 @@ $("fil-klocka").addEventListener("click", retourAccueil);
 $("feedback").addEventListener("click", async () => {
   const { base } = await reglages();
   await onglets.create({ url: `${base.replace(/\/+$/, "")}/Feedback` });
-  if (!dansPage) window.close();
+  if (!dansPage && !panneau) window.close();
 });
 $("nouveau").addEventListener("click", () => envoyer("effacer"));
 
@@ -559,7 +560,7 @@ async function ouvrirVisio(site, { auto = false, type = null, client = null } = 
     // Le panneau latéral reste ouvert, sur l'accueil ; la fenêtre surgissante ou à part se ferme.
     // Dans la page, le panneau reprend sa place tout seul ; sinon la fenêtre s'efface, puis se ferme, pendant que le
     // panneau glisse dans la page (29 nov. 2026, Jules : « une transition smooth »).
-    if (!dansPage) { document.body.classList.add("sortie"); setTimeout(() => window.close(), 160); }
+    if (!dansPage && !panneau) { document.body.classList.add("sortie"); setTimeout(() => window.close(), 160); }
     return true;
   } catch (e) {
     // Ouvert d'office sans l'accès à la page : l'accueil s'affiche, le clic sur Visio redemandera l'accès.
@@ -582,7 +583,7 @@ async function dessiner() {
       fil.replaceChildren(...m.flat().filter(Boolean));
       fil.classList.toggle("plein", modeCourant === "notes" || !modeCourant);
       // L'accueil dans la fenêtre de la barre : elle se règle sur sa hauteur (ni vide dessous, ni barre de défilement).
-      const compact = !modeCourant && !seule && !dansPage && !!fil.querySelector(".accueil");
+      const compact = !modeCourant && !seule && !dansPage && !panneau && !!fil.querySelector(".accueil");
       document.body.classList.toggle("compact", compact);
       $("saisie").classList.toggle("cachee", !saisie.ouverte);
       $("texte").disabled = saisie.occupe;
@@ -613,6 +614,8 @@ async function construire(m, lieu) {
   let { [cleMode()]: mode } = await etats.get(cleMode());
   if (mode === "visio") mode = null;
   if (mode === "accueil") mode = null;
+  // Le panneau a suivi la personne hors de la messagerie : il revient à l'accueil.
+  if (panneau && mode === "message" && genre !== "message") mode = null;
   modeCourant = mode;
   $("retour").hidden = !mode;
   $("fil-mode").textContent = { message: "Message", notes: "Notes", calculatrice: "Calculatrice" }[mode] || "Assistant";
@@ -716,14 +719,16 @@ api.storage.onChanged.addListener((changes) => { if (Object.keys(changes).some((
 // dans une fenêtre à part ». La fenêtre de la barre, le navigateur ne la laisse ni déplacer ni agrandir (800 × 600 au
 // plus) ; la fenêtre à part se déplace et se redimensionne, et garde sa taille et sa place.
 const seule = new URLSearchParams(location.search).has("seule");
-// Le panneau latéral du navigateur (29 nov. 2026) : il reste ouvert et suit l'onglet actif de sa fenêtre.
+// Le panneau latéral du navigateur (retiré le 29 nov., revenu le 7 déc. 2026 à la demande de Jules) : il reste ouvert et
+// suit l'onglet actif de sa fenêtre.
+const panneau = new URLSearchParams(location.search).has("panneau");
 // Dans la page même, à la place du panneau visio (sa flèche « Revenir aux modes ») : l'onglet est celui du panneau.
 const dansPage = new URLSearchParams(location.search).has("dansPage");
 const ZOOMS = [0.8, 0.9, 1, 1.1, 1.2, 1.35, 1.5];
 let zoom = 1;
 function appliquerZoom() {
   document.documentElement.style.zoom = String(zoom);
-  if (seule || dansPage) {
+  if (seule || dansPage || panneau) {
     document.body.style.width = `${window.innerWidth / zoom}px`;
     document.body.style.height = `${window.innerHeight / zoom}px`;
   } else {
@@ -828,9 +833,11 @@ $("appel").addEventListener("click", async () => {
   const hauteur = Math.min(900, screen.availHeight - 40);
   const r = await api.runtime.sendMessage({ quoi: "appel:ouvrir", largeur, hauteur, gauche: Math.round((screen.availWidth - largeur) / 2), haut: Math.round((screen.availHeight - hauteur) / 2) }).catch((e) => ({ error: e?.message || String(e) }));
   if (r?.error) { fil.replaceChildren(ecranCentre(`La fenêtre d'appel ne s'est pas ouverte : ${r.error}`)); return; }
-  if (!dansPage) window.close();
+  if (!dansPage && !panneau) window.close();
 });
-if (dansPage) window.addEventListener("resize", appliquerZoom);
+if (dansPage || panneau) window.addEventListener("resize", appliquerZoom);
+// Le navigateur donne déjà une croix au panneau.
+$("fermer").hidden = panneau;
 if (seule) {
   window.addEventListener("resize", appliquerZoom);
   // La place et la taille de la fenêtre à part, gardées pour la prochaine fois.
@@ -852,6 +859,21 @@ const voulu = Number(new URLSearchParams(location.search).get("onglet"));
 onglet = voulu ? await onglets.get(voulu) : (await onglets.query({ active: true, currentWindow: true }))[0];
 zoom = ZOOMS.includes((await api.storage.local.get("zoom")).zoom) ? (await api.storage.local.get("zoom")).zoom : 1;
 appliquerZoom();
-if (seule || dansPage) document.body.classList.add("seule");
+if (seule || dansPage || panneau) document.body.classList.add("seule");
+if (panneau) {
+  // La fenêtre du panneau : un onglet choisi dans une autre ne le concerne pas.
+  const fenetre = onglet?.windowId;
+  const suivre = async (id) => {
+    const t = await onglets.get(id).catch(() => null);
+    if (!t?.active || t.windowId !== fenetre) return;
+    const autre = t.id !== onglet?.id || t.url !== onglet?.url;
+    onglet = t;
+    sansLire = false;
+    // Les Notes ne dépendent pas de la page : les redessiner ferait perdre le curseur.
+    if (autre && modeCourant !== "notes" && modeCourant !== "calculatrice") dessiner();
+  };
+  api.tabs.onActivated.addListener(({ tabId, windowId }) => { if (windowId === fenetre) suivre(tabId); });
+  api.tabs.onUpdated.addListener((id, change) => { if (change.status === "complete" && id === onglet?.id) { scriptsTentes.delete(id); suivre(id); } });
+}
 await dessiner();
 zone.focus();

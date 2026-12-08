@@ -116,7 +116,7 @@ export function monterFicheDossier(app) {
     const texte = String(req.body?.texte || '').trim().slice(0, 4000);
     if (!texte) return refus(res, { error: 'Le message est vide.' });
     const c = req.body?.contexte && typeof req.body.contexte === 'object' ? req.body.contexte : {};
-    const contexte = { page: 'extension', moi: String(user.full_name || user.email || ''), canal: ['mail', 'chat', 'libre'].includes(c.canal) ? c.canal : 'whatsapp', titre: String(c.titre || '').slice(0, 200), fil: String(c.fil || '').slice(0, 60000), brouillon: String(c.brouillon || '').slice(0, 8000), conversations: Array.isArray(c.conversations) ? c.conversations.slice(0, 60).map(String) : [] };
+    const contexte = { page: 'extension', pilote: c.pilote === true, moi: String(user.full_name || user.email || ''), canal: ['mail', 'chat', 'libre'].includes(c.canal) ? c.canal : 'whatsapp', titre: String(c.titre || '').slice(0, 200), fil: String(c.fil || '').slice(0, 60000), brouillon: String(c.brouillon || '').slice(0, 8000), conversations: Array.isArray(c.conversations) ? c.conversations.slice(0, 60).map(String) : [] };
     // Le mail ouvert dans Gmail (30 nov. 2026) : sa boîte, son fil et ses pièces jointes, pour lire une pièce.
     if (contexte.canal === 'mail') {
       const id = (v) => (/^[0-9a-zA-Z_-]{6,40}$/.test(String(v || '')) ? String(v) : null);
@@ -146,7 +146,9 @@ export function monterFicheDossier(app) {
       }));
       // `memoire` : ce que ses outils ont lu, qui revient avec l'historique au message suivant (comme dans la plateforme).
       const reconnu = contexte.dossier ? { client: contexte.dossier.client?.nom || null, biens: contexte.dossier.biens.map((b) => ({ nom: b.nom, projet_id: b.projet_id, deal_id: b.deal_id })) } : null;
-      flux.fin({ texte: resultat.texte, outils: resultat.outils, memoire: resultat.memoire || null, reconnu });
+      // Une tâche à faire à l'écran (7 déc. 2026, Jules) : l'extension ouvre Klocka, le pilote y travaille.
+      const pilote = (resultat.actions || []).find((x) => x.resultat?.pilote)?.resultat.pilote || null;
+      flux.fin({ texte: resultat.texte, outils: resultat.outils, memoire: resultat.memoire || null, reconnu, ...(pilote ? { piloter: pilote.loi_id } : {}) });
       // Pour le Suivi : une demande sur un brouillon déjà dans la case est une régénération ; un brouillon posé compte.
       try { (await import('../extension-adoption.js')).noterDemande(user, { canal: contexte.canal, regeneration: !!String(c.brouillon || '').trim(), brouillon_pose: (resultat.outils || []).includes('poser_brouillon') }); } catch { /* le suivi ne bloque rien */ }
     } catch (e) {

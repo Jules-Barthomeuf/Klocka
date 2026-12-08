@@ -12,6 +12,10 @@ Il faut être connecté à Klocka dans le même navigateur, avec un compte de l'
 
 ## Ouvrir l'assistant
 
+Depuis la 1.9.0 (7 déc. 2026), l'icône ouvre un panneau à côté de la page. Chrome le met à droite. Firefox le met à gauche
+tant qu'on ne l'a pas déplacé : dans ses réglages de barre latérale, la passer à droite, une fois pour toutes (une
+extension ne peut pas le faire). Safari garde la petite fenêtre.
+
 L'icône Klocka est dans la barre (Firefox l'y pose ; dans Chrome, l'épingler depuis la pièce de puzzle), et
 **Option + K** (Alt + K sur PC) ouvre l'assistant depuis n'importe quelle page. Dans WhatsApp Web, Gmail et Google
 Chat, **Cmd + K** (Ctrl + K sur PC) l'ouvre aussi : c'est la page qui l'écoute (raccourci.js), Firefox ne laissant pas

@@ -55,6 +55,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { UserProvider, useUser } from "@/components/providers/UserProvider";
 import VeilleAlx from "@/components/alx/VeilleAlx";
 import AgentProjet from "@/components/projet/AgentProjet";
+import Pilote from "@/components/pilote/Pilote";
 import AssistantFlottant from "@/components/AssistantFlottant";
 import FeedbackSurvol from "@/components/FeedbackSurvol";
 import RecordEquipe from "@/components/RecordEquipe";
@@ -920,6 +921,8 @@ export default function Layout(props) {
       <VeilleAlx />
       {/* L'agent qui rentre un projet, en bas à gauche de toutes les pages (13 nov. 2026, Jules). */}
       <AgentProjet />
+      {/* L'assistant qui travaille à l'écran, sous les yeux de la personne (7 déc. 2026, Jules). */}
+      <Pilote />
     </UserProvider>
   );
 }

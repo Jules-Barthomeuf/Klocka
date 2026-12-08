@@ -14,7 +14,7 @@ const norm = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toL
 
 /** Ouvre l'étape Offre d'un dossier (la vue que le dossier relit en arrivant). */
 export function ouvrirOffreDuDossier(navigate, dealId) {
-  try { sessionStorage.setItem(`klocka_vue_${dealId}`, "offre"); } catch { /* le dossier s'ouvre sur son étape */ }
+  try { sessionStorage.setItem(`klocka_vue_${dealId}`, JSON.stringify({ vue: "offre", le: new Date().toISOString() })); } catch { /* le dossier s'ouvre sur son étape */ }
   navigate(`/Dossiers?deal_id=${encodeURIComponent(dealId)}`);
 }
 

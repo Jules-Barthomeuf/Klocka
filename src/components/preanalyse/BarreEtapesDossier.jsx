@@ -173,7 +173,7 @@ export default function BarreEtapesDossier({ vueParDefaut = null, dansLaPage = f
                       // La partie s'éclaire quand on est dans l'Analyse ; ailleurs, la liste reste là, sans choix.
                       const choisie = vue === "analyse" && partie === p.cle;
                       return (
-                        <button key={p.cle} type="button" onClick={() => choisirPartie(p.cle)} aria-current={choisie ? "page" : undefined}
+                        <button key={p.cle} type="button" data-partie={p.cle} onClick={() => choisirPartie(p.cle)} aria-current={choisie ? "page" : undefined}
                           className={`relative flex h-[34px] w-full items-center rounded-[10px] pl-3 pr-2.5 text-left text-[14px] transition-colors ${choisie ? "font-semibold text-encre" : "text-ardoise hover:bg-ctl hover:text-encre"}`}
                           style={{ background: "transparent" }}>
                           {choisie && <Surlignage arrondi="rounded-[10px]" />}

@@ -7,6 +7,7 @@ import { base44 } from "@/api/base44Client";
 import { EN_APERCU } from "@/lib/apercu";
 import { Arret, creerGestes } from "@/lib/pilote-gestes";
 import { ecrireOffre, finirSansEcran } from "@/lib/pilote-offre";
+import { laisserEnAttente, verserDataRoom } from "@/lib/pilote-dataroom";
 import "./pilote.css";
 
 // Le pilote (7 déc. 2026, Jules : « je veux le voir exécuter des tâches, c'est ça le rendu magique » ; « qu'on puisse
@@ -14,7 +15,10 @@ import "./pilote.css";
 // va d'un bouton à l'autre et écrit dans la page. En bas, ce qu'il fait et « Arrêter » (Échap aussi). Posé par le Layout,
 // il reste d'une page à l'autre. Une tâche s'ajoute dans TACHES ; on la lance par l'événement « klocka:piloter ».
 
-const TACHES = { offre: { faire: ecrireOffre, secours: finirSansEcran, secouru: "L'offre est enregistrée, mais je n'ai pas pu la remplir à l'écran." } };
+const TACHES = {
+  offre: { faire: ecrireOffre, secours: finirSansEcran, secouru: "L'offre est enregistrée, mais je n'ai pas pu la remplir à l'écran." },
+  dataroom: { faire: verserDataRoom, secours: laisserEnAttente, secouru: "Les pièces sont dans le Drive, pas encore dans la Data Room : « Importer depuis Google Drive »." },
+};
 
 const REPOS = { etat: null, annonce: false, texte: "", x: 0, y: 0, clic: false, cadre: null };
 
@@ -67,6 +71,16 @@ export default function Pilote() {
   // L'extension a ouvert Klocka sur une tâche (« ?piloter= ») : on prend ce qu'il faut écrire, une fois, et on commence.
   const { pathname, search } = useLocation();
   const prise = useRef(null);
+  // « Oui, dans la plateforme » (8 déc. 2026) : l'extension ouvre le dossier sur l'import qui attend (« ?verser=1 »).
+  useEffect(() => {
+    const p = new URLSearchParams(search);
+    const deal = p.get("deal_id");
+    if (EN_APERCU || p.get("verser") !== "1" || !deal || prise.current === `verser:${deal}`) return;
+    prise.current = `verser:${deal}`;
+    p.delete("verser");
+    aller.current({ pathname, search: p.toString() }, { replace: true });
+    window.dispatchEvent(new CustomEvent("klocka:piloter", { detail: { tache: "dataroom", deal_id: deal } }));
+  }, [pathname, search]);
   useEffect(() => {
     const id = EN_APERCU ? null : new URLSearchParams(search).get("piloter");
     if (!id || prise.current === id) return;

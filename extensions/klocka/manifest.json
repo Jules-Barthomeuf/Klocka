@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Klocka",
-  "version": "1.9.0",
+  "version": "1.11.1",
   "description": "Écrire la réponse au message ouvert dans Gmail, WhatsApp Web ou Google Chat, ranger une conversation sur les fiches de Klocka, et suivre le questionnaire de découverte pendant une visio Google Meet ou Teams. Rien ne part sans vous.",
   "permissions": [
     "storage",
@@ -16,6 +16,8 @@
     "https://teams.live.com/*",
     "https://teams.microsoft.com/*",
     "https://meet.google.com/*",
+    "https://yousign.app/*",
+    "https://drive.google.com/*",
     "http://localhost/*",
     "http://127.0.0.1/*",
     "https://klocka.immo/*",
@@ -116,6 +118,40 @@
         "apparence.js",
         "etoiles.js",
         "visio.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "http://localhost/*",
+        "http://127.0.0.1/*",
+        "https://klocka.immo/*",
+        "https://*.klocka.immo/*"
+      ],
+      "js": [
+        "relais.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://yousign.app/*"
+      ],
+      "js": [
+        "apparence.js",
+        "calque.js",
+        "yousign.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://drive.google.com/drive/*"
+      ],
+      "js": [
+        "apparence.js",
+        "calque.js",
+        "drive.js"
       ],
       "run_at": "document_idle"
     }

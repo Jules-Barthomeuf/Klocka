@@ -419,6 +419,13 @@ export async function dossiersDesProjets(compteEmail) {
 }
 
 /** Crée (ou retrouve, au même nom) un dossier dans « Klocka Projets ». */
+/** « Klocka Projets » seul, sans la liste de ses dossiers : où l'extension ouvre le Drive dès la demande (8 déc. 2026). */
+export async function racineDesProjets(compteEmail) {
+  const token = await accessTokenFor(await compteDriveEffectif(compteEmail));
+  const { dossier } = await assurerDossierProjets(token);
+  return { id: dossier.id, url: dossier.webViewLink || `https://drive.google.com/drive/folders/${dossier.id}` };
+}
+
 export async function creerDossierProjet(compteEmail, nom) {
   const account = await compteDriveEffectif(compteEmail);
   const token = await accessTokenFor(account);
@@ -551,7 +558,8 @@ export async function telechargerFichier(compteEmail, fileId, { propre = false }
  * @param {{ titre: string, dossierId?: string|null, groupes: Array<{ sousDossier: string, fichiers: Array<{ id, nom, buffer, mime }> }>, contexte?: string|null }} options
  * @returns {{ folder_id, folder_url, compte, liens: Record<string, { drive_file_id, drive_url, deja?: boolean }>, erreurs: string[] }}
  */
-export async function rangerDataRoom(compteEmail, { titre, dossierId = null, groupes = [], contexte = null }) {
+// `surFichier({ id, deja, erreur })` : chaque pièce dès qu'elle est posée, pour qui regarde le rangement se faire (8 déc. 2026).
+export async function rangerDataRoom(compteEmail, { titre, dossierId = null, groupes = [], contexte = null, surFichier = null }) {
   const account = await compteDriveEffectif(compteEmail);
   const token = await accessTokenFor(account);
   const { dossier: racine, driveId } = await assurerDossierProjets(token);
@@ -580,11 +588,13 @@ export async function rangerDataRoom(compteEmail, { titre, dossierId = null, gro
         const f = g.fichiers[k++];
         try {
           const deja = presents.get(String(f.nom).toLowerCase());
-          if (deja) { liens[f.id] = { drive_file_id: deja.id, drive_url: deja.webViewLink || null, deja: true }; continue; }
+          if (deja) { liens[f.id] = { drive_file_id: deja.id, drive_url: deja.webViewLink || null, deja: true }; surFichier?.({ id: f.id, deja: true }); continue; }
           const u = await uploaderFichier(token, { nom: f.nom, buffer: f.buffer, mime: f.mime, parentId: sous.id });
           liens[f.id] = { drive_file_id: u.id, drive_url: u.webViewLink || null };
+          surFichier?.({ id: f.id });
         } catch (e) {
           erreurs.push(`${f.nom} : ${e?.message || e}`);
+          surFichier?.({ id: f.id, erreur: true });
         }
       }
     };

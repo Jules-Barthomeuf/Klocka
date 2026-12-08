@@ -71,7 +71,7 @@ export default function BoutonImportDrive({ dossier, onFait = null }) {
   const { ouvrir, envoi, enCours, fenetre, fermer } = useOuvrirGoogleDrive(dealId);
   return (
     <>
-      <button type="button" onClick={() => ouvrir()} disabled={envoi}
+      <button type="button" data-pilote="import-drive" data-import={enCours?.statut || undefined} onClick={() => ouvrir()} disabled={envoi}
         className="k-btn k-btn--principal flex-none !text-[14px] !font-medium disabled:opacity-70">
         {(envoi || enCours?.statut === "lecture") && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
         {enCours && enCours.statut !== "erreur" ? (enCours.statut === "pret" ? "Import Drive à valider" : "Import Drive en cours") : "Importer depuis Google Drive"}
@@ -498,7 +498,7 @@ export function Relecture({ imp, cases, base, onRecommencer, onFini, onFermer = 
       <Pied>
         <button type="button" onClick={onRecommencer} disabled={valider.isPending} className="text-[13.5px] text-ardoise transition-colors hover:text-alerte" style={{ background: "transparent" }}>Tout annuler</button>
         <span className="flex-1" />
-        <button type="button" onClick={() => valider.mutate()} disabled={!gardes.length || valider.isPending} className={BOUTON}>
+        <button type="button" data-pilote="valider-import" onClick={() => valider.mutate()} disabled={!gardes.length || valider.isPending} className={BOUTON}>
           {valider.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Ajouter {pluriel(gardes.length, "pièce")} à la Data Room
         </button>
       </Pied>

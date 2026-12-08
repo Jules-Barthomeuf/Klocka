@@ -81,6 +81,20 @@ export function monterOffres(app) {
     ok(res, { plan: (await O()).prendrePlan(req.params.id, user) });
   }));
 
+  // La signature sur Yousign (8 déc. 2026) : qui signe, puis la lettre et la place de la case pour l'extension.
+  app.get('/api/offres/:id/signataire', wrap(async (req, res) => {
+    if (!admin(req, res)) return;
+    const s = await (await import('../offres-signature.js')).signataireDe(req.params.id);
+    if (!s) return res.status(404).json({ error: 'LOI introuvable.' });
+    ok(res, s);
+  }));
+  app.get('/api/offres/:id/a-signer', wrap(async (req, res) => {
+    if (!admin(req, res)) return;
+    const f = await (await import('../offres-signature.js')).lettreASigner(req.params.id, { base: `http://127.0.0.1:${PORT}` });
+    if (!f) return res.status(404).json({ error: 'LOI introuvable.' });
+    ok(res, f);
+  }));
+
   app.delete('/api/offres/:id', wrap(async (req, res) => {
     if (!admin(req, res)) return;
     const r = (await O()).supprimerLettre(req.params.id);

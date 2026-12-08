@@ -1853,6 +1853,8 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
       const loiNeuve = (r.actions || []).find((a) => a.name === "rediger_loi" && a.resultat?.nouvelle && a.resultat?.loi_id)?.resultat.loi_id;
       // Sur un dossier (7 déc. 2026, Jules : « on voit l'écran ») : le pilote ouvre le dossier et remplit la lettre.
       const aPiloter = (r.actions || []).find((a) => a.resultat?.pilote)?.resultat.pilote || null;
+      const aSigner = (r.actions || []).find((a) => a.resultat?.signer)?.resultat.signer;
+      if (aSigner) window.dispatchEvent(new CustomEvent("klocka:signer", { detail: { loi_id: aSigner } }));
       if (aPiloter) piloteALancer.current = aPiloter;
       else if (loiNeuve && !/^\/(Offres|Dossiers)/i.test(window.location.pathname)) loiAOuvrir.current = loiNeuve;
       const recits = (r.actions || []).filter((a) => a.name === "noter_appel" && a.resultat?.ok && a.resultat?.echange_id && !a.resultat?.rien_de_nouveau).map((a) => a.resultat.echange_id);

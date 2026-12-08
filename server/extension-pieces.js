@@ -40,10 +40,16 @@ export const OUTILS_PIECES = [
     },
   },
 ];
+OUTILS_PIECES.push({
+  name: 'mettre_dans_le_drive',
+  description: "Range les pièces jointes du mail ouvert dans le Google Drive du bien (« mets ces documents dans le Drive », « rentre ça dans le Drive », « range la data room »). Trouve ou crée le bon dossier « ADRESSE - VILLE » dans Klocka Projets, lit chaque pièce, la nomme et la met dans son sous-dossier (Bail, Diagnostics, PV d'AG…). Part tout de suite : l'écran montre le Drive se remplir, puis demande s'il faut aussi les mettre dans la plateforme. Toutes les pièces du fil par défaut ; `noms` pour quelques-unes seulement ; `deal_id` si la personne nomme un dossier Klocka. Jamais si elle dit de ne pas les y mettre. Pas pour une seule pièce à mettre dans un dossier Klocka sans Drive : ranger_piece_jointe.",
+  input_schema: { type: 'object', properties: { noms: { type: 'array', items: { type: 'string' }, description: 'facultatif : seulement ces pièces' }, deal_id: { type: 'string', description: 'facultatif : le dossier Klocka de ce bien' } } },
+});
 const NOMS = new Set(OUTILS_PIECES.map((o) => o.name));
 export const estOutilPiece = (nom) => NOMS.has(nom);
 export const LIBELLES_PIECES = {
   lire_piece_jointe: (i) => (i?.nom ? `Je lis la pièce jointe « ${propre(i.nom, 60)} »${i.pages ? `, pages ${propre(i.pages, 12)}` : ''}` : 'Je regarde les pièces jointes du mail'),
+  mettre_dans_le_drive: () => 'Je prends les pièces du mail pour le Drive',
   ranger_piece_jointe: (i) => `Je range « ${propre(i?.nom, 60)} » dans le dossier`,
 };
 
@@ -154,13 +160,20 @@ async function pagesDuPdf(buffer) {
 }
 
 /** Un outil des pièces jointes, exécuté par le serveur pour l'assistant de l'extension. */
-export async function executerPiece({ name, input = {} }, user, contexte = {}, { gmail = null, deposer = null, lirePdf = pagesDuPdf, lireScan = transcrire, surEtape = () => {} } = {}) {
+export async function executerPiece({ name, input = {} }, user, contexte = {}, { gmail = null, deposer = null, lirePdf = pagesDuPdf, lireScan = transcrire, surEtape = () => {}, ranger = null } = {}) {
   if (contexte?.canal !== 'mail' || !contexte?.fil) return { ok: false, error: "Il n'y a pas de mail ouvert dans Gmail : les pièces jointes se lisent depuis un mail ouvert." };
   const r = await piecesDuFil(contexte, user, { gmail });
   if (!r.ok) return r;
   const liste = r.pieces.map((p) => ({ nom: p.nom, type: p.mime, taille_ko: p.taille ? Math.round(p.taille / 1024) : null, de: p.de, le: p.date ? String(p.date).slice(0, 10) : null }));
   if (!r.pieces.length) return { ok: false, error: "Ce fil n'a pas de pièce jointe lisible dans Gmail.", pieces: [] };
   if (name === 'lire_piece_jointe' && !input.nom) return { ok: true, pieces: liste };
+  if (name === 'mettre_dans_le_drive') {
+    const voulus = Array.isArray(input.noms) ? input.noms.map((n) => trouverPiece(r.pieces, n)).filter(Boolean) : null;
+    if (input.noms?.length && !voulus.length) return { ok: false, error: 'Aucune de ces pièces dans ce fil.', pieces: liste };
+    const { lancerRangement } = await import('./extension-drive.js');
+    const biens = contexte.dossier?.biens?.filter((b) => b.deal_id) || [];
+    return lancerRangement({ user, adresse: r.adresse, pieces: voulus?.length ? voulus : r.pieces, mail: { objet: contexte.titre || '', texte: contexte.fil || '' }, vise: propre(input.deal_id, 80) || (biens.length === 1 ? biens[0].deal_id : null) }, { gmail, ranger });
+  }
   const piece = trouverPiece(r.pieces, input.nom);
   if (!piece) return { ok: false, error: `Pas de pièce « ${propre(input.nom, 80)} » dans ce fil.`, pieces: liste };
   const G = gmail || await import('./gmail-inbox.js');
@@ -205,6 +218,6 @@ export function lignePieces(contexte = {}) {
   if (contexte.canal !== 'mail' || !contexte.fil) return '';
   const noms = (Array.isArray(contexte.pieces) ? contexte.pieces : []).map((n) => propre(n, 100)).filter(Boolean).slice(0, 20);
   return noms.length
-    ? `Pièces jointes à l'écran dans ce fil : ${noms.map((n) => `« ${n} »`).join(', ')}. lire_piece_jointe les lit ; ranger_piece_jointe les range dans un dossier, sur demande.`
-    : "Si la personne parle d'une pièce jointe de ce fil, lire_piece_jointe la lit (sans nom : la liste) ; ranger_piece_jointe la range dans un dossier, sur demande.";
+    ? `Pièces jointes à l'écran dans ce fil : ${noms.map((n) => `« ${n} »`).join(', ')}. lire_piece_jointe les lit ; ranger_piece_jointe en range une dans un dossier Klocka, sur demande ; mettre_dans_le_drive les met toutes dans le Google Drive du bien (« mets ça dans le Drive »).`
+    : "Si la personne parle d'une pièce jointe de ce fil, lire_piece_jointe la lit (sans nom : la liste) ; ranger_piece_jointe la range dans un dossier Klocka, sur demande ; mettre_dans_le_drive met les pièces dans le Google Drive du bien (« mets ça dans le Drive »).";
 }

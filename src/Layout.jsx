@@ -56,6 +56,7 @@ import { UserProvider, useUser } from "@/components/providers/UserProvider";
 import VeilleAlx from "@/components/alx/VeilleAlx";
 import AgentProjet from "@/components/projet/AgentProjet";
 import Pilote from "@/components/pilote/Pilote";
+import Signature from "@/components/offres/Signature";
 import AssistantFlottant from "@/components/AssistantFlottant";
 import FeedbackSurvol from "@/components/FeedbackSurvol";
 import RecordEquipe from "@/components/RecordEquipe";
@@ -923,6 +924,8 @@ export default function Layout(props) {
       <AgentProjet />
       {/* L'assistant qui travaille à l'écran, sous les yeux de la personne (7 déc. 2026, Jules). */}
       <Pilote />
+      {/* « Envoyer à Yousign » : qui signe, puis l'extension prépare (8 déc. 2026, Jules). */}
+      <Signature />
     </UserProvider>
   );
 }

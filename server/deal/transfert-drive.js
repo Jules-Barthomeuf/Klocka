@@ -106,7 +106,7 @@ export async function classerPourDrive({ buffer, mime, nom }) {
 }
 
 /** Le compte Google de l'équipe qui a le Drive : celui de la personne d'abord. */
-async function compteDrive(email) {
+export async function compteDrive(email) {
   const { comptesEquipe } = await import('../google-oauth.js');
   const comptes = comptesEquipe().filter((a) => a.peut_drive);
   const voulu = String(email || '').toLowerCase();
@@ -174,7 +174,7 @@ async function arbitrerAdresse(entree, lire = null) {
 }
 
 /** L'adresse et la ville d'un dossier Klocka, s'il les connaît. */
-function bienDuDossier(deal) {
+export function bienDuDossier(deal) {
   const lot = deal?.lots?.[0] || {};
   const a = lot?.lot?.adresse?.valeur || {};
   const ville = propre(lot?.enrichissement?.commune?.nom || a.ville);
@@ -201,9 +201,10 @@ export async function dossierDuBienDansProjets({ compte, G, deal = null, bien = 
 
 /**
  * Range les `fichiers` du mail ([{ nom, mime, buffer }]) dans le Drive du bien. `vise` : le dossier Klocka reconnu
- * (deal_id), s'il y en a un. Rend ce qui a été fait, pour le mail de réponse.
+ * (deal_id), s'il y en a un. Rend ce qui a été fait, pour le mail de réponse. `surEtape` : chaque pas, pour l'extension
+ * qui montre le rangement se faire (server/extension-drive.js).
  */
-export async function rangerFichiersDansDrive(fichiers, { membre, lu = {}, mail = {}, vise = null, drive = null, classer = null, adresser = null } = {}) {
+export async function rangerFichiersDansDrive(fichiers, { membre, lu = {}, mail = {}, vise = null, drive = null, classer = null, adresser = null, surEtape = () => {} } = {}) {
   const G = drive || (await import('../google-drive.js'));
   const compte = drive ? 'test@klocka.test' : await compteDrive(membre?.email);
   if (!compte) return { fait: 'drive', trouve: false, erreur: "aucun compte Google de l'équipe n'a l'accès au Drive" };
@@ -235,6 +236,8 @@ export async function rangerFichiersDansDrive(fichiers, { membre, lu = {}, mail 
       const type = FAMILLES.some(([id]) => id === lu2?.type) ? lu2.type : (suggestion({ nom: f.nom }) || (/\.(png|jpe?g|webp|heic|gif)$/i.test(f.nom) ? 'photos' : 'autre'));
       const nom = lu2?.intitule ? assemblerNom({ intitule: lu2.intitule, precision: lu2.precision, date: lu2.date }, f.nom) : f.nom;
       ranges.push({ id: `p${ranges.length + 1}`, nom, nom_origine: f.nom, type, sous: sousDossierDe(type), adresse: lu2?.adresse || '', ville: lu2?.ville || '', preuve: String(lu2?.adresse_preuve || '').slice(0, 300), buffer: f.buffer, mime: f.mime || 'application/octet-stream' });
+      const p = ranges[ranges.length - 1];
+      surEtape({ quoi: 'lue', id: p.id, nom: p.nom, sous: p.sous });
     }
   };
   console.log(`[transfert-drive] ${fichiers.length} pièce(s) à lire pour ${membre?.email || '?'}`);
@@ -260,6 +263,7 @@ export async function rangerFichiersDansDrive(fichiers, { membre, lu = {}, mail 
   if (!trouve.dossier) return { fait: 'drive', trouve: false, deal_id: deal?.deal_id || null, nom: deal?.nom || null, erreur: "je n'ai trouvé l'adresse du bien ni dans le dossier ni dans les pièces, donc pas de dossier où les ranger", n: fichiers.length };
   // Le dossier Klocka reconnu retient son Drive, s'il ne le connaissait pas.
   if (deal && !deal.drive_folder_id) Records.update('Deal', deal.id, { drive_folder_id: trouve.dossier.id, drive_folder_url: trouve.dossier.url });
+  surEtape({ quoi: 'dossier', dossier: trouve.dossier, cree: trouve.par === 'cree', deal_id: deal?.deal_id || null });
   const groupes = new Map();
   for (const p of ranges) {
     if (!groupes.has(p.sous)) groupes.set(p.sous, []);
@@ -270,6 +274,7 @@ export async function rangerFichiersDansDrive(fichiers, { membre, lu = {}, mail 
     titre: trouve.dossier.nom,
     dossierId: trouve.dossier.id,
     groupes: [...groupes.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([sousDossier, f]) => ({ sousDossier, fichiers: f })),
+    surFichier: (x) => surEtape({ quoi: 'posee', ...x }),
   });
   return {
     fait: 'drive',
@@ -279,7 +284,7 @@ export async function rangerFichiersDansDrive(fichiers, { membre, lu = {}, mail 
     dossier: { ...trouve.dossier, url: fait.folder_url || trouve.dossier.url },
     par: trouve.par,
     cree: trouve.par === 'cree',
-    pieces: ranges.map((p) => ({ nom: p.nom, sous: p.sous, deja: !!fait.liens?.[p.id]?.deja, url: fait.liens?.[p.id]?.drive_url || null, erreur: !fait.liens?.[p.id] })),
+    pieces: ranges.map((p) => ({ nom: p.nom, type: p.type, drive_id: fait.liens?.[p.id]?.drive_file_id || null, sous: p.sous, deja: !!fait.liens?.[p.id]?.deja, url: fait.liens?.[p.id]?.drive_url || null, erreur: !fait.liens?.[p.id] })),
     erreurs: fait.erreurs || [],
   };
 }

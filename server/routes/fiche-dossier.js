@@ -142,18 +142,38 @@ export function monterFicheDossier(app) {
       try { contexte.dossier = await (await import('../extension-dossier.js')).dossierDuFil({ ...contexte, participants }, user, { surEtape: flux.etape }); } catch { contexte.dossier = null; }
       const { resultat } = await mesurer({ operation: "assistant de l'extension", par: user.email }, () => repondreApp({
         texte, historique: Array.isArray(req.body?.historique) ? req.body.historique : [], user, contexte, surEtape: flux.etape, estAnnule: () => coupe, signal: arret.signal,
+        // Le Drive s'ouvre dès que l'outil part, sans attendre la phrase de l'assistant (8 déc. 2026, Jules).
+        surDrive: (id) => flux.brut({ drive: id }),
         surOutilNavigateur: (appel) => demanderAuNavigateur(appel, user.email, flux.brut, { nom: user.full_name || '' }),
       }));
       // `memoire` : ce que ses outils ont lu, qui revient avec l'historique au message suivant (comme dans la plateforme).
       const reconnu = contexte.dossier ? { client: contexte.dossier.client?.nom || null, biens: contexte.dossier.biens.map((b) => ({ nom: b.nom, projet_id: b.projet_id, deal_id: b.deal_id })) } : null;
       // Une tâche à faire à l'écran (7 déc. 2026, Jules) : l'extension ouvre Klocka, le pilote y travaille.
       const pilote = (resultat.actions || []).find((x) => x.resultat?.pilote)?.resultat.pilote || null;
-      flux.fin({ texte: resultat.texte, outils: resultat.outils, memoire: resultat.memoire || null, reconnu, ...(pilote ? { piloter: pilote.loi_id } : {}) });
+      const signer = (resultat.actions || []).find((x) => x.resultat?.signer)?.resultat.signer || null;
+      flux.fin({ texte: resultat.texte, outils: resultat.outils, memoire: resultat.memoire || null, reconnu, ...(pilote ? { piloter: pilote.loi_id } : {}), ...(signer ? { signer } : {}) });
       // Pour le Suivi : une demande sur un brouillon déjà dans la case est une régénération ; un brouillon posé compte.
       try { (await import('../extension-adoption.js')).noterDemande(user, { canal: contexte.canal, regeneration: !!String(c.brouillon || '').trim(), brouillon_pose: (resultat.outils || []).includes('poser_brouillon') }); } catch { /* le suivi ne bloque rien */ }
     } catch (e) {
       flux.erreur(e);
     }
+  }));
+  // Le rangement dans le Drive, vu de l'extension (8 déc. 2026) : où il en est, puis « aussi dans la plateforme ? ».
+  app.get('/api/extension/drive/:id', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const t = (await import('../extension-drive.js')).lireRangement(req.params.id, user);
+    if (!t) return res.status(404).json({ error: "Ce rangement n'est plus suivi : regarde le Drive." });
+    ok(res, t);
+  }));
+  app.post('/api/extension/drive/:id/arreter', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    ok(res, (await import('../extension-drive.js')).arreterRangement(req.params.id, user));
+  }));
+  app.post('/api/extension/drive/:id/plateforme', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const r = await (await import('../extension-drive.js')).verserDansLaPlateforme(req.params.id, user);
+    if (!r.ok) return refus(res, r);
+    ok(res, r);
   }));
   // Les pouces de l'extension (29 nov. 2026) : un avis sur une réponse de l'assistant, et leur bilan pour le Suivi.
   app.post('/api/extension/avis', wrap(async (req, res) => {

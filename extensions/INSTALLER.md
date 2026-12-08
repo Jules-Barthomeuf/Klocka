@@ -12,6 +12,10 @@ Il faut être connecté à Klocka dans le même navigateur, avec un compte de l'
 
 ## Ouvrir l'assistant
 
+Depuis la 1.11.0 (8 déc. 2026), l'extension agit aussi sur Yousign et Google Drive : Firefox peut demander d'autoriser
+`yousign.app` et `drive.google.com` (`about:addons`, Klocka, Permissions). Les pièces d'un mail se rangent si la boîte Gmail
+est connectée à Klocka, avec la lecture.
+
 Depuis la 1.9.0 (7 déc. 2026), l'icône ouvre un panneau à côté de la page. Chrome le met à droite. Firefox le met à gauche
 tant qu'on ne l'a pas déplacé : dans ses réglages de barre latérale, la passer à droite, une fois pour toutes (une
 extension ne peut pas le faire). Safari garde la petite fenêtre.

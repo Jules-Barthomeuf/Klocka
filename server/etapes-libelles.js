@@ -55,6 +55,7 @@ const LIBELLES = {
   bloquer_rdv: (i) => `Rendez-vous dans l'agenda${entre(i.titre)}`,
   agenda: () => "Lecture de l'agenda",
   rediger_loi: (i) => `Rédaction de la LOI${entre(i.adresse_bien)}`,
+  preparer_signature: () => 'Préparation de la signature',
   loyers_equimmox: () => 'Lecture des loyers autour sur Equimmox',
   prix_murs_equimmox: () => 'Lecture du prix des murs sur Equimmox',
   creer_presentation_bancaire: () => 'Construction de la présentation bancaire',

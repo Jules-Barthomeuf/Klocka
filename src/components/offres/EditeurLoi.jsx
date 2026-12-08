@@ -106,13 +106,18 @@ export default function EditeurLoi({ id = null, dealId = null, titre = null, onF
   };
   // Le PDF se télécharge, puis Yousign s'ouvre dans un autre onglet. L'onglet s'ouvre dès le clic : après l'attente du
   // fichier, le navigateur le bloquerait.
-  const envoyerYousign = async () => {
+  const yousignALaMain = async () => {
     const onglet = window.open("", "_blank");
     if (onglet) onglet.opener = null;
     const ok = await telecharger("pdf", "yousign");
     if (!ok) { onglet?.close(); return; }
     // Un instant pour que le téléchargement parte avant de changer de page.
     setTimeout(() => { if (onglet) onglet.location.replace(YOUSIGN); else window.location.assign(YOUSIGN); }, 600);
+  };
+  // L'extension remplit Yousign (8 déc. 2026, Jules) ; sans elle, la fenêtre le dit et propose le PDF et Yousign à la main.
+  const envoyerYousign = async () => {
+    while (queryClient.isMutating({ mutationKey: cleRetouche })) await new Promise((r) => setTimeout(r, 50));
+    window.dispatchEvent(new CustomEvent("klocka:signer", { detail: { loi_id: id, aLaMain: yousignALaMain } }));
   };
 
   // Pendant que le chat travaille, ses étapes à la place de la lettre, puis elle revient.
@@ -173,7 +178,7 @@ export default function EditeurLoi({ id = null, dealId = null, titre = null, onF
       </button>
       {yousign && (
         <button type="button" data-pilote="yousign" onClick={envoyerYousign} disabled={vierge || !data || !modele || !!telechargement}
-          title="Télécharge l'offre en PDF, puis ouvre Yousign"
+          title="Prépare la signature dans Yousign ; rien n'est envoyé"
           className={`${bouton} whitespace-nowrap bg-menthe text-sur-menthe hover:bg-menthe-survol max-md:hidden`}>
           {telechargement === "yousign" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <PenLine className="h-3.5 w-3.5" />}<span><span className="max-[1100px]:hidden">Envoyer à </span>Yousign</span>
         </button>
@@ -408,7 +413,9 @@ function Editable({ valeur, onGarde, className = "", gras = true, as: Balise = "
     const el = ref.current;
     if (!el) return;
     const t = gras ? versTexte(el) : el.textContent.replace(/\s+/g, " ").trim();
-    if (t !== String(valeur ?? "").trim()) onGarde(t);
+    // Les espaces insécables d'un montant (« 30 000 € ») ne sont pas une retouche : sans cela, un simple clic dans le
+    // paragraphe le figeait, et l'apport changé ensuite n'y paraissait plus (8 déc. 2026).
+    if (t !== String(valeur ?? "").replace(/\s+/g, " ").trim()) onGarde(t);
   };
   return (
     <Balise ref={ref} className={`${editable ? "loi-editable " : ""}${choisi ? "loi-choisi " : ""}${aSource ? "loi-source " : ""}${className}`}

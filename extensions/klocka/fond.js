@@ -337,6 +337,8 @@ async function repondreAssistant(tabId, lieu, cle, avant, texte) {
       contexte: { pilote: true, canal: canalDe(ou.site), titre: lu.titre || ou.libelle, fil: lu.fil, brouillon: lu.brouillon || "", participants: lu.participants || [], compte: lu.compte || null, fil_id: lu.fil_id || null, messages_ids: lu.messages_ids || [], pieces: lu.pieces || [], conversations: conversationsActivees(lieux, ou.site) },
     }, async (l) => {
       if (l.etape) await etape(cle, l.etape);
+      // « Mets ces documents dans le Drive » (8 déc. 2026) : il s'ouvre tout de suite, à côté du panneau.
+      else if (l.drive) ouvrirDrive(cle, l.drive).catch((e) => ajouter(cle, { de: "assistant", texte: e?.message || String(e), erreur: true }));
       else if (l.outil_navigateur) {
         const resultat = await outilNavigateur(tabId, lieu, ou, l.outil_navigateur, { surBrouillon: (b) => { brouillon = b; } });
         await travail(cle, "Je continue…");
@@ -348,6 +350,11 @@ async function repondreAssistant(tabId, lieu, cle, avant, texte) {
     if (fin?.piloter) {
       const { base } = await reglages();
       await api.tabs.create({ url: `${base.replace(/\/+$/, "")}/TableauDeBord?piloter=${encodeURIComponent(fin.piloter)}`, active: true });
+    }
+    // « Envoie sur Yousign » : Klocka s'ouvre sur « Qui signe ? » (8 déc. 2026).
+    if (fin?.signer) {
+      const { base } = await reglages();
+      await api.tabs.create({ url: `${base.replace(/\/+$/, "")}/TableauDeBord?signer=${encodeURIComponent(fin.signer)}`, active: true });
     }
     // Un brouillon posé : de quoi le retoucher d'un clic.
     const { vives } = await lireChat(cle);
@@ -510,7 +517,115 @@ async function ongletPour(msg) {
   throw new Error("Demande inconnue.");
 }
 
+// --- Le Drive (8 déc. 2026, Jules) -------------------------------------------------------------------------------------
+// Le serveur range ; l'onglet du Drive s'ouvre dès la demande sur « Klocka Projets » (Jules : « on doit voir à gauche le Drive
+// qui s'ouvre, avec Klocka prend le contrôle »), et drive.js y montre la lecture, puis le dossier du bien qui se remplit.
+const cleDrive = (tabId) => `drive:${tabId}`;
+const dossierDrive = (u) => /^https:\/\/drive\.google\.com\/drive\/[\w/?=&.-]+$/.test(u || "");
+async function ouvrirDrive(cle, id) {
+  // L'adresse de « Klocka Projets », gardée d'une fois sur l'autre ; la première fois, deux secondes au plus pour la connaître.
+  let { drive_racine: racine } = await etats.get("drive_racine");
+  const chercher = async () => { const t = await klocka(`/api/extension/drive/${encodeURIComponent(id)}`).catch(() => null); const u = t?.racine || t?.dossier?.url; if (dossierDrive(u)) { if (t.racine) await etats.set({ drive_racine: t.racine }); return u; } return null; };
+  for (const fin = Date.now() + 2500; !dossierDrive(racine) && Date.now() < fin;) { racine = await chercher(); if (!racine) await new Promise((r) => setTimeout(r, 300)); }
+  const url = dossierDrive(racine) ? racine : "https://drive.google.com/drive/my-drive";
+  if (api.permissions?.contains && !(await api.permissions.contains({ origins: ["https://drive.google.com/*"] }).catch(() => true))) {
+    await api.tabs.create({ url, active: true });
+    await ajouter(cle, { de: "assistant", texte: "Les pièces se rangent dans le Drive. Pour que je te le montre et que je propose la plateforme, autorise drive.google.com dans les permissions de l'extension Klocka." });
+    return;
+  }
+  // La tâche est posée avant l'adresse : le script de la page la trouve dès qu'il se charge.
+  const onglet = await api.tabs.create({ url: "about:blank", active: true });
+  await etats.set({ [cleDrive(onglet.id)]: { id, cle } });
+  await api.tabs.update(onglet.id, { url });
+}
+/** Ce que drive.js demande pour SON onglet : où en est le rangement, la recharge unique, la fin, « oui » ou « non ». */
+async function pourDrive(msg, tabId) {
+  const k = cleDrive(tabId);
+  const { [k]: s } = await etats.get(k);
+  if (!s) return { suivi: false };
+  if (msg.quoi === "drive:etat") {
+    const vu = { suivi: true, annonce: !!s.annonce, recharge: !!s.recharge };
+    try { return { ...vu, tache: await klocka(`/api/extension/drive/${encodeURIComponent(s.id)}`) }; } catch (e) { return { ...vu, error: e.message }; }
+  }
+  if (msg.quoi === "drive:annonce") { await etats.set({ [k]: { ...s, annonce: true } }); return { ok: true }; }
+  if (msg.quoi === "drive:recharge") { await etats.set({ [k]: { ...s, recharge: true } }); return { ok: true }; }
+  if (msg.quoi === "drive:arreter") return klocka(`/api/extension/drive/${encodeURIComponent(s.id)}/arreter`, { methode: "POST", corps: {} }).catch(() => ({ arrete: false }));
+  // Le dossier du bien, par son adresse : jamais un clic dans Google Drive.
+  if (msg.quoi === "drive:aller") {
+    const t = await klocka(`/api/extension/drive/${encodeURIComponent(s.id)}`).catch(() => null);
+    if (!dossierDrive(t?.dossier?.url)) return { ok: false };
+    await api.tabs.update(tabId, { url: t.dossier.url });
+    return { ok: true };
+  }
+  if (msg.quoi === "drive:fini") {
+    const t = await klocka(`/api/extension/drive/${encodeURIComponent(s.id)}`).catch(() => null);
+    if (t && !s.dit && t.etat !== "en_cours") {
+      const n = t.pieces.filter((p) => ["posee", "deja"].includes(p.etat)).length;
+      await ajouter(s.cle, t.etat === "erreur" ? { de: "assistant", texte: t.erreur, erreur: true } : { de: "assistant", fait: `${n} pièce${n > 1 ? "s" : ""} dans le Drive`, detail: t.dossier?.nom || null });
+      await etats.set({ [k]: { ...s, dit: true } });
+    }
+    if (msg.masque || t?.etat === "erreur") await etats.remove(k);
+    return { ok: true };
+  }
+  if (msg.quoi === "drive:non") { await etats.remove(k); return { ok: true }; }
+  if (msg.quoi === "drive:plateforme") {
+    try {
+      const r = await klocka(`/api/extension/drive/${encodeURIComponent(s.id)}/plateforme`, { methode: "POST", corps: {} });
+      const { base } = await reglages();
+      await etats.remove(k);
+      await api.tabs.create({ url: `${base.replace(/\/+$/, "")}/Dossiers?deal_id=${encodeURIComponent(r.deal_id)}&verser=1`, active: true });
+      return { ok: true };
+    } catch (e) { return { error: e.message }; }
+  }
+  return null;
+}
+
+// --- Yousign (8 déc. 2026, Jules : « que ça n'envoie rien ») ----------------------------------------------------------
+// La demande vient d'une page de Klocka (relais.js). Le fond prend la lettre avec la session du navigateur, ouvre Yousign et
+// garde la tâche pour CET onglet, dix minutes : le temps de se connecter s'il le faut. yousign.js la joue une seule fois.
+const YOUSIGN = "https://yousign.app/auth/workspace/requests";
+const DUREE_TACHE = 10 * 60 * 1000;
+async function preparerYousign(msg, de) {
+  const origine = (() => { try { return new URL(de?.tab?.url || de?.url || "").origin; } catch { return ""; } })();
+  if (!/^https:\/\/([\w-]+\.)*klocka\.immo$|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origine)) return { error: "Demande refusée." };
+  const { prenom, nom, email } = msg.signataire || {};
+  if (!/^[\w-]{6,80}$/.test(msg.loi_id || "") || !prenom || !nom || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email || "")) return { error: "Il manque le nom ou le mail de l'acquéreur." };
+  if (api.permissions?.contains && !(await api.permissions.contains({ origins: ["https://yousign.app/*"] }).catch(() => true))) {
+    return { error: "L'extension n'a pas encore accès à Yousign : dans les extensions du navigateur, Klocka, Permissions, autorise yousign.app, puis recommence." };
+  }
+  // Yousign s'ouvre tout de suite ; la lettre se prépare pendant ce temps et rejoint la tâche.
+  const onglet = await api.tabs.create({ url: "about:blank", active: true });
+  const cle = `yousign:${onglet.id}`;
+  const tache = { le: Date.now(), signataire: { prenom, nom, email } };
+  await etats.set({ [cle]: tache });
+  await api.tabs.update(onglet.id, { url: YOUSIGN });
+  (async () => {
+    let suite;
+    try {
+      const r = await fetch(`${origine}/api/offres/${encodeURIComponent(msg.loi_id)}/a-signer`, { credentials: "include" });
+      const lettre = await r.json().catch(() => ({}));
+      suite = r.ok && lettre.pdf ? { lettre } : { erreur: lettre.error || "La lettre n'a pas pu être préparée." };
+    } catch { suite = { erreur: "Klocka ne répond pas." }; }
+    // L'onglet fermé entre-temps a emporté sa tâche : rien ne revient.
+    if ((await etats.get(cle))[cle]) await etats.set({ [cle]: { ...tache, ...suite } });
+  })();
+  return { ok: true };
+}
+/** La tâche de cet onglet ; `prendre` la retire, pour qu'un rechargement ne crée pas un second brouillon. */
+async function tacheYousign(tabId, prendre) {
+  const cle = `yousign:${tabId}`;
+  const { [cle]: t } = await etats.get(cle);
+  if (!t) return null;
+  const perimee = Date.now() - t.le > DUREE_TACHE;
+  const prete = !!(t.lettre || t.erreur);
+  if (perimee || (prendre && prete)) await etats.remove(cle);
+  return perimee ? null : prendre && prete ? t : { attend: true };
+}
+
 api.runtime.onMessage.addListener((msg, de, rendre) => {
+  if (typeof msg?.quoi === "string" && msg.quoi.startsWith("drive:")) { pourDrive(msg, de?.tab?.id).then(rendre, (e) => rendre({ error: e?.message || String(e) })); return true; }
+  if (msg?.quoi === "yousign:preparer") { preparerYousign(msg, de).then(rendre, (e) => rendre({ error: e?.message || String(e) })); return true; }
+  if (msg?.quoi === "yousign:tache") { tacheYousign(de?.tab?.id, msg.prendre === true).then(rendre, () => rendre(null)); return true; }
   if (msg?.quoi === "visio:api") { visioApi(msg).then(rendre); return true; }
   // Le mode essai de la visio (30 nov. 2026) : la page d'essai de Klocka, dans un nouvel onglet.
   if (msg?.quoi === "visio:essai") { reglages().then(({ base }) => api.tabs.create({ url: `${base.replace(/\/+$/, "")}/VisioEssai` })).then(() => rendre({ ok: true }), (e) => rendre({ error: e?.message || String(e) })); return true; }
@@ -579,7 +694,7 @@ async function ouvrir(onglet) {
 // Un onglet fermé : ses chats partent avec lui.
 api.tabs.onRemoved.addListener(async (tabId) => {
   const tout = await etats.get(null);
-  const cles = Object.keys(tout || {}).filter((k) => k.startsWith(`chat:${tabId}:`) || k === `seule:${tabId}`);
+  const cles = Object.keys(tout || {}).filter((k) => k.startsWith(`chat:${tabId}:`) || k === `seule:${tabId}` || k === `yousign:${tabId}` || k === `drive:${tabId}`);
   if (cles.length) await etats.remove(cles);
 });
 
@@ -597,7 +712,7 @@ api.runtime.onInstalled.addListener(async ({ reason }) => {
 // Au démarrage du navigateur, les chats et les modes des onglets d'avant s'oublient (comme la mémoire de session le faisait).
 api.runtime.onStartup?.addListener(async () => {
   const tout = await etats.get(null);
-  const cles = Object.keys(tout || {}).filter((k) => /^(chat|mode|notes|seule):/.test(k));
+  const cles = Object.keys(tout || {}).filter((k) => /^(chat|mode|notes|seule|yousign|drive):/.test(k));
   if (cles.length) await etats.remove(cles);
 });
 

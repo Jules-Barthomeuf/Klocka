@@ -122,6 +122,11 @@ export async function ecrireOffre(plan, { gestes, dire, aller, requete, relire }
   }
 
   dire("Je relis la lettre");
+  // Le champ est juste, la phrase doit l'être aussi : un paragraphe figé par mégarde reprend le texte du modèle. Ceux que
+  // le chat a réécrits exprès (plan.textes) ne bougent pas.
+  const blocsEcrits = new Set(champsAEcrire(champs).map((c) => c.bloc).filter(Boolean));
+  const figes = ((await requete("GET", `/api/offres/${loiId}`))?.blocs || []).filter((b) => b.retouche && blocsEcrits.has(b.cle) && !(plan.textes || []).includes(b.cle));
+  if (figes.length) { await requete("PATCH", `/api/offres/${loiId}`, { body: { textes: Object.fromEntries(figes.map((b) => [b.cle, ""])) } }); relire(["offre", loiId]); await pause(400); }
   // Les réglages du dernier champ se referment : on finit sur la lettre seule.
   trouver(`${feuille} aside button[aria-label="Fermer"]`)?.click();
   const tete = await attendre(lettre, 1500);

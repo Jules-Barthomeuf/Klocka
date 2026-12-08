@@ -181,6 +181,11 @@ const OUTILS_AK = [
     },
   },
   {
+    name: 'preparer_signature',
+    description: "Prépare la signature d'une LOI sur Yousign (« envoie sur Yousign », « fais-la signer », « ok pour l'offre, Yousign »). Ouvre « Qui signe ? » à l'écran : la personne vérifie le nom et le mail de l'acquéreur, puis l'extension met la lettre, le signataire et la case dans Yousign. RIEN N'EST ENVOYÉ : la personne relit et envoie elle-même. Donne loi_id si la lettre est ouverte, sinon deal_id : la dernière lettre du dossier.",
+    input_schema: { type: 'object', properties: { loi_id: { type: 'string' }, deal_id: { type: 'string' } } },
+  },
+  {
     name: 'inserer_asset',
     description: "Met un ASSET (simulateur, quiz, lead magnet, lien, encadré : la liste ASSETS DISPONIBLES) dans un mail de la newsletter ouverte, tel quel, juste avant la signature. Pour « mets le simulateur dans le mail 2 », « ajoute le quiz au premier mail ». Plus sûr que de recopier ses blocs avec rediger_newsletter : le lien personnel reste exact.",
     input_schema: {
@@ -1215,7 +1220,7 @@ async function executerOutilBrut({ name, input }, user, { fond = () => {}, apres
       const originesDepart = Object.fromEntries(Object.entries(origines).filter(([k]) => !(k in donnes)));
       const neuve = O.creerLettre({ champs: depart, origines: originesDepart, deal_id: dealId, projet_id: projetId, user, modele: 'classique' });
       if (input.textes) O.modifierLettre(neuve.id, { textes: input.textes });
-      const pilote = { tache: 'offre', deal_id: dealId, loi_id: neuve.id, titre: deal ? deal.titre || deal.nom || deal.lots?.[0]?.synthese?.titre || null : projet?.titre || champs.adresse_bien || null, champs: donnes };
+      const pilote = { tache: 'offre', deal_id: dealId, loi_id: neuve.id, titre: deal ? deal.titre || deal.nom || deal.lots?.[0]?.synthese?.titre || null : projet?.titre || champs.adresse_bien || null, champs: donnes, ...(input.textes ? { textes: Object.keys(input.textes) } : {}) };
       // Depuis l'extension, Klocka s'ouvre dans un autre onglet : le plan l'y attend (POST /api/offres/:id/pilote).
       if (message.page === 'extension') Records.update(O.ENTITE, neuve.id, { pilote });
       return {
@@ -1239,6 +1244,16 @@ async function executerOutilBrut({ name, input }, user, { fond = () => {}, apres
     }
     fond({ genre: 'loi', libelle: `la LOI pour ${champs.adresse_bien}`, champs, format: input.format === 'pdf' ? 'pdf' : 'docx', deal_id: dealId });
     return { ok: true, loi_id: l.id, note: 'La lettre se rédige ; AK la pose dans le chat dans une minute, à relire avant envoi.' };
+  }
+  if (name === 'preparer_signature') {
+    if (!message?.pilote) return { ok: false, error: "La signature se prépare depuis Klocka ou l'extension, sur ordinateur." };
+    const O = await import('../offres.js');
+    const l = input.loi_id ? Records.get(O.ENTITE, input.loi_id) : input.deal_id ? O.derniereLettreDuDossier(input.deal_id) : null;
+    if (!l) return { ok: false, error: "Aucune LOI trouvée : il faut d'abord la rédiger, ou dire laquelle." };
+    const { manquants } = await import('./loi.js');
+    const m = manquants(Records.get(O.ENTITE, l.id).champs || {});
+    if (m.length) return { ok: false, manque: m.map((x) => x.question), error: 'La LOI est incomplète : elle ne part pas à la signature.' };
+    return { ok: true, signer: l.id, note: "« Qui signe ? » s'ouvre à l'écran. Dis en une ligne de vérifier le mail de l'acquéreur ; ensuite Yousign se prépare tout seul, et c'est la personne qui envoie. Ne dis jamais que c'est envoyé." };
   }
   if (name === 'inserer_asset') {
     const N = await import('../emailing/newsletters.js');

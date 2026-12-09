@@ -108,6 +108,26 @@ test('pièces : ranger la pièce dans le dossier passe par le dépôt de l\'écr
   assert.match(sans.error, /Dossier introuvable/);
 });
 
+test('pièces : depuis l\'extension, la Data Room se remplit à l\'écran, une case par pièce, sans doublon', async () => {
+  const gmail = fauxGmail({ pieces: [{ nom: 'Bail commercial MACSF.pdf', mime: 'application/pdf', taille: 1, piece_id: 'b1' }, { nom: 'DPE.pdf', mime: 'application/pdf', taille: 2, piece_id: 'b2' }, { nom: 'logo.png', mime: 'image/png', taille: 3, piece_id: 'b3' }] });
+  const deposer = async () => { throw new Error('rien ne se dépose côté serveur'); };
+  const ctx = { canal: 'mail', ...fil, compte: 'sourcing@klocka.immo', fil_id: 'dataroom1', pilote: true };
+  const r = await P.executerPiece({ name: 'ranger_piece_jointe', input: { deal_id: 'deal-macsf' } }, JULES, ctx, { gmail, deposer });
+  assert.equal(r.ok, true);
+  assert.equal(r.tache, 'pieces');
+  const { prendreMission, priveDe } = await import('./extension-missions.js');
+  const plan = prendreMission(r.mission, JULES);
+  const prive = priveDe(r.mission, JULES);
+  assert.deepEqual(plan.pieces.map((x) => [x.fichier, x.case]), [['Bail commercial MACSF.pdf', 'bail'], ['DPE.pdf', 'diagnostics']]);
+  assert.equal(prive.fiches.length, 2);
+  const d = Records.findBy('Deal', 'deal_id', 'deal-macsf');
+  Records.update('Deal', d.id, { documents_espace: [{ id: 'x', nom: 'Bail commercial MACSF.pdf' }, { id: 'y', nom: 'DPE.pdf' }] });
+  const deja = await P.executerPiece({ name: 'ranger_piece_jointe', input: { deal_id: 'deal-macsf' } }, JULES, ctx, { gmail, deposer });
+  assert.equal(deja.ok, false);
+  assert.match(deja.dire, /déjà dans la Data Room/);
+  Records.update('Deal', d.id, { documents_espace: [] });
+});
+
 test('pièces : la consigne de Gmail les annonce, pas celle de WhatsApp', () => {
   const avec = cadreExtension({ canal: 'mail', ...fil, pieces: ['Projet compromis MACSF.pdf'] });
   assert.match(avec, /Pièces jointes à l'écran dans ce fil : « Projet compromis MACSF\.pdf »/);

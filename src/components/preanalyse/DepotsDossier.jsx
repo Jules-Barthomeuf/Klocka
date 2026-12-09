@@ -130,7 +130,7 @@ function MenuGestes({ gestes, pastille }) {
   const zone = useFermerAuClicAilleurs(ouvert, () => setOuvert(false));
   return (
     <div ref={zone} className="relative flex-none">
-      <button type="button" onClick={() => setOuvert((o) => !o)} aria-haspopup="menu" aria-expanded={ouvert} aria-label="Autres gestes de la Data Room" title="Autres gestes"
+      <button type="button" data-pilote="gestes-data-room" onClick={() => setOuvert((o) => !o)} aria-haspopup="menu" aria-expanded={ouvert} aria-label="Autres gestes de la Data Room" title="Autres gestes"
         className="k-btn k-btn--verre k-btn--rond relative text-encre">
         <MoreHorizontal className="h-4 w-4" />
         {pastille && <span aria-hidden className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-menthe" />}
@@ -138,7 +138,7 @@ function MenuGestes({ gestes, pastille }) {
       {ouvert && (
         <div role="menu" className="absolute right-0 top-[calc(100%+6px)] z-30 min-w-[260px] rounded-[14px] border border-trait bg-surface-pleine py-1.5 shadow-xl duration-200 animate-in fade-in-0 zoom-in-95">
           {gestes.map(({ cle, Icone, tourne, texte, faire, off }) => (
-            <button key={cle} role="menuitem" type="button" disabled={off} onClick={() => { setOuvert(false); faire(); }}
+            <button key={cle} data-geste={cle} role="menuitem" type="button" disabled={off} onClick={() => { setOuvert(false); faire(); }}
               className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-[13px] text-craie hover:bg-encre/[0.06] hover:text-encre disabled:opacity-50" style={{ background: "transparent" }}>
               <Icone className={`h-3.5 w-3.5 flex-none ${tourne ? "animate-spin" : ""}`} />{texte}
             </button>

@@ -8,7 +8,7 @@ import { EN_APERCU } from "@/lib/apercu";
 import { Arret, creerGestes } from "@/lib/pilote-gestes";
 import { ecrireOffre, finirSansEcran } from "@/lib/pilote-offre";
 import { laisserEnAttente, verserDataRoom } from "@/lib/pilote-dataroom";
-import { ajouterAgent, chercherCeQuiManque, comparerOffre, faireBancaire, faireProjet, montrerDossier, regarderAnnonce, rentrerPreanalyse } from "@/lib/pilote-taches";
+import { ajouterAgent, verserPieces, chercherCeQuiManque, comparerOffre, faireBancaire, faireProjet, montrerDossier, regarderAnnonce, rentrerPreanalyse } from "@/lib/pilote-taches";
 import "./pilote.css";
 
 // Le pilote (7 déc. 2026, Jules : « je veux le voir exécuter des tâches, c'est ça le rendu magique » ; « qu'on puisse
@@ -27,6 +27,7 @@ const TACHES = {
   comparaison: { faire: comparerOffre, reponse: true },
   annonce: { faire: regarderAnnonce, reponse: true },
   agent: { faire: ajouterAgent },
+  pieces: { faire: verserPieces },
   dataroom: { faire: verserDataRoom, secours: laisserEnAttente, secouru: "Les pièces sont dans le Drive, pas encore dans la Data Room : « Importer depuis Google Drive »." },
 };
 

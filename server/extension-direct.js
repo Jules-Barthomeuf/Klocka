@@ -12,6 +12,7 @@ const PREANALYSE = /^(re)?(rentre|mets|passe|lance|fais)( moi)?( cette| la| ces|
 const MANQUE = /^(il )?manque( t il)? quoi$|^(qu est ce qui|qu est ce qu il|que) manque( t il)?( encore)?( (dans|sur|a|au) (ce |le )?(dossier|bien))?$|^on a tout( dans ce dossier| sur ce dossier| sur ce bien)?$/;
 const PROJET = /^(fais|cree|prepare|lance)( moi)? le projet$/;
 const BANCAIRE = /^(fais|cree|prepare|lance)( moi)? (le dossier bancaire|la presentation bancaire)$/;
+const DATA_ROOM = /^(mets|range|envoie|ajoute|verse|rentre|depose)( moi)?( ces| les| la| cette| ce)?( documents?| pieces?( jointes?)?| pj| fichiers?| bail| diagnostics?)? (dans|a|sur) (la )?data ?room( du dossier)?$/;
 const QUAND_MEME = /^cree le quand meme$/;
 const AUSSI = { 'aussi dans la liste d appels': 'appels', 'aussi dans le crm': 'crm' };
 
@@ -28,6 +29,7 @@ export function demandeDirecte(texte, { canal = null, dossier = null, historique
   const apres = derniereMission(historique);
   if (canal === 'mail') {
     if (PREANALYSE.test(t)) return { name: 'rentrer_preanalyse', input: {} };
+    if (DATA_ROOM.test(t)) { const d = (dossier?.biens || []).filter((b) => b.deal_id); return d.length === 1 && !dossier.devines ? { name: 'ranger_piece_jointe', input: { deal_id: d[0].deal_id } } : null; }
     if (QUAND_MEME.test(t) && /quand_meme/.test(apres || '')) return { name: 'rentrer_preanalyse', input: { quand_meme: true } };
   }
   // La suite d'un agent ajouté (9 déc. 2026) : la priorité, et la recherche de son numéro.

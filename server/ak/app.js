@@ -405,6 +405,7 @@ ASSETS DISPONIBLES :\n${resumeAssets()}`;
         surEtape?.(N.LIBELLES_PIECES[appelRecu.name](appelRecu.input));
         const r = await N.executerPiece(appelRecu, user, contexte, { surEtape: (e) => surEtape?.(e) });
         if (r?.drive_tache) surDrive?.(r.drive_tache);
+        if (r?.mission) surMission?.({ id: r.mission, tache: r.tache });
         // Le texte d'une pièce est long : l'historique n'en garde que la trace, la pièce se relit au besoin.
         souvenirs.push({ outil: appelRecu.name, args: appelRecu.input, resultat: r?.texte ? { ...r, texte: `${String(r.texte).slice(0, 1500)}… (relire la pièce pour la suite)` } : r });
         if (['ranger_piece_jointe', 'mettre_dans_le_drive'].includes(appelRecu.name) && r?.ok) actions.push({ ...appelRecu, resultat: r });

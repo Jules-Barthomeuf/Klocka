@@ -29,14 +29,15 @@ export const OUTILS_PIECES = [
   },
   {
     name: 'ranger_piece_jointe',
-    description: "Range une pièce jointe du mail ouvert dans le dossier d'un bien (sa Data Room) : elle y est classée (bail, diagnostic, taxe foncière, compromis…) et lue par notre analyse des pièces, comme un fichier glissé sur la page du dossier. Seulement quand la personne le demande (« range-le », « mets-le dans le dossier »). `deal_id` : le dossier du bien reconnu dans le fil, ou trouvé par chercher_dossier.",
+    description: "Range des pièces jointes du mail ouvert dans la Data Room d'un dossier Klocka : chacune dans sa case (bail, diagnostic, taxe foncière, PV…), puis lue par notre analyse des pièces. Depuis l'extension, l'écran le fait sous les yeux de la personne. Seulement quand elle le demande (« range-le », « mets ces documents dans la data room »). `nom` pour une pièce, `noms` pour quelques-unes, rien pour toutes. `deal_id` : le dossier du bien reconnu dans le fil, ou trouvé par chercher_dossier.",
     input_schema: {
       type: 'object',
       properties: {
         nom: { type: 'string', description: 'le nom du fichier' },
-        deal_id: { type: 'string', description: 'le dossier où la ranger' },
+        noms: { type: 'array', items: { type: 'string' }, description: 'plusieurs fichiers' },
+        deal_id: { type: 'string', description: 'le dossier où les ranger' },
       },
-      required: ['nom', 'deal_id'],
+      required: ['deal_id'],
     },
   },
 ];
@@ -174,6 +175,9 @@ export async function executerPiece({ name, input = {} }, user, contexte = {}, {
     const biens = contexte.dossier?.biens?.filter((b) => b.deal_id) || [];
     return lancerRangement({ user, adresse: r.adresse, pieces: voulus?.length ? voulus : r.pieces, mail: { objet: contexte.titre || '', texte: contexte.fil || '' }, vise: propre(input.deal_id, 80) || (biens.length === 1 ? biens[0].deal_id : null) }, { gmail, ranger });
   }
+  // La Data Room sous les yeux (9 déc. 2026, Jules : « envoyer les documents dans la data room, ça doit prendre le contrôle de
+  // l'écran ») : depuis l'extension, l'écran dépose chaque pièce dans sa case, puis lance la lecture.
+  if (name === 'ranger_piece_jointe' && contexte.pilote) return versLaDataRoom(input, user, r);
   const piece = trouverPiece(r.pieces, input.nom);
   if (!piece) return { ok: false, error: `Pas de pièce « ${propre(input.nom, 80)} » dans ce fil.`, pieces: liste };
   const G = gmail || await import('./gmail-inbox.js');
@@ -213,11 +217,31 @@ export async function executerPiece({ name, input = {} }, user, contexte = {}, {
   return { ok: true, nom: piece.nom, de: piece.de, le: piece.date ? String(piece.date).slice(0, 10) : null, ...(scan ? { scan: true, lu_en_image: 'transcrit par le modèle : un chiffre important se vérifie sur la pièce' } : {}), pages_total: pages.length, pages_lues: t.lues, pages_restantes: t.reste, texte: t.texte };
 }
 
+async function versLaDataRoom(input, user, r) {
+  const dealId = propre(input.deal_id, 80);
+  const deal = dealId ? Records.findBy('Deal', 'deal_id', dealId) : null;
+  if (!deal || deal.archived) return { ok: false, error: 'Dossier introuvable : chercher_dossier pour son identifiant.' };
+  const { piecesARanger } = await import('./extension-drive.js');
+  const { suggestion, TYPES } = await import('./deal/analyse-pieces.js');
+  const voulus = [input.nom, ...(Array.isArray(input.noms) ? input.noms : [])].filter(Boolean);
+  const choisies = voulus.length ? voulus.map((n) => trouverPiece(r.pieces, n)).filter(Boolean) : piecesARanger(r.pieces);
+  if (!choisies.length) return { ok: false, error: voulus.length ? 'Aucune de ces pièces dans ce fil.' : 'Aucune pièce à ranger dans ce fil (PDF, Word, Excel, photo).', pieces: r.pieces.map((p) => p.nom) };
+  const deja = new Set((deal.documents_espace || []).map((d) => String(d.nom || '').toLowerCase()));
+  const neuves = choisies.filter((p) => !deja.has(String(p.nom).toLowerCase()));
+  const titre = deal.nom || deal.titre || 'le dossier';
+  if (!neuves.length) return { ok: false, error: `Ces pièces sont déjà dans la Data Room de « ${titre} ».`, dire: `Ces pièces sont déjà dans la Data Room de « ${titre} ».` };
+  const cases = new Set(TYPES.map((t) => t.id));
+  const { creerMission } = await import('./extension-missions.js');
+  const fiches = neuves.slice(0, 15).map((p) => ({ fichier: p.nom, mime: p.mime, piece: p }));
+  const plan = { tache: 'pieces', deal_id: dealId, titre, pieces: fiches.map((f, i) => { const c = suggestion({ nom: f.fichier }); return { i, fichier: f.fichier, case: cases.has(c) ? c : 'autre' }; }), deja: choisies.length - neuves.length, memoire: `Pièces du mail versées dans la Data Room du dossier ${dealId}.` };
+  return { ok: true, mission: creerMission(user, plan, { adresse: r.adresse, fiches }), tache: 'pieces', a_dire: "C'est parti à l'écran : Klocka s'ouvre, montre le travail, et sa réponse s'affiche ensuite dans le chat. N'ajoute rien, réponds seulement « ok »." };
+}
+
 /** Pure : la ligne de consigne sur les pièces jointes du mail ouvert, d'après ce que l'écran en montre. */
 export function lignePieces(contexte = {}) {
   if (contexte.canal !== 'mail' || !contexte.fil) return '';
   const noms = (Array.isArray(contexte.pieces) ? contexte.pieces : []).map((n) => propre(n, 100)).filter(Boolean).slice(0, 20);
   return noms.length
-    ? `Pièces jointes à l'écran dans ce fil : ${noms.map((n) => `« ${n} »`).join(', ')}. lire_piece_jointe les lit ; ranger_piece_jointe en range une dans un dossier Klocka, sur demande ; mettre_dans_le_drive les met toutes dans le Google Drive du bien (« mets ça dans le Drive »).`
+    ? `Pièces jointes à l'écran dans ce fil : ${noms.map((n) => `« ${n} »`).join(', ')}. lire_piece_jointe les lit ; ranger_piece_jointe les range dans la Data Room d'un dossier Klocka, sur demande ; mettre_dans_le_drive les met toutes dans le Google Drive du bien (« mets ça dans le Drive »).`
     : "Si la personne parle d'une pièce jointe de ce fil, lire_piece_jointe la lit (sans nom : la liste) ; ranger_piece_jointe la range dans un dossier Klocka, sur demande ; mettre_dans_le_drive met les pièces dans le Google Drive du bien (« mets ça dans le Drive »).";
 }

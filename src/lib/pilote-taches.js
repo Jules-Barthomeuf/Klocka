@@ -8,6 +8,8 @@ import { allerEtape, allerPartie, dansLeDossier, ouvrirDossier, ouvrirListe } fr
 // bouton de Klocka : la pré-analyse d'une fiche et la création du projet.
 
 const q = (v) => CSS.escape(String(v));
+// La Data Room entière, pas la seule case « fiche » que montre la Pré-analyse.
+const dataRoom = () => (document.querySelectorAll("[data-case]").length > 1 ? trouver("[data-case]") : null);
 
 // --- La pré-analyse d'une fiche reçue par mail --------------------------------------------------------------------------------
 
@@ -126,8 +128,8 @@ export async function chercherCeQuiManque(plan, outils) {
   const b = plan.bilan;
   if (!dansLeDossier(plan.deal_id)) await ouvrirDossier(plan.deal_id, plan.titre, outils);
   dire("Je vais dans la Data Room");
-  if (!(await attendre("[data-case]", 1200))) await allerPartie("data_room", outils);
-  if (!(await attendre("[data-case]", 9000))) throw new Error("La Data Room ne s'ouvre pas.");
+  if (!(await attendre(dataRoom, 1200))) await allerPartie("data_room", outils);
+  if (!(await attendre(dataRoom, 9000))) throw new Error("La Data Room ne s'ouvre pas.");
   const cases = [...b.recues.map((x) => ({ ...x, la: true })), ...b.manquantes];
   const ordre = [...document.querySelectorAll("[data-case]")].map((e) => e.dataset.case);
   for (const c of cases.sort((x, y) => ordre.indexOf(x.id) - ordre.indexOf(y.id))) {
@@ -463,4 +465,56 @@ export async function ajouterAgent(plan, outils) {
   if (plan.ou !== "appels") dits.push(await agentDansLeCrm(plan, outils));
   if (plan.ou !== "crm") dits.push(await agentAAppeler(plan, outils));
   return { texte: dits.join("\n"), suites: plan.priorite ? [] : plan.ou === "crm" ? ["Aussi dans la liste d'appels"] : plan.suites || [] };
+}
+
+// --- Les pièces d'un mail dans la Data Room (9 déc. 2026, Jules : « envoyer les documents dans la data room, ça doit prendre le
+// contrôle de l'écran ») : chaque pièce glissée dans sa case, comme à la main, puis la lecture lancée par le menu de la Data Room.
+export async function verserPieces(plan, outils) {
+  const { gestes, dire, requete, relire } = outils;
+  const { attendre, cliquer, viser, pause, verifier, lacher } = gestes;
+  const mission = `/api/extension/missions/${plan.mission_id}`;
+  const depots = async () => (await requete("GET", `/api/preanalyse/dossiers/${plan.deal_id}/analyse-pieces/depots`))?.emplacements || [];
+  const combien = (l, id) => l.find((e) => e.id === id)?.documents.length || 0;
+  await ouvrirDossier(plan.deal_id, plan.titre, outils);
+  dire("J'ouvre la Data Room");
+  if (!(await attendre(dataRoom, 1500))) await allerPartie("data_room", outils);
+  if (!(await attendre(dataRoom, 9000))) throw new Error("La Data Room ne s'ouvre pas.");
+  const poses = []; const rates = [];
+  for (const p of plan.pieces) {
+    verifier();
+    const zone = trouver(`[data-case="${q(p.case)}"]`) || trouver('[data-case="autre"]');
+    if (!zone) { rates.push(p.fichier); continue; }
+    const r = await fetch(`${mission}/fiche/${p.i}`, { credentials: "include" });
+    if (!r.ok) { rates.push(p.fichier); continue; }
+    const fichier = new File([await r.blob()], p.fichier, { type: r.headers.get("Content-Type") || "application/octet-stream" });
+    const titre = zone.getAttribute("aria-label")?.replace(/^Importer : /, "") || p.case;
+    dire(`Je mets « ${p.fichier} » dans ${titre}`);
+    const avant = combien(await depots(), zone.dataset.case);
+    await viser(zone);
+    // Le geste de la souris qui lâche un fichier sur la case : la page le reçoit comme un fichier glissé.
+    const lot = new DataTransfer();
+    lot.items.add(fichier);
+    for (const type of ["dragover", "drop"]) zone.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: lot }));
+    let arrive = false;
+    for (let i = 0; i < 40 && !arrive; i += 1) { await pause(300); arrive = combien(await depots(), zone.dataset.case) > avant; }
+    lacher();
+    (arrive ? poses : rates).push(arrive ? { fichier: p.fichier, ou: titre } : p.fichier);
+  }
+  relire(["depots", plan.deal_id]);
+  if (!poses.length) throw new Error("Aucune pièce n'est arrivée dans la Data Room.");
+  // La lecture des nouvelles pièces, comme le menu ⋯ de la Data Room la lance.
+  let lue = false;
+  const menu = await attendre('[data-pilote="gestes-data-room"]', 4000);
+  if (menu) {
+    dire("Je lance la lecture des nouvelles pièces");
+    await cliquer(menu);
+    const analyser = await attendre('[data-geste="analyser"]:not([disabled])', 3000);
+    if (analyser) { await cliquer(analyser); lue = true; await pause(1200); } else menu.click();
+  }
+  const liste = poses.map((x) => `- ${x.fichier} : ${x.ou}`).join("\n");
+  return {
+    texte: `${poses.length} pièce${poses.length > 1 ? "s" : ""} dans la Data Room de « ${plan.titre} » :\n${liste}${rates.length ? `\nPas versées : ${rates.join(", ")}.` : ""}${plan.deja ? `\n${plan.deja} déjà là, pas remise${plan.deja > 1 ? "s" : ""}.` : ""}${lue ? "\nLa lecture est lancée : les tableaux de l'analyse se remplissent." : ""}`,
+    suites: ["Qu'est-ce qui manque ?"],
+    memoire: `Pièces versées dans la Data Room du dossier deal_id ${plan.deal_id}.`,
+  };
 }

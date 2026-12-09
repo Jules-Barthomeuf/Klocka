@@ -186,6 +186,11 @@ test('la voie directe : une phrase claire part sans l’assistant, le moindre do
   const un = { biens: [{ deal_id: id }] };
   assert.deepEqual(D.demandeDirecte('Rentre cette fiche en pré-analyse', { canal: 'mail' }), { name: 'rentrer_preanalyse', input: {} });
   assert.equal(D.demandeDirecte('Rentre cette fiche en pré-analyse', { canal: 'libre' }), null);
+  assert.deepEqual(D.demandeDirecte('Mets ces documents dans la data room', { canal: 'mail', dossier: un }), { name: 'ranger_piece_jointe', input: { deal_id: id } });
+  assert.deepEqual(D.demandeDirecte('Range les pièces jointes dans la Data Room', { canal: 'mail', dossier: un }), { name: 'ranger_piece_jointe', input: { deal_id: id } });
+  assert.equal(D.demandeDirecte('Mets ces documents dans la data room', { canal: 'mail', dossier: { biens: [{ deal_id: id }, { deal_id: 'autre' }] } }), null);
+  assert.equal(D.demandeDirecte('Mets ces documents dans la data room', { canal: 'mail', dossier: { ...un, devines: true } }), null);
+  assert.equal(D.demandeDirecte('Mets ces documents dans la data room', { canal: 'libre', dossier: un }), null);
   assert.equal(D.demandeDirecte('Ne rentre pas cette fiche en pré-analyse', { canal: 'mail' }), null);
   assert.equal(D.demandeDirecte('Rentre la fiche de Nice en pré-analyse, pas les autres', { canal: 'mail' }), null);
   assert.deepEqual(D.demandeDirecte("Qu'est-ce qui manque ?", { dossier: un }), { name: 'travailler_sur_dossier', input: { tache: 'manque', deal_id: id } });

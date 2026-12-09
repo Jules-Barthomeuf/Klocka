@@ -163,10 +163,11 @@ export function monterFicheDossier(app) {
         }
         if (direct && !coupe) {
           const T = await import('../extension-taches.js');
-          flux.etape(T.LIBELLES_ECRAN[direct.name](direct.input));
-          const r = await T.executerEcran(direct, user, contexte);
+          const pieces = direct.name === 'ranger_piece_jointe' ? await import('../extension-pieces.js') : null;
+          flux.etape(pieces ? 'Je prends les pièces du mail' : T.LIBELLES_ECRAN[direct.name](direct.input));
+          const r = pieces ? await pieces.executerPiece(direct, user, contexte) : await T.executerEcran(direct, user, contexte);
           if (r.mission) flux.brut({ mission: { id: r.mission, tache: r.tache } });
-          if (r.mission || raccourci) return flux.fin({ texte: r.mission ? 'ok' : r.dire || r.error, suites: r.suites || [], outils: [direct.name], memoire: null, reconnu: null });
+          if (r.mission || raccourci || r.dire) return flux.fin({ texte: r.mission ? 'ok' : r.dire || r.error, suites: r.suites || [], outils: [direct.name], memoire: null, reconnu: null });
         }
       }
       const { resultat } = await mesurer({ operation: "assistant de l'extension", par: user.email }, () => repondreApp({

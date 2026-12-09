@@ -21,7 +21,15 @@
       .curseur { position: absolute; left: 0; top: 0; transition: transform .6s cubic-bezier(.45,.05,.15,1); filter: drop-shadow(0 4px 10px rgb(0 0 0 / .35)); }
       .barre { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); pointer-events: auto; display: flex; align-items: center; gap: 12px; box-sizing: border-box; min-height: 46px; max-width: min(660px, calc(100vw - 32px)); padding: 7px 8px 7px 18px; border-radius: 23px; background: #161815; color: #f2f2f0; box-shadow: inset 0 0 0 1px #2a2c27, 0 18px 40px rgb(0 0 0 / .3); }
       .barre i { font-style: normal; color: #9a9c99; margin-right: 8px; }
-      .annonce { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; background: rgb(5 7 3 / .93); color: #f2f2f0; font-size: 15px; }
+      .annonce { position: absolute; inset: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; background: rgb(5 7 3); color: #f2f2f0; font-size: 15px; box-shadow: inset 0 0 0 2px rgb(${rgb} / .72), inset 0 0 110px 16px rgb(${rgb} / .11); }
+      .annonce b, .annonce span { position: relative; }
+      /* Le tour de lumière (9 déc. 2026), comme l'annonce de Klocka (pilote.css). */
+      .tour { position: absolute; inset: 0; }
+      .tour::before { content: ""; position: absolute; left: 50%; top: 50%; width: 300vmax; height: 300vmax; margin: -150vmax 0 0 -150vmax; background: conic-gradient(transparent 0deg 250deg, rgb(${rgb} / .2) 300deg, rgb(${rgb}) 345deg, rgb(255 255 255 / .9) 353deg, rgb(${rgb} / .35) 357deg, transparent 360deg); animation: tour 10s linear infinite; }
+      .tour.filet { padding: 2px; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+      .tour.lueur { opacity: .28; mask: linear-gradient(to right, #000, transparent 36px, transparent calc(100% - 36px), #000), linear-gradient(to bottom, #000, transparent 36px, transparent calc(100% - 36px), #000); -webkit-mask: linear-gradient(to right, #000, transparent 36px, transparent calc(100% - 36px), #000), linear-gradient(to bottom, #000, transparent 36px, transparent calc(100% - 36px), #000); }
+      @keyframes tour { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) { .tour::before { animation: none; } .tour.lueur { display: none; } }
       .annonce b { display: block; font-size: 30px; font-weight: 500; line-height: 1.2; letter-spacing: -.01em; margin-bottom: 8px; }
       .annonce span { color: #9a9c99; }
       .fin { position: absolute; right: 24px; bottom: 24px; pointer-events: auto; box-sizing: border-box; width: min(400px, calc(100vw - 48px)); padding: 24px; border-radius: 22px; background: #161815; color: #f2f2f0; box-shadow: 0 0 0 2px rgb(${rgb}), 0 24px 60px rgb(0 0 0 / .4); }
@@ -79,7 +87,7 @@
       /** L'annonce, en grand, avant le premier geste. `attendre` : le temps de la lire. */
       async annoncer(attendre) {
         const x = el("div", "annonce");
-        x.append(el("b", "", "Klocka prend le contrôle de votre écran"), el("span", "", "Échap pour l'arrêter à tout moment."));
+        x.append(el("div", "tour lueur"), el("div", "tour filet"), el("b", "", "Klocka prend le contrôle de votre écran"), el("span", "", "Échap pour l'arrêter à tout moment."));
         ombre.append(x);
         try { await attendre(1700); } finally { x.remove(); }
       },

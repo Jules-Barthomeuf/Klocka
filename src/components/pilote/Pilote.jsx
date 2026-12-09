@@ -176,6 +176,8 @@ export default function Pilote() {
       )}
       {marche && s.annonce && (
         <div className="pilote-annonce">
+          <div className="pilote-tour pilote-tour--lueur" aria-hidden="true" />
+          <div className="pilote-tour pilote-tour--filet" aria-hidden="true" />
           <p className="m-0 font-titre text-[30px] font-medium leading-[1.2] tracking-[-0.01em] text-encre">Klocka prend le contrôle de votre écran</p>
           <p className="m-0 mt-2 text-[15px] text-ardoise">Échap pour l'arrêter à tout moment.</p>
         </div>

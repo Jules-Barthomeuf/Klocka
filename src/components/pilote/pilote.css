@@ -1,5 +1,7 @@
 /* Le pilote (7 déc. 2026) : le curseur de l'assistant, l'élément visé et la barre du bas. La couleur est celle du système. */
-.pilote { position: fixed; inset: 0; z-index: 120; pointer-events: none; }
+/* Une seule couleur pour tout le pilote (9 déc. 2026, Jules : « garder la couleur que je t'ai dit tout le long de l'action ») :
+   le vert de la maquette validée, quels que soient la teinte du halo et le thème de la personne. */
+.pilote { --k-couleur-rgb: 166 200 122; position: fixed; inset: 0; z-index: 120; pointer-events: none; }
 html[data-pilote] .k-attend-pilote { display: none; }
 /* Le voile prend les clics de la souris : rien ne se touche par accident pendant qu'il travaille. */
 .pilote-voile { position: absolute; inset: 0; pointer-events: auto; cursor: default; box-shadow: inset 0 0 0 2px rgb(var(--k-couleur-rgb) / .55), inset 0 0 70px rgb(var(--k-couleur-rgb) / .22); animation: pilote-souffle 2.6s ease-in-out infinite; }

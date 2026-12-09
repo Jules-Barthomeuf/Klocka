@@ -10,9 +10,9 @@
   async function poser({ surArret = () => {} } = {}) {
     const hote = el("div");
     const ombre = hote.attachShadow({ mode: "closed" });
-    const A = globalThis.klockaApparence;
-    const a = A ? A.propre((await api.storage.local.get("apparence")).apparence) : null;
-    const rgb = (A && A.TEINTES?.[a.teinte]?.[a.theme]?.pastille) || "103 112 97";
+    // Le vert du pilote de Klocka, toujours (9 déc. 2026, Jules : « garder la couleur tout le long de l'action ») : la même
+    // couleur sur la page, la recherche, le Drive, Yousign et dans Klocka (pilote.css), quelle que soit la teinte choisie.
+    const rgb = "166 200 122";
     const st = el("style");
     st.textContent = `
       :host { all: initial; position: fixed; inset: 0; z-index: 2147483646; pointer-events: none; font: 14px/1.4 Inter, system-ui, sans-serif; }

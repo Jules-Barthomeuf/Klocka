@@ -83,3 +83,34 @@ self.addEventListener('fetch', (event) => {
   }
   // Tout le reste : réseau, rien n'est intercepté.
 });
+
+// --- Le numéro envoyé sur le portable (9 déc. 2026, Jules : « on clique sur Appeler, ça envoie le numéro dans le téléphone,
+// on clique dessus, ça appelle ») : la notification arrive vide ; on demande à Klocka l'appel qui attend ce portable, puis
+// un tap ouvre /Appeler, qui lance l'appel (server/portable.js, src/pages/Appeler.jsx).
+self.addEventListener('push', (event) => {
+  event.waitUntil((async () => {
+    let appel = null;
+    try {
+      const r = await fetch('/api/portable/attente', { credentials: 'same-origin', cache: 'no-store' });
+      if (r.ok) appel = (await r.json()).appel || null;
+    } catch { /* la notification part quand même */ }
+    await self.registration.showNotification(appel ? `Appeler ${appel.qui || appel.affiche}` : 'Klocka', {
+      body: appel ? `${appel.affiche} · touchez pour appeler` : 'Un appel vous attend dans Klocka.',
+      tag: 'klocka-appel', renotify: true, requireInteraction: true,
+      icon: '/icones/etoile-192.png?v=3', badge: '/icones/etoile-192.png?v=3',
+      data: { tel: appel?.telephone || null, qui: appel?.qui || null },
+    });
+  })());
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const { tel, qui } = event.notification.data || {};
+  const url = tel ? `/Appeler?tel=${encodeURIComponent(tel)}${qui ? `&qui=${encodeURIComponent(qui)}` : ''}` : '/';
+  event.waitUntil((async () => {
+    const fenetres = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const f = fenetres.find((x) => new URL(x.url).origin === self.location.origin);
+    if (f && 'navigate' in f) { await f.focus(); return f.navigate(url); }
+    return self.clients.openWindow(url);
+  })());
+});

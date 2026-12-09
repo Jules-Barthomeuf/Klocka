@@ -4,6 +4,7 @@ import CeQueKlockaSait from "@/components/layer/CeQueKlockaSait";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Briefcase, Building2, Check, ChevronDown, ExternalLink, Link2, Loader2, Mail, Mic, MoreHorizontal, PanelRight, Phone, PhoneMissed, PhoneOff, Sparkles, Square, Trash2, X } from "lucide-react";
 import { base44 } from "@/api/base44Client";
+import { numeroAuPortable } from "@/lib/portable";
 import { toast } from "@/components/ui/avis";
 import { useDictee, versWav } from "@/lib/dictee";
 import { garder, enAttente, retirer, erreurReseau } from "@/lib/file-hors-ligne";
@@ -1774,6 +1775,8 @@ export default function ModeAppel({ relances = false, relance = null, onSuivante
     audios.current = [];
     nouvellesVoix();
     setNotes(true); setSimule(false); setEcran("appel"); lancerChrono(); enregistrer();
+    // Le numéro part sur le portable (9 déc. 2026, Jules : « on n'a plus besoin de taper le numéro soi-même ; le reste ne change rien »).
+    numeroAuPortable(numeroAppel, contactChoisi && !contactChoisi.standard ? contactChoisi.nom || a.nom : a.nom);
   };
   // Les cartes de réponse pendant l'appel (15 nov. 2026) : l'écoute en direct du navigateur (quelques centaines de
   // millisecondes) et les morceaux transcrits ; la tournure repérée montre sa carte, une à la fois, qui s'efface seule.

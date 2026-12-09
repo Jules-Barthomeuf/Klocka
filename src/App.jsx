@@ -92,6 +92,7 @@ const PlancheFiche = lazy(() => import('@/pages/PlancheFiche'));
 const PlancheDossier = lazy(() => import('@/pages/PlancheDossier'));
 const PlancheProjet = lazy(() => import('@/pages/PlancheProjet'));
 const AppelFenetre = lazy(() => import('@/pages/AppelFenetre'));
+const Appeler = lazy(() => import('@/pages/Appeler'));
 const Jeux = lazy(() => import('@/pages/Jeux'));
 // Se former, l'espace de formation des clients (5 déc. 2026, Jules).
 const Formation = lazy(() => import('@/pages/Formation'));
@@ -200,7 +201,7 @@ const PAGES_PUBLIQUES = {
 };
 
 // Les pages déclarées à la main, hors de pages.config.
-const PAGES_MANUELLES = { Automatismes, AdminModeles, AdminAccesCrm, SauvegardeMonday, AdminPortail, AdminBrouillons, AdminBanque, Banque, Analyse, Monitoring, CoutsIA, SuiviAppels, SuiviExtension, VisioEssai, SuiviMandataires, SuiviActivite, MandataireTableauDeBord, SuiviTesteur, SuiviChat, AValider, SuiviHaka, SuiviReunion, SuiviCorrections, SuiviSimulateur, Statistiques, PlancheCarte, PlancheVacance, PlancheRichesse, PlancheCashFlow, PlancheTableau, PlancheCartes, PlancheSuiviPieces, PlancheDataRoom, PlancheAutres, PlancheFiche, PlancheDossier, PlancheProjet, AppelFenetre, Jeux, Formation, Semaine, Productivite, Alexis, AdminPresentations, AdminModeleZone };
+const PAGES_MANUELLES = { Automatismes, AdminModeles, AdminAccesCrm, SauvegardeMonday, AdminPortail, AdminBrouillons, AdminBanque, Banque, Analyse, Monitoring, CoutsIA, SuiviAppels, SuiviExtension, VisioEssai, SuiviMandataires, SuiviActivite, MandataireTableauDeBord, SuiviTesteur, SuiviChat, AValider, SuiviHaka, SuiviReunion, SuiviCorrections, SuiviSimulateur, Statistiques, PlancheCarte, PlancheVacance, PlancheRichesse, PlancheCashFlow, PlancheTableau, PlancheCartes, PlancheSuiviPieces, PlancheDataRoom, PlancheAutres, PlancheFiche, PlancheDossier, PlancheProjet, AppelFenetre, Appeler, Jeux, Formation, Semaine, Productivite, Alexis, AdminPresentations, AdminModeleZone };
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, isAuthenticated, navigateToLogin, checkAppState } = useAuth();

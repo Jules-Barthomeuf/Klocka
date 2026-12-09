@@ -60,6 +60,7 @@ import Signature from "@/components/offres/Signature";
 import AssistantFlottant from "@/components/AssistantFlottant";
 import FeedbackSurvol from "@/components/FeedbackSurvol";
 import RecordEquipe from "@/components/RecordEquipe";
+import CarteRecevoirAppels from "@/components/RecevoirAppels";
 import RecapsRecus from "@/components/dashboard/RecapsRecus";
 import PopupTransfert from "@/components/haka/PopupTransfert";
 import { BoutonRappel } from "@/components/BoutonRappel";
@@ -290,7 +291,7 @@ function LayoutContent({ children, currentPageName }) {
   // Alexis : la page secrète se visite sans barre latérale — rien ne doit y mener.
   // PlancheDossier dessine sa propre barre, réduite aux icônes (1er déc. 2026, Jules).
   // Tokimo (5 déc. 2026, Jules) : la maquette Tokimo Admin dessine sa propre barre, comme une autre plateforme.
-  const pagesWithoutNavbar = ['Questionnaire', 'Home', 'Alexis', 'PlancheDossier', 'AppelFenetre', 'Tokimo'];
+  const pagesWithoutNavbar = ['Questionnaire', 'Home', 'Alexis', 'PlancheDossier', 'AppelFenetre', 'Appeler', 'Tokimo'];
 
   useEffect(() => { choisirApercu(apercu); }, [apercu]);
   // La vue mandataire est un aperçu : être mandataire se décide sur la page Équipe (10 oct. 2026), plus par ce menu.
@@ -876,6 +877,8 @@ function LayoutContent({ children, currentPageName }) {
           <RecordEquipe />
           {/* Les récaps de la semaine reçus (27 nov. 2026, Jules) : à l'ouverture, à partir du lundi qui suit leur envoi. */}
           <RecapsRecus />
+          {/* Le portable de l'équipe (9 déc. 2026) : « Recevoir les appels sur ce téléphone », dans Klocka installée sur le téléphone. */}
+          <CarteRecevoirAppels />
         </>
       )}
       {/* La photo de profil en haut à droite, sur ordinateur (25 nov. 2026, Jules) : au survol, les Paramètres, la vue et la

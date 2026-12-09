@@ -539,7 +539,9 @@ async function pourProspection(msg, tabIdPanneau) {
   const corps = { agent: a, lien: msg.url };
   if (msg.quoi === "prospection:appeler") {
     const r = await klocka("/api/extension/prospection/appeler", { methode: "POST", corps });
-    await majCarte(msg.url, msg.i, { range: true, phrase: `Rangé dans la liste ${r.liste || "d'appels"} de la Prospection.`, appel: `${r.telephone} copié : l'appel est dans sa fenêtre.` });
+    // Le numéro part sur le portable (9 déc. 2026) : un tap sur la notification, et le portable appelle.
+    const portable = r.telephone ? await klocka("/api/portable/appeler", { methode: "POST", corps: { telephone: r.telephone, qui: r.qui || null } }).catch(() => null) : null;
+    await majCarte(msg.url, msg.i, { range: true, phrase: `Rangé dans la liste ${r.liste || "d'appels"} de la Prospection.`, appel: portable?.envoye ? `${r.telephone} est sur ton portable : touche la notification, puis mets le haut-parleur.` : `${r.telephone} copié : l'appel est dans sa fenêtre.` });
     const { base } = await reglages();
     const n = (x, d) => (Number.isFinite(Number(x)) ? Math.round(Number(x)) : d);
     await api.windows.create({ url: `${base.replace(/\/+$/, "")}/AppelFenetre?le=${Date.now()}&agence=${encodeURIComponent(r.agence_id)}&agent=${encodeURIComponent(r.agent_id || "")}`, type: "popup", width: n(msg.largeur, 1200), height: n(msg.hauteur, 860), ...(msg.gauche != null && msg.haut != null ? { left: n(msg.gauche, 0), top: n(msg.haut, 0) } : {}) });

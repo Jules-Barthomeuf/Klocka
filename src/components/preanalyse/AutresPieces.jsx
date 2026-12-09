@@ -69,8 +69,9 @@ export function TableauLibre({ dealId, piece, gestes, onSource, etroit = false, 
   const rangees = lignes.map((l) => {
     const rempli = !!String(l.valeur ?? "").trim();
     const note = notes[`libre-${piece.id}.${l.id}`];
-    const ton = !rempli ? "vide" : l.statut === "verifie" ? "pos" : l.verifiee === false ? "neg" : "ia";
-    const mot = { vide: "Non trouvé dans la pièce", pos: "Vérifiée", neg: "À vérifier : le passage n'a pas été retrouvé", ia: "Lu par l'IA" }[ton];
+    // Une ligne vide se vérifie aussi (9 déc. 2026, Jules : « tout est rouge, puis on passe chaque ligne en vert »).
+    const ton = l.statut === "verifie" ? "pos" : !rempli ? "vide" : l.verifiee === false ? "neg" : "ia";
+    const mot = { vide: "Non trouvé dans la pièce", pos: rempli ? "Vérifiée" : "Vérifiée : rien dans la pièce", neg: "À vérifier : le passage n'a pas été retrouvé", ia: "Lu par l'IA" }[ton];
     return {
       id: l.id,
       intitule: l.libelle,
@@ -80,7 +81,7 @@ export function TableauLibre({ dealId, piece, gestes, onSource, etroit = false, 
       onValeur: (t) => pose(l.id, { action: "valeur", valeur: t }),
       citation: l.citation,
       notes: dealId ? (ouvrir, fermer, detail) => <NoteCellule grande dealId={dealId} tableau={`libre-${piece.id}`} ligne={l.id} note={note} detail={detail} ouvrir={ouvrir} onFerme={fermer} /> : null,
-      repere: { ton, mot, title: rempli ? `${mot} · cliquer pour changer` : mot, onClick: rempli ? () => pose(l.id, { action: "statut" }) : null },
+      repere: { ton, mot, title: `${mot} · cliquer pour changer`, onClick: () => pose(l.id, { action: "statut" }) },
       source: l.page || l.citation ? {
         titre: `${titreLibre(piece)}${l.page ? `, page ${l.page}` : ""}`,
         onOuvrir: () => onSource(piece, l),

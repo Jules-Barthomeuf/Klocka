@@ -378,6 +378,8 @@ export const GRILLE_VOLET = "minmax(140px,1fr) minmax(0,2fr) minmax(120px,0.9fr)
 /** Pure : l'état d'une ligne pour sa pastille et le tri (0 à vérifier, 1 lu par l'IA, 2 vérifié). */
 export function etatLigne(l, alerte) {
   if (["verifie", "corrige"].includes(l.statut)) return { rang: 2, mot: l.statut === "corrige" ? "Corrigée" : "Vérifiée", ton: "pos" };
+  // Rien dans les pièces, et la personne l'a confirmé d'un clic sur le trait (9 déc. 2026) : vérifiée aussi.
+  if (l.statut === "introuvable" && l.introuvable_par) return { rang: 2, mot: "Vérifiée : rien dans les pièces", ton: "pos" };
   if (l.statut === "lecture") return { rang: 1, mot: "Lecture…", ton: "gris" };
   if (l.statut === "non_lu") return { rang: 1, mot: "Pas encore lue", ton: "gris" };
   if (alerte) return { rang: 0, mot: "À vérifier", ton: "neg" };
@@ -628,7 +630,9 @@ export function TableauAnalyse({ titre, onRenommer = null, lignes, serre = false
         const rep = l.repere || { ton: "vide" };
         // Plus grand et plus visible (6 déc. 2026, Jules : « la ligne rouge plus grande, sans prendre toute la hauteur ; on n'y
         // voit pas assez en clair ») : 20 px de haut au lieu de 14, 3 px d'épaisseur au lieu de 2.
-        const trait = `h-5 w-[3px] rounded-full ${{ pos: "bg-pos", neg: "bg-neg", ia: "bg-ardoise" }[rep.ton] || "bg-trait"}`;
+        // Vert ou rouge, jamais gris (9 déc. 2026, Jules : « tout est rouge quand on arrive, et ensuite on passe chaque ligne en
+        // vert ») : seule une ligne vérifiée est verte.
+        const trait = `h-5 w-[3px] rounded-full ${rep.ton === "pos" ? "bg-pos" : "bg-neg"}`;
         const notes = l.notes ? l.notes(noteOuverte === l.id, () => setNoteOuverte(null), detail) : null;
         return (
           <React.Fragment key={l.id}>
@@ -735,6 +739,7 @@ function TableauPieces({ g, titre, lignes, renommer, serre, dealId, notes, geste
     const s = [...l.sources].sort((a, b) => (b.document_id === l.retenue) - (a.document_id === l.retenue))[0];
     const sourceOuverte = !!s && ouverte?.seul && ouverte?.doc?.id === s.document_id && ouverte?.page === s.page && (ouverte?.citation || null) === (s.citation || null);
     const tourne = !!l.valeur && ["ia", "corrige", "verifie"].includes(l.statut);
+    const vide = !l.valeur && !["lecture", "non_lu"].includes(l.statut);
     const note = notes[`pieces-${g.id}.${l.id}`];
     const ia = noteIA(l);
     const corps = (c) => geste.mutate({ chemin: `cases/${g.id}/${l.id}`, corps: c });
@@ -749,10 +754,12 @@ function TableauPieces({ g, titre, lignes, renommer, serre, dealId, notes, geste
       citation: s?.citation || null,
       notes: (ouvrir, fermer, detail) => <NoteCellule grande dealId={dealId} tableau={`pieces-${g.id}`} ligne={l.id} note={note} noteIA={ia} detail={detail} ouvrir={ouvrir} onFerme={fermer} />,
       repere: {
-        ton: !tourne ? "vide" : etat.ton === "pos" ? "pos" : etat.ton === "neg" ? "neg" : "ia",
+        ton: etat.ton === "pos" ? "pos" : etat.ton === "neg" ? "neg" : tourne ? "ia" : "vide",
         mot: etat.mot,
-        title: !tourne ? etat.mot : etat.rang === 2 ? `Vérifiée${l.par ? ` par ${prenom(l.par)}` : ""} · cliquer pour revenir à « lu par l'IA »` : `${etat.mot} · cliquer quand c'est vérifié`,
-        onClick: tourne && !geste.isPending ? () => corps(corpsDuChoix(SUIVANT[l.statut], l.valeur, l.valeur_main)) : null,
+        title: etat.rang === 2 ? `${etat.mot}${l.par || l.introuvable_par ? ` par ${prenom(l.par || l.introuvable_par)}` : ""} · cliquer pour la remettre à vérifier` : vide ? `${etat.mot} · cliquer pour confirmer qu'il n'y a rien` : tourne ? `${etat.mot} · cliquer quand c'est vérifié` : etat.mot,
+        // Une ligne vide se vérifie aussi (9 déc. 2026) : « rien dans les pièces », confirmé ; un second clic la remet à vérifier.
+        onClick: geste.isPending ? null : tourne ? () => corps(corpsDuChoix(SUIVANT[l.statut], l.valeur, l.valeur_main))
+          : vide ? () => corps(l.statut === "introuvable" && l.introuvable_par ? { action: "reinitialiser" } : { action: "introuvable" }) : null,
       },
       source: s ? { titre: `${titreSource(s)}${s.page ? `, page ${s.page}` : ""}`, onOuvrir: () => ouvrirSource(s), ouverte: sourceOuverte } : null,
       choisie: ouverte?.case?.grille === g.id && ouverte?.case?.id === l.id,

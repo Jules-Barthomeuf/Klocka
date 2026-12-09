@@ -436,7 +436,9 @@ function accueil(genre, site, brut) {
     ici = ["Tu es sur ", el("b", {}, nomSite), "."];
     // « On l'a déjà ? Pour quel client ? » retiré de l'accueil le 9 déc. 2026 (Jules : « pas sûr que ce soit utile ») ; la phrase tapée marche encore.
     if (estPageWeb()) raccs.push(["Prospection", () => entrerProspection()], ["Ajouter l'agent au CRM", () => surLaPage("Ajoute cet agent au CRM")], ["Agent à appeler", () => surLaPage("Mets cet agent dans la liste d'appels")]);
-    raccs.push(["Visio", () => ouvrirVisio(site)], ["Notes", () => choisirMode("notes", site)]);
+    // Pas de Visio sur un site d'annonces ou d'agence (9 déc. 2026, Jules) : on y prospecte, on n'y est pas en visio.
+    else raccs.push(["Visio", () => ouvrirVisio(site)]);
+    raccs.push(["Notes", () => choisirMode("notes", site)]);
   }
   // La calculatrice (7 déc. 2026, Jules), sur toutes les pages ; ouverte sur un mail ou une conversation lue, ses chiffres y sont.
   raccs.push(["Calculatrice", () => choisirMode("calculatrice", site)]);

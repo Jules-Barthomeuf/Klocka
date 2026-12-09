@@ -98,3 +98,15 @@ export function lire(id, { nomDe = () => null } = {}) {
   if (!d) return null;
   return { id: d.id, par: d.par, par_nom: nomDe(d.par) || null, mode: d.mode, canal: d.canal, titre: d.titre, debut_le: d.debut_le, maj_le: d.maj_le, messages: d.messages || [] };
 }
+
+// Ses propres conversations, depuis l'icône d'historique de l'extension (9 déc. 2026, Jules : « un truc pour voir les
+// conversations passées, une simple icône ») : chacun ne voit que les siennes, les 90 derniers jours.
+export function mesDiscussions(user, { jours = 90, maintenant = new Date() } = {}) {
+  const par = bas(user?.email);
+  if (!par) return [];
+  return listeDe(Records.filter(ENTITE, { par }), { jours, maintenant }).slice(0, 80);
+}
+export function maDiscussion(id, user) {
+  const d = Records.get(ENTITE, String(id || ''));
+  return d && d.par === bas(user?.email) ? lire(d.id) : null;
+}

@@ -49,3 +49,15 @@ test('un message réduit à ce qui se lit ; un ancien pouce vaut sa note', () =>
   assert.equal(D.messagePropre({ id: 'p', de: 'assistant', texte: 'Ok', note: 3.3 }).note, null);
   assert.deepEqual(D.reunir([{ id: 'a', le: '2' }], [{ id: 'b', le: '1' }, { id: 'a', le: '2', note: 4 }]).map((m) => [m.id, m.note ?? null]), [['b', null], ['a', 4]]);
 });
+
+test('l\'historique de l\'extension : chacun ne voit et n\'ouvre que ses conversations', () => {
+  const nora = { email: 'nora.l@klocka.immo' };
+  const maintenant = new Date();
+  const a = D.garder(nora, { cle: 'ext-nora-1', messages: [{ id: 'n1', de: 'moi', texte: 'Où en est le dossier Krys ?', le: Date.now() }] }, { maintenant });
+  const b = D.garder(maxime, { cle: 'ext-maxime-9', messages: [{ id: 'x1', de: 'moi', texte: 'Fais le projet', le: Date.now() }] }, { maintenant });
+  const siennes = D.mesDiscussions(nora, { maintenant });
+  assert.deepEqual(siennes.map((d) => d.premiere), ['Où en est le dossier Krys ?']);
+  assert.equal(D.maDiscussion(a.id, nora).messages[0].texte, 'Où en est le dossier Krys ?');
+  assert.equal(D.maDiscussion(b.id, nora), null, 'pas celle d\'un autre');
+  assert.deepEqual(D.mesDiscussions(null), []);
+});

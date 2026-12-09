@@ -386,6 +386,9 @@ const retourAccueil = async () => { await etats.set({ [cleMode()]: "accueil" });
 $("retour").addEventListener("click", retourAccueil);
 // « Klocka » dans le titre ramène à l'accueil (6 déc. 2026, Jules).
 $("fil-klocka").addEventListener("click", retourAccueil);
+// Les conversations passées (9 déc. 2026, Jules : « une simple icône ») : la liste des siennes, puis une conversation en lecture.
+let discussionVue = null;
+$("historique").addEventListener("click", async () => { discussionVue = null; await etats.set({ [cleMode()]: "historique" }); dessiner(); });
 // « Un problème ? », tout en bas de chaque écran de l'extension (29 nov. 2026, Jules) : la page Feedback de Klocka.
 $("feedback").addEventListener("click", async () => {
   const { base } = await reglages();
@@ -697,6 +700,45 @@ async function dessiner() {
   }
 }
 
+const JOUR = 86400000;
+function quand(iso) {
+  const d = new Date(iso || 0);
+  if (Number.isNaN(d.getTime())) return "";
+  const minuit = new Date(); minuit.setHours(0, 0, 0, 0);
+  const heure = d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  if (d >= minuit) return `aujourd'hui, ${heure}`;
+  if (d >= new Date(minuit.getTime() - JOUR)) return `hier, ${heure}`;
+  return d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+}
+const ouDiscussion = (d) => (d.mode === "message" ? { mail: "Gmail", gmail: "Gmail", whatsapp: "WhatsApp", gchat: "Google Chat" }[d.canal] || "Message" : "Assistant");
+async function vueHistorique(m) {
+  const ferme = { ouverte: false, occupe: false };
+  try {
+    if (discussionVue) {
+      const d = await klockaIci(`/api/extension/discussions/${encodeURIComponent(discussionVue)}`);
+      m.push(el("div", { classe: "histo-tete" },
+        el("button", { type: "button", classe: "lien-action", onclick: () => { discussionVue = null; dessiner(); } }, "Toutes les conversations"),
+        el("span", { classe: "histo-detail" }, [ouDiscussion(d), quand(d.maj_le)].filter(Boolean).join(" · "))));
+      for (const x of d.messages || []) {
+        if (x.de === "moi") { if (x.texte) m.push(el("div", { classe: "envoye" }, el("div", { classe: "bulle" }, x.texte))); continue; }
+        if (x.fait) { m.push(ligne(el("div", { classe: "fait" }, icone(COCHE), el("div", {}, x.fait)))); continue; }
+        const corps = [];
+        if (x.brouillon?.texte) corps.push(el("div", { classe: "brouillon" }, x.brouillon.texte));
+        if (x.texte) corps.push(message(x.texte));
+        if (corps.length) m.push(ligne(...corps));
+      }
+      return ferme;
+    }
+    const { discussions = [] } = await klockaIci("/api/extension/discussions");
+    if (!discussions.length) { m.push(ecranCentre("Pas encore de conversation passée. Elles s'ajoutent ici après chaque échange.")); return ferme; }
+    m.push(el("div", { classe: "histo" }, discussions.map((d) => el("button", { type: "button", classe: "histo-ligne", onclick: () => { discussionVue = d.id; dessiner(); } },
+      el("span", { classe: "histo-nom" }, d.premiere || d.titre || "Conversation"),
+      el("span", { classe: "histo-detail" }, [ouDiscussion(d), quand(d.maj_le), `${d.nb} demande${d.nb > 1 ? "s" : ""}`].join(" · "))))));
+  } catch (e) {
+    m.push(ecranCentre(e?.message || "Klocka ne répond pas."));
+  }
+  return ferme;
+}
 /** Remplit le fil et la tête (la conversation, son état, son interrupteur) ; rend l'état de la saisie. */
 async function construire(m, lieu) {
   r = await reglages();
@@ -719,7 +761,7 @@ async function construire(m, lieu) {
   if (panneau && mode === "message" && genre !== "message") mode = null;
   modeCourant = mode;
   $("retour").hidden = !mode;
-  $("fil-mode").textContent = { message: "Message", notes: "Notes", calculatrice: "Calculatrice", prospection: "Prospection" }[mode] || "Assistant";
+  $("fil-mode").textContent = { message: "Message", notes: "Notes", calculatrice: "Calculatrice", prospection: "Prospection", historique: "Historique" }[mode] || "Assistant";
   $("nouveau").hidden = true;
   document.body.classList.toggle("dans-un-mode", !!mode);
   $("bouton-lier").hidden = mode !== "assistant";
@@ -729,7 +771,7 @@ async function construire(m, lieu) {
   // L'autorisation d'abord (7 déc. 2026, Jules : « lorsqu'on arrive sur la conversation, on doit pouvoir faire comme avant,
   // autoriser à lire ou non »). Depuis l'accueil du 6 déc., on écrivait à l'Assistant sans l'avoir donnée : il ne voyait pas
   // la conversation et rendait un texte à copier au lieu de l'écrire dans la case. Vaut aussi quand on change de conversation.
-  if (genre === "message" && mode !== "notes" && mode !== "calculatrice") {
+  if (genre === "message" && mode !== "notes" && mode !== "calculatrice" && mode !== "historique") {
     if (!messagerie && !sansLire) { ou = null; m.push(await sansReponse()); return ferme; }
     if (brut?.cle && !r.lieux[brut.cle] && (mode === "message" || !r.refus[brut.cle])) {
       const boite = brut.site === "gmail";
@@ -742,6 +784,7 @@ async function construire(m, lieu) {
   }
   if (!mode) { accueilGenre = { genre, site }; m.push(accueil(genre, site, brut)); return { ouverte: true, occupe: false }; }
   if (mode === "notes") return vueNotes(m);
+  if (mode === "historique") return vueHistorique(m);
   if (mode === "calculatrice") return vueCalculatrice(m, brut);
   if (mode === "prospection") return vueProspection(m);
   if (mode === "assistant") {

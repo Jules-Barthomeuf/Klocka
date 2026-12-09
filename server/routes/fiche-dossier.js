@@ -278,6 +278,16 @@ export function monterFicheDossier(app) {
     if (!r.ok) return refus(res, r);
     ok(res, r);
   }));
+  app.get('/api/extension/discussions', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    ok(res, { discussions: (await import('../extension-discussions.js')).mesDiscussions(user) });
+  }));
+  app.get('/api/extension/discussions/:id', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const d = (await import('../extension-discussions.js')).maDiscussion(req.params.id, user);
+    if (!d) return res.status(404).json({ error: 'Conversation introuvable.' });
+    ok(res, d);
+  }));
   const lecteurDesDiscussions = async (req, res) => {
     const user = equipe(req, res); if (!user) return null;
     const { estSuperAdmin } = await import('../acces-pages.js');

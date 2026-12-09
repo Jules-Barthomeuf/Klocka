@@ -337,7 +337,7 @@ export function Depot({ e, occupe, infos = null, onDeposer, onDrive, onVoir, onR
       </div>
   );
   const carte = (
-    <section ref={zone} role="button" tabIndex={0} aria-label={`Importer : ${e.titre}`}
+    <section ref={zone} data-case={e.id} role="button" tabIndex={0} aria-label={`Importer : ${e.titre}`}
       onClick={ouvrir} onKeyDown={(ev) => { if (ev.target === ev.currentTarget && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); ouvrir(); } }}
       onDragOver={(ev) => { ev.preventDefault(); setSurvol(true); }}
       onDragLeave={() => setSurvol(false)}
@@ -420,7 +420,7 @@ export function Depot({ e, occupe, infos = null, onDeposer, onDrive, onVoir, onR
           {e.perso && !n && <button type="button" onClick={onRetirerType} className="grid h-6 w-6 place-items-center rounded-full text-ardoise hover:text-encre" style={{ background: "transparent" }} aria-label={`Retirer le type ${e.titre}`} title="Retirer ce type"><X className="h-3 w-3" /></button>}
         </span>
       </div>
-      <section ref={zone} aria-label={e.titre}
+      <section ref={zone} data-case={e.id} aria-label={e.titre}
         onDragOver={(ev) => { ev.preventDefault(); setSurvol(true); }}
         onDragLeave={() => setSurvol(false)}
         onDrop={(ev) => { ev.preventDefault(); setSurvol(false); onDeposer([...ev.dataTransfer.files]); }}

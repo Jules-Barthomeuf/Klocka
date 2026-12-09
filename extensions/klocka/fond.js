@@ -121,12 +121,13 @@ async function ranger(tabId, lieu, { libelle = "Ranger dans Klocka", demande = "
 }
 
 /** Klocka en flux : une ligne JSON par événement (étape, outil demandé au navigateur, résultat ou erreur). */
-async function klockaFlux(chemin, corps, surLigne) {
+async function klockaFlux(chemin, corps, surLigne, signal = null) {
   const { base } = await reglages();
   let r;
   try {
-    r = await fetch(`${base.replace(/\/+$/, "")}${chemin}`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) });
-  } catch {
+    r = await fetch(`${base.replace(/\/+$/, "")}${chemin}`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps), ...(signal ? { signal } : {}) });
+  } catch (e) {
+    if (e?.name === "AbortError") throw e;
     throw new Error(`Klocka ne répond pas à ${base}. Vérifie l'adresse dans les réglages.`);
   }
   if (r.status === 401 || r.status === 403) throw new Error("Connecte-toi à Klocka dans ce navigateur, avec un compte de l'équipe.");
@@ -195,6 +196,7 @@ async function ecrireDansGoogleChat(nom, texte) {
 /** Un outil que l'assistant demande au navigateur : lire une autre conversation, poser un brouillon, ranger. */
 async function outilNavigateur(tabId, lieu, ou, { nom, input = {} }, { surBrouillon = null } = {}) {
   const cle = cleChat(tabId, lieu);
+  if (nom === "lire_page") return lirePageWeb(tabId);
   if (nom === "lire_conversation_whatsapp") {
     if (ou.site !== "whatsapp" && ou.site !== "gchat") return { ok: false, error: "On n'est ni dans WhatsApp Web ni dans Google Chat." };
     const { lieux } = await reglages();
@@ -254,7 +256,7 @@ async function outilNavigateur(tabId, lieu, ou, { nom, input = {} }, { surBrouil
  * Un message tapé : l'assistant de la plateforme (même moteur, mêmes outils : dossiers, projets, fiches, rappels), avec
  * la conversation ou le mail ouvert en contexte, et les trois outils du navigateur.
  */
-async function dire(tabId, lieu, texte, liens = []) {
+async function dire(tabId, lieu, texte, liens = [], lirePage = false) {
   const cle = cleChat(tabId, lieu);
   const avant = (await lireChat(cle)).messages;
   await ajouter(cle, { de: "moi", texte, ...(liens.length ? { liens } : {}) });
@@ -265,7 +267,7 @@ async function dire(tabId, lieu, texte, liens = []) {
       // Une fiche liée : ce qu'on écrit s'y range, comme une note liée dans le chat de la plateforme (« Ce que j'en
       // retiens », à cocher) ; une vraie demande repart à l'assistant.
       if (liens.length && (await noteLiee(cle, texte, liens))) return;
-      await repondreAssistant(tabId, lieu, cle, avant, liens.length ? `${texte}\n\n(Lié à : ${liens.map((l) => l.nom).join(", ")})` : texte);
+      await repondreAssistant(tabId, lieu, cle, avant, liens.length ? `${texte}\n\n(Lié à : ${liens.map((l) => l.nom).join(", ")})` : texte, lirePage);
     } finally { await garderHistorique(cle).catch(() => {}); }
     return;
   }
@@ -317,9 +319,12 @@ async function garderDiscussion(cle, lieu) {
   } });
 }
 
-async function repondreAssistant(tabId, lieu, cle, avant, texte) {
+async function repondreAssistant(tabId, lieu, cle, avant, texte, lirePage = false) {
   await travail(cle, "Je regarde…");
   let brouillon = null;
+  let mission = null;
+  let web = null;
+  const arret = new AbortController();
   try {
     // Le mode Assistant (lieu « libre ») ne lit rien hors d'une messagerie. Dans Gmail, WhatsApp ou Google Chat, avec la
     // boîte ou la conversation activée, il lit ce qui est ouvert et écrit dans sa case, comme le mode Message (1er déc.
@@ -332,11 +337,22 @@ async function repondreAssistant(tabId, lieu, cle, avant, texte) {
     // croirait ne pas l'avoir fait.
     const historique = avant.filter((m) => !m.erreur).map((m) => ({ role: m.de === "moi" ? "user" : "assistant", contenu: m.texte || m.fait || (m.brouillon ? `(brouillon posé dans la case : ${m.brouillon.texte})` : ""), ...(m.memoire ? { memoire: m.memoire } : {}) })).filter((m) => m.contenu);
     let fin = null;
+    // Hors d'une messagerie : l'adresse de la page ouverte ; son texte seulement si on vient de demander de la regarder.
+    if (ou.site === "libre") web = await pageWeb(tabId);
+    if (web) enCours.set(tabId, arret);
+    let pageLue = null;
+    if (web && lirePage) {
+      const l = await lirePageWeb(tabId);
+      if (!l.ok) { await ajouter(cle, { de: "assistant", texte: l.error, ...(l.permission ? { permission: texte } : {}) }); return; }
+      pageLue = l.page;
+    }
     await klockaFlux("/api/extension/assistant", {
       texte, historique,
-      contexte: { pilote: true, canal: canalDe(ou.site), titre: lu.titre || ou.libelle, fil: lu.fil, brouillon: lu.brouillon || "", participants: lu.participants || [], compte: lu.compte || null, fil_id: lu.fil_id || null, messages_ids: lu.messages_ids || [], pieces: lu.pieces || [], conversations: conversationsActivees(lieux, ou.site) },
+      contexte: { ...(web ? { onglet_web: web, page_web: pageLue } : {}), pilote: true, canal: canalDe(ou.site), titre: lu.titre || ou.libelle, fil: lu.fil, brouillon: lu.brouillon || "", participants: lu.participants || [], compte: lu.compte || null, fil_id: lu.fil_id || null, messages_ids: lu.messages_ids || [], pieces: lu.pieces || [], conversations: conversationsActivees(lieux, ou.site) },
     }, async (l) => {
       if (l.etape) await etape(cle, l.etape);
+      // Une mission (8 déc. 2026) : Klocka s'ouvre dès que l'assistant sait quoi faire, le pilote y travaille.
+      else if (l.mission) { mission = l.mission; await ouvrirMission({ id: l.mission.id, chemin: `/TableauDeBord?mission=${encodeURIComponent(l.mission.id)}`, cle, lieu, source: tabId, web: !!web, tache: l.mission.tache }); }
       // « Mets ces documents dans le Drive » (8 déc. 2026) : il s'ouvre tout de suite, à côté du panneau.
       else if (l.drive) ouvrirDrive(cle, l.drive).catch((e) => ajouter(cle, { de: "assistant", texte: e?.message || String(e), erreur: true }));
       else if (l.outil_navigateur) {
@@ -345,11 +361,14 @@ async function repondreAssistant(tabId, lieu, cle, avant, texte) {
         await klocka("/api/extension/outil", { methode: "POST", corps: { id: l.outil_navigateur.id, resultat } }).catch(() => {});
       } else if (l.resultat) fin = l.resultat;
       else if (l.erreur) throw new Error(l.erreur);
-    });
+    }, arret.signal);
+    // Le pilote répond lui-même : la phrase de l'assistant n'apporte rien.
+    if (mission) return;
     // Une tâche à faire à l'écran (7 déc. 2026, Jules : « mon navigateur doit changer de page ») : Klocka s'ouvre, le pilote y travaille.
     if (fin?.piloter) {
-      const { base } = await reglages();
-      await api.tabs.create({ url: `${base.replace(/\/+$/, "")}/TableauDeBord?piloter=${encodeURIComponent(fin.piloter)}`, active: true });
+      const id = nouvelId();
+      mission = { id };
+      await ouvrirMission({ id, chemin: `/TableauDeBord?piloter=${encodeURIComponent(fin.piloter)}&suivi=${id}`, cle, lieu, source: tabId });
     }
     // « Envoie sur Yousign » : Klocka s'ouvre sur « Qui signe ? » (8 déc. 2026).
     if (fin?.signer) {
@@ -364,10 +383,116 @@ async function repondreAssistant(tabId, lieu, cle, avant, texte) {
     if (dit || brouillon) await ajouter(cle, { de: "assistant", etapes: vives || [], brouillon, texte: dit, memoire: fin.memoire || null, suites: (fin.outils || []).includes("poser_brouillon") ? SUITES_BROUILLON : [] });
   } catch (e) {
     if (brouillon) await ajouter(cle, { de: "assistant", texte: "", brouillon });
-    await ajouter(cle, { de: "assistant", texte: e.message, erreur: true });
+    if (!mission) await ajouter(cle, e?.name === "AbortError" ? { de: "assistant", texte: "Arrêté." } : { de: "assistant", texte: e.message, erreur: true });
   } finally {
-    await travail(cle, null);
+    enCours.delete(tabId);
+    if (web && !mission) await page(tabId, { quoi: "annonce:fermer" }).catch(() => {});
+    // Le pilote travaille encore : c'est lui qui dira qu'il a fini.
+    if (!mission || !(await missionOuverte(mission.id))) await travail(cle, null);
   }
+}
+
+// --- La page web ouverte (8 déc. 2026, Jules : « sur une annonce, sur un site d'agence ») ------------------------------------------
+// Elle n'est lue que lorsque la personne en parle, et seulement si elle a donné l'accès aux sites, une fois.
+export const SITES_WEB = ["https://*/*", "http://*/*"];
+const enCours = new Map(); // onglet -> ce qui arrête la demande
+const SITES_A_NOUS = /^(web\.whatsapp\.com|mail\.google\.com|chat\.google\.com|meet\.google\.com|teams\.(live|microsoft)\.com|drive\.google\.com|yousign\.app)$/;
+
+/**
+ * L'adresse de la page de l'onglet, si c'est un site du web : ni Klocka, ni une messagerie, ni une page du navigateur. Sans l'accès
+ * aux sites, le navigateur ne la donne pas : `INCONNUE`.
+ */
+const INCONNUE = "inconnue";
+async function pageWeb(tabId) {
+  const t = await api.tabs.get(tabId).catch(() => null);
+  if (!t) return null;
+  if (!t.url) return INCONNUE;
+  let u;
+  try { u = new URL(t.url); } catch { return null; }
+  const { base } = await reglages();
+  if (!/^https?:$/.test(u.protocol) || u.origin === new URL(base).origin || /(^|\.)klocka\.immo$/.test(u.hostname) || SITES_A_NOUS.test(u.hostname)) return null;
+  return u.href.slice(0, 600);
+}
+
+/** Lue dans la page elle-même : son texte, ses numéros, ses mails, ses données d'annonce. Sans clic ni écriture. */
+function extraireLaPage() {
+  const net = (t) => String(t || "").replace(/[\t\u00a0\u202f ]+/g, " ").replace(/ *\n */g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  const un = (x) => [...new Set(x.map((y) => net(y)).filter(Boolean))].slice(0, 15);
+  const texte = net(document.body?.innerText);
+  const coeur = net((document.querySelector("main, article, [role=main]") || document.body)?.innerText);
+  const liens = (debut) => [...document.querySelectorAll(`a[href^="${debut}"]`)].map((a) => { try { return decodeURIComponent(a.getAttribute("href").slice(debut.length).split("?")[0]); } catch { return ""; } });
+  const donnees = [...document.querySelectorAll('script[type="application/ld+json"]')].map((s) => s.textContent.trim()).filter((t) => /offer|price|realestate|residence|product|organization|person|address/i.test(t)).join("\n").slice(0, 4000);
+  return {
+    url: location.href, titre: document.title, donnees,
+    texte: (coeur.length > 600 ? `${coeur}\n\n${texte.slice(-1500)}` : texte).slice(0, 18000),
+    telephones: un([...liens("tel:"), ...(texte.match(/(?:\+33|0)\s?[1-9](?:[\s.-]?\d{2}){4}/g) || [])]),
+    mails: un([...liens("mailto:"), ...(texte.match(/[\w.+-]+@[\w-]+\.[\w.-]+\w/g) || [])]),
+  };
+}
+
+async function lirePageWeb(tabId) {
+  const url = await pageWeb(tabId);
+  if (!url) return { ok: false, error: "Il n'y a pas de page web à lire dans cet onglet." };
+  const acces = async () => url !== INCONNUE && (!api.permissions?.contains || (await api.permissions.contains({ origins: [`${new URL(url).origin}/*`] }).catch(() => true)));
+  try {
+    const [r] = await api.scripting.executeScript({ target: { tabId }, func: extraireLaPage });
+    if (!r?.result?.texte) return { ok: false, error: "Je ne lis rien sur cette page : elle est vide, ou pas encore chargée." };
+    // Le calque se pose ensuite : la page est déjà lue, son texte à lui n'y est pas.
+    try { await api.scripting.executeScript({ target: { tabId }, files: ["apparence.js", "calque.js", "annonce.js"] }); await page(tabId, { quoi: "annonce:lire" }); } catch { /* sans le calque */ }
+    return { ok: true, page: r.result };
+  } catch (e) {
+    if (await acces()) return { ok: false, error: `Cette page ne se laisse pas lire (${String(e?.message || e).slice(0, 100)}).` };
+    return { ok: false, permission: true, error: "Je n'ai pas encore le droit de lire les pages web. Je n'en lis une que quand tu me le demandes." };
+  }
+}
+
+// --- Les missions : Klocka ouvert dans un onglet, le pilote y travaille, sa réponse revient ici ------------------------------------
+const cleMission = (tabId) => `mission:${tabId}`;
+async function missionOuverte(id) { const tout = await etats.get(null); return Object.entries(tout || {}).some(([k, v]) => k.startsWith("mission:") && v?.id === id); }
+
+async function ouvrirMission({ id, chemin, cle, lieu, source = null, web = false, tache = null }) {
+  const { base } = await reglages();
+  const t = source ? await api.tabs.get(source).catch(() => null) : null;
+  // La mission est posée avant l'adresse : la page qui se charge trouve qui l'attend.
+  const onglet = await api.tabs.create({ url: "about:blank", active: true, ...(t ? { index: t.index + 1, windowId: t.windowId } : {}) });
+  await etats.set({ [cleMission(onglet.id)]: { id, cle, lieu, le: Date.now(), source: t?.id ?? null, url: t?.url || null, web, tache } });
+  await etape(cle, "J'ouvre Klocka");
+  await api.tabs.update(onglet.id, { url: `${base.replace(/\/+$/, "")}${chemin}` });
+}
+
+/** Ce que dit le pilote, depuis SON onglet : où il en est, puis sa réponse. */
+async function pourMission(msg, tabId) {
+  const k = cleMission(tabId);
+  const { [k]: m } = await etats.get(k);
+  if (!m || m.id !== msg.id) return;
+  if (msg.quoi === "mission:etape") { await etape(m.cle, msg.texte); return; }
+  await etats.remove(k);
+  const { vives } = await lireChat(m.cle);
+  await ajouter(m.cle, { de: "assistant", texte: msg.texte, etapes: vives || [], suites: msg.suites || [], memoire: msg.memoire ? `- à l'écran : ${msg.memoire}` : null, ...(msg.etat === "echec" ? { erreur: true } : {}) });
+  await travail(m.cle, null);
+  if (m.lieu === "libre") await garderHistorique(m.cle).catch(() => {});
+  garderDiscussion(m.cle, m.lieu).catch(() => {});
+  // « Ensuite retourner sur la page » (Jules) : l'annonce ou le mail d'où l'on est parti, s'il est toujours ouvert dessus.
+  const t = m.source != null ? await api.tabs.get(m.source).catch(() => null) : null;
+  const memePage = t && m.url && String(t.url || "").split("#")[0] === m.url.split("#")[0];
+  if (memePage && msg.retour && msg.etat === "fini") {
+    await pause(900);
+    // Parti ailleurs entre-temps : on ne lui change pas son écran.
+    const ici = await api.tabs.get(tabId).catch(() => null);
+    if (ici?.active) await api.tabs.update(t.id, { active: true });
+    if (m.web) await page(t.id, { quoi: "annonce:fin", texte: msg.texte, tache: m.tache }).catch(() => {});
+  } else if (m.web && t) await page(t.id, { quoi: "annonce:fermer" }).catch(() => {});
+}
+
+/** L'onglet de Klocka fermé avant la fin : on le dit, et la page d'origine est rendue. */
+async function missionFermee(tabId) {
+  const k = cleMission(tabId);
+  const { [k]: m } = await etats.get(k);
+  if (!m) return;
+  await etats.remove(k);
+  await ajouter(m.cle, { de: "assistant", texte: "Arrêté : l'onglet de Klocka a été fermé." });
+  await travail(m.cle, null);
+  if (m.web && m.source != null) await page(m.source, { quoi: "annonce:fermer" }).catch(() => {});
 }
 
 const marquer = (cle, id, etat) => ecrireChat(cle, (c) => ({ ...c, messages: c.messages.map((m) => (m.id === id ? { ...m, proposition: { ...m.proposition, etat } } : m)) }));
@@ -571,9 +696,9 @@ async function pourDrive(msg, tabId) {
   if (msg.quoi === "drive:plateforme") {
     try {
       const r = await klocka(`/api/extension/drive/${encodeURIComponent(s.id)}/plateforme`, { methode: "POST", corps: {} });
-      const { base } = await reglages();
       await etats.remove(k);
-      await api.tabs.create({ url: `${base.replace(/\/+$/, "")}/Dossiers?deal_id=${encodeURIComponent(r.deal_id)}&verser=1`, active: true });
+      const suivi = nouvelId();
+      await ouvrirMission({ id: suivi, chemin: `/Dossiers?deal_id=${encodeURIComponent(r.deal_id)}&verser=1&suivi=${suivi}`, cle: s.cle, lieu: "libre" });
       return { ok: true };
     } catch (e) { return { error: e.message }; }
   }
@@ -622,8 +747,14 @@ async function tacheYousign(tabId, prendre) {
   return perimee ? null : prendre && prete ? t : { attend: true };
 }
 
+// Les étapes d'une mission arrivent vite : une à la fois, dans l'ordre.
+const files = new Map();
+const suite = (tabId, faire) => files.set(tabId, (files.get(tabId) || Promise.resolve()).then(faire).catch((e) => console.warn("[mission]", e?.message || e)));
+
 api.runtime.onMessage.addListener((msg, de, rendre) => {
   if (typeof msg?.quoi === "string" && msg.quoi.startsWith("drive:")) { pourDrive(msg, de?.tab?.id).then(rendre, (e) => rendre({ error: e?.message || String(e) })); return true; }
+  if (["mission:etape", "mission:fin"].includes(msg?.quoi)) { if (de?.tab?.id != null) suite(de.tab.id, () => pourMission(msg, de.tab.id)); return undefined; }
+  if (msg?.quoi === "annonce:arreter") { enCours.get(de?.tab?.id)?.abort(); return undefined; }
   if (msg?.quoi === "yousign:preparer") { preparerYousign(msg, de).then(rendre, (e) => rendre({ error: e?.message || String(e) })); return true; }
   if (msg?.quoi === "yousign:tache") { tacheYousign(de?.tab?.id, msg.prendre === true).then(rendre, () => rendre(null)); return true; }
   if (msg?.quoi === "visio:api") { visioApi(msg).then(rendre); return true; }
@@ -654,7 +785,7 @@ api.runtime.onMessage.addListener((msg, de, rendre) => {
   const puisGarder = (travailFait) => Promise.resolve(travailFait).finally(() => garderDiscussion(cleChat(tabId, lieu), lieu).catch(() => {}));
   if (msg?.quoi === "repondre") puisGarder(repondre(tabId, lieu, msg.libelle));
   else if (msg?.quoi === "ranger") puisGarder(ranger(tabId, lieu));
-  else if (msg?.quoi === "dire") puisGarder(dire(tabId, lieu, String(msg.texte || "").slice(0, 2000), Array.isArray(msg.liens) ? msg.liens.filter((l) => l?.cle).slice(0, 8) : []));
+  else if (msg?.quoi === "dire") puisGarder(dire(tabId, lieu, String(msg.texte || "").slice(0, 2000), Array.isArray(msg.liens) ? msg.liens.filter((l) => l?.cle).slice(0, 8) : [], msg.lirePage === true));
   // Une nouvelle conversation de l'assistant : l'ancienne reste dans l'Historique de la page Assistant.
   else if (msg?.quoi === "effacer") etats.remove(cleChat(tabId, lieu));
   else if (msg?.quoi === "valider") puisGarder(valider(tabId, lieu, msg.id, msg.garde, msg.reponses));
@@ -693,6 +824,8 @@ async function ouvrir(onglet) {
 
 // Un onglet fermé : ses chats partent avec lui.
 api.tabs.onRemoved.addListener(async (tabId) => {
+  enCours.get(tabId)?.abort();
+  await missionFermee(tabId).catch(() => {});
   const tout = await etats.get(null);
   const cles = Object.keys(tout || {}).filter((k) => k.startsWith(`chat:${tabId}:`) || k === `seule:${tabId}` || k === `yousign:${tabId}` || k === `drive:${tabId}`);
   if (cles.length) await etats.remove(cles);
@@ -712,7 +845,7 @@ api.runtime.onInstalled.addListener(async ({ reason }) => {
 // Au démarrage du navigateur, les chats et les modes des onglets d'avant s'oublient (comme la mémoire de session le faisait).
 api.runtime.onStartup?.addListener(async () => {
   const tout = await etats.get(null);
-  const cles = Object.keys(tout || {}).filter((k) => /^(chat|mode|notes|seule|yousign|drive):/.test(k));
+  const cles = Object.keys(tout || {}).filter((k) => /^(chat|mode|notes|seule|yousign|drive|mission):/.test(k));
   if (cles.length) await etats.remove(cles);
 });
 

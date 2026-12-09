@@ -1,0 +1,326 @@
+// Ce que l'assistant de l'extension fait faire à l'écran (8 déc. 2026, Jules : « tu fais un par un : la pré-analyse depuis un mail,
+// le projet, le dossier bancaire, ce qui manque, l'annonce, l'agent »). L'assistant choisit l'outil et dit ce qu'il a lu ; ici
+// on cherche dans Klocka et dans le CRM, sans IA, et on pose une mission (extension-missions.js) que le pilote joue à l'écran.
+// Chaque outil rend `mission` : l'extension ouvre Klocka tout de suite, et la réponse vient du pilote.
+
+import { Records } from './db.js';
+import { creerMission } from './extension-missions.js';
+
+const propre = (t, n = 200) => String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+const VU = "C'est parti à l'écran : Klocka s'ouvre, montre le travail, et sa réponse s'affiche ensuite dans le chat. N'ajoute rien, réponds seulement « ok ».";
+const titreDe = (d) => d.nom || d.titre || d.lots?.[0]?.synthese?.titre || 'ce dossier';
+const DEAL = { type: 'string', description: 'le dossier Klocka, trouvé par trouver_bien ou reconnu dans le fil' };
+
+export const OUTILS_ECRAN = [
+  {
+    name: 'rentrer_preanalyse',
+    description: "Rentre en pré-analyse la ou les fiches du mail ouvert dans Gmail (« rentre cette fiche en pré-analyse », « préanalyse ce mail », « crée le dossier ») : l'écran crée le dossier dans Klocka, y dépose la fiche et montre la pré-analyse se remplir. Seulement quand la personne le demande. `fiches` : une entrée par fiche de bien, avec le nom court du dossier (« Krys - Nantes » : l'enseigne ou l'activité, puis la ville) ; jamais le bail, un PV ou un diagnostic. Sans pièce jointe, le texte du mail sert de fiche : donne `nom` seul.",
+    input_schema: { type: 'object', properties: {
+      fiches: { type: 'array', items: { type: 'object', properties: { fichier: { type: 'string', description: 'le nom de la pièce jointe' }, nom: { type: 'string', description: 'le nom court du dossier' } }, required: ['fichier', 'nom'] } },
+      nom: { type: 'string', description: 'sans pièce jointe : le nom court du dossier' },
+      quand_meme: { type: 'boolean', description: "vrai seulement si la personne demande de le créer alors qu'on vient de lui dire qu'un dossier existe" },
+    } },
+  },
+  {
+    name: 'travailler_sur_dossier',
+    description: "Fait un travail sur un dossier Klocka, sous les yeux de la personne. tache « manque » : ce qui manque (« qu'est-ce qui manque ? », « on a tout ? »), l'écran parcourt la Data Room puis les tableaux de l'analyse ; « projet » : crée le projet (la page que voit le client) ; « bancaire » : prépare la présentation bancaire depuis le projet, avec le client s'il est nommé. Il faut le dossier : trouve-le d'abord. Une relance à écrire ensuite se fait avec poser_brouillon.",
+    input_schema: { type: 'object', properties: {
+      tache: { type: 'string', enum: ['manque', 'projet', 'bancaire'] }, deal_id: DEAL,
+      projet_id: { type: 'string', description: 'bancaire : le projet, si le bien n\'a pas de dossier' },
+      client: { type: 'string', description: 'bancaire : le nom du client qui emprunte, tel que dit' }, banque: { type: 'string', description: 'bancaire : la banque, si elle est dite' },
+    }, required: ['tache'] },
+  },
+  {
+    name: 'comparer_a_l_offre',
+    description: "Compare un compromis (ou une promesse, une contre-offre) reçu dans le mail ouvert à l'offre faite dans Klocka (« vérifie le compromis », « ça correspond à notre offre ? »). En deux temps : d'abord avec deal_id seul, il rend l'offre ; lis ensuite la pièce (lire_piece_jointe), puis rappelle-le avec `points`, un par sujet comparé : prix, acquéreur, vendeur, bien et surface, locataire, bail, dépôt de garantie, apport, durée et taux du prêt, conditions suspensives, dates, frais, honoraires. Seulement ce que tu as lu, avec sa page. L'écran montre alors chaque point sur l'offre.",
+    input_schema: { type: 'object', properties: {
+      deal_id: DEAL, piece: { type: 'string', description: 'le nom de la pièce lue' }, loi_id: { type: 'string', description: "l'offre à comparer, quand le dossier en a plusieurs : celle du même acquéreur que la pièce" },
+      points: { type: 'array', items: { type: 'object', properties: {
+        sujet: { type: 'string', description: 'court : « Prix », « Condition de prêt »' },
+        champ: { type: 'string', enum: ['acquereur_nom', 'acquereur_societe', 'vendeur_societe', 'adresse_bien', 'surface_m2', 'locataire', 'fin_bail', 'prix', 'apport', 'duree_ans', 'taux', 'fin_exclusivite', 'validite'], description: "le champ de l'offre, s'il y en a un" },
+        offre: { type: 'string', description: "ce que dit l'offre, « rien » si elle n'en parle pas" }, compromis: { type: 'string', description: 'ce que dit la pièce, « rien » si elle n\'en parle pas' },
+        page: { type: 'string' }, pareil: { type: 'boolean' },
+      }, required: ['sujet', 'offre', 'compromis', 'pareil'] } },
+    }, required: ['deal_id'] },
+  },
+  {
+    name: 'regarder_annonce',
+    description: "Une annonce de bien ouverte dans le navigateur (lue avec lire_page ou donnée dans la consigne) : « on l'a déjà ? » et « ça intéresse quel client ? ». L'écran cherche le bien dans les dossiers, puis regarde les clients du CRM (budget, lieu de recherche), et revient sur l'annonce avec la réponse. Donne ce que l'annonce dit, rien de deviné.",
+    input_schema: { type: 'object', properties: {
+      question: { type: 'string', enum: ['deja', 'clients', 'les_deux'], description: 'les_deux par défaut' },
+      bien: { type: 'object', properties: { titre: { type: 'string' }, adresse: { type: 'string', description: 'numéro et rue, si dits' }, code_postal: { type: 'string' }, ville: { type: 'string' }, prix: { type: 'number', description: 'prix de vente en euros' }, loyer_annuel: { type: 'number', description: 'loyer annuel HT HC en euros (un loyer mensuel multiplié par 12)' }, surface_m2: { type: 'number' }, locataire: { type: 'string' } } },
+    }, required: ['bien'] },
+  },
+  {
+    name: 'ajouter_agent',
+    description: "Ajoute l'agent immobilier de la page ouverte (une annonce, un site d'agence, un mail). ou « crm » : dans Twenty CRM (« ajoute cet agent au CRM ») ; « appels » : dans la liste « À appeler » de la Prospection (« mets-le dans la liste d'appels », « à appeler ») ; « les_deux ». L'écran montre l'ajout. Seulement les coordonnées lues sur la page, jamais devinées ; s'il y a plusieurs agents et que la personne n'en désigne pas un, demande lequel.",
+    input_schema: { type: 'object', properties: {
+      ou: { type: 'string', enum: ['crm', 'appels', 'les_deux'] }, prenom: { type: 'string' }, nom: { type: 'string', description: 'nom de famille' }, agence: { type: 'string' }, telephone: { type: 'string' }, email: { type: 'string' }, ville: { type: 'string', description: "la ville de l'agence" }, site: { type: 'string' },
+      remarque: { type: 'string', description: 'en une ligne : le bien vu, « annonce de murs loués à Nantes, 450 000 € »' },
+    }, required: ['ou'] },
+  },
+];
+const NOMS = new Set(OUTILS_ECRAN.map((o) => o.name));
+export const estOutilEcran = (nom) => NOMS.has(nom);
+export const LIBELLES_ECRAN = {
+  rentrer_preanalyse: () => 'Je prends la fiche du mail',
+  travailler_sur_dossier: (i) => ({ manque: 'Je regarde ce que le dossier contient', projet: 'Je prépare le projet', bancaire: 'Je prépare le dossier bancaire' }[i?.tache] || 'Je regarde le dossier'),
+  comparer_a_l_offre: (i) => (i?.points?.length ? "Je compare à l'offre" : "Je relis l'offre"),
+  regarder_annonce: () => 'Je cherche ce bien et les clients',
+  ajouter_agent: (i) => (i?.ou === 'appels' ? "Je l'ajoute à la liste d'appels" : "Je prépare sa fiche dans le CRM"),
+};
+
+const dealDe = (id) => { const d = id ? Records.findBy('Deal', 'deal_id', propre(id, 80)) : null; return d && !d.archived ? d : null; };
+const parti = (user, plan, prive = null) => ({ ok: true, mission: creerMission(user, plan, prive), tache: plan.tache, a_dire: VU });
+
+// --- La pré-analyse depuis un mail ------------------------------------------------------------------------------------------
+const MAX_FICHES = 5;
+
+async function rentrerPreanalyse(input, user, contexte, { gmail = null } = {}) {
+  if (contexte?.canal !== 'mail' || !contexte?.fil) return { ok: false, error: 'Ouvre le mail qui porte la fiche dans Gmail, puis redemande.' };
+  const G = gmail || await import('./gmail-inbox.js');
+  const { piecesDuFil, trouverPiece } = await import('./extension-pieces.js');
+  const F = await import('./deal/fiches-auto.js');
+  const r = await piecesDuFil(contexte, user, { gmail });
+  if (!r.ok) return r;
+  const demandees = (Array.isArray(input.fiches) ? input.fiches : []).map((f) => ({ piece: trouverPiece(r.pieces, f?.fichier), nom: propre(f?.nom, 90) })).filter((f) => f.piece);
+  if (input.fiches?.length && !demandees.length) return { ok: false, error: 'Aucune de ces pièces dans ce fil.', pieces: r.pieces.map((p) => p.nom) };
+  // Sans choix dit : les pièces qui ont l'air d'une fiche, une fois chacune.
+  const choisies = demandees.length ? demandees : r.pieces.filter((p, i, t) => F.estUneFiche(p.nom) && t.findIndex((x) => x.nom === p.nom) === i).map((piece) => ({ piece, nom: '' }));
+  const messageId = choisies[0]?.piece.message_id || contexte.messages_ids?.at(-1) || null;
+  let mail = null;
+  try { mail = messageId ? await G.lireMessage(r.adresse, messageId) : (contexte.fil_id ? (await G.lireFil(r.adresse, contexte.fil_id)).at(-1) : null); } catch (e) { return { ok: false, error: `Gmail n'a pas rendu le mail : ${e?.message || e}` }; }
+  if (!mail) return { ok: false, error: 'Je ne retrouve pas ce mail dans Gmail : ouvre-le de nouveau, puis redemande.' };
+  const garde = Records.list('MailRecu').find((m) => m.gmail_message_id === mail.gmail_message_id && m.compte === mail.compte) || null;
+  // La même fiche déjà en dossier : le mail lui-même, sa conversation, ou la même pièce reçue il y a peu.
+  if (!input.quand_meme) {
+    const c = F.contexteDesConversations();
+    const vu = { ...mail, id: garde?.id || null };
+    const deja = dealDe(garde?.deal_id) || dealDe(F.dossierDeLaConversation(vu, c)) || dealDe(F.doublonDe(vu, { mails: c.mails, deals: c.deals }));
+    if (deja) return parti(user, { tache: 'montrer', deal_id: deja.deal_id, titre: titreDe(deja), texte: `Cette fiche a déjà son dossier : « ${titreDe(deja)} ». Je te l'ai ouvert, je n'ai rien créé.`, suites: ["Crée-le quand même"], memoire: `La fiche du mail ouvert est déjà dans le dossier ${deja.deal_id}. « Crée-le quand même » : rentrer_preanalyse avec quand_meme.` });
+  }
+  const fiches = [];
+  for (const { piece, nom } of choisies) {
+    if (!/\.zip$/i.test(piece.nom)) { fiches.push({ nom, fichier: piece.nom, mime: piece.mime, piece }); continue; }
+    try {
+      const { fichesDuZip } = await import('./deal/zip-fiches.js');
+      for (const f of await fichesDuZip(await G.telechargerPieceJointe(r.adresse, piece.message_id, piece.piece_id))) fiches.push({ nom: '', fichier: f.nom, mime: f.mime, buffer: f.buffer });
+    } catch (e) { return { ok: false, error: `« ${piece.nom} » ne s'ouvre pas : ${e?.message || e}` }; }
+  }
+  if (fiches.length > MAX_FICHES) return { ok: false, error: `Il y a ${fiches.length} fiches dans ce mail, et j'en rentre ${MAX_FICHES} au plus à l'écran : dis-moi lesquelles, ou transfère le mail à sourcing@ avec « préanalyse ».`, fiches: fiches.map((f) => f.fichier) };
+  const texte = fiches.length ? null : [mail.objet ? `Objet : ${mail.objet}` : null, mail.texte || contexte.fil].filter(Boolean).join('\n\n').slice(0, 20000);
+  if (!fiches.length && (texte || '').length < 80) return { ok: false, error: "Ce mail n'a ni fiche jointe ni texte à analyser." };
+  const nomme = (f) => f.nom || propre(String(f.fichier || '').replace(/\.[a-z0-9]+$/i, '').replace(/[_]+/g, ' '), 90);
+  const prenom = propre(user?.full_name, 60).split(' ')[0];
+  return parti(user, {
+    tache: 'preanalyse', responsable: prenom, quand_meme: !!input.quand_meme,
+    fiches: fiches.length ? fiches.map((f, i) => ({ i, nom: nomme(f), fichier: f.fichier })) : [{ i: 0, nom: propre(input.nom, 90) || propre(mail.objet, 90) || 'Nouveau dossier', texte }],
+  }, { adresse: r.adresse, mail, mail_id: garde?.id || null, fiches });
+}
+
+/** Une fiche du mail, donnée à la page qui la dépose dans le dossier. */
+export async function ficheDeLaMission(prive, i, { gmail = null } = {}) {
+  const f = prive?.fiches?.[i];
+  if (!f) return null;
+  const G = gmail || await import('./gmail-inbox.js');
+  const buffer = f.buffer || await G.telechargerPieceJointe(prive.adresse, f.piece.message_id, f.piece.piece_id);
+  return { nom: f.fichier, mime: f.mime || 'application/octet-stream', buffer };
+}
+
+/**
+ * Le dossier créé à l'écran, relié au mail d'où vient la fiche : l'agent, l'origine (pour les Statistiques, qui ne comptent
+ * ainsi la fiche qu'une fois), puis, la pré-analyse finie, le mail marqué comme traité.
+ */
+export async function lierDossier(prive, { i = 0, deal_id, fini = false }, user) {
+  const deal = dealDe(deal_id);
+  if (!prive?.mail || !deal) return { ok: false, error: 'Dossier introuvable.' };
+  const { referentielTri } = await import('./deal/tri-mails.js');
+  const ref = referentielTri();
+  const interne = (e) => { const x = String(e || '').toLowerCase(); return ref.internes.has(x) || ref.domaines.has(x.split('@')[1] || ''); };
+  const { expediteurDOrigine } = await import('./deal/fiches-stats.js');
+  const m = prive.mail;
+  const agent = interne(m.de_email) ? expediteurDOrigine(m.texte, interne)?.email || null : m.de_email || null;
+  let garde = prive.mail_id ? Records.get('MailRecu', prive.mail_id) : null;
+  if (!garde) { garde = Records.create('MailRecu', { ...m, retenu_parce_que: "fiche rentrée depuis l'extension", interne: interne(m.de_email) }); prive.mail_id = garde.id; }
+  const piece = prive.fiches?.[i]?.fichier || null;
+  let nom = null; let memes = [];
+  Records.update('Deal', deal.id, {
+    ...(deal.contact_agent_email || !agent ? {} : { contact_agent_email: agent }),
+    source_mail: { mail_recu_id: garde.id, de: m.de, objet: m.objet, date: m.date, ...(piece ? { piece } : {}), par_extension: String(user?.email || '').toLowerCase() },
+  });
+  if (fini && deal.lots?.length) {
+    const ids = [...new Set([...(garde.deal_ids || []), garde.deal_id, deal.deal_id].filter(Boolean))];
+    // Nommé d'après le fichier, faute de mieux : la fiche lue, le dossier prend son vrai nom (« Krys - Nantes »).
+    const lot = deal.lots[0];
+    if (prive.fiches?.length && !prive.fiches[i]?.nom) {
+      const { titreDuLot } = await import('./deal/titre-dossier.js');
+      nom = titreDuLot(lot?.lot, lot?.enrichissement) || null;
+      if (nom) Records.update('Deal', deal.id, { nom });
+    }
+    const { bienDuDossier, chercherDoublons } = await import('./haka/doublons.js');
+    memes = chercherDoublons(bienDuDossier(deal), Records.list('Deal').filter((d) => d.deal_id !== deal.deal_id && d.statut !== 'abandonne')).filter((d) => d.niveau !== 'proche').map((d) => d.titre).slice(0, 3);
+    Records.update('MailRecu', garde.id, { deal_id: garde.deal_id || deal.deal_id, ...(ids.length > 1 ? { deal_ids: ids } : {}) });
+    const { ajouterSuivi } = await import('./deal/lifecycle.js');
+    ajouterSuivi(Records.get('Deal', deal.id), { type: 'mail_recu', detail: `Fiche rentrée depuis le mail « ${propre(m.objet, 100)} »${m.de_email ? ` de ${m.de_email}` : ''}` }, user);
+  }
+  return { ok: true, nom, memes };
+}
+
+// --- Un dossier : ce qui manque, le projet, le dossier bancaire ---------------------------------------------------------------
+async function travaillerSurDossier(input, user, contexte, { clients = null } = {}) {
+  const biens = contexte?.dossier?.biens?.filter((b) => b.deal_id) || [];
+  const deal = dealDe(input.deal_id) || (!input.deal_id && !input.projet_id && biens.length === 1 ? dealDe(biens[0].deal_id) : null);
+  if (input.tache !== 'bancaire' && !deal) return { ok: false, error: 'De quel dossier parles-tu ? Trouve-le avec trouver_bien, ou demande-le.' };
+  if (input.tache === 'manque') {
+    const { ceQuiManque, phrase } = await import('./deal/ce-qui-manque.js');
+    const b = ceQuiManque(deal.deal_id, { piecesMail: contexte?.canal === 'mail' ? contexte.pieces || [] : [] });
+    const texte = phrase(titreDe(deal), b);
+    return parti(user, { tache: 'manque', deal_id: deal.deal_id, titre: titreDe(deal), bilan: b, texte, retour: contexte?.canal === 'mail', suites: b.manquantes.length ? ['Écris la relance'] : [], memoire: `Ce qui manque au dossier ${deal.deal_id} (« ${titreDe(deal)} »${deal.contact_agent_email ? `, agent ${deal.contact_agent_email}` : ''}). « Écris la relance » : un mail à l'agent pour demander ces pièces, avec poser_brouillon.` });
+  }
+  if (input.tache === 'projet') return parti(user, { tache: 'projet', deal_id: deal.deal_id, titre: titreDe(deal), projet_id: deal.projet_id && Records.get('Project', deal.projet_id) ? deal.projet_id : null, memoire: `Projet du dossier ${deal.deal_id}.` });
+  if (input.tache !== 'bancaire') return { ok: false, error: 'Tâche inconnue.' };
+  const projet = Records.get('Project', propre(input.projet_id, 80) || deal?.projet_id || '');
+  if (!projet) return { ok: false, error: deal ? `« ${titreDe(deal)} » n'a pas encore de projet : le dossier bancaire part de lui. Propose de faire le projet d'abord.` : 'Quel projet ? Trouve-le avec trouver_bien, ou demande-le.' };
+  const deja = Records.list('PresentationBancaire').filter((p) => p.projet_id === projet.id).sort((a, b) => String(b.maj_le || '').localeCompare(String(a.maj_le || '')))[0] || null;
+  let client = null;
+  if (propre(input.client)) {
+    const r = await trouverClient(propre(input.client, 80), user, { clients });
+    if (!r.ok) return r;
+    client = r.client;
+  }
+  return parti(user, { tache: 'bancaire', projet_id: projet.id, titre: projet.titre || projet.adresse_complete || 'le projet', presentation_id: deja?.id || null, client: client?.nom || null, champs: champsBancaires(client, propre(input.banque, 80)), memoire: `Présentation bancaire du projet ${projet.id}${client ? `, client ${client.nom}` : ''}.` });
+}
+
+/** Le client nommé, dans Clients puis Prospects ; plusieurs du même nom : on demande. */
+async function trouverClient(nom, user, { clients = null } = {}) {
+  let liste = clients;
+  if (!liste) {
+    try {
+      const E = await import('./crm/ecran.js');
+      const qui = { email: user?.email, admin: user?.role === 'admin', mandataire: false };
+      const lire = async (t) => (await E.page(qui, t, { q: nom, limite: 10, favoris: false })).fiches || [];
+      liste = await lire('clients');
+      if (!liste.length) liste = await lire('prospects');
+    } catch (e) { return { ok: false, error: `Je n'ai pas pu lire le CRM : ${e?.message || e}` }; }
+  }
+  const mots = plat(nom).split(' ').filter(Boolean);
+  const bons = liste.filter((c) => mots.every((m) => plat(c.name).includes(m)));
+  if (!bons.length) return { ok: false, error: `Je ne trouve pas « ${nom} » dans les Clients ni les Prospects du CRM : demande le nom exact, ou fais le dossier sans client.` };
+  if (bons.length > 1) return { ok: false, error: `Plusieurs personnes : ${bons.slice(0, 5).map((c) => c.name).join(', ')}. Demande laquelle.` };
+  const c = bons[0];
+  return { ok: true, client: { nom: c.name, fonction: propre(c.fonction, 80), revenu: Number(c.revenu) || null, fonds: Number(c.fondPropre ?? c.fondsPropre) || null, email: c.eMail?.primaryEmail || c.email?.primaryEmail || null, telephone: telephoneDe(c.telephone || c.numero) } };
+}
+const plat = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const telephoneDe = (t) => { const n = [t?.primaryPhoneCallingCode, t?.primaryPhoneNumber].filter(Boolean).join(' ').trim(); return n ? n.replace(/^\+33\s*0?/, '0').replace(/\s/g, '').replace(/^(0\d)(\d{2})(\d{2})(\d{2})(\d{2})$/, '$1 $2 $3 $4 $5') : null; };
+const euros = (n) => `${Math.round(n).toLocaleString('fr-FR').replace(/[\u202f\u00a0]/g, ' ')} €`;
+
+/** Pure : ce que le CRM sait du client, à sa place dans la présentation. Ce qu'il ne sait pas reste entre crochets. */
+export function champsBancaires(client, banque = '') {
+  const l = [];
+  const mettre = (diapo, chemin, valeur, dire) => { if (valeur) l.push({ diapo, chemin, valeur: String(valeur), dire }); };
+  mettre('couverture', 'heros.porteur', client?.nom, 'Le porteur du projet, en couverture');
+  mettre('couverture', 'heros.banque', banque, 'La banque');
+  mettre('porteur', 'heros.titre', client?.nom, 'Son nom');
+  mettre('porteur', 'situation.0.valeur', client?.fonction, 'Son métier');
+  mettre('porteur', 'revenus.0.valeur', client?.revenu ? euros(client.revenu) : null, 'Ses revenus');
+  if (client?.fonds) { mettre('porteur', 'revenus.1.label', 'Fonds propres', 'Ses fonds propres'); mettre('porteur', 'revenus.1.valeur', euros(client.fonds), 'Ses fonds propres'); }
+  mettre('merci', 'porteur', client?.nom, 'Le contact, à la fin');
+  mettre('merci', 'telephone', client?.telephone, 'Son téléphone');
+  mettre('merci', 'email', client?.email, 'Son mail');
+  return l;
+}
+
+// --- Le compromis face à l'offre ----------------------------------------------------------------------------------------------
+async function comparer(input, user, contexte) {
+  const deal = dealDe(input.deal_id);
+  if (!deal) return { ok: false, error: 'Dossier introuvable : trouver_bien pour son identifiant.' };
+  const O = await import('./offres.js');
+  const siennes = O.listerLettres().filter((x) => x.deal_id === deal.deal_id);
+  const l = siennes.find((x) => x.id === input.loi_id) || siennes[0];
+  if (!l) return { ok: false, error: `Il n'y a pas d'offre sur « ${titreDe(deal)} » dans Klocka : il n'y a rien à quoi comparer.` };
+  const points = (Array.isArray(input.points) ? input.points : []).map((p) => ({ sujet: propre(p?.sujet, 60), champ: p?.champ || null, offre: propre(p?.offre, 200) || 'rien', compromis: propre(p?.compromis, 200) || 'rien', page: propre(p?.page, 12), pareil: p?.pareil === true })).filter((p) => p.sujet).slice(0, 20);
+  if (!points.length) {
+    const d = await O.lireLettre(l.id);
+    return { ok: true, loi_id: l.id, offre: d.lettre.champs, ...(siennes.length > 1 ? { autres_offres: siennes.filter((x) => x.id !== l.id).slice(0, 6).map((x) => ({ loi_id: x.id, acquereur: x.acquereur, prix: x.prix })) } : {}), texte_de_l_offre: d.blocs.map((b) => b.texte).filter((t) => typeof t === 'string').join('\n').replace(/\*\*/g, '').slice(0, 9000), suite: "Lis maintenant la pièce avec lire_piece_jointe, puis rappelle comparer_a_l_offre avec `points`." };
+  }
+  return parti(user, { tache: 'comparaison', deal_id: deal.deal_id, loi_id: l.id, titre: titreDe(deal), points, retour: contexte?.canal === 'mail', texte: phraseComparaison(points, propre(input.piece, 100)), memoire: `Comparaison à l'offre ${l.id} du dossier ${deal.deal_id}.`, suites: points.some((p) => !p.pareil) ? ['Écris nos observations'] : [] });
+}
+
+/** Pure : les écarts d'abord, puis ce qui est conforme. */
+export function phraseComparaison(points, piece = '') {
+  const ecarts = points.filter((p) => !p.pareil); const bons = points.filter((p) => p.pareil);
+  const page = (p) => (p.page ? ` (p. ${String(p.page).replace(/^p(age)?\.?\s*/i, '')})` : '');
+  const l = [ecarts.length ? `${ecarts.length} différence${ecarts.length > 1 ? 's' : ''} avec notre offre${piece ? ` dans « ${piece} »` : ''} :` : `${piece ? `« ${piece} »` : 'La pièce'} correspond à notre offre sur les ${points.length} points lus.`];
+  const dit = (qui, v) => (/^rien$/i.test(v) ? `${qui} n'en parle pas` : `${qui} dit ${v}`);
+  for (const p of ecarts) l.push(`- ${p.sujet} : ${dit("l'offre", p.offre)}, ${dit('la pièce', p.compromis)}${page(p)}`);
+  if (ecarts.length && bons.length) l.push('', `Conforme : ${bons.map((p) => p.sujet.toLowerCase()).join(', ')}.`);
+  l.push('', 'À relire avant de signer : je compare ce que j\'ai lu, ça ne remplace pas le notaire.');
+  return l.join('\n');
+}
+
+// --- Une annonce, et son agent --------------------------------------------------------------------------------------------------
+async function regarderAnnonce(input, user, contexte, { clients = null } = {}) {
+  const A = await import('./annonce-bien.js');
+  const bien = A.bienDeLAnnonce({ ...(input.bien || {}), lien: contexte?.page_web?.url });
+  if (!bien.ville && !bien.code_postal && !bien.prix) return { ok: false, error: "L'annonce ne donne ni ville ni prix : je n'ai rien à chercher. Dis-le, et demande-les.", dire: "Cette annonce ne donne ni ville ni prix : je n'ai rien à chercher. Dis-les-moi, et je regarde." };
+  const q = ['deja', 'clients'].includes(input.question) ? input.question : 'les_deux';
+  const deja = q !== 'clients' ? A.dejaChezNous(bien) : null;
+  let trouves = null; let erreurClients = null;
+  if (q !== 'deja') { try { trouves = A.clientsInteresses(bien, clients || await A.lireClients()); } catch (e) { erreurClients = e?.message || String(e); } }
+  return parti(user, { tache: 'annonce', bien, question: q, deja, clients: trouves, texte: A.phrase({ deja, clients: trouves, erreurClients }), retour: true, memoire: `Annonce « ${bien.titre || bien.ville} », ${bien.lien || ''}. Dossiers : ${(deja?.dossiers || []).map((d) => d.deal_id).join(', ') || 'aucun'}.` });
+}
+
+export const LISTE_A_APPELER = 'À appeler';
+
+/** La liste « À appeler » de la Prospection (Jules : « on va avoir une liste comme une ville ») ; créée au premier agent. */
+export function listeAAppeler(user) {
+  return Records.list('ListeAgences').find((l) => l.source === 'extension' && !l.archivee)
+    || Records.create('ListeAgences', { ville: LISTE_A_APPELER, type: 'agences', source: 'extension', etat: 'fini', lancee_par: user?.email || null, lancee_le: new Date().toISOString(), fini_le: new Date().toISOString(), journal: [] });
+}
+
+async function ajouterAgent(input, user, contexte, { lignes = null } = {}) {
+  const R = await import('./prospection/regles.js');
+  const email = R.normEmail(input.email || '') || null;
+  const telephone = R.normTel(input.telephone) ? R.telAffiche(input.telephone) : null;
+  const a = { prenom: propre(input.prenom, 60), nom: propre(input.nom, 80), agence: propre(input.agence, 120), telephone, email, ville: propre(input.ville, 80), remarque: propre(input.remarque, 240), lien: contexte?.page_web?.url && /^https?:/i.test(contexte.page_web.url) ? contexte.page_web.url.slice(0, 600) : null };
+  const complet = [a.prenom, a.nom].filter(Boolean).join(' ');
+  if (!complet && !a.agence) return { ok: false, error: "Je ne vois ni le nom de l'agent ni celui de l'agence : demande-les.", dire: "Je ne vois ni agent ni agence sur cette page. Dis-moi qui c'est, et je l'ajoute." };
+  const ou = ['crm', 'appels', 'les_deux'].includes(input.ou) ? input.ou : 'crm';
+  if (ou !== 'appels' && !telephone && !email) return { ok: false, error: "Ni téléphone ni mail sur la page : souvent le numéro se montre d'un clic sur l'annonce. Demande à la personne de l'afficher, puis de redemander.", dire: "Je ne vois ni téléphone ni mail. Le numéro se montre souvent d'un clic sur l'annonce : affiche-le, puis redemande." };
+  if (ou !== 'crm' && !telephone) return { ok: false, error: "Il faut un numéro pour l'appeler, et la page n'en montre pas : demande à la personne de l'afficher (souvent d'un clic sur l'annonce), puis de redemander.", dire: "Il me faut un numéro pour la liste d'appels, et la page n'en montre pas. Il s'affiche souvent d'un clic sur l'annonce : montre-le, puis redemande." };
+  // Tout ce qu'on sait de l'agent revient avec la réponse : « aussi dans le CRM » ne relit pas la page.
+  const plan = { tache: 'agent', ou, agent: { ...a, complet: complet || a.agence }, retour: !!a.lien || contexte?.canal === 'mail', memoire: `agent ajouté (${ou}) : ${JSON.stringify(a)}. « Aussi dans… » : ajouter_agent avec ces mêmes coordonnées.` };
+  if (ou !== 'appels') {
+    let existant = null;
+    try {
+      const l = lignes || await (await import('./prospection/monday-agents.js')).lignes();
+      const t = R.normTel(telephone);
+      existant = l.find((x) => (email && (x.emails || []).map((e) => R.normEmail(e)).includes(email)) || (t && R.normTel(x.telephone) === t)) || null;
+    } catch (e) { return { ok: false, error: `Je n'ai pas pu lire les agents du CRM : ${e?.message || e}` }; }
+    if (existant) plan.existant = { id: existant.id, nom: [existant.prenom, existant.nom].filter((x, i, t) => x && !(i === 0 && String(t[1] || '').includes(x))).join(' '), entreprise: existant.entreprise || null, spoc: existant.spoc || null };
+  }
+  if (ou !== 'crm') {
+    const liste = listeAAppeler(user);
+    const agence = a.agence || complet;
+    const t = R.normTel(telephone);
+    // Déjà dans la liste : le même numéro, ou la même agence dans la même ville (deux « Century 21 » ne se confondent pas).
+    const deja = Records.filter('AgenceProspect', { liste_id: liste.id }).find((x) => [x.telephone, ...(x.agents || []).map((y) => y.telephone)].some((n) => R.normTel(n) === t) || (plat(x.nom) === plat(agence) && plat(x.ville) === plat(a.ville)));
+    const fiche = deja || Records.create('AgenceProspect', { liste_id: liste.id, nom: agence, telephone: complet && a.agence ? null : telephone, email: complet && a.agence ? null : email, ville: a.ville || null, site: /^https?:/i.test(input.site || '') ? propre(input.site, 300) : null, agents: [], gerants: [], sources: ['Extension'], annonce: a.lien, note_ajout: a.remarque || null, ajoutee_par: user?.email || null, cree_le: new Date().toISOString() });
+    const agents = fiche.agents || [];
+    const connu = agents.some((x) => R.normTel(x.telephone) === t || (complet && plat(x.nom) === plat(complet)));
+    // Demandé exprès : elle se montre même si l'agence a déjà été appelée ou passée, jusqu'au prochain appel.
+    Records.update('AgenceProspect', fiche.id, { ...(complet && a.agence && !connu ? { agents: [...agents, { nom: complet, telephone, email, source: 'Extension' }] } : {}), hors_cible: false, passee: null, remise_en_prospection: { le: new Date().toISOString(), par: user?.email || null } });
+    Object.assign(plan, { liste_id: liste.id, agence_id: fiche.id, agence_nom: fiche.nom, deja_liste: !!deja });
+  }
+  return parti(user, plan);
+}
+
+/** Un outil de l'écran, exécuté pour l'assistant de l'extension. Les doublures servent aux tests. */
+export async function executerEcran({ name, input = {} }, user, contexte = {}, doublures = {}) {
+  if (name === 'rentrer_preanalyse') return rentrerPreanalyse(input, user, contexte, doublures);
+  if (name === 'travailler_sur_dossier') return travaillerSurDossier(input, user, contexte, doublures);
+  if (name === 'comparer_a_l_offre') return comparer(input, user, contexte);
+  if (name === 'regarder_annonce') return regarderAnnonce(input, user, contexte, doublures);
+  if (name === 'ajouter_agent') return ajouterAgent(input, user, contexte, doublures);
+  return { ok: false, error: `Outil inconnu : ${name}` };
+}

@@ -6,6 +6,7 @@
 // Monday, puis RELIT Monday : le reçu dit ce qui y est réellement, pas ce qui
 // a été demandé. Un échec reste orange et se réessaie seul.
 
+import { villeDeLAgence } from './ville-agence.js';
 import { communeDeListe } from './liste-par-personnes.js';
 import { avecPhotos, rangerInterlocuteurs } from '../../src/lib/interlocuteurs.js';
 import { avecMailsDeduits } from './mails-deduits.js';
@@ -157,7 +158,7 @@ export function genreDe(a) {
   // (au carnet, associée à quelqu'un) reste une agence.
   const sources = a?.sources || [];
   // Une agence au code d'activité des agences chez Apollo, ou dont on a lu le site, a aussi une vitrine (15 nov. 2026).
-  const vitrine = sources.includes('Google Maps') || sources.includes('Equimmox') || sources.includes('Site') || !!a?.place_id || !!a?.apollo_id;
+  const vitrine = sources.includes('Google Maps') || sources.includes('Equimmox') || sources.includes('Site') || sources.includes('Extension') || !!a?.place_id || !!a?.apollo_id;
   const suivie = !!a?.carnet_id || (a?.pour || []).length > 0 || !!a?.monday_connu;
   if (sources.length && !vitrine && !suivie) return 'societe';
   return 'agence';
@@ -483,7 +484,8 @@ export function fileDAppel(listeId, user, { maintenantD = new Date() } = {}) {
   // Les cartes qu'on aurait supprimées de toute façon (24 nov. 2026, Jules) : écartées par les règles apprises des
   // suppressions (ecarter-agences.js) ; jamais une agence intéressée ou à rappeler.
   const regles = reglesActives();
-  const { gardees, ecartees } = trier(lignes, regles);
+  // Une agence ajoutée exprès (« À appeler », 8 déc. 2026) ne s'écarte pas.
+  const { gardees, ecartees } = trier(lignes, l.source === 'extension' ? [] : regles);
   const demandes = Records.list('DemandeClient');
   // « Nice · Apollo » (15 nov. 2026) : une seconde liste de la même ville garde les recherches clients de la ville.
   const recherches = recherchesDeLaZone(demandes, communeDeListe(l), { departement: departementDe(agences) });
@@ -496,7 +498,7 @@ export function fileDAppel(listeId, user, { maintenantD = new Date() } = {}) {
   const file = placees
     // Un même numéro ne passe qu'une fois dans la file : on n'appelle pas deux fois la même agence.
     .filter((x, i, t) => t.findIndex((y) => R.normTel(numeroDe(y.a)) === R.normTel(numeroDe(x.a))) === i)
-    .map(({ a, place }) => elementDeFile(a, { place, fiche: fiches.get(a.carnet_id) || null, ville: communeDeListe(l), lignes, maintenantD, appelsParAgent, recentes }));
+    .map(({ a, place }) => elementDeFile(a, { place, fiche: fiches.get(a.carnet_id) || null, ville: l.source === 'extension' ? a.ville || null : communeDeListe(l), lignes, maintenantD, appelsParAgent, recentes }));
   const chiffres = chiffresDeLaVille(lignes);
   // Reprendre juste après mon dernier appel dans cette liste (12 oct. 2026) : Maxime retrouve la ligne qui suit.
   const ids = new Set(agences.map((a) => a.id));
@@ -736,7 +738,7 @@ export function chercher(q, { max = 8 } = {}) {
     const parTel = tel && [a.telephone, ...agents.map((x) => x.telephone)].some((x) => R.normTel(x) === tel);
     const agent = !parTel && t.length >= 3 ? agents.find((x) => R.norm(x.nom).includes(t)) : null;
     if (parTel || agent || (t.length >= 3 && R.norm(a.nom).includes(t))) {
-      out.push({ agence_id: a.id, liste_id: a.liste_id, nom: a.nom, ville: listes.get(a.liste_id).ville, telephone: numeroDe(a), qui: agent?.nom || null, par: parTel ? 'numéro' : agent ? 'agent' : 'nom' });
+      out.push({ agence_id: a.id, liste_id: a.liste_id, nom: a.nom, ville: villeDeLAgence(a, listes.get(a.liste_id)), telephone: numeroDe(a), qui: agent?.nom || null, par: parTel ? 'numéro' : agent ? 'agent' : 'nom' });
       if (out.length >= max * 3) break;
     }
   }
@@ -875,7 +877,7 @@ export function donneesMonday({ appel, agence, fiche, issue, user, relance, note
   // L'adresse dite, lue comme celle qu'on a voulu dire parmi les connues ; une correction à l'écran l'emporte.
   const emailDit = corrige.email != null ? valeurSure(compris, 'email', corrige)
     : compris.champs?.email && !compris.champs.email.incertain ? R.adresseEntendue(compris.champs.email.valeur, [email, ...(fiche?.emails || []), agence.email]) : null;
-  const ville = Records.get(LISTE, agence.liste_id)?.ville || fiche?.ville || null;
+  const ville = villeDeLAgence(agence, Records.get(LISTE, agence.liste_id)) || fiche?.ville || null;
   const resumeAppel = [appel.resume && !/^(pas de réponse|pas de bien|a un bien|pas intéressé)[^:]*\.$/i.test(appel.resume) ? appel.resume : null, note ? `Note : ${note}` : null].filter(Boolean).join(' ');
   return {
     contact: contactSur(compris, corrige), ville, agence: agence.nom,
@@ -916,7 +918,7 @@ async function memoriserBiensDeLAppel(appel, { agence = null, analyste = null })
   const { extraire } = await import('../deal/extract.js');
   const { bienDepuisLot, ENTITE: MEMOIRE } = await import('../memoire/memoire.js');
   const agentFiche = appel.agent_id ? Records.get('AgentImmo', appel.agent_id) : null;
-  const ville = Records.get(LISTE, agence?.liste_id)?.ville || agence?.ville || null;
+  const ville = villeDeLAgence(agence, Records.get(LISTE, agence?.liste_id));
   const faits = [];
   for (const bien of (appel.biens || []).slice(0, 3)) {
     try {

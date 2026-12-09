@@ -795,8 +795,8 @@ export default function Analyse() {
                   className="min-w-0 flex-1 border-0 bg-transparent p-0 text-[15px] text-encre outline-none placeholder:text-brume max-md:text-[16px]" />
               </label>
               <LienMemoire />
-              <button type="button" onClick={() => setCreationOuverte(true)} className="k-btn k-btn--principal !pl-3.5 !text-[14px] !font-medium max-md:hidden"><Plus className="h-[17px] w-[17px]" strokeWidth={2} />Nouveau dossier</button>
-              <button type="button" onClick={() => setCreationOuverte(true)} aria-label="Nouveau dossier" title="Nouveau dossier" className="k-btn k-btn--principal k-btn--rond md:hidden"><Plus className="h-[17px] w-[17px]" strokeWidth={2} /></button>
+              <button type="button" data-pilote="nouveau-dossier" onClick={() => setCreationOuverte(true)} className="k-btn k-btn--principal !pl-3.5 !text-[14px] !font-medium max-md:hidden"><Plus className="h-[17px] w-[17px]" strokeWidth={2} />Nouveau dossier</button>
+              <button type="button" data-pilote="nouveau-dossier" onClick={() => setCreationOuverte(true)} aria-label="Nouveau dossier" title="Nouveau dossier" className="k-btn k-btn--principal k-btn--rond md:hidden"><Plus className="h-[17px] w-[17px]" strokeWidth={2} /></button>
               <LienMandats />
               <BoutonMicro />
               <BoutonNotes />
@@ -907,6 +907,7 @@ export default function Analyse() {
               <label className="block text-[11px] tracking-[0.14em] uppercase text-ardoise mb-1.5">Nom du dossier</label>
               <input
                 autoFocus
+                data-pilote="nom-dossier"
                 value={nomDossier}
                 onChange={(e) => { setNomDossier(e.target.value); setSimilaires(null); }}
                 onKeyDown={(e) => { if (e.key === "Enter" && nomDossier.trim() && !similaires && !creerDossier.isPending) creerDossier.mutate({}); }}
@@ -921,6 +922,7 @@ export default function Analyse() {
                   return (
                     <button
                       key={a}
+                      data-admin={a}
                       onClick={() => setAdminsChoisis((l) => (actif ? l.filter((x) => x !== a) : [...l, a]))}
                       className={`px-3.5 py-1.5 rounded-full text-[12.5px] border transition-colors
                         ${actif ? "bg-menthe/[0.15] border-menthe text-menthe-clair" : "border-bord text-ardoise hover:text-encre hover:border-bord-vif"}`}
@@ -932,7 +934,7 @@ export default function Analyse() {
               </div>
 
               {similaires && (
-                <div role="alert" className="mb-5 rounded-[16px] bg-encre/[0.05] p-3.5 duration-200 animate-in fade-in-0">
+                <div role="alert" data-pilote="similaires" className="mb-5 rounded-[16px] bg-encre/[0.05] p-3.5 duration-200 animate-in fade-in-0">
                   <p className="m-0 text-[14px] text-encre">Vous avez déjà {similaires.length > 1 ? "des dossiers" : "un dossier"} avec un nom similaire</p>
                   <div className="mt-2 flex flex-col gap-1">
                     {similaires.map((d) => (
@@ -951,6 +953,7 @@ export default function Analyse() {
                   Annuler
                 </button>
                 <button
+                  data-pilote="creer-dossier"
                   onClick={() => creerDossier.mutate({ quandMeme: !!similaires })}
                   disabled={!nomDossier.trim() || creerDossier.isPending}
                   className="inline-flex items-center gap-2 bg-menthe text-sur-menthe rounded-full px-5 py-2.5 text-[13.5px] font-semibold disabled:opacity-50 hover:bg-menthe-survol transition-colors"

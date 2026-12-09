@@ -90,7 +90,7 @@ export function texteDesPages(pages = [], { debut = 1, fin = pages.length, limit
 }
 
 /** Les pièces du fil ouvert : lues dans Gmail (le fil, sinon ses messages, sinon une recherche par l'objet). */
-async function piecesDuFil(contexte, user, { gmail = null } = {}) {
+export async function piecesDuFil(contexte, user, { gmail = null } = {}) {
   const G = gmail || await import('./gmail-inbox.js');
   const { storedAccount } = await import('./google-oauth.js');
   const adresse = String(contexte?.compte || '').toLowerCase();

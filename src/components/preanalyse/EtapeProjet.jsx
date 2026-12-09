@@ -41,7 +41,7 @@ function SansProjet({ dossier, onRefresh, apercu }) {
         ))}
       </div>
       <div className="flex flex-col items-center gap-2">
-        <button type="button" onClick={agent.lancer} disabled={apercu || agent.enCours}
+        <button type="button" data-pilote="creer-projet" onClick={agent.lancer} disabled={apercu || agent.enCours}
           className="inline-flex h-11 items-center gap-2 rounded-full bg-pervenche px-6 text-[14px] font-medium text-sur-pervenche transition-opacity hover:opacity-90 disabled:opacity-60">
           {agent.enCours && <Loader2 className="h-4 w-4 animate-spin" />}
           {agent.enCours ? "Le projet se remplit…" : "Créer le projet"}

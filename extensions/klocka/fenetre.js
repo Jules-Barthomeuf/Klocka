@@ -229,6 +229,8 @@ function vueMessage(m, dernier, occupe) {
   }
   if (m.texte) corps.push(message(m.texte));
   if (m.proposition) corps.push(carteProposition(m, occupe));
+  // Lire les pages web (8 déc. 2026) : l'accès se donne une fois, d'un clic ; la demande repart ensuite toute seule.
+  if (m.permission && dernier) corps.push(pilules([pilule("Autoriser", () => demanderSites().then((ok) => { if (ok) envoyer("dire", { texte: m.permission, lirePage: true }); }), { principale: true, desactivee: occupe })]));
   if (dernier && m.suites?.length) corps.push(pilules(m.suites.map((s) => suite(s, occupe))));
   if (!m.erreur && (m.texte || m.brouillon || m.proposition)) corps.push(etoiles(m));
   const l = ligne(...corps);
@@ -240,6 +242,23 @@ function vueMessage(m, dernier, occupe) {
 // sous chaque réponse ; cliquer sur la note posée la retire. Un ancien pouce se lit 5 (en haut) ou 1 (en bas).
 const noteDuMessage = (m) => (typeof m.note === "number" ? m.note : m.avis === "bon" ? 5 : m.avis === "mauvais" ? 1 : null);
 const etoiles = (m) => globalThis.klockaEtoiles(noteDuMessage(m), (note) => envoyer("avis", { id: m.id, note }));
+
+// Les annonces et les sites d'agences (8 déc. 2026, Jules) : l'accès aux sites, demandé une fois, dans le clic même (Firefox le
+// refuse après une attente). Une page n'est lue que lorsqu'on le demande.
+const SITES_WEB = ["https://*/*", "http://*/*"];
+let accesSites = false;
+const relireAcces = () => api.permissions?.contains?.({ origins: SITES_WEB }).then((oui) => { accesSites = oui; }).catch(() => {});
+relireAcces();
+api.permissions?.onAdded?.addListener(relireAcces);
+api.permissions?.onRemoved?.addListener(relireAcces);
+const demanderSites = () => (accesSites ? Promise.resolve(true) : api.permissions?.request ? api.permissions.request({ origins: SITES_WEB }).catch(() => false) : Promise.resolve(true));
+/** Un geste sur la page ouverte, depuis l'accueil : l'accès, l'Assistant, puis la demande, qui lit la page. */
+async function surLaPage(texte) {
+  if (!(await demanderSites())) { fil.replaceChildren(ligne(message("Sans cet accès, je ne vois pas la page. Je n'en lis une que quand tu me le demandes."))); return; }
+  await etats.set({ [cleMode()]: "assistant" });
+  await dessiner();
+  envoyer("dire", { texte, lirePage: true });
+}
 
 // Les sites que l'extension lit. Firefox n'accorde pas seul l'accès à un site du manifeste (28 nov. 2026, Jules, après
 // l'ajout de Google Chat : « j'ai fait ça et ça ne fonctionne pas ») : sans cet accès, le script de la page ne se charge
@@ -318,7 +337,7 @@ function ouverture(occupe) {
   // des fiches, tout faire ») : le même moteur que le chat de la plateforme, sans lire la page.
   // Gmail sans mail ouvert (29 nov. 2026, Jules : « on peut créer un truc from scratch ») : un mail de zéro.
   if (ou.site === "gmail" && !ou.sujet) return ligne(message("Dis-moi ce que tu as en tête, et c'est parti."));
-  if (ou.site === "libre") return ligne(message("Que veux-tu que je fasse\u00a0? Un dossier, une fiche, un rappel, un message à écrire. « Lier » range ce que tu écris sur une fiche. Cette conversation se retrouve dans l'Historique de l'Assistant."));
+  if (ou.site === "libre") return ligne(message("Que veux-tu que je fasse\u00a0? Un dossier, une fiche, un rappel, un message à écrire, l'annonce que tu regardes. « Lier » range ce que tu écris sur une fiche. Cette conversation se retrouve dans l'Historique de l'Assistant."));
   // Le prénom de l'auteur du dernier message reçu, jamais le nom d'un groupe.
   const qui = prenom(ou.dernier);
   const repondre = qui ? `Répondre à ${qui}` : "Écrire la réponse";
@@ -375,6 +394,15 @@ $("feedback").addEventListener("click", async () => {
 });
 $("nouveau").addEventListener("click", () => envoyer("effacer"));
 
+/** La page ouverte est un site du web, pas Klocka ni une page du navigateur. Sans l'accès aux sites, son adresse est cachée. */
+function estPageWeb() {
+  if (onglet && !onglet.url) return true;
+  try {
+    const u = new URL(onglet?.url || "");
+    return /^https?:$/.test(u.protocol) && !/(^|\.)klocka\.immo$/.test(u.hostname) && u.origin !== new URL(r?.base || "https://app.klocka.immo").origin;
+  } catch { return false; }
+}
+
 /**
  * L'accueil (6 déc. 2026, Jules, prototype validé : « le chat d'abord ») : c'est l'Assistant (« Klocka › Assistant »),
  * « Bonjour Prénom. », une phrase qui dit ce que l'extension voit, les raccourcis dessous (le premier, celui de la page,
@@ -393,6 +421,8 @@ function accueil(genre, site, brut) {
       ici.push(el("button", { type: "button", classe: "lien-action", onclick: () => autoriser(brut.cle, false, { refuser: true }) }, "Ne plus lire"));
       const libelle = qui ? `Répondre à ${qui}` : "Écrire la réponse";
       raccs.push([libelle, () => repondreDepuisAccueil(libelle)]);
+      // Une fiche reçue (8 déc. 2026, Jules) : elle entre dans Klocka sous ses yeux.
+      if (brut.site === "gmail" && brut.pieces > 0) raccs.push(["Pré-analyser la fiche", () => demanderDepuisAccueil("Rentre cette fiche en pré-analyse")]);
     } else {
       // Un refus : rien n'est lu ni écrit ici, et on peut changer d'avis.
       ici = brut?.cle ? [brut.site === "gmail" ? "Je ne lis pas cette boîte." : "Je ne lis pas cette conversation."] : ["Tu es sur ", el("b", {}, nomSite), "."];
@@ -404,6 +434,7 @@ function accueil(genre, site, brut) {
     raccs.push(["Lancer la découverte", () => ouvrirVisio(site, { type: "decouverte" })], ["Présentation", () => ouvrirVisio(site, { type: "presentation" })], ["Notes", () => choisirMode("notes", site)]);
   } else {
     ici = ["Tu es sur ", el("b", {}, nomSite), "."];
+    if (estPageWeb()) raccs.push(["On l'a déjà ? Pour quel client ?", () => surLaPage("On a déjà ce bien ? Quel client peut être intéressé ?")], ["Ajouter l'agent au CRM", () => surLaPage("Ajoute cet agent au CRM")], ["Agent à appeler", () => surLaPage("Mets cet agent dans la liste d'appels")]);
     raccs.push(["Visio", () => ouvrirVisio(site)], ["Notes", () => choisirMode("notes", site)]);
   }
   // La calculatrice (7 déc. 2026, Jules), sur toutes les pages ; ouverte sur un mail ou une conversation lue, ses chiffres y sont.
@@ -413,6 +444,12 @@ function accueil(genre, site, brut) {
       el("h1", { classe: "salut" }, prenomCompte ? `Bonjour ${prenomCompte}.` : "Bonjour."),
       el("p", { classe: "ici" }, ...ici),
       el("div", { classe: "raccourcis" }, raccs.map(([t, faire], i) => el("button", { type: "button", classe: `raccourci${i === 0 ? " premier" : ""}`, onclick: faire }, t)))));
+}
+/** Une demande toute faite, depuis l'accueil : elle part à l'Assistant. */
+async function demanderDepuisAccueil(texte) {
+  await etats.set({ [cleMode()]: "assistant" });
+  await dessiner();
+  envoyer("dire", { texte });
 }
 /** « Répondre à … » depuis l'accueil : le mode Message, puis la réponse demandée, comme sa pilule. */
 async function repondreDepuisAccueil(libelle) {
@@ -860,6 +897,33 @@ onglet = voulu ? await onglets.get(voulu) : (await onglets.query({ active: true,
 zoom = ZOOMS.includes((await api.storage.local.get("zoom")).zoom) ? (await api.storage.local.get("zoom")).zoom : 1;
 appliquerZoom();
 if (seule || dansPage || panneau) document.body.classList.add("seule");
+document.body.classList.toggle("panneau", panneau);
+// Le fond transparent du panneau : voir fenetre.css.
+const sombre = window.matchMedia("(prefers-color-scheme: dark)");
+const fondre = () => document.body.classList.toggle("fondu", panneau && sombre.matches === (apparence.theme === "sombre"));
+// Firefox met son fond standard derrière une page transparente, pas la couleur du thème choisi : on la lui demande. Un thème
+// à deux versions (Alpenglow) annonce parfois la claire quand la sombre s'affiche : une couleur où le texte ne se lirait pas
+// est ignorée, et le fond standard reste.
+const teinterFond = async () => {
+  const c = (await api.theme?.getCurrent?.().catch(() => null))?.colors || {};
+  const v = c.sidebar || null;
+  const css = Array.isArray(v) ? `rgb(${v.slice(0, 3).join(" ")})` : v;
+  let garde = false;
+  if (css && CSS.supports("color", css)) {
+    const g = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d");
+    g.fillStyle = css;
+    g.fillRect(0, 0, 1, 1);
+    const [r1, v1, b1, a1] = g.getImageData(0, 0, 1, 1).data;
+    const clarte = (0.299 * r1 + 0.587 * v1 + 0.114 * b1) / 255;
+    garde = a1 === 255 && (apparence.theme === "sombre" ? clarte < 0.3 : clarte > 0.75);
+  }
+  if (garde) document.documentElement.style.setProperty("--fond-navigateur", css);
+  else document.documentElement.style.removeProperty("--fond-navigateur");
+};
+if (panneau) { teinterFond(); api.theme?.onUpdated?.addListener(() => teinterFond()); }
+sombre.addEventListener("change", fondre);
+api.storage.onChanged.addListener((c) => { if (c.apparence) { fondre(); if (panneau) teinterFond(); } });
+fondre();
 if (panneau) {
   // La fenêtre du panneau : un onglet choisi dans une autre ne le concerne pas.
   const fenetre = onglet?.windowId;

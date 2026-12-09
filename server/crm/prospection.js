@@ -4,6 +4,7 @@
 // (server/prospection/agent-ia.js), au format de l'écran du CRM, comme Utilisateurs. Pour l'équipe seule, en lecture :
 // on appelle depuis la Prospection.
 
+import { villeDeLAgence } from '../prospection/ville-agence.js';
 import { choisir } from './utilisateurs.js';
 
 export const SINGULIER = 'prospection';
@@ -75,7 +76,7 @@ async function lignes() {
     for (const a of IA.liste(l.id)?.lignes || []) {
       if (a.fermee || vues.has(a.id)) continue;
       vues.add(a.id);
-      out.push(ligne(a, l.ville));
+      out.push(ligne(a, villeDeLAgence(a, l)));
     }
   }
   garde = { le: Date.now(), lignes: out };

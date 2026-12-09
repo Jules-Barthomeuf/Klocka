@@ -113,7 +113,7 @@ function Champ({ chemin, className = "", style = undefined, multiligne = false, 
     if (t !== texte) set(chemin, t);
   };
   return (
-    <Balise ref={ref} className={`pb-champ ${choisi ? "pb-choisi" : ""} ${className}`} style={{ ...style, ...styleCss(st) }} {...propsSource(ctx, chemin)}
+    <Balise ref={ref} data-chemin={`${d.id}.${chemin}`} className={`pb-champ ${choisi ? "pb-choisi" : ""} ${className}`} style={{ ...style, ...styleCss(st) }} {...propsSource(ctx, chemin)}
       contentEditable={edition} suppressContentEditableWarning spellCheck
       onClick={(e) => { if (!edition) return; e.stopPropagation(); }}
       onFocus={() => { if (edition) choisir({ diapo: d.id, chemin, taille: ref.current ? Math.round(parseFloat(getComputedStyle(ref.current).fontSize)) : null }); }}
@@ -615,7 +615,7 @@ function Barre({ d, rang, total, visibles, onAller, onPrecedente, onSuivante }) 
         <div style={{ position: "absolute", left: 0, top: 35, height: 2, width: `${part}%`, background: "var(--pb-sauge)", transition: "width 1.3s cubic-bezier(.7,0,.2,1)" }} />
         {rang ? <div style={{ position: "absolute", left: `${part}%`, top: 28, width: 16, height: 16, marginLeft: -8, borderRadius: 9999, background: "var(--pb-sauge)", boxShadow: "0 0 0 5px rgba(150,192,184,.25)", transition: "left 1.3s cubic-bezier(.7,0,.2,1)" }} /> : null}
         {visibles.map((x, k) => (
-          <button key={x.id} type="button" className="pb-repere" onClick={(e) => { e.stopPropagation(); onAller(x.id); }} aria-label={`${String(k + 1).padStart(2, "0")} · ${x.etape || ""}`} title={`${String(k + 1).padStart(2, "0")} · ${x.etape || ""}`}
+          <button key={x.id} type="button" className="pb-repere" data-diapo={x.id} onClick={(e) => { e.stopPropagation(); onAller(x.id); }} aria-label={`${String(k + 1).padStart(2, "0")} · ${x.etape || ""}`} title={`${String(k + 1).padStart(2, "0")} · ${x.etape || ""}`}
             style={{ left: `${((k + 0.5) / total) * 100}%` }}>
             <span style={{ background: rang && k < rang ? "var(--pb-sauge)" : "rgba(242,243,245,.4)" }} />
           </button>

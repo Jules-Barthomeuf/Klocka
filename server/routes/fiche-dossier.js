@@ -125,6 +125,12 @@ export function monterFicheDossier(app) {
       contexte.messages_ids = Array.isArray(c.messages_ids) ? c.messages_ids.map(id).filter(Boolean).slice(-20) : [];
       contexte.pieces = Array.isArray(c.pieces) ? c.pieces.map((n) => String(n).slice(0, 120)).slice(0, 20) : [];
     }
+    // Une page du web ouverte (8 déc. 2026) : son adresse ; son texte seulement quand la personne vient de demander de la lire.
+    if (contexte.canal === 'libre' && c.onglet_web) {
+      contexte.onglet_web = /^https?:\/\//i.test(String(c.onglet_web)) ? String(c.onglet_web).slice(0, 600) : "son adresse n'est pas connue";
+      const p = c.page_web && typeof c.page_web === 'object' ? c.page_web : null;
+      if (p) contexte.page_web = { url: String(p.url || '').slice(0, 600), titre: String(p.titre || '').slice(0, 300), texte: String(p.texte || '').slice(0, 20000), telephones: Array.isArray(p.telephones) ? p.telephones : [], mails: Array.isArray(p.mails) ? p.mails : [], donnees: String(p.donnees || '').slice(0, 4000) };
+    }
     // Sa façon d'écrire (ses messages envoyés et ses retouches), pour les messages que l'assistant pose dans la case.
     try { contexte.style = (await import('../fiche-dossier/modele.js')).styleDe(user.email); } catch { contexte.style = null; }
     const { ouvrirFlux } = await import('../flux.js');
@@ -140,10 +146,27 @@ export function monterFicheDossier(app) {
       // avant que le modèle ne réponde (server/extension-dossier.js).
       const participants = Array.isArray(c.participants) ? c.participants.slice(0, 8).map((p) => String(p).slice(0, 80)) : [];
       try { contexte.dossier = await (await import('../extension-dossier.js')).dossierDuFil({ ...contexte, participants }, user, { surEtape: flux.etape }); } catch { contexte.dossier = null; }
+      // La voie directe (8 déc. 2026, server/extension-direct.js) : une phrase claire part à l'écran sans l'assistant complet.
+      if (contexte.pilote) {
+        const X = await import('../extension-direct.js');
+        const historique = Array.isArray(req.body?.historique) ? req.body.historique : [];
+        let direct = X.demandeDirecte(texte, { canal: contexte.canal, dossier: contexte.dossier, historique });
+        const raccourci = !direct && contexte.page_web ? X.raccourciDePage(texte) : null;
+        if (raccourci) { flux.etape('Je lis la page'); direct = (await mesurer({ operation: "page lue par l'extension", par: user.email }, () => X.lirePourLaPage(raccourci, contexte.page_web)).catch((e) => { console.warn('[extension] page :', e?.message || e); return { resultat: null }; })).resultat; }
+        if (direct?.dire) return flux.fin({ texte: direct.dire, outils: [], memoire: null, reconnu: null });
+        if (direct && !coupe) {
+          const T = await import('../extension-taches.js');
+          flux.etape(T.LIBELLES_ECRAN[direct.name](direct.input));
+          const r = await T.executerEcran(direct, user, contexte);
+          if (r.mission) flux.brut({ mission: { id: r.mission, tache: r.tache } });
+          if (r.mission || raccourci) return flux.fin({ texte: r.mission ? 'ok' : r.dire || r.error, outils: [direct.name], memoire: null, reconnu: null });
+        }
+      }
       const { resultat } = await mesurer({ operation: "assistant de l'extension", par: user.email }, () => repondreApp({
         texte, historique: Array.isArray(req.body?.historique) ? req.body.historique : [], user, contexte, surEtape: flux.etape, estAnnule: () => coupe, signal: arret.signal,
         // Le Drive s'ouvre dès que l'outil part, sans attendre la phrase de l'assistant (8 déc. 2026, Jules).
         surDrive: (id) => flux.brut({ drive: id }),
+        surMission: (mission) => flux.brut({ mission }),
         surOutilNavigateur: (appel) => demanderAuNavigateur(appel, user.email, flux.brut, { nom: user.full_name || '' }),
       }));
       // `memoire` : ce que ses outils ont lu, qui revient avec l'historique au message suivant (comme dans la plateforme).
@@ -172,6 +195,28 @@ export function monterFicheDossier(app) {
   app.post('/api/extension/drive/:id/plateforme', wrap(async (req, res) => {
     const user = equipe(req, res); if (!user) return;
     const r = await (await import('../extension-drive.js')).verserDansLaPlateforme(req.params.id, user);
+    if (!r.ok) return refus(res, r);
+    ok(res, r);
+  }));
+  // Les missions de l'extension (8 déc. 2026, server/extension-missions.js) : le pilote prend son plan, puis, pour une fiche venue
+  // d'un mail, la pièce à déposer et le dossier à relier au mail.
+  app.post('/api/extension/missions/:id/prendre', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    ok(res, { plan: (await import('../extension-missions.js')).prendreMission(req.params.id, user) });
+  }));
+  app.get('/api/extension/missions/:id/fiche/:i', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const prive = (await import('../extension-missions.js')).priveDe(req.params.id, user);
+    const f = prive ? await (await import('../extension-taches.js')).ficheDeLaMission(prive, Number(req.params.i)) : null;
+    if (!f) return res.status(404).json({ error: "Cette fiche n'est plus suivie : redemande-la dans l'extension." });
+    res.setHeader('Content-Type', f.mime);
+    res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(f.nom)}`);
+    res.send(f.buffer);
+  }));
+  app.post('/api/extension/missions/:id/dossier', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const prive = (await import('../extension-missions.js')).priveDe(req.params.id, user);
+    const r = await (await import('../extension-taches.js')).lierDossier(prive, { i: Number(req.body?.i) || 0, deal_id: String(req.body?.deal_id || ''), fini: req.body?.fini === true }, user);
     if (!r.ok) return refus(res, r);
     ok(res, r);
   }));

@@ -632,7 +632,7 @@ export function TableauAnalyse({ titre, onRenommer = null, lignes, serre = false
         const notes = l.notes ? l.notes(noteOuverte === l.id, () => setNoteOuverte(null), detail) : null;
         return (
           <React.Fragment key={l.id}>
-          <div style={{ "--k-grille": grille }} onMouseEnter={() => entrer(l.id)} onMouseLeave={sortir}
+          <div data-ligne={l.id} style={{ "--k-grille": grille }} onMouseEnter={() => entrer(l.id)} onMouseLeave={sortir}
             onFocus={() => setEcrit(l.id)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setEcrit((x) => (x === l.id ? null : x)); }}
             className={`group/ligne relative grid items-start gap-5 border-t border-divider py-[15px] pl-2 text-[15px] leading-[22px] max-lg:grid-cols-1 max-lg:gap-2 lg:[grid-template-columns:var(--k-grille)] ${reduite ? "!py-2.5" : ""}`}>
             <span aria-hidden className={`pointer-events-none absolute inset-0 transition-colors ${fond}`} />

@@ -15,7 +15,9 @@ test("extension : la consigne porte la conversation ouverte et les seules autres
   assert.match(c, /activées que tu peux lire : « Christophe Lepas »/);
   assert.match(c, /Paul Dz: Salut/);
   const m = cadreExtension({ canal: 'mail', titre: 'Murs Lorient', fil: 'Bonjour' });
-  assert.match(m, /transfère à sourcing@/);
+  // La pré-analyse depuis le mail (8 déc. 2026, Jules), sur demande ; le transfert marche toujours.
+  assert.match(m, /rentrer_preanalyse, qui crée le dossier sous ses yeux ; ne le propose pas/);
+  assert.match(m, /sourcing@/);
   assert.doesNotMatch(m, /lire_conversation_whatsapp/);
 });
 

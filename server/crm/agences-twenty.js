@@ -143,7 +143,7 @@ export async function agencesDesListes({ listeIds = null } = {}) {
   const P = await import('./prospection.js');
   const vues = new Set();
   const out = [];
-  for (const liste of IA.listes().filter((x) => !listeIds || listeIds.includes(x.id))) {
+  for (const liste of IA.listes().filter((x) => x.source !== 'extension' && (!listeIds || listeIds.includes(x.id)))) {
     for (const a of IA.liste(liste.id)?.lignes || []) {
       if (a.fermee || vues.has(a.id)) continue;
       vues.add(a.id);
@@ -338,7 +338,7 @@ async function creerLot(T, lignes, res, journal) {
 /** Les villes des listes de la Prospection (les listes d'essai exceptées). */
 export async function villesDesListes() {
   const IA = await import('../prospection/agent-ia.js');
-  return [...new Set(IA.listes().map((l) => l.ville).filter((v) => v && v !== 'Essai'))];
+  return [...new Set(IA.listes().filter((l) => l.source !== 'extension').map((l) => l.ville).filter((v) => v && v !== 'Essai'))];
 }
 
 /**

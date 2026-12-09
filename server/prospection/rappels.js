@@ -11,6 +11,7 @@
 // date). Comme les autres appels, l'audio ne se garde pas ; la transcription
 // du rappel n'est gardée que jusqu'à la validation ou l'abandon.
 
+import { villeDeLAgence } from './ville-agence.js';
 import { Records } from '../db.js';
 import { TRANSCRIPTION_MAX } from './aujourdhui.js';
 import * as R from './regles.js';
@@ -391,9 +392,9 @@ function annuaireDe(rappel) {
   const parCarnet = new Map(agencesTout.filter((g) => g.carnet_id).map((g) => [g.carnet_id, g]));
   const agents = Records.list('AgentImmo').filter((a) => !a.essai).map((a) => {
     const g = parCarnet.get(a.id);
-    return { ...a, agence_id: g?.id || null, agence: a.agence || g?.nom || null, ville: a.ville || (g ? listes.get(g.liste_id)?.ville || g.ville : null) };
+    return { ...a, agence_id: g?.id || null, agence: a.agence || g?.nom || null, ville: a.ville || (g ? villeDeLAgence(g, listes.get(g.liste_id)) : null) };
   });
-  return { agents, agences: agencesTout.map((g) => ({ ...g, ville: g.liste_id ? listes.get(g.liste_id)?.ville : g.ville })) };
+  return { agents, agences: agencesTout.map((g) => ({ ...g, ville: villeDeLAgence(g, listes.get(g.liste_id)) })) };
 }
 
 function candidatsDe(rappel, maintenantD = new Date()) {
@@ -406,7 +407,7 @@ function candidatsDe(rappel, maintenantD = new Date()) {
   const parCarnet = new Map(agencesTout.filter((g) => g.carnet_id).map((g) => [g.carnet_id, g]));
   const agents = Records.list('AgentImmo').filter((a) => !a.essai).map((a) => {
     const g = parCarnet.get(a.id);
-    return { ...a, agence_id: g?.id || null, agence: a.agence || g?.nom || null, ville: a.ville || (g ? listes.get(g.liste_id)?.ville || g.ville : null) };
+    return { ...a, agence_id: g?.id || null, agence: a.agence || g?.nom || null, ville: a.ville || (g ? villeDeLAgence(g, listes.get(g.liste_id)) : null) };
   });
   // Les appels manqués de toute l'équipe (19 oct. 2026, Jules) : l'agence rappelle souvent quelqu'un d'autre que celui qui l'a appelée.
   const depuis = new Date(maintenantD.getTime() - SEPT_JOURS).toISOString();
@@ -414,7 +415,7 @@ function candidatsDe(rappel, maintenantD = new Date()) {
     .filter((x) => SANS_REPONSE.includes(x.issue) && !x.essai && String(x.le) >= depuis)
     .sort((x, y) => String(y.le).localeCompare(String(x.le)))
     .filter((x, i, t) => t.findIndex((y) => y.agent_id === x.agent_id) === i);
-  const agences = agencesTout.map((g) => ({ ...g, ville: g.liste_id ? listes.get(g.liste_id)?.ville : g.ville }));
+  const agences = agencesTout.map((g) => ({ ...g, ville: villeDeLAgence(g, listes.get(g.liste_id)) }));
   return classer({ sansReponse, agents, agences, texte: rappel.transcription || '', notes: rappel.notes || '', maintenantD, moi: rappel.par });
 }
 
@@ -442,7 +443,7 @@ export function chercher(q, { max = 8, essaiListeId = null } = {}) {
   for (const g of Records.list(AGENCE)) {
     if (!(g.liste_id ? listes.has(g.liste_id) : g.hors_liste) || (g.carnet_id && vus.has(g.carnet_id))) continue;
     if ([g.telephone, ...(g.agents || []).map((x) => x.telephone)].some(finit) || (!chiffres.length && t.length >= 2 && contient(g.nom, g.monday_connu?.nom))) {
-      out.push({ cle: g.carnet_id || `ag:${g.id}`, agent_id: g.carnet_id || null, agence_id: g.id, nom: g.monday_connu?.nom || null, agence: g.nom, ville: g.liste_id ? listes.get(g.liste_id)?.ville : g.ville || null, telephone: g.telephone || null, ne_plus_appeler: !!g.ne_plus_appeler });
+      out.push({ cle: g.carnet_id || `ag:${g.id}`, agent_id: g.carnet_id || null, agence_id: g.id, nom: g.monday_connu?.nom || null, agence: g.nom, ville: villeDeLAgence(g, listes.get(g.liste_id)), telephone: g.telephone || null, ne_plus_appeler: !!g.ne_plus_appeler });
     }
     if (out.length >= max * 3) break;
   }
@@ -483,7 +484,7 @@ export function appelsFaits(q = '', { maintenantD = new Date(), max = 12 } = {})
     const a = x.agent_id ? Records.get('AgentImmo', x.agent_id) : null;
     const g = x.agence_id ? Records.get(AGENCE, x.agence_id) : null;
     if (!a && !g) continue;
-    const ville = a?.ville || (g?.liste_id ? listes.get(g.liste_id)?.ville : g?.ville) || null;
+    const ville = a?.ville || villeDeLAgence(g, g?.liste_id ? listes.get(g.liste_id) : null);
     const nom = a?.nom || x.agent || g?.monday_connu?.nom || null;
     const agence = a?.agence || g?.nom || null;
     const tels = [x.numero, ...(a?.telephones || []), g?.telephone].filter(Boolean);

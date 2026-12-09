@@ -195,7 +195,7 @@ api.runtime.onMessage.addListener((msg, _de, repondre) => {
     const c = compte();
     const o = objet();
     const noms = [...document.querySelectorAll("div.adn span.gD")].filter((x) => x.getAttribute("email") !== c).map((x) => x.getAttribute("name") || x.innerText);
-    repondre({ site: "gmail", cle: c ? `gmail:${c}` : null, libelle: c, sujet: o, dernier: noms[noms.length - 1] || null, adresses: adressesDuFil(), peutRanger: false });
+    repondre({ site: "gmail", cle: c ? `gmail:${c}` : null, libelle: c, sujet: o, dernier: noms[noms.length - 1] || null, adresses: adressesDuFil(), peutRanger: false, pieces: gmailIds().pieces.length });
   } else if (msg?.quoi === "lire") {
     repondre(lire());
   } else if (msg?.quoi === "ecrire") {

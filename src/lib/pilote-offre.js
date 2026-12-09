@@ -1,4 +1,4 @@
-import { gestesBarre } from "@/lib/barre-dossier-etat";
+import { allerEtape, dansLeDossier, ouvrirDossier } from "@/lib/pilote-dossier";
 import { trouver } from "@/lib/pilote-gestes";
 
 // La tâche « offre » du pilote (7 déc. 2026, Jules) : ouvrir le dossier, aller à l'étape Offre, remplir la lettre sous les
@@ -49,41 +49,23 @@ const echapper = (v) => CSS.escape(String(v));
 
 export async function ecrireOffre(plan, { gestes, dire, aller, requete, relire }) {
   const { deal_id: dealId, loi_id: loiId, titre, champs } = plan;
-  const { attendre, cliquer, ecrire, viser, pause } = gestes;
+  const { attendre, ecrire, viser, pause } = gestes;
   const feuille = `[data-loi="${echapper(loiId)}"]`;
   const lettre = `${feuille} [data-cible="champ:acquereur_nom"]`;
-  const dansLeDossier = () => /^\/Dossiers$/i.test(window.location.pathname) && new URLSearchParams(window.location.search).get("deal_id") === dealId;
   relire(["offres"]);
 
-  const venuDAilleurs = dealId ? !dansLeDossier() : !trouver(lettre);
+  const venuDAilleurs = dealId ? !dansLeDossier(dealId) : !trouver(lettre);
   // Un projet sans dossier : sa lettre s'ouvre dans la page Offres.
   if (!dealId && venuDAilleurs) {
     dire("J'ouvre l'offre");
     aller(`/Offres?loi=${encodeURIComponent(loiId)}`);
     if (!(await attendre(lettre, 10000))) throw new Error("La lettre ne s'ouvre pas.");
   }
-  if (dealId && venuDAilleurs) {
-    dire("J'ouvre les dossiers");
-    const lien = await attendre('a[href="/Dossiers"]', 3000);
-    if (lien) await cliquer(lien); else aller("/Dossiers");
-    dire(titre ? `Je cherche ${titre}` : "Je cherche le dossier");
-    const carte = `[data-deal="${echapper(dealId)}"]`;
-    let trouve = await attendre(carte, 2500);
-    if (!trouve && titre) {
-      const recherche = await attendre('input[aria-label="Rechercher un dossier"]', 1500);
-      if (recherche) { await ecrire(recherche, titre, { sortir: false }); trouve = await attendre(carte, 3500); }
-    }
-    if (trouve) await cliquer(trouve);
-    // Ni dans la liste ni par la recherche (un dossier écarté, une autre page) : on l'ouvre par son adresse.
-    for (let i = 0; i < 15 && !dansLeDossier() && !/^\/Projets$/i.test(window.location.pathname); i += 1) await pause(100);
-    if (!dansLeDossier() && !/^\/Projets$/i.test(window.location.pathname)) aller(`/Dossiers?deal_id=${encodeURIComponent(dealId)}`);
-  }
+  if (dealId && venuDAilleurs) await ouvrirDossier(dealId, titre, { gestes, dire, aller });
 
   if (dealId && !(await attendre(lettre, 1500))) {
     dire("Je passe à l'étape Offre");
-    const etape = await attendre('[data-etape="offre"]', 5000);
-    if (etape) await cliquer(etape); else gestesBarre.onAller?.("offre");
-    if (!(await attendre(lettre, 9000))) throw new Error("L'étape Offre de ce dossier ne s'ouvre pas.");
+    if (!(await allerEtape("offre", { gestes }, lettre))) throw new Error("L'étape Offre de ce dossier ne s'ouvre pas.");
   }
 
   // La conversation suit la personne : elle reprend à gauche de la lettre, pour la corriger en parlant.

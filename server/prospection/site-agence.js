@@ -7,6 +7,7 @@
 // les villes où l'agence dit intervenir, la taille de l'équipe et ce qu'elle a en offre. Les personnes rejoignent celles
 // de l'agence (`agents`, source « page équipe du site ») ; le reste nourrit le résumé IA (resume-agence.js).
 
+import { villeDeLAgence } from './ville-agence.js';
 import { Records } from '../db.js';
 import { MODELE_LEGER } from '../modeles.js';
 
@@ -127,7 +128,7 @@ export async function trouverSite(agenceId, { chercher = null } = {}) {
   // Sans numéro ni adresse, rien ne permet de vérifier ce que la recherche rend : on ne cherche pas (17 nov. 2026).
   if (!chiffres(a.telephone) && !a.adresse) return null;
   Records.update(AGENCE, agenceId, { site_cherche_le: new Date().toISOString() });
-  const ville = (a.liste_id && Records.get('ListeAgences', a.liste_id)?.ville) || a.ville || '';
+  const ville = villeDeLAgence(a, a.liste_id ? Records.get('ListeAgences', a.liste_id) : null) || '';
   const prompt = [
     `Trouve le site internet de l'agence immobilière « ${a.nom} »${ville ? ` à ${ville}` : ''}${a.adresse ? ` (${a.adresse})` : ''}${a.telephone ? `, téléphone ${a.telephone}` : ''}.`,
     'Son site à elle, celui de l\'agence ou sa page sur le site de son réseau ; jamais un annuaire, un portail d\'annonces ni un réseau social.',

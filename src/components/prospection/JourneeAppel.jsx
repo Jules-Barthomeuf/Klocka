@@ -573,7 +573,7 @@ export function ColonneDroite({ agences = [], rang = null, restantes = null }) {
               {file.map((x, k) => {
                 const [mot] = badgeDe(x.badge);
                 return (
-                  <li key={x.id} className={ligneColonne(k)} {...apercu.ligne({ cle: x.id, agence_id: x.id, nom: x.nom, ville: villeDe(x), etat: mot === "Premier appel" ? "Jamais contactée" : mot })}>
+                  <li key={x.id} data-agence={x.id} className={ligneColonne(k)} {...apercu.ligne({ cle: x.id, agence_id: x.id, nom: x.nom, ville: villeDe(x), etat: mot === "Premier appel" ? "Jamais contactée" : mot })}>
                     <span className="w-6 flex-none font-titre tabular-nums text-ardoise">{rang ? rang + k + 1 : k + 1}</span>
                     <span className="min-w-0 flex-1 truncate text-encre">{x.nom}</span>
                   </li>

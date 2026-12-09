@@ -160,7 +160,7 @@ export function VueOffre({ dossier, apercu = false }) {
   const choix = liste.length > 1 ? (
     <div className="flex flex-none flex-wrap gap-1.5 border-b border-trait px-5 py-2">
       {liste.map((o) => (
-        <button key={o.id} type="button" onClick={() => setChoisie(o.id)} aria-pressed={o.id === id}
+        <button key={o.id} type="button" data-lettre={o.id} onClick={() => setChoisie(o.id)} aria-pressed={o.id === id}
           className={`rounded-full border px-3 py-1 text-[12.5px] transition-colors ${o.id === id ? "border-bord-vif bg-surface-pleine text-encre" : "border-trait text-ardoise hover:text-encre"}`} style={o.id === id ? undefined : { background: "transparent" }}>
           {[o.acquereur || "Acquéreur à renseigner", argent(o.prix)].filter(Boolean).join(" · ")}
         </button>

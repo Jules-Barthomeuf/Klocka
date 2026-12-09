@@ -29,6 +29,19 @@ function colonneDe(el) {
   return document.scrollingElement;
 }
 
+/** La partie d'un élément qui se voit de gauche à droite : une ligne d'un large tableau s'arrête aux bords du tableau. */
+function partieVue(el) {
+  const r = el.getBoundingClientRect();
+  let gauche = r.left; let droite = r.right;
+  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+    if (!/auto|scroll|hidden|clip/.test(getComputedStyle(p).overflowX)) continue;
+    const c = p.getBoundingClientRect();
+    if (Math.min(droite, c.right) - Math.max(gauche, c.left) < 8) break;
+    gauche = Math.max(gauche, c.left); droite = Math.min(droite, c.right);
+  }
+  return { left: gauche, top: r.top, width: droite - gauche, height: r.height };
+}
+
 /** Les gestes d'une tâche. `montrer` reçoit ce que le calque dessine ; `signal` arrête tout, entre deux gestes ou pendant. */
 export function creerGestes({ signal, montrer }) {
   const verifier = () => { if (signal.aborted) throw new Arret(); };
@@ -73,11 +86,12 @@ export function creerGestes({ signal, montrer }) {
       const c = colonne === document.scrollingElement ? { top: 0, height: window.innerHeight } : colonne.getBoundingClientRect();
       colonne.scrollBy({ top: r0.top + r0.height / 2 - (c.top + c.height / 2), behavior: calme() ? "auto" : "smooth" });
     }
-    const r = await placeStable(el);
+    await placeStable(el);
+    const r = partieVue(el);
     // Un champ large se vise par son début, là où l'on écrit ; un bouton, au centre.
     const x = r.left + Math.min(r.width / 2, 130);
     const y = r.top + Math.min(r.height / 2, 28);
-    montrer({ x, y, cadre: { left: r.left, top: r.top, width: r.width, height: r.height } });
+    montrer({ x, y, cadre: r });
     await pause(calme() ? 80 : 720);
   };
 
@@ -128,5 +142,8 @@ export function creerGestes({ signal, montrer }) {
     montrer({ cadre: null });
   };
 
-  return { pause, attendre, viser, cliquer, ecrire, verifier };
+  /** L'élément visé a quitté l'écran : son cadre aussi. */
+  const lacher = () => montrer({ cadre: null });
+
+  return { pause, attendre, viser, cliquer, ecrire, verifier, lacher };
 }

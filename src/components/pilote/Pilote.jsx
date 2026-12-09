@@ -8,6 +8,7 @@ import { EN_APERCU } from "@/lib/apercu";
 import { Arret, creerGestes } from "@/lib/pilote-gestes";
 import { ecrireOffre, finirSansEcran } from "@/lib/pilote-offre";
 import { laisserEnAttente, verserDataRoom } from "@/lib/pilote-dataroom";
+import { ajouterAgent, chercherCeQuiManque, comparerOffre, faireBancaire, faireProjet, montrerDossier, regarderAnnonce, rentrerPreanalyse } from "@/lib/pilote-taches";
 import "./pilote.css";
 
 // Le pilote (7 déc. 2026, Jules : « je veux le voir exécuter des tâches, c'est ça le rendu magique » ; « qu'on puisse
@@ -17,8 +18,22 @@ import "./pilote.css";
 
 const TACHES = {
   offre: { faire: ecrireOffre, secours: finirSansEcran, secouru: "L'offre est enregistrée, mais je n'ai pas pu la remplir à l'écran." },
+  // Lancées depuis l'extension (8 déc. 2026) : `reponse`, ce que le serveur a déjà trouvé et qu'on dit même si l'écran n'a pas suivi.
+  preanalyse: { faire: rentrerPreanalyse },
+  montrer: { faire: montrerDossier, reponse: true },
+  manque: { faire: chercherCeQuiManque, reponse: true },
+  projet: { faire: faireProjet },
+  bancaire: { faire: faireBancaire },
+  comparaison: { faire: comparerOffre, reponse: true },
+  annonce: { faire: regarderAnnonce, reponse: true },
+  agent: { faire: ajouterAgent },
   dataroom: { faire: verserDataRoom, secours: laisserEnAttente, secouru: "Les pièces sont dans le Drive, pas encore dans la Data Room : « Importer depuis Google Drive »." },
 };
+
+/** Ce que fait le pilote, dit à l'extension qui a ouvert la page (extensions/klocka/relais.js) ; sans elle, personne n'écoute. */
+const direAExtension = (plan, quoi, plus) => { if (plan.suivi) window.postMessage({ klocka: `mission:${quoi}`, id: plan.suivi, ...plus }, window.location.origin); };
+/** Le bandeau tient sur une ligne : le début de la réponse, le reste se lit dans l'extension. */
+const enBref = (texte) => { const l = String(texte).split("\n").filter(Boolean); return l.length > 1 ? `${l[0].replace(/\s*:$/, "")}. La suite est dans l'extension.`.replace(/\.\./g, ".") : texte; };
 
 const REPOS = { etat: null, annonce: false, texte: "", x: 0, y: 0, clic: false, cadre: null };
 
@@ -42,7 +57,7 @@ export default function Pilote() {
       setS({ ...REPOS, etat: "marche", annonce: true, texte: "Je m'en occupe", x: window.innerWidth / 2, y: window.innerHeight * 0.62 });
       const outils = {
         gestes: creerGestes({ signal: c.signal, montrer: maj }),
-        dire: (texte) => maj({ texte }),
+        dire: (texte) => { maj({ texte }); direAExtension(plan, "etape", { texte }); },
         aller: (adresse) => aller.current(adresse),
         requete: (methode, adresse, options) => base44.request(methode, adresse, options),
         relire: (queryKey) => queryClient.invalidateQueries({ queryKey }),
@@ -52,15 +67,25 @@ export default function Pilote() {
         await outils.gestes.pause(1700);
         maj({ annonce: false });
         await outils.gestes.pause(250);
-        const fin = await tache.faire(plan, outils);
-        maj({ etat: "fini", texte: fin, cadre: null });
+        const rendu = await tache.faire(plan, outils);
+        const fin = typeof rendu === "string" ? { texte: rendu } : rendu;
+        maj({ etat: "fini", texte: plan.suivi ? enBref(fin.texte) : fin.texte, cadre: null });
+        direAExtension(plan, "fin", { etat: "fini", texte: fin.texte, suites: fin.suites || [], memoire: [plan.memoire, fin.memoire].filter(Boolean).join(" "), retour: !!plan.retour });
       } catch (err) {
-        if (err instanceof Arret) maj({ etat: "arrete", texte: "Arrêté. Ce qui est déjà écrit est gardé.", cadre: null });
-        else {
+        if (err instanceof Arret) {
+          maj({ etat: "arrete", texte: "Arrêté. Ce qui est déjà écrit est gardé.", cadre: null });
+          direAExtension(plan, "fin", { etat: "arrete", texte: "Arrêté. Ce qui est déjà écrit est gardé.", memoire: plan.memoire || "" });
+        } else if (tache.reponse && plan.texte) {
+          // La page n'a pas suivi, mais la réponse est connue : elle se donne quand même.
+          console.warn("[pilote]", err);
+          maj({ etat: "echec", texte: `${err?.message || "La page n'a pas répondu."}${plan.suivi ? " La réponse est dans l'extension." : ""}`, cadre: null });
+          direAExtension(plan, "fin", { etat: "fini", texte: plan.texte, suites: plan.suites || [], memoire: plan.memoire || "", retour: !!plan.retour });
+        } else {
           console.warn("[pilote]", err);
           let texte = `${err?.message || "La page n'a pas répondu."}`;
-          try { await tache.secours(plan, outils); texte = `${tache.secouru} ${texte}`; } catch { texte = `Je n'ai pas pu finir. ${texte}`; }
+          try { if (!tache.secours) throw err; await tache.secours(plan, outils); texte = `${tache.secouru} ${texte}`; } catch { texte = `Je n'ai pas pu finir. ${texte}`; }
           maj({ etat: "echec", texte, cadre: null });
+          direAExtension(plan, "fin", { etat: "echec", texte, memoire: plan.memoire || "" });
         }
       } finally { controleur.current = null; }
     };
@@ -77,20 +102,35 @@ export default function Pilote() {
     const deal = p.get("deal_id");
     if (EN_APERCU || p.get("verser") !== "1" || !deal || prise.current === `verser:${deal}`) return;
     prise.current = `verser:${deal}`;
-    p.delete("verser");
+    const suivi = p.get("suivi");
+    p.delete("verser"); p.delete("suivi");
     aller.current({ pathname, search: p.toString() }, { replace: true });
-    window.dispatchEvent(new CustomEvent("klocka:piloter", { detail: { tache: "dataroom", deal_id: deal } }));
+    window.dispatchEvent(new CustomEvent("klocka:piloter", { detail: { tache: "dataroom", deal_id: deal, suivi } }));
   }, [pathname, search]);
   useEffect(() => {
     const id = EN_APERCU ? null : new URLSearchParams(search).get("piloter");
     if (!id || prise.current === id) return;
     prise.current = id;
     const reste = new URLSearchParams(search);
-    reste.delete("piloter");
+    const suivi = reste.get("suivi");
+    reste.delete("piloter"); reste.delete("suivi");
     aller.current({ pathname, search: reste.toString() }, { replace: true });
     base44.request("POST", `/api/offres/${encodeURIComponent(id)}/pilote`)
-      .then((r) => { if (r?.plan) window.dispatchEvent(new CustomEvent("klocka:piloter", { detail: r.plan })); else aller.current(`/Offres?loi=${encodeURIComponent(id)}`); })
+      .then((r) => { if (r?.plan) window.dispatchEvent(new CustomEvent("klocka:piloter", { detail: { ...r.plan, suivi } })); else aller.current(`/Offres?loi=${encodeURIComponent(id)}`); })
       .catch(() => aller.current(`/Offres?loi=${encodeURIComponent(id)}`));
+  }, [pathname, search]);
+
+  // Une mission posée par l'extension (« ?mission= », 8 déc. 2026) : le plan se prend une fois ; une page rechargée ne la rejoue pas.
+  useEffect(() => {
+    const p = new URLSearchParams(search);
+    const id = EN_APERCU ? null : p.get("mission");
+    if (!id || prise.current === `mission:${id}`) return;
+    prise.current = `mission:${id}`;
+    p.delete("mission");
+    aller.current({ pathname, search: p.toString() }, { replace: true });
+    base44.request("POST", `/api/extension/missions/${encodeURIComponent(id)}/prendre`)
+      .then((r) => { if (r?.plan) window.dispatchEvent(new CustomEvent("klocka:piloter", { detail: { ...r.plan, suivi: id } })); })
+      .catch((e) => direAExtension({ suivi: id }, "fin", { etat: "echec", texte: e?.message || "Klocka n'a pas répondu." }));
   }, [pathname, search]);
 
   const marche = s.etat === "marche";

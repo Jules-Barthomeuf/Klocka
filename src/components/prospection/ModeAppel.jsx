@@ -1262,14 +1262,14 @@ function ChoixVille({ villes, valeur, onChoisir, essai, dues = null, nbDues = 0 
   const options = [...(dues ? [[dues, "Relances dues", nbDues]] : []), ...villes.map((l) => [l.id, l.ville]), [essai, "Essai"]];
   return (
     <div ref={ref} className="relative">
-      <button type="button" onClick={() => setOuvert((x) => !x)} aria-haspopup="listbox" aria-expanded={ouvert}
+      <button type="button" data-pilote="villes" onClick={() => setOuvert((x) => !x)} aria-haspopup="listbox" aria-expanded={ouvert}
         className="inline-flex h-11 items-center gap-2 rounded-full bg-panel pl-4 pr-3.5 text-[15px] text-encre shadow-[inset_0_0_0_1px_var(--k-bord-doux)] backdrop-blur-[18px] transition-colors hover:bg-ctl">
         {nom}<ChevronDown className={`h-4 w-4 text-ardoise transition-transform ${ouvert ? "rotate-180" : ""}`} />
       </button>
       {ouvert && (
         <div role="listbox" aria-label="Les villes" className="absolute left-0 top-[calc(100%+6px)] z-30 max-h-[60vh] min-w-[220px] overflow-y-auto rounded-[14px] border border-bord-doux bg-rail p-1.5 shadow-[0_18px_40px_rgb(0_0_0/0.18)] duration-150 animate-in fade-in-0">
           {options.map(([id, mot, n]) => (
-            <button key={id} type="button" role="option" aria-selected={valeur === id} onClick={() => { setOuvert(false); if (valeur !== id) onChoisir(id); }}
+            <button key={id} data-liste={id} type="button" role="option" aria-selected={valeur === id} onClick={() => { setOuvert(false); if (valeur !== id) onChoisir(id); }}
               className={`flex w-full items-center justify-between gap-3 rounded-[10px] px-3 py-2 text-left text-[14px] transition-colors hover:bg-relief ${valeur === id ? "text-encre" : "text-craie"} ${id === essai ? "mt-1 border-t border-trait pt-2.5" : ""} ${id === dues ? "mb-1 border-b border-trait pb-2.5" : ""}`} style={{ background: "transparent" }}>
               <span className="truncate">{mot}{n ? <span className="ml-2 tabular-nums text-ambre">{n}</span> : null}</span>
               {valeur === id && <Check className="h-4 w-4 flex-none text-menthe" />}
@@ -1414,7 +1414,7 @@ export default function ModeAppel({ relances = false, relance = null, onSuivante
     setOnglet(k); setEcran("fiche"); setPassees(new Set()); setPrise(null); setRappel(null);
     if (!sessions[k] || k === ESSAI) ouvrir.mutate(k);
   };
-  useEffect(() => { if (!onglet && essaiSeul) choisir(ESSAI); else if (!onglet && relances) choisir(RELANCES); else if (!onglet && villes.length) { const derniere = lireLocal("prospection.ville"); const voulue = [listeInitiale, derniere].find((id) => id && villes.some((l) => l.id === id)); choisir(voulue || villes[0].id); } }, [villes.length]);
+  useEffect(() => { if (!onglet && essaiSeul) choisir(ESSAI); else if (!onglet && relances) choisir(RELANCES); else if (!onglet && villes.length) { const derniere = lireLocal("prospection.ville"); const voulue = [listeInitiale, derniere].find((id) => id && villes.some((l) => l.id === id)); choisir(voulue || (villes.find((l) => l.source !== "extension") || villes[0]).id); } }, [villes.length]);
   useEffect(() => { const t = setInterval(() => setHorloge(Date.now()), 30_000); return () => clearInterval(t); }, []);
   useEffect(() => () => { clearInterval(chrono.current); clearInterval(compte.current); clearTimeout(messageT.current); rec.current?.flux?.getTracks().forEach((t) => t.stop()); }, []);
 

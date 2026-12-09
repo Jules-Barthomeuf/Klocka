@@ -1382,7 +1382,7 @@ function AttenteAnalyse() {
     return () => clearInterval(t);
   }, []);
   return (
-    <div className="mt-6 py-4 flex flex-col items-center gap-3" role="status" aria-live="polite">
+    <div data-pilote="analyse-en-cours" className="mt-6 py-4 flex flex-col items-center gap-3" role="status" aria-live="polite">
       <PenseeIA etat={etape === 0 ? "searching" : "working"} taille={64} />
       {/* Chaque étape remplace la précédente en montant ; un reflet passe dessus tant qu'elle dure (19 oct. 2026). */}
       <p key={etape} className="k-entree m-0 text-[13.5px] text-center"><span className="k-scintille">{ETAPES_LECTURE[etape]}</span></p>
@@ -1430,6 +1430,7 @@ function DepotFiche({ onFichier, onTexte, onArreter = null, enCours = false, ape
           <h3 className="m-0 px-1 text-[17px] font-medium text-encre">Un fichier</h3>
           <button
             type="button"
+            data-pilote="deposer-fiche"
             onClick={() => inputFichier.current?.click()}
             onDragOver={(e) => { e.preventDefault(); if (!inerte) setSurvol(true); }}
             onDragLeave={() => setSurvol(false)}
@@ -1444,6 +1445,7 @@ function DepotFiche({ onFichier, onTexte, onArreter = null, enCours = false, ape
           <input
             ref={inputFichier}
             type="file"
+            data-pilote="fichier-fiche"
             accept=".pdf,.doc,.docx,.rtf,.jpg,.jpeg,.png,.webp,.eml,.txt,.md,.csv"
             onChange={(e) => { choisir(e.target.files?.[0]); e.target.value = ""; }}
             className="hidden"
@@ -1453,6 +1455,7 @@ function DepotFiche({ onFichier, onTexte, onArreter = null, enCours = false, ape
           <h3 className="m-0 px-1 text-[17px] font-medium text-encre">Ou un texte</h3>
           <div className="k-carte-fond flex min-h-[240px] flex-col rounded-[16px] p-4">
             <Textarea
+              data-pilote="texte-fiche"
               value={texte}
               onChange={(e) => setTexte(e.target.value)}
               disabled={inerte}
@@ -1460,7 +1463,7 @@ function DepotFiche({ onFichier, onTexte, onArreter = null, enCours = false, ape
               className="min-h-[140px] flex-1 resize-none border-0 bg-transparent p-1 text-[14.5px] leading-[1.6] text-encre placeholder:text-brume focus-visible:ring-0"
             />
             <div className="flex justify-end pt-3">
-              <button type="button" onClick={() => onTexte(texte.trim())} disabled={!texte.trim() || inerte}
+              <button type="button" data-pilote="analyser-texte" onClick={() => onTexte(texte.trim())} disabled={!texte.trim() || inerte}
                 className="inline-flex h-10 items-center gap-2 rounded-full bg-pervenche px-5 text-[14px] font-medium text-sur-pervenche transition-opacity hover:opacity-90 disabled:opacity-50">
                 Analyser
               </button>

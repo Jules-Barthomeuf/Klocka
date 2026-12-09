@@ -107,7 +107,8 @@ export async function tableauDeBord({ maintenantD = new Date() } = {}) {
     if (!parListe.has(a.liste_id)) parListe.set(a.liste_id, []);
     parListe.get(a.liste_id).push(a);
   }
-  const villes = IA.listes().map((l) => {
+  // « À appeler » n'est pas une ville à proposer.
+  const villes = IA.listes().filter((l) => l.source !== 'extension').map((l) => {
     const c = MA.chiffresDeLaVille(MA.annoter(parListe.get(l.id) || [], maintenantD));
     return { id: l.id, ville: l.ville, agences: c.agences - c.mortes, appelees: c.appelees, fait_pourcent: c.fait_pourcent, interessees: c.interessees, a_rappeler: c.a_rappeler };
   }).filter((v) => v.agences > 0).sort((a, b) => b.fait_pourcent - a.fait_pourcent || a.ville.localeCompare(b.ville, 'fr'));

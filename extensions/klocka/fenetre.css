@@ -314,3 +314,17 @@ body.dans-un-mode .roue, body.dans-un-mode .menu { left: auto; }
 .copier-icone { position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: var(--ardoise); background: none; transition: color .15s; }
 .copier-icone:hover { color: var(--encre); }
 .carte-note .etat-note { position: absolute; left: 18px; bottom: 10px; font-size: 12px; color: var(--brume); }
+
+/* Dans le panneau (8 déc. 2026, Jules) : le navigateur écrit déjà « Klocka » au-dessus, et une extension ne peut pas l'ôter.
+   Le titre ne garde que la page ouverte ; dans un mode, la flèche ramène à l'accueil, à la place de « Klocka ». */
+body.panneau .fil-a, body.panneau .fil-chevron { display: none; }
+body.panneau .retour:not([hidden]) { display: grid !important; left: 8px; top: 50%; transform: translateY(-50%); }
+body.panneau.dans-un-mode .marque { left: 42px; }
+
+/* Le fond transparent (8 déc. 2026, Jules) : le panneau laisse voir la couleur du navigateur et se fond avec son en-tête.
+   Seulement quand le navigateur et l'extension sont tous deux sombres, ou tous deux clairs (fenetre.js) : sinon le texte
+   ne se lirait plus, et le fond de l'extension reste. */
+html:has(body.fondu) { background: var(--fond-navigateur, transparent) !important; }
+body.fondu { background: transparent !important; }
+body.fondu .entete { border-bottom-color: transparent; }
+

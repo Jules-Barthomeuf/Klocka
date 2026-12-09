@@ -7,6 +7,7 @@
 // rémunération dite en négatif (« pas de partage d'honoraires »), un appel non préparé, une suite qui ne tient qu'à un
 // rappel promis. Les tics sont repérés ici (un modèle compte mal) ; le modèle dit lesquels sont de l'appelant.
 
+import { villeDeLAgence } from './ville-agence.js';
 import { Records } from '../db.js';
 
 const APPEL = 'AppelAgent';
@@ -119,7 +120,7 @@ export async function retourSurAppel({ appel_id, user, refaire = false, lire = n
   const ag = appel.agence_id ? Records.get('AgenceProspect', appel.agence_id) : null;
   const par = user?.full_name ? String(user.full_name).split(' ')[0] : String(appel.par || user?.email || '').split('@')[0].split('.')[0];
   // Les recherches clients de la ville (les mêmes que l'accroche du Mode appel) : l'exemple concret du retour est vrai.
-  const ville = (ag?.liste_id && Records.get('ListeAgences', ag.liste_id)?.ville) || ag?.ville || null;
+  const ville = villeDeLAgence(ag, ag?.liste_id ? Records.get('ListeAgences', ag.liste_id) : null);
   let recherches = [];
   if (ville) {
     try { const MA = await import('./mode-appel.js'); recherches = MA.recherchesDeLaZone(Records.list('DemandeClient'), ville, { departement: MA.departementDe([ag]) }); } catch { /* sans recherches, les critères dits pendant l'appel */ }

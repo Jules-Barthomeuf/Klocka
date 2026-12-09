@@ -10,6 +10,7 @@
 // appel garde son résumé, les phrases exactes, ce qui a été compris et les
 // notes tapées.
 
+import { villeDeLAgence } from './ville-agence.js';
 import { Records, Meta } from '../db.js';
 import * as R from './regles.js';
 import { prenomDe, EQUIPE } from './equipe.js';
@@ -206,7 +207,7 @@ export function suiviAppels({ jours = 30, source = null, par = null, maintenantD
     const citations = Object.entries(x.citations || {}).filter(([, v]) => v).map(([k, v]) => ({ cle: k, phrase: v }));
     return {
       id: x.id, le: x.le, par: prenomDe(x.par) || x.par, source: x._source, etat: x.etat,
-      agence: ag?.nom || f?.agence || x.agent || null, ville: ag ? listes.get(ag.liste_id)?.ville || ag.ville || null : f?.ville || null,
+      agence: ag?.nom || f?.agence || x.agent || null, ville: ag ? villeDeLAgence(ag, listes.get(ag.liste_id)) : f?.ville || null,
       interlocuteur: champs.interlocuteur || null,
       issue: R.ISSUES[x.issue] || x.issue, issue_cle: x.issue,
       issue_proposee: remplace?.issue_deduite ? R.ISSUES[remplace.issue] || remplace.issue : x.issue_deduite ? R.ISSUES[x.issue] || x.issue : null,

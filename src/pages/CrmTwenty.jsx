@@ -1656,7 +1656,7 @@ export default function CrmTwenty() {
           const remplir = (c, rang) => (neuve ? { "data-remplir": rang, "data-vide": affiche(c, f[c.nom], liensT) ? "0" : "1" } : {});
           const suite = (rang) => (neuve ? () => caseSuivante(cle, rang) : null);
           return (
-            <tr key={cle} data-neuve={neuve ? cle : undefined} data-choisie={f.id === ficheId || cochee ? "" : undefined} className={`${ficheGlissee?.ids.includes(f.id) ? "opacity-40" : ""}`}
+            <tr key={cle} data-neuve={neuve ? cle : undefined} data-fiche={f.id} data-choisie={f.id === ficheId || cochee ? "" : undefined} className={`${ficheGlissee?.ids.includes(f.id) ? "opacity-40" : ""}`}
               draggable={glissable || undefined}
               onPointerDown={glissable ? (e) => { e.currentTarget.draggable = !e.target.closest("input, textarea, select, [contenteditable='true']"); } : undefined}
               onDragStart={glissable ? (e) => commencerGlisseFiche(e, f) : undefined}
@@ -1667,7 +1667,7 @@ export default function CrmTwenty() {
                   : <Case cochee={cochee} label="Cocher la fiche" onChange={() => setChoisies((t) => (cochee ? t.filter((x) => x !== f.id) : [...t, f.id]))} />}
               </td>
               {colonnes.map((c, i) => (
-                <td key={c.nom} {...(i > 0 ? remplir(c, i + 1) : {})} data-case={i > 0 && f[c.nom] && !(caseDe(c) === "mandat" && nonSigne(affiche(c, f[c.nom]))) ? caseDe(c) || undefined : undefined} className={`h-[60px] overflow-hidden p-0 ${i > 0 && f[c.nom] && caseDe(c) ? teinteDe(c, affiche(c, f[c.nom])) : i === 0 || ["budget", "prix", "prixNegocie"].includes(c.nom) ? "text-encre" : "text-craie"} ${NUMERIQUES.includes(c.type) || c.type === "PHONES" ? "tabular-nums" : ""}`}>
+                <td key={c.nom} data-champ={c.nom} {...(i > 0 ? remplir(c, i + 1) : {})} data-case={i > 0 && f[c.nom] && !(caseDe(c) === "mandat" && nonSigne(affiche(c, f[c.nom]))) ? caseDe(c) || undefined : undefined} className={`h-[60px] overflow-hidden p-0 ${i > 0 && f[c.nom] && caseDe(c) ? teinteDe(c, affiche(c, f[c.nom])) : i === 0 || ["budget", "prix", "prixNegocie"].includes(c.nom) ? "text-encre" : "text-craie"} ${NUMERIQUES.includes(c.type) || c.type === "PHONES" ? "tabular-nums" : ""}`}>
                   {i === 0 && nomEnCours === cle ? (
                     <SaisieEnPlace c={c} valeur={f[c.nom]} onSuite={suite(0)} onFini={(v) => { setNomEnCours((x) => (x === cle ? null : x)); if (v !== undefined) ecrire(c.nom, v); }} className={neuve ? "min-h-[60px] !px-4 !text-[15px]" : "px-4"} />
                   ) : i === 0 ? (
@@ -1691,7 +1691,7 @@ export default function CrmTwenty() {
                     {c.modifiable && enPlace(c, f[c.nom]) && <Crayon onClick={() => setNomEnCours(cle)} libelle="Modifier le nom" />}
                     </AvecTexteEntier>
                     {champMail && (
-                      <div {...remplir(champMail, 1)}>
+                      <div data-champ={champMail.nom} {...remplir(champMail, 1)}>
                       <Corrigeable c={champMail} valeur={f[champMail.nom]} liens={liensT} onEnregistrer={ecrire} onMail={versMail} onSuite={suite(1)} className="rounded-[6px] text-[12.5px] leading-[18px] text-ardoise">
                         {(vu) => <span className={`block truncate ${vu ? "" : "text-brume"}`}>{vu || "Sans e-mail"}</span>}
                       </Corrigeable>
@@ -1820,7 +1820,7 @@ export default function CrmTwenty() {
                 {panneauReplie && <button type="button" onClick={() => replier(false)} aria-label="Ouvrir le panneau" title="Espace de travail" className="grid h-8 w-8 flex-none place-items-center rounded-full bg-ctl text-ardoise transition-colors hover:bg-seg-on hover:text-encre"><ChevronsRight className="h-4 w-4" /></button>}
                 {plein && (
                   <span className="inline-flex h-8 flex-none overflow-hidden rounded-full bg-ctl text-encre">
-                    <button type="button" onClick={() => (kanban ? ajouter.mutate() : ajouterLigne(premierGroupe))} disabled={ajouter.isPending} className="inline-flex items-center gap-1.5 pl-3.5 pr-1.5 text-[14px] transition-colors hover:bg-seg-on disabled:opacity-60" style={ajouter.isPending ? { background: "transparent" } : undefined}>
+                    <button type="button" data-pilote="ajouter-ligne" onClick={() => (kanban ? ajouter.mutate() : ajouterLigne(premierGroupe))} disabled={ajouter.isPending} className="inline-flex items-center gap-1.5 pl-3.5 pr-1.5 text-[14px] transition-colors hover:bg-seg-on disabled:opacity-60" style={ajouter.isPending ? { background: "transparent" } : undefined}>
                       {ajouter.isPending && <Loader2 className="h-4 w-4 animate-spin" />}Ajouter {String(objet.nom_un || "fiche").replace(/^KP\s*·\s*/i, "").toLowerCase()}
                     </button>
                     <button ref={boutonNouveau} type="button" onClick={() => setMenuNouveau(true)} aria-label="Plus d'actions" className="grid w-8 place-items-center text-ardoise transition-colors hover:bg-seg-on hover:text-encre"><ChevronDown className="h-4 w-4" /></button>

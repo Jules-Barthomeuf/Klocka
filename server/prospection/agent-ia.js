@@ -21,6 +21,7 @@
 // Rien ne part vers une agence : « Au carnet » la fait entrer dans la
 // prospection (le carnet des agents, la liste du jour, Monday), d'un clic.
 
+import { villeDeLAgence } from './ville-agence.js';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -159,7 +160,7 @@ const agencesDe = (listeId, { toutes = false } = {}) => Records.filter(AGENCE, {
 function resumeListe(l, agences = null) {
   const a = agences || agencesDe(l.id);
   return {
-    id: l.id, ville: l.ville, type: l.type || 'agences', etat: l.etat, etape: l.etape || null, lancee_par: l.lancee_par || null, lancee_le: l.lancee_le || null, fini_le: l.fini_le || null,
+    id: l.id, ville: l.ville, ...(l.source === 'extension' ? { source: l.source } : {}), type: l.type || 'agences', etat: l.etat, etape: l.etape || null, lancee_par: l.lancee_par || null, lancee_le: l.lancee_le || null, fini_le: l.fini_le || null,
     agences: a.length, agences_seules: a.filter((x) => MA.genreDe(x) === 'agence').length, avec_telephone: a.filter((x) => x.telephone).length, agents: a.reduce((n, x) => n + (x.agents || []).length, 0),
     au_carnet: a.filter((x) => x.carnet_id).length, deja_monday: a.filter((x) => x.monday_connu).length, journal: (l.journal || []).slice(0, 12),
   };
@@ -1154,7 +1155,7 @@ export async function auCarnet(agenceId, { agent = null } = {}, user = null) {
   if (!a) return { ok: false, error: 'Agence introuvable.' };
   const l = Records.get(LISTE, a.liste_id);
   const C = await import('./carnet.js');
-  const base = { agence: a.nom, ville: l?.ville || null, onglet: l?.ville || null, adresse: a.adresse || null, source: `Agent IA · ${(a.sources || []).join(', ')}` };
+  const base = { agence: a.nom, ville: villeDeLAgence(a, l), onglet: villeDeLAgence(a, l), adresse: a.adresse || null, source: `Agent IA · ${(a.sources || []).join(', ')}` };
   const agents = (a.agents || []).filter((x) => agent == null || x.email === agent || x.telephone === agent);
   // Un mandataire entre au carnet comme la personne qu'il est, avec son réseau (23 oct. 2026).
   const candidats = a.genre === 'mandataire'
@@ -1189,7 +1190,7 @@ export async function pourAppeler(agenceId, { agent = null } = {}, user = null) 
   if (!c.telephone) return { ok: false, error: 'Pas de numéro à appeler.' };
   const C = await import('./carnet.js');
   const R = await import('./regles.js');
-  const r = C.integrer([{ ...c, ville: l?.ville || null, onglet: l?.ville || null, adresse: a.adresse || null, source: `Agent IA · ${(a.sources || []).join(', ')}` }]);
+  const r = C.integrer([{ ...c, ville: villeDeLAgence(a, l), onglet: villeDeLAgence(a, l), adresse: a.adresse || null, source: `Agent IA · ${(a.sources || []).join(', ')}` }]);
   const tel = normTel(c.telephone);
   const fiche = r.crees[0] || C.agents().find((y) => (y.telephones || []).map(R.normTel).includes(tel) || (c.email && (y.emails || []).includes(normEmail(c.email))));
   if (!fiche) return { ok: false, error: "L'agence n'a pas pu entrer au carnet." };

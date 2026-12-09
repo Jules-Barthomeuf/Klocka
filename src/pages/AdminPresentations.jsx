@@ -32,6 +32,8 @@ export default function AdminPresentations() {
   const [courante, setCourante] = useState(null);
   const [travail, setTravail] = useState({ enCours: false, etapes: [] });
   const [choixProjet, setChoixProjet] = useState(false);
+  // Le pilote ouvre le choix du projet (8 déc. 2026) : la liste ne le propose que vide.
+  useEffect(() => { const ouvrirChoix = () => setChoixProjet(true); window.addEventListener("klocka:choisir-projet", ouvrirChoix); return () => window.removeEventListener("klocka:choisir-projet", ouvrirChoix); }, []);
   const [pdfDe, setPdfDe] = useState(null);
   const pdfDeRef = useRef(null);
   pdfDeRef.current = pdfDe;
@@ -241,7 +243,7 @@ function LignePresentation({ p, active, onOuvrir, onPdf, onSupprimer }) {
   const action = "flex w-full items-center gap-2.5 px-3.5 py-2 text-[12.5px]";
   return (
     <>
-      <div role="button" tabIndex={0} onClick={onOuvrir} onKeyDown={(e) => { if (e.key === "Enter") onOuvrir(); }}
+      <div role="button" data-presentation={p.id} tabIndex={0} onClick={onOuvrir} onKeyDown={(e) => { if (e.key === "Enter") onOuvrir(); }}
         className={`${COLONNES} relative min-h-[73px] cursor-pointer border-b border-trait py-[13px] last:border-b-0 hover:bg-encre/[0.02] ${active ? "bg-surface" : ""}`}>
         <span className="flex min-w-0 items-center gap-4 pl-3">
           <span aria-hidden className="relative grid h-[46px] w-[70px] flex-none place-items-center overflow-hidden rounded-[6px] border border-trait bg-surface">
@@ -323,7 +325,7 @@ function ChoixProjet({ enCours, onChoisir, onFermer }) {
         <div className="px-5 pt-4">
           <div className="flex items-center gap-3 rounded-full border border-trait bg-surface px-4 py-2.5 focus-within:border-bord-doux">
             <Search className="h-3.5 w-3.5 flex-none text-ardoise" />
-            <input autoFocus value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Projet, adresse, locataire, client"
+            <input autoFocus data-pilote="chercher-projet" value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Projet, adresse, locataire, client"
               className="w-full border-none bg-transparent text-[14px] text-encre outline-none placeholder:text-brume max-md:text-[16px]" />
           </div>
         </div>
@@ -335,7 +337,7 @@ function ChoixProjet({ enCours, onChoisir, onFermer }) {
           ) : (
             <div className="border-y border-trait">
               {trouves.map((p) => (
-                <button key={p.id} type="button" disabled={enCours} onClick={() => { setChoisi(p.id); onChoisir(p.id); }}
+                <button key={p.id} data-projet={p.id} type="button" disabled={enCours} onClick={() => { setChoisi(p.id); onChoisir(p.id); }}
                   className="flex w-full items-center gap-4 border-t border-trait px-2 py-3.5 text-left first:border-t-0 hover:bg-encre/[0.02] disabled:opacity-60" style={{ background: "transparent" }}>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[15px] text-encre">{p.titre || "Sans titre"}</span>

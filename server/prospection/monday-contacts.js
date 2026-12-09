@@ -9,6 +9,7 @@
 // Un contact déjà au tableau (même téléphone ou même mail) n'y est pas recréé.
 // Chaque contact entre aussi au carnet de la plateforme.
 
+import { villeDeLAgence } from './ville-agence.js';
 import { Records } from '../db.js';
 import { normEmail, normTel, telAffiche } from './regles.js';
 import { TABLEAU_PROSPECTION } from './monday.js';
@@ -96,7 +97,7 @@ export async function agencesVersMonday(ids, user = null) {
     if (!a) continue;
     const l = Records.get('ListeAgences', a.liste_id);
     vues.push(a);
-    const base = { agence: a.nom, ville: l?.ville || null, source: 'Agent IA' };
+    const base = { agence: a.nom, ville: villeDeLAgence(a, l), source: 'Agent IA' };
     const agents = (a.agents || []).filter((x) => x.telephone || x.email);
     if (agents.length) for (const x of agents) contacts.push({ ...base, nom: x.nom || x.email, email: x.email, telephone: x.telephone, remarques: `${x.annonces || 0} annonce${(x.annonces || 0) > 1 ? 's' : ''} sur Equimmox` });
     else contacts.push({ ...base, nom: a.gerants?.[0]?.nom || a.nom, email: a.email, telephone: a.telephone, remarques: a.gerants?.[0] ? `Gérant de ${a.nom}` : null });
@@ -186,6 +187,6 @@ export async function brouillon(agenceId, { agent = null } = {}) {
   const { mailDeCriteres } = await import('./mails.js');
   const l = Records.get('ListeAgences', a.liste_id);
   const r = reglages();
-  const m = mailDeCriteres({ nom: x?.nom || a.gerants?.[0]?.nom || '', agence: a.nom, ville: l?.ville || '' }, { criteres: r.criteres, objet: r.objet_criteres || undefined });
+  const m = mailDeCriteres({ nom: x?.nom || a.gerants?.[0]?.nom || '', agence: a.nom, ville: villeDeLAgence(a, l) || '' }, { criteres: r.criteres, objet: r.objet_criteres || undefined });
   return { ok: true, a: x?.email || a.email || '', objet: m.objet, corps: m.corps };
 }

@@ -16,6 +16,7 @@
 // l'appel), de la colonne Relance d'une ligne Monday sûre, d'un envoi depuis
 // la Prospection (`en_relance`), ou du jour du verdict d'un bien.
 
+import { villeDeLAgence } from './ville-agence.js';
 import { Records } from '../db.js';
 import * as R from './regles.js';
 import { annoter, statutDeLAgence, recherchesDeLaZone, clientsDeLaZone, departementDe, elementDeFile, numeroDe, remiseEnProspection } from './mode-appel.js';
@@ -462,7 +463,7 @@ export async function relances({ maintenantD = new Date() } = {}) {
     pousser({
       cle, agence_id: a.id, agent_id: a.carnet_id || null, pour: a.pour || [],
       nom: nomAgent, agence: a.nom,
-      ville: l?.ville || a.ville || fiche?.ville || null, telephone: r.telephone,
+      ville: villeDeLAgence(a, l) || fiche?.ville || null, telephone: r.telephone,
       motif: { cle: r.motif, libelle: MOTIFS[r.motif] }, le: r.le, groupe: groupeDe(r.le, jour),
       retard: r.le && r.le < jour ? Math.round((Date.parse(`${jour}T12:00:00Z`) - Date.parse(`${r.le}T12:00:00Z`)) / 86400000) : 0,
     });
@@ -524,7 +525,7 @@ export async function ficheDeRelance(agenceId, user, { maintenantD = new Date() 
   const jour = R.jourDe(maintenantD);
   const fiche = a.carnet_id ? Records.get('AgentImmo', a.carnet_id) : null;
   const l = a.liste_id ? Records.get(LISTE, a.liste_id) : null;
-  const ville = l?.commune || a.ville || l?.ville || fiche?.ville || null;
+  const ville = l?.commune || a.ville || villeDeLAgence(a, l) || fiche?.ville || null;
   const biens = (await biensDesAgents()).get(a.carnet_id) || [];
   const aJuger = biensAJuger(biens, jour);
   const r = relanceDe({ agence: a, fiche, statut: a.statut, aJuger, jour });
@@ -587,7 +588,7 @@ export async function envoyer(ids, user, { maintenantD = new Date() } = {}) {
     if (relanceDe({ agence: x, fiche, statut: x.statut, aJuger: biensAJuger(biens.get(a.carnet_id) || [], jour), jour })) { deja += 1; continue; }
     Records.update(AGENCE, a.id, { en_relance: { par: moi, le: jour } });
     envoyees += 1;
-    const ville = Records.get(LISTE, a.liste_id)?.ville;
+    const ville = villeDeLAgence(a, Records.get(LISTE, a.liste_id));
     if (ville) villes.add(ville);
   }
   return { ok: true, envoyees, deja, refusees, villes: [...villes] };

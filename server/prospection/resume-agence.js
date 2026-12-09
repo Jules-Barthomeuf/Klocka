@@ -3,6 +3,7 @@
 // ce que Klocka sait déjà (Apollo, annonces Equimmox, registre du commerce, nos appels, le CRM), sans recherche web.
 // Gardé avec l'agence (`resume_ia`) et refait seulement quand ce qu'on sait d'elle change : une agence revue ne coûte rien.
 
+import { villeDeLAgence } from './ville-agence.js';
 import { createHash } from 'node:crypto';
 import { Records } from '../db.js';
 import { MODELE_LEGER } from '../modeles.js';
@@ -126,7 +127,7 @@ export async function resumeDeLAgence(agenceId, { lire = null, refaire = false }
   const MA = await import('./mode-appel.js');
   const fiche = a.carnet_id ? Records.get('AgentImmo', a.carnet_id) : null;
   const appels = a.carnet_id ? Records.list(APPEL).filter((x) => x.agent_id === a.carnet_id && x.etat === 'valide' && !x.essai_archive) : [];
-  const ville = (a.liste_id && Records.get('ListeAgences', a.liste_id)?.ville) || null;
+  const ville = a.liste_id ? villeDeLAgence(a, Records.get('ListeAgences', a.liste_id)) : null;
   const faits = faitsDeLAgence(a, { fiche, appels, ville: ville === 'Essai' ? null : ville, pertinence: MA.pertinence(a), contacts: MA.contactsDe(a, fiche) });
   const cle = cleDesFaits(faits);
   if (!refaire && a.resume_ia?.cle === cle && a.resume_ia.texte && a.resume_ia.forme === FORME) return { ok: true, texte: a.resume_ia.texte, parties: a.resume_ia.parties || null, le: a.resume_ia.le };

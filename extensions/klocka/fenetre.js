@@ -825,12 +825,15 @@ const panneau = new URLSearchParams(location.search).has("panneau");
 // Dans la page même, à la place du panneau visio (sa flèche « Revenir aux modes ») : l'onglet est celui du panneau.
 const dansPage = new URLSearchParams(location.search).has("dansPage");
 const ZOOMS = [0.8, 0.9, 1, 1.1, 1.2, 1.35, 1.5];
+const FIREFOX = /Firefox\//.test(navigator.userAgent);
+// Le panneau de Firefox pose sa carte à 8 px des bords, comme Chrome (fenetre.css, `carte-ff`).
+const marges = () => (FIREFOX && panneau ? { l: 16, h: 8 } : { l: 0, h: 0 });
 let zoom = 1;
 function appliquerZoom() {
   document.documentElement.style.zoom = String(zoom);
   if (seule || dansPage || panneau) {
-    document.body.style.width = `${window.innerWidth / zoom}px`;
-    document.body.style.height = `${window.innerHeight / zoom}px`;
+    document.body.style.width = `${(window.innerWidth - marges().l) / zoom}px`;
+    document.body.style.height = `${(window.innerHeight - marges().h) / zoom}px`;
   } else {
     // Plus gros, la fenêtre de la barre garde sa hauteur : 600 px, c'est le plafond du navigateur.
     document.body.style.width = "400px";
@@ -963,12 +966,12 @@ if (seule || dansPage || panneau) document.body.classList.add("seule");
 document.body.classList.toggle("panneau", panneau);
 // Le fond transparent du panneau : voir fenetre.css.
 const sombre = window.matchMedia("(prefers-color-scheme: dark)");
-// Dans Firefox, le panneau garde son propre fond, noir en sombre (9 déc. 2026, Jules : « dans Firefox, je veux aussi que le
-// fond de l'extension soit noir ») : il ne prend plus la couleur de la barre latérale du thème.
-const FIREFOX = /Firefox\//.test(navigator.userAgent);
+// Dans Firefox, le panneau se dessine comme celui de Chrome (9 déc. 2026, Jules : « exactement comme Chrome ») : le cadre du
+// navigateur autour, et dedans une carte arrondie du gris du panneau de Chrome (fenetre.css, `carte-ff`).
 const fondre = () => {
   document.body.classList.toggle("fondu", panneau && !FIREFOX && sombre.matches === (apparence.theme === "sombre"));
-  document.body.classList.toggle("noir", panneau && FIREFOX && apparence.theme === "sombre");
+  document.body.classList.toggle("carte-ff", panneau && FIREFOX);
+  document.body.classList.toggle("carte-ff-clair", panneau && FIREFOX && apparence.theme !== "sombre");
 };
 // Firefox met son fond standard derrière une page transparente, pas la couleur du thème choisi : on la lui demande. Un thème
 // à deux versions (Alpenglow) annonce parfois la claire quand la sombre s'affiche : une couleur où le texte ne se lirait pas
@@ -984,14 +987,15 @@ const teinterFond = async () => {
     g.fillRect(0, 0, 1, 1);
     const [r1, v1, b1, a1] = g.getImageData(0, 0, 1, 1).data;
     const clarte = (0.299 * r1 + 0.587 * v1 + 0.114 * b1) / 255;
-    garde = a1 === 255 && (apparence.theme === "sombre" ? clarte < 0.3 : clarte > 0.75);
+    // Dans Firefox, la couleur sert au cadre autour de la carte : toute couleur pleine convient.
+    garde = a1 === 255 && (FIREFOX || (apparence.theme === "sombre" ? clarte < 0.3 : clarte > 0.75));
   }
   if (garde) document.documentElement.style.setProperty("--fond-navigateur", css);
   else document.documentElement.style.removeProperty("--fond-navigateur");
 };
-if (panneau && !FIREFOX) { teinterFond(); api.theme?.onUpdated?.addListener(() => teinterFond()); }
+if (panneau) { teinterFond(); api.theme?.onUpdated?.addListener(() => teinterFond()); }
 sombre.addEventListener("change", fondre);
-api.storage.onChanged.addListener((c) => { if (c.apparence) { fondre(); if (panneau && !FIREFOX) teinterFond(); } });
+api.storage.onChanged.addListener((c) => { if (c.apparence) { fondre(); if (panneau) teinterFond(); } });
 fondre();
 if (panneau) {
   // La fenêtre du panneau : un onglet choisi dans une autre ne le concerne pas.

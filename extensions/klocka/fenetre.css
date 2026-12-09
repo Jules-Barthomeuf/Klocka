@@ -327,8 +327,16 @@ body.panneau.dans-un-mode .marque { left: 42px; }
 html:has(body.fondu) { background: var(--fond-navigateur, transparent) !important; }
 body.fondu { background: transparent !important; }
 body.fondu .entete { border-bottom-color: transparent; }
-/* Le panneau de Firefox en sombre (9 déc. 2026, Jules) : noir franc, sans halo. */
-html:has(body.noir), body.noir { background: #000 !important; }
+/* Le panneau de Firefox comme celui de Chrome (9 déc. 2026, Jules : « exactement comme Chrome, là c'est moche avec les
+   bords ») : Firefox peint son cadre derrière une page transparente ; la carte arrondie, du gris du panneau de Chrome
+   (18 18 18 en sombre, blanc en clair), se pose dedans, à 8 px des bords, sans halo. */
+/* Le cadre : la couleur de la barre latérale du thème (fenetre.js), sinon celle de Firefox. La page ne peut pas rester
+   transparente : le fond du corps la couvrirait alors entière. */
+html:has(body.carte-ff) { background: var(--fond-navigateur, #1c1b22) !important; }
+@media (prefers-color-scheme: light) { html:has(body.carte-ff) { background: var(--fond-navigateur, #f9f9fb) !important; } }
+body.carte-ff { margin: 0 8px 8px; border-radius: 12px; background: #121212 !important; overflow: hidden; }
+body.carte-ff.carte-ff-clair { background: #ffffff !important; }
+body.carte-ff .entete { border-bottom-color: transparent; }
 /* Le mode Prospection (9 déc. 2026) : une carte par agent de la page ; le point vert s'il n'est pas chez nous, gris s'il y est. */
 .prospection-bien { margin: 4px 14px 0; }
 .carte-agent { margin: 8px 12px 0; border: 0; border-radius: 16px; background: var(--ctl); padding: 12px 14px; }

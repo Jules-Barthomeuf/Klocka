@@ -3,6 +3,7 @@ import LienPublic from "@/components/projet/LienPublic";
 import { Onglets } from "@/components/ui/kit";
 import { Depliant, PanneauSources } from "@/components/haka/ReglagesDemande";
 import { createPageUrl } from "@/utils";
+import { presenter } from "@/lib/presentation";
 import { useNavigate } from "react-router-dom";
 import { createPortal } from "react-dom";
 import { base44 } from "@/api/base44Client";
@@ -14,7 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Map as MapIcon, Search, Building2, Plus, Upload, X, CheckCircle2, MoreHorizontal, Sparkles, Loader2, FileText, Brain, GripVertical, FolderSearch, Eye, Pencil, Archive, Undo2, ArrowLeft, ArrowRight, Undo2 as Annuler, Redo2, History, UserPlus, Save, ChevronDown, PanelLeftOpen, PanelLeftClose } from "lucide-react";
+import { Map as MapIcon, Search, Building2, Plus, Upload, X, CheckCircle2, MoreHorizontal, Sparkles, Loader2, FileText, Brain, GripVertical, FolderSearch, Eye, Pencil, Archive, Undo2, ArrowLeft, ArrowRight, Undo2 as Annuler, Redo2, History, UserPlus, Save, ChevronDown, PanelLeftOpen, PanelLeftClose, Presentation } from "lucide-react";
 import CarteKlocka from "@/components/carte/CarteKlocka";
 import { toast } from "@/components/ui/avis";
 import AdminProjectCard from "../components/admin/AdminProjectCard";
@@ -1488,6 +1489,12 @@ export default function AdminProjets() {
 
   if (isDialogOpen) {
     const goToProjectsList = () => { envoyerRef.current?.(); setIsDialogOpen(false); resetForm(); navigate(createPageUrl("AdminProjets")); };
+    // Le mode présentation (8 déc. 2026, Jules) : la dernière retouche part d'abord, puis l'onglet devient celui d'un client.
+    const lancerPresentation = async () => {
+      const id = editingProject?.id;
+      if (!id || (modifieDepuis && !(await envoyerRef.current?.()))) return;
+      presenter(id, `${createPageUrl("ProjetDetail")}?id=${id}`, `${createPageUrl("AdminProjets")}?id=${id}`);
+    };
     const isSaving = createProjectMutation.isPending || updateProjectMutation.isPending;
     // Le dossier de pré-analyse dont ce projet est issu, s'il y en a un.
     const dossierLie = editingProject?.deal_id || formData.deal_id || null;
@@ -1583,6 +1590,10 @@ export default function AdminProjets() {
               <Eye className="h-3.5 w-3.5" /> Voir comme un client
             </a>
           )}
+          <button type="button" onClick={lancerPresentation} title="L'application telle qu'un client la voit, avec ce seul projet"
+            className="inline-flex h-8 flex-none items-center gap-1.5 rounded-full border border-trait px-3.5 text-[13px] text-craie transition-colors hover:border-bord-vif hover:text-encre" style={{ background: "transparent" }}>
+            <Presentation className="h-3.5 w-3.5" /> Mode présentation
+          </button>
           </div>
           )}
         </div>
@@ -1645,6 +1656,7 @@ export default function AdminProjets() {
               </button>
             )}
             <button onClick={() => setAssignerOuvert(true)} className={BOUTON}>Assigner à un client</button>
+            {editingProject?.id && <button onClick={lancerPresentation} className={BOUTON}>Mode présentation</button>}
             {/* Au téléphone, une seule colonne à la fois : ce bouton passe de la page aux champs. */}
             <button onClick={() => setChampsOuverts((x) => !x)} aria-pressed={champsOuverts} className={BOUTON}>
               <span className="max-md:hidden">{champsOuverts ? "Masquer les champs" : "Tous les champs"}</span>

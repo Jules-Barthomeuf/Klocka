@@ -23,6 +23,7 @@ import { derniersIncidents, noterIncident } from './incidents.js';
 // moitié des questions qui commencent par « ça a planté vers ».
 const demarreLe = new Date().toISOString();
 import { mesurerRequetes } from './llm-couts.js';
+import { gardePresentation } from './mode-presentation.js';
 import { runSeedIfEmpty, ADMIN_EMAIL } from './seed.js';
 import { restaurerSeedSiNecessaire } from './seed-donnees.js';
 import { llmEnabled, llmStatus } from './llm.js';
@@ -81,6 +82,7 @@ import { jetonValide as jetonImpressionValide } from './presentation-pdf.js';
 import { monterTesteur } from './routes/testeur.js';
 import { monterSuiviChat } from './routes/suivi-chat.js';
 import { monterSuiviCorrections } from './routes/suivi-corrections.js';
+import { monterVisibiliteIa } from './routes/visibilite-ia.js';
 import { monterLayer } from './routes/layer.js';
 import { monterSemaine } from './routes/semaine.js';
 import { monterQuestionsAppels } from './routes/questions-appels.js';
@@ -113,7 +115,7 @@ import {
   APP_URL_PROD,
   EN_PRODUCTION,
   AUTH_DESACTIVEE,
-  currentUser,
+  compteReel, currentUser,
   sansSecret,
   retirerChampsProteges,
   normEmail,
@@ -242,6 +244,9 @@ app.use(siteKpartnersMiddleware(path.join(__dirname, '..', 'dist', 'kpartners'))
 // Le webhook de Resend se vérifie sur le corps brut : on le garde, pour lui seul.
 app.use(express.json({ limit: '25mb', verify: (req, res, buf) => { if (req.url.startsWith('/api/emailing/webhook') || req.url.startsWith('/api/emailing/calendly') || req.url.startsWith('/api/typeform/webhook') || req.url.startsWith('/api/whatsapp/webhook')) req.corpsBrut = buf.toString('utf8'); } }));
 
+// Le mode présentation d'un projet (8 déc. 2026) : rien de ce qu'on y fait ne s'enregistre (mode-presentation.js).
+app.use('/api', gardePresentation(compteReel));
+
 // Les pages fermées par Jules à un admin, ou à un mandataire (3 déc. 2026), ferment aussi leur API (acces-pages.js).
 app.use('/api', (req, res, next) => {
   const u = currentUser(req);
@@ -276,7 +281,7 @@ app.post('/api/dictee', wrap(async (req, res) => {
   ok(res, { texte: corrigerDictee(texte, lexique) });
 }));
 // Chaque requête à l'API sait ce qu'elle a coûté en modèle, et à qui.
-app.use(mesurerRequetes(currentUser));
+app.use(mesurerRequetes(compteReel));
 // Les lectures lentes (2 nov. 2026, Jules : « aller plus vite au chargement dans K Partners ») : une ligne de journal par
 // GET de l'API qui passe 1,5 s, avec le rôle, pour savoir quoi accélérer avant d'y toucher. Ni nom ni adresse : le
 // chemin de la route, sans ses paramètres.
@@ -297,7 +302,7 @@ app.use('/api', (req, res, next) => {
 // Qui a fait quoi. Avant le service des fichiers déposés : un bail téléchargé
 // est précisément ce qu'on veut pouvoir retracer, et les fichiers statiques ne
 // traversent pas les middlewares montés après eux.
-app.use(journaliser(currentUser));
+app.use(journaliser(compteReel));
 // Les fichiers déposés (fiches, baux, photos) sont réservés aux personnes
 // connectées : rien de tout cela n'est public.
 app.use(
@@ -1422,6 +1427,7 @@ planifierVeilleOffMarket();
 monterTesteur(app);
 monterSuiviChat(app);
 monterSuiviCorrections(app);
+monterVisibiliteIa(app);
 monterLayer(app);
 // La page Semaine (16 oct. 2026) : présences, passation, résumé de retour ; le tour du matin sur Render.
 monterSemaine(app);

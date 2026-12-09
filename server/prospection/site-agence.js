@@ -139,7 +139,8 @@ export async function trouverSite(agenceId, { chercher = null } = {}) {
   else {
     const { invokeLLMGrounded, MODELE_RECHERCHE_LEGERE } = await import('../llm.js');
     const { mesurer } = await import('../llm-couts.js');
-    const r = (await mesurer({ operation: 'site d\'une agence (recherche web)', sur: agenceId }, () => invokeLLMGrounded({ prompt, via: 'anthropic', recherches: 2, modele: MODELE_RECHERCHE_LEGERE }))).resultat;
+    // Une recherche suffit (7 déc. 2026) : essayé sur sept agences au site connu, sept bonnes réponses avec une comme avec deux.
+    const r = (await mesurer({ operation: 'site d\'une agence (recherche web)', sur: agenceId }, () => invokeLLMGrounded({ prompt, via: 'anthropic', recherches: 1, modele: MODELE_RECHERCHE_LEGERE }))).resultat;
     texte = r?.final || r?.text;
   }
   const site = siteDeLaReponse(texte);

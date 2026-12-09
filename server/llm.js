@@ -375,8 +375,9 @@ function cleRecherche(prompt, recherches, modele, via) {
   return createHash('sha256').update(JSON.stringify([String(prompt || ''), recherches || null, modele || null, via || null])).digest('hex').slice(0, 40);
 }
 
+// `fraiche` (8 déc. 2026) : sans la réponse gardée, pour une mesure qui se répète (Suivi > AEO).
 async function rechercheWeb(opts = {}) {
-  if (!GARDE_RECHERCHE_JOURS || process.env.NODE_TEST_CONTEXT) return rechercheWebFraiche(opts);
+  if (opts.fraiche || !GARDE_RECHERCHE_JOURS || process.env.NODE_TEST_CONTEXT) return rechercheWebFraiche(opts);
   const cle = cleRecherche(opts.prompt, opts.recherches, opts.modele, opts.via);
   try {
     const garde = Records.findBy('RechercheWeb', 'cle', cle);
@@ -487,7 +488,7 @@ async function signalerErreurIA(message, { prompt = '', texte = '', modele = nul
 
 // L'effort « low » par défaut (3 déc. 2026, Jules : « le plus lean possible ») : la réflexion se paie au prix de la
 // sortie, et la plupart des appels mettent en forme, trient ou résument. Une lecture de pièce demande « high ».
-export async function invokeLLM({ prompt, response_json_schema, file_urls, resolveFileText, effort = 'low', modele = null, max_tokens = 16000 } = {}) {
+export async function invokeLLM({ prompt, response_json_schema, file_urls, resolveFileText, effort = 'low', modele = null, max_tokens = 16000, reflexion = true } = {}) {
   const wantsJson = !!response_json_schema;
 
   if (lectureDeTest) { const r = await lectureDeTest({ prompt, response_json_schema, file_urls, modele }); if (r !== undefined) return r; }
@@ -532,6 +533,10 @@ export async function invokeLLM({ prompt, response_json_schema, file_urls, resol
       // forme une valeur déjà lue, trier un mail, ranger une phrase. Jamais sur
       // une lecture de pièce, où le raisonnement est le travail.
       ...(effort ? { output_config: { effort } } : {}),
+      // `reflexion: false` (7 déc. 2026) : une lecture de deux mots pendant l'appel. Avec un petit plafond, la réflexion
+      // prenait toute la place : 102 réponses coupées dans la journée, payées deux fois et perdues. Haiku 5.5 seul
+      // accepte qu'on la coupe ; un autre modèle la garde.
+      ...(!reflexion && /haiku-5-5/.test(choisi) ? { thinking: { type: 'disabled' } } : {}),
       ...(system ? { system } : {}),
       messages: [{ role: 'user', content: fullPrompt }],
     });
@@ -760,7 +765,10 @@ export async function ponctuerDictee(texte, { noms = [] } = {}) {
   }
 }
 
-export async function generateFromDocument({ buffer, mimetype, prompt, nom, modele = null } = {}) {
+// `relue: false` (7 déc. 2026) : une pièce lue une seule fois (une photo de rue, un scan dont on garde la transcription) ne
+// paie plus le quart en plus de la mise en cache, qui ne resservait pas.
+export async function generateFromDocument({ buffer, mimetype, prompt, nom, modele = null, relue = true } = {}) {
+  const garder = relue ? enCache : (bloc) => bloc;
   // `modele` : un modèle moins cher pour une lecture simple (le rangement d'une data room dans le Drive, 2 déc. 2026).
   const choisi = modele || ANTHROPIC_MODEL;
   if (!llmEnabled) throw new Error('Aucune clé IA configurée : impossible de lire un document scanné.');
@@ -778,7 +786,7 @@ export async function generateFromDocument({ buffer, mimetype, prompt, nom, mode
     const message = await anthropic.messages.create({
       model: choisi,
       max_tokens: 16000,
-      messages: [{ role: 'user', content: [enCache({ type: 'text', text: texte.slice(0, 120000) }), { type: 'text', text: prompt }] }],
+      messages: [{ role: 'user', content: [garder({ type: 'text', text: texte.slice(0, 120000) }), { type: 'text', text: prompt }] }],
     });
     compter(choisi, message.usage);
     return (message.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n').trim();
@@ -791,7 +799,7 @@ export async function generateFromDocument({ buffer, mimetype, prompt, nom, mode
     const message = await anthropic.messages.create({
       model: choisi,
       max_tokens: 16000,
-      messages: [{ role: 'user', content: [enCache({ type: 'text', text: corps }), { type: 'text', text: prompt }] }],
+      messages: [{ role: 'user', content: [garder({ type: 'text', text: corps }), { type: 'text', text: prompt }] }],
     });
     compter(choisi, message.usage);
     return (message.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n').trim();
@@ -821,7 +829,7 @@ export async function generateFromDocument({ buffer, mimetype, prompt, nom, mode
         content: [
           // La pièce d'abord, mise en cache : la même sera relue par les autres
           // grilles et à la relance, sans être refacturée au prix plein.
-          enCache({
+          garder({
             type: isPdf ? 'document' : 'image',
             source: { type: 'base64', media_type: mimetype, data },
           }),
@@ -858,7 +866,7 @@ const MAX_REPRISES = 2;
  * @param {boolean} [opts.cache] - mettre la consigne et les outils en cache chez Anthropic : ils sont identiques
  *   d'un appel à l'autre, et un jeton relu du cache coûte un dixième
  */
-export async function runAgent({ system, messages, tools = [], onTool, model = null, cache = false, journal = null, signal = null, effort = null, surTexte = null, serveurs = [] }) {
+export async function runAgent({ system, messages, tools = [], onTool, model = null, cache = false, journal = null, signal = null, effort = null, surTexte = null, serveurs = [], cacheLong = false }) {
   if (!llmEnabled && !clientAgentDeTest) {
     return {
       text:
@@ -890,7 +898,7 @@ export async function runAgent({ system, messages, tools = [], onTool, model = n
   try {
     res = provider === 'gemini' && !clientAgentDeTest
       ? await runAgentGemini({ system: systemeTexte, messages, tools, onTool: onToolNote })
-      : await runAgentAnthropic({ system, messages, tools, onTool: onToolNote, model, cache, notes, signal, effort, surTexte, serveurs });
+      : await runAgentAnthropic({ system, messages, tools, onTool: onToolNote, model, cache, notes, signal, effort, surTexte, serveurs, cacheLong });
   } catch (e) { erreur = e; }
   if (journal) {
     const { noterEchange } = await import('./ak/journal-echanges.js');
@@ -1006,7 +1014,7 @@ export async function deposerPourCode(chemin, nom, type = 'application/octet-str
   }
 }
 
-async function runAgentAnthropic({ system, messages, tools, onTool, model = null, cache = false, notes = null, signal = null, effort = null, surTexte = null, serveurs = [] }) {
+async function runAgentAnthropic({ system, messages, tools, onTool, model = null, cache = false, notes = null, signal = null, effort = null, surTexte = null, serveurs = [], cacheLong = false }) {
   const client = clientAgentDeTest || anthropic;
   const convo = messages.map((m) => ({ role: m.role, content: m.content }));
   // La demande elle-même en cache (13 oct. 2026) : un PDF joint de seize pages était renvoyé plein tarif à
@@ -1027,11 +1035,16 @@ async function runAgentAnthropic({ system, messages, tools, onTool, model = null
   // minutes. Les messages, eux, changent à chaque tour.
   // La consigne peut venir en blocs (12 oct. 2026) : [{ texte, cache }], la partie stable d'abord. Chaque bloc
   // marqué `cache` pose un point de cache : changer de page ou ajouter une leçon ne refait plus payer le reste.
+  // `cacheLong` (7 déc. 2026) : les outils et la consigne de l'assistant (51 000 jetons, les mêmes pour toute l'équipe) gardés
+  // une heure au lieu de cinq minutes. L'écriture coûte deux fois l'entrée au lieu de 1,25, mais une conversation ouverte dans
+  // l'heure les relit presque pour rien : 19 à 60 % de moins, rejoué sur les conversations du 23 nov. au 7 déc. Le message
+  // garde cinq minutes (l'API veut les durées longues d'abord).
+  const marque = cacheLong ? CACHE_LONG : CACHE;
   const blocs = Array.isArray(system) ? system.filter((b) => b && String(b.texte || '').trim()) : null;
   const systeme = blocs
-    ? blocs.map((b) => ({ type: 'text', text: b.texte, ...(cache && b.cache ? { cache_control: { type: 'ephemeral' } } : {}) }))
-    : cache && system ? [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }] : system;
-  const outils = cache && tools.length ? tools.map((t, i) => (i === tools.length - 1 ? { ...t, cache_control: { type: 'ephemeral' } } : t)) : tools;
+    ? blocs.map((b) => ({ type: 'text', text: b.texte, ...(cache && b.cache ? { cache_control: marque } : {}) }))
+    : cache && system ? [{ type: 'text', text: system, cache_control: marque }] : system;
+  const outils = cache && tools.length ? tools.map((t, i) => (i === tools.length - 1 ? { ...t, cache_control: marque } : t)) : tools;
 
   // Les outils d'Anthropic (exécution de code, 13 oct. 2026) passent devant : le point de cache reste sur le dernier outil maison.
   const tousOutils = [...(serveurs || []), ...outils];

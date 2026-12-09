@@ -22,5 +22,16 @@
 - Une décision de design prise avec Jules s'y ajoute, datée, pour ne pas avoir à la reposer.
 
 ## Vérifications
-- `npm run lint`, `npm test` et `npm run build` doivent passer avant un commit.
+- `npm run lint`, `npm test` et `npm run build` doivent passer avant un commit (exception : la retouche seulement visuelle ou de texte, voir Déployer).
 - Le serveur ne se recharge pas tout seul : `kill $(pgrep -f "node server/index.js")`, le superviseur le relance en une dizaine de secondes.
+
+## Déployer (9 déc. 2026, Jules : « que ça aille hyper rapidement »)
+- Rien ne part en ligne sans que Jules le demande. Quand il dit « déploie » (ou « mets en ligne », « pousse »), on y va tout de suite : pas de question, pas de récapitulatif avant, sauf si une vérification échoue.
+- Par défaut, on déploie tout l'arbre, le travail des autres sessions compris. Seulement certains fichiers si Jules le précise.
+- Vérifications lancées en même temps, pas l'une après l'autre : `npm run lint & npm test & npm run build & wait`, en regardant le code de sortie de chacune. Pour une retouche seulement visuelle ou de texte (CSS, classes, libellés), lint et build suffisent, sans `npm test`.
+- Puis, sans attendre autre chose :
+  1. `git rev-list --count HEAD..origin/main` doit valoir 0 (sinon, intégrer d'abord).
+  2. Commit, puis `git push origin HEAD:l0-fondations HEAD:main`.
+  3. Lancer le déploiement par l'API, sans attendre que Render voie le push : POST `https://api.render.com/v1/services/srv-dbq19gou01pc739i1h20/deploys` avec `{"commitId": "<sha>"}`, clé `RENDER_API_KEY` du `.env`, jamais affichée.
+  4. Suivre jusqu'à `live` (3 à 4 min, compter une minute de coupure), puis vérifier `https://klocka-fra.onrender.com/api/health`.
+- Message final : une ligne avec le commit et « en ligne », ou ce qui a échoué.

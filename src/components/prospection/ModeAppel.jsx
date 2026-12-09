@@ -32,7 +32,7 @@ import TranscriptionParVoix from "@/components/prospection/TranscriptionParVoix"
 import ActionRonde from "@/components/prospection/ActionRonde";
 import RechercheAgence from "@/components/prospection/RechercheAgence";
 import MaSession from "@/components/prospection/MaSession";
-import { BlocsResume, blocsDuResume, ClientsDeLaZone, ColonneDroite, Ensuite, HistoriqueRelance, RelancesRestantes, TitreDeCarte } from "@/components/prospection/JourneeAppel";
+import { BlocsResume, blocsDuResume, ColonneDroite, Ensuite, HistoriqueRelance, RelancesRestantes, TitreDeCarte } from "@/components/prospection/JourneeAppel";
 import { useMesRelances } from "@/components/dashboard/RelancesDuJour";
 
 // Ma session cachée du mode appel (27 nov. 2026, Jules : « pour l'instant on cache, juste la carte d'appel normale ;
@@ -2372,8 +2372,8 @@ export default function ModeAppel({ relances = false, relance = null, onSuivante
             )}
             {/* La fiche et le panneau d'appel. */}
             {ecran === "fiche" && !a && !relances && !session.essai && <p className="m-0 py-12 text-center text-[14px] text-craie">Plus personne à appeler ici pour l'instant.</p>}
-            {/* La carte d'appel à gauche, « Ensuite » à droite (1er déc. 2026, maquette de Jules) ; dessous, les recherches
-                clients. Une relance (mes relances) : le même dessin, « Relances du jour » à droite. */}
+            {/* La carte d'appel à gauche, « Ensuite » à droite (1er déc. 2026, maquette de Jules).
+                Une relance (mes relances) : le même dessin, « Relances du jour » à droite. */}
             {ecran === "fiche" && a && (
               <div className="contents">
                 <div className="flex min-w-0 flex-col gap-4">
@@ -2400,8 +2400,6 @@ export default function ModeAppel({ relances = false, relance = null, onSuivante
 
               </div>
             )}
-            {/* Les recherches clients sur toute la largeur, sous les deux colonnes (1er déc. 2026, Jules). */}
-            {ecran === "fiche" && a && <div className="mt-4"><ClientsDeLaZone clients={file.data?.clients || []} recherches={recherches} /></div>}
             {/* Les chiffres d'une session en cours (17 nov. 2026, maquette de Jules) : sous la carte, qui reste à portée. */}
             {MA_SESSION_VISIBLE && ecran === "fiche" && !relances && !session.essai && (
               <MaSession partie="bas" session={session} ville={session.ville} progression={c ? { appelees: c.appelees, agences: c.agences - c.mortes } : null}
@@ -2411,7 +2409,7 @@ export default function ModeAppel({ relances = false, relance = null, onSuivante
             {/* Pendant l'appel et la note d'après (21 oct. 2026, Jules) : la fiche de la liste, à l'identique, en ligne. */}
             {/* Pendant l'appel (refonte « tableau de bord », 4 déc. 2026, maquette de Jules) : l'en-tête de l'agence avec
                 Raccrocher, la calculatrice et le plan ; la transcription en grand ; les notes, l'historique et la suite à
-                droite ; les recherches clients dessous. Rien ne change dans ce que fait l'appel. */}
+                droite. Rien ne change dans ce que fait l'appel. */}
             {ecran === "appel" && a && (
               <>
                 <AppelEnCours a={a} relances={relances} courante={relance?.cle || null} apres={relances ? null : <><Ensuite agences={agences} rang={c && onglet !== ESSAI && !rappel ? c.appelees + 1 : null} restantes={c && onglet !== ESSAI && !rappel ? Math.max(0, c.agences - c.mortes - c.appelees - 1) : null} /></>} personne={contactChoisi && !contactChoisi.standard ? contactChoisi : null}
@@ -2426,7 +2424,6 @@ export default function ModeAppel({ relances = false, relance = null, onSuivante
                   // le lieu à côté de la calculatrice (17 nov. 2026, Jules) : la carte s'ouvre dès qu'une adresse est dite.
                   outils={<CalculatriceEnLigne rond textes={[...lignesVoix.lignes.map((l) => l.texte), lignesVoix.enCours?.texte || "", notesAppel]}
                     avant={<LieuEnLigne rond textes={[...lignesVoix.lignes.map((l) => l.texte), notesAppel]} ville={String(a?.lieu || "").split(" · ")[0] || null} />} />} />
-                <div className="mt-4"><ClientsDeLaZone clients={file.data?.clients || []} recherches={recherches} /></div>
               </>
             )}
 

@@ -144,7 +144,8 @@ export function monterMarche(app) {
       return !!a && siennes.includes(a);
     };
     const autorise =
-      user.role === 'admin' || (projet.client_emails || []).some(sien) || sien(projet.client_email);
+      user.role === 'admin' || (projet.client_emails || []).some(sien) || sien(projet.client_email)
+      || (!!user.presentation && user.presentation.projet_id === projet.id);
     if (!autorise) return res.status(403).json({ error: 'Accès refusé' });
     const deal = projet.deal_id ? Records.findBy('Deal', 'deal_id', projet.deal_id) : null;
     if (!deal) return ok(res, { disponible: false });

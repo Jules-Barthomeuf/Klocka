@@ -546,7 +546,7 @@ const lireJson = (brut) => {
 const lecteurImage = (lireImage) => lireImage || (async (image, prompt, nom) => {
   const { generateFromDocument } = await import('../llm.js');
   const { mesurer } = await import('../llm-couts.js');
-  const { resultat } = await mesurer({ operation: 'lire le passage sur Street View' }, () => generateFromDocument({ buffer: image, mimetype: 'image/jpeg', prompt, nom }));
+  const { resultat } = await mesurer({ operation: 'lire le passage sur Street View' }, () => generateFromDocument({ buffer: image, mimetype: 'image/jpeg', prompt, nom, relue: false }));
   return resultat;
 });
 

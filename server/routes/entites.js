@@ -6,6 +6,7 @@
 import { Records } from '../db.js';
 import { filtrerListe, verdictAcces, visiblePar } from '../acces-entites.js';
 import { currentUser, normEmail, ok, retirerChampsProteges, sansSecret, wrap } from '../contexte.js';
+import { projetsPourPresentation } from '../mode-presentation.js';
 import { ecrireCompte } from '../famille.js';
 import { listerProjets } from '../projets-liste.js';
 
@@ -14,8 +15,8 @@ import { listerProjets } from '../projets-liste.js';
 // toucher via ce CRUD générique — le rôle se change entre admins seulement,
 // le mot de passe uniquement par son propriétaire.
 const estUser = (entity) => entity === 'User';
-const nettoyer = (entity, data) =>
-  !estUser(entity) ? data : Array.isArray(data) ? data.map(sansSecret) : sansSecret(data);
+const nettoyer = (entity, data, user = null) =>
+  entity === 'Project' ? projetsPourPresentation(user, data) : !estUser(entity) ? data : Array.isArray(data) ? data.map(sansSecret) : sansSecret(data);
 
 // Les règles d'accès vivent dans leur propre module, avec leur test : une entité
 // qui se rouvre par erreur ne casse aucun écran et n'apparaît dans aucun
@@ -71,7 +72,7 @@ export function monterEntites(app) {
       limit: limit != null ? Number(limit) : undefined,
       skip: skip != null ? Number(skip) : undefined,
     });
-    ok(res, nettoyer(entity, filtrerListe(user, entity, data)));
+    ok(res, nettoyer(entity, filtrerListe(user, entity, data), user));
   }));
 
   app.post('/api/entities/:entity/filter', wrap((req, res) => {
@@ -80,7 +81,7 @@ export function monterEntites(app) {
     if (!user) return;
     const { query, sort, limit } = req.body || {};
     let data = Records.filter(entity, query, { sort, limit: limit != null ? Number(limit) : undefined });
-    ok(res, nettoyer(entity, filtrerListe(user, entity, data)));
+    ok(res, nettoyer(entity, filtrerListe(user, entity, data), user));
   }));
 
   app.get('/api/entities/:entity/:id', wrap((req, res) => {
@@ -92,7 +93,7 @@ export function monterEntites(app) {
     // d'un dossier auquel on n'a pas accès.
     const visible = visiblePar(user, req.params.entity);
     if (visible && !visible(rec)) return res.status(404).json({ error: 'Not found' });
-    ok(res, nettoyer(req.params.entity, rec));
+    ok(res, nettoyer(req.params.entity, rec, user));
   }));
 
   app.post('/api/entities/:entity', wrap((req, res) => {

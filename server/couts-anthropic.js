@@ -20,7 +20,8 @@ const EN_TETES = (cle) => ({
   'anthropic-beta': 'analytics-usage-cost-2026-08-24',
 });
 const GARDE_MS = 30 * 60 * 1000;
-let garde = null;
+// Une lecture gardée par longueur de période : passer de 7 à 30 jours et revenir ne relit pas la facture.
+const garde = new Map();
 
 /** Pure : « claude-sonnet-5-5 » → « Claude Sonnet 5.5 » ; un identifiant inconnu reste tel quel. */
 export function nomDuModele(id) {
@@ -125,12 +126,18 @@ export function previsionDeLaFacture(lignes, { aujourdhui, lue_a }) {
 export async function coutsAnthropic({ jours = 7, maintenant = new Date(), forcer = false } = {}) {
   const cle = (process.env.ANTHROPIC_ADMIN_KEY || '').trim();
   if (!cle) return { configure: false };
-  // Jusqu'à 60 jours : une période et la précédente, pour dire si la dépense monte ou baisse.
-  const n = Math.min(Math.max(Number(jours) || 7, 1), 60);
-  if (!forcer && garde && garde.jours === n && Date.now() - garde.le < GARDE_MS) return garde.valeur;
+  // Une période et la précédente, pour dire si la dépense monte ou baisse ; jusqu'à un an, pour une période choisie au
+  // calendrier (8 déc. 2026).
+  const n = Math.min(Math.max(Math.round(Number(jours)) || 7, 1), 366);
+  if (forcer) garde.clear();
+  const g = garde.get(n);
+  if (g && Date.now() - g.le < GARDE_MS) return g.valeur;
 
   const fin = new Date(minuitUTC(maintenant).getTime() + 86400000);
-  const parJour = await lireFacture(cle, { debut: minuitUTC(new Date(maintenant.getTime() - n * 86400000)), fin, groupes: ['model', 'cost_type'] });
+  // Depuis le 1er du mois dernier au moins (8 déc. 2026) : les prévisions comparent le mois en cours au précédent.
+  const debut = minuitUTC(new Date(maintenant.getTime() - n * 86400000));
+  const debutMoisDernier = new Date(Date.UTC(maintenant.getUTCFullYear(), maintenant.getUTCMonth() - 1, 1));
+  const parJour = await lireFacture(cle, { debut: new Date(Math.min(debut.getTime(), debutMoisDernier.getTime())), fin, groupes: ['model', 'cost_type'] });
   if (parJour.erreur) return { configure: true, erreur: parJour.erreur };
   const aujourdhui = maintenant.toISOString().slice(0, 10);
   // La prévision ne doit pas faire tomber la page : sans elle, la facture s'affiche quand même.
@@ -145,9 +152,13 @@ export async function coutsAnthropic({ jours = 7, maintenant = new Date(), force
     configure: true,
     a_jour_au: parJour.rafraichi,
     prevision,
-    ...tableauParJour(parJour.lignes, { aujourdhui }),
+    aujourdhui,
+    // Le tableau garde la période demandée ; `historique` donne le total de chaque jour lu (src/lib/projection-couts.js).
+    ...tableauParJour(parJour.lignes.filter((l) => String(l.starting_at || '') >= debut.toISOString().slice(0, 10)), { aujourdhui }),
+    historique: tableauParJour(parJour.lignes, { aujourdhui }).jours.map((j) => ({ jour: j.jour, total: j.total })),
   };
-  garde = { jours: n, le: Date.now(), valeur };
+  if (garde.size > 20) garde.clear();
+  garde.set(n, { le: Date.now(), valeur });
   return valeur;
 }
 

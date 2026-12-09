@@ -30,3 +30,25 @@ test('la personne de l\'appel : son nom dans son mail, la même personne écrite
   assert.match(c, /Agence X/);
   assert.match(c, /paul\.martin@x\.fr/);
 });
+
+test('une personne introuvable ne se recherche pas deux fois dans la journée, sauf nom plus complet', async () => {
+  const { dejaIntrouvable } = await import('./page-personne.js');
+  const t = Date.now();
+  const essais = [{ nom: 'Martin', le: t - 3600_000 }, { nom: 'Philippe Menouri', le: t - 3600_000 }];
+  assert.ok(dejaIntrouvable(essais, 'Martin', t));
+  assert.ok(dejaIntrouvable(essais, 'Philippe Menoury', t));
+  assert.ok(!dejaIntrouvable(essais, 'Paul Martin', t));
+  assert.ok(!dejaIntrouvable(essais, 'Claire Durand', t));
+  assert.ok(!dejaIntrouvable(essais, 'Martin', t + 24 * 3600_000));
+  assert.ok(!dejaIntrouvable(undefined, 'Martin', t));
+});
+
+test('la page ne se cherche que si quelqu\'un a répondu', async () => {
+  const { aRepondu } = await import('./page-personne.js');
+  const echange = 'Agence du Port bonjour. Oui bonjour, je cherche des murs commerciaux loués pour nos investisseurs. D\'accord, alors en ce moment j\'en ai deux, un restaurant et une pharmacie dans le centre.';
+  assert.ok(aRepondu(echange));
+  assert.ok(!aRepondu('Allô ?'));
+  assert.ok(!aRepondu(''));
+  assert.ok(!aRepondu(`Bonjour, vous êtes bien sur la messagerie de l'agence. ${echange}`));
+  assert.ok(!aRepondu(`Nous ne pouvons pas vous répondre pour le moment. Laissez-nous votre message après le bip sonore. ${echange}`));
+});

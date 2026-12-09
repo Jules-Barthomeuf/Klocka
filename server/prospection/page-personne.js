@@ -80,6 +80,18 @@ export function consigneReperage({ texte = '', notes = '', agence = null, analys
   ].join('\n');
 }
 
+const MESSAGERIE = /(messagerie|r[ée]pondeur|bip sonore|apr[eè]s le (?:bip|signal)|laisse[zr][^.]{0,30} message|vous r[ée]pondre pour le moment)/i;
+
+/**
+ * Pure : quelqu'un a-t-il vraiment répondu ? (7 déc. 2026) Avant les premiers mots échangés ou sur une messagerie, la page de
+ * la personne choisie ne se cherche pas : la recherche se payait à chaque numéro composé. L'écran d'après appel la demande
+ * s'il en a besoin.
+ */
+export function aRepondu(texte) {
+  const t = String(texte || '').trim();
+  return t.length >= 150 && !MESSAGERIE.test(t);
+}
+
 const agenceDe = (agent) => Records.list('AgenceProspect').find((g) => g.carnet_id === agent.id)
   || Records.list('AgenceProspect').find((g) => (g.agents || []).some((x) => x.nom && agent.nom && x.nom.toLowerCase() === agent.nom.toLowerCase()))
   || (agent.agence ? Records.list('AgenceProspect').find((g) => String(g.nom || '').toLowerCase() === String(agent.agence).toLowerCase()) : null);
@@ -88,6 +100,16 @@ const agenceDe = (agent) => Records.list('AgenceProspect').find((g) => g.carnet_
 const EN_COURS = new Map();
 const REPEREE = new Map();
 const REPERAGE = new Map();
+// Les personnes déjà cherchées sans résultat, par fiche, pour la journée (7 déc. 2026) : une page introuvable se recherchait
+// à chaque passage, et encore quand le nom s'écrivait un peu autrement.
+const INTROUVABLES = new Map();
+const INTROUVABLE_MS = 24 * 3600_000;
+
+/** Pure : ce nom a-t-il déjà été cherché sans résultat ? Un nom plus complet (« Martin », puis « Paul Martin ») se recherche. */
+export function dejaIntrouvable(essais, nom, maintenant = Date.now()) {
+  const mots = cleNom(nom).split(' ').length;
+  return (essais || []).some((e) => maintenant - e.le < INTROUVABLE_MS && memePersonne(e.nom, nom) && cleNom(e.nom).split(' ').length >= mots);
+}
 
 /** La fiche porte-t-elle une personne, ou seulement le nom de l'agence ? */
 const nomDeLaFiche = (agent) => (agent.nom && cleNom(agent.nom) !== cleNom(agent.agence) ? agent.nom : null);
@@ -116,8 +138,11 @@ function lancer(agent, agence, personne) {
   if (EN_COURS.has(cle)) return EN_COURS.get(cle);
   const p = (async () => {
     let url = null, source = null;
-    if (!process.env.NODE_TEST_CONTEXT) {
-      try { url = await chercherSurLeWeb(agent, agence, personne); source = url ? 'recherche web' : null; } catch (e) { console.warn(`[page personne] ${personne.nom} : ${e?.message || e}`); }
+    if (!process.env.NODE_TEST_CONTEXT && !dejaIntrouvable(INTROUVABLES.get(agent.id), personne.nom)) {
+      try {
+        url = await chercherSurLeWeb(agent, agence, personne); source = url ? 'recherche web' : null;
+        if (!url) INTROUVABLES.set(agent.id, [...(INTROUVABLES.get(agent.id) || []), { nom: personne.nom, le: Date.now() }].slice(-10));
+      } catch (e) { console.warn(`[page personne] ${personne.nom} : ${e?.message || e}`); }
     }
     if (!url) { url = pageEquipe(agence?.pages_lues || []); source = url ? "page équipe du site" : null; }
     if (!url && agent.linkedin && memePersonne(nomDeLaFiche(agent), personne.nom)) { url = agent.linkedin; source = 'LinkedIn'; }
@@ -156,7 +181,8 @@ export async function reperer(agentId, { texte = '', notes = '', connu = null, a
           prompt: consigneReperage({ texte, notes, agence: agent.agence || agence?.nom, analyste }),
           response_json_schema: { type: 'object', properties: { nom: { type: 'string' }, fonction: { type: 'string' }, email: { type: 'string' } }, required: ['nom'] },
           modele: MODELE_RAPIDE,
-          max_tokens: 200,
+          max_tokens: 400,
+          reflexion: false,
         });
         const nom = String(r?.nom || '').trim();
         if (nom && cleNom(nom).length >= 3 && !process.env.NODE_TEST_CONTEXT) personne = { par: 'appel', nom, fonction: String(r?.fonction || '').trim() || null, email: String(r?.email || '').trim() || mailNote };
@@ -170,8 +196,10 @@ export async function reperer(agentId, { texte = '', notes = '', connu = null, a
   if (!personne) return { nom: null };
   REPEREE.set(agent.id, personne);
   const gardee = pageGardee(agent, personne.nom);
-  if (!gardee) lancer(agent, agence, personne).catch(() => {});
-  return { ...personne, cherche: !gardee };
+  // Un nom dit ou noté se cherche aussitôt, sauf sur une messagerie ; la personne choisie avant l'appel attend qu'on réponde.
+  const chercher = !gardee && (personne.par === 'appel' ? !!String(notes).trim() || !MESSAGERIE.test(String(texte)) : aRepondu(texte));
+  if (chercher) lancer(agent, agence, personne).catch(() => {});
+  return { ...personne, cherche: chercher };
 }
 
 /** La page de la personne. `nom` : la personne de l'appel ; sinon celle repérée pendant l'appel, puis celle de la fiche. */

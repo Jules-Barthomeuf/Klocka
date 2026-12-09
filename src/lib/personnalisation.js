@@ -15,6 +15,8 @@ import jetons from "@/design/jetons.json";
 import { pageDeChemin } from "@/lib/adresses";
 import { OPACITE_DEFAUT, opaciteCartes } from "@/lib/opacite-cartes";
 
+import { PRESENTATION } from "./presentation.js";
+
 export const CLE_LOCALE = "klocka-personnalisation";
 // L'ancienne clé du thème seul : reprise une fois, pour qui avait choisi le clair.
 const ANCIENNE_CLE_THEME = "klocka-theme";
@@ -131,6 +133,8 @@ export function normaliser(brut) {
 
 /** La copie locale, pour peindre avant que le compte ait répondu. */
 export function lirePrefs() {
+  // En mode présentation, l'application d'un client qui n'a rien réglé ; les réglages de l'équipe restent à part.
+  if (PRESENTATION) return normaliser(prefsPresentation || {});
   try {
     const brut = localStorage.getItem(CLE_LOCALE);
     if (brut) return normaliser(JSON.parse(brut));
@@ -142,7 +146,9 @@ export function lirePrefs() {
   }
 }
 
+let prefsPresentation = null;
 export function ecrirePrefsLocales(p) {
+  if (PRESENTATION) { prefsPresentation = p; return; }
   try {
     localStorage.setItem(CLE_LOCALE, JSON.stringify(p));
   } catch { /* stockage refusé : la préférence vaut pour cette page */ }

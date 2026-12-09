@@ -1,15 +1,14 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, ArrowRight, ChevronRight, Mail, Phone } from "lucide-react";
+import { ArrowLeft, ChevronRight, Mail, Phone } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { createPageUrl } from "@/utils";
 import { useMesRelances } from "@/components/dashboard/RelancesDuJour";
-import { ouvrirFiche } from "@/lib/fiche-dossier";
-import { relancesEssai, teteEssai, tetesEssai } from "@/lib/tetes-essai";
+import { relancesEssai } from "@/lib/tetes-essai";
 
 // Le mode appel des villes, sur la maquette de Jules (1er déc. 2026 : « en haut, le résumé de la session, juste sous le
-// titre ; à droite de la carte d'appel actuelle, les prochains appels ; en bas, les recherches clients avec la tête du
+// titre ; à droite de la carte d'appel actuelle, les prochains appels ; en bas, les recherches clients (retirées le 8 déc. 2026, Jules) avec la tête du
 // client, et les relances faites aujourd'hui, 0 sur 5, 10 sur 5 si on en fait dix »). Pas pour les relances : elles ont
 // leur propre déroulé.
 // Tout en cartes pleines (1er déc. 2026, Jules : « tout dans le même style, le truc Revolut, les cards pleines ») : fond
@@ -64,8 +63,6 @@ function phraseDe(x) {
   if (sp) return [sp, x.secteur].filter(Boolean).join(" · ");
   return x.secteur || x.lieu || null;
 }
-
-const initiales = (nom) => String(nom || "").replace(/^Essai\s*·\s*/i, "").split(/[\s-]+/).filter((m) => /\p{L}/u.test(m)).slice(0, 2).map((m) => m[0].toUpperCase()).join("") || "?";
 
 /** La ville d'une agence de la file (« Toulon » dans « Toulon · 83000 »). */
 const villeDe = (x) => x.ville || String(x.lieu || "").split(" · ")[0] || null;
@@ -128,205 +125,6 @@ export function Ensuite({ agences = [], rang = null, restantes = null }) {
           <ul className="m-0 min-h-0 flex-auto list-none overflow-y-auto p-0 [scrollbar-width:none] [&>li:first-child]:border-t-0">{file.map(ligne)}</ul>
           <button type="button" onClick={() => setTout(false)} className={`${geste} flex-none border-t border-divider py-3`} style={{ background: "transparent" }}>Replier</button>
         </div>
-      )}
-    </section>
-  );
-}
-
-/** Pure : une recherche client en deux parts, ce qu'elle cherche et le budget (« 200 k€ à 250 k€ »), pour les anciennes données. */
-function enDeux(recherche) {
-  const parts = String(recherche || "").split(/,\s+/).map((x) => x.trim()).filter(Boolean);
-  const i = parts.findIndex((x) => /€/.test(x));
-  return { quoi: parts.filter((_, k) => k !== i).join(", "), budget: i >= 0 ? parts[i].replace(/^de\s+/, "") : null };
-}
-
-const entier = (n) => Math.round(n).toLocaleString("fr-FR");
-const enM = (n) => (Math.round(n / 1e5) / 10).toLocaleString("fr-FR");
-/**
- * Pure : le budget d'un client en { nombre, unite } (4 déc. 2026, Jules : « 450 000 – 600 000 € », les euros complets
- * sous le million ; au-delà la règle des millions, « 1,1 – 1,7 M€ », « 850 000 € – 1,2 M€ »). Rien sans budget.
- */
-export function budgetLisible({ budget_min: lo = null, budget_max: hi = null, budget = null } = {}) {
-  const ecrire = (n) => (n >= 1e6 ? { nombre: enM(n), unite: "M€" } : { nombre: entier(n), unite: "€" });
-  if (lo && hi) {
-    if (lo >= 1e6 || hi < 1e6) { const u = ecrire(hi).unite; return { nombre: `${ecrire(lo).nombre} – ${ecrire(hi).nombre}`, unite: u }; }
-    return { nombre: `${entier(lo)} € – ${enM(hi)}`, unite: "M€" };
-  }
-  if (hi) { const x = ecrire(hi); return { nombre: `jusqu'à ${x.nombre}`, unite: x.unite }; }
-  if (lo || budget) return ecrire(lo || budget);
-  return null;
-}
-
-/** Pure : le nom montré d'un client ; pour un couple (« Davy Rocher & Sandrine Martin »), le premier seul. */
-export const nomCourt = (nom) => String(nom || "").split(/\s+(?:&|et)\s+/i)[0].trim();
-
-/** Le budget : « 800 000 € – 1,5 M€ », le tiret bien détaché, l'unité petite et grise. */
-function Budget({ b }) {
-  const [de, a] = b.nombre.split(" – ");
-  const petit = (t) => String(t).replace(/ (€|M€)$/, "");
-  const uniteDe = / €$/.test(de || "") ? "€" : null;
-  return (
-    <span className="whitespace-nowrap font-titre text-[17px]">
-      {a != null ? (
-        <>{petit(de)}{uniteDe && <span className="ml-[0.18em] text-[0.66em] opacity-70">{uniteDe}</span>}<span className="mx-1.5 opacity-60">–</span>{a}</>
-      ) : b.nombre}
-      <span className="ml-[0.18em] text-[0.66em] opacity-70">{b.unite}</span>
-    </span>
-  );
-}
-
-// Le carrousel : la largeur d'une carte, son pas, et la lumière selon la distance au centre (au-delà de trois, éteinte).
-const CARTE_CLIENT = 230;
-const PAS_CLIENT = CARTE_CLIENT + 14;
-// Le centre à 85 % (7 déc. 2026, Jules : 100 % était trop, 62 % pas assez : « que la photo centrale soit plus lumineuse »).
-const LUMIERE = [0.85, 0.44, 0.26, 0.12];
-// Assez de clients pour faire le tour : celle qui passe d'un bord à l'autre est alors éteinte.
-const TOUR_DES = 8;
-
-/** Pure : la place d'une carte par rapport au centre (0), de -n/2 à n/2 quand le carrousel tourne en rond. */
-export function placeAuCarrousel(k, centre, n) {
-  if (n < TOUR_DES) return k - centre;
-  const d = (((k - centre) % n) + n) % n;
-  return d > n / 2 ? d - n : d;
-}
-
-/**
- * Les recherches clients en carrousel de portraits (7 déc. 2026, Jules, planche, C6 : « tu mets un carrousel, la carte du
- * centre normale, et plus les cartes sont loin du centre, moins elles sont allumées ») : la photo, le nom, où il cherche, son
- * budget. Les flèches du titre, celles du clavier, un glissé ou un balayage de côté font tourner ; un clic sur une carte de
- * côté l'amène au centre, sur celle du centre il ouvre sa fiche.
- */
-function CarrouselClients({ clients, centre, onCentre }) {
-  const n = clients.length;
-  const zone = useRef(null);
-  const [tire, setTire] = useState(null);
-  // Celle qui fait le tour change de bord sans traverser l'écran.
-  const places = useRef({});
-  useEffect(() => { places.current = Object.fromEntries(clients.map((c, k) => [c.id, placeAuCarrousel(k, centre, n)])); });
-  const geste = useRef({ x0: 0, dx: 0, bouge: false, roue: 0, repos: 0 });
-  // Le balayage à deux doigts : un cran à la fois ; écouté à la main pour que le navigateur ne revienne pas en arrière.
-  const aller = useRef(onCentre);
-  aller.current = onCentre;
-  useEffect(() => {
-    const el = zone.current;
-    if (!el) return undefined;
-    const roue = (e) => {
-      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
-      e.preventDefault();
-      const g = geste.current;
-      const t = Date.now();
-      if (t < g.repos) return;
-      g.roue += e.deltaX;
-      if (Math.abs(g.roue) > 40) { const s = Math.sign(g.roue); g.roue = 0; g.repos = t + 380; aller.current((x) => x + s); }
-    };
-    el.addEventListener("wheel", roue, { passive: false });
-    return () => el.removeEventListener("wheel", roue);
-  }, []);
-  const prendre = (e) => { if (e.button > 0) return; const l = e.currentTarget; Object.assign(geste.current, { x0: e.clientX, dx: 0, bouge: false, pris: true, echelle: l.getBoundingClientRect().width / l.offsetWidth || 1 }); };
-  const tirer = (e) => {
-    const g = geste.current;
-    if (!g.pris) return;
-    // La page est à 90 % (Prospection) : la carte suit la souris au pixel.
-    g.dx = (e.clientX - g.x0) / g.echelle;
-    if (!g.bouge && Math.abs(g.dx) > 6) { g.bouge = true; e.currentTarget.setPointerCapture?.(e.pointerId); }
-    if (g.bouge) setTire(g.dx);
-  };
-  const lacher = () => {
-    const g = geste.current;
-    if (!g.pris) return;
-    g.pris = false;
-    if (g.bouge) { const crans = Math.round(-g.dx / PAS_CLIENT) || (Math.abs(g.dx) > 50 ? -Math.sign(g.dx) : 0); if (crans) onCentre((x) => x + crans); }
-    setTire(null);
-  };
-  return (
-    <ul ref={zone} role="listbox" aria-label="Les clients" tabIndex={0} onPointerDown={prendre} onPointerMove={tirer} onPointerUp={lacher} onPointerCancel={lacher}
-      onKeyDown={(e) => { const s = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (s) { e.preventDefault(); onCentre((x) => x + s); } }}
-      className="relative m-0 h-[264px] cursor-grab touch-pan-y select-none list-none overflow-hidden rounded-[22px] p-0 outline-none focus-visible:shadow-[inset_0_0_0_1px_var(--k-bord-doux)] active:cursor-grabbing">
-      {clients.map((c, k) => {
-        const place = placeAuCarrousel(k, centre, n);
-        const d = Math.abs(place);
-        const b = budgetLisible(c);
-        const nom = nomCourt(c.nom);
-        const auCentre = d === 0;
-        return (
-          <li key={c.id} role="option" aria-selected={auCentre} aria-hidden={d > 3 || undefined} title={auCentre ? (c.fiche ? "Ouvrir sa fiche" : c.recherche || undefined) : `Voir ${nom}`}
-            onClick={() => { if (geste.current.bouge) return; if (!auCentre) onCentre((x) => x + place); else if (c.fiche) ouvrirFiche(c.fiche, { nom: c.nom }); }}
-            className={`k-client absolute left-1/2 top-0 h-full overflow-hidden rounded-carte border border-card-border bg-panel ${auCentre && !c.fiche ? "" : "cursor-pointer"} ${d > 3 ? "pointer-events-none" : ""}`}
-            style={{ width: CARTE_CLIENT, marginLeft: -CARTE_CLIENT / 2, transform: `translate3d(${place * PAS_CLIENT + (tire || 0)}px, 0, 0)`, opacity: LUMIERE[d] ?? 0, transitionDuration: tire != null || Math.abs(place - (places.current[c.id] ?? place)) > n / 2 ? "0s" : undefined }}>
-            {c.photo
-              ? <img src={c.photo} alt="" draggable={false} loading="lazy" className="absolute inset-0 h-full w-full object-cover object-[50%_20%]" />
-              : <span aria-hidden className="absolute inset-x-0 top-0 grid h-[68%] place-items-center font-titre text-[64px] font-medium leading-none tracking-[-0.04em] text-ardoise">{initiales(nom)}</span>}
-            {/* Le voile du bas : le texte reste lisible sur la photo. */}
-            <div className={`absolute inset-x-0 bottom-0 px-4 pb-3.5 pt-16 ${c.photo ? "k-sur-photo text-white" : "text-encre"}`} style={c.photo ? { background: "linear-gradient(transparent, rgb(0 0 0 / .86) 62%)" } : undefined}>
-              <div className="truncate text-[16px] leading-[22px]">{nom}</div>
-              <div className={`truncate text-[13px] leading-[18px] ${c.photo ? "text-white/70" : "text-ardoise"}`}>{c.partout ? "Toute la France" : c.zone || c.correspond || c.quoi || "Murs de commerce"}</div>
-              <div className="mt-1.5 whitespace-nowrap leading-[22px]">{b ? <Budget b={b} /> : <span className={`text-[14px] ${c.photo ? "text-white/70" : "text-ardoise"}`}>Budget à préciser</span>}</div>
-            </div>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
-/**
- * Les clients qui cherchent dans la ville (refonte « tableau de bord », 4 déc. 2026, maquette Klocka-page-prospection) :
- * en carrousel depuis le 7 déc. 2026 (CarrouselClients). `etroit` (la colonne de droite d'une relance) : une carte, un
- * client par ligne.
- */
-export function ClientsDeLaZone({ clients = [], recherches = [], etroit = false }) {
-  // Toujours huit, déjà triés par le serveur (4 déc. 2026, Jules) : la ville, la région, ceux qui cherchent partout (ils
-  // cherchent ici), puis ceux d'ailleurs. Plus de ligne repliée « cherchent partout en France ».
-  // En local, des têtes d'essai sur les clients sans photo (src/lib/tetes-essai.js).
-  const montres = tetesEssai() ? clients.map((c, k) => (c.photo ? c : { ...c, photo: teteEssai(k) })) : clients;
-  const n = montres.length;
-  const [choisi, setCentre] = useState(0);
-  // D'une agence à l'autre la liste peut raccourcir : le centre reste dedans.
-  const centre = n ? Math.min(choisi, n - 1) : 0;
-  const tourne = n >= TOUR_DES;
-  const bouger = (f) => setCentre((x) => { const v = f(Math.min(x, Math.max(0, n - 1))); return tourne ? ((v % n) + n) % n : Math.max(0, Math.min(n - 1, v)); });
-  if (!clients.length && !recherches.length) return null;
-  const fleche = (sens, Icone, mot) => (
-    <button type="button" onClick={() => bouger((x) => x + sens)} disabled={!tourne && (sens < 0 ? centre === 0 : centre === n - 1)} aria-label={mot} title={mot}
-      className="grid h-8 w-8 place-items-center rounded-full bg-ctl text-encre transition-colors hover:bg-seg-on disabled:opacity-35"><Icone className="h-4 w-4" strokeWidth={1.8} /></button>
-  );
-  return (
-    <section className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-3 px-1">
-        <h3 className="k-section-titre">Recherches clients</h3>
-        {n > 1 && !etroit
-          ? <span className="flex items-center gap-1.5"><span className="k-section-info mr-1.5 tabular-nums"><span className="text-encre">{centre + 1}</span> / {n}</span>{fleche(-1, ArrowLeft, "Client précédent")}{fleche(1, ArrowRight, "Client suivant")}</span>
-          : clients.length > 0 && <span className="k-section-info">{n} active{n > 1 ? "s" : ""}</span>}
-      </div>
-      {clients.length ? (
-        <>
-          {etroit ? (
-            <ul className={`m-0 list-none p-0 ${CARTE}`}>
-              {montres.map((c, k) => {
-                const quoi = c.quoi || enDeux(c.recherche).quoi;
-                const b = budgetLisible(c);
-                const budget = b ? `${b.nombre} ${b.unite}` : enDeux(c.recherche).budget;
-                return (
-                  <li key={c.id} onClick={c.fiche ? () => ouvrirFiche(c.fiche, { nom: c.nom }) : undefined}
-                    className={`flex items-center gap-3 px-[22px] py-3.5 ${k ? "border-t border-trait" : ""} ${c.fiche ? "cursor-pointer" : ""}`}>
-                    <span aria-hidden className="grid h-[38px] w-[38px] flex-none place-items-center overflow-hidden rounded-full bg-ctl text-[13px] text-craie">{c.photo ? <img src={c.photo} alt="" className="h-full w-full object-cover" /> : initiales(nomCourt(c.nom))}</span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[15px] leading-[22px] text-encre">{nomCourt(c.nom)}</span>
-                      <span className="block truncate text-[13px] leading-[18px] text-ardoise">{[quoi, c.zone || c.correspond].filter(Boolean).join(" · ")}</span>
-                    </span>
-                    {budget && <span className="flex-none font-titre text-[14px] text-encre">{budget}</span>}
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <CarrouselClients clients={montres} centre={centre} onCentre={bouger} />
-          )}
-        </>
-      ) : (
-        <ul className={`m-0 flex list-none flex-col gap-1.5 px-[22px] py-4 ${CARTE}`}>
-          {recherches.map((r) => <li key={r} className="text-[14px] leading-5 text-encre">{r}</li>)}
-        </ul>
       )}
     </section>
   );

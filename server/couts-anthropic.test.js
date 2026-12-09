@@ -81,3 +81,89 @@ test('prévision du soir sur la facture : rapportée à l\'heure où la facture 
   // Jamais moins que ce qui est déjà dépensé.
   assert.ok(previsionDeLaFacture(lignes, { aujourdhui: '2026-12-02', lue_a: '2026-12-01T23:00:00Z' }).prevue >= 10);
 });
+
+test('les prévisions : la semaine prochaine, le mois, le mois dernier sans son jour hors norme', async () => {
+  const { projeter, joursAutomatiques, remplir } = await import('../src/lib/projection-couts.js');
+  // Novembre : 40 $ par jour, 942 $ le 18. Décembre : 50 $ par jour jusqu'au 5, puis 1 $ le dimanche 6 et 6 $ le lundi 7.
+  const historique = [
+    ...remplir([], '2026-11-01', '2026-11-30').map((j) => ({ ...j, total: j.jour === '2026-11-18' ? 942 : 40 })),
+    ...remplir([], '2026-12-01', '2026-12-05').map((j) => ({ ...j, total: 50 })),
+    { jour: '2026-12-06', total: 1 }, { jour: '2026-12-07', total: 6 }, { jour: '2026-12-08', total: 2 },
+  ];
+  // Sans rien choisir : seulement les jours depuis que les tests ne paient plus.
+  assert.deepEqual(joursAutomatiques(historique.filter((j) => j.jour < '2026-12-08')), ['2026-12-06', '2026-12-07']);
+  const p = projeter({ historique, aujourdhui: '2026-12-08' });
+  assert.equal(p.semaineProchaine.de, '2026-12-14');
+  assert.equal(p.semaineProchaine.total, 5 * 6 + 2 * 1);
+  // Cette semaine : 6 $ lundi, 6 $ attendus ce mardi (2 $ pour l'instant), 3 x 6 $, 2 x 1 $.
+  assert.equal(p.cetteSemaine.total, 6 + 6 + 18 + 2);
+  assert.equal(p.cetteSemaine.depense, 8);
+  // Décembre : 257 $ jusqu'au 7, puis 18 jours de semaine et 6 de week-end.
+  assert.equal(p.mois.total, 257 + 18 * 6 + 6 * 1);
+  assert.equal(p.moisAvant.total, 1200);
+  assert.deepEqual(p.moisAvant.exclus.map((j) => j.jour), ['2026-11-18']);
+  assert.equal(p.economie.montant, 1200 - 371);
+  assert.equal(p.moisProchain.de, '2027-01-01');
+  assert.equal(p.moisProchain.a, '2027-01-31');
+  assert.equal(p.courbe.length, 31);
+  assert.equal(p.courbe[6].reel, 257);
+  assert.equal(p.courbe[7].reel, undefined);
+  assert.equal(p.courbe.at(-1).prevu, 371);
+  // Le plafond de 500 $ : un repère, avec le jour où il serait passé.
+  assert.equal(p.plafond.montant, 500);
+  assert.equal(p.plafond.partPrevue, 371 / 500);
+  assert.equal(p.plafond.depasseLe, null);
+  assert.equal(projeter({ historique, aujourdhui: '2026-12-08', choisis: ['2026-12-01'] }).plafond.depasseLe, '2026-12-14');
+
+  // Deux jours de semaine choisis : leur moyenne ; le week-end garde ses jours automatiques.
+  const q = projeter({ historique, aujourdhui: '2026-12-08', choisis: ['2026-12-04', '2026-12-07'] });
+  assert.equal(q.semaine.valeur, 28);
+  assert.equal(q.weekend.valeur, 1);
+  assert.equal(q.weekend.repli, true);
+  assert.equal(q.semaineProchaine.total, 5 * 28 + 2);
+  // Une journée déjà plus chère que prévu garde son montant ; une facture trop courte ne compare pas les mois.
+  assert.equal(projeter({ historique: [...historique.slice(0, -1), { jour: '2026-12-08', total: 20 }], aujourdhui: '2026-12-08' }).cetteSemaine.total, 6 + 20 + 18 + 2);
+  assert.equal(projeter({ historique: historique.slice(-5), aujourdhui: '2026-12-08' }).economie, null);
+  assert.equal(projeter({ historique: [], aujourdhui: '2026-12-08' }), null);
+});
+
+test('ce que la dépense du mois a produit : fiches, dossiers, decks, appels, sans les essais', async () => {
+  const { produitDuMois } = await import('./produit-du-mois.js');
+  const lu = { ia: true };
+  const piece = (le, statut = 'fait') => ({ docs: { a: { extraction: { statut, le } } } });
+  const r = produitDuMois({
+    mois: '2026-12',
+    deals: [
+      { cree_le: '2026-12-02T10:00:00Z', extraction: lu, lots: [{}, {}, {}] },
+      // Minuit passé à Paris, encore novembre en UTC : décembre.
+      { cree_le: '2026-11-30T23:30:00Z', extraction: lu, lots: [] },
+      { cree_le: '2026-12-03T10:00:00Z', extraction: lu, lots: [{}], test: true, analyse_pieces: piece('2026-12-03T10:00:00Z') },
+      { cree_le: '2026-12-03T10:00:00Z', lots: [{}] },
+      { cree_le: '2026-11-10T10:00:00Z', extraction: lu, lots: [{}], analyse_pieces: piece('2026-12-04T10:00:00Z') },
+      { cree_le: '2026-11-10T10:00:00Z', analyse_pieces: piece('2026-12-04T10:00:00Z', 'echec') },
+    ],
+    presentations: [{ cree_le: '2026-12-01T09:00:00Z' }, { cree_le: '2026-11-20T09:00:00Z' }],
+    appels: [
+      { etat: 'valide', le: '2026-12-07T15:00:00Z', issue: 'a_des_murs' },
+      { etat: 'valide', le: '2026-12-07T15:10:00Z', issue_tapee: 'repondeur' },
+      { etat: 'a_valider', le: '2026-12-07T15:20:00Z' },
+      { etat: 'valide', le: '2026-12-07T15:30:00Z', essai: true },
+      { etat: 'valide', le: '2026-11-07T15:00:00Z', issue: 'a_des_murs' },
+    ],
+  });
+  assert.deepEqual(r, { mois: '2026-12', fiches: 4, dossiers: 1, decks: 1, appels: 2, conversations: 1 });
+});
+
+test('les paliers par mois du graphique : ceux sous la courbe et le suivant, les noms trop proches décalés', async () => {
+  const { paliersDuMois } = await import('../src/lib/projection-couts.js');
+  const grand = paliersDuMois(64, { hauteur: 340 });
+  assert.deepEqual(grand.paliers.map((p) => p.mois), [100, 200, 500, 1000, 2000]);
+  assert.equal(Math.round(grand.paliers[0].jour * 100), 329);
+  assert.ok(grand.haut > 64);
+  // Une petite dépense n'est pas écrasée par les 2 000 $ ; une grosse garde les cinq paliers, le plus bas décalé.
+  assert.deepEqual(paliersDuMois(6, { hauteur: 340 }).paliers.map((p) => p.mois), [100, 200]);
+  const trois = paliersDuMois(102, { hauteur: 340 }).paliers.map((p) => p.decale);
+  assert.ok(trois[0] > 0 && trois[0] < 8);
+  assert.deepEqual(trois.slice(1), [0, 0, 0, 0]);
+  assert.deepEqual(paliersDuMois(0).paliers.map((p) => p.mois), [100]);
+});

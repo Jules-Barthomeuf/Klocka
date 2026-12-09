@@ -1,12 +1,15 @@
 import React, { useMemo, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Area, AreaChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Bulle, useCouleurs } from "@/components/monitoring/GraphesAppels";
 import { TitrePage } from "@/components/mandataire/elements";
 import { useUser } from "@/components/providers/UserProvider";
 import { ChevronRight, Download, Gauge, Loader2, RefreshCw } from "lucide-react";
-import { useCouleurAccent } from "@/lib/couleur-accent";
+import { Kpi, Ligne, Somme, TitreSection, dollars, jourCourt, nombreFr } from "@/components/monitoring/DessinCouts";
+import { PAGE_SUIVI } from "@/components/monitoring/DessinSuivi";
+import ChoixPeriode from "@/components/monitoring/ChoixPeriode";
+import { ajouterJours, projeter } from "@/lib/projection-couts";
+import GrapheDepense from "@/components/monitoring/GrapheDepense";
+import PrevisionsCouts from "@/components/monitoring/PrevisionsCouts";
 
 // La page Coûts IA, ouverte depuis la carte du profil (super admins). Le 3 déc. 2026, Jules retire « Ce que coûte
 // chaque geste » (le journal de ce serveur, ses gestes, ses leviers) : la page ne montre plus que la facture Anthropic.
@@ -17,10 +20,6 @@ import { useCouleurAccent } from "@/lib/couleur-accent";
 // pastilles sur la ligne du titre, quatre chiffres clés en petites cartes, à gauche la dépense par poste et ce que l'app
 // a compté, à droite la courbe jour par jour, puis le tableau. En dollars, comme la console. La journée en cours est
 // incomplète (4 à 24 h de retard) et sort des moyennes.
-const nombreFr = (n, d = 2) => new Intl.NumberFormat("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d }).format(n || 0);
-const dollars = (n) => (n == null ? "—" : `${nombreFr(n)} $`);
-const jourCourt = (iso) => new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
-const jourAxe = (iso) => new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
 const PERIODES = [[7, "7J"], [14, "14J"], [30, "30J"]];
 const PRIX_RECHERCHE = 0.01;
 const CONSOLE_LIMITES = "https://platform.claude.com/usage/limits";
@@ -31,16 +30,6 @@ const CONSOLE_LIMITES = "https://platform.claude.com/usage/limits";
 // indicateurs du Simulateur), les titres en DM Sans 17 medium, les listes et le tableau sans carte, à filets `divider`,
 // chiffres en `encre`, l'unité plus petite en `ardoise`, survol `encre/0.05` ; périodes et gestes en `k-pastille-ronde`.
 
-/** Un montant, l'unité plus petite en `ardoise` (comme l'euro des tableaux du Simulateur). */
-function Somme({ valeur, unite = "$", petite = "text-[11px]" }) {
-  if (valeur == null) return <span className="text-brume">—</span>;
-  return (
-    <span className="whitespace-nowrap tabular-nums">
-      {nombreFr(valeur)}<span className={`${petite} text-ardoise`}> {unite}</span>
-    </span>
-  );
-}
-
 /** L'évolution face à la période d'avant : une dépense qui monte est une mauvaise nouvelle. */
 function Evolution({ variation, jours }) {
   if (variation == null) return <>pas encore de période à comparer</>;
@@ -48,44 +37,8 @@ function Evolution({ variation, jours }) {
   return (
     <>
       <span className={monte ? "text-neg" : "text-pos"}>{monte ? "▲" : "▼"} {nombreFr(Math.abs(variation) * 100, 0)} %</span>
-      {` sur ${jours} jours`}
+      {` face ${jours > 1 ? `aux ${jours} jours` : "au jour"} d'avant`}
     </>
-  );
-}
-
-/** Un chiffre clé, au dessin des indicateurs du Simulateur (SimKpiRow, `KpiTraits`). */
-function Kpi({ libelle, valeur, sous }) {
-  return (
-    <div className="k-kpi-carte min-w-0 rounded-[14px] pb-2.5 pl-3.5 pr-2 pt-1.5">
-      <div className="truncate text-[14px] leading-[20px] text-ardoise">{libelle}</div>
-      <div className="mt-1 whitespace-nowrap font-titre text-[26px] leading-[32px] tracking-[-0.02em] text-encre">
-        <Somme valeur={valeur} petite="text-[14px]" />
-      </div>
-      {sous && <div className="mt-1 text-[12.5px] leading-[18px] text-ardoise">{sous}</div>}
-    </div>
-  );
-}
-
-/** Un titre de section, au dessin de « Budget total » et « Tableau annuel détaillé ». */
-function TitreSection({ titre, droite = null }) {
-  return (
-    <div className="flex items-baseline justify-between gap-3 px-1 pb-2">
-      <h2 className="m-0 font-titre text-[17px] font-medium leading-6 text-encre">{titre}</h2>
-      {droite && <span className="text-[13px] text-ardoise">{droite}</span>}
-    </div>
-  );
-}
-
-/** Une ligne de liste, au dessin des tableaux de l'Analyse : un filet, l'intitulé en medium, le chiffre à droite. */
-function Ligne({ titre, detail, valeur, unite = "$" }) {
-  return (
-    <div className="flex items-center gap-4 border-b border-divider px-2 py-[10px] transition-colors last:border-b-0 hover:bg-encre/[0.05]">
-      <div className="min-w-0 flex-1">
-        <p className="m-0 text-[13.5px] font-medium leading-5 text-encre">{titre}</p>
-        {detail && <p className="m-0 text-[12.5px] leading-[18px] text-ardoise">{detail}</p>}
-      </div>
-      <span className="flex-none text-[13.5px] leading-5 text-encre"><Somme valeur={valeur} unite={unite} /></span>
-    </div>
   );
 }
 
@@ -150,22 +103,29 @@ function exporterCsv(f) {
 }
 
 function FactureAnthropic() {
-  const [periode, setPeriode] = useState(7);
+  const [jours, setJours] = useState(7);
+  // Une période choisie au calendrier ({ de, a }) l'emporte sur 7J, 14J et 30J (8 déc. 2026).
+  const [perso, setPerso] = useState(null);
+  const aujourdhui = new Date().toISOString().slice(0, 10);
+  const ecart = (de, a) => Math.round((Date.parse(a) - Date.parse(de)) / 86400000);
+  const periode = perso ? ecart(perso.de, perso.a) + 1 : jours;
+  // La facture se lit depuis le début de la période d'avant, de même longueur.
+  const aLire = perso ? ecart(perso.de, aujourdhui) + periode : jours * 2;
   // La moyenne par jour et la journée en cours (3 déc. 2026, Jules : « on doit voir aujourd'hui aussi ») : depuis le
   // 6 déc., côte à côte en chiffres clés, plus de bascule entre les deux.
   const [ouvert, setOuvert] = useState(null);
   const qc = useQueryClient();
-  const c = useCouleurs();
-  const couleur = useCouleurAccent();
-  const cle = ["couts-anthropic", periode];
-  const { data, isLoading, isError, error, isFetching } = useQuery({
+  const cle = ["couts-anthropic", aLire];
+  const { data, isLoading, isError, error, isFetching, isPlaceholderData } = useQuery({
     queryKey: cle,
-    queryFn: () => base44.request("GET", `/api/monitoring/couts-anthropic?jours=${periode * 2}`),
+    // La page garde ses chiffres, pâlis, le temps de lire une autre période.
+    placeholderData: (avant) => avant,
+    queryFn: () => base44.request("GET", `/api/monitoring/couts-anthropic?jours=${aLire}`),
     staleTime: 5 * 60 * 1000,
     refetchInterval: 5 * 60 * 1000,
   });
   const actualiser = async () => {
-    const frais = await base44.request("GET", `/api/monitoring/couts-anthropic?jours=${periode * 2}&forcer=1`);
+    const frais = await base44.request("GET", `/api/monitoring/couts-anthropic?jours=${aLire}&forcer=1`);
     qc.setQueryData(cle, frais);
   };
   const f = data?.facture;
@@ -177,8 +137,9 @@ function FactureAnthropic() {
   const calc = useMemo(() => {
     if (!lue) return null;
     const complets = f.jours.filter((j) => !j.en_cours);
-    const courant = complets.slice(-periode);
-    const avant = complets.slice(-periode * 2, -periode);
+    const entre = (de, a) => complets.filter((j) => j.jour >= de && j.jour <= a);
+    const courant = perso ? entre(perso.de, perso.a) : complets.slice(-periode);
+    const avant = perso ? entre(ajouterJours(perso.de, -periode), ajouterJours(perso.de, -1)) : complets.slice(-periode * 2, -periode);
     const moy = (l) => (l.length ? l.reduce((s, j) => s + j.total, 0) / l.length : null);
     const moyenne = moy(courant);
     const moyAvant = moy(avant);
@@ -193,10 +154,13 @@ function FactureAnthropic() {
       recherchesParJour: recherches ? recherches.parJour / PRIX_RECHERCHE : 0,
       enCours: f.jours.find((j) => j.en_cours) || null,
     };
-  }, [lue, f, periode]);
+  }, [lue, f, periode, perso]);
+
+  // Les prévisions, et les jours choisis pour elles : le grand graphique (le mois face au précédent) les suit.
+  const [choisis, setChoisis] = useState(null);
+  const projection = useMemo(() => (lue && f.historique?.length ? projeter({ historique: f.historique, aujourdhui: f.aujourdhui, choisis }) : null), [lue, f, choisis]);
 
   const aJourA = f?.a_jour_au ? `facture à jour à ${new Date(f.a_jour_au).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}` : "incomplète : 4 à 24 h de retard";
-  const etatFacture = isLoading ? "Lecture de la facture…" : "La facture n'est pas lue.";
 
   return (
     <>
@@ -204,8 +168,9 @@ function FactureAnthropic() {
       <TitrePage titre="Coûts IA" actions={(
         <>
           <div className="flex items-center gap-1.5" role="group" aria-label="Période">
+            <ChoixPeriode valeur={perso} onChoisir={setPerso} aujourdhui={aujourdhui} />
             {PERIODES.map(([n, mot]) => (
-              <button key={n} type="button" onClick={() => setPeriode(n)} aria-pressed={periode === n} className="k-pastille-ronde k-pastille-ronde--texte">{mot}</button>
+              <button key={n} type="button" onClick={() => { setJours(n); setPerso(null); }} aria-pressed={!perso && jours === n} className="k-pastille-ronde k-pastille-ronde--texte">{mot}</button>
             ))}
           </div>
           <div className="ml-3 flex items-center gap-1.5">
@@ -220,87 +185,63 @@ function FactureAnthropic() {
 
       {/* Les chiffres clés, en petites cartes comme les indicateurs du Simulateur. */}
       {calc && (
-        <section aria-label="Chiffres clés" className="mt-8 grid grid-cols-4 gap-2 max-lg:grid-cols-2">
+        <section aria-label="Chiffres clés" className={`mt-8 grid grid-cols-4 gap-2 transition-opacity max-lg:grid-cols-2 ${isPlaceholderData ? "opacity-50" : ""}`}>
           <Kpi libelle="Moyenne par jour" valeur={calc.moyenne} sous={<Evolution variation={calc.variation} jours={periode} />} />
           <Kpi libelle="Aujourd'hui" valeur={calc.enCours?.total || 0} sous={aJourA} />
           <Kpi libelle="Prévu ce soir" valeur={prevision?.prevue ?? null} sous={prevision ? detailPrevision(prevision) : "pas encore de prévision"} />
-          <Kpi libelle="Jour le plus cher" valeur={calc.pire?.total ?? null} sous={calc.pire ? `${jourCourt(calc.pire.jour)}, sur ${periode} jours` : null} />
+          <Kpi libelle="Jour le plus cher" valeur={calc.pire?.total ?? null} sous={calc.pire ? `${jourCourt(calc.pire.jour)}, sur ${periode} jour${periode > 1 ? "s" : ""}` : null} />
         </section>
       )}
 
-      <div className="mt-10 grid grid-cols-1 gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,9fr)]">
-        {/* À gauche : la dépense par poste, puis ce que l'app a compté aujourd'hui. */}
-        <div className="min-w-0">
-          <TitreSection titre="Par poste" droite={calc ? `par jour, ${calc.postes.length} poste${calc.postes.length > 1 ? "s" : ""}` : null} />
-          <div className="border-t border-divider">
-            {!calc ? (
-              <p className="m-0 px-2 py-3 text-[13.5px] text-ardoise">{etatFacture}</p>
-            ) : calc.postes.map((p) => (
-              <Ligne key={p.col} titre={p.col}
-                detail={/recherche/i.test(p.col) ? `≈ ${nombreFr(calc.recherchesParJour, 0)} recherches par jour` : `${nombreFr(calc.moyenne ? (p.parJour / calc.moyenne) * 100 : 0, 0)} % de la dépense`}
-                valeur={p.parJour} />
-            ))}
-          </div>
-
-          {b && (
-            <div className="mt-10">
-              <TitreSection titre="Aujourd'hui" droite="mesuré par l'app" />
-              <div className="border-t border-divider">
-                <Ligne titre="Mesuré par l'app" detail="En direct, ce que ce serveur a compté aujourd'hui" valeur={b.depense} unite="€" />
-                <Ligne titre="Dont tâches de fond" detail="Ce que personne n'attendait : veille, Mémoire, Cerveau" valeur={b.fond} unite="€" />
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* À droite : la dépense jour par jour, sans carte. */}
-        <div className="min-w-0">
-          <TitreSection titre="Dépense" droite="facture Anthropic" />
-          {isLoading ? (
-            <p className="m-0 inline-flex items-center gap-2 px-1 py-10 text-[13.5px] text-ardoise"><Loader2 className="h-4 w-4 animate-spin" /> Lecture de la facture…</p>
-          ) : isError ? (
-            <p className="m-0 px-1 py-6 text-[13.5px] text-alerte">{error?.message || "Facture illisible."}</p>
-          ) : f && !f.configure ? (
-            <p className="m-0 max-w-[60ch] px-1 py-6 text-[14px] leading-[1.6] text-ardoise">
-              La facture se lit avec une clé d'administration Anthropic. Créez-la dans la Console (Settings, Admin keys), puis
-              posez-la en <code className="text-encre">ANTHROPIC_ADMIN_KEY</code> sur le serveur. Elle ne sert qu'à lire les coûts.
-            </p>
-          ) : f?.erreur ? (
-            <p className="m-0 px-1 py-6 text-[13.5px] text-alerte">{f.erreur}</p>
-          ) : calc && (
-            <>
-              <div className="flex flex-wrap items-baseline gap-x-3 px-1">
-                <span className="font-titre text-[24px] leading-8 tracking-[-0.02em] text-encre"><Somme valeur={calc.total} petite="text-[14px]" /></span>
-                <span className="text-[13px] text-ardoise">sur {calc.courant.length} jours complets</span>
-              </div>
-              <div className="mt-4 h-[300px]">
-                <ResponsiveContainer>
-                  <AreaChart data={calc.courant} margin={{ top: 8, right: 4, left: 4, bottom: 0 }}>
-                    <defs>
-                      <linearGradient id="k-couts-degrade" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" style={{ stopColor: couleur, stopOpacity: 0.22 }} />
-                        <stop offset="100%" style={{ stopColor: couleur, stopOpacity: 0 }} />
-                      </linearGradient>
-                    </defs>
-                    <XAxis dataKey="jour" tickFormatter={jourAxe} tick={{ fill: c.ardoise, fontSize: 12.5 }} tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={24} dy={8} />
-                    <YAxis hide domain={[0, "auto"]} />
-                    <Tooltip cursor={{ stroke: c.ardoise, strokeWidth: 1 }}
-                      content={({ active, payload }) => active && payload?.length ? <Bulle titre={jourCourt(payload[0].payload.jour)} lignes={[{ nom: "Dépense", valeur: dollars(payload[0].payload.total), couleur }]} /> : null} />
-                    {calc.moyenne != null && <ReferenceLine y={calc.moyenne} stroke={c.ardoise} strokeOpacity={0.6} strokeDasharray="4 4" />}
-                    <Area dataKey="total" type="monotone" stroke={couleur} strokeWidth={2} fill="url(#k-couts-degrade)" isAnimationActive={false} />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-              <p className="m-0 mt-3 px-1 text-[12.5px] leading-[18px] text-ardoise">En pointillé, la moyenne par jour ({dollars(calc.moyenne)}).</p>
-            </>
-          )}
-        </div>
+      {/* La dépense de la période sur toute la largeur, tout de suite sous les chiffres clés (8 déc. 2026, Jules). */}
+      <div className={`mt-10 transition-opacity ${isPlaceholderData ? "opacity-50" : ""}`}>
+        {isLoading ? (
+          <p className="m-0 inline-flex items-center gap-2 px-1 py-10 text-[13.5px] text-ardoise"><Loader2 className="h-4 w-4 animate-spin" /> Lecture de la facture…</p>
+        ) : isError ? (
+          <p className="m-0 px-1 py-6 text-[13.5px] text-alerte">{error?.message || "Facture illisible."}</p>
+        ) : f && !f.configure ? (
+          <p className="m-0 max-w-[60ch] px-1 py-6 text-[14px] leading-[1.6] text-ardoise">
+            La facture se lit avec une clé d'administration Anthropic. Créez-la dans la Console (Settings, Admin keys), puis
+            posez-la en <code className="text-encre">ANTHROPIC_ADMIN_KEY</code> sur le serveur. Elle ne sert qu'à lire les coûts.
+          </p>
+        ) : f?.erreur ? (
+          <p className="m-0 px-1 py-6 text-[13.5px] text-alerte">{f.erreur}</p>
+        ) : calc && <GrapheDepense calc={calc} p={projection} />}
       </div>
+
+      {/* La semaine prochaine, le mois, l'écart avec le mois dernier (8 déc. 2026). */}
+      {projection && <PrevisionsCouts p={projection} historique={f.historique} produit={data.produit} choisis={choisis} setChoisis={setChoisis} />}
+
+      {/* La dépense par poste, et ce que l'app a compté aujourd'hui. */}
+      <div className={`mt-12 grid grid-cols-1 gap-x-12 gap-y-10 transition-opacity lg:grid-cols-2 ${isPlaceholderData ? "opacity-50" : ""}`}>
+        {calc && (
+          <div className="min-w-0">
+            <TitreSection titre="Par poste" droite={`par jour, ${calc.postes.length} poste${calc.postes.length > 1 ? "s" : ""}`} />
+            <div className="border-t border-divider">
+              {calc.postes.map((p) => (
+                <Ligne key={p.col} titre={p.col}
+                  detail={/recherche/i.test(p.col) ? `≈ ${nombreFr(calc.recherchesParJour, 0)} recherches par jour` : `${nombreFr(calc.moyenne ? (p.parJour / calc.moyenne) * 100 : 0, 0)} % de la dépense`}
+                  valeur={p.parJour} />
+              ))}
+            </div>
+          </div>
+        )}
+        {b && (
+          <div className="min-w-0">
+            <TitreSection titre="Aujourd'hui" droite="mesuré par l'app" />
+            <div className="border-t border-divider">
+              <Ligne titre="Mesuré par l'app" detail="En direct, ce que ce serveur a compté aujourd'hui" valeur={b.depense} unite="€" />
+              <Ligne titre="Dont tâches de fond" detail="Ce que personne n'attendait : veille, Mémoire, Cerveau" valeur={b.fond} unite="€" />
+            </div>
+          </div>
+        )}
+      </div>
+
 
       {/* Le détail jour par jour, poste par poste, au dessin des tableaux de l'Analyse : sans carte, à filets. */}
       {calc && (
-        <section aria-label="Jour par jour" className="mt-12">
-          <TitreSection titre="Jour par jour" droite={`${calc.courant.length} jours complets`} />
+        <section aria-label="Jour par jour" className={`mt-12 transition-opacity ${isPlaceholderData ? "opacity-50" : ""}`}>
+          <TitreSection titre="Jour par jour" droite={`${calc.courant.length} jour${calc.courant.length > 1 ? "s complets" : " complet"}`} />
           <div className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <table className="w-full min-w-[640px] border-collapse text-[13.5px] leading-5">
               <thead>
@@ -312,7 +253,7 @@ function FactureAnthropic() {
               </thead>
               <tbody>
                 {/* Chaque jour s'ouvre d'un clic sur ses cinq plus gros postes (3 déc. 2026, Jules). */}
-                {[...(calc.enCours ? [calc.enCours] : []), ...[...calc.courant].reverse()].map((j) => (
+                {[...(calc.enCours && (!perso || perso.a === ajouterJours(aujourdhui, -1)) ? [calc.enCours] : []), ...[...calc.courant].reverse()].map((j) => (
                   <React.Fragment key={j.jour}>
                     <tr onClick={() => setOuvert((o) => (o === j.jour ? null : j.jour))} aria-expanded={ouvert === j.jour}
                       className={`cursor-pointer border-b border-divider transition-colors hover:bg-encre/[0.05] ${ouvert === j.jour ? "bg-encre/[0.05]" : ""}`}>
@@ -348,7 +289,7 @@ export default function CoutsIA() {
     return <div className="min-h-screen px-6 py-16 text-center text-[13.5px] text-ardoise">Réservé aux administrateurs.</div>;
   }
   return (
-    <div className="min-h-screen text-encre">
+    <div className={`min-h-screen text-encre ${PAGE_SUIVI}`}>
       <div className="mx-auto max-w-[1500px] px-5 py-[22px] md:px-8">
         <FactureAnthropic />
       </div>

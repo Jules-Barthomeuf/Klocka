@@ -49,7 +49,8 @@ export async function etiqueterVoix(lignes, { analyste = null, interlocuteur = n
     prompt: consigneEtiquettes(liste, { analyste, interlocuteur }),
     response_json_schema: { type: 'object', properties: { lettres: { type: 'string' } }, required: ['lettres'] },
     modele: MODELE_RAPIDE,
-    max_tokens: 600,
+    max_tokens: 1000,
+    reflexion: false,
   });
   return { etiquettes: lireEtiquettes(r, liste) };
 }

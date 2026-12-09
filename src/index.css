@@ -2263,13 +2263,6 @@ html[data-vue="mandataire"] .k-verre .k-grid { --k-grid-fond: transparent; }
 .k-chrono-alerte { color: rgb(var(--k-menthe-rgb)); font-weight: 500; }
 @media (prefers-reduced-motion: reduce) { .k-chrono-etape { transition: none; } }
 
-
-/* Les recherches clients de la Prospection en carrousel (7 déc. 2026, Jules) : la carte du centre allumée, les autres
-   s'éteignent avec la distance ; le glissement et la lumière vont ensemble. */
-.k-client { transition: transform .65s cubic-bezier(.22, 1, .36, 1), opacity .65s cubic-bezier(.22, 1, .36, 1); will-change: transform, opacity; }
-@media (prefers-reduced-motion: reduce) { .k-client { transition-duration: .01s !important; } }
-:root[data-animations="reduites"] .k-client { transition-duration: .01s !important; }
-
 /* Le cadre d'aperçu de la page Dossiers (6 déc. 2026, lib/apercu.js) : rien ne flotte par-dessus le dossier. */
 html.k-apercu :is(.k-entree, .k-serie > *, .animate-in) { animation: none !important; }
 html.k-apercu [data-sonner-toaster], html.k-apercu #k-haut-droite, html.k-apercu .k-flottant-haut { display: none !important; }

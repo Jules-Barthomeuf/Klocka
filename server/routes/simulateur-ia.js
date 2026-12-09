@@ -11,9 +11,9 @@ export function monterSimulateurIA(app) {
     if (!String(message || '').trim()) { res.status(400).json({ error: 'Écrivez une demande.' }); return; }
     const { demanderSimulateurIA } = await import('../simulateur-ia.js');
     const { mesurer } = await import('../llm-couts.js');
-    const { resultat } = await mesurer({ operation: 'simulateur', par: user.email || null }, () => demanderSimulateurIA({ message, etat, chiffres, contexte, historique: Array.isArray(historique) ? historique : [] }));
-    // Le suivi des clients (Suivi > Simulateur) : la question et la réponse, mot pour mot ; jamais une session « en tant que ».
-    if (!incarnePar(req)) {
+    const { resultat } = await mesurer({ operation: 'simulateur', par: user.presentation?.par || user.email || null }, () => demanderSimulateurIA({ message, etat, chiffres, contexte, historique: Array.isArray(historique) ? historique : [] }));
+    // Le suivi des clients (Suivi > Simulateur) : la question et la réponse, mot pour mot ; jamais une session « en tant que » ni une présentation.
+    if (!incarnePar(req) && !user.presentation) {
       const { noterEchange } = await import('../simulateur-suivi.js');
       noterEchange(user, req.body?.session, message, resultat?.reponse);
     }

@@ -67,7 +67,8 @@ export function coutDe(modele, u) {
  */
 export function enregistrerUsage(modele, usage) {
   if (!usage) return;
-  const cout = coutDe(modele, usage);
+  // `cout_usd` (8 déc. 2026) : le prix déjà compté par l'appelant, pour un service hors des tarifs ci-dessus (Suivi > AEO).
+  const cout = usage.cout_usd ?? coutDe(modele, usage);
   const courant = contexte.getStore();
   // Le compte du jour (budget-ia.js) : sans personne nommée, la dépense compte pour le fond.
   ajouterDepense((cout || 0) * EUR_PAR_USD, { fond: !courant?.par || !!courant?.fond });
@@ -305,6 +306,7 @@ function regrouper(lignes) {
 // jugé). Sinon il se ramène au geste entier, quel que soit le nombre d'appels
 // qu'il a fallu.
 const ACTIONS = [
+  { cle: 'visibilite_ia', libelle: 'Mesurer la visibilité de Klocka dans les réponses d\'une IA', unite: 'par question', parAppel: true, operations: ['visibilité IA'], ou: 'Suivi > AEO : « Mesurer », au clic seulement' },
   { cle: 'lecture_piece', libelle: 'Lire une pièce du dossier', unite: 'par document', parAppel: true, operations: ['matrice', 'lecture des pièces'], ou: "Étape Analyse, à l'arrivée d'une pièce ou sur « Relancer l'analyse »" },
   { cle: 'extraction', libelle: 'Extraire un document déposé', unite: 'par document', parAppel: true, operations: ['extraction'], ou: 'Au dépôt dans l’espace du dossier' },
   { cle: 'relances_mail', libelle: 'Préparer des relances par mail', unite: 'par lot', parAppel: false, operations: ['relances par mail'], ou: 'Relances, onglet Par mail : « Préparer les mails »' },
@@ -348,10 +350,10 @@ const ACTIONS = [
   // dans la boîte », faisait croire à un tri ; c'est chaque message du chat, offres et présentations bancaires comprises).
   { cle: 'boite', libelle: 'Demander quelque chose à l\'Assistant Klocka', unite: 'par message', parAppel: false, operations: ['boîte', 'boîte : tri'], ou: 'Chat du tableau de bord, éditeurs de l\'offre et de la présentation bancaire' },
   { cle: 'assistant_extension', libelle: "Demander quelque chose à l'assistant de l'extension", unite: 'par demande', parAppel: false, operations: ["assistant de l'extension"], ou: 'Extension Klocka, la saisie du chat : le moteur du chat de la plateforme, la conversation ou le mail ouvert en contexte' },
-  { cle: 'reponse_extension', libelle: 'Écrire une réponse depuis l’extension', unite: 'par réponse', parAppel: false, operations: ["répondre depuis l'extension"], ou: 'Extension Klocka, dans Gmail ou WhatsApp Web : « Écrire la réponse » pose un brouillon dans la case de réponse' },
-  { cle: 'fiche_dossier', libelle: 'Ranger une note sur les fiches', unite: 'par note', parAppel: false, operations: ['ranger une note'], ou: "Page de l'assistant : une note liée à un bien, un agent ou un client, lue avant le OK" },
   { cle: 'prospection_extension', libelle: "Regarder un site en mode Prospection", unite: 'par page', parAppel: false, operations: ["prospection par l'extension"], ou: "Extension Klocka, mode Prospection : une page qui parle d'immobilier commercial, lue une fois par le petit modèle ; les autres pages ne coûtent rien" },
   { cle: 'page_extension', libelle: "Lire une annonce ou le site d'une agence", unite: 'par page', parAppel: false, operations: ["page lue par l'extension"], ou: "Extension Klocka, les raccourcis de l'accueil sur un site : le petit modèle relève le bien ou l'agent, le reste se fait sans IA" },
+  { cle: 'reponse_extension', libelle: 'Écrire une réponse depuis l’extension', unite: 'par réponse', parAppel: false, operations: ["répondre depuis l'extension"], ou: 'Extension Klocka, dans Gmail ou WhatsApp Web : « Écrire la réponse » pose un brouillon dans la case de réponse' },
+  { cle: 'fiche_dossier', libelle: 'Ranger une note sur les fiches', unite: 'par note', parAppel: false, operations: ['ranger une note'], ou: "Page de l'assistant : une note liée à un bien, un agent ou un client, lue avant le OK" },
   { cle: 'recap_semaine', libelle: 'Mettre en forme un récap de semaine', unite: 'par mise en forme', parAppel: true, operations: ['mettre en forme un récap de semaine'], ou: "Page de l'assistant, mode Récap : le vocal de la semaine mis en forme, et chaque correction demandée" },
   { cle: 'fiche_dossier_enregistrement', libelle: 'Lire un enregistrement (rendez-vous, appel)', unite: 'par lecture', parAppel: false, operations: ['ranger un enregistrement'], ou: "Page de l'assistant, mode Enregistrement : relu à chaque fin de sujet pendant la conversation, puis à la fin" },
   { cle: 'fiche_dossier_sujet', libelle: "Repérer la fin d'un sujet pendant un enregistrement", unite: 'par lecture', parAppel: false, operations: ['suivre un enregistrement'], ou: "Page de l'assistant, mode Enregistrement : à chaque pause ou question, un modèle rapide dit si un point vient de se clore" },

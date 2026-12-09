@@ -13,6 +13,7 @@ import multer from 'multer';
 import { CHEMIN_UPLOADS, Records } from './db.js';
 import { ADMIN_EMAIL } from './seed.js';
 import { sessionEmail } from './sessions.js';
+import { compteEnPresentation, projetPresente } from './mode-presentation.js';
 import { listAccounts } from './email.js';
 
 // Les fichiers déposés suivent la base : sur un disque persistant quand
@@ -41,8 +42,15 @@ export const EN_PRODUCTION = APP_URL_PROD.startsWith('https://');
 // un serveur accessible, et index.js refuse de démarrer si on essaie.
 export const AUTH_DESACTIVEE = /^(1|true|oui|yes)$/i.test(process.env.AUTH_DESACTIVEE || '');
 
-/** L'utilisateur de la requête, résolu par le cookie de session. */
+/**
+ * L'utilisateur de la requête, résolu par le cookie de session. L'onglet d'un admin en mode présentation est celui d'un
+ * client (mode-presentation.js) ; `compteReel` dit qui présente.
+ */
 export function currentUser(req) {
+  return compteEnPresentation(compteReel(req), projetPresente(req));
+}
+
+export function compteReel(req) {
   if (AUTH_DESACTIVEE) {
     return Records.filter('User', { email: ADMIN_EMAIL })[0] || Records.list('User')[0] || null;
   }

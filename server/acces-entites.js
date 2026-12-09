@@ -108,6 +108,8 @@ export const sienPar = (champ) => (user) => {
 
 /** Un non-admin ne voit que les projets où il figure, jamais les archivés. */
 export const projetVisiblePar = (user) => {
+  // En mode présentation, le projet présenté et lui seul (mode-presentation.js).
+  if (user?.presentation) return (p) => p.id === user.presentation.projet_id;
   const siennes = adressesDuDossier(user);
   const sienne = (e) => !!e && siennes.includes(norm(e));
   return (p) =>

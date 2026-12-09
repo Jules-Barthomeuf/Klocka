@@ -1,7 +1,9 @@
 import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { Eye, Loader2, PencilLine, RefreshCw, Sparkles } from "lucide-react";
+import { presenter } from "@/lib/presentation";
+import { createPageUrl } from "@/utils";
+import { Eye, Loader2, PencilLine, Presentation, RefreshCw, Sparkles } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { useLancerAgentProjet } from "@/components/projet/AgentProjet";
 import ProjetContent from "@/components/projet/ProjetContent";
@@ -70,6 +72,9 @@ export default function EtapeProjet({ dossier, onRefresh, apercu = false }) {
           <button type="button" onClick={() => setCommeClient((c) => !c)} aria-pressed={commeClient}
             className={`${BOUTON} ${commeClient ? "!border-menthe/60 text-menthe" : ""}`} style={{ background: "transparent" }}>
             <Eye className="h-4 w-4" strokeWidth={1.8} />{commeClient ? "Vue de l'équipe" : "Voir comme le client"}
+          </button>
+          <button type="button" onClick={() => presenter(projetId, `${createPageUrl("ProjetDetail")}?id=${projetId}`)} disabled={apercu} className={BOUTON} style={{ background: "transparent" }}>
+            <Presentation className="h-4 w-4" strokeWidth={1.8} />Mode présentation
           </button>
           <Link to={`/Projets?id=${projetId}`} className={BOUTON}><PencilLine className="h-4 w-4" strokeWidth={1.8} />Modifier le projet</Link>
         </div>

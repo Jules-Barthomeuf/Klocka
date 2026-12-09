@@ -91,6 +91,15 @@ test('la consigne en blocs : un point de cache sur chaque bloc stable, aucun sur
   assert.deepEqual(c.requetes[0].system, [{ type: 'text', text: 'stable', cache_control: { type: 'ephemeral' } }, { type: 'text', text: 'page offres' }]);
 });
 
+test('cacheLong : les outils et la consigne gardés une heure, le message cinq minutes', async () => {
+  const c = fauxClient([{ stop_reason: 'end_turn', content: [texte('ok')] }]);
+  L.brancherClientAgentPourTests(c);
+  await L.runAgent({ system: [{ texte: 'stable', cache: true }], messages: [{ role: 'user', content: 'q' }], tools: [{ name: 'chercher', description: 'd', input_schema: { type: 'object' } }], onTool: async () => ({}), cache: true, cacheLong: true });
+  assert.deepEqual(c.requetes[0].system[0].cache_control, { type: 'ephemeral', ttl: '1h' });
+  assert.deepEqual(c.requetes[0].tools[0].cache_control, { type: 'ephemeral', ttl: '1h' });
+  assert.deepEqual(c.requetes[0].messages[0].content[0].cache_control, { type: 'ephemeral' });
+});
+
 test.after(() => L.brancherClientAgentPourTests(null));
 
 test('plus de tri d’avant AK : une note d’appel va à AK, qui choisit note_d_appel', async () => {

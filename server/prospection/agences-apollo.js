@@ -309,7 +309,9 @@ export function chercherNomsComplets(agenceId) {
       try {
         const { invokeLLMGrounded, MODELE_RECHERCHE_LEGERE } = await import('../llm.js');
         const liste = reste.map((g, i) => `${i + 1}. ${g.prenom}, nom de famille commençant par « ${g.masque.split('*')[0]} » et finissant par « ${g.masque.split('*').pop()} », ${g.poste || 'poste inconnu'}`).join('\n');
-        const r = await invokeLLMGrounded({ operation: 'noms de l\'équipe (recherche web)', sur: agenceId, via: 'anthropic', recherches: 2, modele: MODELE_RECHERCHE_LEGERE, prompt: `Agence immobilière « ${a.nom} »${a.ville ? ` à ${a.ville}` : ''}${a.site ? ` (site ${a.site})` : ''}. Trouve le nom complet de chacune de ces personnes qui y travaillent (site de l'agence, LinkedIn, pages d'annuaire) :\n${liste}\n\nRéponds seulement par les lignes numérotées « 1. Prénom Nom », une par personne, dans le même ordre ; écris « 1. inconnu » quand tu ne trouves pas. N'invente aucun nom.` });
+        // Une recherche jusqu'à trois personnes, deux au-delà (7 déc. 2026) : essayé sur sept agences, une seule trouve autant de
+        // noms dans les petites équipes (5 contre 4) et moins dans les grandes (7 contre 10).
+        const r = await invokeLLMGrounded({ operation: 'noms de l\'équipe (recherche web)', sur: agenceId, via: 'anthropic', recherches: reste.length <= 3 ? 1 : 2, modele: MODELE_RECHERCHE_LEGERE, prompt: `Agence immobilière « ${a.nom} »${a.ville ? ` à ${a.ville}` : ''}${a.site ? ` (site ${a.site})` : ''}. Trouve le nom complet de chacune de ces personnes qui y travaillent (site de l'agence, LinkedIn, pages d'annuaire) :\n${liste}\n\nRéponds seulement par les lignes numérotées « 1. Prénom Nom », une par personne, dans le même ordre ; écris « 1. inconnu » quand tu ne trouves pas. N'invente aucun nom.` });
         const trouves = nomsDeLaReponse(r?.final || r?.text, reste);
         for (const g of gens) if (trouves[g.apollo_id]) g.nom_complet = trouves[g.apollo_id];
       } catch (e) { console.warn(`[apollo noms] ${a.nom} : ${e?.message || e}`); }

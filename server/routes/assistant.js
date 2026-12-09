@@ -67,7 +67,11 @@ export function monterAssistant(app) {
     if (currentUser(req)?.role !== 'admin') return res.status(403).json({ error: 'Réservé aux administrateurs.' });
     const { coutsAnthropic } = await import('../couts-anthropic.js');
     const { etatBudget } = await import('../budget-ia.js');
-    ok(res, { facture: await coutsAnthropic({ jours: Number(req.query.jours) || 7, forcer: req.query.forcer === '1' }), budget: etatBudget() });
+    const forcer = req.query.forcer === '1';
+    // Ce que la dépense du mois a produit (8 déc. 2026) ; sans lui, la facture s'affiche quand même.
+    const { produitDuMoisEnCours } = await import('../produit-du-mois.js');
+    const produit = await produitDuMoisEnCours({ forcer }).catch((e) => { console.warn('[couts] produit du mois :', e?.message || e); return null; });
+    ok(res, { facture: await coutsAnthropic({ jours: Number(req.query.jours) || 7, forcer }), budget: etatBudget(), produit });
   }));
 
   // Les cinq plus gros postes d'un jour, lus dans le journal de ce serveur (le détail de « Jour par jour »).

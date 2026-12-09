@@ -24,7 +24,7 @@ export const API_DES_PAGES = {
   // Haka (17 oct. 2026) : la file À valider et ses décisions.
   AValider: ['/api/haka'],
   Automatismes: ['/api/haka/automatismes'],
-  Monitoring: ['/api/monitoring/haka', '/api/monitoring/appels', '/api/monitoring/mandataires', '/api/monitoring/activite', '/api/monitoring/regles', '/api/monitoring/qualite-ak', '/api/monitoring/chat', '/api/monitoring/reunions', '/api/monitoring/audience', '/api/monitoring/enregistrements', '/api/ak/lecons', '/api/testeur'],
+  Monitoring: ['/api/monitoring/aeo', '/api/monitoring/haka', '/api/monitoring/appels', '/api/monitoring/mandataires', '/api/monitoring/activite', '/api/monitoring/regles', '/api/monitoring/qualite-ak', '/api/monitoring/chat', '/api/monitoring/reunions', '/api/monitoring/audience', '/api/monitoring/enregistrements', '/api/ak/lecons', '/api/testeur'],
   Emailing: ['/api/emailing'],
   // Statistiques (20 nov. 2026) : les fiches reçues par analyste et leurs corrections, fermées avec la page.
   Statistiques: ['/api/monitoring/fiches-analystes', '/api/statistiques'],

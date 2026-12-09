@@ -23,5 +23,5 @@ Règles impératives :
  * @returns {Promise<string>} texte transcrit
  */
 export async function transcribeDocument(buffer, mimetype) {
-  return generateFromDocument({ buffer, mimetype, prompt: PROMPT_TRANSCRIPTION });
+  return generateFromDocument({ buffer, mimetype, prompt: PROMPT_TRANSCRIPTION, relue: false });
 }

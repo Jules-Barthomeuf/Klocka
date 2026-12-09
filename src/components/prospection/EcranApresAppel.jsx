@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import ChatDashboard from "@/components/dashboard/ChatDashboard";
@@ -16,7 +16,14 @@ import SequenceActions from "@/components/prospection/SequenceActions";
 const OUVERTURE = "Une précision sur cet appel ?";
 const TITRE = "m-0 text-center text-[24px] font-normal leading-[1.2] tracking-[-0.01em] text-encre";
 
-function LienPersonne({ agentId, nom }) {
+function LienPersonne({ agentId, nom: nomSaisi }) {
+  // Le nom attend d'être fini d'écrire (7 déc. 2026) : chaque lettre tapée lançait sa recherche web, douze pour un seul nom.
+  const [nom, setNom] = useState(nomSaisi);
+  useEffect(() => {
+    if (nomSaisi === nom) return undefined;
+    const t = setTimeout(() => setNom(nomSaisi), 1500);
+    return () => clearTimeout(t);
+  }, [nomSaisi, nom]);
   // Cherchée pendant l'appel dès que le nom a été dit : ici, elle est le plus souvent déjà prête.
   const { data, isLoading } = useQuery({ queryKey: ["page-personne", agentId, nom || ""], queryFn: () => base44.request("GET", `/api/prospection/agents/${encodeURIComponent(agentId)}/page${nom ? `?nom=${encodeURIComponent(nom)}` : ""}`), staleTime: Infinity, retry: false });
   if (isLoading) return <p className="m-0 mt-5 text-[13.5px] text-brume">Je cherche la page de {nom || "votre interlocuteur"}…</p>;
@@ -115,8 +122,9 @@ export default function EcranApresAppel({ appel, personneAppel = null, issue, co
         {/* La question dans le même message que les actions (15 nov. 2026, Jules : « un message, une photo de profil ») ;
             ses deux réponses d'un clic suivent juste dessous. */}
         {/* La page de la personne de l'appel (16 nov. 2026, Jules : « la page équipe de la personne ») : page équipe du site
-            de son agence, son LinkedIn, ou trouvée par une recherche web ; s'ouvre dans un nouvel onglet. */}
-        {!enRelecture && appel?.agent_id && <LienPersonne agentId={appel.agent_id} nom={(edits?.interlocuteur || "").trim() || personneAppel || appel?.compris?.champs?.interlocuteur?.valeur || null} />}
+            de son agence, son LinkedIn, ou trouvée par une recherche web ; s'ouvre dans un nouvel onglet. Pas quand personne
+            n'a répondu (7 déc. 2026), sauf un nom noté. */}
+        {!enRelecture && appel?.agent_id && (!["repondeur", "pas_de_reponse", "invalide"].includes(issue) || (edits?.interlocuteur || "").trim()) && <LienPersonne agentId={appel.agent_id} nom={(edits?.interlocuteur || "").trim() || personneAppel || appel?.compris?.champs?.interlocuteur?.valeur || null} />}
         {!enRelecture && <p className="m-0 mt-6 text-[16px] leading-[1.6] text-encre">{OUVERTURE}</p>}
       </div>
     </div>

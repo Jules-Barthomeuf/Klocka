@@ -12,6 +12,7 @@ import NavigationTracker from '@/lib/NavigationTracker'
 import { pagesConfig } from './pages.config'
 import { BrowserRouter as Router, Route, Routes, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { EN_APERCU, direPret } from '@/lib/apercu';
+import BandeauPresentation from '@/components/BandeauPresentation';
 import PageNotFound from './lib/PageNotFound';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
@@ -77,6 +78,7 @@ const SuiviReunion = lazy(() => import('@/pages/SuiviReunion'));
 // Suivi > Corrections (13 nov. 2026, Jules) : ce que l'équipe corrige sur les projets rentrés, et ce qu'on en apprend.
 const SuiviCorrections = lazy(() => import('@/pages/SuiviCorrections'));
 const SuiviSimulateur = lazy(() => import('@/pages/SuiviSimulateur'));
+const SuiviAeo = lazy(() => import('@/pages/SuiviAeo'));
 const Statistiques = lazy(() => import('@/pages/Statistiques'));
 // La planche de la carte des transactions (24 nov. 2026), pour l'équipe, hors menu.
 const PlancheCarte = lazy(() => import('@/pages/PlancheCarte'));
@@ -201,7 +203,7 @@ const PAGES_PUBLIQUES = {
 };
 
 // Les pages déclarées à la main, hors de pages.config.
-const PAGES_MANUELLES = { Automatismes, AdminModeles, AdminAccesCrm, SauvegardeMonday, AdminPortail, AdminBrouillons, AdminBanque, Banque, Analyse, Monitoring, CoutsIA, SuiviAppels, SuiviExtension, VisioEssai, SuiviMandataires, SuiviActivite, MandataireTableauDeBord, SuiviTesteur, SuiviChat, AValider, SuiviHaka, SuiviReunion, SuiviCorrections, SuiviSimulateur, Statistiques, PlancheCarte, PlancheVacance, PlancheRichesse, PlancheCashFlow, PlancheTableau, PlancheCartes, PlancheSuiviPieces, PlancheDataRoom, PlancheAutres, PlancheFiche, PlancheDossier, PlancheProjet, AppelFenetre, Appeler, Jeux, Formation, Semaine, Productivite, Alexis, AdminPresentations, AdminModeleZone };
+const PAGES_MANUELLES = { Automatismes, AdminModeles, AdminAccesCrm, SauvegardeMonday, AdminPortail, AdminBrouillons, AdminBanque, Banque, Analyse, Monitoring, CoutsIA, SuiviAppels, SuiviExtension, VisioEssai, SuiviMandataires, SuiviActivite, MandataireTableauDeBord, SuiviTesteur, SuiviChat, AValider, SuiviHaka, SuiviReunion, SuiviCorrections, SuiviSimulateur, SuiviAeo, Statistiques, PlancheCarte, PlancheVacance, PlancheRichesse, PlancheCashFlow, PlancheTableau, PlancheCartes, PlancheSuiviPieces, PlancheDataRoom, PlancheAutres, PlancheFiche, PlancheDossier, PlancheProjet, AppelFenetre, Appeler, Jeux, Formation, Semaine, Productivite, Alexis, AdminPresentations, AdminModeleZone };
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, isAuthenticated, navigateToLogin, checkAppState } = useAuth();
@@ -336,6 +338,7 @@ function App() {
           </PersonnalisationProvider>
         </Router>
         <AvisToaster />
+        <BandeauPresentation />
         <VisualEditAgent />
       </QueryClientProvider>
     </AuthProvider>

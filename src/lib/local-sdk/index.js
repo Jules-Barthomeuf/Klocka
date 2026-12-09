@@ -5,6 +5,8 @@
 // Wired in via Vite alias (@base44/sdk -> this file), so the application source
 // keeps importing `createClient` from '@base44/sdk' unchanged.
 
+import { PRESENTATION, quitterPresentation } from '../presentation.js';
+
 function normalizeBase(serverUrl) {
   // Default to same-origin ('') so requests hit '/api/...' (Vite dev proxy).
   if (!serverUrl || serverUrl === 'null' || serverUrl === 'undefined') return '';
@@ -114,6 +116,7 @@ class ErreurHttp extends Error {
     const jetonFenetre = fenetre.jeton();
     if (jetonFenetre) headers['Authorization'] = `Bearer ${jetonFenetre}`;
     if (fenetre.active()) headers['X-Klocka-Fenetre'] = '1';
+    if (PRESENTATION) headers['X-Klocka-Presentation'] = PRESENTATION.id;
     if (config.appId) headers['X-App-Id'] = config.appId;
     let payload;
     if (isForm) {
@@ -173,6 +176,7 @@ class ErreurHttp extends Error {
     const jetonFenetre = fenetre.jeton();
     if (jetonFenetre) headers['Authorization'] = `Bearer ${jetonFenetre}`;
     if (fenetre.active()) headers['X-Klocka-Fenetre'] = '1';
+    if (PRESENTATION) headers['X-Klocka-Presentation'] = PRESENTATION.id;
     if (config.appId) headers['X-App-Id'] = config.appId;
     const resp = await fetch(`${base}${url}`, { method: 'POST', headers, body: isForm ? body : JSON.stringify(body ?? {}), credentials: 'include', signal });
     if (!resp.ok || !resp.body) {
@@ -218,6 +222,7 @@ class ErreurHttp extends Error {
     const jetonFenetre = fenetre.jeton();
     if (jetonFenetre) headers['Authorization'] = `Bearer ${jetonFenetre}`;
     if (fenetre.active()) headers['X-Klocka-Fenetre'] = '1';
+    if (PRESENTATION) headers['X-Klocka-Presentation'] = PRESENTATION.id;
     if (config.appId) headers['X-App-Id'] = config.appId;
     // L'ancre (#page=9) ne regarde que le navigateur : on ne l'envoie pas.
     const sansAncre = String(chemin || '').split('#')[0];
@@ -277,6 +282,8 @@ class ErreurHttp extends Error {
     updateMe: (data) => request('POST', '/api/auth/updateMe', { body: data }),
     updateMyUserData: (data) => request('POST', '/api/auth/updateMe', { body: data }),
     logout: async (redirectUrl) => {
+      // En présentation, se déconnecter ramène à son compte, sans fermer la session de la personne qui présente.
+      if (PRESENTATION) { quitterPresentation(); return { success: true }; }
       // Await the call so the session cookie is cleared before we navigate,
       // otherwise the reload can land back on an authenticated page.
       try {

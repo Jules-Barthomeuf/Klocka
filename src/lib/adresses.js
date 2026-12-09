@@ -28,6 +28,7 @@ export const ADRESSES = {
   SuiviReunion: "SuiviReunion",
   SuiviCorrections: "SuiviCorrections",
   SuiviSimulateur: "SuiviSimulateur",
+  SuiviAeo: "SuiviAeo",
   Statistiques: "Statistiques",
   Jeux: "Jeux",
   Productivite: "Productivite",

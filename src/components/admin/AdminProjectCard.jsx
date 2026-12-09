@@ -1,9 +1,10 @@
 import React from "react";
 import { adresseDuLien, copierLien } from "@/components/projet/LienPublic";
-import { Pencil, Copy, Trash2, Eye, Archive, ArchiveRestore, FileSearch, Calculator, Share2, MoreHorizontal } from "lucide-react";
+import { Pencil, Copy, Trash2, Eye, Archive, ArchiveRestore, FileSearch, Calculator, Share2, MoreHorizontal, Presentation } from "lucide-react";
 import { createPortal } from "react-dom";
 import { useFermerAuClicAilleurs } from "@/components/preanalyse/GrilleCriteres";
 import { createPageUrl } from "@/utils";
+import { presenter } from "@/lib/presentation";
 import { toast } from "@/components/ui/avis";
 import CarteProjet, { ETAPES_PROJET, statutLabels } from "@/components/projet/CarteProjet";
 import { useQueryClient } from "@tanstack/react-query";
@@ -61,6 +62,7 @@ export default function AdminProjectCard({ project, onEdit, onDuplicate, onDelet
     { label: "Simulateur", Icone: Calculator, faire: () => ouvrir("SimulateurRentabilite") },
     { label: "Modifier", Icone: Pencil, faire: () => onEdit(project) },
     { label: "Aperçu client", Icone: Eye, faire: () => ouvrir("ProjetDetail") },
+    { label: "Mode présentation", Icone: Presentation, faire: () => presenter(project.id, `${createPageUrl("ProjetDetail")}?id=${project.id}`) },
     { label: copied ? "Lien public copié" : "Copier le lien public", Icone: Share2, faire: handleSharePublic },
     { label: "Dupliquer", Icone: Copy, faire: () => onDuplicate(project) },
     { label: project.archived ? "Désarchiver" : "Archiver", Icone: project.archived ? ArchiveRestore : Archive, faire: () => onArchive(project) },

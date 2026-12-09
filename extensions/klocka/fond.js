@@ -336,7 +336,7 @@ async function uneAnnonce() {
 }
 
 /** La carte des fiches de Gmail : la boîte lue ?, puis rentrer, pré-analyser, l'état. Rien ne part sans « Oui » sauf « déjà là ? ». */
-async function pourFicheMail(msg) {
+async function pourFicheMail(msg, tabId = null) {
   const r = await reglages();
   const base = r.base.replace(/\/+$/, "");
   if (!r.active) return { ok: false };
@@ -346,7 +346,24 @@ async function pourFicheMail(msg) {
     const d = await klocka("/api/extension/fiche-mail/deja", { methode: "POST", corps }).catch(() => null);
     return { ok: !!d, deja: d?.deja || null, base };
   }
-  if (!Object.keys(r.lieux).some((k) => k.startsWith("gmail:") && r.lieux[k])) return { error: "La lecture de cette boîte n'est pas autorisée dans l'extension." };
+  // Ce qui lit le mail (rentrer, documents, Data Room, Drive) : seulement pour la boîte que l'extension a le droit de lire.
+  if (corps.compte !== undefined && !r.lieux[`gmail:${corps.compte}`]) return { error: "La lecture de cette boîte n'est pas autorisée dans l'extension." };
+  // Les documents d'un dossier (9 déc. 2026) : le dossier du fil, puis la Data Room à l'écran, puis le Drive à l'écran.
+  if (msg.quoi === "fiche-mail:documents") return { ...(await klocka("/api/extension/fiche-mail/documents", { methode: "POST", corps })), base };
+  if (msg.quoi === "fiche-mail:verser") {
+    await nouveauMessage();
+    const v = await klocka("/api/extension/fiche-mail/verser", { methode: "POST", corps });
+    if (!v.mission) return { error: v.dire || v.error || "Rien à ranger." };
+    await ouvrirMission({ id: v.mission, chemin: `/TableauDeBord?mission=${encodeURIComponent(v.mission)}`, cle: cleChat(0, "libre"), lieu: "libre", source: tabId, tache: v.tache, gmail: { deal_id: corps.deal_id, titre: corps.titre_dossier || null, ids: corps } });
+    return { ok: true };
+  }
+  if (msg.quoi === "fiche-mail:drive") {
+    await nouveauMessage();
+    const v = await klocka("/api/extension/fiche-mail/drive", { methode: "POST", corps });
+    if (!v.drive_tache) return { error: v.error || "Le Drive ne s'ouvre pas." };
+    await ouvrirDrive(cleChat(0, "libre"), v.drive_tache, { deja_plateforme: true, gmail: tabId });
+    return { ok: true };
+  }
   const chemin = { "fiche-mail:rentrer": "rentrer", "fiche-mail:preanalyser": "preanalyser", "fiche-mail:etat": "etat" }[msg.quoi];
   if (!chemin) return { error: "Inconnu." };
   return { ...(await klocka(`/api/extension/fiche-mail/${chemin}`, { methode: "POST", corps })), base };
@@ -587,12 +604,12 @@ async function pourProspection(msg, tabIdPanneau) {
 const cleMission = (tabId) => `mission:${tabId}`;
 async function missionOuverte(id) { const tout = await etats.get(null); return Object.entries(tout || {}).some(([k, v]) => k.startsWith("mission:") && v?.id === id); }
 
-async function ouvrirMission({ id, chemin, cle, lieu, source = null, web = false, tache = null, carte = null }) {
+async function ouvrirMission({ id, chemin, cle, lieu, source = null, web = false, tache = null, carte = null, gmail = null }) {
   const { base } = await reglages();
   const t = source ? await api.tabs.get(source).catch(() => null) : null;
   // La mission est posée avant l'adresse : la page qui se charge trouve qui l'attend.
   const onglet = await api.tabs.create({ url: "about:blank", active: true, ...(t ? { index: t.index + 1, windowId: t.windowId } : {}) });
-  await etats.set({ [cleMission(onglet.id)]: { id, cle, lieu, le: Date.now(), source: t?.id ?? null, url: t?.url || null, web, tache, carte } });
+  await etats.set({ [cleMission(onglet.id)]: { id, cle, lieu, le: Date.now(), source: t?.id ?? null, url: t?.url || null, web, tache, carte, gmail } });
   await etape(cle, "J'ouvre Klocka");
   // Déjà annoncée pour ce message (la page lue, la recherche) : le pilote commence sans elle.
   const sans = (await uneAnnonce()) ? "" : `${chemin.includes("?") ? "&" : "?"}annonce=0`;
@@ -625,6 +642,12 @@ async function pourMission(msg, tabId) {
       await page(t.id, fin).catch(async () => { await api.scripting.executeScript({ target: { tabId: t.id }, files: ["apparence.js", "calque.js", "annonce.js"] }); await page(t.id, fin); }).catch(() => {});
     }
   } else if (m.web && t) await page(t.id, { quoi: "annonce:fermer" }).catch(() => {});
+  // Les documents d'un mail rangés dans la Data Room (9 déc. 2026) : retour au mail, qui demande « Aussi dans le Drive ? ».
+  if (m.gmail && t) {
+    await pause(900);
+    await api.tabs.update(t.id, { active: true }).catch(() => {});
+    await api.tabs.sendMessage(t.id, { quoi: "fiche-mail:apres-data-room", ok: msg.etat === "fini", texte: msg.texte, ...m.gmail }).catch(() => {});
+  }
   // Ajouté au CRM depuis le mode Prospection : la carte le dit, et propose de l'appeler maintenant.
   if (m.carte && msg.etat === "fini") await majCarte(m.carte.url, m.carte.i, { crm_en_cours: false, ajoute_crm: true, connu: false, phrase: "Ajouté au CRM à l'instant." });
 }
@@ -792,7 +815,7 @@ async function ongletPour(msg) {
 // qui s'ouvre, avec Klocka prend le contrôle »), et drive.js y montre la lecture, puis le dossier du bien qui se remplit.
 const cleDrive = (tabId) => `drive:${tabId}`;
 const dossierDrive = (u) => /^https:\/\/drive\.google\.com\/drive\/[\w/?=&.-]+$/.test(u || "");
-async function ouvrirDrive(cle, id) {
+async function ouvrirDrive(cle, id, plus = {}) {
   // L'adresse de « Klocka Projets », gardée d'une fois sur l'autre ; la première fois, deux secondes au plus pour la connaître.
   let { drive_racine: racine } = await etats.get("drive_racine");
   const chercher = async () => { const t = await klocka(`/api/extension/drive/${encodeURIComponent(id)}`).catch(() => null); const u = t?.racine || t?.dossier?.url; if (dossierDrive(u)) { if (t.racine) await etats.set({ drive_racine: t.racine }); return u; } return null; };
@@ -805,7 +828,7 @@ async function ouvrirDrive(cle, id) {
   }
   // La tâche est posée avant l'adresse : le script de la page la trouve dès qu'il se charge.
   const onglet = await api.tabs.create({ url: "about:blank", active: true });
-  await etats.set({ [cleDrive(onglet.id)]: { id, cle } });
+  await etats.set({ [cleDrive(onglet.id)]: { id, cle, ...plus } });
   await api.tabs.update(onglet.id, { url });
 }
 /** Ce que drive.js demande pour SON onglet : où en est le rangement, la recharge unique, la fin, « oui » ou « non ». */
@@ -814,7 +837,7 @@ async function pourDrive(msg, tabId) {
   const { [k]: s } = await etats.get(k);
   if (!s) return { suivi: false };
   if (msg.quoi === "drive:etat") {
-    const vu = { suivi: true, annonce: !!s.annonce, recharge: !!s.recharge };
+    const vu = { suivi: true, annonce: !!s.annonce, recharge: !!s.recharge, plateforme_faite: !!s.deja_plateforme };
     try { return { ...vu, tache: await klocka(`/api/extension/drive/${encodeURIComponent(s.id)}`) }; } catch (e) { return { ...vu, error: e.message }; }
   }
   if (msg.quoi === "drive:annonce") { await etats.set({ [k]: { ...s, annonce: true } }); return { ok: true }; }
@@ -838,6 +861,15 @@ async function pourDrive(msg, tabId) {
     return { ok: true };
   }
   if (msg.quoi === "drive:non") { await etats.remove(k); return { ok: true }; }
+  // Venu d'un mail dont les pièces sont déjà dans la Data Room : retour au mail, qui dit que tout est rangé.
+  if (msg.quoi === "drive:retour") {
+    await etats.remove(k);
+    if (s.gmail != null) {
+      await api.tabs.update(s.gmail, { active: true }).catch(() => {});
+      await api.tabs.sendMessage(s.gmail, { quoi: "fiche-mail:tout-range", texte: msg.texte || "" }).catch(() => {});
+    }
+    return { ok: true };
+  }
   if (msg.quoi === "drive:plateforme") {
     try {
       const r = await klocka(`/api/extension/drive/${encodeURIComponent(s.id)}/plateforme`, { methode: "POST", corps: {} });
@@ -908,7 +940,7 @@ api.runtime.onMessage.addListener((msg, de, rendre) => {
   // La carte des fiches de Gmail (9 déc. 2026, gmail-fiche.js) : seulement depuis Gmail, pour une boîte que l'extension lit.
   if (typeof msg?.quoi === "string" && msg.quoi.startsWith("fiche-mail:")) {
     if (!/^https:\/\/mail\.google\.com\//.test(de?.url || "")) { rendre({ error: "Refusé." }); return false; }
-    pourFicheMail(msg).then(rendre, (e) => rendre({ error: e?.message || String(e) }));
+    pourFicheMail(msg, de?.tab?.id ?? null).then(rendre, (e) => rendre({ error: e?.message || String(e) }));
     return true;
   }
   if (msg?.quoi === "annonce:une-fois") { uneAnnonce().then((montrer) => rendre({ montrer }), () => rendre({ montrer: true })); return true; }

@@ -112,3 +112,44 @@ export function etat(user, ids = []) {
     return { deal_id: d.deal_id, titre: titreDe(d), etat: etatD, erreur: mien?.erreur || null, resume: etatD === 'fait' ? resumeDe(d) : null };
   });
 }
+
+// --- Les documents d'un dossier reçus par mail (9 déc. 2026, Jules : « rentrer ces documents dans la plateforme ? oui ; ça
+// prend le contrôle de l'écran, ça revient au mail : je le mets aussi dans le Drive ? oui ; ça reprend le contrôle »).
+const UTILES = /\.(pdf|docx?|xlsx?|odt|ods|jpe?g|png|webp|zip)$/i;
+const PARASITES = /^(image\d+|logo|signature|banniere|banner|icon|unnamed|outlook-)/i;
+
+/** Le dossier auquel le mail ouvert apporte des pièces, et celles qu'il n'a pas encore ; sans IA (le fil relié, ou le
+ *  dossier que le fil désigne seul, comme l'assistant le reconnaît). Rien n'est lu dans Gmail ici. */
+export async function dossierDesDocuments(user, b = {}, { dossierDuFil = null } = {}) {
+  const ctx = contexteDeGmail(b);
+  const utiles = ctx.pieces.filter((n) => UTILES.test(n) && !PARASITES.test(n));
+  if (!utiles.length) return { deal: null };
+  const relie = Records.list('MailRecu').find((x) => bas(x.compte) === ctx.compte && x.thread_id && x.thread_id === ctx.fil_id && x.deal_id);
+  let deal = dealDe(relie?.deal_id);
+  if (!deal) {
+    const lire = dossierDuFil || (await import('./extension-dossier.js')).dossierDuFil;
+    const fil = String(b.fil || '').slice(-20000);
+    const d = await lire({ canal: 'mail', titre: ctx.titre, fil, participants: Array.isArray(b.participants) ? b.participants.slice(0, 8).map((x) => propre(x, 80)) : [] }, user).catch(() => null);
+    const biens = (d?.biens || []).filter((x) => x.deal_id);
+    if (biens.length === 1 && !d.devines) deal = dealDe(biens[0].deal_id);
+  }
+  if (!deal) return { deal: null };
+  const deja = new Set((deal.documents_espace || []).map((x) => bas(x.nom)));
+  const nouvelles = utiles.filter((n) => !deja.has(bas(n)));
+  return nouvelles.length ? { deal: { deal_id: deal.deal_id, titre: titreDe(deal) }, pieces: nouvelles } : { deal: null };
+}
+
+/** « Oui » : la mission de l'écran qui glisse les pièces dans la Data Room (extension-pieces.js, versLaDataRoom). */
+export async function verserDocuments(user, b = {}, { gmail = null } = {}) {
+  const deal = dealDe(b.deal_id);
+  if (!deal) return { ok: false, error: 'Dossier introuvable.' };
+  const { executerPiece } = await import('./extension-pieces.js');
+  return executerPiece({ name: 'ranger_piece_jointe', input: { deal_id: deal.deal_id } }, user, { ...contexteDeGmail(b), pilote: true }, { gmail });
+}
+
+/** « Aussi dans le Drive ? Oui » : le rangement du Drive, montré à l'écran (extension-drive.js). */
+export async function documentsDansLeDrive(user, b = {}, { gmail = null } = {}) {
+  const deal = dealDe(b.deal_id);
+  const { executerPiece } = await import('./extension-pieces.js');
+  return executerPiece({ name: 'mettre_dans_le_drive', input: deal ? { deal_id: deal.deal_id } : {} }, user, { ...contexteDeGmail(b), ...(deal ? { dossier: { biens: [{ deal_id: deal.deal_id }] } } : {}) }, { gmail });
+}

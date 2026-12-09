@@ -97,6 +97,14 @@
     const lignes = [["gris", `${t.dossier.nom} · ${bilan}`], liste, ...(ratees.length ? [["", `Pas rangées : ${ratees.map((p) => p.nom).join(", ")}.`]] : [])];
     await demander("drive:fini", {});
     if (!faites(t).length) { C.carte({ fini: true, titre: "Rien n'a pu être rangé", lignes, boutons: [["Fermer", () => C.fermer()]] }); return; }
+    // Venu de la carte de Gmail, les pièces sont déjà dans la Data Room (9 déc. 2026) : pas de question, retour au mail.
+    if (e.plateforme_faite) {
+      C.carte({ fini: true, titre: "C'est rangé dans le Drive", lignes });
+      await dodo(2200);
+      C.fermer();
+      demander("drive:retour", { texte: `${t.dossier.nom} · ${bilan}` });
+      return;
+    }
     const question = t.dossier_klocka ? `Je les mets dans la Data Room de « ${t.dossier_klocka} ».` : "Ce bien n'a pas de dossier dans Klocka : je le crée, et j'y mets les pièces.";
     const poser = (erreur = null) => C.carte({ fini: true, titre: "Aussi dans la plateforme ?", lignes: [...lignes, ["", question], ...(erreur ? [["", erreur]] : [])], boutons: [
       ["Oui", async () => {

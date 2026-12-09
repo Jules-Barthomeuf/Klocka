@@ -193,6 +193,7 @@ async function ecrire(texte) {
 // Pour la carte des fiches (gmail-fiche.js, 9 déc. 2026).
 globalThis.klockaGmailIds = gmailIds;
 globalThis.klockaObjetGmail = objet;
+globalThis.klockaLireGmail = lire;
 
 api.runtime.onMessage.addListener((msg, _de, repondre) => {
   if (msg?.quoi === "ou") {

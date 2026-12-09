@@ -48,3 +48,16 @@ test('« Je pré-analyse ? Oui » : la fiche du dossier est lue en fond, et la c
   assert.equal(e.etat, 'fait');
   assert.equal(e.resume.replace(/\s/g, ' '), '250 000 €, rendement 7,2 %');
 });
+
+test('les documents d’un dossier : le dossier du fil, et seulement les pièces qu’il n’a pas encore', async () => {
+  const [d] = Records.list('Deal');
+  const sansDossier = async () => null;
+  const corps = { compte: 'jules.b@klocka.immo', fil_id: 't1', titre: 'Re: Murs loués à Nice', pieces: ['Bail commercial.pdf', 'Fiche murs glacier Nice.pdf', 'logo.png'] };
+  const r = await M.dossierDesDocuments(JULES, corps, { dossierDuFil: sansDossier });
+  assert.equal(r.deal.deal_id, d.deal_id, 'le fil déjà relié au dossier');
+  assert.deepEqual(r.pieces, ['Bail commercial.pdf'], 'la fiche y est déjà, le logo ne compte pas');
+  const autre = await M.dossierDesDocuments(JULES, { ...corps, fil_id: 'autre' }, { dossierDuFil: async () => ({ biens: [{ deal_id: d.deal_id }] }) });
+  assert.equal(autre.deal.deal_id, d.deal_id, 'le dossier que le fil désigne seul');
+  assert.equal((await M.dossierDesDocuments(JULES, { ...corps, fil_id: 'autre' }, { dossierDuFil: async () => ({ biens: [{ deal_id: d.deal_id }, { deal_id: 'x' }] }) })).deal, null, 'deux dossiers possibles : on ne choisit pas');
+  assert.equal((await M.dossierDesDocuments(JULES, { ...corps, pieces: ['Fiche murs glacier Nice.pdf'] }, { dossierDuFil: sansDossier })).deal, null, 'rien de neuf');
+});

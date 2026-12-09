@@ -137,6 +137,41 @@
     carte({ titre: "La pré-analyse est encore en cours", lignes: ["Elle continue dans Klocka : le dossier se remplit tout seul."], lien: { mot: "Ouvrir le dossier", url: `${base}/Dossiers?deal_id=${encodeURIComponent(ids[0])}` } });
   }
 
+  // --- Les documents d'un dossier (9 déc. 2026, Jules : « rentrer ces documents dans la plateforme ? oui ; ça prend le contrôle
+  // de l'écran, ça revient au mail : je le mets aussi dans le Drive ? oui ; ça reprend le contrôle ») -------------------------
+  function proposerDocuments(ids, d) {
+    carte({
+      titre: `Je rentre ces documents dans « ${d.deal.titre} » ?`,
+      lignes: [d.pieces.slice(0, 4).join(", ") + (d.pieces.length > 4 ? `, et ${d.pieces.length - 4} autre${d.pieces.length > 5 ? "s" : ""}` : ""), ["gris", "Klocka prend l'écran et les range dans la Data Room, chacun dans sa case."]],
+      boutons: [["Oui", () => verser(ids, d), true], ["Non", () => { retenir(ids.fil_id); fermer(); }]],
+    });
+  }
+  async function verser(ids, d) {
+    retenir(ids.fil_id);
+    carte({ titre: "J'ouvre Klocka…", attente: true });
+    const r = await demander("verser", { corps: { ...ids, titre: globalThis.klockaObjetGmail?.() || null, deal_id: d.deal.deal_id, titre_dossier: d.deal.titre } });
+    if (r?.error || !r?.ok) carte({ titre: "Je n'ai pas pu les ranger", lignes: [r?.error || "Klocka n'a pas répondu."], boutons: [["Fermer", fermer]] });
+    else fermer();
+  }
+  api.runtime.onMessage.addListener((msg) => {
+    if (msg?.quoi === "fiche-mail:apres-data-room") {
+      if (!msg.ok) { carte({ titre: "La Data Room n'a pas tout pris", lignes: [msg.texte || ""], boutons: [["Fermer", fermer]] }); return; }
+      const ids = msg.ids || {};
+      carte({
+        titre: "Je les mets aussi dans le Drive ?",
+        lignes: [`C'est dans la Data Room de « ${msg.titre || "ce dossier"} ».`, ["gris", "Klocka ouvre le Drive et range chaque pièce dans le dossier du bien."]],
+        boutons: [["Oui", async () => {
+          carte({ titre: "J'ouvre le Drive…", attente: true });
+          const r = await demander("drive", { corps: { ...ids, deal_id: msg.deal_id } });
+          if (r?.error || !r?.ok) carte({ titre: "Le Drive ne s'ouvre pas", lignes: [r?.error || "Klocka n'a pas répondu."], boutons: [["Fermer", fermer]] });
+          else fermer();
+        }, true], ["Non", fermer]],
+      });
+    } else if (msg?.quoi === "fiche-mail:tout-range") {
+      carte({ titre: "Tout est rangé", lignes: ["Dans la Data Room et dans le Drive.", ...(msg.texte ? [["gris", msg.texte]] : [])], boutons: [["Fermer", fermer]] });
+    }
+  });
+
   // --- Le mail ouvert --------------------------------------------------------------------------------------------------
   let attenteVerif = null;
   async function verifier() {
@@ -148,10 +183,14 @@
     if (!fil || !ids.compte || !ids.pieces.length) return;
     if ((await api.storage.local.get(`fiche-mail:${fil}`))[`fiche-mail:${fil}`]) return;
     const sujet = globalThis.klockaObjetGmail?.() || "";
-    if (!porteUneFiche({ objet: sujet, texte: texteDuMail(), pieces: ids.pieces })) return;
+    const fiche = porteUneFiche({ objet: sujet, texte: texteDuMail(), pieces: ids.pieces });
     const p = await demander("peut", { cle: `gmail:${ids.compte}`, corps: ids });
-    if (!p?.ok || p.deja || filVu !== fil) return;
-    proposer(ids, ids.pieces);
+    if (!p?.ok || filVu !== fil) return;
+    if (fiche) { if (!p.deja) proposer(ids, ids.pieces); return; }
+    // Pas une fiche : des pièces pour un dossier qu'on connaît ? (le fil, lu par Klocka sans IA, dit lequel)
+    const lu = globalThis.klockaLireGmail?.() || {};
+    const d = await demander("documents", { corps: { ...ids, titre: sujet, fil: lu.fil || "", participants: lu.participants || [] } });
+    if (d?.deal && filVu === fil) proposerDocuments(ids, d);
   }
   new MutationObserver(() => { clearTimeout(attenteVerif); attenteVerif = setTimeout(() => verifier().catch(() => {}), 700); })
     .observe(document.body, { childList: true, subtree: true });

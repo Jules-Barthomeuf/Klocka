@@ -296,6 +296,22 @@ export function monterFicheDossier(app) {
     const user = equipe(req, res); if (!user) return;
     ok(res, (await FM()).preanalyser(user, req.body?.ids));
   }));
+  app.post('/api/extension/fiche-mail/documents', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    ok(res, await (await FM()).dossierDesDocuments(user, req.body || {}));
+  }));
+  app.post('/api/extension/fiche-mail/verser', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const r = await (await FM()).verserDocuments(user, req.body || {});
+    if (!r.ok) return res.status(400).json({ error: r.error || 'Impossible.', ...(r.dire ? { dire: r.dire } : {}) });
+    ok(res, r);
+  }));
+  app.post('/api/extension/fiche-mail/drive', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const r = await (await FM()).documentsDansLeDrive(user, req.body || {});
+    if (!r.ok) return refus(res, r);
+    ok(res, r);
+  }));
   app.post('/api/extension/fiche-mail/etat', wrap(async (req, res) => {
     const user = equipe(req, res); if (!user) return;
     ok(res, { dossiers: (await FM()).etat(user, req.body?.ids) });

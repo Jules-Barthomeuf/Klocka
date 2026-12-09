@@ -1425,7 +1425,8 @@ export default function CrmTwenty() {
         return r.fiche.id;
       } catch (e) {
         toast.error(e?.message || (id ? "Twenty a refusé la modification" : "Création refusée"));
-        changer((n) => ({ ...n, touchee: !!id, attente: sansAttente(n) }));
+        // La raison reste sur la ligne : le pilote la dit au lieu d'attendre une fiche qui ne viendra pas (9 déc. 2026).
+        changer((n) => ({ ...n, touchee: !!id, attente: sansAttente(n), erreur: id ? n.erreur : e?.message || "Création refusée" }));
         return id;
       }
     }));
@@ -1656,7 +1657,7 @@ export default function CrmTwenty() {
           const remplir = (c, rang) => (neuve ? { "data-remplir": rang, "data-vide": affiche(c, f[c.nom], liensT) ? "0" : "1" } : {});
           const suite = (rang) => (neuve ? () => caseSuivante(cle, rang) : null);
           return (
-            <tr key={cle} data-neuve={neuve ? cle : undefined} data-fiche={f.id} data-choisie={f.id === ficheId || cochee ? "" : undefined} className={`${ficheGlissee?.ids.includes(f.id) ? "opacity-40" : ""}`}
+            <tr key={cle} data-neuve={neuve ? cle : undefined} data-erreur={neuve?.erreur || undefined} data-fiche={f.id} data-choisie={f.id === ficheId || cochee ? "" : undefined} className={`${ficheGlissee?.ids.includes(f.id) ? "opacity-40" : ""}`}
               draggable={glissable || undefined}
               onPointerDown={glissable ? (e) => { e.currentTarget.draggable = !e.target.closest("input, textarea, select, [contenteditable='true']"); } : undefined}
               onDragStart={glissable ? (e) => commencerGlisseFiche(e, f) : undefined}

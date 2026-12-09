@@ -398,6 +398,8 @@ async function agentDansLeCrm(plan, outils) {
   const ligne = () => document.querySelector(`tr[data-neuve="${q(cle)}"]`);
   const champs = champsAgent(a);
   for (const { colonne, valeur, dire: mot } of champs) {
+    // Twenty a refusé la création : on n'écrit pas les autres cases (chacune relancerait une création sans nom).
+    if (ligne()?.dataset.erreur) break;
     const cellule = ligne()?.querySelector(`[data-champ="${colonne}"]`);
     // Une colonne cachée, ou un texte long : il s'écrit après, sans l'écran.
     if (!cellule || String(valeur).length > 60) continue;
@@ -410,8 +412,17 @@ async function agentDansLeCrm(plan, outils) {
   }
   // La ligne a son identifiant une fois la première case gardée : on relit la fiche, et on complète ce qui n'y est pas.
   let id = null;
-  for (let i = 0; i < 40 && !id; i += 1) { const f = ligne()?.dataset.fiche; if (f && f !== cle) id = f; else await pause(250); }
-  if (!id) throw new Error("Le CRM n'a pas gardé la ligne.");
+  let refus = null;
+  for (let i = 0; i < 40 && !id && !refus; i += 1) { const f = ligne()?.dataset.fiche; refus = ligne()?.dataset.erreur || null; if (f && f !== cle) id = f; else if (!refus) await pause(250); }
+  // Rien n'est revenu à l'écran (9 déc. 2026, Jules : « Le CRM n'a pas gardé la ligne ») : la fiche se crée directement, et
+  // si Twenty la refuse, sa raison est dite telle quelle.
+  if (!id) {
+    dire("J'enregistre la fiche");
+    const nom = champs.find((c) => c.colonne === "name")?.valeur || a.complet || "";
+    const valeurs = Object.fromEntries(champs.filter((c) => c.colonne !== "name").map((c) => [c.colonne, c.valeur]));
+    try { id = (await requete("POST", CRM, { body: { nom, valeurs } }))?.fiche?.id || null; } catch (e) { refus = e?.message || refus; }
+    if (!id) throw new Error(`Twenty n'a pas créé la fiche${refus ? ` : ${refus}` : "."}`);
+  }
   await pause(900);
   const fiche = (await requete("GET", `${CRM}/${id}`))?.fiche || {};
   const plat = (v) => JSON.stringify(v ?? "").toLowerCase().replace(/\s/g, "");

@@ -27,7 +27,11 @@ export function monterMonday(app) {
   const crm = (fn) => wrap(async (req, res) => {
     const u = currentUser(req);
     if (!u) return res.status(401).json({ error: 'Connexion requise.' });
-    try { ok(res, await fn(u, req)); } catch (e) { res.status(e.status || 502).json({ error: e.status ? e.message : `Twenty ne répond pas : ${e.message}`.slice(0, 300) }); }
+    try { ok(res, await fn(u, req)); } catch (e) {
+      // Une écriture refusée se note (9 déc. 2026) : sans cela, on ne savait pas pourquoi une ligne ne se créait pas.
+      if (req.method !== 'GET') console.warn(`[crm] ${req.method} ${req.path} refusé pour ${u.email} : ${String(e?.message || e).slice(0, 300)}`);
+      res.status(e.status || 502).json({ error: e.status ? e.message : `Twenty ne répond pas : ${e.message}`.slice(0, 300) });
+    }
   });
   app.get('/api/crm/ecran', crm(async (u, req) => (await ecran()).barre(quiDe(u, req))));
   // Les fiches de Klocka depuis le CRM, et la carte des clients de Twenty (6 nov. 2026) : l'équipe seule.

@@ -444,12 +444,17 @@ function extraireLaPage() {
   const un = (x) => [...new Set(x.map((y) => net(y)).filter(Boolean))].slice(0, 15);
   const texte = net(document.body?.innerText);
   const coeur = net((document.querySelector("main, article, [role=main]") || document.body)?.innerText);
-  const liens = (debut) => [...document.querySelectorAll(`a[href^="${debut}"]`)].map((a) => { try { return decodeURIComponent(a.getAttribute("href").slice(debut.length).split("?")[0]); } catch { return ""; } });
+  // Les parties de page isolées (« shadow DOM ») que l'on peut ouvrir : un numéro y est parfois affiché (9 déc. 2026).
+  const racines = [document];
+  for (let i = 0; i < racines.length && racines.length < 60; i += 1) for (const e of racines[i].querySelectorAll("*")) if (e.shadowRoot) racines.push(e.shadowRoot);
+  const tous = (sel) => racines.flatMap((r) => [...r.querySelectorAll(sel)]);
+  const liens = (debut) => tous(`a[href^="${debut}"]`).map((a) => { try { return decodeURIComponent(a.getAttribute("href").slice(debut.length).split("?")[0]); } catch { return ""; } });
+  const cache = [...racines.slice(1).map((r) => r.textContent || ""), ...tous("[data-phone],[data-tel],[data-telephone],[aria-label],[title]").map((e) => [e.dataset.phone, e.dataset.tel, e.dataset.telephone, e.getAttribute("aria-label"), e.getAttribute("title")].filter(Boolean).join(" "))].join("\n");
   const donnees = [...document.querySelectorAll('script[type="application/ld+json"]')].map((s) => s.textContent.trim()).filter((t) => /offer|price|realestate|residence|product|organization|person|address/i.test(t)).join("\n").slice(0, 4000);
   return {
     url: location.href, titre: document.title, donnees,
     texte: (coeur.length > 600 ? `${coeur}\n\n${texte.slice(-1500)}` : texte).slice(0, 18000),
-    telephones: un([...liens("tel:"), ...(texte.match(/(?:\+33|0)\s?[1-9](?:[\s.-]?\d{2}){4}/g) || [])]),
+    telephones: un([...liens("tel:"), ...(`${texte}\n${cache}`.match(/(?:\+33\s?(?:\(0\)\s?)?|0)[1-9](?:[\s.-]?\d{2}){4}/g) || [])]),
     mails: un([...liens("mailto:"), ...(texte.match(/[\w.+-]+@[\w-]+\.[\w.-]+\w/g) || [])]),
   };
 }

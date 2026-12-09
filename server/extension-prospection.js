@@ -48,6 +48,9 @@ export async function lireAgents(page, { lire = null } = {}) {
     prenom: propre(x.prenom, 60), nom: propre(x.nom, 80), agence: propre(x.agence), poste: propre(x.poste, 80), ville: propre(x.ville, 80), commerce: x.commerce !== false,
     telephone: surLaPage(propre(x.telephone, 40), page), email: surLaPage(propre(x.email, 120), page),
   })).filter((x) => x.nom || x.agence);
+  // Un seul agent sans numéro, et un seul numéro sur la page (souvent celui de l'agence, en grand) : c'est le sien (9 déc. 2026).
+  const seuls = [...new Set((page.telephones || []).map((t) => String(t).replace(/\D/g, '').slice(-9)).filter((t) => t.length === 9))];
+  if (agents.length === 1 && !agents[0].telephone && seuls.length === 1) agents[0].telephone = page.telephones.find((t) => String(t).replace(/\D/g, '').endsWith(seuls[0]));
   const r = { commerce: brut?.commerce !== false && agents.some((x) => x.commerce), agents, bien: propre(brut?.bien, 200) || null };
   LUES.set(cle, { le: Date.now(), r });
   if (LUES.size > 300) LUES.delete(LUES.keys().next().value);

@@ -52,7 +52,7 @@ export function demandeDirecte(texte, { canal = null, dossier = null, historique
 
 const texteOuVide = { type: 'string' };
 const SCHEMA_BIEN = { type: 'object', properties: { est_une_annonce: { type: 'boolean', description: 'vrai si la page présente UN bien à vendre' }, titre: texteOuVide, adresse: { type: 'string', description: 'numéro et rue du bien, vide si absents' }, code_postal: texteOuVide, ville: texteOuVide, prix: { type: 'number', description: 'prix de vente en euros, 0 si absent' }, loyer_annuel: { type: 'number', description: 'loyer annuel hors taxes hors charges en euros (mensuel multiplié par 12), 0 si absent' }, surface_m2: { type: 'number', description: '0 si absente' }, locataire: { type: 'string', description: "l'enseigne ou le commerce en place, vide si absent" } }, required: ['est_une_annonce', 'ville', 'prix'] };
-const SCHEMA_AGENT = { type: 'object', properties: { combien: { type: 'number', description: "nombre d'agents ou de conseillers nommés sur la page pour ce bien" }, prenom: texteOuVide, nom: { type: 'string', description: 'nom de famille seul' }, agence: texteOuVide, telephone: texteOuVide, email: texteOuVide, ville: { type: 'string', description: "ville de l'agence, sinon du bien" }, remarque: { type: 'string', description: 'en une ligne : le bien vu et son prix, vide sans annonce' } }, required: ['combien', 'nom', 'agence', 'telephone', 'email'] };
+const SCHEMA_AGENT = { type: 'object', properties: { combien: { type: 'number', description: "nombre d'agents ou de conseillers nommés sur la page pour ce bien" }, prenom: texteOuVide, nom: { type: 'string', description: 'nom de famille seul' }, agence: texteOuVide, telephone: texteOuVide, telephone_agence: { type: 'string', description: "le numéro de l'agence ou du standard affiché sur la page, vide sinon" }, email: texteOuVide, ville: { type: 'string', description: "ville de l'agence, sinon du bien" }, remarque: { type: 'string', description: 'en une ligne : le bien vu et son prix, vide sans annonce' } }, required: ['combien', 'nom', 'agence', 'telephone', 'email'] };
 
 /** Pure : le raccourci de l'accueil que dit la phrase, quand la page est déjà lue. */
 export function raccourciDePage(texte) {
@@ -103,6 +103,10 @@ export async function lirePourLaPage(raccourci, page, { lire = null } = {}) {
   if (!agent) return r.est_une_annonce === false ? { dire: "Je ne vois pas de bien à vendre sur cette page. Ouvre l'annonce elle-même, puis redemande." } : { name: 'regarder_annonce', input: { question: 'les_deux', bien: net(r) } };
   // Plusieurs agents : c'est à la personne de dire lequel, l'assistant complet lui demande.
   if (Number(r.combien) > 1) return null;
-  const { combien: _c, ...a } = r;
-  return { name: 'ajouter_agent', input: net({ ...a, telephone: surLaPage(a.telephone, page), email: surLaPage(a.email, page), ou: raccourci }) };
+  const { combien: _c, telephone_agence: standard, ...a } = r;
+  // Le numéro affiché en grand est souvent celui de l'agence (9 déc. 2026, Jules : « c'était marqué en grand ») : sans numéro
+  // direct, on prend celui de l'agence, puis le seul numéro de la page s'il n'y en a qu'un.
+  const seul = [...new Set((page.telephones || []).map((t) => String(t).replace(/\D/g, '').slice(-9)).filter((t) => t.length === 9))];
+  const telephone = surLaPage(a.telephone, page) || surLaPage(standard, page) || (seul.length === 1 ? page.telephones.find((t) => String(t).replace(/\D/g, '').endsWith(seul[0])) : null);
+  return { name: 'ajouter_agent', input: net({ ...a, telephone, email: surLaPage(a.email, page), ou: raccourci }) };
 }

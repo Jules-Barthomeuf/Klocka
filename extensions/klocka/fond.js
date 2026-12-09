@@ -335,6 +335,23 @@ async function uneAnnonce() {
   return true;
 }
 
+/** La carte des fiches de Gmail : la boîte lue ?, puis rentrer, pré-analyser, l'état. Rien ne part sans « Oui » sauf « déjà là ? ». */
+async function pourFicheMail(msg) {
+  const r = await reglages();
+  const base = r.base.replace(/\/+$/, "");
+  if (!r.active) return { ok: false };
+  const corps = msg.corps || {};
+  if (msg.quoi === "fiche-mail:peut") {
+    if (!r.lieux[msg.cle]) return { ok: false };
+    const d = await klocka("/api/extension/fiche-mail/deja", { methode: "POST", corps }).catch(() => null);
+    return { ok: !!d, deja: d?.deja || null, base };
+  }
+  if (!Object.keys(r.lieux).some((k) => k.startsWith("gmail:") && r.lieux[k])) return { error: "La lecture de cette boîte n'est pas autorisée dans l'extension." };
+  const chemin = { "fiche-mail:rentrer": "rentrer", "fiche-mail:preanalyser": "preanalyser", "fiche-mail:etat": "etat" }[msg.quoi];
+  if (!chemin) return { error: "Inconnu." };
+  return { ...(await klocka(`/api/extension/fiche-mail/${chemin}`, { methode: "POST", corps })), base };
+}
+
 async function repondreAssistant(tabId, lieu, cle, avant, texte, lirePage = false) {
   await nouveauMessage();
   await travail(cle, "Je regarde…");
@@ -888,6 +905,12 @@ api.runtime.onMessage.addListener((msg, de, rendre) => {
     return true;
   }
   if (msg?.quoi === "annonce:arreter") { enCours.get(de?.tab?.id)?.abort(); return undefined; }
+  // La carte des fiches de Gmail (9 déc. 2026, gmail-fiche.js) : seulement depuis Gmail, pour une boîte que l'extension lit.
+  if (typeof msg?.quoi === "string" && msg.quoi.startsWith("fiche-mail:")) {
+    if (!/^https:\/\/mail\.google\.com\//.test(de?.url || "")) { rendre({ error: "Refusé." }); return false; }
+    pourFicheMail(msg).then(rendre, (e) => rendre({ error: e?.message || String(e) }));
+    return true;
+  }
   if (msg?.quoi === "annonce:une-fois") { uneAnnonce().then((montrer) => rendre({ montrer }), () => rendre({ montrer: true })); return true; }
   if (msg?.quoi === "yousign:preparer") { preparerYousign(msg, de).then(rendre, (e) => rendre({ error: e?.message || String(e) })); return true; }
   if (msg?.quoi === "yousign:tache") { tacheYousign(de?.tab?.id, msg.prendre === true).then(rendre, () => rendre(null)); return true; }

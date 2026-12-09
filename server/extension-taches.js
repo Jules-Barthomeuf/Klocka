@@ -77,8 +77,12 @@ const parti = (user, plan, prive = null) => ({ ok: true, mission: creerMission(u
 // --- La pré-analyse depuis un mail ------------------------------------------------------------------------------------------
 const MAX_FICHES = 5;
 
-async function rentrerPreanalyse(input, user, contexte, { gmail = null } = {}) {
-  if (contexte?.canal !== 'mail' || !contexte?.fil) return { ok: false, error: 'Ouvre le mail qui porte la fiche dans Gmail, puis redemande.' };
+/**
+ * La fiche du mail ouvert dans Gmail : ses pièces lues par l'accès de la boîte, celles qui ont l'air d'une fiche (ou celles
+ * qu'on nomme), le mail, et le dossier qui l'a déjà. Commun à la pré-analyse à l'écran et à la carte de Gmail
+ * (server/extension-fiche-mail.js). Rend { ok: false, error }, { deja }, ou { adresse, mail, garde, fiches, texte }.
+ */
+export async function fichesDuMail(input, user, contexte, { gmail = null } = {}) {
   const G = gmail || await import('./gmail-inbox.js');
   const { piecesDuFil, trouverPiece } = await import('./extension-pieces.js');
   const F = await import('./deal/fiches-auto.js');
@@ -98,7 +102,7 @@ async function rentrerPreanalyse(input, user, contexte, { gmail = null } = {}) {
     const c = F.contexteDesConversations();
     const vu = { ...mail, id: garde?.id || null };
     const deja = dealDe(garde?.deal_id) || dealDe(F.dossierDeLaConversation(vu, c)) || dealDe(F.doublonDe(vu, { mails: c.mails, deals: c.deals }));
-    if (deja) return parti(user, { tache: 'montrer', deal_id: deja.deal_id, titre: titreDe(deja), texte: `Cette fiche a déjà son dossier : « ${titreDe(deja)} ». Je te l'ai ouvert, je n'ai rien créé.`, suites: ["Crée-le quand même"], memoire: `La fiche du mail ouvert est déjà dans le dossier ${deja.deal_id}. « Crée-le quand même » : rentrer_preanalyse avec quand_meme.` });
+    if (deja) return { deja, mail, garde };
   }
   const fiches = [];
   for (const { piece, nom } of choisies) {
@@ -111,12 +115,22 @@ async function rentrerPreanalyse(input, user, contexte, { gmail = null } = {}) {
   if (fiches.length > MAX_FICHES) return { ok: false, error: `Il y a ${fiches.length} fiches dans ce mail, et j'en rentre ${MAX_FICHES} au plus à l'écran : dis-moi lesquelles, ou transfère le mail à sourcing@ avec « préanalyse ».`, fiches: fiches.map((f) => f.fichier) };
   const texte = fiches.length ? null : [mail.objet ? `Objet : ${mail.objet}` : null, mail.texte || contexte.fil].filter(Boolean).join('\n\n').slice(0, 20000);
   if (!fiches.length && (texte || '').length < 80) return { ok: false, error: "Ce mail n'a ni fiche jointe ni texte à analyser." };
-  const nomme = (f) => f.nom || propre(String(f.fichier || '').replace(/\.[a-z0-9]+$/i, '').replace(/[_]+/g, ' '), 90);
+  return { ok: true, adresse: r.adresse, mail, garde, fiches, texte };
+}
+export const nommeFiche = (f) => f.nom || propre(String(f.fichier || '').replace(/\.[a-z0-9]+$/i, '').replace(/[_]+/g, ' '), 90);
+
+async function rentrerPreanalyse(input, user, contexte, { gmail = null } = {}) {
+  if (contexte?.canal !== 'mail' || !contexte?.fil) return { ok: false, error: 'Ouvre le mail qui porte la fiche dans Gmail, puis redemande.' };
+  const t = await fichesDuMail(input, user, contexte, { gmail });
+  if (t.deja) return parti(user, { tache: 'montrer', deal_id: t.deja.deal_id, titre: titreDe(t.deja), texte: `Cette fiche a déjà son dossier : « ${titreDe(t.deja)} ». Je te l'ai ouvert, je n'ai rien créé.`, suites: ["Crée-le quand même"], memoire: `La fiche du mail ouvert est déjà dans le dossier ${t.deja.deal_id}. « Crée-le quand même » : rentrer_preanalyse avec quand_meme.` });
+  if (!t.ok) return t;
+  const { mail, garde, fiches, texte } = t;
+  const nomme = nommeFiche;
   const prenom = propre(user?.full_name, 60).split(' ')[0];
   return parti(user, {
     tache: 'preanalyse', responsable: prenom, quand_meme: !!input.quand_meme,
     fiches: fiches.length ? fiches.map((f, i) => ({ i, nom: nomme(f), fichier: f.fichier })) : [{ i: 0, nom: propre(input.nom, 90) || propre(mail.objet, 90) || 'Nouveau dossier', texte }],
-  }, { adresse: r.adresse, mail, mail_id: garde?.id || null, fiches });
+  }, { adresse: t.adresse, mail, mail_id: garde?.id || null, fiches });
 }
 
 /** Une fiche du mail, donnée à la page qui la dépose dans le dossier. */

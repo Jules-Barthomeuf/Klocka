@@ -278,6 +278,28 @@ export function monterFicheDossier(app) {
     if (!r.ok) return refus(res, r);
     ok(res, r);
   }));
+  // La fiche d'un mail rentrée depuis la carte de Gmail (9 déc. 2026, server/extension-fiche-mail.js) : déjà là ?, rentrer,
+  // pré-analyser, et où en est la pré-analyse.
+  const FM = () => import('../extension-fiche-mail.js');
+  app.post('/api/extension/fiche-mail/deja', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const M = await FM();
+    ok(res, { deja: M.dejaRentree(M.contexteDeGmail(req.body || {})) });
+  }));
+  app.post('/api/extension/fiche-mail/rentrer', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const r = await (await FM()).rentrer(user, req.body || {});
+    if (!r.ok) return refus(res, r);
+    ok(res, r);
+  }));
+  app.post('/api/extension/fiche-mail/preanalyser', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    ok(res, (await FM()).preanalyser(user, req.body?.ids));
+  }));
+  app.post('/api/extension/fiche-mail/etat', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    ok(res, { dossiers: (await FM()).etat(user, req.body?.ids) });
+  }));
   app.get('/api/extension/discussions', wrap(async (req, res) => {
     const user = equipe(req, res); if (!user) return;
     ok(res, { discussions: (await import('../extension-discussions.js')).mesDiscussions(user) });

@@ -97,7 +97,8 @@ self.addEventListener('push', (event) => {
     await self.registration.showNotification(appel ? `Appeler ${appel.qui || appel.affiche}` : 'Klocka', {
       body: appel ? `${appel.affiche} · touchez pour appeler` : 'Un appel vous attend dans Klocka.',
       tag: 'klocka-appel', renotify: true, requireInteraction: true,
-      icon: '/icones/etoile-192.png?v=3', badge: '/icones/etoile-192.png?v=3',
+      // La petite icône d'Android n'est qu'une silhouette : l'étoile seule sur fond transparent, sinon un carré plein.
+      icon: '/icones/etoile-192.png?v=3', badge: '/icones/badge-etoile-96.png?v=1',
       data: { tel: appel?.telephone || null, qui: appel?.qui || null },
     });
   })());

@@ -105,9 +105,9 @@ export function cadreExtension(contexte = {}) {
       '',
       `TU ES DANS L'EXTENSION KLOCKA DU NAVIGATEUR, avec ${propre(contexte.moi, 80) || 'un membre de l\'équipe'}, ${contexte.onglet_web ? `à côté d'une page web (${propre(contexte.onglet_web, 200)})${p ? ', donnée plus bas' : ", que tu n'as pas lue"}` : "en mode message, sur une page qui n'est ni WhatsApp, ni Gmail, ni Google Chat : tu ne vois pas la page et ne lis aucune conversation"}. Tu as tous tes outils de la plateforme (dossiers, projets, fiches, rappels, notes…).`,
       ...(contexte.onglet_web ? [
-        p ? null : '- lire_page : lis la page seulement si la personne en parle.',
+        p ? null : "- lire_page : dès que la personne parle de ce qu'elle a sous les yeux (« cette agence », « ce bien », « cet agent », « cette annonce », « ici »), lis la page d'abord, sans lui demander de quoi elle parle. Jamais pour une demande qui ne la concerne pas.",
         "- Une annonce, « on l'a déjà ? », « ça intéresse quel client ? » : regarder_annonce, avec ce que l'annonce dit.",
-        "- « Ajoute cet agent au CRM », « mets-le dans la liste d'appels », « à appeler » : ajouter_agent, avec ses coordonnées lues sur la page.",
+        "- « Ajoute cet agent au CRM », « mets-le dans la liste d'appels », « à appeler », « est-ce qu'on a cette agence ? » : ajouter_agent, avec ses coordonnées lues sur la page ; il dit lui-même si on l'a déjà (dans une liste de la Prospection ou dans le CRM) et n'ajoute rien alors.",
       ] : []),
       "- poser_brouillon : un message à écrire (WhatsApp, mail) ; il s'affiche dans le chat pour être copié, rien ne part. Ne lis aucune conversation et ne range rien : ici, il n'y en a pas. Pas d'autre moyen d'écrire un mail : rien ne s'envoie d'ici (ne dis jamais d'écrire « envoie »).",
       p ? null : LIGNE_GCHAT,

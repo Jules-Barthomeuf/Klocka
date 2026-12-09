@@ -53,6 +53,13 @@ export function raccourciDePage(texte) {
   if (t === 'on a deja ce bien quel client peut etre interesse') return 'annonce';
   if (t === 'ajoute cet agent au crm') return 'crm';
   if (t === 'mets cet agent dans la liste d appels') return 'appels';
+  // Dit avec ses mots (9 déc. 2026, Jules sur Bien'ici : « est-ce qu'on a cette agence en base ? si non rajoute-la pour que je
+  // l'appelle ») : une phrase courte qui ne parle que d'ajouter à la liste d'appels, au CRM, ou de ce bien.
+  if (t.length > 160 || /\b(ne|pas|jamais|mail|message|ecris|offre|drive)\b/.test(t)) return null;
+  const ajoute = /\b(r?ajoute|mets?|rentre|inscris)\b/.test(t);
+  if (ajoute && /(liste d appels?|a appeler|que je l appelle|pour l appeler|appeler plus tard)/.test(t)) return 'appels';
+  if (ajoute && /\bcrm\b/.test(t)) return 'crm';
+  if (!ajoute && /(on (l )?a deja|en base|on (le )?connait|deja chez nous).*(bien|annonce|local|murs)|(bien|annonce|local).*(on (l )?a deja|en base|deja chez nous)|quel client|qui (peut|pourrait) etre interesse/.test(t)) return 'annonce';
   return null;
 }
 

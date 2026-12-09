@@ -300,6 +300,18 @@ async function ajouterAgent(input, user, contexte, { lignes = null } = {}) {
     if (existant) plan.existant = { id: existant.id, nom: [existant.prenom, existant.nom].filter((x, i, t) => x && !(i === 0 && String(t[1] || '').includes(x))).join(' '), entreprise: existant.entreprise || null, spoc: existant.spoc || null };
   }
   if (ou !== 'crm') {
+    // Déjà dans une liste d'une ville (9 déc. 2026, Jules : « est-ce qu'on a cette agence en base ? si non, rajoute-la ») : on la
+    // montre là où elle est, sans doublon dans « À appeler ».
+    const tel = R.normTel(telephone);
+    const vivantes = new Map(Records.list('ListeAgences').filter((l) => !l.essai && !l.archivee && l.source !== 'extension').map((l) => [l.id, l]));
+    const ailleurs = Records.list('AgenceProspect').find((x) => vivantes.has(x.liste_id) && ([x.telephone, ...(x.agents || []).map((y) => y.telephone)].some((n) => tel && R.normTel(n) === tel) || (a.ville && plat(x.nom) === plat(a.agence || complet) && plat(x.ville || vivantes.get(x.liste_id).ville) === plat(a.ville))));
+    if (ailleurs) {
+      const l = vivantes.get(ailleurs.liste_id);
+      const MA = await import('./prospection/mode-appel.js');
+      const st = MA.annoter([ailleurs])[0]?.statut || {};
+      Object.assign(plan, { liste_id: l.id, agence_id: ailleurs.id, agence_nom: ailleurs.nom, deja_ailleurs: { ville: l.ville, appelee: !!(st.appelee || ['contact', 'relance', 'morte'].includes(st.etat)), quand: st.quand ? String(st.quand).slice(0, 10) : null } });
+      return parti(user, plan);
+    }
     const liste = listeAAppeler(user);
     const agence = a.agence || complet;
     const t = R.normTel(telephone);

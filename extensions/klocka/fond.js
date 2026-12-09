@@ -263,6 +263,9 @@ async function dire(tabId, lieu, texte, liens = [], lirePage = false) {
   if (/^ranger dans klocka$/i.test(texte.trim())) return ranger(tabId, lieu, { dejaDit: true });
   // L'assistant (lieu « libre ») : chaque échange rejoint l'Historique de la page Assistant (29 nov. 2026, Jules).
   if (lieu === "libre") {
+    // « Cette agence », « ce bien », « ici » (9 déc. 2026, Jules sur Bien'ici) : la page ouverte se lit d'office, quand l'accès aux
+    // sites est donné ; l'assistant ne demande plus de quoi on parle.
+    if (!lirePage && PARLE_DE_LA_PAGE.test(texte) && (await pageWeb(tabId)) && (await api.permissions?.contains?.({ origins: SITES_WEB }).catch(() => false))) lirePage = true;
     try {
       // Une fiche liée : ce qu'on écrit s'y range, comme une note liée dans le chat de la plateforme (« Ce que j'en
       // retiens », à cocher) ; une vraie demande repart à l'assistant.
@@ -396,6 +399,7 @@ async function repondreAssistant(tabId, lieu, cle, avant, texte, lirePage = fals
 // Elle n'est lue que lorsque la personne en parle, et seulement si elle a donné l'accès aux sites, une fois.
 export const SITES_WEB = ["https://*/*", "http://*/*"];
 const enCours = new Map(); // onglet -> ce qui arrête la demande
+const PARLE_DE_LA_PAGE = /\b(cette|cet|ce|ces) (agence|agent|agents|annonce|annonces|bien|biens|local|locaux|murs|page|site|commerce|boutique|appartement|immeuble|conseill[eè]re?|n[eé]gociat(eur|rice)|mandataire|vendeur)\b|\bici\b|\bsur la page\b/i;
 const SITES_A_NOUS = /^(web\.whatsapp\.com|mail\.google\.com|chat\.google\.com|meet\.google\.com|teams\.(live|microsoft)\.com|drive\.google\.com|yousign\.app)$/;
 
 /**

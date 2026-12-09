@@ -432,18 +432,25 @@ async function agentAAppeler(plan, outils) {
   if (lien) await cliquer(lien); else aller("/Prospection");
   const villes = await attendre('[data-pilote="villes"]', 12000);
   if (!villes) throw new Error("La Prospection ne s'ouvre pas.");
-  dire("Je choisis la liste « À appeler »");
+  dire(plan.deja_ailleurs ? `Elle est déjà dans la liste ${plan.deja_ailleurs.ville}` : "Je choisis la liste « À appeler »");
   await cliquer(villes);
   const liste = await attendre(`[data-liste="${q(plan.liste_id)}"]`, 5000);
-  if (!liste) throw new Error("La liste « À appeler » ne s'affiche pas.");
+  if (!liste) throw new Error(plan.deja_ailleurs ? `La liste ${plan.deja_ailleurs.ville} ne s'affiche pas.` : "La liste « À appeler » ne s'affiche pas.");
   await cliquer(liste);
   await pause(1200);
   const nom = plan.agence_nom || plan.agent.agence || plan.agent.complet;
   const la = await attendre(() => trouver(`[data-agence="${q(plan.agence_id)}"]`) || [...document.querySelectorAll('section[aria-label="Agence en cours"]')].find((s) => visible(s) && s.textContent.includes(nom)), 8000);
-  dire("C'est prêt à appeler");
+  dire(plan.deja_ailleurs ? (la ? "La voilà" : "Elle a déjà été appelée") : "C'est prêt à appeler");
   if (la) await viser(la);
   await pause(700);
-  return `${plan.agent.complet}${plan.agent.agence && plan.agent.agence !== plan.agent.complet ? ` (${plan.agent.agence})` : ""} est dans la liste « À appeler » de la Prospection${plan.agent.telephone ? `, au ${plan.agent.telephone}` : ""}.${plan.deja_liste ? " L'agence y était déjà : je n'ai pas fait de doublon." : ""}`;
+  if (plan.deja_ailleurs) {
+    const d = plan.deja_ailleurs;
+    const jour = d.quand ? new Date(`${d.quand}T12:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "long" }) : null;
+    return `On l'a déjà : ${plan.agence_nom} est dans la liste ${d.ville} de la Prospection${d.appelee ? `, déjà appelée${jour ? ` (dernier appel le ${jour})` : ""}. Je ne l'ai pas rajoutée` : ", pas encore appelée : elle est dans la file. Je ne l'ai pas rajoutée"}.`;
+  }
+  const qui = `${plan.agent.complet}${plan.agent.agence && plan.agent.agence !== plan.agent.complet ? ` (${plan.agent.agence})` : ""}`;
+  if (plan.deja_liste) return `On l'a déjà : ${qui} est dans la liste « À appeler » de la Prospection${plan.agent.telephone ? `, au ${plan.agent.telephone}` : ""}. Je n'ai pas fait de doublon.`;
+  return `${qui} n'était pas chez nous : je l'ai mis dans la liste « À appeler » de la Prospection${plan.agent.telephone ? `, au ${plan.agent.telephone}` : ""}.`;
 }
 
 export async function ajouterAgent(plan, outils) {

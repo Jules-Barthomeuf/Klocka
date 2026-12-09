@@ -243,3 +243,22 @@ test('les réponses du pilote : la pré-analyse en chiffres, ce qui reste dans l
   assert.deepEqual(c.map((x) => x.colonne), ['name', 'telephone', 'entreprise', 'remarques']);
   assert.equal(c.at(-1).valeur, 'Murs à Nantes\nhttps://x.example/1');
 });
+
+test('« est-ce qu’on a cette agence ? si non, rajoute-la » : dite avec ses mots, elle part sans l’assistant complet', () => {
+  assert.equal(D.raccourciDePage("Est-ce qu'on a cette agence en base de données ? Si non rajoute-la pour que je l'appelle."), 'appels');
+  assert.equal(D.raccourciDePage('Ajoute cet agent au CRM stp'), 'crm');
+  assert.equal(D.raccourciDePage('qui pourrait être intéressé par ce local ?'), 'annonce');
+  assert.equal(D.raccourciDePage('Écris un mail à cette agence'), null);
+  assert.equal(D.raccourciDePage('ne la mets pas dans la liste d appels'), null);
+});
+
+test('une agence déjà dans la liste d’une ville : montrée là où elle est, rien d’ajouté à « À appeler »', async () => {
+  const nice = Records.create('ListeAgences', { ville: 'Nice', etat: 'fini' });
+  const ag = Records.create('AgenceProspect', { liste_id: nice.id, nom: 'Riviera Immo', telephone: '04 93 00 00 01', ville: 'Nice', agents: [], sources: ['Google Maps'] });
+  const avant = Records.list('AgenceProspect').length;
+  const p = planDe(await T.executerEcran({ name: 'ajouter_agent', input: { ou: 'appels', agence: 'Riviera Immo', telephone: '+33 4 93 00 00 01', ville: 'Nice' } }, JULES, {}));
+  assert.equal(p.agence_id, ag.id);
+  assert.equal(p.liste_id, nice.id);
+  assert.equal(p.deja_ailleurs.ville, 'Nice');
+  assert.equal(Records.list('AgenceProspect').length, avant);
+});

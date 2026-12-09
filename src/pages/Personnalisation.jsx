@@ -15,6 +15,7 @@ import Competences from "@/components/haka/Competences";
 import Sources from "@/components/socle/Sources";
 import AccesAdmins from "@/components/compte/AccesAdmins";
 import MesMails from "@/components/compte/MesMails";
+import CoordonneesSms from "@/components/compte/CoordonneesSms";
 import { ListeVilles } from "@/components/mandataire/VillesMandataire";
 import { estApercuTelephone } from "@/components/ApercuTelephone";
 import { TitrePage } from "@/components/mandataire/elements";
@@ -385,6 +386,8 @@ export default function Personnalisation() {
             </Groupe>
             <SignatureMails email={user?.email} />
           </div>
+          {/* Les coordonnées par SMS après un appel (9 déc. 2026). */}
+          <CoordonneesSms />
           <MesMails />
         </>
       )}

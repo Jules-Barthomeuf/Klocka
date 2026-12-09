@@ -47,3 +47,24 @@ test('un portable que le service ne connaît plus (410) est oublié', async () =
   assert.equal(P.portablesDe(u).length, 0);
   assert.equal(P.numeroPropre('+33 (0)1 40 00 00 00'), '+33140000000');
 });
+
+test('les coordonnées par SMS : la phrase entendue, la carte de contact, le SMS déjà écrit, la notification', async () => {
+  for (const t of ['Envoyez-moi vos coordonnées par SMS', 'je vous envoie le bien ce soir', 'vous pouvez me laisser votre numéro ?', 'donnez-moi votre mail']) assert.ok(P.demandeCoordonnees(t), t);
+  for (const t of ['je vous rappelle demain', 'le bien est loué 24 000 €']) assert.equal(P.demandeCoordonnees(t), false, t);
+  const u = { email: 'zoe@klocka.immo', full_name: 'Zoé Martel' };
+  const { carte } = P.poserCarte(u, { fonction: 'Analyste', telephone: '06 11 22 33 44' });
+  assert.equal(carte.nom, 'Zoé Martel');
+  assert.match(carte.slug, /^[\w-]{12}$/);
+  assert.match(P.texteSms(carte, 'Léa Martin'), /^Bonjour Léa, comme convenu, voici mes coordonnées : Zoé Martel, Analyste, Klocka\. 06 11 22 33 44 · zoe@klocka\.immo\. Ma carte de contact : https:\/\/.+\/api\/carte\/[\w-]+\.vcf$/);
+  const v = P.vcard(P.carteParSlug(carte.slug));
+  assert.match(v, /BEGIN:VCARD/); assert.match(v, /FN:Zoé Martel/); assert.match(v, /TEL;TYPE=CELL:0611223344/); assert.match(v, /TITLE:Analyste/);
+  P.abonner(u, { endpoint: 'https://fcm.googleapis.com/fcm/send/zoe' });
+  const r = await P.smsAuPortable(u, { telephone: '07 85 27 19 24', qui: 'Léa Martin' }, { envoyer: async () => ({ ok: true, status: 201 }) });
+  assert.equal(r.envoye, 1);
+  const a = P.appelEnAttente(u);
+  assert.deepEqual([a.sms, a.telephone, a.qui], [true, '0785271924', 'Léa Martin']);
+  assert.match(a.texte, /^Bonjour Léa/);
+  const essai = await P.smsAuPortable(u, { essai: true }, { envoyer: async () => ({ ok: true, status: 201 }) });
+  assert.equal(essai.envoye, 1);
+  assert.deepEqual([P.appelEnAttente(u).qui, P.appelEnAttente(u).telephone], ["Agent d'essai", '0611223344'], 'l\'essai s\'adresse à son propre numéro');
+});

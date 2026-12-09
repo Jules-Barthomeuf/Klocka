@@ -4,7 +4,7 @@ import CeQueKlockaSait from "@/components/layer/CeQueKlockaSait";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Briefcase, Building2, Check, ChevronDown, ExternalLink, Link2, Loader2, Mail, Mic, MoreHorizontal, PanelRight, Phone, PhoneMissed, PhoneOff, Sparkles, Square, Trash2, X } from "lucide-react";
 import { base44 } from "@/api/base44Client";
-import { numeroAuPortable } from "@/lib/portable";
+import { coordonneesAuPortable, demandeCoordonnees, numeroAuPortable } from "@/lib/portable";
 import { toast } from "@/components/ui/avis";
 import { useDictee, versWav } from "@/lib/dictee";
 import { garder, enAttente, retirer, erreurReseau } from "@/lib/file-hors-ligne";
@@ -1892,6 +1892,8 @@ export default function ModeAppel({ relances = false, relance = null, onSuivante
     finAppel.current = Date.now();
     clearInterval(chrono.current);
     couperMicro(false);
+    // « Envoyez-moi vos coordonnées » entendu (9 déc. 2026, Jules) : la notification du SMS part sur le portable.
+    if (!session?.essai && demandeCoordonnees(`${texteDirect} ${texteMorceaux} ${notesAppel}`)) coordonneesAuPortable(numeroAppel, contactChoisi && !contactChoisi.standard ? contactChoisi.nom || a.nom : a.nom);
     if (!notes) { setEcran("issue"); return; }
     // Plus de note d'après l'appel (9 nov. 2026, Jules), ni de transition « Appel terminé » (retirée le 15 nov. 2026,
     // Jules) : la lecture de l'assistant s'ouvre aussitôt, et la lecture faite pendant l'appel resert.

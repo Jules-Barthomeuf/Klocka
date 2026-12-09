@@ -74,6 +74,10 @@ export async function envoyerAuPortable(user, { telephone, qui = null }, { envoy
   const portables = portablesDe(user);
   if (!portables.length) return { ok: true, envoye: 0 };
   ATTENTES.set(bas(user.email), { telephone: numero, affiche: String(telephone).trim().slice(0, 40), qui: String(qui || '').trim().slice(0, 120) || null, le: Date.now() });
+  return pousser(user, portables, envoyer);
+}
+
+async function pousser(user, portables, envoyer) {
   const { publique, jwk } = cles();
   let envoye = 0;
   await Promise.all(portables.map(async (p) => {
@@ -92,5 +96,61 @@ export function appelEnAttente(user) {
   const k = bas(user?.email);
   const a = ATTENTES.get(k);
   if (!a || Date.now() - a.le > ATTENTE_MS) return null;
-  return { telephone: a.telephone, affiche: a.affiche, qui: a.qui };
+  return { telephone: a.telephone, affiche: a.affiche, qui: a.qui, ...(a.sms ? { sms: true, texte: a.texte } : {}) };
+}
+
+// --- Les coordonnées par SMS après un appel (9 déc. 2026, Jules : « quand la transcription entend « envoyez-moi vos
+// coordonnées » ou « je vous envoie le bien », le téléphone reçoit une notification à la fin de l'appel : « Envoyer vos
+// coordonnées à [agent] ? » ; un tap ouvre le SMS déjà rempli au bon numéro ; une carte de contact pour que l'agent
+// t'enregistre en un tap »). Le SMS part du portable de la personne : Klocka ne l'envoie jamais. La carte de contact se
+// lit à une adresse publique et difficile à deviner, la même tant que la personne garde sa carte.
+const CARTES = 'CarteContact';
+const SITE = (process.env.PUBLIC_URL || 'https://app.klocka.immo').replace(/\/+$/, '');
+const net = (v, n = 120) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+
+/** Pure : la phrase de la transcription qui demande nos coordonnées, ou annonce un envoi. */
+export const DEMANDE_COORDONNEES = /(envoy|transmett|laiss|donn)\w*[- ](moi|nous)\s+(vos|tes|votre|ton)\s+(coordonn|contact|num[ée]ro|mail|e-?mail|carte)|je vous (envoie|transmets|fais passer) (le|la|les|ce|cette|un|une)\b|on vous (envoie|transmet) (le|la|les)\b|vos coordonn[ée]es|votre (num[ée]ro|mail|e-?mail|adresse mail)\b/i;
+export const demandeCoordonnees = (texte) => DEMANDE_COORDONNEES.test(String(texte || ''));
+
+export function carteDe(user) {
+  const par = bas(user?.email);
+  const c = Records.filter(CARTES, { par })[0];
+  return { nom: c?.nom || net(user?.full_name) || '', fonction: c?.fonction || '', societe: c?.societe || 'Klocka', telephone: c?.telephone || '', email: c?.email || par, slug: c?.slug || null, id: c?.id || null };
+}
+
+export function poserCarte(user, champs = {}) {
+  const par = bas(user?.email);
+  if (!par) return { ok: false, error: 'Connexion requise.' };
+  const avant = carteDe(user);
+  const fiche = { par, nom: net(champs.nom ?? avant.nom, 80), fonction: net(champs.fonction ?? avant.fonction, 80), societe: net(champs.societe ?? avant.societe, 80), telephone: net(champs.telephone ?? avant.telephone, 30), email: net(champs.email ?? avant.email, 120), slug: avant.slug || crypto.randomBytes(9).toString('base64url') };
+  if (avant.id) Records.update(CARTES, avant.id, fiche); else Records.create(CARTES, fiche);
+  return { ok: true, carte: carteDe(user) };
+}
+
+const echapper = (t) => String(t || '').replace(/([,;\\])/g, '\\$1');
+/** Pure : la carte de contact au format vCard, que le téléphone de l'agent ouvre et enregistre. */
+export function vcard(c) {
+  const [prenom, ...reste] = String(c.nom || '').split(' ');
+  return ['BEGIN:VCARD', 'VERSION:3.0', `N:${echapper(reste.join(' '))};${echapper(prenom)};;;`, `FN:${echapper(c.nom)}`, c.societe ? `ORG:${echapper(c.societe)}` : null, c.fonction ? `TITLE:${echapper(c.fonction)}` : null, c.telephone ? `TEL;TYPE=CELL:${c.telephone.replace(/[^\d+]/g, '')}` : null, c.email ? `EMAIL:${c.email}` : null, 'URL:https://klocka.immo', 'END:VCARD'].filter(Boolean).join('\r\n');
+}
+export const carteParSlug = (slug) => { const c = Records.filter(CARTES, { slug: String(slug || '') })[0]; return c ? { ...c } : null; };
+
+/** Pure : le SMS déjà écrit, en une phrase, avec le lien de la carte de contact. */
+export function texteSms(c, qui = null) {
+  const prenom = String(qui || '').trim().split(/\s+/)[0];
+  const moi = [c.nom, c.fonction, c.societe].filter(Boolean).join(', ');
+  const joindre = [c.telephone, c.email].filter(Boolean).join(' · ');
+  return `Bonjour${prenom ? ` ${prenom}` : ''}, comme convenu, voici mes coordonnées : ${moi}${joindre ? `. ${joindre}` : ''}.${c.slug ? ` Ma carte de contact : ${SITE}/api/carte/${c.slug}.vcf` : ''}`;
+}
+
+/** Fin d'un appel où l'on a demandé nos coordonnées : la notification « Envoyer vos coordonnées à … ? » part sur ses portables. */
+export async function smsAuPortable(user, { telephone, qui = null, essai = false }, { envoyer = fetch } = {}) {
+  let c = carteDe(user);
+  if (!c.slug) c = poserCarte(user, {}).carte;
+  const numero = numeroPropre(telephone) || (essai ? numeroPropre(c.telephone) || '0600000000' : null);
+  if (!numero) return { ok: false, error: 'Numéro illisible.' };
+  const portables = portablesDe(user);
+  if (!portables.length) return { ok: true, envoye: 0 };
+  ATTENTES.set(bas(user.email), { sms: true, telephone: numero, affiche: String(telephone || numero).trim().slice(0, 40), qui: net(qui) || (essai ? "Agent d'essai" : null), texte: texteSms(c, essai ? "Agent d'essai" : qui), le: Date.now() });
+  return pousser(user, portables, envoyer);
 }

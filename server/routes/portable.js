@@ -30,6 +30,35 @@ export function monterPortable(app) {
     if (!r.ok) return res.status(400).json({ error: r.error });
     ok(res, r);
   }));
+  // Les coordonnées par SMS (9 déc. 2026) : sa carte de contact, l'envoi de fin d'appel (ou l'essai), la carte publique.
+  app.get('/api/portable/carte', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const p = await P();
+    const c = p.carteDe(user);
+    ok(res, { carte: c, apercu: p.texteSms(c, 'Léa Martin') });
+  }));
+  app.put('/api/portable/carte', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const p = await P();
+    const r = p.poserCarte(user, req.body || {});
+    if (!r.ok) return res.status(400).json({ error: r.error });
+    ok(res, { ...r, apercu: p.texteSms(r.carte, 'Léa Martin') });
+  }));
+  app.post('/api/portable/sms', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const r = await (await P()).smsAuPortable(user, { telephone: req.body?.telephone, qui: req.body?.qui, essai: req.body?.essai === true });
+    if (!r.ok) return res.status(400).json({ error: r.error });
+    ok(res, r);
+  }));
+  // Publique : l'agent touche le lien du SMS, son téléphone propose d'ajouter le contact.
+  app.get('/api/carte/:fichier', wrap(async (req, res) => {
+    const p = await P();
+    const c = p.carteParSlug(String(req.params.fichier || '').replace(/\.vcf$/i, ''));
+    if (!c) return res.status(404).send('Carte introuvable.');
+    res.setHeader('Content-Type', 'text/vcard; charset=utf-8');
+    res.setHeader('Content-Disposition', `inline; filename="${String(c.nom || 'contact').replace(/[^\w .-]/g, '').trim() || 'contact'}.vcf"`);
+    res.send(p.vcard(c));
+  }));
   app.get('/api/portable/attente', wrap(async (req, res) => {
     const user = equipe(req, res); if (!user) return;
     res.setHeader('Cache-Control', 'no-store');

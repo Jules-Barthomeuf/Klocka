@@ -58,3 +58,20 @@ export async function appelerDepuisLaPage(telephone, qui = null) {
   if (window.matchMedia?.("(pointer: coarse)").matches) { window.location.href = `tel:${tel}`; return; }
   if (!(await numeroAuPortable(telephone, qui))) window.location.href = `tel:${tel}`;
 }
+
+// Les coordonnées par SMS (9 déc. 2026) : la phrase entendue pendant l'appel (la même règle que server/portable.js).
+const DEMANDE_COORDONNEES = /(envoy|transmett|laiss|donn)\w*[- ](moi|nous)\s+(vos|tes|votre|ton)\s+(coordonn|contact|num[ée]ro|mail|e-?mail|carte)|je vous (envoie|transmets|fais passer) (le|la|les|ce|cette|un|une)\b|on vous (envoie|transmet) (le|la|les)\b|vos coordonn[ée]es|votre (num[ée]ro|mail|e-?mail|adresse mail)\b/i;
+export const demandeCoordonnees = (texte) => DEMANDE_COORDONNEES.test(String(texte || ""));
+
+/** Fin d'un appel où l'on a demandé nos coordonnées : « Envoyer vos coordonnées à … ? » arrive sur le portable. */
+export async function coordonneesAuPortable(telephone, qui = null, { essai = false } = {}) {
+  try {
+    const r = await base44.request("POST", "/api/portable/sms", { body: { telephone, qui, essai } });
+    if (r?.envoye) toast.success(essai ? "Essai envoyé : regarde ton portable." : `Tes coordonnées pour ${qui || "l'agent"} sont prêtes sur ton portable.`);
+    else if (essai) toast("Aucun portable relié : ouvre Klocka sur ton téléphone, depuis l'écran d'accueil, et active « Recevoir les appels ».");
+    return r?.envoye || 0;
+  } catch (e) {
+    if (essai) toast.error(e?.message || "L'essai n'est pas parti.");
+    return 0;
+  }
+}

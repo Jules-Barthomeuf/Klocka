@@ -434,7 +434,8 @@ function accueil(genre, site, brut) {
     raccs.push(["Lancer la découverte", () => ouvrirVisio(site, { type: "decouverte" })], ["Présentation", () => ouvrirVisio(site, { type: "presentation" })], ["Notes", () => choisirMode("notes", site)]);
   } else {
     ici = ["Tu es sur ", el("b", {}, nomSite), "."];
-    if (estPageWeb()) raccs.push(["Prospection", () => entrerProspection()], ["On l'a déjà ? Pour quel client ?", () => surLaPage("On a déjà ce bien ? Quel client peut être intéressé ?")], ["Ajouter l'agent au CRM", () => surLaPage("Ajoute cet agent au CRM")], ["Agent à appeler", () => surLaPage("Mets cet agent dans la liste d'appels")]);
+    // « On l'a déjà ? Pour quel client ? » retiré de l'accueil le 9 déc. 2026 (Jules : « pas sûr que ce soit utile ») ; la phrase tapée marche encore.
+    if (estPageWeb()) raccs.push(["Prospection", () => entrerProspection()], ["Ajouter l'agent au CRM", () => surLaPage("Ajoute cet agent au CRM")], ["Agent à appeler", () => surLaPage("Mets cet agent dans la liste d'appels")]);
     raccs.push(["Visio", () => ouvrirVisio(site)], ["Notes", () => choisirMode("notes", site)]);
   }
   // La calculatrice (7 déc. 2026, Jules), sur toutes les pages ; ouverte sur un mail ou une conversation lue, ses chiffres y sont.

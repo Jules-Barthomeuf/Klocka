@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Klocka",
-  "version": "1.13.0",
+  "version": "1.13.1",
   "description": "Écrire la réponse au message ouvert dans Gmail, WhatsApp Web ou Google Chat, ranger une conversation sur les fiches de Klocka, suivre le questionnaire de découverte pendant une visio Google Meet ou Teams, et regarder une annonce quand vous le demandez. Rien ne part sans vous.",
   "permissions": [
     "storage",

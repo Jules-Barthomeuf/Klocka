@@ -68,6 +68,7 @@ export const LIBELLES_ECRAN = {
   comparer_a_l_offre: (i) => (i?.points?.length ? "Je compare à l'offre" : "Je relis l'offre"),
   regarder_annonce: () => 'Je cherche ce bien et les clients',
   ajouter_agent: (i) => (i?.ou === 'appels' ? "Je l'ajoute à la liste d'appels" : "Je prépare sa fiche dans le CRM"),
+  prioriser_agent: () => 'Je le mets en tête de la liste',
 };
 
 const dealDe = (id) => { const d = id ? Records.findBy('Deal', 'deal_id', propre(id, 80)) : null; return d && !d.archived ? d : null; };
@@ -286,8 +287,17 @@ async function ajouterAgent(input, user, contexte, { lignes = null } = {}) {
   const complet = [a.prenom, a.nom].filter(Boolean).join(' ');
   if (!complet && !a.agence) return { ok: false, error: "Je ne vois ni le nom de l'agent ni celui de l'agence : demande-les.", dire: "Je ne vois ni agent ni agence sur cette page. Dis-moi qui c'est, et je l'ajoute." };
   const ou = ['crm', 'appels', 'les_deux'].includes(input.ou) ? input.ou : 'crm';
+  // L'agence déjà en base (9 déc. 2026, Jules : « l'agence y est » ; « il le rentre bien en base ») : son numéro suffit pour l'appeler.
+  const enBase = agenceEnBase({ ...a, complet }, R);
+  // Sans numéro ni mail sur la page (9 déc. 2026, Jules : « qu'il propose de faire une recherche tout seul ») : on le propose.
+  if (!telephone && !email && !input.cherche) {
+    RECHERCHES.set(cleDe(user), { input: { ...input, ou }, lien: a.lien, le: Date.now() });
+    const base = enBase ? ` L'agence est déjà chez nous : ${enBase.agence.nom}, liste ${enBase.liste.ville}${enBase.agence.telephone ? `, au ${enBase.agence.telephone}` : ''}.` : '';
+    return { ok: false, suites: ['Cherche son numéro'], error: `La page n'affiche ni son numéro ni son mail.${base} Ne demande rien d'autre : dis-le en une phrase, et dis que je peux le chercher sur le web (« Cherche son numéro »).`, dire: `La page n'affiche ni le numéro ni le mail de ${complet || a.agence}.${base} Je cherche son numéro sur le web ?` };
+  }
+  const telAgence = enBase?.agence.telephone && R.normTel(enBase.agence.telephone) ? R.telAffiche(enBase.agence.telephone) : null;
   if (ou !== 'appels' && !telephone && !email) return { ok: false, error: "Ni téléphone ni mail sur la page : souvent le numéro se montre d'un clic sur l'annonce. Demande à la personne de l'afficher, puis de redemander.", dire: "Je ne vois ni téléphone ni mail. Le numéro se montre souvent d'un clic sur l'annonce : affiche-le, puis redemande." };
-  if (ou !== 'crm' && !telephone) return { ok: false, error: "Il faut un numéro pour l'appeler, et la page n'en montre pas : demande à la personne de l'afficher (souvent d'un clic sur l'annonce), puis de redemander.", dire: "Il me faut un numéro pour la liste d'appels, et la page n'en montre pas. Il s'affiche souvent d'un clic sur l'annonce : montre-le, puis redemande." };
+  if (ou !== 'crm' && !telephone && !telAgence) return { ok: false, error: "Il faut un numéro pour l'appeler, et la page n'en montre pas : demande à la personne de l'afficher (souvent d'un clic sur l'annonce), puis de redemander.", dire: "Il me faut un numéro pour la liste d'appels, et la page n'en montre pas. Il s'affiche souvent d'un clic sur l'annonce : montre-le, puis redemande." };
   // Tout ce qu'on sait de l'agent revient avec la réponse : « aussi dans le CRM » ne relit pas la page.
   const plan = { tache: 'agent', ou, agent: { ...a, complet: complet || a.agence }, retour: !!a.lien || contexte?.canal === 'mail', memoire: `agent ajouté (${ou}) : ${JSON.stringify(a)}. « Aussi dans… » : ajouter_agent avec ces mêmes coordonnées.` };
   if (ou !== 'appels') {
@@ -302,14 +312,15 @@ async function ajouterAgent(input, user, contexte, { lignes = null } = {}) {
   if (ou !== 'crm') {
     // Déjà dans une liste d'une ville (9 déc. 2026, Jules : « est-ce qu'on a cette agence en base ? si non, rajoute-la ») : on la
     // montre là où elle est, sans doublon dans « À appeler ».
-    const tel = R.normTel(telephone);
-    const vivantes = new Map(Records.list('ListeAgences').filter((l) => !l.essai && !l.archivee && l.source !== 'extension').map((l) => [l.id, l]));
-    const ailleurs = Records.list('AgenceProspect').find((x) => vivantes.has(x.liste_id) && ([x.telephone, ...(x.agents || []).map((y) => y.telephone)].some((n) => tel && R.normTel(n) === tel) || (a.ville && plat(x.nom) === plat(a.agence || complet) && plat(x.ville || vivantes.get(x.liste_id).ville) === plat(a.ville))));
-    if (ailleurs) {
-      const l = vivantes.get(ailleurs.liste_id);
+    if (enBase) {
+      const { agence: ailleurs, liste: l } = enBase;
+      // La personne entre dans l'agence, si elle n'y est pas : elle est en base, avec son numéro s'il est connu.
+      const siens = ailleurs.agents || [];
+      const ajoute = !!complet && !siens.some((x) => plat(x.nom) === plat(complet) || (telephone && R.normTel(x.telephone) === R.normTel(telephone)));
+      if (ajoute) Records.update('AgenceProspect', ailleurs.id, { agents: [...siens, { nom: complet, telephone, email, source: 'Extension' }] });
       const MA = await import('./prospection/mode-appel.js');
       const st = MA.annoter([ailleurs])[0]?.statut || {};
-      Object.assign(plan, { liste_id: l.id, agence_id: ailleurs.id, agence_nom: ailleurs.nom, deja_ailleurs: { ville: l.ville, appelee: !!(st.appelee || ['contact', 'relance', 'morte'].includes(st.etat)), quand: st.quand ? String(st.quand).slice(0, 10) : null } });
+      Object.assign(plan, { liste_id: l.id, agence_id: ailleurs.id, agence_nom: ailleurs.nom, ajoute_a_l_agence: ajoute, ...prioriser(ailleurs, plan), deja_ailleurs: { ville: l.ville, appelee: !!(st.appelee || ['contact', 'relance', 'morte'].includes(st.etat)), quand: st.quand ? String(st.quand).slice(0, 10) : null } });
       return parti(user, plan);
     }
     const liste = listeAAppeler(user);
@@ -322,9 +333,66 @@ async function ajouterAgent(input, user, contexte, { lignes = null } = {}) {
     const connu = agents.some((x) => R.normTel(x.telephone) === t || (complet && plat(x.nom) === plat(complet)));
     // Demandé exprès : elle se montre même si l'agence a déjà été appelée ou passée, jusqu'au prochain appel.
     Records.update('AgenceProspect', fiche.id, { ...(complet && a.agence && !connu ? { agents: [...agents, { nom: complet, telephone, email, source: 'Extension' }] } : {}), hors_cible: false, passee: null, remise_en_prospection: { le: new Date().toISOString(), par: user?.email || null } });
-    Object.assign(plan, { liste_id: liste.id, agence_id: fiche.id, agence_nom: fiche.nom, deja_liste: !!deja });
+    Object.assign(plan, { liste_id: liste.id, agence_id: fiche.id, agence_nom: fiche.nom, deja_liste: !!deja, ...prioriser(fiche, plan) });
   }
   return parti(user, plan);
+}
+
+/** Pure : la question qui suit un agent à appeler : le mettre en tête de sa liste. */
+function prioriser(agence, plan) {
+  return { suites: ['Oui, en priorité', 'Non'], memoire: `${plan.memoire} À prioriser : agence_id=${agence.id}.` };
+}
+
+/**
+ * L'agence de la page déjà dans une liste d'une ville : le même numéro, ou le même nom dans la même ville. « TOIT Immobilier Didot »
+ * et « Toit Immobilier », « Paris 14e » et « Paris » se rejoignent ; deux agences d'un même réseau dans deux villes, non.
+ */
+export function agenceEnBase(a, R, { listes = Records.list('ListeAgences'), agences = Records.list('AgenceProspect') } = {}) {
+  const vivantes = new Map(listes.filter((l) => !l.essai && !l.archivee && l.source !== 'extension').map((l) => [l.id, l]));
+  const tel = R.normTel(a.telephone);
+  const sansMots = (t) => plat(t).replace(/\b(agence|immobilier|immobiliere|immo|sarl|sas|transactions?)\b/g, ' ').replace(/\s+/g, ' ').trim();
+  const nom = sansMots(a.agence);
+  const ville = plat(a.ville).split(' ')[0];
+  const memeNom = (x) => { const n = sansMots(x.nom); return nom.length >= 3 && n.length >= 3 && (n === nom || nom.startsWith(`${n} `) || n.startsWith(`${nom} `)); };
+  const trouve = agences.find((x) => vivantes.has(x.liste_id) && !x.hors_cible && ([x.telephone, ...(x.agents || []).map((y) => y.telephone)].some((n) => tel && R.normTel(n) === tel)
+    || (ville && memeNom(x) && plat(x.ville || vivantes.get(x.liste_id).ville).split(' ')[0] === ville)));
+  return trouve ? { agence: trouve, liste: vivantes.get(trouve.liste_id) } : null;
+}
+
+// Les agents à chercher sur le web, un par personne, un quart d'heure (9 déc. 2026, Jules : « on voit qu'il fait une recherche »).
+const RECHERCHES = new Map();
+const cleDe = (user) => String(user?.email || '').toLowerCase();
+
+/** « Cherche son numéro » : la recherche à montrer, ou null s'il n'y a personne à chercher. */
+export function preparerRecherche(user) {
+  const r = RECHERCHES.get(cleDe(user));
+  if (!r || Date.now() - r.le > 15 * 60000) return null;
+  const i = r.input;
+  const qui = [i.prenom, i.nom].filter(Boolean).join(' ') || i.agence;
+  return { qui, q: [qui ? `"${qui}"` : null, i.agence && i.agence !== qui ? i.agence : null, i.ville, 'téléphone'].filter(Boolean).join(' ') };
+}
+
+/** La page de la recherche lue : ce qu'elle donne de la personne s'ajoute, et l'agent part comme demandé. */
+export async function finirRecherche(user, page, { lire = null, lignes = null } = {}) {
+  const r = RECHERCHES.get(cleDe(user));
+  if (!r) return { ok: false, dire: "Je ne sais plus qui chercher : redemande-le depuis la page de l'annonce." };
+  RECHERCHES.delete(cleDe(user));
+  const { lireRecherche } = await import('./extension-direct.js');
+  const trouve = page ? await lireRecherche(page, r.input, { lire }).catch(() => null) : null;
+  const res = await ajouterAgent({ ...r.input, ...(trouve || {}), cherche: true }, user, { page_web: r.lien ? { url: r.lien } : null }, { lignes });
+  if (!res.ok) return { ...res, dire: `Je n'ai trouvé ni son numéro ni son mail sur le web. ${res.dire || ''}`.trim() };
+  return { ...res, trouve: !!(trouve?.telephone || trouve?.email) };
+}
+
+/** « Oui, en priorité » : l'agence passe en tête de la liste de la personne, jusqu'au premier appel. */
+async function mettreEnPriorite({ agence_id: id }, user) {
+  const a = Records.get('AgenceProspect', String(id || ''));
+  if (!a) return { ok: false, dire: 'Je ne retrouve plus cette agence.' };
+  const l = Records.get('ListeAgences', a.liste_id);
+  const R = await import('./prospection/regles.js');
+  const qui = (a.agents || []).filter((x) => x.source === 'Extension').at(-1) || null;
+  Records.update('AgenceProspect', a.id, { prioritaire: { le: R.jourDe(new Date()), par: cleDe(user), nom: qui?.nom || null, telephone: qui?.telephone || null }, hors_cible: false, passee: null });
+  return parti(user, { tache: 'agent', ou: 'appels', priorite: true, liste_id: a.liste_id, agence_id: a.id, agence_nom: a.nom, agent: { complet: qui?.nom || a.nom, agence: a.nom, telephone: qui?.telephone || a.telephone || null }, liste_nom: l?.ville || '', retour: false, memoire: `Agence ${a.id} en tête de la liste ${l?.ville || ''}.` });
 }
 
 /** Un outil de l'écran, exécuté pour l'assistant de l'extension. Les doublures servent aux tests. */
@@ -333,6 +401,12 @@ export async function executerEcran({ name, input = {} }, user, contexte = {}, d
   if (name === 'travailler_sur_dossier') return travaillerSurDossier(input, user, contexte, doublures);
   if (name === 'comparer_a_l_offre') return comparer(input, user, contexte);
   if (name === 'regarder_annonce') return regarderAnnonce(input, user, contexte, doublures);
-  if (name === 'ajouter_agent') return ajouterAgent(input, user, contexte, doublures);
+  if (name === 'ajouter_agent') {
+    const r = await ajouterAgent(input, user, contexte, doublures);
+    // Ce que la personne peut répondre d'un clic (« Cherche son numéro ») : la route le donne à l'extension.
+    if (r.suites && contexte) contexte.suites_proposees = r.suites;
+    return r;
+  }
+  if (name === 'prioriser_agent') return mettreEnPriorite(input, user);
   return { ok: false, error: `Outil inconnu : ${name}` };
 }

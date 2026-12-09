@@ -432,30 +432,35 @@ async function agentAAppeler(plan, outils) {
   if (lien) await cliquer(lien); else aller("/Prospection");
   const villes = await attendre('[data-pilote="villes"]', 12000);
   if (!villes) throw new Error("La Prospection ne s'ouvre pas.");
-  dire(plan.deja_ailleurs ? `Elle est déjà dans la liste ${plan.deja_ailleurs.ville}` : "Je choisis la liste « À appeler »");
+  dire(plan.priorite ? `J'ouvre la liste « ${plan.liste_nom} »` : plan.deja_ailleurs ? `Elle est déjà dans la liste ${plan.deja_ailleurs.ville}` : "Je choisis la liste « À appeler »");
   await cliquer(villes);
-  const liste = await attendre(`[data-liste="${q(plan.liste_id)}"]`, 5000);
+  // Les listes arrivent parfois après le menu : on le rouvre une fois.
+  let liste = await attendre(`[data-liste="${q(plan.liste_id)}"]`, 6000);
+  if (!liste) { await cliquer(villes); await pause(400); if (!trouver("[data-liste]")) await cliquer(villes); liste = await attendre(`[data-liste="${q(plan.liste_id)}"]`, 8000); }
   if (!liste) throw new Error(plan.deja_ailleurs ? `La liste ${plan.deja_ailleurs.ville} ne s'affiche pas.` : "La liste « À appeler » ne s'affiche pas.");
   await cliquer(liste);
   await pause(1200);
   const nom = plan.agence_nom || plan.agent.agence || plan.agent.complet;
   const la = await attendre(() => trouver(`[data-agence="${q(plan.agence_id)}"]`) || [...document.querySelectorAll('section[aria-label="Agence en cours"]')].find((s) => visible(s) && s.textContent.includes(nom)), 8000);
-  dire(plan.deja_ailleurs ? (la ? "La voilà" : "Elle a déjà été appelée") : "C'est prêt à appeler");
+  dire(plan.priorite ? "En tête de la liste" : plan.deja_ailleurs ? (la ? "La voilà" : "Elle a déjà été appelée") : "C'est prêt à appeler");
   if (la) await viser(la);
   await pause(700);
+  if (plan.priorite) return `C'est fait : ${plan.agent.complet}${plan.agent.complet !== plan.agence_nom ? ` (${plan.agence_nom})` : ""} est maintenant en tête de ta liste « ${plan.liste_nom} ».`;
+  const question = "\nJe passe ce contact en priorité, en tête de ta liste ?";
   if (plan.deja_ailleurs) {
     const d = plan.deja_ailleurs;
+    if (plan.ajoute_a_l_agence) return `L'agence était déjà chez nous : ${plan.agence_nom}, liste ${d.ville}. J'y ai ajouté ${plan.agent.complet}${plan.agent.telephone ? `, au ${plan.agent.telephone}` : ""}.${question}`;
     const jour = d.quand ? new Date(`${d.quand}T12:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "long" }) : null;
-    return `On l'a déjà : ${plan.agence_nom} est dans la liste ${d.ville} de la Prospection${d.appelee ? `, déjà appelée${jour ? ` (dernier appel le ${jour})` : ""}. Je ne l'ai pas rajoutée` : ", pas encore appelée : elle est dans la file. Je ne l'ai pas rajoutée"}.`;
+    return `On l'a déjà : ${plan.agence_nom} est dans la liste ${d.ville} de la Prospection${d.appelee ? `, déjà appelée${jour ? ` (dernier appel le ${jour})` : ""}. Je ne l'ai pas rajoutée` : ", pas encore appelée : elle est dans la file. Je ne l'ai pas rajoutée"}.${question}`;
   }
   const qui = `${plan.agent.complet}${plan.agent.agence && plan.agent.agence !== plan.agent.complet ? ` (${plan.agent.agence})` : ""}`;
-  if (plan.deja_liste) return `On l'a déjà : ${qui} est dans la liste « À appeler » de la Prospection${plan.agent.telephone ? `, au ${plan.agent.telephone}` : ""}. Je n'ai pas fait de doublon.`;
-  return `${qui} n'était pas chez nous : je l'ai mis dans la liste « À appeler » de la Prospection${plan.agent.telephone ? `, au ${plan.agent.telephone}` : ""}.`;
+  if (plan.deja_liste) return `On l'a déjà : ${qui} est dans la liste « À appeler » de la Prospection${plan.agent.telephone ? `, au ${plan.agent.telephone}` : ""}. Je n'ai pas fait de doublon.${question}`;
+  return `${qui} n'était pas chez nous : c'est ajouté à la liste « À appeler » de la Prospection${plan.agent.telephone ? `, au ${plan.agent.telephone}` : ""}.${question}`;
 }
 
 export async function ajouterAgent(plan, outils) {
   const dits = [];
   if (plan.ou !== "appels") dits.push(await agentDansLeCrm(plan, outils));
   if (plan.ou !== "crm") dits.push(await agentAAppeler(plan, outils));
-  return { texte: dits.join("\n"), suites: plan.ou === "crm" ? ["Aussi dans la liste d'appels"] : plan.ou === "appels" ? ["Aussi dans le CRM"] : [] };
+  return { texte: dits.join("\n"), suites: plan.priorite ? [] : plan.ou === "crm" ? ["Aussi dans la liste d'appels"] : plan.suites || [] };
 }

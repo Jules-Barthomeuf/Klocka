@@ -262,3 +262,40 @@ test('une agence déjà dans la liste d’une ville : montrée là où elle est,
   assert.equal(p.deja_ailleurs.ville, 'Nice');
   assert.equal(Records.list('AgenceProspect').length, avant);
 });
+
+test('un agent sans numéro : on propose de le chercher ; trouvé, il entre dans son agence déjà en base, puis on demande la priorité', async () => {
+  const paris = Records.create('ListeAgences', { ville: 'Paris', etat: 'fini' });
+  const toit = Records.create('AgenceProspect', { liste_id: paris.id, nom: 'Toit Immobilier', telephone: '01 86 94 51 67', ville: 'Paris', agents: [], sources: ['Google Maps'] });
+  const input = { ou: 'appels', prenom: 'Sami', nom: 'Bouhadef', agence: 'TOIT Immobilier Didot', ville: 'Paris 14e' };
+  const r = await T.executerEcran({ name: 'ajouter_agent', input }, JULES, { page_web: { url: 'https://bienici.example/1' } });
+  assert.equal(r.ok, false);
+  assert.deepEqual(r.suites, ['Cherche son numéro']);
+  assert.match(r.dire, /Toit Immobilier, liste Paris, au 01 86 94 51 67\. Je cherche son numéro sur le web \?/);
+  assert.deepEqual(T.preparerRecherche(JULES), { qui: 'Sami Bouhadef', q: '"Sami Bouhadef" TOIT Immobilier Didot Paris 14e téléphone' });
+  assert.deepEqual(D.demandeDirecte('Cherche son numéro', {}), { recherche: true });
+  const page = { url: 'https://google.example', titre: 'r', texte: 'Sami Bouhadef - Toit Immobilier - 06 39 98 44 55', telephones: [], mails: [] };
+  const fini = await T.finirRecherche(JULES, page, { lire: async () => ({ telephone: '06 39 98 44 55', email: 'invente@x.example' }) });
+  const p = planDe(fini);
+  assert.equal(fini.trouve, true);
+  assert.equal(p.agence_id, toit.id, 'dans son agence déjà en base, pas dans « À appeler »');
+  assert.equal(p.ajoute_a_l_agence, true);
+  assert.deepEqual(Records.get('AgenceProspect', toit.id).agents.map((x) => [x.nom, x.telephone, x.email]), [['Sami Bouhadef', '06 39 98 44 55', null]]);
+  assert.deepEqual(p.suites, ['Oui, en priorité', 'Non']);
+  assert.equal(T.preparerRecherche(JULES), null, 'une recherche sert une fois');
+  // « Oui, en priorité » : en tête de la liste, pour moi.
+  const d = D.demandeDirecte('Oui, en priorité', { historique: [{ role: 'assistant', contenu: 'x', memoire: `- à l'écran : ${p.memoire}` }] });
+  assert.deepEqual(d, { name: 'prioriser_agent', input: { agence_id: toit.id } });
+  const pr = planDe(await T.executerEcran(d, JULES, {}));
+  assert.equal(pr.priorite, true);
+  assert.equal(Records.get('AgenceProspect', toit.id).prioritaire.par, JULES.email);
+  assert.equal(fileDAppel(paris.id, JULES).file[0].id, toit.id);
+  assert.ok(D.demandeDirecte('Non', { historique: [{ role: 'assistant', contenu: 'x', memoire: `- à l'écran : ${p.memoire}` }] }).dire);
+});
+
+test('rien trouvé sur le web, et l’agence en base a un numéro : la personne entre dans l’agence, appelée par son standard', async () => {
+  await T.executerEcran({ name: 'ajouter_agent', input: { ou: 'appels', prenom: 'Léa', nom: 'Vide', agence: 'Toit Immobilier', ville: 'Paris' } }, JULES, {});
+  const p = planDe(await T.finirRecherche(JULES, { url: 'x', titre: '', texte: 'rien', telephones: [], mails: [] }, { lire: async () => ({ telephone: '', email: '' }) }));
+  assert.equal(p.agence_nom, 'Toit Immobilier');
+  const r = await T.finirRecherche(JULES, null);
+  assert.equal(r.ok, false);
+});

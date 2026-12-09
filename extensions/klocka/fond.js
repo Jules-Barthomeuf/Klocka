@@ -355,6 +355,12 @@ async function repondreAssistant(tabId, lieu, cle, avant, texte, lirePage = fals
     }, async (l) => {
       if (l.etape) await etape(cle, l.etape);
       // Une mission (8 déc. 2026) : Klocka s'ouvre dès que l'assistant sait quoi faire, le pilote y travaille.
+      // « Cherche son numéro » (9 déc. 2026, Jules : « on voit qu'il fait une recherche ») : la recherche s'ouvre sous ses yeux.
+      else if (l.recherche) {
+        mission = { id: "recherche" };
+        const r = await chercherSurLeWeb(cle, tabId, l.recherche);
+        if (r?.mission) { mission = { id: r.mission, tache: r.tache }; await ouvrirMission({ id: r.mission, chemin: `/TableauDeBord?mission=${encodeURIComponent(r.mission)}`, cle, lieu, source: tabId, web: !!web, tache: r.tache }); } else { mission = null; await ajouter(cle, { de: "assistant", texte: r?.dire || r?.error || "Je n'ai pas pu chercher.", suites: r?.suites || [] }); }
+      }
       else if (l.mission) { mission = l.mission; await ouvrirMission({ id: l.mission.id, chemin: `/TableauDeBord?mission=${encodeURIComponent(l.mission.id)}`, cle, lieu, source: tabId, web: !!web, tache: l.mission.tache }); }
       // « Mets ces documents dans le Drive » (8 déc. 2026) : il s'ouvre tout de suite, à côté du panneau.
       else if (l.drive) ouvrirDrive(cle, l.drive).catch((e) => ajouter(cle, { de: "assistant", texte: e?.message || String(e), erreur: true }));
@@ -383,7 +389,7 @@ async function repondreAssistant(tabId, lieu, cle, avant, texte, lirePage = fals
     // « Écrit dans WhatsApp » suffit : la phrase de l'assistant qui le redit (« c'est dans la case, à relire ») est tue.
     let dit = sansMarkdown(fin?.texte || "");
     if (brouillon?.pose && dit.length < 140 && /\b(case|relire|pos[ée]|[ée]crit|brouillon|rien n.est parti)\b/i.test(dit)) dit = "";
-    if (dit || brouillon) await ajouter(cle, { de: "assistant", etapes: vives || [], brouillon, texte: dit, memoire: fin.memoire || null, suites: (fin.outils || []).includes("poser_brouillon") ? SUITES_BROUILLON : [] });
+    if (dit || brouillon) await ajouter(cle, { de: "assistant", etapes: vives || [], brouillon, texte: dit, memoire: fin.memoire || null, suites: [...(fin.suites || []), ...((fin.outils || []).includes("poser_brouillon") ? SUITES_BROUILLON : [])] });
   } catch (e) {
     if (brouillon) await ajouter(cle, { de: "assistant", texte: "", brouillon });
     if (!mission) await ajouter(cle, e?.name === "AbortError" ? { de: "assistant", texte: "Arrêté." } : { de: "assistant", texte: e.message, erreur: true });
@@ -448,6 +454,28 @@ async function lirePageWeb(tabId) {
     if (await acces()) return { ok: false, error: `Cette page ne se laisse pas lire (${String(e?.message || e).slice(0, 100)}).` };
     return { ok: false, permission: true, error: "Je n'ai pas encore le droit de lire les pages web. Je n'en lis une que quand tu me le demandes." };
   }
+}
+
+/** La recherche d'un numéro, à l'écran : Google s'ouvre à côté, le calque montre ce qu'il lit, puis Klocka reprend la page lue. */
+async function chercherSurLeWeb(cle, tabId, { q, qui }) {
+  await etape(cle, `Je cherche le numéro de ${qui}`);
+  const t = await api.tabs.get(tabId).catch(() => null);
+  const onglet = await api.tabs.create({ url: `https://www.google.com/search?hl=fr&q=${encodeURIComponent(q)}`, active: true, ...(t ? { index: t.index + 1, windowId: t.windowId } : {}) });
+  for (let i = 0; i < 40; i += 1) { await pause(300); const x = await api.tabs.get(onglet.id).catch(() => null); if (!x) return { dire: "La recherche a été fermée." }; if (x.status === "complete") break; }
+  let lue = null;
+  try {
+    await api.scripting.executeScript({ target: { tabId: onglet.id }, files: ["apparence.js", "calque.js", "annonce.js"] });
+    await page(onglet.id, { quoi: "annonce:chercher", qui });
+    await pause(3800);
+    lue = (await api.scripting.executeScript({ target: { tabId: onglet.id }, func: extraireLaPage }))[0]?.result || null;
+  } catch { /* sans accès à la page : Klocka le dira */ }
+  await etape(cle, "Je regarde ce que la recherche donne");
+  const r = await klocka("/api/extension/recherche", { methode: "POST", corps: { page: lue } }).catch((e) => ({ dire: e.message }));
+  await page(onglet.id, { quoi: "annonce:fermer" }).catch(() => {});
+  // La recherche a servi : on revient à la page d'où l'on est parti, Klocka s'ouvre ensuite à côté.
+  if (t) await api.tabs.update(t.id, { active: true }).catch(() => {});
+  setTimeout(() => api.tabs.remove(onglet.id).catch(() => {}), 1500);
+  return r;
 }
 
 // --- Les missions : Klocka ouvert dans un onglet, le pilote y travaille, sa réponse revient ici ------------------------------------

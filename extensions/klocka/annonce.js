@@ -58,6 +58,22 @@
     }
     if (marche && C) { C.cadre.hidden = true; C.dire("Je cherche dans Klocka"); }
   }
+  /** Une recherche du numéro d'un agent : l'annonce, puis les résultats qui portent son nom ou un numéro. */
+  async function chercher(qui) {
+    fermer();
+    marche = true;
+    C = await globalThis.klockaCalque.poser({ surArret: () => { marche = false; fermer(); } });
+    C.dire(`Je cherche le numéro de ${qui}`);
+    await C.annoncer(dodo);
+    const nom = String(qui || "").split(/\s+/).at(-1);
+    for (const re of [nom && nom.length > 2 ? new RegExp(nom.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i") : null, REPERES[4][1]].filter(Boolean)) {
+      if (!marche || !C) return;
+      const e = trouver(re);
+      if (!e) continue;
+      C.dire(re === REPERES[4][1] ? "Je lis les numéros" : `Je lis ce qui parle de ${qui}`);
+      await viser(e);
+    }
+  }
   function fermer() { marche = false; if (C) { C.fermer(); C = null; } }
 
   async function finir({ texte = "", erreur = false, tache = null }) {
@@ -75,6 +91,7 @@
 
   api.runtime.onMessage.addListener((msg, _de, repondre) => {
     if (msg?.quoi === "annonce:lire") { lire().catch(() => fermer()); repondre({ ok: true }); }
+    else if (msg?.quoi === "annonce:chercher") { chercher(msg.qui).catch(() => fermer()); repondre({ ok: true }); }
     else if (msg?.quoi === "annonce:fermer") { fermer(); repondre({ ok: true }); }
     else if (msg?.quoi === "annonce:fin") { finir(msg).catch(() => {}); repondre({ ok: true }); }
     return false;

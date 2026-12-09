@@ -154,12 +154,19 @@ export function monterFicheDossier(app) {
         const raccourci = !direct && contexte.page_web ? X.raccourciDePage(texte) : null;
         if (raccourci) { flux.etape('Je lis la page'); direct = (await mesurer({ operation: "page lue par l'extension", par: user.email }, () => X.lirePourLaPage(raccourci, contexte.page_web)).catch((e) => { console.warn('[extension] page :', e?.message || e); return { resultat: null }; })).resultat; }
         if (direct?.dire) return flux.fin({ texte: direct.dire, outils: [], memoire: null, reconnu: null });
+        // « Cherche son numéro » : l'extension ouvre la recherche sous les yeux, puis la renvoie (POST /api/extension/recherche).
+        if (direct?.recherche) {
+          const q = (await import('../extension-taches.js')).preparerRecherche(user);
+          if (!q) return flux.fin({ texte: "Je ne sais plus qui chercher : redemande-le depuis la page de l'annonce.", outils: [], memoire: null, reconnu: null });
+          flux.brut({ recherche: q });
+          return flux.fin({ texte: 'ok', outils: [], memoire: null, reconnu: null });
+        }
         if (direct && !coupe) {
           const T = await import('../extension-taches.js');
           flux.etape(T.LIBELLES_ECRAN[direct.name](direct.input));
           const r = await T.executerEcran(direct, user, contexte);
           if (r.mission) flux.brut({ mission: { id: r.mission, tache: r.tache } });
-          if (r.mission || raccourci) return flux.fin({ texte: r.mission ? 'ok' : r.dire || r.error, outils: [direct.name], memoire: null, reconnu: null });
+          if (r.mission || raccourci) return flux.fin({ texte: r.mission ? 'ok' : r.dire || r.error, suites: r.suites || [], outils: [direct.name], memoire: null, reconnu: null });
         }
       }
       const { resultat } = await mesurer({ operation: "assistant de l'extension", par: user.email }, () => repondreApp({
@@ -174,7 +181,7 @@ export function monterFicheDossier(app) {
       // Une tâche à faire à l'écran (7 déc. 2026, Jules) : l'extension ouvre Klocka, le pilote y travaille.
       const pilote = (resultat.actions || []).find((x) => x.resultat?.pilote)?.resultat.pilote || null;
       const signer = (resultat.actions || []).find((x) => x.resultat?.signer)?.resultat.signer || null;
-      flux.fin({ texte: resultat.texte, outils: resultat.outils, memoire: resultat.memoire || null, reconnu, ...(pilote ? { piloter: pilote.loi_id } : {}), ...(signer ? { signer } : {}) });
+      flux.fin({ texte: resultat.texte, ...(contexte.suites_proposees ? { suites: contexte.suites_proposees } : {}), outils: resultat.outils, memoire: resultat.memoire || null, reconnu, ...(pilote ? { piloter: pilote.loi_id } : {}), ...(signer ? { signer } : {}) });
       // Pour le Suivi : une demande sur un brouillon déjà dans la case est une régénération ; un brouillon posé compte.
       try { (await import('../extension-adoption.js')).noterDemande(user, { canal: contexte.canal, regeneration: !!String(c.brouillon || '').trim(), brouillon_pose: (resultat.outils || []).includes('poser_brouillon') }); } catch { /* le suivi ne bloque rien */ }
     } catch (e) {
@@ -197,6 +204,14 @@ export function monterFicheDossier(app) {
     const r = await (await import('../extension-drive.js')).verserDansLaPlateforme(req.params.id, user);
     if (!r.ok) return refus(res, r);
     ok(res, r);
+  }));
+  app.post('/api/extension/recherche', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const p = req.body?.page && typeof req.body.page === 'object' ? req.body.page : null;
+    const page = p ? { url: String(p.url || '').slice(0, 600), titre: String(p.titre || '').slice(0, 300), texte: String(p.texte || '').slice(0, 20000), telephones: Array.isArray(p.telephones) ? p.telephones : [], mails: Array.isArray(p.mails) ? p.mails : [], donnees: '' } : null;
+    const { mesurer } = await import('../llm-couts.js');
+    const { resultat: r } = await mesurer({ operation: "page lue par l'extension", par: user.email }, () => import('../extension-taches.js').then((T) => T.finirRecherche(user, page)));
+    ok(res, r.mission ? { mission: r.mission, tache: r.tache, trouve: r.trouve } : { dire: r.dire || r.error, suites: r.suites || [] });
   }));
   // Les missions de l'extension (8 déc. 2026, server/extension-missions.js) : le pilote prend son plan, puis, pour une fiche venue
   // d'un mail, la pièce à déposer et le dossier à relier au mail.

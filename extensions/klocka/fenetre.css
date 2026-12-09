@@ -327,4 +327,13 @@ body.panneau.dans-un-mode .marque { left: 42px; }
 html:has(body.fondu) { background: var(--fond-navigateur, transparent) !important; }
 body.fondu { background: transparent !important; }
 body.fondu .entete { border-bottom-color: transparent; }
-
+/* Le mode Prospection (9 déc. 2026) : une carte par agent de la page ; le point vert s'il n'est pas chez nous, gris s'il y est. */
+.prospection-bien { margin: 4px 14px 0; }
+.carte-agent { margin: 8px 12px 0; border: 0; border-radius: 16px; background: var(--ctl); padding: 12px 14px; }
+.carte-agent.connu { background: transparent; box-shadow: inset 0 0 0 1px var(--bord-doux); }
+.agent-tete { display: flex; align-items: flex-start; gap: 10px; }
+.agent-nom { display: flex; flex-direction: column; font-size: 14.5px; color: var(--encre); }
+.agent-nom .detail { font-size: 12.5px; color: var(--brume); }
+.point-agent { flex: none; width: 8px; height: 8px; margin-top: 7px; border-radius: 999px; background: var(--vert); }
+.point-agent.connu { background: var(--brume); }
+.carte-agent .message { font-size: 13.5px; color: var(--craie); }

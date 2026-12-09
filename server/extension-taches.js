@@ -363,6 +363,12 @@ export function agenceEnBase(a, R, { listes = Records.list('ListeAgences'), agen
 const RECHERCHES = new Map();
 const cleDe = (user) => String(user?.email || '').toLowerCase();
 
+/** Le mode Prospection (9 déc. 2026) : un agent de la page à chercher, sans rien ajouter ensuite ; la carte se complète seule. */
+export function chercherPour(user, agent) {
+  RECHERCHES.set(cleDe(user), { input: { ...agent, trouver: true }, lien: agent.lien || null, le: Date.now() });
+  return preparerRecherche(user);
+}
+
 /** « Cherche son numéro » : la recherche à montrer, ou null s'il n'y a personne à chercher. */
 export function preparerRecherche(user) {
   const r = RECHERCHES.get(cleDe(user));
@@ -379,6 +385,7 @@ export async function finirRecherche(user, page, { lire = null, lignes = null } 
   RECHERCHES.delete(cleDe(user));
   const { lireRecherche } = await import('./extension-direct.js');
   const trouve = page ? await lireRecherche(page, r.input, { lire }).catch(() => null) : null;
+  if (r.input.trouver) return trouve ? { ok: true, trouve } : { ok: false, dire: "Je n'ai trouvé ni son numéro ni son mail sur le web." };
   const res = await ajouterAgent({ ...r.input, ...(trouve || {}), cherche: true }, user, { page_web: r.lien ? { url: r.lien } : null }, { lignes });
   if (!res.ok) return { ...res, dire: `Je n'ai trouvé ni son numéro ni son mail sur le web. ${res.dire || ''}`.trim() };
   return { ...res, trouve: !!(trouve?.telephone || trouve?.email) };

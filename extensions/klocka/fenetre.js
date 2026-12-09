@@ -434,7 +434,7 @@ function accueil(genre, site, brut) {
     raccs.push(["Lancer la découverte", () => ouvrirVisio(site, { type: "decouverte" })], ["Présentation", () => ouvrirVisio(site, { type: "presentation" })], ["Notes", () => choisirMode("notes", site)]);
   } else {
     ici = ["Tu es sur ", el("b", {}, nomSite), "."];
-    if (estPageWeb()) raccs.push(["On l'a déjà ? Pour quel client ?", () => surLaPage("On a déjà ce bien ? Quel client peut être intéressé ?")], ["Ajouter l'agent au CRM", () => surLaPage("Ajoute cet agent au CRM")], ["Agent à appeler", () => surLaPage("Mets cet agent dans la liste d'appels")]);
+    if (estPageWeb()) raccs.push(["Prospection", () => entrerProspection()], ["On l'a déjà ? Pour quel client ?", () => surLaPage("On a déjà ce bien ? Quel client peut être intéressé ?")], ["Ajouter l'agent au CRM", () => surLaPage("Ajoute cet agent au CRM")], ["Agent à appeler", () => surLaPage("Mets cet agent dans la liste d'appels")]);
     raccs.push(["Visio", () => ouvrirVisio(site)], ["Notes", () => choisirMode("notes", site)]);
   }
   // La calculatrice (7 déc. 2026, Jules), sur toutes les pages ; ouverte sur un mail ou une conversation lue, ses chiffres y sont.
@@ -526,6 +526,67 @@ async function vueCalculatrice(m, brut) {
   setTimeout(() => c.querySelector("input")?.focus(), 30);
   return { ouverte: false, occupe: false };
 }
+// --- Prospection (9 déc. 2026, Jules : « on se balade sur les sites ; lui on l'a, lui on l'a pas ; appeler, ou ajouter au CRM ») ---
+// Tant que le panneau est sur ce mode, chaque page ouverte est regardée : un tri gratuit (des mots de l'immobilier commercial),
+// puis, si elle en parle, ses agents lus et cherchés dans Klocka. Chaque agent a sa carte et ses gestes.
+async function entrerProspection() {
+  if (!(await demanderSites())) { fil.replaceChildren(ligne(message("Sans l'accès aux sites, je ne vois pas les pages. Je ne les lis qu'en mode Prospection."))); return; }
+  await choisirMode("prospection");
+}
+const enLecture = new Set();
+async function vueProspection(m) {
+  let url = null;
+  try { url = new URL(onglet?.url || "").href.split("#")[0]; } catch { url = null; }
+  const k = `prospection:${url}`;
+  let r = url ? (await etats.get(k))[k] : null;
+  if (!r && url && !enLecture.has(url)) {
+    enLecture.add(url);
+    envoyer("prospection:lire").then(() => { enLecture.delete(url); dessiner(); }, () => enLecture.delete(url));
+  }
+  if (!url || !estPageWeb()) { m.push(ecranCentre("Va sur un site d'agence ou d'annonces : je te dis qui on a déjà, et qui appeler.")); return { ouverte: false, occupe: false }; }
+  if (r?.etat === "acces") { m.push(ecranCentre("Pour te dire qui on a, je dois pouvoir lire les sites.", { libelle: "Autoriser", faire: () => demanderSites().then(() => envoyer("prospection:lire", { refaire: true })).then(dessiner) })); return { ouverte: false, occupe: false }; }
+  if (!r || r.etat === "lecture") { m.push(ligne(frise(["Je regarde la page"], { enCours: true }))); return { ouverte: false, occupe: true }; }
+  if (r.etat === "erreur") { m.push(ligne(message(r.erreur), pilules([pilule("Réessayer", () => envoyer("prospection:lire", { refaire: true }).then(dessiner))]))); return { ouverte: false, occupe: false }; }
+  if (r.etat === "vide" || r.etat === "hors") { m.push(ligne(message("Je ne lis rien sur cette page."))); return { ouverte: false, occupe: false }; }
+  if (!r.agents?.length) {
+    m.push(ligne(message(r.commerce === false ? "Pas d'immobilier commercial ici : je passe. Continue sur un autre site." : "De l'immobilier commercial, mais je ne vois ni agent ni agence à contacter sur cette page.")));
+    return { ouverte: false, occupe: false };
+  }
+  if (r.bien) m.push(el("p", { classe: "note prospection-bien" }, r.bien));
+  r.agents.forEach((a, i) => m.push(carteAgent(a, i, url)));
+  return { ouverte: false, occupe: false };
+}
+function carteAgent(a, i, url) {
+  const qui = [a.prenom, a.nom].filter(Boolean).join(" ") || a.agence;
+  const geste = (quoi, plus = {}) => envoyer(quoi, { url, i, ...plus }).then((x) => { if (x?.error) etat.textContent = x.error; return x; });
+  const etat = el("span", { classe: "note" });
+  const appeler = (mot, principale = true) => pilule(mot, (e) => {
+    const largeur = Math.min(1240, screen.availWidth - 40); const hauteur = Math.min(900, screen.availHeight - 40);
+    geste("prospection:appeler", { largeur, hauteur, gauche: Math.round((screen.availWidth - largeur) / 2), haut: Math.round((screen.availHeight - hauteur) / 2) }).then((x) => {
+      if (x?.telephone) navigator.clipboard.writeText(x.telephone).catch(() => {});
+    });
+    e.currentTarget.disabled = true;
+  }, { principale });
+  const numero = a.telephone || a.email;
+  const appelable = !!a.telephone || !!a.liste;
+  let gestes;
+  if (a.appel) gestes = [el("span", { classe: "note" }, a.appel), appeler("Rappeler", false)];
+  else if (a.crm_en_cours) gestes = [el("span", { classe: "note" }, "Klocka l'ajoute au CRM…")];
+  else if (a.cherche) gestes = [el("span", { classe: "note" }, "Je cherche son numéro…")];
+  else if (a.ajoute_crm) gestes = [el("span", { classe: "note" }, "C'est dans le CRM. On l'appelle maintenant ?"), appeler("Appeler")];
+  else if (a.connu) gestes = [appelable ? appeler("Appeler quand même", false) : null, !a.crm ? pilule("Ajouter au CRM", () => geste("prospection:crm")) : null];
+  else gestes = [
+    appelable ? appeler("Appeler") : pilule("Cherche son numéro", () => geste("prospection:chercher"), { principale: true }),
+    numero ? pilule("Ajouter au CRM", () => geste("prospection:crm")) : null,
+    appelable && !a.range ? pilule("Plus tard", () => geste("prospection:plus_tard")) : null,
+  ];
+  return el("div", { classe: `carte carte-agent${a.connu ? " connu" : ""}` },
+    el("div", { classe: "agent-tete" }, el("span", { classe: `point-agent${a.connu ? " connu" : ""}` }), el("div", { classe: "agent-nom" }, qui, el("span", { classe: "detail" }, [a.prenom || a.nom ? a.agence : null, a.poste, a.ville].filter(Boolean).join(" · ")))),
+    numero ? el("p", { classe: "note" }, [a.telephone, a.email].filter(Boolean).join(" · "), a.trouve_sur_le_web ? " (trouvé sur le web)" : "") : a.rien_trouve ? el("p", { classe: "note" }, "Rien trouvé sur le web.") : null,
+    el("p", { classe: "message" }, a.phrase || (a.connu ? "Déjà chez nous." : "Pas chez nous.")),
+    pilules(gestes.filter(Boolean), true), etat);
+}
+
 // Fermer la fenêtre n'attend pas la seconde : ce qui est tapé part tout de suite.
 window.addEventListener("pagehide", () => { if (modeCourant === "notes" && note.texte !== note.garde) enregistrerNote(); });
 
@@ -655,7 +716,7 @@ async function construire(m, lieu) {
   if (panneau && mode === "message" && genre !== "message") mode = null;
   modeCourant = mode;
   $("retour").hidden = !mode;
-  $("fil-mode").textContent = { message: "Message", notes: "Notes", calculatrice: "Calculatrice" }[mode] || "Assistant";
+  $("fil-mode").textContent = { message: "Message", notes: "Notes", calculatrice: "Calculatrice", prospection: "Prospection" }[mode] || "Assistant";
   $("nouveau").hidden = true;
   document.body.classList.toggle("dans-un-mode", !!mode);
   $("bouton-lier").hidden = mode !== "assistant";
@@ -679,6 +740,7 @@ async function construire(m, lieu) {
   if (!mode) { accueilGenre = { genre, site }; m.push(accueil(genre, site, brut)); return { ouverte: true, occupe: false }; }
   if (mode === "notes") return vueNotes(m);
   if (mode === "calculatrice") return vueCalculatrice(m, brut);
+  if (mode === "prospection") return vueProspection(m);
   if (mode === "assistant") {
     ou = { site: "libre", cle: "libre", libelle: "Assistant Klocka" };
     const { [cleChat()]: chat } = await etats.get(cleChat());
@@ -749,7 +811,7 @@ $("fermer").addEventListener("click", () => {
   if (dansPage) window.parent.postMessage({ klocka: "fenetre", quoi: "fermer" }, "*");
   else window.close();
 });
-api.storage.onChanged.addListener((changes) => { if (Object.keys(changes).some((k) => k === cleChat() || k === "lieux" || k === "refus" || k === "active" || k === cleMode()) && modeCourant !== "notes") dessiner(); });
+api.storage.onChanged.addListener((changes) => { if (Object.keys(changes).some((k) => (modeCourant === "prospection" && k.startsWith("prospection:")) || k === cleChat() || k === "lieux" || k === "refus" || k === "active" || k === cleMode()) && modeCourant !== "notes") dessiner(); });
 
 // La roue (28 nov. 2026, Jules : « une petite roue de paramètres en haut à gauche, pour zoomer plus ou moins ; et on doit
 // pouvoir élargir, modifier les dimensions et déplacer l'extension comme on veut ») : la taille du texte, et « Ouvrir
@@ -937,7 +999,7 @@ if (panneau) {
     if (autre && modeCourant !== "notes" && modeCourant !== "calculatrice") dessiner();
   };
   api.tabs.onActivated.addListener(({ tabId, windowId }) => { if (windowId === fenetre) suivre(tabId); });
-  api.tabs.onUpdated.addListener((id, change) => { if (change.status === "complete" && id === onglet?.id) { scriptsTentes.delete(id); suivre(id); } });
+  api.tabs.onUpdated.addListener((id, change) => { if ((change.status === "complete" || change.url) && id === onglet?.id) { scriptsTentes.delete(id); suivre(id); } });
 }
 await dessiner();
 zone.focus();

@@ -290,6 +290,10 @@ export default function AppelMicro({ fenetre = false }) {
     setCle(null); setRecu(null); setAnnonce(null); setVoirTranscription(false); setEtapesFinies([]); chaine.reinitialiser();
     setRappel(null); idRef.current = null;
   };
+  // L'agent choisi d'avance (9 déc. 2026, mode Prospection de l'extension : « Appeler » sur un agent vu sur un site) : la
+  // fenêtre s'ouvre sur lui, l'appel suit le même chemin qu'un appel du mode appel.
+  const prevu = fenetre ? new URLSearchParams(location.search) : null;
+  const agencePrevue = useRef(prevu?.get("agence") ? { agence_id: prevu.get("agence"), agent_id: prevu.get("agent") || null } : null);
   const corpsRappel = () => (essaiRef.current ? { sens: "sortant", essai: true } : { sens: "sortant" });
   const lancerAppel = ({ scenario = null } = {}) => {
     setEcran("appel");
@@ -299,7 +303,12 @@ export default function AppelMicro({ fenetre = false }) {
     if (scenario) jouer(scenario); else ecouter();
     if (!idRef.current) {
       base44.request("POST", API, { body: corpsRappel() })
-        .then((r) => { if (!idRef.current) { idRef.current = r.rappel.id; setRappel(r.rappel); } })
+        .then((r) => {
+          if (!idRef.current) { idRef.current = r.rappel.id; setRappel(r.rappel); }
+          const ag = agencePrevue.current;
+          agencePrevue.current = null;
+          if (ag) identifier.mutate(ag);
+        })
         .catch(() => { /* créé au raccrochage */ });
     }
   };

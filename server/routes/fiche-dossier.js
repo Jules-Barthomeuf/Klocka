@@ -211,7 +211,34 @@ export function monterFicheDossier(app) {
     const page = p ? { url: String(p.url || '').slice(0, 600), titre: String(p.titre || '').slice(0, 300), texte: String(p.texte || '').slice(0, 20000), telephones: Array.isArray(p.telephones) ? p.telephones : [], mails: Array.isArray(p.mails) ? p.mails : [], donnees: '' } : null;
     const { mesurer } = await import('../llm-couts.js');
     const { resultat: r } = await mesurer({ operation: "page lue par l'extension", par: user.email }, () => import('../extension-taches.js').then((T) => T.finirRecherche(user, page)));
-    ok(res, r.mission ? { mission: r.mission, tache: r.tache, trouve: r.trouve } : { dire: r.dire || r.error, suites: r.suites || [] });
+    ok(res, r.mission ? { mission: r.mission, tache: r.tache, trouve: r.trouve } : r.ok && r.trouve ? { trouve: r.trouve } : { dire: r.dire || r.error, suites: r.suites || [] });
+  }));
+  // Le mode Prospection de l'extension (9 déc. 2026, server/extension-prospection.js) : la page lue, puis « Appeler », « Ajouter au
+  // CRM », « Plus tard », « Cherche son numéro » sur un agent de la carte.
+  const agentDuCorps = (b) => { const a = b?.agent && typeof b.agent === 'object' ? b.agent : {}; const t = (k, n) => String(a[k] ?? '').slice(0, n); return { prenom: t('prenom', 60), nom: t('nom', 80), agence: t('agence', 120), telephone: t('telephone', 40), email: t('email', 120), ville: t('ville', 80), lien: /^https?:/i.test(String(b?.lien || '')) ? String(b.lien).slice(0, 600) : null, remarque: t('remarque', 240) }; };
+  app.post('/api/extension/prospection/page', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const p = req.body?.page && typeof req.body.page === 'object' ? req.body.page : {};
+    const page = { url: String(p.url || '').slice(0, 600), titre: String(p.titre || '').slice(0, 300), texte: String(p.texte || '').slice(0, 20000), telephones: Array.isArray(p.telephones) ? p.telephones.slice(0, 15) : [], mails: Array.isArray(p.mails) ? p.mails.slice(0, 15) : [], donnees: String(p.donnees || '').slice(0, 4000) };
+    const { mesurer } = await import('../llm-couts.js');
+    const { resultat } = await mesurer({ operation: "prospection par l'extension", par: user.email }, () => import('../extension-prospection.js').then((P) => P.regarderPage(page, user)));
+    ok(res, resultat);
+  }));
+  app.post('/api/extension/prospection/appeler', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const r = await (await import('../extension-prospection.js')).pourAppeler(agentDuCorps(req.body), user);
+    if (!r.ok) return refus(res, r);
+    ok(res, r);
+  }));
+  app.post('/api/extension/prospection/crm', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const a = agentDuCorps(req.body);
+    const r = await (await import('../extension-taches.js')).executerEcran({ name: 'ajouter_agent', input: { ...a, ou: 'crm' } }, user, { page_web: a.lien ? { url: a.lien } : null });
+    ok(res, r.mission ? { mission: r.mission, tache: r.tache } : { dire: r.dire || r.error });
+  }));
+  app.post('/api/extension/prospection/chercher', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    ok(res, { recherche: (await import('../extension-taches.js')).chercherPour(user, agentDuCorps(req.body)) });
   }));
   // Les missions de l'extension (8 déc. 2026, server/extension-missions.js) : le pilote prend son plan, puis, pour une fiche venue
   // d'un mail, la pièce à déposer et le dossier à relier au mail.

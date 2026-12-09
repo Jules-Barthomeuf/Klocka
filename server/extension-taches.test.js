@@ -299,3 +299,32 @@ test('rien trouvé sur le web, et l’agence en base a un numéro : la personne 
   const r = await T.finirRecherche(JULES, null);
   assert.equal(r.ok, false);
 });
+
+test('le mode Prospection : le tri gratuit, une page lue une fois, chaque agent cherché chez nous, « Appeler » le range pour le mode appel', async () => {
+  const P = await import('./extension-prospection.js');
+  assert.equal(P.parleDeCommerce('Appartement T3 lumineux, 420 000 €'), false);
+  assert.ok(P.parleDeCommerce('Murs commerciaux loués, bail commercial 3/6/9'));
+  assert.equal(P.suivi('JulesB, Nora LORINQUER, Coralie GUILLAUD'), 'JulesB et 2 autres');
+  let lectures = 0;
+  const lire = async () => { lectures += 1; return { commerce: true, bien: 'Murs loués à Lille', agents: [{ prenom: 'Lou', nom: 'Neuf', agence: 'Neuf Immo', telephone: '06 39 98 33 44', email: 'faux@x.example', ville: 'Lille', commerce: true }, { prenom: '', nom: '', agence: 'Riviera Immo', telephone: '04 93 00 00 01', email: '', ville: 'Nice', commerce: true }] }; };
+  const page = { url: 'https://agence.example/1', titre: 'Local commercial à vendre', texte: 'Local commercial à vendre. Lou Neuf 06 39 98 33 44. Riviera Immo 04 93 00 00 01', telephones: [], mails: [] };
+  const lignes = [{ id: 'crm-1', nom: 'Riviera Immo', prenom: '', emails: [], telephone: '0493000001', entreprise: 'Riviera Immo', spoc: 'Nora' }];
+  const r = await P.regarderPage(page, JULES, { lire, lignes });
+  assert.equal(r.agents.length, 2);
+  assert.equal(r.agents[0].email, null, 'un mail absent de la page ne passe pas');
+  assert.equal(r.agents[0].connu, false);
+  assert.match(r.agents[0].phrase, /^Pas chez nous/);
+  assert.equal(r.agents[1].connu, true);
+  assert.match(r.agents[1].phrase, /dans le CRM, suivi par Nora/);
+  await P.regarderPage(page, JULES, { lire, lignes });
+  assert.equal(lectures, 1, 'la même page ne se relit pas');
+  assert.deepEqual(await P.regarderPage({ ...page, url: 'https://x.example/logement', titre: 'Appartement', texte: 'Appartement T3' }, JULES, { lire, lignes }), { commerce: false, tri: true, agents: [] });
+  assert.equal(lectures, 1, 'une page sans commerce ne coûte rien');
+  const a = await P.pourAppeler(r.agents[0], JULES);
+  assert.equal(a.ok, true);
+  assert.equal(a.telephone, '06 39 98 33 44');
+  const fiche = Records.get('AgentImmo', a.agent_id);
+  assert.ok(fiche, 'au carnet, comme au premier appel du mode appel');
+  assert.equal(Records.get('AgenceProspect', a.agence_id).liste_id, T.listeAAppeler(JULES).id);
+  assert.equal((await P.pourAppeler({ nom: 'Sans', agence: 'Personne Immo' }, JULES)).ok, false);
+});

@@ -478,16 +478,82 @@ async function chercherSurLeWeb(cle, tabId, { q, qui }) {
   return r;
 }
 
+// --- Le mode Prospection (9 déc. 2026, Jules : « on se balade sur les sites ; lui on l'a, lui on l'a pas ; appeler ou ajouter au CRM »)
+// La page n'est lue que tant que le panneau est en mode Prospection, et le premier tri (des mots de l'immobilier commercial) se
+// fait ici, sans rien envoyer : une page de logement ou de presse ne part pas à Klocka.
+const COMMERCE = /locaux? commerciaux?|local (commercial|d.activit|professionnel)|murs (commerciaux|de commerce|occup|lou|libres?)|bail commercial|fonds de commerce|cession de (bail|fonds)|droit au bail|pas.de.porte|immobilier (d.entreprise|commercial|professionnel|tertiaire)|bureaux? (a|à) (vendre|louer|c[ée]der)|commerces? (a|à) (vendre|c[ée]der|louer)|entrep[oô]ts?|investissement locatif commercial|rendement (brut|net)/i;
+const cleProspection = (url) => `prospection:${String(url || "").split("#")[0]}`;
+async function prospecter(tabId, { refaire = false } = {}) {
+  const url = await pageWeb(tabId);
+  if (!url) return { etat: "hors" };
+  if (url === INCONNUE || !(await api.permissions?.contains?.({ origins: SITES_WEB }).catch(() => true))) return { etat: "acces" };
+  const k = cleProspection(url);
+  const { [k]: garde } = await etats.get(k);
+  if (garde && !refaire && garde.etat !== "erreur") return garde;
+  let page = null;
+  try { page = (await api.scripting.executeScript({ target: { tabId }, func: extraireLaPage }))[0]?.result || null; } catch { /* page fermée aux extensions */ }
+  if (!page?.texte) return { etat: "vide", url };
+  if (!COMMERCE.test(`${page.titre}\n${page.texte}\n${page.donnees}`)) { const r = { etat: "fait", url, commerce: false, agents: [] }; await etats.set({ [k]: r }); return r; }
+  await etats.set({ [k]: { etat: "lecture", url } });
+  try {
+    const r = { etat: "fait", ...(await klocka("/api/extension/prospection/page", { methode: "POST", corps: { page } })), url };
+    await etats.set({ [k]: r });
+    return r;
+  } catch (e) { const r = { etat: "erreur", url, erreur: e.message }; await etats.set({ [k]: r }); return r; }
+}
+/** Une carte qui change (numéro trouvé, rangé, ajouté) : gardée avec la page, le panneau la redessine. */
+async function majCarte(url, i, patch) {
+  const k = cleProspection(url);
+  const { [k]: g } = await etats.get(k);
+  if (!g?.agents?.[i]) return;
+  const agents = g.agents.map((a, j) => (j === i ? { ...a, ...patch } : a));
+  await etats.set({ [k]: { ...g, agents } });
+}
+async function pourProspection(msg, tabIdPanneau) {
+  const tabId = msg.tabId;
+  if (msg.quoi === "prospection:lire") return prospecter(tabId, { refaire: !!msg.refaire });
+  const k = cleProspection(msg.url);
+  const { [k]: g } = await etats.get(k);
+  const a = g?.agents?.[msg.i];
+  if (!a) return { error: "Cette carte n'est plus à jour : relis la page." };
+  const corps = { agent: a, lien: msg.url };
+  if (msg.quoi === "prospection:appeler") {
+    const r = await klocka("/api/extension/prospection/appeler", { methode: "POST", corps });
+    await majCarte(msg.url, msg.i, { range: true, phrase: `Rangé dans la liste ${r.liste || "d'appels"} de la Prospection.`, appel: `${r.telephone} copié : l'appel est dans sa fenêtre.` });
+    const { base } = await reglages();
+    const n = (x, d) => (Number.isFinite(Number(x)) ? Math.round(Number(x)) : d);
+    await api.windows.create({ url: `${base.replace(/\/+$/, "")}/AppelFenetre?le=${Date.now()}&agence=${encodeURIComponent(r.agence_id)}&agent=${encodeURIComponent(r.agent_id || "")}`, type: "popup", width: n(msg.largeur, 1200), height: n(msg.hauteur, 860), ...(msg.gauche != null && msg.haut != null ? { left: n(msg.gauche, 0), top: n(msg.haut, 0) } : {}) });
+    return r;
+  }
+  if (msg.quoi === "prospection:plus_tard") { const r = await klocka("/api/extension/prospection/appeler", { methode: "POST", corps }); await majCarte(msg.url, msg.i, { range: true, phrase: `Rangé pour plus tard, dans la liste ${r.liste || "d'appels"}.` }); return r; }
+  if (msg.quoi === "prospection:crm") {
+    const r = await klocka("/api/extension/prospection/crm", { methode: "POST", corps });
+    if (!r.mission) return { error: r.dire };
+    await majCarte(msg.url, msg.i, { crm_en_cours: true });
+    await ouvrirMission({ id: r.mission, chemin: `/TableauDeBord?mission=${encodeURIComponent(r.mission)}`, cle: cleChat(0, "libre"), lieu: "libre", source: tabId, web: true, tache: r.tache, carte: { url: msg.url, i: msg.i } });
+    return { ok: true };
+  }
+  if (msg.quoi === "prospection:chercher") {
+    const { recherche } = await klocka("/api/extension/prospection/chercher", { methode: "POST", corps });
+    await majCarte(msg.url, msg.i, { cherche: true });
+    const r = await chercherSurLeWeb(cleChat(0, "libre"), tabId, recherche);
+    await travail(cleChat(0, "libre"), null);
+    await majCarte(msg.url, msg.i, r?.trouve ? { ...r.trouve, cherche: false, trouve_sur_le_web: true } : { cherche: false, rien_trouve: true });
+    return r;
+  }
+  return { error: `Inconnu : ${msg.quoi}${tabIdPanneau ? "" : ""}` };
+}
+
 // --- Les missions : Klocka ouvert dans un onglet, le pilote y travaille, sa réponse revient ici ------------------------------------
 const cleMission = (tabId) => `mission:${tabId}`;
 async function missionOuverte(id) { const tout = await etats.get(null); return Object.entries(tout || {}).some(([k, v]) => k.startsWith("mission:") && v?.id === id); }
 
-async function ouvrirMission({ id, chemin, cle, lieu, source = null, web = false, tache = null }) {
+async function ouvrirMission({ id, chemin, cle, lieu, source = null, web = false, tache = null, carte = null }) {
   const { base } = await reglages();
   const t = source ? await api.tabs.get(source).catch(() => null) : null;
   // La mission est posée avant l'adresse : la page qui se charge trouve qui l'attend.
   const onglet = await api.tabs.create({ url: "about:blank", active: true, ...(t ? { index: t.index + 1, windowId: t.windowId } : {}) });
-  await etats.set({ [cleMission(onglet.id)]: { id, cle, lieu, le: Date.now(), source: t?.id ?? null, url: t?.url || null, web, tache } });
+  await etats.set({ [cleMission(onglet.id)]: { id, cle, lieu, le: Date.now(), source: t?.id ?? null, url: t?.url || null, web, tache, carte } });
   await etape(cle, "J'ouvre Klocka");
   await api.tabs.update(onglet.id, { url: `${base.replace(/\/+$/, "")}${chemin}` });
 }
@@ -512,8 +578,14 @@ async function pourMission(msg, tabId) {
     // Parti ailleurs entre-temps : on ne lui change pas son écran.
     const ici = await api.tabs.get(tabId).catch(() => null);
     if (ici?.active) await api.tabs.update(t.id, { active: true });
-    if (m.web) await page(t.id, { quoi: "annonce:fin", texte: msg.texte, tache: m.tache }).catch(() => {});
+    // La carte de fin sur la page ; posée d'abord si la page ne l'a pas encore (le mode Prospection ne lit qu'en silence).
+    if (m.web) {
+      const fin = { quoi: "annonce:fin", texte: m.carte ? `${msg.texte}\nOn l'appelle maintenant ? Le bouton est dans le panneau.` : msg.texte, tache: m.tache };
+      await page(t.id, fin).catch(async () => { await api.scripting.executeScript({ target: { tabId: t.id }, files: ["apparence.js", "calque.js", "annonce.js"] }); await page(t.id, fin); }).catch(() => {});
+    }
   } else if (m.web && t) await page(t.id, { quoi: "annonce:fermer" }).catch(() => {});
+  // Ajouté au CRM depuis le mode Prospection : la carte le dit, et propose de l'appeler maintenant.
+  if (m.carte && msg.etat === "fini") await majCarte(m.carte.url, m.carte.i, { crm_en_cours: false, ajoute_crm: true, connu: false, phrase: "Ajouté au CRM à l'instant." });
 }
 
 /** L'onglet de Klocka fermé avant la fin : on le dit, et la page d'origine est rendue. */
@@ -786,6 +858,11 @@ const suite = (tabId, faire) => files.set(tabId, (files.get(tabId) || Promise.re
 api.runtime.onMessage.addListener((msg, de, rendre) => {
   if (typeof msg?.quoi === "string" && msg.quoi.startsWith("drive:")) { pourDrive(msg, de?.tab?.id).then(rendre, (e) => rendre({ error: e?.message || String(e) })); return true; }
   if (["mission:etape", "mission:fin"].includes(msg?.quoi)) { if (de?.tab?.id != null) suite(de.tab.id, () => pourMission(msg, de.tab.id)); return undefined; }
+  if (typeof msg?.quoi === "string" && msg.quoi.startsWith("prospection:")) {
+    if (de?.url && !de.url.startsWith(api.runtime.getURL(""))) { rendre({ error: "Refusé." }); return false; }
+    pourProspection(msg).then(rendre, (e) => rendre({ error: e?.message || String(e) }));
+    return true;
+  }
   if (msg?.quoi === "annonce:arreter") { enCours.get(de?.tab?.id)?.abort(); return undefined; }
   if (msg?.quoi === "yousign:preparer") { preparerYousign(msg, de).then(rendre, (e) => rendre({ error: e?.message || String(e) })); return true; }
   if (msg?.quoi === "yousign:tache") { tacheYousign(de?.tab?.id, msg.prendre === true).then(rendre, () => rendre(null)); return true; }

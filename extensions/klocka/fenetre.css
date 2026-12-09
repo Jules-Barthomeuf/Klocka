@@ -327,6 +327,8 @@ body.panneau.dans-un-mode .marque { left: 42px; }
 html:has(body.fondu) { background: var(--fond-navigateur, transparent) !important; }
 body.fondu { background: transparent !important; }
 body.fondu .entete { border-bottom-color: transparent; }
+/* Le panneau de Firefox en sombre (9 déc. 2026, Jules) : noir franc, sans halo. */
+html:has(body.noir), body.noir { background: #000 !important; }
 /* Le mode Prospection (9 déc. 2026) : une carte par agent de la page ; le point vert s'il n'est pas chez nous, gris s'il y est. */
 .prospection-bien { margin: 4px 14px 0; }
 .carte-agent { margin: 8px 12px 0; border: 0; border-radius: 16px; background: var(--ctl); padding: 12px 14px; }

@@ -963,7 +963,13 @@ if (seule || dansPage || panneau) document.body.classList.add("seule");
 document.body.classList.toggle("panneau", panneau);
 // Le fond transparent du panneau : voir fenetre.css.
 const sombre = window.matchMedia("(prefers-color-scheme: dark)");
-const fondre = () => document.body.classList.toggle("fondu", panneau && sombre.matches === (apparence.theme === "sombre"));
+// Dans Firefox, le panneau garde son propre fond, noir en sombre (9 déc. 2026, Jules : « dans Firefox, je veux aussi que le
+// fond de l'extension soit noir ») : il ne prend plus la couleur de la barre latérale du thème.
+const FIREFOX = /Firefox\//.test(navigator.userAgent);
+const fondre = () => {
+  document.body.classList.toggle("fondu", panneau && !FIREFOX && sombre.matches === (apparence.theme === "sombre"));
+  document.body.classList.toggle("noir", panneau && FIREFOX && apparence.theme === "sombre");
+};
 // Firefox met son fond standard derrière une page transparente, pas la couleur du thème choisi : on la lui demande. Un thème
 // à deux versions (Alpenglow) annonce parfois la claire quand la sombre s'affiche : une couleur où le texte ne se lirait pas
 // est ignorée, et le fond standard reste.
@@ -983,9 +989,9 @@ const teinterFond = async () => {
   if (garde) document.documentElement.style.setProperty("--fond-navigateur", css);
   else document.documentElement.style.removeProperty("--fond-navigateur");
 };
-if (panneau) { teinterFond(); api.theme?.onUpdated?.addListener(() => teinterFond()); }
+if (panneau && !FIREFOX) { teinterFond(); api.theme?.onUpdated?.addListener(() => teinterFond()); }
 sombre.addEventListener("change", fondre);
-api.storage.onChanged.addListener((c) => { if (c.apparence) { fondre(); if (panneau) teinterFond(); } });
+api.storage.onChanged.addListener((c) => { if (c.apparence) { fondre(); if (panneau && !FIREFOX) teinterFond(); } });
 fondre();
 if (panneau) {
   // La fenêtre du panneau : un onglet choisi dans une autre ne le concerne pas.

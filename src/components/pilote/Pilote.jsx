@@ -55,7 +55,9 @@ export default function Pilote() {
       const c = new AbortController();
       controleur.current = c;
       const maj = (patch) => setS((avant) => ({ ...avant, ...patch }));
-      setS({ ...REPOS, etat: "marche", annonce: true, texte: "Je m'en occupe", x: window.innerWidth / 2, y: window.innerHeight * 0.62 });
+      // Déjà annoncée pour ce message par l'extension (« annonce=0 », 9 déc. 2026) : le pilote commence tout de suite.
+      const annoncer = !plan.sans_annonce;
+      setS({ ...REPOS, etat: "marche", annonce: annoncer, texte: "Je m'en occupe", x: window.innerWidth / 2, y: window.innerHeight * 0.62 });
       const outils = {
         gestes: creerGestes({ signal: c.signal, montrer: maj }),
         dire: (texte) => { maj({ texte }); direAExtension(plan, "etape", { texte }); },
@@ -65,9 +67,11 @@ export default function Pilote() {
       };
       try {
         // L'annonce d'abord, en grand : on comprend que l'écran va bouger tout seul.
-        await outils.gestes.pause(1700);
-        maj({ annonce: false });
-        await outils.gestes.pause(250);
+        if (annoncer) {
+          await outils.gestes.pause(1700);
+          maj({ annonce: false });
+          await outils.gestes.pause(250);
+        }
         const rendu = await tache.faire(plan, outils);
         const fin = typeof rendu === "string" ? { texte: rendu } : rendu;
         maj({ etat: "fini", texte: plan.suivi ? enBref(fin.texte) : fin.texte, cadre: null });
@@ -104,9 +108,10 @@ export default function Pilote() {
     if (EN_APERCU || p.get("verser") !== "1" || !deal || prise.current === `verser:${deal}`) return;
     prise.current = `verser:${deal}`;
     const suivi = p.get("suivi");
-    p.delete("verser"); p.delete("suivi");
+    const sans_annonce = p.get("annonce") === "0";
+    p.delete("verser"); p.delete("suivi"); p.delete("annonce");
     aller.current({ pathname, search: p.toString() }, { replace: true });
-    window.dispatchEvent(new CustomEvent("klocka:piloter", { detail: { tache: "dataroom", deal_id: deal, suivi } }));
+    window.dispatchEvent(new CustomEvent("klocka:piloter", { detail: { tache: "dataroom", deal_id: deal, suivi, sans_annonce } }));
   }, [pathname, search]);
   useEffect(() => {
     const id = EN_APERCU ? null : new URLSearchParams(search).get("piloter");
@@ -114,10 +119,11 @@ export default function Pilote() {
     prise.current = id;
     const reste = new URLSearchParams(search);
     const suivi = reste.get("suivi");
-    reste.delete("piloter"); reste.delete("suivi");
+    const sans_annonce = reste.get("annonce") === "0";
+    reste.delete("piloter"); reste.delete("suivi"); reste.delete("annonce");
     aller.current({ pathname, search: reste.toString() }, { replace: true });
     base44.request("POST", `/api/offres/${encodeURIComponent(id)}/pilote`)
-      .then((r) => { if (r?.plan) window.dispatchEvent(new CustomEvent("klocka:piloter", { detail: { ...r.plan, suivi } })); else aller.current(`/Offres?loi=${encodeURIComponent(id)}`); })
+      .then((r) => { if (r?.plan) window.dispatchEvent(new CustomEvent("klocka:piloter", { detail: { ...r.plan, suivi, sans_annonce } })); else aller.current(`/Offres?loi=${encodeURIComponent(id)}`); })
       .catch(() => aller.current(`/Offres?loi=${encodeURIComponent(id)}`));
   }, [pathname, search]);
 
@@ -127,10 +133,11 @@ export default function Pilote() {
     const id = EN_APERCU ? null : p.get("mission");
     if (!id || prise.current === `mission:${id}`) return;
     prise.current = `mission:${id}`;
-    p.delete("mission");
+    const sans_annonce = p.get("annonce") === "0";
+    p.delete("mission"); p.delete("annonce");
     aller.current({ pathname, search: p.toString() }, { replace: true });
     base44.request("POST", `/api/extension/missions/${encodeURIComponent(id)}/prendre`)
-      .then((r) => { if (r?.plan) window.dispatchEvent(new CustomEvent("klocka:piloter", { detail: { ...r.plan, suivi: id } })); })
+      .then((r) => { if (r?.plan) window.dispatchEvent(new CustomEvent("klocka:piloter", { detail: { ...r.plan, suivi: id, sans_annonce } })); })
       .catch((e) => direAExtension({ suivi: id }, "fin", { etat: "echec", texte: e?.message || "Klocka n'a pas répondu." }));
   }, [pathname, search]);
 

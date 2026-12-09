@@ -322,7 +322,21 @@ async function garderDiscussion(cle, lieu) {
   } });
 }
 
+// L'annonce « Klocka prend le contrôle de votre écran », une fois par message (9 déc. 2026, Jules : « ça l'affiche trop ; on
+// change de page, ça le remet ; une fois par message ») : la page lue, la recherche, l'onglet Klocka, le Drive et Yousign
+// demandent ici avant de l'afficher. Sans message depuis dix minutes (Yousign lancé de Klocka), elle revient.
+const CLE_ANNONCE = "annonce:message";
+const nouveauMessage = () => etats.set({ [CLE_ANNONCE]: { le: Date.now(), vue: false } });
+async function uneAnnonce() {
+  const { [CLE_ANNONCE]: a } = await etats.get(CLE_ANNONCE);
+  const frais = a && Date.now() - a.le < 10 * 60000;
+  if (frais && a.vue) return false;
+  await etats.set({ [CLE_ANNONCE]: { le: frais ? a.le : Date.now(), vue: true } });
+  return true;
+}
+
 async function repondreAssistant(tabId, lieu, cle, avant, texte, lirePage = false) {
+  await nouveauMessage();
   await travail(cle, "Je regarde…");
   let brouillon = null;
   let mission = null;
@@ -510,6 +524,7 @@ async function majCarte(url, i, patch) {
   await etats.set({ [k]: { ...g, agents } });
 }
 async function pourProspection(msg, tabIdPanneau) {
+  if (["prospection:appeler", "prospection:crm", "prospection:chercher"].includes(msg.quoi)) await nouveauMessage();
   const tabId = msg.tabId;
   if (msg.quoi === "prospection:lire") return prospecter(tabId, { refaire: !!msg.refaire });
   const k = cleProspection(msg.url);
@@ -555,7 +570,9 @@ async function ouvrirMission({ id, chemin, cle, lieu, source = null, web = false
   const onglet = await api.tabs.create({ url: "about:blank", active: true, ...(t ? { index: t.index + 1, windowId: t.windowId } : {}) });
   await etats.set({ [cleMission(onglet.id)]: { id, cle, lieu, le: Date.now(), source: t?.id ?? null, url: t?.url || null, web, tache, carte } });
   await etape(cle, "J'ouvre Klocka");
-  await api.tabs.update(onglet.id, { url: `${base.replace(/\/+$/, "")}${chemin}` });
+  // Déjà annoncée pour ce message (la page lue, la recherche) : le pilote commence sans elle.
+  const sans = (await uneAnnonce()) ? "" : `${chemin.includes("?") ? "&" : "?"}annonce=0`;
+  await api.tabs.update(onglet.id, { url: `${base.replace(/\/+$/, "")}${chemin}${sans}` });
 }
 
 /** Ce que dit le pilote, depuis SON onglet : où il en est, puis sa réponse. */
@@ -864,6 +881,7 @@ api.runtime.onMessage.addListener((msg, de, rendre) => {
     return true;
   }
   if (msg?.quoi === "annonce:arreter") { enCours.get(de?.tab?.id)?.abort(); return undefined; }
+  if (msg?.quoi === "annonce:une-fois") { uneAnnonce().then((montrer) => rendre({ montrer }), () => rendre({ montrer: true })); return true; }
   if (msg?.quoi === "yousign:preparer") { preparerYousign(msg, de).then(rendre, (e) => rendre({ error: e?.message || String(e) })); return true; }
   if (msg?.quoi === "yousign:tache") { tacheYousign(de?.tab?.id, msg.prendre === true).then(rendre, () => rendre(null)); return true; }
   if (msg?.quoi === "visio:api") { visioApi(msg).then(rendre); return true; }

@@ -86,6 +86,9 @@
       },
       /** L'annonce, en grand, avant le premier geste. `attendre` : le temps de la lire. */
       async annoncer(attendre) {
+        // Une fois par message : le fond dit si elle a déjà été montrée (fond.js, uneAnnonce).
+        const r = await api.runtime.sendMessage({ quoi: "annonce:une-fois" }).catch(() => null);
+        if (r?.montrer === false) return;
         const x = el("div", "annonce");
         x.append(el("div", "tour lueur"), el("div", "tour filet"), el("b", "", "Klocka prend le contrôle de votre écran"), el("span", "", "Échap pour l'arrêter à tout moment."));
         ombre.append(x);

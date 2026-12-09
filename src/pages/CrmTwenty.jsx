@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ArrowDown, ArrowLeft, ArrowLeftRight, ArrowRight, ArrowUp, Briefcase, Building, CalendarDays, Check, ChevronDown, ChevronRight, ChevronUp, ChevronsLeft, ChevronsRight, CircleUser, Columns3, Copy, Download, ExternalLink, EyeOff, FileText, Handshake, ListFilter, Loader2, Lock, Maximize2, Megaphone, Minimize2, Minus, Moon, MoreHorizontal, PanelLeft, Paperclip, Pencil, Phone, Plus, Rows3, Search, Send, Settings2, Sun, Target, Trash2, UserCheck, Users, X } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/avis";
+import { appelerDepuisLaPage } from "@/lib/portable";
 import Chargement from "@/components/ui/Chargement";
 import { montant } from "../../server/montants.js";
 import { CLASSES_STATUT, couleurStatut } from "@/lib/couleur-statut";
@@ -389,14 +390,15 @@ function Crayon({ onClick, libelle }) {
 }
 
 /** Une valeur qui se corrige d'un clic : dans la case pour un texte, un nombre, un mail ; sinon la fenêtre dessous. */
-function Corrigeable({ c, valeur, liens, onEnregistrer, onMail, onSuite = null, className = "", children }) {
+function Corrigeable({ c, valeur, liens, onEnregistrer, onMail, onSuite = null, qui = null, className = "", children }) {
   const [ouvert, setOuvert] = useState(false);
   const [large, setLarge] = useState(false);
   const fini = (v) => { setOuvert(false); if (v !== undefined) onEnregistrer(c.nom, v); if (v !== undefined && !enPlace(c, valeur)) onSuite?.(); };
   const vu = affiche(c, valeur, liens);
   const { ancre, entrer, sortir, bulle } = useTexteEntier(c.personnes ? "" : vu);
   const lien = vu && (c.type === "EMAILS" ? { onClick: (e) => { e.stopPropagation(); onMail?.(vu); } }
-    : c.type === "PHONES" ? { href: `tel:${vu.replace(/\s/g, "")}` } : c.type === "LINKS" ? { href: valeur.primaryLinkUrl, target: "_blank", rel: "noreferrer" } : null);
+    // Appeler (9 déc. 2026) : le numéro part sur le portable de la personne ; sur un téléphone, il appelle tout de suite.
+    : c.type === "PHONES" ? { onClick: (e) => { e.stopPropagation(); appelerDepuisLaPage(vu, qui); } } : c.type === "LINKS" ? { href: valeur.primaryLinkUrl, target: "_blank", rel: "noreferrer" } : null);
   const ici = enPlace(c, valeur);
   // Une valeur coupée par la largeur de la colonne ne se corrige pas dans la case, où l'on n'en verrait pas plus : elle
   // s'ouvre dans la fenêtre dessous, assez large pour la lire en entier (28 nov. 2026, Jules).
@@ -685,7 +687,7 @@ function Fiche({ objet, objets, id, onFermer, onOuvrir, onMail }) {
                 <div key={c.nom} className="grid grid-cols-[minmax(110px,40%)_1fr] items-stretch border-t border-trait first:border-t-0">
                   <dt className="flex items-center px-4 py-2.5 text-[13px] text-ardoise">{c.libelle}</dt>
                   <dd className="m-0 flex min-w-0 text-[14px] text-encre">
-                    <Corrigeable c={c} valeur={f[c.nom]} liens={data.liens} onEnregistrer={(champ, valeur) => changer.mutate({ champ, valeur })} onMail={(a) => onMail({ a, objet: objet.singulier, id, nom })}
+                    <Corrigeable c={c} valeur={f[c.nom]} liens={data.liens} qui={nom} onEnregistrer={(champ, valeur) => changer.mutate({ champ, valeur })} onMail={(a) => onMail({ a, objet: objet.singulier, id, nom })}
                       className="flex min-h-full min-w-0 flex-1 items-center px-3 py-2.5">
                       {(vu, lien) => (vu ? (
                         <span className="line-clamp-4 min-w-0 whitespace-pre-line break-words">

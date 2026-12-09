@@ -41,10 +41,20 @@ export async function numeroAuPortable(telephone, qui = null) {
   if (!telephone) return;
   try {
     const r = await base44.request("POST", "/api/portable/appeler", { body: { telephone, qui } });
-    if (r?.envoye) toast.success("Le numéro est sur ton portable : touche la notification pour appeler.");
+    if (r?.envoye) { toast.success("Le numéro est sur ton portable : touche la notification pour appeler."); return r.envoye; }
     else if (!ditSansPortable) {
       ditSansPortable = true;
       toast("Pour recevoir le numéro sur ton portable : ouvre Klocka sur ton téléphone, depuis l'écran d'accueil, et active « Recevoir les appels ».");
     }
   } catch { /* l'appel continue comme avant */ }
+  return 0;
+}
+
+/** Un numéro du CRM (9 déc. 2026) : sur le téléphone, il appelle ; sur l'ordinateur, il part sur le portable, sinon l'appel
+ *  de l'ordinateur comme avant (FaceTime, Lien avec le mobile). */
+export async function appelerDepuisLaPage(telephone, qui = null) {
+  const tel = String(telephone || "").replace(/[^\d+]/g, "");
+  if (!tel) return;
+  if (window.matchMedia?.("(pointer: coarse)").matches) { window.location.href = `tel:${tel}`; return; }
+  if (!(await numeroAuPortable(telephone, qui))) window.location.href = `tel:${tel}`;
 }

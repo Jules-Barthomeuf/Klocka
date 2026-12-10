@@ -329,7 +329,7 @@ export default function SuiviAppels({ dansProspection = false }) {
     <div className={`${dansProspection ? "text-encre" : "min-h-screen text-encre"} ${PAGE_SUIVI}`}>
       <div className={dansProspection ? "" : "mx-auto max-w-[1500px] px-5 py-[22px] md:px-8"}>
         {!dansProspection && <>
-          <TitrePage titre="Appels et relances" className="mb-3 md:!pr-[112px]" actions={<BoutonOutil disabled={zero.isPending} onClick={() => { if (window.confirm("Remettre le suivi des appels à zéro ? Il comptera à partir de maintenant. Rien n'est effacé : « Tout afficher » revient en arrière.")) zero.mutate("remettre-a-zero"); }}>Remettre à zéro</BoutonOutil>} />
+          <TitrePage titre="Appels et relances" className="mb-3 md:!pr-[112px]" actions={<><BoutonOutil onClick={() => { window.location.href = "/api/monitoring/appels/csv"; }} title="Tous les appels, toutes leurs données : transcription, mails, SMS, fiche de l'agent…">Télécharger le CSV</BoutonOutil><BoutonOutil disabled={zero.isPending} onClick={() => { if (window.confirm("Remettre le suivi des appels à zéro ? Il comptera à partir de maintenant. Rien n'est effacé : « Tout afficher » revient en arrière.")) zero.mutate("remettre-a-zero"); }}>Remettre à zéro</BoutonOutil></>} />
           <OngletsSuivi className="mb-4" />
         </>}
 

@@ -6,38 +6,38 @@ Ce fichier existe pour qu'une session de travail connaisse l'usage réel avant d
 
 ## Qui travaille
 
-6 personnes, 6 514 pages ouvertes, 0 demandes à l'assistant, 29 actions exécutées.
+6 personnes, 6 490 pages ouvertes, 0 demandes à l'assistant, 29 actions exécutées.
 
 | Personne | Pages | IA | Actions | Vu le |
 | --- | ---: | ---: | ---: | --- |
-| jules.b@klocka.immo (équipe) | 4 935 | 0 | 24 | 10/12/2026 |
-| admin.stress@test.local (équipe) | 1 088 | 0 | 2 | 07/12/2026 |
+| jules.b@klocka.immo (équipe) | 4 902 | 0 | 24 | 10/12/2026 |
+| admin.stress@test.local (équipe) | 1 078 | 0 | 2 | 10/12/2026 |
 | admin@klocka.local (équipe) | 374 | 0 | 2 | 09/12/2026 |
 | test.mandataire@kpartners.fr | 101 | 0 | 0 | 03/12/2026 |
-| client.stress@test.local | 16 | 0 | 0 | 05/12/2026 |
+| client.stress@test.local | 35 | 0 | 0 | 10/12/2026 |
 | nora.l@klocka.immo | 0 | 0 | 1 | — |
 
 ## Les pages qui comptent
 
 L'ordre est celui de l'usage, pas celui du menu. Une page en tête mérite le soin qu'on donne à ce qui sert tous les jours ; une page absente de cette liste n'est pas ouverte.
 
-- **Analyse** — 2 182 (33 %)
-- **Dashboard** — 867 (13 %)
+- **Analyse** — 2 182 (34 %)
+- **Dashboard** — 884 (14 %)
 - **AdminProjets** — 733 (11 %)
 - **Prospection** — 558 (9 %)
-- **CrmTwenty** — 486 (7 %)
-- **ProjetDetail** — 187 (3 %)
+- **CrmTwenty** — 483 (7 %)
+- **ProjetDetail** — 189 (3 %)
+- **SimulateurRentabilite** — 168 (3 %)
 - **Productivite** — 153 (2 %)
-- **SimulateurRentabilite** — 146 (2 %)
-- **Home** — 124 (2 %)
+- **Home** — 123 (2 %)
 - **Personnalisation** — 120 (2 %)
 - **Statistiques** — 79 (1 %)
 - **CoutsIA** — 54 (1 %)
-- Le reste, sous 1 % : Monitoring, Outils, PlancheCrm, Formation, PlancheAnalyse, AdminSuggestions, SuiviTransactions, KData, PlancheCashFlow, KPatrimoine, SuiviAppels, Jeux, PlancheDossiers, MandataireBiens, AdminPresentations, MandataireProspection, PlancheVerre, Offres, PlancheProjet, AdminModeles, KVacance, Emailing, MandataireClients, KTransactions, PlancheJeux, Tokimo, MemoireKlocka, KZoning, PlancheFiche, PlancheAppel, PlancheVacance, SuiviExtension, PlancheDossier, PlancheChronologie, KExpertise, SuiviSimulateur, Ressources, AdminBanque, AdminUtilisateurs, KProspective, AppelFenetre, PlancheRichesse, MesPresentations, KFoncier, MandataireTableauDeBord, AccesPages, PlancheMarche, KEstimation, Appeler, Semaine, MonCompte, MesProjets, Productivit%C3%A9, PlancheDataRoom, VisioEssai, Nouveautes, PlancheAttente, MandataireDossier, MandataireDocuments, PlancheCartesDeal, SuiviAeo, MandatsMandataires, Suggestions, Feedback, Producitivt%C3%A9, MandataireMarche, MandataireEstimation, PlancheLocataire, ValeurLocative, PlancheKanban, Appels, PlancheTableau, PlancheApresAppel, MandataireProjets, MandataireMandat, PlancheProjets, SimulateurPublic, PlancheImport, Parametres, OffMarket, TokimoAdmin, AdminClients, PlancheAutres, PlancheSuiviPieces, PlancheCartes, Users, Assistant, ALX, SuiviReunion, PlancheCarte, MandataireOffMarket, SuiviCorrections
+- Le reste, sous 1 % : Monitoring, Outils, PlancheCrm, Formation, PlancheAnalyse, SuiviTransactions, AdminSuggestions, PlancheCashFlow, KPatrimoine, SuiviAppels, Jeux, PlancheDossiers, MandataireBiens, AdminPresentations, PlancheVerre, Offres, MandataireProspection, PlancheProjet, Emailing, KData, AdminModeles, MandataireClients, PlancheJeux, Tokimo, MemoireKlocka, SuiviSimulateur, PlancheFiche, PlancheAppel, PlancheVacance, SuiviExtension, PlancheDossier, PlancheChronologie, Ressources, AdminBanque, AdminUtilisateurs, MesProjets, AppelFenetre, PlancheRichesse, MesPresentations, MandataireTableauDeBord, AccesPages, PlancheMarche, KZoning, Appeler, Semaine, MonCompte, Productivit%C3%A9, PlancheDataRoom, VisioEssai, Nouveautes, PlancheAttente, MandataireDossier, MandataireDocuments, PlancheCartesDeal, SuiviAeo, MandatsMandataires, Suggestions, Feedback, Producitivt%C3%A9, MandataireMarche, MandataireEstimation, PlancheLocataire, PlancheKanban, Appels, PlancheTableau, KExpertise, PlancheApresAppel, MandataireProjets, MandataireMandat, PlancheProjets, SimulateurPublic, PlancheImport, Parametres, OffMarket, TokimoAdmin, AdminClients, PlancheAutres, PlancheSuiviPieces, PlancheCartes, Users, Assistant, ALX, SuiviReunion, PlancheCarte, KFoncier, KTransactions, MandataireOffMarket, SuiviCorrections
 
 ## Ce que l'IA coûte
 
-457,88 € sur la période, 5 413 appels, 231 139 k jetons. 94 % part en tâche de fond, sans que personne clique. 3 % des jetons d'entrée sont servis par le cache, à un dixième du prix.
+457,88 € sur la période, 5 414 appels, 231 143 k jetons. 94 % part en tâche de fond, sans que personne clique. 3 % des jetons d'entrée sont servis par le cache, à un dixième du prix.
 
 | Geste | Prix courant | Volume | Total | Durée |
 | --- | ---: | ---: | ---: | ---: |
@@ -56,7 +56,7 @@ L'ordre est celui de l'usage, pas celui du menu. Une page en tête mérite le so
 
 Le prix courant est la médiane : un dossier hors norme ne doit pas fausser ce qu'on paie d'habitude.
 
-Pas encore rangé dans un geste, à classer dans `server/llm-couts.js` : essai cerveau (0,05 €) · POST /api/admin/presentations-bancaires (0,0096 €) · simulateur (0,0054 €) · essai (0,0013 €) · essai portrait (0,0001 €) · POST /api/fiche-dossier/enregistrements/:id/morceau (0 €).
+Pas encore rangé dans un geste, à classer dans `server/llm-couts.js` : essai cerveau (0,05 €) · POST /api/admin/presentations-bancaires (0,0096 €) · simulateur (0,0060 €) · essai (0,0013 €) · essai portrait (0,0001 €) · POST /api/fiche-dossier/enregistrements/:id/morceau (0 €).
 
 ## Les leviers sur la dépense
 
@@ -80,7 +80,7 @@ Pour qui : Jules 24 · Admin 4 · Nora 1.
 
 ## Ce qu'il faut en retenir
 
-- L'écran de travail, c'est **Analyse** : 33 % des pages ouvertes. Une régression y coûte plus cher qu'ailleurs.
+- L'écran de travail, c'est **Analyse** : 34 % des pages ouvertes. Une régression y coûte plus cher qu'ailleurs.
 - Le geste le plus cher est « lire le site d'une agence (et le trouver s'il manque) » à 0,0061 € par agence : tout ce qui évite de le refaire vaut mieux qu'une optimisation de jetons.
 - 94 % de la dépense part sans personne devant l'écran : la veille et les tâches de fond se règlent, elles ne se surveillent pas.
 

@@ -132,6 +132,16 @@ export function monterProspection(app) {
     ok(res, await (await CT()).controlerEtEnvoyer({ envoyer: req.body?.envoyer !== false, testeur: user.email }));
   }));
   // Le Suivi des appels : l'usage de chacun en Prospection, Relances et Rappel (9 oct. 2026).
+  // Le CSV de tous les appels, toutes leurs données (10 déc. 2026, Jules : « juste un bouton Télécharger le CSV »).
+  app.get('/api/monitoring/appels/csv', wrap(async (req, res) => {
+    if (!admin(req, res)) return;
+    const { csvAppels } = await import('../export-appels.js');
+    const { csv } = csvAppels();
+    const jour = new Date().toISOString().slice(0, 10);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="appels-klocka-${jour}.csv"`);
+    res.send(csv);
+  }));
   app.get('/api/monitoring/appels', wrap(async (req, res) => {
     if (!admin(req, res)) return;
     const { suiviAppels, SOURCES } = await import('../prospection/suivi-appels.js');

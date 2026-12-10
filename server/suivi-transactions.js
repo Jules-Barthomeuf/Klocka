@@ -1,0 +1,440 @@
+// Le Suivi des transactions (9 déc. 2026, Jules : « suivre les projets dans un kanban : quel client est positionné dessus,
+// depuis combien de temps, l'étape, et que chacun ait un compteur d'honoraires si tout va au bout » ; « à droite de Projets
+// mets Suivi ; tu mets les trucs dans Transactions 2026 et 2027, c'est tout marqué »).
+//
+// Lu dans Twenty, sans IA : les objets Transactions 2026 et Transactions 2027. Une colonne par statut, dans l'ordre d'une
+// vente (LOI en cours, Offre acceptée, Financement OK, Compromis, Finalisée) ; ce qui s'est arrêté (avortée, refusée,
+// préemption) à part. Glisser une carte change le statut dans Twenty, et rien d'autre.
+//
+// « Depuis » : Twenty ne garde pas la date d'un changement de statut. Klocka retient, par transaction, le statut vu et le
+// jour où il l'a vu changer (SuiviTransactionEtape) ; la première fois, la date du jalon de l'étape quand elle est écrite
+// (LOI acceptée, compromis, acte), sinon la création dans Monday, sinon dans Twenty.
+//
+// Piloté d'ici (9 déc. 2026, Jules : « on va plus aller dans le CRM, on va tout piloter ici et ce sera juste synchronisé
+// dans le CRM ») : une carte se crée (« + » sous une colonne) et se modifie (sa fiche à droite) depuis le Suivi ; chaque
+// changement est écrit tout de suite dans la transaction de Twenty. Le statut entraîne le groupe (en cours, réalisée,
+// avortée), comme dans le CRM.
+
+import fs from 'node:fs';
+import { Records } from './db.js';
+
+export const OBJETS = [
+  { pluriel: 'transactions2026Liste', singulier: 'transactions2026', annee: 2026 },
+  { pluriel: 'transactions2027Liste', singulier: 'transactions2027', annee: 2027 },
+];
+
+/** Les colonnes, dans l'ordre d'une vente. `null` : une transaction sans statut. */
+export const ETAPES = [
+  { cle: 'LOI_EN_COURS', titre: 'LOI en cours' },
+  { cle: 'OFFRE_ACCEPTEE', titre: 'Offre acceptée' },
+  { cle: 'FINANCEMENT_OK', titre: 'Financement OK' },
+  { cle: 'COMPROMIS', titre: 'Compromis' },
+  { cle: 'FINALISEE', titre: 'Finalisée' },
+];
+export const ARRETS = [
+  { cle: 'AVORTEE', titre: 'Avortée' },
+  { cle: 'OFFRE_REFUSEE', titre: 'Offre refusée' },
+  { cle: 'FINANCEMENT_OUT', titre: 'Financement refusé' },
+  { cle: 'PREEMPTION', titre: 'Préemption' },
+];
+const STATUTS = new Set([...ETAPES, ...ARRETS].map((e) => e.cle));
+
+/** Les champs que le Suivi écrit dans Twenty, et leur type. Rien d'autre ne part. */
+export const CHAMPS = {
+  name: 'TEXT', clients: 'TEXT', proprietes: 'TEXT', agentImmobilier: 'TEXT', apporteur: 'TEXT', personne: 'TEXT', prixAffiche: 'TEXT',
+  prixNegocie: 'NUMBER', honoraires: 'NUMBER', retrocession: 'NUMBER',
+  dateLoiAcceptee: 'DATE', dateCompromis: 'DATE', dateActeAuthentique: 'DATE',
+  statut: 'SELECT',
+};
+
+/** Pure : le groupe de Twenty (celui de Monday) qui va avec un statut. */
+export function groupeDuStatut(statut, annee) {
+  if (statut === 'FINALISEE') return `TRANSACTIONS_REALISEE_${annee}`;
+  if (ARRETS.some((a) => a.cle === statut)) return `TRANSACTION_AVORTEE_${annee}`;
+  return 'TRANSACTIONS_EN_COURS';
+}
+
+/** Pure : les valeurs reçues de l'écran, ramenées aux champs et aux types de Twenty. Erreur 400 sur un statut inconnu. */
+export function valeursPropres(valeurs, annee) {
+  const out = {};
+  for (const [k, v] of Object.entries(valeurs || {})) {
+    const type = CHAMPS[k];
+    if (!type) continue;
+    if (type === 'TEXT') out[k] = String(v ?? '').trim();
+    // Le prix affiché est un texte dans Twenty, écrit en chiffres seuls (« 180000 ») : « 180 000 € » y revient.
+    if (k === 'prixAffiche' && /^[\d\s\u00a0\u202f€]+$/.test(out[k])) out[k] = out[k].replace(/\D/g, '');
+    else if (type === 'NUMBER') {
+      const n = Number(String(v ?? '').replace(/[\s\u00a0\u202f€]/g, '').replace(',', '.'));
+      out[k] = String(v ?? '').trim() === '' || !Number.isFinite(n) ? null : n;
+    } else if (type === 'DATE') out[k] = /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? v : null;
+    else if (type === 'SELECT') {
+      if (v && !STATUTS.has(v)) throw Object.assign(new Error('Statut inconnu.'), { status: 400 });
+      out[k] = v || null;
+    }
+  }
+  if ('statut' in out) out.groupe = groupeDuStatut(out.statut, annee);
+  return out;
+}
+
+/** L'équipe proposée dans « Suivi par » : le SPOC du CRM (crm/equipe.json), écrit avec les noms Monday que la synchro relie. */
+function equipeDuSuivi() {
+  try {
+    const f = JSON.parse(fs.readFileSync(new URL('../crm/equipe.json', import.meta.url), 'utf8'));
+    return (f._spoc || []).map((p) => ({
+      nom: p.nom,
+      valeur: Object.entries(f).find(([k, e]) => !k.startsWith('_') && String(e).toLowerCase() === String(p.email).toLowerCase())?.[0] || p.nom,
+    }));
+  } catch { return []; }
+}
+
+const jour = (t) => {
+  const s = String(t || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : null;
+};
+
+/** Pure : la date écrite de l'étape, quand Twenty la porte. */
+export function dateDeLEtape(t) {
+  switch (t.statut) {
+    case 'OFFRE_ACCEPTEE': return jour(t.dateLoiAcceptee) || jour(t.loiAcceptee);
+    case 'COMPROMIS': return jour(t.dateCompromis) || jour(t.compromis);
+    case 'FINALISEE': return jour(t.dateActeAuthentique) || jour(t.acteDAuthentique);
+    default: return null;
+  }
+}
+
+/** Pure : les personnes qui suivent (« Maxime Pama, Paul De Zulueta »). */
+export const suiveurs = (texte) => String(texte || '').split(/[,;/&]| et /).map((x) => x.trim()).filter(Boolean);
+
+/** Pure : une ligne de Twenty, dite pour le tableau. `depuis` : le jour d'entrée dans l'étape. */
+export function carte(t, objet, depuis) {
+  const honoraires = Number(t.honoraires) || 0;
+  const retrocession = Number(t.retrocession) || 0;
+  // Sans le champ Clients, le client est le nom en tête de la transaction (« VIAULT - LUÇON - 26 » : VIAULT).
+  const clients = String(t.clients || '').trim() || null;
+  const tete = String(t.name || '').split(' - ')[0].trim();
+  return {
+    id: t.id, objet: objet.singulier, annee: objet.annee,
+    nom: t.name || 'Sans nom', nom_crm: t.name || '', clients_crm: clients || '', personne: t.personne || '', prix_affiche: t.prixAffiche || '',
+    prix_negocie: t.prixNegocie ?? null, date_loi: jour(t.dateLoiAcceptee), date_compromis: jour(t.dateCompromis), date_acte: jour(t.dateActeAuthentique),
+    clients: clients || (tete && tete !== t.name ? tete : null), client_du_nom: !clients && !!tete && tete !== t.name, bien: String(t.proprietes || '').trim() || null,
+    agent: t.agentImmobilier || null, apporteur: t.apporteur || null, suivi_par: suiveurs(t.personne),
+    statut: STATUTS.has(t.statut) ? t.statut : null,
+    prix: Number(t.prixNegocie) || Number(String(t.prixAffiche || '').replace(/[^\d.]/g, '')) || null,
+    honoraires, retrocession, net: Math.max(0, honoraires - retrocession),
+    depuis, lien: `/CRM?${new URLSearchParams({ t: objet.singulier, f: t.id })}`,
+  };
+}
+
+// Le dossier de la plateforme d'une transaction (9 déc. 2026, Jules : « nom du client, nom du dossier dans la plateforme :
+// Paul Test, MACSF - Lorient »). Twenty n'a pas de lien vers Klocka : on rapproche par l'adresse, sans IA. Même numéro, un
+// mot de la rue en commun, et la ville de l'un dans l'adresse de l'autre.
+const MOTS_VIDES = new Set(['rue', 'place', 'avenue', 'boulevard', 'bd', 'av', 'pl', 'chemin', 'route', 'quai', 'cours', 'allee', 'impasse', 'du', 'de', 'des', 'la', 'le', 'les', 'et', 'l', 'd', 'france']);
+const mots = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean);
+
+/** Pure : une adresse découpée pour le rapprochement. Null sans numéro. */
+export function cleAdresse(adresse, ville = null) {
+  const m = mots(adresse);
+  const num = m.find((x) => /^\d{1,4}$/.test(x) && !/^\d{5}$/.test(x));
+  if (!num) return null;
+  const rue = m.filter((x) => x.length > 2 && !/^\d+$/.test(x) && !MOTS_VIDES.has(x));
+  return { num, rue: new Set(rue), ville: mots(ville).filter((x) => x.length > 2 && !MOTS_VIDES.has(x)), tous: new Set(m) };
+}
+
+/** Pure : la même adresse ? `a` est celle de la transaction, `b` celle du dossier. */
+export function memeAdresse(a, b) {
+  if (!a || !b || a.num !== b.num) return false;
+  const rueCommune = [...b.rue].some((x) => a.rue.has(x) && !b.ville.includes(x));
+  const villeOk = !b.ville.length || b.ville.every((x) => a.tous.has(x));
+  return rueCommune && villeOk;
+}
+
+/** Les dossiers de la plateforme, avec leur adresse : les dossiers (Deal), puis les projets sans dossier. */
+async function dossiersDeLaPlateforme() {
+  const { adresseDuDeal } = await import('./ak/outils.js');
+  const l = [];
+  const deals = Records.list('Deal').filter((d) => !d.test && d.nom);
+  for (const d of deals) {
+    const a = d.lots?.[0]?.lot?.adresse;
+    const v = a && typeof a === 'object' && 'valeur' in a ? a.valeur : a;
+    const ville = (v && typeof v === 'object' && v.ville) || d.lots?.[0]?.enrichissement?.commune?.nom || null;
+    const cle = cleAdresse(adresseDuDeal(d), ville);
+    if (cle) l.push({ nom: d.nom, cle, lien: `/Analyse?deal_id=${d.id}` });
+  }
+  const parId = new Map(deals.map((d) => [d.id, d]));
+  for (const p of Records.list('Project').filter((x) => !x.archive && x.adresse_complete)) {
+    const deal = parId.get(p.deal_id);
+    const ville = String(p.adresse_complete).split(',').pop().replace(/\d{5}/, '').trim();
+    const cle = cleAdresse(p.adresse_complete, ville);
+    if (cle) l.push({ nom: deal?.nom || p.titre, cle, lien: deal ? `/Analyse?deal_id=${deal.id}` : null });
+  }
+  return l;
+}
+
+/** Pure : le dossier d'une transaction ({ nom, lien }), ou null. */
+export function dossierTrouve(adresseTransaction, dossiers) {
+  const a = cleAdresse(adresseTransaction);
+  const d = a && dossiers.find((x) => memeAdresse(a, x.cle));
+  return d ? { nom: d.nom.replace(/\s*\(copie\)\s*$/i, '').trim(), lien: d.lien || null } : null;
+}
+
+/** Pure : le nom du dossier d'une transaction, ou null. */
+export const dossierDe = (adresseTransaction, dossiers) => dossierTrouve(adresseTransaction, dossiers)?.nom || null;
+
+/** Le jour d'entrée dans l'étape, retenu par Klocka ; posé ou déplacé quand le statut change. */
+function depuisRetenu(t, objet, aujourdhui) {
+  const cle = `${objet.singulier}:${t.id}`;
+  const vu = Records.findBy('SuiviTransactionEtape', 'cle', cle);
+  const statut = t.statut || null;
+  if (vu && vu.statut === statut) return vu.depuis;
+  const depuis = vu ? aujourdhui : (dateDeLEtape(t) || jour(t.mondayCreeLe) || jour(t.createdAt) || aujourdhui);
+  if (vu) Records.update('SuiviTransactionEtape', vu.id, { statut, depuis });
+  else Records.create('SuiviTransactionEtape', { cle, statut, depuis });
+  return depuis;
+}
+
+/** Pure : les totaux. « Si tout va au bout » : ce qui est en cours (ni finalisé ni arrêté) ; « encaissé » : finalisé. */
+export function totaux(cartes) {
+  const somme = (l, k = 'honoraires') => l.reduce((s, c) => s + (c[k] || 0), 0);
+  const enCours = cartes.filter((c) => c.statut !== 'FINALISEE' && !ARRETS.some((a) => a.cle === c.statut));
+  const finies = cartes.filter((c) => c.statut === 'FINALISEE');
+  const parColonne = Object.fromEntries([...ETAPES.map((e) => e.cle), 'sans'].map((k) => {
+    const l = cartes.filter((c) => (c.statut || 'sans') === k);
+    return [k, { nombre: l.length, honoraires: somme(l), net: somme(l, 'net') }];
+  }));
+  // Par personne : une transaction suivie à deux compte pour moitié à chacun.
+  const parPersonne = {};
+  for (const c of [...enCours, ...finies]) {
+    const qui = c.suivi_par.length ? c.suivi_par : ['Sans suivi'];
+    for (const p of qui) {
+      const x = parPersonne[p] || (parPersonne[p] = { nom: p, en_cours: 0, encaisse: 0, nombre: 0 });
+      x[c.statut === 'FINALISEE' ? 'encaisse' : 'en_cours'] += c.honoraires / qui.length;
+      if (c.statut !== 'FINALISEE') x.nombre += 1;
+    }
+  }
+  return {
+    en_cours: { nombre: enCours.length, honoraires: somme(enCours), net: somme(enCours, 'net') },
+    encaisse: { nombre: finies.length, honoraires: somme(finies), net: somme(finies, 'net') },
+    au_bout: somme(enCours) + somme(finies),
+    par_colonne: parColonne,
+    par_personne: Object.values(parPersonne).map((p) => ({ ...p, en_cours: Math.round(p.en_cours), encaisse: Math.round(p.encaisse) }))
+      .sort((a, b) => b.en_cours + b.encaisse - (a.en_cours + a.encaisse)),
+  };
+}
+
+/** Le tableau : les cartes des deux années (ou d'une seule), les colonnes et les totaux. */
+export async function suiviTransactions({ annee = null } = {}) {
+  const { lister, twentyConfigure } = await import('./twenty.js');
+  if (!twentyConfigure()) return { configure: false, etapes: ETAPES, arrets: ARRETS, cartes: [], totaux: totaux([]) };
+  const aujourdhui = new Date().toISOString().slice(0, 10);
+  const cartes = [];
+  const dossiers = await dossiersDeLaPlateforme();
+  for (const o of OBJETS.filter((x) => !annee || x.annee === Number(annee))) {
+    for (const t of await lister(o.pluriel, { limite: 2000 })) cartes.push({ ...carte(t, o, depuisRetenu(t, o, aujourdhui)), dossier: dossierDe(t.proprietes, dossiers) });
+  }
+  cartes.sort((a, b) => String(a.depuis).localeCompare(String(b.depuis)));
+  return { configure: true, etapes: ETAPES, arrets: ARRETS, cartes, totaux: totaux(cartes), equipe: equipeDuSuivi(), annees: OBJETS.map((o) => o.annee) };
+}
+
+// Le jour d'entrée dans l'étape ne bouge que si le statut change vraiment.
+const retenirDepuis = (cle, statut) => {
+  const depuis = new Date().toISOString().slice(0, 10);
+  const vu = Records.findBy('SuiviTransactionEtape', 'cle', cle);
+  if (vu && vu.statut === statut) return vu.depuis;
+  if (vu) Records.update('SuiviTransactionEtape', vu.id, { statut, depuis });
+  else Records.create('SuiviTransactionEtape', { cle, statut, depuis });
+  return depuis;
+};
+
+/** Une carte écrite dans Twenty, relue pour l'écran. */
+async function carteFraiche(o, t) {
+  const depuis = depuisRetenu(t, o, new Date().toISOString().slice(0, 10));
+  return { ...carte(t, o, depuis), dossier: dossierDe(t.proprietes, await dossiersDeLaPlateforme()) };
+}
+
+/** Une nouvelle transaction, créée dans Twenty depuis le Suivi (« + » sous une colonne). */
+export async function creerTransaction({ annee, valeurs }) {
+  const o = OBJETS.find((x) => x.annee === Number(annee));
+  if (!o) throw Object.assign(new Error('Année inconnue.'), { status: 400 });
+  const v = valeursPropres(valeurs, o.annee);
+  if (!v.name) v.name = v.clients || '';
+  if (!v.name) throw Object.assign(new Error('Donnez un nom ou un client à la transaction.'), { status: 400 });
+  if (!('statut' in v)) Object.assign(v, { statut: 'LOI_EN_COURS', groupe: groupeDuStatut('LOI_EN_COURS', o.annee) });
+  const { creer } = await import('./twenty.js');
+  const t = await creer(o.pluriel, v);
+  retenirDepuis(`${o.singulier}:${t.id}`, t.statut || null);
+  if (v.personne) (await import('./crm/membres.js')).apresEcriture(o.singulier, t.id, { personne: v.personne }).catch(() => {});
+  return { carte: await carteFraiche(o, t) };
+}
+
+/** Des champs d'une transaction modifiés depuis sa fiche dans le Suivi : écrits dans Twenty tout de suite. */
+export async function modifierTransaction({ objet, id, valeurs }) {
+  const o = OBJETS.find((x) => x.singulier === objet);
+  if (!o) throw Object.assign(new Error('Objet inconnu.'), { status: 400 });
+  const v = valeursPropres(valeurs, o.annee);
+  if (!Object.keys(v).length) throw Object.assign(new Error('Rien à écrire.'), { status: 400 });
+  if ('name' in v && !v.name) throw Object.assign(new Error('Le nom ne peut pas être vide.'), { status: 400 });
+  const { modifier } = await import('./twenty.js');
+  const t = await modifier(o.pluriel, id, v);
+  if ('statut' in v) retenirDepuis(`${o.singulier}:${id}`, v.statut);
+  if ('personne' in v) (await import('./crm/membres.js')).apresEcriture(o.singulier, id, { personne: v.personne }).catch(() => {});
+  return { carte: await carteFraiche(o, t) };
+}
+
+/** Une carte glissée dans une autre colonne : le statut (et son groupe) change dans Twenty, et Klocka retient le jour. */
+export async function changerEtape({ objet, id, statut }) {
+  if (!STATUTS.has(statut)) throw Object.assign(new Error('Statut inconnu.'), { status: 400 });
+  return modifierTransaction({ objet, id, valeurs: { statut } });
+}
+
+// La fiche entière d'une transaction (10 déc. 2026, Jules : « qu'on ait toutes les informations remplies ») : la
+// transaction de Twenty, et ce que portent ses fiches liées. La fiche Client (liée, sinon trouvée par le nom), la fiche
+// Propriétés (liée, sinon trouvée par l'adresse), l'agent (Agent immobilier, par son nom) et le dossier de la plateforme.
+// Un champ vide de la transaction se lit dans ces fiches ; il n'est écrit dans Twenty que si on le modifie.
+
+let cacheListes = { t: 0, clients: null, proprietes: null };
+async function listesLiees() {
+  if (cacheListes.clients && Date.now() - cacheListes.t < 5 * 60_000) return cacheListes;
+  const { lister } = await import('./twenty.js');
+  const [clients, proprietes] = await Promise.all([lister('clientsListe', { limite: 2000 }), lister('proprietesListe', { limite: 5000 })]);
+  cacheListes = { t: Date.now(), clients, proprietes };
+  return cacheListes;
+}
+
+const norme = (t) => mots(t).join(' ');
+const tel = (t) => (t?.primaryPhoneNumber ? `${t.primaryPhoneCallingCode || ''} ${t.primaryPhoneNumber}`.trim() : null);
+const mail = (m) => m?.primaryEmail || null;
+const lien = (l) => l?.primaryLinkUrl || null;
+const adresseTexte = (a) => (a && typeof a === 'object' ? [a.addressStreet1, a.addressCity].filter(Boolean).filter((x, i, l) => i === 0 || !String(l[0]).includes(x)).join(', ') : a) || null;
+
+/** Pure : la fiche Client d'une transaction, liée ou trouvée par le nom (un des noms du champ Clients ou la tête du nom). */
+export function clientDe(t, clients) {
+  return clientTrouve(t, clients)?.fiche || null;
+}
+
+/** Pure : { fiche, sur } ; `sur` quand la fiche est liée ou que son nom est exactement un des noms de la transaction. */
+export function clientTrouve(t, clients) {
+  if (t.clientsFicheId) { const c = clients.find((x) => x.id === t.clientsFicheId); if (c) return { fiche: c, sur: true }; }
+  // « Thibaud Coessin et Mélisandre Sauze » et « Thibaud COESSIN & Mélisandre SAUZE » : le même nom (et, & ôtés).
+  const sansEt = (x) => norme(x).split(' ').filter((m) => m !== 'et').join(' ');
+  const noms = [t.clients, ...String(t.clients || '').split(/ et |,|&/), String(t.name || '').split(' - ')[0]].map(sansEt).filter((x) => x.length > 2);
+  const exact = clients.find((c) => noms.includes(sansEt(c.name)));
+  if (exact) return { fiche: exact, sur: true };
+  const proche = clients.find((c) => { const n = norme(c.name); return n.length > 2 && noms.some((x) => x.split(' ').some((m) => m.length > 3 && n.split(' ').includes(m))); });
+  return proche ? { fiche: proche, sur: false } : null;
+}
+
+/** Pure : la fiche Propriétés d'une transaction, liée ou trouvée par l'adresse. */
+export function proprieteDe(t, proprietes) {
+  if (t.proprietesFicheId) { const p = proprietes.find((x) => x.id === t.proprietesFicheId); if (p) return p; }
+  const a = cleAdresse(t.proprietes);
+  if (!a) return null;
+  return proprietes.find((p) => [p.name, p.adresse?.addressStreet1].some((x) => { const b = cleAdresse(x); return b && b.num === a.num && [...b.rue].some((m) => a.rue.has(m)); })) || null;
+}
+
+export async function ficheTransaction({ objet, id }) {
+  const o = OBJETS.find((x) => x.singulier === objet);
+  if (!o) throw Object.assign(new Error('Objet inconnu.'), { status: 400 });
+  const { lire, lister, modifier } = await import('./twenty.js');
+  let [t, listes, dossiers] = await Promise.all([lire(o.pluriel, id), listesLiees(), dossiersDeLaPlateforme()]);
+  const ct = clientTrouve(t, listes.clients);
+  const c = ct?.fiche || null;
+  const p = proprieteDe(t, listes.proprietes);
+  const nomAgent = String(t.agentImmobilier || p?.agentImmobilier || '').trim();
+  let a = null;
+  if (nomAgent) {
+    a = (await lister('agentImmobilierListe', { filtre: `name[ilike]:${JSON.stringify(nomAgent)}`, limite: 1 }).catch(() => []))[0] || null;
+  }
+
+  // La synchro (10 déc. 2026, Jules : « les synchronisations se font automatiquement ») : ce que la transaction n'a pas et
+  // que ses fiches sûres savent s'y écrit à l'ouverture, avec le lien vers ces fiches. Un client trouvé par un seul mot
+  // du nom n'est ni écrit ni lié : il se montre seulement.
+  const vide = (k) => !String(t[k] ?? '').trim();
+  const synchro = {};
+  if (ct?.sur && !t.clientsFicheId) synchro.clientsFicheId = c.id;
+  if (ct?.sur && vide('clients')) synchro.clients = c.name;
+  if (p && !t.proprietesFicheId) synchro.proprietesFicheId = p.id;
+  if (p && vide('proprietes')) synchro.proprietes = adresseTexte(p.adresse) || p.name;
+  if (p?.agentImmobilier && vide('agentImmobilier')) synchro.agentImmobilier = p.agentImmobilier;
+  if (p?.prix && vide('prixAffiche')) synchro.prixAffiche = String(p.prix);
+  if (Object.keys(synchro).length) {
+    try { t = { ...t, ...(await modifier(o.pluriel, id, synchro)) }; } catch (e) { console.error('[suivi] synchro :', e?.message || e); }
+  }
+
+  const dossier = dossierTrouve(t.proprietes || p?.name || adresseTexte(p?.adresse), dossiers);
+  const loyer = Number(p?.loyer) || null;
+  const prix = Number(t.prixNegocie) || Number(p?.prix) || null;
+  return {
+    carte: { ...carte(t, o, depuisRetenu(t, o, new Date().toISOString().slice(0, 10))), dossier: dossier?.nom || null },
+    synchronise: Object.keys(synchro),
+    client: c && {
+      id: c.id, sur: !!ct.sur, nom: c.name, telephone: tel(c.telephone), email: mail(c.eMail), ville: c.localisation?.addressCity || null,
+      budget: Number(c.budget) || null, fonds_propres: Number(c.fondPropre) || null, revenu: Number(c.revenu) || null,
+      fonction: c.fonction || null, statut: c.statutClient || null, mandat: c.mandatSigne || null, lien: `/CRM?${new URLSearchParams({ t: 'clients', f: c.id })}`,
+    },
+    bien: p && {
+      id: p.id, adresse: adresseTexte(p.adresse) || p.name, prix: Number(p.prix) || null, loyer, surface: Number(p.m) || null,
+      rendement: loyer && prix ? Math.round((loyer / prix) * 1000) / 10 : null, activite: p.activiteLocataire || null,
+      drive: lien(p.drive), annonce: lien(p.lienAnnonce), lien: `/CRM?${new URLSearchParams({ t: 'proprietes', f: p.id })}`,
+    },
+    agent: (a || nomAgent) ? {
+      id: a?.id || null, nom: a ? (a.prenom && !norme(a.name).includes(norme(a.prenom)) ? `${a.prenom} ${a.name}` : a.name) : nomAgent, agence: a?.entreprise || null, ville: a?.ville || null,
+      telephone: tel(a?.telephone), email: mail(a?.eMail), lien: a ? `/CRM?${new URLSearchParams({ t: 'agentImmobilier', f: a.id })}` : null,
+    } : null,
+    dossier,
+    choix: { statutClient: STATUTS_CLIENT, mandatSigne: MANDATS },
+  };
+}
+
+// Les fiches liées se modifient aussi depuis la fiche du Suivi (10 déc. 2026, Jules : « dans la carte, je dois pouvoir tout
+// modifier »). Seuls ces champs partent, chacun écrit dans sa fiche du CRM ; un champ composé (téléphone, mail, lien,
+// ville) garde ses autres parties.
+const STATUTS_CLIENT = [['ABANDONNE', 'Abandonné'], ['PROJET_SIGNE', 'Projet signé'], ['COMPROMIS', 'Compromis'], ['NEGOCIATION', 'Négociation'], ['INTERET', 'Intérêt'], ['MANDAT_SIGNE', 'Mandat signé'], ['DEF_STRATEGIE', 'Définition de la stratégie'], ['STAND_BY', 'Stand-by'], ['FINANCEMENT', 'Financement'], ['RECHERCHE', 'Recherche']];
+const MANDATS = [['MANDAT_SIGNE', 'Mandat signé'], ['OUI', 'Oui'], ['NON', 'Non']];
+export const LIEES = {
+  client: { pluriel: 'clientsListe', champs: { telephone: 'PHONES', email: ['eMail', 'EMAILS'], ville: ['localisation', 'VILLE'], fonction: 'TEXT', budget: 'NUMBER', fonds_propres: ['fondPropre', 'NUMBER'], revenu: 'NUMBER', statut: ['statutClient', 'SELECT', STATUTS_CLIENT], mandat: ['mandatSigne', 'SELECT', MANDATS] } },
+  bien: { pluriel: 'proprietesListe', champs: { prix: 'NUMBER', loyer: 'NUMBER', surface: ['m', 'NUMBER'], activite: ['activiteLocataire', 'TEXT'], drive: 'LINKS', annonce: ['lienAnnonce', 'LINKS'] } },
+  agent: { pluriel: 'agentImmobilierListe', champs: { agence: ['entreprise', 'TEXT'], ville: 'TEXT', telephone: 'PHONES', email: ['eMail', 'EMAILS'] } },
+};
+
+/** Pure : un numéro tapé, en champ Téléphone de Twenty (« 06 20 68 64 42 » : +33, 620686442). */
+export function telephoneTwenty(texte) {
+  let n = String(texte || '').replace(/[^\d+]/g, '');
+  if (!n) return { primaryPhoneNumber: '', primaryPhoneCallingCode: '', primaryPhoneCountryCode: '' };
+  if (n.startsWith('00')) n = `+${n.slice(2)}`;
+  if (n.startsWith('+33')) return { primaryPhoneNumber: n.slice(3).replace(/^0/, ''), primaryPhoneCallingCode: '+33', primaryPhoneCountryCode: 'FR' };
+  if (n.startsWith('+')) return { primaryPhoneNumber: n.slice(3), primaryPhoneCallingCode: n.slice(0, 3), primaryPhoneCountryCode: '' };
+  return { primaryPhoneNumber: n.replace(/^0/, ''), primaryPhoneCallingCode: '+33', primaryPhoneCountryCode: 'FR' };
+}
+
+/** Pure : la valeur à écrire dans Twenty pour un champ d'une fiche liée ; `actuel` : la fiche telle qu'elle est. */
+export function valeurLiee(fiche, cle, valeur, actuel = {}) {
+  const def = LIEES[fiche]?.champs[cle];
+  if (!def) throw Object.assign(new Error('Champ inconnu.'), { status: 400 });
+  const [champ, type, options] = Array.isArray(def) ? def : [cle, def];
+  const texte = String(valeur ?? '').trim();
+  switch (type) {
+    case 'TEXT': return { [champ]: texte };
+    case 'NUMBER': { const n = Number(texte.replace(/[\s\u00a0\u202f€]/g, '').replace(',', '.')); return { [champ]: texte === '' || !Number.isFinite(n) ? null : n }; }
+    case 'SELECT':
+      if (texte && !options.some(([v]) => v === texte)) throw Object.assign(new Error('Choix inconnu.'), { status: 400 });
+      return { [champ]: texte || null };
+    case 'PHONES': return { [champ]: { ...(actuel[champ] || {}), ...telephoneTwenty(texte) } };
+    case 'EMAILS': return { [champ]: { additionalEmails: [], ...(actuel[champ] || {}), primaryEmail: texte } };
+    case 'LINKS': return { [champ]: { primaryLinkLabel: '', secondaryLinks: [], ...(actuel[champ] || {}), primaryLinkUrl: texte } };
+    case 'VILLE': return { [champ]: { ...(actuel[champ] || {}), addressCity: texte } };
+    default: throw Object.assign(new Error('Champ inconnu.'), { status: 400 });
+  }
+}
+
+/** Un champ d'une fiche liée (client, bien, agent), écrit dans le CRM. */
+export async function modifierLiee({ fiche, id, cle, valeur }) {
+  const f = LIEES[fiche];
+  if (!f || !id) throw Object.assign(new Error('Fiche inconnue.'), { status: 400 });
+  const { lire, modifier } = await import('./twenty.js');
+  const actuel = await lire(f.pluriel, id);
+  await modifier(f.pluriel, id, valeurLiee(fiche, cle, valeur, actuel));
+  cacheListes = { t: 0, clients: null, proprietes: null };
+  return { ok: true };
+}

@@ -80,6 +80,7 @@ const SuiviCorrections = lazy(() => import('@/pages/SuiviCorrections'));
 const SuiviSimulateur = lazy(() => import('@/pages/SuiviSimulateur'));
 const SuiviAeo = lazy(() => import('@/pages/SuiviAeo'));
 const Statistiques = lazy(() => import('@/pages/Statistiques'));
+const SuiviTransactions = lazy(() => import('@/pages/SuiviTransactions'));
 // La planche de la carte des transactions (24 nov. 2026), pour l'équipe, hors menu.
 const PlancheCarte = lazy(() => import('@/pages/PlancheCarte'));
 const PlancheVacance = lazy(() => import('@/pages/PlancheVacance'));
@@ -203,7 +204,7 @@ const PAGES_PUBLIQUES = {
 };
 
 // Les pages déclarées à la main, hors de pages.config.
-const PAGES_MANUELLES = { Automatismes, AdminModeles, AdminAccesCrm, SauvegardeMonday, AdminPortail, AdminBrouillons, AdminBanque, Banque, Analyse, Monitoring, CoutsIA, SuiviAppels, SuiviExtension, VisioEssai, SuiviMandataires, SuiviActivite, MandataireTableauDeBord, SuiviTesteur, SuiviChat, AValider, SuiviHaka, SuiviReunion, SuiviCorrections, SuiviSimulateur, SuiviAeo, Statistiques, PlancheCarte, PlancheVacance, PlancheRichesse, PlancheCashFlow, PlancheTableau, PlancheCartes, PlancheSuiviPieces, PlancheDataRoom, PlancheAutres, PlancheFiche, PlancheDossier, PlancheProjet, AppelFenetre, Appeler, Jeux, Formation, Semaine, Productivite, Alexis, AdminPresentations, AdminModeleZone };
+const PAGES_MANUELLES = { Automatismes, AdminModeles, AdminAccesCrm, SauvegardeMonday, AdminPortail, AdminBrouillons, AdminBanque, Banque, Analyse, Monitoring, CoutsIA, SuiviAppels, SuiviExtension, VisioEssai, SuiviMandataires, SuiviActivite, MandataireTableauDeBord, SuiviTesteur, SuiviChat, AValider, SuiviHaka, SuiviReunion, SuiviCorrections, SuiviSimulateur, SuiviAeo, Statistiques, SuiviTransactions, PlancheCarte, PlancheVacance, PlancheRichesse, PlancheCashFlow, PlancheTableau, PlancheCartes, PlancheSuiviPieces, PlancheDataRoom, PlancheAutres, PlancheFiche, PlancheDossier, PlancheProjet, AppelFenetre, Appeler, Jeux, Formation, Semaine, Productivite, Alexis, AdminPresentations, AdminModeleZone };
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, isAuthenticated, navigateToLogin, checkAppState } = useAuth();

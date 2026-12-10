@@ -85,6 +85,7 @@ import { monterSuiviCorrections } from './routes/suivi-corrections.js';
 import { monterVisibiliteIa } from './routes/visibilite-ia.js';
 import { monterLayer } from './routes/layer.js';
 import { monterSemaine } from './routes/semaine.js';
+import { monterSuiviTransactions } from './routes/suivi-transactions.js';
 import { monterQuestionsAppels } from './routes/questions-appels.js';
 import { monterAudience } from './routes/audience.js';
 import { monterEquipe } from './routes/equipe.js';
@@ -1431,6 +1432,7 @@ monterVisibiliteIa(app);
 monterLayer(app);
 // La page Semaine (16 oct. 2026) : présences, passation, résumé de retour ; le tour du matin sur Render.
 monterSemaine(app);
+monterSuiviTransactions(app);
 // AK surveille le journal des appels et pose des questions (16 oct. 2026) ; un tour toutes les cinq minutes sur Render.
 monterQuestionsAppels(app);
 import('./prospection/questions-appels.js').then((m) => m.planifier()).catch((e) => console.error('[questions-appels] :', e.message));

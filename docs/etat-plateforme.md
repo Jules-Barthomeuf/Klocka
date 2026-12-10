@@ -6,13 +6,13 @@ Ce fichier existe pour qu'une session de travail connaisse l'usage réel avant d
 
 ## Qui travaille
 
-6 personnes, 6 582 pages ouvertes, 0 demandes à l'assistant, 28 actions exécutées.
+6 personnes, 6 556 pages ouvertes, 0 demandes à l'assistant, 29 actions exécutées.
 
 | Personne | Pages | IA | Actions | Vu le |
 | --- | ---: | ---: | ---: | --- |
-| jules.b@klocka.immo (équipe) | 4 970 | 0 | 23 | 09/12/2026 |
-| admin.stress@test.local (équipe) | 1 127 | 0 | 2 | 07/12/2026 |
-| admin@klocka.local (équipe) | 368 | 0 | 2 | 09/12/2026 |
+| jules.b@klocka.immo (équipe) | 4 948 | 0 | 24 | 09/12/2026 |
+| admin.stress@test.local (équipe) | 1 117 | 0 | 2 | 07/12/2026 |
+| admin@klocka.local (équipe) | 374 | 0 | 2 | 09/12/2026 |
 | test.mandataire@kpartners.fr | 101 | 0 | 0 | 03/12/2026 |
 | client.stress@test.local | 16 | 0 | 0 | 05/12/2026 |
 | nora.l@klocka.immo | 0 | 0 | 1 | — |
@@ -21,38 +21,38 @@ Ce fichier existe pour qu'une session de travail connaisse l'usage réel avant d
 
 L'ordre est celui de l'usage, pas celui du menu. Une page en tête mérite le soin qu'on donne à ce qui sert tous les jours ; une page absente de cette liste n'est pas ouverte.
 
-- **Analyse** — 2 208 (34 %)
-- **Dashboard** — 869 (13 %)
-- **AdminProjets** — 737 (11 %)
-- **Prospection** — 558 (8 %)
-- **CrmTwenty** — 484 (7 %)
+- **Analyse** — 2 199 (34 %)
+- **Dashboard** — 868 (13 %)
+- **AdminProjets** — 734 (11 %)
+- **Prospection** — 559 (9 %)
+- **CrmTwenty** — 478 (7 %)
 - **ProjetDetail** — 187 (3 %)
 - **Productivite** — 153 (2 %)
-- **SimulateurRentabilite** — 148 (2 %)
+- **SimulateurRentabilite** — 146 (2 %)
 - **Home** — 124 (2 %)
-- **Personnalisation** — 118 (2 %)
+- **Personnalisation** — 120 (2 %)
 - **Statistiques** — 79 (1 %)
-- **Monitoring** — 53 (1 %)
-- Le reste, sous 1 % : Outils, MandataireBiens, CoutsIA, PlancheCrm, KVacance, Formation, PlancheAnalyse, KData, AdminSuggestions, MandataireProspection, PlancheCashFlow, KPatrimoine, SuiviAppels, Jeux, PlancheDossiers, AdminPresentations, MandataireClients, PlancheVerre, Offres, AdminModeles, PlancheProjet, Emailing, KTransactions, MandataireTableauDeBord, PlancheJeux, Tokimo, MemoireKlocka, KZoning, PlancheFiche, PlancheAppel, PlancheVacance, SuiviExtension, PlancheDossier, PlancheChronologie, KExpertise, SimulateurPublic, SuiviSimulateur, Ressources, AdminBanque, AdminUtilisateurs, KProspective, AppelFenetre, PlancheRichesse, MesPresentations, KFoncier, AccesPages, PlancheMarche, KEstimation, Semaine, MonCompte, MesProjets, Productivit%C3%A9, PlancheDataRoom, VisioEssai, Nouveautes, PlancheAttente, MandataireDossier, MandataireDocuments, SuiviAeo, MandatsMandataires, Suggestions, Feedback, Producitivt%C3%A9, MandataireMarche, MandataireEstimation, PlancheLocataire, ValeurLocative, Appeler, Appels, PlancheTableau, PlancheApresAppel, MandataireProjets, MandataireMandat, PlancheProjets, PlancheImport, Parametres, OffMarket, TokimoAdmin, AdminClients, PlancheAutres, PlancheSuiviPieces, PlancheCartes, Users, Assistant, ALX, SuiviReunion, PlancheCarte, MandataireOffMarket, SuiviCorrections
+- **CoutsIA** — 53 (1 %)
+- Le reste, sous 1 % : Monitoring, Outils, PlancheCrm, KVacance, Formation, PlancheAnalyse, KData, AdminSuggestions, PlancheCashFlow, KPatrimoine, SuiviAppels, Jeux, PlancheDossiers, MandataireBiens, AdminPresentations, SuiviTransactions, MandataireProspection, PlancheVerre, Offres, AdminModeles, PlancheProjet, Emailing, MandataireClients, KTransactions, PlancheJeux, Tokimo, MemoireKlocka, KZoning, PlancheFiche, PlancheAppel, PlancheVacance, SuiviExtension, PlancheDossier, PlancheChronologie, KExpertise, SuiviSimulateur, Ressources, AdminBanque, AdminUtilisateurs, KProspective, AppelFenetre, PlancheRichesse, MesPresentations, KFoncier, MandataireTableauDeBord, AccesPages, PlancheMarche, SimulateurPublic, KEstimation, Appeler, Semaine, MonCompte, MesProjets, Productivit%C3%A9, PlancheDataRoom, VisioEssai, Nouveautes, PlancheAttente, MandataireDossier, MandataireDocuments, PlancheCartesDeal, SuiviAeo, MandatsMandataires, Suggestions, Feedback, Producitivt%C3%A9, MandataireMarche, MandataireEstimation, PlancheLocataire, ValeurLocative, PlancheKanban, Appels, PlancheTableau, PlancheApresAppel, MandataireProjets, MandataireMandat, PlancheProjets, PlancheImport, Parametres, OffMarket, TokimoAdmin, AdminClients, PlancheAutres, PlancheSuiviPieces, PlancheCartes, Users, Assistant, ALX, SuiviReunion, PlancheCarte, MandataireOffMarket, SuiviCorrections
 
 ## Ce que l'IA coûte
 
-458,32 € sur la période, 5 420 appels, 231 118 k jetons. 94 % part en tâche de fond, sans que personne clique. 3 % des jetons d'entrée sont servis par le cache, à un dixième du prix.
+457,88 € sur la période, 5 413 appels, 231 139 k jetons. 94 % part en tâche de fond, sans que personne clique. 3 % des jetons d'entrée sont servis par le cache, à un dixième du prix.
 
 | Geste | Prix courant | Volume | Total | Durée |
 | --- | ---: | ---: | ---: | ---: |
 | Non attribué (fond) | 0,09 € par appel | 2 427 | 430,00 € | — |
 | Lire le site d'une agence (et le trouver s'il manque) | 0,0061 € par agence | 901 | 6,30 € | 4 s |
-| Chercher la page web de la personne appelée | 0,08 € par personne | 44 | 4,25 € | 25 s |
+| Chercher la page web de la personne appelée | 0,08 € par personne | 46 | 4,29 € | 24 s |
 | Ranger une note sur les fiches | 0,02 € par note | 170 | 3,65 € | 5 s |
-| Demander quelque chose à l'assistant de l'extension | 0,03 € par demande | 39 | 2,98 € | 11 s |
+| Demander quelque chose à l'assistant de l'extension | 0,03 € par demande | 41 | 3,22 € | 11 s |
 | Demander quelque chose à l'Assistant Klocka | 0,12 € par message | 27 | 2,31 € | 8 s |
 | Lire la page équipe d'une agence | 0,0032 € par agence | 435 | 1,66 € | 2 s |
-| Lire un appel et proposer la suite | 0,0011 € par appel | 227 | 1,63 € | 4 s |
+| Lire un appel et proposer la suite | 0,0011 € par appel | 228 | 1,63 € | 4 s |
 | Chercher la presse sur un dossier | 0,20 € par dossier | 5 | 1,14 € | 1 min |
-| Demander quelque chose à l'assistant (mandataire) | 0,08 € par demande | 10 | 0,70 € | 24 s |
 | Lire le passage devant le bien sur Street View | 0,01 € par bien | 58 | 0,59 € | 7 s |
 | Trouver les liens du locataire | 0,09 € par dossier | 5 | 0,33 € | 22 s |
+| Suivre le questionnaire pendant une visio | 0,0026 € par relecture | 125 | 0,32 € | 2 s |
 
 Le prix courant est la médiane : un dossier hors norme ne doit pas fausser ce qu'on paie d'habitude.
 
@@ -71,12 +71,12 @@ Déjà en place, à ne pas défaire : le cache des pièces · le texte du pdf pl
 
 27 demandes, 2.51 € en tout soit 0.093 € la demande.
 
-28 actions : 20 réussies, 0 questions posées (il manquait une information), 0 doublons évités, 8 vraiment ratées.
+29 actions : 21 réussies, 0 questions posées (il manquait une information), 0 doublons évités, 8 vraiment ratées.
 Les ratées, à corriger : noter_appel ×5 · chercher_photos_projet ×2 · mail_agent ×1.
 Repris par l'équipe : 2 corrections (« non, pas ça »), 0 compliment, soit 7.4 % des demandes corrigées. C'est le chiffre à faire baisser.
 
-Ce qu'il a fait : noter_appel ×9 · chercher_photos_projet ×4 · rediger_loi ×3 · corriger_transfert ×3 · preparer_passation ×2 · noter_bien ×2 · mail_agent ×1 · prix_pour_rendement ×1.
-Pour qui : Jules 23 · Admin 4 · Nora 1.
+Ce qu'il a fait : noter_appel ×9 · rediger_loi ×4 · chercher_photos_projet ×4 · corriger_transfert ×3 · preparer_passation ×2 · noter_bien ×2 · mail_agent ×1 · prix_pour_rendement ×1.
+Pour qui : Jules 24 · Admin 4 · Nora 1.
 
 ## Ce qu'il faut en retenir
 

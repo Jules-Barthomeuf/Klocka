@@ -1,0 +1,40 @@
+// Le Suivi des transactions (9 déc. 2026) : le kanban des Transactions 2026 et 2027 de Twenty, réservé à l'équipe.
+// Voir server/suivi-transactions.js.
+
+import { currentUser, ok, wrap } from '../contexte.js';
+
+const S = () => import('../suivi-transactions.js');
+
+export function monterSuiviTransactions(app) {
+  const equipe = (req, res) => {
+    const user = currentUser(req);
+    if (user?.role !== 'admin') { res.status(403).json({ error: 'Réservé à l\'équipe.' }); return null; }
+    return user;
+  };
+  app.get('/api/suivi-transactions', wrap(async (req, res) => {
+    if (!equipe(req, res)) return;
+    ok(res, await (await S()).suiviTransactions({ annee: req.query.annee || null }));
+  }));
+  // La fiche entière d'une transaction : elle, ses fiches liées et son dossier.
+  app.get('/api/suivi-transactions/:objet/:id', wrap(async (req, res) => {
+    if (!equipe(req, res)) return;
+    ok(res, await (await S()).ficheTransaction({ objet: req.params.objet, id: req.params.id }));
+  }));
+  // Un champ d'une fiche liée (client, bien, agent) : { valeur }.
+  app.patch('/api/suivi-transactions/liee/:fiche/:id/:cle', wrap(async (req, res) => {
+    if (!equipe(req, res)) return;
+    ok(res, await (await S()).modifierLiee({ fiche: req.params.fiche, id: req.params.id, cle: req.params.cle, valeur: req.body?.valeur }));
+  }));
+  // Créer une transaction (« + » sous une colonne) : { annee, valeurs }.
+  app.post('/api/suivi-transactions', wrap(async (req, res) => {
+    if (!equipe(req, res)) return;
+    ok(res, await (await S()).creerTransaction({ annee: req.body?.annee, valeurs: req.body?.valeurs }));
+  }));
+  // Changer d'étape ({ statut }, une carte glissée) ou modifier des champs ({ valeurs }, la fiche de la carte).
+  app.patch('/api/suivi-transactions/:objet/:id', wrap(async (req, res) => {
+    if (!equipe(req, res)) return;
+    const s = await S();
+    const { objet, id } = req.params;
+    ok(res, req.body?.valeurs ? await s.modifierTransaction({ objet, id, valeurs: req.body.valeurs }) : await s.changerEtape({ objet, id, statut: req.body?.statut }));
+  }));
+}

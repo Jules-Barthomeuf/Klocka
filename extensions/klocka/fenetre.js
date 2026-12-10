@@ -438,7 +438,7 @@ function accueil(genre, site, brut) {
   } else {
     ici = ["Tu es sur ", el("b", {}, nomSite), "."];
     // « On l'a déjà ? Pour quel client ? » retiré de l'accueil le 9 déc. 2026 (Jules : « pas sûr que ce soit utile ») ; la phrase tapée marche encore.
-    if (estPageWeb()) raccs.push(["Prospection", () => entrerProspection()], ["Ajouter l'agent au CRM", () => surLaPage("Ajoute cet agent au CRM")], ["Agent à appeler", () => surLaPage("Mets cet agent dans la liste d'appels")]);
+    if (estPageWeb()) raccs.push(["Prospection", () => entrerProspection()], ["Mandataires", () => entrerMandataires()], ["Ajouter l'agent au CRM", () => surLaPage("Ajoute cet agent au CRM")], ["Agent à appeler", () => surLaPage("Mets cet agent dans la liste d'appels")]);
     // Pas de Visio sur un site d'annonces ou d'agence (9 déc. 2026, Jules) : on y prospecte, on n'y est pas en visio.
     else raccs.push(["Visio", () => ouvrirVisio(site)]);
     raccs.push(["Notes", () => choisirMode("notes", site)]);
@@ -562,6 +562,47 @@ async function vueProspection(m) {
   r.agents.forEach((a, i) => m.push(carteAgent(a, i, url)));
   return { ouverte: false, occupe: false };
 }
+// --- Les mandataires (10 déc. 2026, Jules : « aller sur un site mandataire et mettre ces mandataires dans un truc de prospection
+// exprès ») : sur une recherche « local commercial » ou « murs », « Analyser la page » relève les annonces et leurs mandataires
+// (au clic seulement, une lecture du petit modèle) ; on passe soi-même aux pages suivantes ; le classement est dans Klocka.
+async function entrerMandataires() {
+  if (!(await demanderSites())) { fil.replaceChildren(ligne(message("Sans l'accès aux sites, je ne peux pas lire les pages d'annonces."))); return; }
+  await choisirMode("mandataires");
+}
+const prixCourt = (p) => (p ? (p >= 1000000 ? `${String(Math.round(p / 100000) / 10).replace(".", ",")} M€` : `${Math.round(p / 1000)} k€`) : "");
+async function vueMandataires(m) {
+  let url = null;
+  try { url = new URL(onglet?.url || "").href.split("#")[0]; } catch { url = null; }
+  if (!url || !estPageWeb()) { m.push(ecranCentre("Ouvre une recherche « local commercial » ou « murs » sur Leboncoin, IAD, SAFTI ou Capifrance, puis « Analyser la page ».")); return { ouverte: false, occupe: false }; }
+  const k = `mandataires:${url}`;
+  const r = (await etats.get(k))[k];
+  const analyser = (mot = "Analyser la page", principale = true) => pilule(mot, async () => {
+    const lu = envoyer("mandataires:analyser");
+    setTimeout(dessiner, 200); // « Je lis les annonces de la page » pendant la lecture
+    const x = await lu;
+    if (x?.acces) await demanderSites().then(() => envoyer("mandataires:analyser"));
+    dessiner();
+  }, { principale });
+  const classement = pilule("Voir le classement", () => envoyer("mandataires:classement"));
+  if (r?.etat === "lecture") { m.push(ligne(frise(["Je lis les annonces de la page"], { enCours: true }))); return { ouverte: false, occupe: true }; }
+  if (!r) {
+    m.push(ligne(message("Sur une page de résultats, je relève chaque annonce et son mandataire : le type de bien, le prix, le loyer, et s'il entre dans vos critères. Passe ensuite à la page suivante, à ton rythme."), pilules([analyser(), classement])));
+    return { ouverte: false, occupe: false };
+  }
+  if (r.etat === "erreur") { m.push(ligne(message(r.erreur), pilules([analyser("Réessayer")]))); return { ouverte: false, occupe: false }; }
+  m.push(ligne(message(`${r.annonces} annonce${r.annonces > 1 ? "s" : ""} lue${r.annonces > 1 ? "s" : ""}, ${r.dans_la_cible} dans vos critères, ${r.mandataires} mandataire${r.mandataires > 1 ? "s" : ""} nommé${r.mandataires > 1 ? "s" : ""}.`)));
+  for (const t of (r.trouves || []).sort((a, b) => b.dans_la_cible - a.dans_la_cible)) {
+    m.push(el("div", { classe: "carte carte-agent" },
+      el("div", { classe: "agent-tete" }, el("span", { classe: `point-agent${t.dans_la_cible ? "" : " connu"}` }), el("div", { classe: "agent-nom" }, t.nom, el("span", { classe: "detail" }, [t.reseau, `${t.annonces} annonce${t.annonces > 1 ? "s" : ""}`, t.dans_la_cible ? `${t.dans_la_cible} dans les critères` : "hors critères"].filter(Boolean).join(" · "))))));
+  }
+  if (r.sans_nom?.length) {
+    m.push(ligne(message(`${r.sans_nom.length} annonce${r.sans_nom.length > 1 ? "s" : ""} dans vos critères sans conseiller nommé : ouvre-la sur son site, puis « Analyser la page » dessus.`)));
+    for (const a of r.sans_nom) m.push(el("div", { classe: "carte carte-agent connu" }, el("div", { classe: "agent-nom" }, a.titre || "Annonce", el("span", { classe: "detail" }, prixCourt(a.prix))), a.lien ? pilules([pilule("Ouvrir l'annonce", () => envoyer("mandataires:ouvrir", { lien: a.lien }))], true) : null));
+  }
+  m.push(ligne(pilules([classement, analyser("Analyser de nouveau", false)])));
+  return { ouverte: false, occupe: false };
+}
+
 function carteAgent(a, i, url) {
   const qui = [a.prenom, a.nom].filter(Boolean).join(" ") || a.agence;
   const geste = (quoi, plus = {}) => envoyer(quoi, { url, i, ...plus }).then((x) => { if (x?.error) etat.textContent = x.error; return x; });
@@ -761,7 +802,7 @@ async function construire(m, lieu) {
   if (panneau && mode === "message" && genre !== "message") mode = null;
   modeCourant = mode;
   $("retour").hidden = !mode;
-  $("fil-mode").textContent = { message: "Message", notes: "Notes", calculatrice: "Calculatrice", prospection: "Prospection", historique: "Historique" }[mode] || "Assistant";
+  $("fil-mode").textContent = { message: "Message", notes: "Notes", calculatrice: "Calculatrice", prospection: "Prospection", mandataires: "Mandataires", historique: "Historique" }[mode] || "Assistant";
   $("nouveau").hidden = true;
   document.body.classList.toggle("dans-un-mode", !!mode);
   $("bouton-lier").hidden = mode !== "assistant";
@@ -787,6 +828,7 @@ async function construire(m, lieu) {
   if (mode === "historique") return vueHistorique(m);
   if (mode === "calculatrice") return vueCalculatrice(m, brut);
   if (mode === "prospection") return vueProspection(m);
+  if (mode === "mandataires") return vueMandataires(m);
   if (mode === "assistant") {
     ou = { site: "libre", cle: "libre", libelle: "Assistant Klocka" };
     const { [cleChat()]: chat } = await etats.get(cleChat());

@@ -143,7 +143,7 @@ export async function agencesDesListes({ listeIds = null } = {}) {
   const P = await import('./prospection.js');
   const vues = new Set();
   const out = [];
-  for (const liste of IA.listes().filter((x) => x.source !== 'extension' && (!listeIds || listeIds.includes(x.id)))) {
+  for (const liste of IA.listes().filter((x) => !['extension', 'mandataires'].includes(x.source) && (!listeIds || listeIds.includes(x.id)))) {
     for (const a of IA.liste(liste.id)?.lignes || []) {
       if (a.fermee || vues.has(a.id)) continue;
       vues.add(a.id);

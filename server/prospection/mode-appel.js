@@ -6,7 +6,7 @@
 // Monday, puis RELIT Monday : le reçu dit ce qui y est réellement, pas ce qui
 // a été demandé. Un échec reste orange et se réessaie seul.
 
-import { villeDeLAgence } from './ville-agence.js';
+import { horsVille, villeDeLAgence } from './ville-agence.js';
 import { communeDeListe } from './liste-par-personnes.js';
 import { avecPhotos, rangerInterlocuteurs } from '../../src/lib/interlocuteurs.js';
 import { avecMailsDeduits } from './mails-deduits.js';
@@ -485,7 +485,7 @@ export function fileDAppel(listeId, user, { maintenantD = new Date() } = {}) {
   // suppressions (ecarter-agences.js) ; jamais une agence intéressée ou à rappeler.
   const regles = reglesActives();
   // Une agence ajoutée exprès (« À appeler », 8 déc. 2026) ne s'écarte pas.
-  const { gardees, ecartees } = trier(lignes, l.source === 'extension' ? [] : regles);
+  const { gardees, ecartees } = trier(lignes, horsVille(l) ? [] : regles);
   const demandes = Records.list('DemandeClient');
   // « Nice · Apollo » (15 nov. 2026) : une seconde liste de la même ville garde les recherches clients de la ville.
   const recherches = recherchesDeLaZone(demandes, communeDeListe(l), { departement: departementDe(agences) });
@@ -498,7 +498,7 @@ export function fileDAppel(listeId, user, { maintenantD = new Date() } = {}) {
   const file = placees
     // Un même numéro ne passe qu'une fois dans la file : on n'appelle pas deux fois la même agence.
     .filter((x, i, t) => t.findIndex((y) => R.normTel(numeroDe(y.a)) === R.normTel(numeroDe(x.a))) === i)
-    .map(({ a, place }) => elementDeFile(a, { place, fiche: fiches.get(a.carnet_id) || null, ville: l.source === 'extension' ? a.ville || null : communeDeListe(l), lignes, maintenantD, appelsParAgent, recentes }));
+    .map(({ a, place }) => elementDeFile(a, { place, fiche: fiches.get(a.carnet_id) || null, ville: horsVille(l) ? a.ville || null : communeDeListe(l), lignes, maintenantD, appelsParAgent, recentes }));
   const chiffres = chiffresDeLaVille(lignes);
   // Reprendre juste après mon dernier appel dans cette liste (12 oct. 2026) : Maxime retrouve la ligne qui suit.
   const ids = new Set(agences.map((a) => a.id));

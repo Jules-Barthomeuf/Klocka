@@ -562,6 +562,37 @@ async function majCarte(url, i, patch) {
   const agents = g.agents.map((a, j) => (j === i ? { ...a, ...patch } : a));
   await etats.set({ [k]: { ...g, agents } });
 }
+// --- Les mandataires (10 déc. 2026, Jules : « aller sur un site mandataire et mettre ces mandataires dans un truc de prospection
+// exprès ; rien n'est fait automatiquement ») : « Analyser la page » lit une page de résultats, au clic seulement ; le classement
+// et « Ajouter à la liste » sont dans Klocka (/Mandataires).
+function liensDeLaPage() {
+  return [...document.querySelectorAll("a[href]")].map((a) => ({ href: a.href, texte: (a.innerText || a.getAttribute("title") || a.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim().slice(0, 120) }))
+    .filter((l) => /^https?:/.test(l.href) && l.texte.length > 3).slice(0, 200);
+}
+const cleMandataires = (url) => `mandataires:${String(url || "").split("#")[0]}`;
+async function pourMandataires(msg) {
+  const tabId = msg.tabId;
+  if (msg.quoi === "mandataires:ouvrir") { if (/^https?:\/\//.test(msg.lien || "")) await api.tabs.create({ url: msg.lien, active: true }); return { ok: true }; }
+  if (msg.quoi === "mandataires:classement") { const { base } = await reglages(); await api.tabs.create({ url: `${base.replace(/\/+$/, "")}/ProspectionMandataires`, active: true }); return { ok: true }; }
+  if (msg.quoi !== "mandataires:analyser") return { error: "Inconnu." };
+  const url = await pageWeb(tabId);
+  if (!url) return { error: "Ouvre une page de résultats d'un site d'annonces." };
+  if (url === INCONNUE || !(await api.permissions?.contains?.({ origins: SITES_WEB }).catch(() => true))) return { acces: true };
+  const k = cleMandataires(url);
+  await etats.set({ [k]: { etat: "lecture" } });
+  try {
+    const [p] = await api.scripting.executeScript({ target: { tabId }, func: extraireLaPage });
+    const [l] = await api.scripting.executeScript({ target: { tabId }, func: liensDeLaPage });
+    if (!p?.result?.texte) throw new Error("Je ne lis rien sur cette page : elle est vide, ou pas encore chargée.");
+    const r = await klocka("/api/extension/mandataires/page", { methode: "POST", corps: { page: { ...p.result, liens: l?.result || [] } } });
+    await etats.set({ [k]: { etat: "fait", ...r } });
+    return r;
+  } catch (e) {
+    await etats.set({ [k]: { etat: "erreur", erreur: e?.message || String(e) } });
+    return { error: e?.message || String(e) };
+  }
+}
+
 async function pourProspection(msg, tabIdPanneau) {
   if (["prospection:appeler", "prospection:crm", "prospection:chercher"].includes(msg.quoi)) await nouveauMessage();
   const tabId = msg.tabId;
@@ -931,6 +962,11 @@ const suite = (tabId, faire) => files.set(tabId, (files.get(tabId) || Promise.re
 api.runtime.onMessage.addListener((msg, de, rendre) => {
   if (typeof msg?.quoi === "string" && msg.quoi.startsWith("drive:")) { pourDrive(msg, de?.tab?.id).then(rendre, (e) => rendre({ error: e?.message || String(e) })); return true; }
   if (["mission:etape", "mission:fin"].includes(msg?.quoi)) { if (de?.tab?.id != null) suite(de.tab.id, () => pourMission(msg, de.tab.id)); return undefined; }
+  if (typeof msg?.quoi === "string" && msg.quoi.startsWith("mandataires:")) {
+    if (de?.url && !de.url.startsWith(api.runtime.getURL(""))) { rendre({ error: "Refusé." }); return false; }
+    pourMandataires(msg).then(rendre, (e) => rendre({ error: e?.message || String(e) }));
+    return true;
+  }
   if (typeof msg?.quoi === "string" && msg.quoi.startsWith("prospection:")) {
     if (de?.url && !de.url.startsWith(api.runtime.getURL(""))) { rendre({ error: "Refusé." }); return false; }
     pourProspection(msg).then(rendre, (e) => rendre({ error: e?.message || String(e) }));

@@ -1,17 +1,17 @@
 # État de la plateforme
 
-Écrit le 09/12/2026 par `npm run etat`, sur les 30 derniers jours. Ne le modifiez pas à la main : il est réécrit.
+Écrit le 10/12/2026 par `npm run etat`, sur les 30 derniers jours. Ne le modifiez pas à la main : il est réécrit.
 
 Ce fichier existe pour qu'une session de travail connaisse l'usage réel avant de proposer quoi que ce soit. Les écrans Suivi et Coûts IA disent la même chose, en plus détaillé.
 
 ## Qui travaille
 
-6 personnes, 6 556 pages ouvertes, 0 demandes à l'assistant, 29 actions exécutées.
+6 personnes, 6 514 pages ouvertes, 0 demandes à l'assistant, 29 actions exécutées.
 
 | Personne | Pages | IA | Actions | Vu le |
 | --- | ---: | ---: | ---: | --- |
-| jules.b@klocka.immo (équipe) | 4 948 | 0 | 24 | 09/12/2026 |
-| admin.stress@test.local (équipe) | 1 117 | 0 | 2 | 07/12/2026 |
+| jules.b@klocka.immo (équipe) | 4 935 | 0 | 24 | 10/12/2026 |
+| admin.stress@test.local (équipe) | 1 088 | 0 | 2 | 07/12/2026 |
 | admin@klocka.local (équipe) | 374 | 0 | 2 | 09/12/2026 |
 | test.mandataire@kpartners.fr | 101 | 0 | 0 | 03/12/2026 |
 | client.stress@test.local | 16 | 0 | 0 | 05/12/2026 |
@@ -21,19 +21,19 @@ Ce fichier existe pour qu'une session de travail connaisse l'usage réel avant d
 
 L'ordre est celui de l'usage, pas celui du menu. Une page en tête mérite le soin qu'on donne à ce qui sert tous les jours ; une page absente de cette liste n'est pas ouverte.
 
-- **Analyse** — 2 199 (34 %)
-- **Dashboard** — 868 (13 %)
-- **AdminProjets** — 734 (11 %)
-- **Prospection** — 559 (9 %)
-- **CrmTwenty** — 478 (7 %)
+- **Analyse** — 2 182 (33 %)
+- **Dashboard** — 867 (13 %)
+- **AdminProjets** — 733 (11 %)
+- **Prospection** — 558 (9 %)
+- **CrmTwenty** — 486 (7 %)
 - **ProjetDetail** — 187 (3 %)
 - **Productivite** — 153 (2 %)
 - **SimulateurRentabilite** — 146 (2 %)
 - **Home** — 124 (2 %)
 - **Personnalisation** — 120 (2 %)
 - **Statistiques** — 79 (1 %)
-- **CoutsIA** — 53 (1 %)
-- Le reste, sous 1 % : Monitoring, Outils, PlancheCrm, KVacance, Formation, PlancheAnalyse, KData, AdminSuggestions, PlancheCashFlow, KPatrimoine, SuiviAppels, Jeux, PlancheDossiers, MandataireBiens, AdminPresentations, SuiviTransactions, MandataireProspection, PlancheVerre, Offres, AdminModeles, PlancheProjet, Emailing, MandataireClients, KTransactions, PlancheJeux, Tokimo, MemoireKlocka, KZoning, PlancheFiche, PlancheAppel, PlancheVacance, SuiviExtension, PlancheDossier, PlancheChronologie, KExpertise, SuiviSimulateur, Ressources, AdminBanque, AdminUtilisateurs, KProspective, AppelFenetre, PlancheRichesse, MesPresentations, KFoncier, MandataireTableauDeBord, AccesPages, PlancheMarche, SimulateurPublic, KEstimation, Appeler, Semaine, MonCompte, MesProjets, Productivit%C3%A9, PlancheDataRoom, VisioEssai, Nouveautes, PlancheAttente, MandataireDossier, MandataireDocuments, PlancheCartesDeal, SuiviAeo, MandatsMandataires, Suggestions, Feedback, Producitivt%C3%A9, MandataireMarche, MandataireEstimation, PlancheLocataire, ValeurLocative, PlancheKanban, Appels, PlancheTableau, PlancheApresAppel, MandataireProjets, MandataireMandat, PlancheProjets, PlancheImport, Parametres, OffMarket, TokimoAdmin, AdminClients, PlancheAutres, PlancheSuiviPieces, PlancheCartes, Users, Assistant, ALX, SuiviReunion, PlancheCarte, MandataireOffMarket, SuiviCorrections
+- **CoutsIA** — 54 (1 %)
+- Le reste, sous 1 % : Monitoring, Outils, PlancheCrm, Formation, PlancheAnalyse, AdminSuggestions, SuiviTransactions, KData, PlancheCashFlow, KPatrimoine, SuiviAppels, Jeux, PlancheDossiers, MandataireBiens, AdminPresentations, MandataireProspection, PlancheVerre, Offres, PlancheProjet, AdminModeles, KVacance, Emailing, MandataireClients, KTransactions, PlancheJeux, Tokimo, MemoireKlocka, KZoning, PlancheFiche, PlancheAppel, PlancheVacance, SuiviExtension, PlancheDossier, PlancheChronologie, KExpertise, SuiviSimulateur, Ressources, AdminBanque, AdminUtilisateurs, KProspective, AppelFenetre, PlancheRichesse, MesPresentations, KFoncier, MandataireTableauDeBord, AccesPages, PlancheMarche, KEstimation, Appeler, Semaine, MonCompte, MesProjets, Productivit%C3%A9, PlancheDataRoom, VisioEssai, Nouveautes, PlancheAttente, MandataireDossier, MandataireDocuments, PlancheCartesDeal, SuiviAeo, MandatsMandataires, Suggestions, Feedback, Producitivt%C3%A9, MandataireMarche, MandataireEstimation, PlancheLocataire, ValeurLocative, PlancheKanban, Appels, PlancheTableau, PlancheApresAppel, MandataireProjets, MandataireMandat, PlancheProjets, SimulateurPublic, PlancheImport, Parametres, OffMarket, TokimoAdmin, AdminClients, PlancheAutres, PlancheSuiviPieces, PlancheCartes, Users, Assistant, ALX, SuiviReunion, PlancheCarte, MandataireOffMarket, SuiviCorrections
 
 ## Ce que l'IA coûte
 
@@ -80,7 +80,7 @@ Pour qui : Jules 24 · Admin 4 · Nora 1.
 
 ## Ce qu'il faut en retenir
 
-- L'écran de travail, c'est **Analyse** : 34 % des pages ouvertes. Une régression y coûte plus cher qu'ailleurs.
+- L'écran de travail, c'est **Analyse** : 33 % des pages ouvertes. Une régression y coûte plus cher qu'ailleurs.
 - Le geste le plus cher est « lire le site d'une agence (et le trouver s'il manque) » à 0,0061 € par agence : tout ce qui évite de le refaire vaut mieux qu'une optimisation de jetons.
 - 94 % de la dépense part sans personne devant l'écran : la veille et les tâches de fond se règlent, elles ne se surveillent pas.
 

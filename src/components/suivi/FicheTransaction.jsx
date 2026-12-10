@@ -21,6 +21,7 @@ import { base44 } from "@/api/base44Client";
 // synchronisations se font automatiquement ; l'étape depuis 9 mois, on le voit pas assez ») : le titre (le client) se
 // modifie, et chaque ligne du client, du bien et de l'agent s'écrit dans sa fiche du CRM ; le serveur synchronise la
 // transaction à l'ouverture (ficheTransaction), plus de bouton ; « depuis » en pastille teintée à côté de l'étape.
+// « Suivi par » devient Leader et co-leader, avec la prime de chacun (même jour, Jules).
 
 const ETAPES = [["LOI_EN_COURS", "LOI"], ["OFFRE_ACCEPTEE", "Offre"], ["FINANCEMENT_OK", "Financement"], ["COMPROMIS", "Compromis"], ["FINALISEE", "Acte"]];
 const ARRETS = [["AVORTEE", "Avortée"], ["OFFRE_REFUSEE", "Offre refusée"], ["FINANCEMENT_OUT", "Financement refusé"], ["PREEMPTION", "Préemption"]];
@@ -28,9 +29,11 @@ const ARRETS = [["AVORTEE", "Avortée"], ["OFFRE_REFUSEE", "Offre refusée"], ["
 const nombre = (n) => (n == null || n === 0 || n === "" ? "" : Number(n).toLocaleString("fr-FR"));
 const enNombre = (t) => (/^\d+(\.\d+)?$/.test(String(t || "")) ? nombre(t) : t || "");
 const joursDepuis = (d) => (d ? Math.max(0, Math.round((Date.now() - new Date(`${d}T12:00:00`).getTime()) / 86400000)) : null);
-const duree = (j) => (j == null ? null : j === 0 ? "aujourd'hui" : j < 60 ? `${j} j` : `${Math.round(j / 30)} mois`);
 // Plus de 30 jours dans l'étape : `ambre` ; plus de 60 : `alerte` (les seuils du tableau). La Finalisée n'alerte pas.
 const teinteDepuis = (j, finie) => (finie || j == null || j <= 30 ? "bg-encre/[0.08] text-encre" : j > 60 ? "bg-alerte/15 text-alerte" : "bg-ambre/15 text-ambre");
+// L'étape et sa durée dans le titre (10 déc. 2026, Jules : « en haut dans le titre : Offre depuis 39 jours »).
+const MOT_ETAPE = Object.fromEntries([...ETAPES, ...ARRETS]);
+const dureeLongue = (j) => (j === 0 ? "aujourd'hui" : j === 1 ? "1 jour" : j < 60 ? `${j} jours` : `${Math.round(j / 30)} mois`);
 const dateLongue = (d) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : null);
 const nomsDe = (texte) => String(texte || "").split(/[,;/&]| et /).map((x) => x.trim()).filter(Boolean);
 const meme = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -184,9 +187,14 @@ export default function FicheTransaction({ carte, statutNeuf = "LOI_EN_COURS", a
   const statut = neuve ? brouillon.statut : carte.statut;
   const arretee = ARRETS.some(([k]) => k === statut);
   const suivi = nomsDe(neuve ? brouillon.personne : carte.personne);
-  const basculer = (p) => {
-    const pris = suivi.some((n) => meme(n, p.valeur) || meme(n, p.nom));
-    ecrire({ personne: (pris ? suivi.filter((n) => !meme(n, p.valeur) && !meme(n, p.nom)) : [...suivi, p.valeur]).join(", ") });
+  // Leader (le premier nommé) et co-leader (le second) : un clic choisit, un clic sur le choisi le retire. Seul, le leader
+  // touche la prime entière (server/suivi-transactions.js, PRIMES).
+  const choisirRole = (i, p) => {
+    const l = [suivi[0] || "", suivi[1] || ""];
+    const deja = l[i] && (meme(l[i], p.valeur) || meme(l[i], p.nom));
+    l[i] = deja ? "" : p.valeur;
+    if (!deja && l[1 - i] && (meme(l[1 - i], p.valeur) || meme(l[1 - i], p.nom))) l[1 - i] = "";
+    ecrire({ personne: l.filter(Boolean).join(", ") });
   };
   const peutCreer = !!String(brouillon.name || brouillon.clients || "").trim();
   const j = !neuve && joursDepuis(carte.depuis);
@@ -213,8 +221,18 @@ export default function FicheTransaction({ carte, statutNeuf = "LOI_EN_COURS", a
               </>
             ) : (
               <>
-                <Champ valeur={v.clients || ""} connu={connu.clients || ""} placeholder="Client" onValider={(x) => ecrire({ clients: x })}
-                  className="-ml-2 font-[family-name:var(--k-police-titre)] text-[28px] leading-tight" />
+                <div className="flex items-center gap-3">
+                  <span className="min-w-0 flex-1">
+                    <Champ valeur={v.clients || ""} connu={connu.clients || ""} placeholder="Client" onValider={(x) => ecrire({ clients: x })}
+                      className="-ml-2 font-[family-name:var(--k-police-titre)] text-[28px] leading-tight" />
+                  </span>
+                  {j != null && (
+                    <span title={`Dans cette étape depuis le ${dateLongue(carte.depuis)}`}
+                      className={`inline-flex h-8 flex-none items-center rounded-full px-3.5 text-[14px] tabular-nums ${teinteDepuis(j, statut === "FINALISEE" || arretee)}`}>
+                      {MOT_ETAPE[statut] || "Sans étape"} depuis {dureeLongue(j)}
+                    </span>
+                  )}
+                </div>
                 <div className="mt-0.5 truncate text-[15px] text-ardoise">
                   {liees?.dossier?.lien ? <Link to={liees.dossier.lien} className="text-ardoise no-underline hover:text-encre">{sousTitre}</Link> : sousTitre}
                 </div>
@@ -226,15 +244,7 @@ export default function FicheTransaction({ carte, statutNeuf = "LOI_EN_COURS", a
 
         <div className="relative min-h-0 flex-1 overflow-y-auto px-8 pb-6 max-md:px-5">
           <div className="mt-4 rounded-[18px] bg-relief px-5 pb-3 pt-3.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[12.5px] text-ardoise">Étape</span>
-              {!neuve && j != null && !arretee && (
-                <span title={`Dans cette étape depuis le ${dateLongue(carte.depuis)}`}
-                  className={`inline-flex h-8 items-center rounded-full px-3.5 text-[14px] tabular-nums ${teinteDepuis(j, statut === "FINALISEE")}`}>
-                  {j === 0 ? "Depuis aujourd'hui" : `Depuis ${duree(j)}`}<span className="ml-1.5 opacity-70">· {dateLongue(carte.depuis)}</span>
-                </span>
-              )}
-            </div>
+            <span className="text-[12.5px] text-ardoise">Étape</span>
             <div className={`mt-2 ${arretee ? "opacity-50" : ""}`}><Frise statut={statut} onChoisir={(k) => ecrire({ statut: k })} /></div>
             <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-trait pt-2.5 text-[12.5px]">
               <span className="text-brume">Arrêtée :</span>
@@ -258,16 +268,28 @@ export default function FicheTransaction({ carte, statutNeuf = "LOI_EN_COURS", a
                 {ligne("apporteur", "Apporteur")}
                 {!neuve && ligne("name", "Nom au CRM")}
               </Partie>
-              <Partie titre="Suivi par">
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {equipe.map((p) => {
-                    const pris = suivi.some((n) => meme(n, p.valeur) || meme(n, p.nom));
-                    return (
-                      <button key={p.valeur} type="button" onClick={() => basculer(p)} aria-pressed={pris}
-                        className={`h-8 rounded-full border px-3 text-[13px] transition-colors ${pris ? "border-menthe bg-menthe/15 text-encre" : "border-trait text-ardoise hover:text-encre"}`}>{p.nom}</button>
-                    );
-                  })}
-                </div>
+              <Partie titre="Leader et co-leader">
+                {[["Leader", 0], ["Co-leader", 1]].map(([mot, i]) => {
+                  const prime = !neuve && (carte.primes || []).find((x) => x.nom === suivi[i]);
+                  return (
+                    <div key={mot} className="grid grid-cols-[118px_minmax(0,1fr)] items-start gap-2 border-b border-trait py-2 last:border-b-0">
+                      <span className="pt-1.5 text-[13px] text-ardoise">{mot}{prime ? <span className="block text-[12px] text-brume">{prime.montant} €{prime.rang >= 6 ? " (6e projet et plus)" : ""}</span> : null}</span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {equipe.map((p) => {
+                          const pris = !!suivi[i] && (meme(suivi[i], p.valeur) || meme(suivi[i], p.nom));
+                          return (
+                            <button key={p.valeur} type="button" onClick={() => choisirRole(i, p)} aria-pressed={pris}
+                              className={`h-8 rounded-full border px-3 text-[13px] transition-colors ${pris ? "border-menthe bg-menthe/15 text-encre" : "border-trait text-ardoise hover:text-encre"}`}>{p.nom}</button>
+                          );
+                        })}
+                        {suivi[i] && !equipe.some((p) => meme(suivi[i], p.valeur) || meme(suivi[i], p.nom)) && (
+                          <button type="button" onClick={() => choisirRole(i, { valeur: suivi[i], nom: suivi[i] })} aria-pressed
+                            className="h-8 rounded-full border border-menthe bg-menthe/15 px-3 text-[13px] text-encre">{suivi[i]}</button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
               </Partie>
             </div>
 

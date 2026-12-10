@@ -11,11 +11,12 @@ import { milliers, decimal } from "@/lib/chiffres";
 // réglages ; ils s'appliquent tout de suite. La synthèse avant / après n'est pas demandée au modèle : le simulateur la
 // calcule ici, sans crédit. « Annuler » remet les réglages d'avant ce message.
 
+// L'accueil (10 déc. 2026, Jules) : une phrase neutre, « on le sent qu'on va se faire surveiller » ; les questions
+// toutes prêtes portent les inquiétudes courantes, puis des hypothèses à tester.
 const EXEMPLES = [
-  "Simule 10 mois de vacance locative tous les 5 ans",
+  "Et si le locataire part ?",
   "Et si on négocie 10 % ?",
-  "Taux à 4,5 % sur 25 ans",
-  "30 000 € de travaux l'année 8",
+  "Simule 10 mois de vacance tous les 5 ans",
 ];
 
 const pc = (n, d = 1) => `${decimal(Number(n) || 0, d)} %`;
@@ -139,7 +140,7 @@ export default function SimChatIA({ parametres, appliquer, onFermer = null, plei
         <div className="flex gap-4 duration-500 animate-in fade-in">
           <AvatarAK />
           <div className="min-w-0 flex-1 pt-1.5">
-            <p className="m-0 text-[16px] leading-[1.55] text-encre">Quelle hypothèse voulez-vous tester ? Les réglages se mettent à jour et je dis ce qui change.</p>
+            <p className="m-0 text-[16px] leading-[1.55] text-encre">Posez votre question ou testez une hypothèse : je mets le simulateur à jour et je vous dis ce qui change.</p>
             {messages.length === 0 && (
               <div className="mt-3 flex flex-wrap gap-2">
                 {EXEMPLES.map((e) => (
@@ -190,7 +191,7 @@ export default function SimChatIA({ parametres, appliquer, onFermer = null, plei
       </div>
       <form onSubmit={(e) => { e.preventDefault(); envoyer(); }} className="flex-none px-6 pb-6 pt-2">
         <div className="rounded-[24px] border border-bord-doux bg-panel px-4 pb-3 pt-3.5 backdrop-blur-[18px]">
-          <textarea value={texte} onChange={(e) => setTexte(e.target.value)} rows={2} placeholder="Simule 10 mois de vacance tous les 5 ans…"
+          <textarea value={texte} onChange={(e) => setTexte(e.target.value)} rows={2} placeholder="Votre question…"
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); envoyer(); } }}
             className="block min-h-[48px] w-full resize-none border-0 bg-transparent text-[15px] leading-[1.5] text-encre outline-none placeholder:text-brume max-md:text-[16px]" />
           <div className="mt-1 flex justify-end">

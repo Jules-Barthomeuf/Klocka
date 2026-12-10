@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2 } from "lucide-react";
+import { ChevronDown, Loader2, Pencil } from "lucide-react";
 import Tableau from "@/components/suivi/TableauTransactions";
 import FicheTransaction from "@/components/suivi/FicheTransaction";
 import { base44 } from "@/api/base44Client";
@@ -20,6 +20,68 @@ import { montant } from "../../server/montants.js";
 // sous une colonne en crée une ; tout s'écrit dans Twenty sur le moment.
 
 const ANNEES = [["", "Toutes"], ["2026", "2026"], ["2027", "2027"]];
+
+// Les honoraires de chacun en haut du Suivi (10 déc. 2026, Jules : « en haut, mes honoraires prévisionnels, avec le chiffre
+// et le nom, et en dessous, si tout va au bout » ; « chacun voit le sien en priorité, mais on peut aller voir les autres ») :
+// la prime de chacun sur les deals en cours et finalisés (barème dans server/suivi-transactions.js, PRIMES) ; un deal qui
+// casse sort du compte.
+const eurosPleins = (n) => `${Math.round(n || 0).toLocaleString("fr-FR")} €`;
+
+// Saisis à la main (10 déc. 2026, Jules : « on peut mettre les honoraires qu'on veut, c'est nous qui calculons pour
+// l'instant ») : un clic sur le montant l'ouvre en saisie (« 150 + 500 »), Entrée enregistre ; le total en grand, le
+// détail en petit dessous. Vide, le montant revient au calcul par le barème.
+function Honoraires({ honoraires, equipe, onSaisi }) {
+  const chacun = honoraires?.chacun || [];
+  const saisis = honoraires?.saisis || {};
+  const libelle = (nom) => equipe.find((p) => p.valeur === nom)?.nom || nom;
+  const noms = [...new Set([...equipe.map((p) => p.valeur), ...chacun.map((x) => x.nom), ...Object.keys(saisis)])];
+  const [qui, setQui] = useState(null);
+  const [saisie, setSaisie] = useState(null);
+  const [erreur, setErreur] = useState(null);
+  const vu = qui || honoraires?.moi || noms[0];
+  if (!vu) return null;
+  const h = chacun.find((x) => x.nom === vu) || { prevision: 0, acquis: 0, deals: 0 };
+  const s = saisis[vu] || null;
+  const moi = vu === honoraires?.moi;
+  const enregistrer = async () => {
+    try {
+      await base44.request("PATCH", "/api/suivi-transactions/honoraires", { body: { nom: vu, detail: saisie } });
+      setSaisie(null); setErreur(null); onSaisi();
+    } catch (e) { setErreur(e?.message || "Pas enregistré"); }
+  };
+  return (
+    <section className="k-entree mt-8 max-md:mt-6" aria-label="Honoraires prévisionnels">
+      <div className="flex flex-wrap items-center gap-x-1.5 text-[14px] text-ardoise">
+        <span>{moi ? "Mes honoraires prévisionnels" : "Honoraires prévisionnels de"}</span>
+        <label className="relative inline-flex items-center">
+          <select value={vu} onChange={(e) => { setQui(e.target.value); setSaisie(null); setErreur(null); }} aria-label="Voir les honoraires de"
+            className="cursor-pointer appearance-none rounded-full bg-transparent py-0.5 pl-1.5 pr-6 text-[14px] text-encre outline-none hover:bg-encre/[0.06]">
+            {noms.map((n) => <option key={n} value={n}>{libelle(n)}{n === honoraires?.moi ? " (moi)" : ""}</option>)}
+          </select>
+          <ChevronDown className="pointer-events-none absolute right-1.5 h-3.5 w-3.5 text-brume" />
+        </label>
+      </div>
+      {saisie != null ? (
+        <input autoFocus value={saisie} onChange={(e) => setSaisie(e.target.value)} placeholder="350 + 150"
+          onKeyDown={(e) => { if (e.key === "Enter") enregistrer(); if (e.key === "Escape") { setSaisie(null); setErreur(null); } }}
+          onBlur={() => { if (saisie !== (s?.detail || "")) enregistrer(); else setSaisie(null); }}
+          className="mt-1 block w-[min(520px,100%)] rounded-[12px] border border-bord-doux bg-surface px-3 py-1 font-[family-name:var(--k-police-titre)] text-[36px] leading-tight tabular-nums text-encre outline-none" />
+      ) : (
+        <button type="button" onClick={() => setSaisie(s?.detail || "")} title="Modifier le montant (par exemple 350 + 150)"
+          className="group mt-1 flex items-center gap-2 rounded-[12px] text-left font-[family-name:var(--k-police-titre)] text-[44px] leading-none tabular-nums text-encre max-md:text-[36px]">
+          {eurosPleins(s ? s.total : h.prevision)}
+          <Pencil className="h-4 w-4 text-brume opacity-0 transition-opacity group-hover:opacity-100" />
+        </button>
+      )}
+      <div className="mt-2 text-[12.5px] text-brume">
+        {erreur ? <span className="text-alerte">{erreur}</span>
+          : saisie != null ? "Des montants séparés par « + » · Entrée enregistre · vide : retour au calcul"
+          : s ? <>Si tout va au bout · {s.detail}</>
+          : <>Si tout va au bout{h.deals ? ` · ${h.deals} deal${h.deals > 1 ? "s" : ""}` : ""}{h.acquis ? ` · dont ${eurosPleins(h.acquis)} acquis` : ""}</>}
+      </div>
+    </section>
+  );
+}
 
 const euros = (n) => montant(n) || "0 €";
 
@@ -111,6 +173,7 @@ export default function SuiviTransactions() {
           <p className="mt-16 text-[15px] text-ardoise">Twenty n'est pas branché sur ce serveur : les transactions ne peuvent pas être lues.</p>
         ) : t && (
           <div className="k-entree mt-8 max-md:mt-6">
+            <Honoraires honoraires={data.honoraires} equipe={data.equipe || []} onSaisi={() => queryClient.invalidateQueries({ queryKey: ["suivi-transactions"] })} />
             {erreur && <p className="mt-4 text-[13.5px] text-alerte">{erreur}</p>}
 
             <Tableau colonnes={colonnes} cartes={cartes} parColonne={t.par_colonne}

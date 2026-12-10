@@ -71,7 +71,8 @@ export const ENTREES_CLIENT = [
   { cle: "Dashboard", label: "Dashboard" },
   { cle: "MesProjets", label: "Mes projets" },
   { cle: "MesPresentations", label: "Présentations" },
-  { cle: "SimulateurRentabilite", label: "Simulateur" },
+  // Toujours dans le menu du client (10 déc. 2026, Jules) : une ancienne préférence qui le masquait ne le cache plus.
+  { cle: "SimulateurRentabilite", label: "Simulateur", fixe: true },
   { cle: "Vision", label: "Vision" },
   { cle: "Ressources", label: "Ressources" },
   // Se former (5 déc. 2026, Jules) : des exercices pour apprendre l'immobilier commercial en jouant.

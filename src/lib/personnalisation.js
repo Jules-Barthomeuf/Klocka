@@ -36,6 +36,8 @@ export const DEFAUT = Object.freeze({
   barre_sombre: "origine",
   barre_clair: "origine",
   halo: false,
+  // Prévenir le client quand on regarde son écran sur le simulateur (10 déc. 2026, Jules : décoché de base).
+  prevenir_observation: false,
   surfaces: "verre", // verre | plein
   police: "inter", // inter (défaut depuis la refonte du 4 déc. 2026) | instrument | figtree | montserrat | systeme
   // La teinte du halo en haut de l'écran (réglage « Couleur » de la carte profil, refonte du 4 déc. 2026).
@@ -109,6 +111,7 @@ export function normaliser(brut) {
   p.design = 2;
   p.taille = Number(p.taille);
   p.halo = p.halo !== false && p.halo !== "false";
+  p.prevenir_observation = p.prevenir_observation === true || p.prevenir_observation === "true";
   for (const t of ["sombre", "clair"]) {
     const v = String(p[`barre_${t}`] || "");
     p[`barre_${t}`] = jetons.barres[t][v] ? v : /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : "origine";

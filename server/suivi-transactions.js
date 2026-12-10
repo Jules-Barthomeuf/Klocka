@@ -81,7 +81,7 @@ function equipeDuSuivi() {
   try {
     const f = JSON.parse(fs.readFileSync(new URL('../crm/equipe.json', import.meta.url), 'utf8'));
     return (f._spoc || []).map((p) => ({
-      nom: p.nom,
+      nom: p.nom, email: String(p.email || '').toLowerCase(),
       valeur: Object.entries(f).find(([k, e]) => !k.startsWith('_') && String(e).toLowerCase() === String(p.email).toLowerCase())?.[0] || p.nom,
     }));
   } catch { return []; }
@@ -123,7 +123,7 @@ export function carte(t, objet, depuis) {
     statut: STATUTS.has(t.statut) ? t.statut : null,
     prix: Number(t.prixNegocie) || Number(String(t.prixAffiche || '').replace(/[^\d.]/g, '')) || null,
     honoraires, retrocession, net: Math.max(0, honoraires - retrocession),
-    depuis, lien: `/CRM?${new URLSearchParams({ t: objet.singulier, f: t.id })}`,
+    depuis, cree_le: jour(t.mondayCreeLe) || jour(t.createdAt), lien: `/CRM?${new URLSearchParams({ t: objet.singulier, f: t.id })}`,
   };
 }
 
@@ -223,18 +223,95 @@ export function totaux(cartes) {
   };
 }
 
+// Les honoraires de chacun (10 déc. 2026, Jules) : une prime par deal qui va au bout, selon qu'on y est seul ou à deux.
+// Seul : 500 € ; leader 350 €, co-leader 150 €. À partir de son 6e projet : 700 €, 450 €, 250 €. Le leader est le premier
+// nommé dans « Personne » (Suivi par), le co-leader le second ; un troisième nom ne touche rien. Les projets se comptent
+// par personne, depuis le début, dans l'ordre de leur création, en cours compris ; un deal arrêté ne compte pas et ne
+// rapporte rien (« quand il y en a un qui casse, ça enlève de l'argent »).
+export const PRIMES = { seul: [500, 700], leader: [350, 450], coleader: [150, 250], palier: 6 };
+
+/** Pure : la prime de chacun sur chaque deal. `cartes` : toutes, des deux années. Rend Map(clé de carte → [{ nom, role, montant }]). */
+export function primesDesDeals(cartes) {
+  const comptes = {};
+  const out = new Map();
+  const vivantes = cartes.filter((c) => ETAPES.some((e) => e.cle === c.statut))
+    .sort((a, b) => String(a.cree_le || '').localeCompare(String(b.cree_le || '')) || String(a.nom).localeCompare(String(b.nom)));
+  for (const c of vivantes) {
+    const qui = (c.suivi_par || []).slice(0, 2);
+    out.set(`${c.objet}:${c.id}`, qui.map((nom, i) => {
+      comptes[nom] = (comptes[nom] || 0) + 1;
+      const role = qui.length === 1 ? 'seul' : i === 0 ? 'leader' : 'coleader';
+      return { nom, role, rang: comptes[nom], montant: PRIMES[role][comptes[nom] >= PRIMES.palier ? 1 : 0] };
+    }));
+  }
+  return out;
+}
+
+/** Pure : les honoraires prévisionnels de chacun (tout ce qui est en cours ou finalisé) et la part déjà acquise. */
+export function honorairesDeChacun(cartes) {
+  const par = {};
+  for (const c of cartes) {
+    for (const p of c.primes || []) {
+      const x = par[p.nom] || (par[p.nom] = { nom: p.nom, prevision: 0, acquis: 0, deals: 0 });
+      x.prevision += p.montant;
+      x.deals += 1;
+      if (c.statut === 'FINALISEE') x.acquis += p.montant;
+    }
+  }
+  return par;
+}
+
+// Les honoraires saisis à la main (10 déc. 2026, Jules : « on peut mettre les honoraires qu'on veut, c'est nous qui
+// calculons pour l'instant ») : un détail par personne (« 150 + 500 »), dont le total s'affiche à la place du calcul.
+// Le point de départ est server/suivi-honoraires.json ; une saisie dans la page (SuiviHonoraires) passe devant.
+
+/** Pure : le total d'un détail (« 500 + 350 + 150 »), ou null s'il ne se lit pas. Les espaces des milliers sont permis. */
+export function sommeDetail(detail) {
+  const parts = String(detail ?? '').split('+').map((x) => x.replace(/[\s\u00a0\u202f€]/g, '').replace(',', '.'));
+  if (!parts.length || parts.some((x) => !/^\d+(\.\d+)?$/.test(x))) return null;
+  return parts.reduce((t, x) => t + Number(x), 0);
+}
+
+function saisiesHonoraires() {
+  let depart = {};
+  try { depart = JSON.parse(fs.readFileSync(new URL('./suivi-honoraires.json', import.meta.url), 'utf8')); } catch { /* pas de point de départ */ }
+  const out = Object.fromEntries(Object.entries(depart).filter(([k]) => !k.startsWith('_')).map(([nom, detail]) => [nom, { detail, par: null, le: null }]));
+  for (const r of Records.list('SuiviHonoraires')) out[r.nom] = { detail: r.detail || '', par: r.par || null, le: r.le || null };
+  return Object.fromEntries(Object.entries(out).filter(([, x]) => String(x.detail).trim()).map(([nom, x]) => [nom, { ...x, total: sommeDetail(x.detail) }]).filter(([, x]) => x.total != null));
+}
+
+/** Une saisie d'honoraires pour une personne ; un détail vide rend la main au calcul. */
+export function saisirHonoraires({ nom, detail, par = null }) {
+  const n = String(nom || '').trim();
+  if (!n) throw Object.assign(new Error('Personne inconnue.'), { status: 400 });
+  const d = String(detail ?? '').trim();
+  if (d && sommeDetail(d) == null) throw Object.assign(new Error('Écrivez des montants séparés par « + », par exemple 350 + 150.'), { status: 400 });
+  const vu = Records.findBy('SuiviHonoraires', 'nom', n);
+  const v = { nom: n, detail: d, par, le: new Date().toISOString() };
+  if (vu) Records.update('SuiviHonoraires', vu.id, v); else Records.create('SuiviHonoraires', v);
+  return { ok: true, total: d ? sommeDetail(d) : null };
+}
+
 /** Le tableau : les cartes des deux années (ou d'une seule), les colonnes et les totaux. */
-export async function suiviTransactions({ annee = null } = {}) {
+export async function suiviTransactions({ annee = null, email = null } = {}) {
   const { lister, twentyConfigure } = await import('./twenty.js');
   if (!twentyConfigure()) return { configure: false, etapes: ETAPES, arrets: ARRETS, cartes: [], totaux: totaux([]) };
   const aujourdhui = new Date().toISOString().slice(0, 10);
-  const cartes = [];
+  const toutes = [];
   const dossiers = await dossiersDeLaPlateforme();
-  for (const o of OBJETS.filter((x) => !annee || x.annee === Number(annee))) {
-    for (const t of await lister(o.pluriel, { limite: 2000 })) cartes.push({ ...carte(t, o, depuisRetenu(t, o, aujourdhui)), dossier: dossierDe(t.proprietes, dossiers) });
+  // Les deux années sont toujours lues : le 6e projet de chacun se compte sur tout.
+  for (const o of OBJETS) {
+    for (const t of await lister(o.pluriel, { limite: 2000 })) toutes.push({ ...carte(t, o, depuisRetenu(t, o, aujourdhui)), dossier: dossierDe(t.proprietes, dossiers) });
   }
+  const primes = primesDesDeals(toutes);
+  for (const c of toutes) c.primes = primes.get(`${c.objet}:${c.id}`) || [];
+  const cartes = toutes.filter((c) => !annee || c.annee === Number(annee));
   cartes.sort((a, b) => String(a.depuis).localeCompare(String(b.depuis)));
-  return { configure: true, etapes: ETAPES, arrets: ARRETS, cartes, totaux: totaux(cartes), equipe: equipeDuSuivi(), annees: OBJETS.map((o) => o.annee) };
+  const equipe = equipeDuSuivi();
+  return {
+    configure: true, etapes: ETAPES, arrets: ARRETS, cartes, totaux: totaux(cartes), equipe, annees: OBJETS.map((o) => o.annee),
+    honoraires: { moi: equipe.find((p) => p.email === String(email || '').toLowerCase())?.valeur || null, chacun: Object.values(honorairesDeChacun(cartes)), saisis: saisiesHonoraires() },
+  };
 }
 
 // Le jour d'entrée dans l'étape ne bouge que si le statut change vraiment.

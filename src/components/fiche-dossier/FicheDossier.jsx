@@ -1099,26 +1099,39 @@ function mouvements(reduit) {
   };
 }
 
+// La fiche d'un client, au dessin de la fiche CRM (10 déc. 2026, Jules : « une seule fiche, la fiche CRM avec le bon
+// design ») : la page voilée et floutée derrière, une fenêtre en verre épais de 940 px, le halo de la couleur choisie en haut.
+// Les agents aussi, au même dessin (même jour, Jules).
+const estClient = (vue) => vue?.vue === "fiche" && (["clients", "agentImmobilier", "agence"].includes(vue.crm?.objet) || /^(twenty:clients:|client:|agent:|twenty:agentImmobilier:)/.test(String(vue.cle || "")));
+
 export function PanneauFlottant({ vue, setVue }) {
   const m = mouvements(useReducedMotion());
+  const client = estClient(vue);
   // Le halo de la page (Layout, FondHalo) : repris seulement s'il est posé, sinon le fond uni du thème.
   const [halo, setHalo] = useState(false);
   useEffect(() => { if (vue) setHalo(!!document.querySelector(".k-fond-halo")); }, [vue]);
   return createPortal(
     <AnimatePresence>
       {vue && (
-        <motion.div key="ecran" data-crm-dehors className="fixed inset-0 z-[84] flex items-center justify-center bg-fond"
+        <motion.div key="ecran" data-crm-dehors className={`fixed inset-0 z-[84] flex items-center justify-center ${client ? "bg-fond/50 backdrop-blur-[6px]" : "bg-fond"}`}
           {...m.ecran} onClick={() => setVue(null)}>
-          {halo && <FondHalo />}
-          <div aria-hidden className="k-points pointer-events-none absolute inset-0" data-zone="fond" style={{ "--k-grid-marge": "0px" }} />
+          {halo && !client && <FondHalo />}
+          {!client && <div aria-hidden className="k-points pointer-events-none absolute inset-0" data-zone="fond" style={{ "--k-grid-marge": "0px" }} />}
           <motion.aside role="dialog" aria-label="Fiche" onClick={(e) => e.stopPropagation()}
             {...m.carte}
             // Une fiche n'a plus de cadre gris autour (1er déc. 2026, Jules) : le panneau est la fiche, son fond uni et son
             // fin contour (FicheNouvelle) ; une action garde le cadre d'avant.
-            className={vue.vue === "fiche"
+            style={client ? { background: "var(--k-verre-epais)" } : undefined}
+            className={client
+              ? "k-verre relative z-10 flex h-full w-full flex-col overflow-hidden shadow-[0_30px_80px_rgb(0_0_0/0.45)] max-md:rounded-none max-md:pt-[env(safe-area-inset-top)] md:h-[calc(100dvh-48px)] md:w-[min(940px,calc(100vw-48px))]"
+              : vue.vue === "fiche"
               ? "relative z-10 flex h-full w-full flex-col overflow-hidden bg-fond max-md:pt-[env(safe-area-inset-top)] md:h-[calc(100dvh-48px)] md:w-[min(600px,calc(100vw-48px))] md:rounded-[28px] md:border md:border-bord-doux"
               : "k-fiche-fond relative z-10 flex h-full w-full flex-col overflow-hidden max-md:!bg-barre max-md:pt-[env(safe-area-inset-top)] md:h-[calc(100dvh-48px)] md:w-[clamp(460px,42vw,640px)] md:rounded-[16px] md:border md:border-bord"}>
-            <PanneauNote vue={vue} onVue={setVue} onFermer={() => setVue(null)} />
+            {client && (
+              <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[300px]"
+                style={{ background: "radial-gradient(ellipse 640px 280px at 50% 0%, rgb(var(--k-halo-rgb) / 0.95) 0%, rgb(var(--k-halo-rgb) / 0.45) 45%, rgb(var(--k-halo-rgb) / 0) 100%)" }} />
+            )}
+            <div className="relative flex min-h-0 flex-auto flex-col"><PanneauNote vue={vue} onVue={setVue} onFermer={() => setVue(null)} /></div>
           </motion.aside>
         </motion.div>
       )}

@@ -96,6 +96,57 @@ function Portrait({ photo, nom }) {
   );
 }
 
+/**
+ * Les champs d'une fiche du CRM, modifiables sur place, hors de la page CRM (10 déc. 2026, Jules : « une seule fiche : la
+ * fiche CRM, avec le bon design et toutes les informations de l'assistant »). L'onglet « Fiche » de la fiche d'un client
+ * (FicheNouvelle) : deux colonnes de lignes, libellé `ardoise` et valeur à droite, chacune écrite dans Twenty.
+ */
+export function ChampsCrm({ singulier, id }) {
+  const queryClient = useQueryClient();
+  const moi = useUser();
+  const barre = useQuery({ queryKey: cleBarreCrm(), queryFn: lireBarreCrm, staleTime: 120_000, retry: false, initialData: () => barreGardee(moi?.email), initialDataUpdatedAt: 0 });
+  const objet = (barre.data?.dossiers || []).flatMap((d) => d.objets || []).find((o) => o.singulier === singulier);
+  const cle = ["crm-fiche", singulier, id];
+  const { data, isLoading, isError, error } = useQuery({ queryKey: cle, queryFn: () => req("GET", `${API}/${singulier}/${id}`), staleTime: 30_000, enabled: !!id });
+  const changer = useMutation({
+    mutationFn: ({ champ, valeur }) => req("PATCH", `${API}/${singulier}/${id}`, { body: { champ, valeur } }),
+    onSuccess: (r) => { queryClient.setQueryData(cle, (d) => (d ? { ...d, fiche: r.fiche, liens: { ...d.liens, ...r.liens } } : d)); queryClient.invalidateQueries({ queryKey: ["crm-page", singulier] }); },
+    onError: (e) => toast.error(e?.message || "Twenty a refusé la modification"),
+  });
+  const spoc = barre.data?.spoc?.length ? barre.data.spoc : (barre.data?.membres || []).map((m) => ({ nom: m.nom.replace(/\s+/g, " "), valeur: m.nom, membre: m.id }));
+  if (isLoading || (!objet && barre.isLoading)) return <Chargement />;
+  if (isError) return <p className="m-0 text-[13.5px] text-alerte">{error?.message || "Cette fiche du CRM ne se charge pas."}</p>;
+  const f = data?.fiche;
+  if (!f || !objet) return <p className="m-0 text-[13.5px] text-brume">Pas de fiche dans le CRM.</p>;
+  const nom = affiche(objet.champs.find((c) => c.nom === objet.principal) || SANS_NOM, f[objet.principal]);
+  const champs = objet.champs.filter((c) => !(c.nom === "interlocuteurs" && data?.collaborateurs?.length));
+  const ligne = (c) => (
+    <div key={c.nom} className="grid min-h-[40px] grid-cols-[132px_minmax(0,1fr)] items-center gap-2 border-b border-trait">
+      <span className="text-[13px] text-ardoise">{c.libelle}</span>
+      <Corrigeable c={c} valeur={f[c.nom]} liens={data.liens} qui={nom} onEnregistrer={(champ, valeur) => changer.mutate({ champ, valeur })}
+        onMail={(a) => { window.location.href = `mailto:${a}`; }}
+        className="flex min-h-[40px] min-w-0 items-center rounded-[10px] px-2 py-1.5 text-[14px]">
+        {(vu, lien) => (vu ? (
+          <span className="line-clamp-3 min-w-0 whitespace-pre-line break-words tabular-nums">
+            {(c.type === "EMAILS" || c.type === "PHONES" || c.type === "LINKS") ? <ValeurAction vu={vu} lien={lien} type={c.type} />
+              : c.type === "NUMBER" && enEuros(c) ? <Euros v={f[c.nom]} />
+              : c.type === "NUMBER" ? milliers(f[c.nom]) : vu}
+          </span>
+        ) : <span className="text-brume">{c.modifiable ? "À compléter" : "Vide"}</span>)}
+      </Corrigeable>
+    </div>
+  );
+  return (
+    <Membres.Provider value={barre.data?.membres || []}><Spoc.Provider value={spoc}>
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] gap-x-10">{champs.map(ligne)}</div>
+      <div className="mt-3 flex items-center justify-between text-[12.5px] text-brume">
+        <span>{changer.isPending ? <span className="inline-flex items-center gap-1.5"><Loader2 className="h-3.5 w-3.5 animate-spin" />Enregistrement dans le CRM…</span> : "Chaque champ s'enregistre dans le CRM"}</span>
+        <a href={`/CRM?${new URLSearchParams({ t: singulier, f: id })}`} className="inline-flex items-center gap-1 text-brume no-underline hover:text-encre">Notes, tâches et fichiers du CRM <ExternalLink className="h-3 w-3" /></a>
+      </div>
+    </Spoc.Provider></Membres.Provider>
+  );
+}
+
 /** Un montant : le nombre, puis « € » en petit et en gris ; dès le million, en M. */
 function Euros({ v }) {
   const n = Number(v);
@@ -955,6 +1006,70 @@ function Kanban({ objet, champ, fiches, liens, colonnes, onOuvrir, onChanger }) 
 }
 
 
+// Le tableau Clients en cartes (10 déc. 2026, Jules : « modifie le CRM Clients pour pas mettre en tableau ; une carte par
+// client, on clique dessus, on a leurs champs et on peut modifier »). Une carte `relief` rayon 18 par client, comme celles
+// du Suivi : ses initiales et son nom, les choix de la vue (statut, mandat) en pastilles, quatre champs remplis de la vue
+// (libellé `ardoise`, valeur `encre`), les têtes de qui le suit. Un clic ouvre sa fiche du CRM, à droite, où tout se modifie.
+const EN_CARTES = new Set(["clients"]);
+// Même jour (Jules : « la tête de la personne en haut à gauche, un arc de cercle qui prend le coin ; un truc plus joli ;
+// juste en dessous le statut, puis revenu et fonds propres, et tu gardes qui le suit ») : un halo en quart de cercle dans
+// le coin, la tête ronde de 56 px dessus, le nom, le statut en pastille, revenus et fonds propres, les têtes de qui suit.
+/** La tête du client sur sa carte : sa photo quand Klocka l'a en base (photos-lignes.js, rien cherché dehors), sinon ses
+ * initiales sur un dégradé de la couleur choisie. */
+function TeteClient({ photo, nom }) {
+  const [ratee, setRatee] = useState(null);
+  return (
+    <span className="grid h-14 w-14 flex-none place-items-center overflow-hidden rounded-full font-[family-name:var(--k-police-titre)] text-[19px] text-encre ring-1 ring-encre/15 shadow-[0_8px_24px_rgb(0_0_0/0.25)]"
+      style={{ background: "linear-gradient(145deg, rgb(var(--k-halo-rgb) / 1), rgb(var(--k-halo-rgb) / 0.35))" }}>
+      {photo && ratee !== photo ? <img src={photo} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setRatee(photo)} className="h-full w-full object-cover" /> : initialesDe(nom)}
+    </span>
+  );
+}
+const CHAMPS_CARTE = { statut: ["statutClient", "statut"], montants: ["revenu", "fondPropre", "fondsPropre"] };
+function CartesFiches({ objet, fiches, liens, colonnes, onOuvrir }) {
+  const titre = objet.champs.find((x) => x.nom === objet.principal) || SANS_NOM;
+  const champ = (nom) => objet.champs.find((c) => c.nom === nom);
+  const statut = CHAMPS_CARTE.statut.map(champ).find(Boolean);
+  const montants = CHAMPS_CARTE.montants.map(champ).filter(Boolean);
+  const suiveurs = objet.champs.filter((c) => c.personnes);
+  // Sans ces champs (un autre tableau), les colonnes de la vue.
+  const autres = statut || montants.length ? [] : colonnes.filter((c) => c.nom !== objet.principal && c.type !== "SELECT" && !c.personnes).slice(0, 3);
+  if (!fiches.length) return <p className="py-10 text-[14px] text-brume">Aucune fiche.</p>;
+  return (
+    // Quatre cartes par rangée (10 déc. 2026, Jules : « je veux quatre cartes ici »), trois puis deux puis une quand la place manque.
+    <div className="grid grid-cols-4 gap-3 pt-2 max-[1280px]:grid-cols-3 max-lg:grid-cols-2 max-md:grid-cols-1">
+      {fiches.map((f) => {
+        const nom = affiche(titre, f[objet.principal]) || "Sans nom";
+        const gens = [...new Set(suiveurs.filter((c) => f[c.nom]).flatMap((c) => String(f[c.nom]).split(",").map((x) => x.trim()).filter(Boolean)))];
+        const lignes = [...montants.map((c) => [c, f[c.nom] != null && f[c.nom] !== "" ? <Euros v={f[c.nom]} /> : null]), ...autres.map((c) => [c, affiche(c, f[c.nom], liens)])];
+        return (
+          <button key={f.id} type="button" onClick={() => onOuvrir(f.id)}
+            className="group relative flex min-w-0 flex-col overflow-hidden rounded-[18px] bg-relief px-4 pb-3.5 pt-4 text-left text-encre transition-colors hover:bg-encre/[0.07]">
+            {/* L'arc de lumière du coin retiré le même jour (Jules : « enlève le truc en haut à gauche avec la lumière »). */}
+            <span className="relative flex min-w-0 items-center gap-3.5">
+              <TeteClient photo={f.photo_klocka} nom={nom} />
+              <span className="min-w-0 flex-1 truncate text-[16px]">{nom}</span>
+            </span>
+            <span className="relative mt-3.5 flex min-h-[26px] flex-wrap gap-1.5">
+              {statut && f[statut.nom] ? <Choisi c={statut} vu={affiche(statut, f[statut.nom])} /> : statut ? <span className="text-[13px] text-brume">Sans statut</span> : null}
+            </span>
+            {lignes.length > 0 && (
+              <span className="relative mt-3 flex flex-col gap-1">
+                {lignes.map(([c, v]) => (
+                  <span key={c.nom} className="grid grid-cols-[110px_minmax(0,1fr)] gap-2 text-[13px]">
+                    <span className="truncate text-ardoise">{c.libelle}</span><span className="truncate tabular-nums">{v || <span className="text-brume">À compléter</span>}</span>
+                  </span>
+                ))}
+              </span>
+            )}
+            {gens.length > 0 && <span className="relative mt-3 flex justify-end -space-x-2">{gens.map((p) => <Tete key={p} nom={p} taille="h-9 w-9 text-[12px]" className="ring-2 ring-fond" />)}</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 /** Les colonnes d'une vue : cochées pour les montrer, flèches pour l'ordre ; enregistré dans la vue, pour toute l'équipe. */
 function ReglageColonnes({ objet, colonnes, onValider }) {
   const [ordre, setOrdre] = useState(colonnes);
@@ -1616,7 +1731,9 @@ export default function CrmTwenty() {
       id: n.id || n.cle, neuve: n,
     }))];
   };
+  const enCartes = EN_CARTES.has(vrai(objet?.singulier));
   const tableau = (lues, liensLus = liens, cleGroupe = null) => {
+    if (enCartes) return <CartesFiches objet={objet} fiches={lues} liens={liensLus} colonnes={colonnes} onOuvrir={(id) => { const x = lues.find((y) => y.id === id); ouvrirLigne(objet.singulier, id, x ? nomDeFiche(x) : null, x || null); }} />;
     const lignes = avecNeuves(lues, cleGroupe);
     const cochables = lignes.filter((f) => !f.neuve || f.neuve.id);
     const toutCoche = cochables.length > 0 && cochables.every((f) => choisies.includes(f.id));
@@ -1823,7 +1940,7 @@ export default function CrmTwenty() {
                 {panneauReplie && <button type="button" onClick={() => replier(false)} aria-label="Ouvrir le panneau" title="Espace de travail" className="grid h-8 w-8 flex-none place-items-center rounded-full bg-ctl text-ardoise transition-colors hover:bg-seg-on hover:text-encre"><ChevronsRight className="h-4 w-4" /></button>}
                 {plein && (
                   <span className="inline-flex h-8 flex-none overflow-hidden rounded-full bg-ctl text-encre">
-                    <button type="button" data-pilote="ajouter-ligne" onClick={() => (kanban ? ajouter.mutate() : ajouterLigne(premierGroupe))} disabled={ajouter.isPending} className="inline-flex items-center gap-1.5 pl-3.5 pr-1.5 text-[14px] transition-colors hover:bg-seg-on disabled:opacity-60" style={ajouter.isPending ? { background: "transparent" } : undefined}>
+                    <button type="button" data-pilote="ajouter-ligne" onClick={() => (kanban || enCartes ? ajouter.mutate() : ajouterLigne(premierGroupe))} disabled={ajouter.isPending} className="inline-flex items-center gap-1.5 pl-3.5 pr-1.5 text-[14px] transition-colors hover:bg-seg-on disabled:opacity-60" style={ajouter.isPending ? { background: "transparent" } : undefined}>
                       {ajouter.isPending && <Loader2 className="h-4 w-4 animate-spin" />}Ajouter {String(objet.nom_un || "fiche").replace(/^KP\s*·\s*/i, "").toLowerCase()}
                     </button>
                     <button ref={boutonNouveau} type="button" onClick={() => setMenuNouveau(true)} aria-label="Plus d'actions" className="grid w-8 place-items-center text-ardoise transition-colors hover:bg-seg-on hover:text-encre"><ChevronDown className="h-4 w-4" /></button>
@@ -1913,7 +2030,7 @@ export default function CrmTwenty() {
               )}
 
               {/* La largeur du tableau donnée au cadre (16 nov. 2026) : le cadre s'élargit, cette zone défile de côté, l'en-tête reste collé en haut. */}
-              <div data-defile={defile ? "" : undefined} onScroll={(e) => setDefile(e.currentTarget.scrollTop > 60)} className="k-crm-defile ml-10 min-h-0 flex-1 overflow-auto pb-10 pr-4 max-md:ml-0 max-md:px-4" style={{ "--k-crm-largeur": `${Math.max(720, largeurMini)}px` }}>
+              <div data-defile={defile ? "" : undefined} onScroll={(e) => setDefile(e.currentTarget.scrollTop > 60)} className="k-crm-defile ml-10 min-h-0 flex-1 overflow-auto pb-10 pr-4 max-md:ml-0 max-md:px-4" style={{ "--k-crm-largeur": enCartes ? "0px" : `${Math.max(720, largeurMini)}px` }}>
                 {liste.isLoading ? <Chargement /> : liste.isError ? <p className="py-16 text-center text-[14px] text-ardoise">{liste.error?.message || "Twenty ne répond pas."}</p>
                   : !fiches.length && !neuves.length && (!plein || kanban || q || filtres.length > 0) ? <p className="py-16 text-center text-[14px] text-brume">{q || tousFiltres.length ? "Rien ne correspond." : "Aucune fiche."}</p>
                   : kanban ? <div className="pt-6"><Kanban objet={objet} champ={kanban} fiches={fiches} liens={liens} colonnes={vue.colonnes} onOuvrir={(id) => { const x = fiches.find((y) => y.id === id); ouvrirLigne(objet.singulier, id, x ? nomDeFiche(x) : null, x || null); }} onChanger={(id, champ, valeur) => changerCase.mutate({ id, champ, valeur })} /></div>

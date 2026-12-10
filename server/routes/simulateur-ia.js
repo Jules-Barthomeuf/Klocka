@@ -20,16 +20,35 @@ export function monterSimulateurIA(app) {
     ok(res, resultat);
   }));
 
-  // L'ouverture du simulateur et les vues regardées, par les comptes hors équipe (server/simulateur-suivi.js).
+  // L'ouverture du simulateur, les vues regardées, le pouls, le départ et les réglages changés, par les comptes hors équipe
+  // (server/simulateur-suivi.js). Le pouls rend les consignes de l'écran en direct (server/ecran-direct.js).
   app.post('/api/simulateur/activite', wrap(async (req, res) => {
     const user = currentUser(req);
-    if (!user || incarnePar(req)) { ok(res, { suivi: false }); return; }
-    const { noterActivite } = await import('../simulateur-suivi.js');
-    const s = noterActivite(user, req.body || {});
-    ok(res, { suivi: !!s });
+    if (!user || incarnePar(req) || user.presentation) { ok(res, { suivi: false }); return; }
+    const suivi = await import('../simulateur-suivi.js');
+    const b = req.body || {};
+    if (b.type === 'pouls') {
+      const p = suivi.pouls(user, b);
+      if (!p) { ok(res, { suivi: false }); return; }
+      const { consignes } = await import('../ecran-direct.js');
+      ok(res, { suivi: true, ...consignes(b.session) });
+      return;
+    }
+    if (b.type === 'depart') { ok(res, { suivi: suivi.depart(user, b.session) }); return; }
+    if (b.type === 'reglages') { ok(res, { suivi: !!suivi.noterReglages(user, b.session, b.changements) }); return; }
+    ok(res, { suivi: !!suivi.noterActivite(user, b) });
   }));
 
-  // Pour l'équipe : ce qui s'est passé depuis la dernière lecture (la notification en bas de l'écran), et les sessions.
+  // L'écran du client, décrit par rrweb pendant qu'un admin regarde : il dépose, l'admin lit (en mémoire seulement).
+  app.post('/api/simulateur/ecran/:session', wrap(async (req, res) => {
+    const user = currentUser(req);
+    const { appartient } = await import('../simulateur-suivi.js');
+    if (!user || incarnePar(req) || user.presentation || !appartient(user, req.params.session)) { ok(res, { diffuser: false }); return; }
+    const { deposer } = await import('../ecran-direct.js');
+    ok(res, deposer(req.params.session, req.body?.evenements));
+  }));
+
+  // Pour l'équipe : les clients là en ce moment (la notification en bas de l'écran), les sessions, et l'écran en direct.
   const equipe = (req, res) => {
     const user = currentUser(req);
     if (user?.role !== 'admin') { res.status(403).json({ error: "Réservé à l'équipe." }); return null; }
@@ -38,11 +57,26 @@ export function monterSimulateurIA(app) {
   app.get('/api/simulateur/direct', wrap(async (req, res) => {
     if (!equipe(req, res)) return;
     const { direct } = await import('../simulateur-suivi.js');
-    ok(res, direct(req.query.depuis || null));
+    ok(res, direct());
   }));
   app.get('/api/simulateur/sessions', wrap(async (req, res) => {
     if (!equipe(req, res)) return;
     const { sessions } = await import('../simulateur-suivi.js');
-    ok(res, { sessions: sessions(Math.min(300, Number(req.query.limite) || 100)) });
+    ok(res, { sessions: sessions(Math.min(500, Number(req.query.limite) || 300)) });
+  }));
+  app.get('/api/simulateur/ecran/:session', wrap(async (req, res) => {
+    const admin = equipe(req, res);
+    if (!admin) return;
+    const { lire } = await import('../ecran-direct.js');
+    const { direct } = await import('../simulateur-suivi.js');
+    const present = direct().presents.find((p) => p.session === String(req.params.session).slice(0, 80)) || null;
+    ok(res, { ...lire(req.params.session, admin, { apres: req.query.apres, segment: req.query.segment }), present });
+  }));
+  app.post('/api/simulateur/ecran/:session/relacher', wrap(async (req, res) => {
+    const admin = equipe(req, res);
+    if (!admin) return;
+    const { relacher } = await import('../ecran-direct.js');
+    relacher(req.params.session, admin.email);
+    ok(res, { ok: true });
   }));
 }

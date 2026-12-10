@@ -219,6 +219,7 @@ const PAGES_SUIVI = [
   ["SuiviAppels", "Appels", "La Prospection, les relances et les rappels, par personne et par mode."],
   ["SuiviReunion", "Réunion", "Enregistrer une réunion d'équipe, qui nourrit l'Intelligence."],
   ["SuiviCorrections", "Corrections", "Ce que l'équipe corrige sur les projets rentrés, et les règles qui en sont tirées."],
+  ["SuiviSimulateur", "Simulateur", "Les clients sur le simulateur : leurs visites, leurs réglages, leurs questions à l'IA, et leur écran en direct."],
 ];
 
 export default function Personnalisation() {
@@ -396,6 +397,15 @@ export default function Personnalisation() {
           {PAGES_SUIVI.map(([page, mot, note]) => (
             <Rangee key={page} titre={mot} note={note} onClick={() => navigate(createPageUrl(page))} />
           ))}
+        </Groupe>
+      )}
+      {/* L'écran des clients en direct (10 déc. 2026, Jules : « l'admin peut cocher lui mettre une notification ou pas ;
+          décochée de base, le client ne sait pas qu'on regarde ») : le choix de chaque admin, lu par server/ecran-direct.js. */}
+      {section === "suivi" && (
+        <Groupe titre="Écran des clients" note="« Voir son écran », depuis la notification du simulateur ou Suivi > Simulateur.">
+          <Rangee titre="Prévenir le client quand je regarde son écran" note={prefs.prevenir_observation ? `Il voit « ${String(user?.full_name || "Vous").split(" ")[0]} regarde votre écran » en bas de sa page.` : "Décoché : le client ne voit rien."}>
+            <Interrupteur actif={!!prefs.prevenir_observation} onChange={(v) => changer({ prevenir_observation: v })} label={prefs.prevenir_observation ? "Ne plus prévenir le client" : "Prévenir le client"} />
+          </Rangee>
         </Groupe>
       )}
       {section === "import" && <ImportFiches />}

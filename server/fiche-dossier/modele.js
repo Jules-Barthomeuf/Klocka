@@ -100,7 +100,9 @@ export function objetDe(cle) {
   if (type === 'agent') {
     const a = Records.get('AgentImmo', id);
     // Le nom de Twenty d'abord, quand l'agent y est (23 nov. 2026, Jules) : server/crm/klocka.js le garde.
-    return a ? { cle, genre: 'agent', nom: nomAgent(a.nom_crm) || nomAgent(a.nom, a) || a.nom || 'Agent', nom_crm: !!a.nom_crm, detail: [a.agence, a.ville].filter(Boolean).join(' · ') || null, photo: a.photo || null, lien: `/Prospection?agent=${id}` } : null;
+    return a ? { cle, genre: 'agent', nom: nomAgent(a.nom_crm) || nomAgent(a.nom, a) || a.nom || 'Agent', nom_crm: !!a.nom_crm, detail: [a.agence, a.ville].filter(Boolean).join(' · ') || null, photo: a.photo || null, lien: `/Prospection?agent=${id}`,
+      // Sa ligne du CRM (10 déc. 2026) : la fiche d'un agent montre ses champs de Twenty, comme celle d'un client.
+      crm: a.twenty_id ? { objet: 'agentImmobilier', id: a.twenty_id } : null } : null;
   }
   if (type === 'client') {
     const c = Records.get('DemandeClient', id);

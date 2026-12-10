@@ -48,6 +48,7 @@ import { monterPreanalyse } from './routes/preanalyse.js';
 import { monterAnalysePieces } from './routes/analyse-pieces.js';
 import { monterAssistant } from './routes/assistant.js';
 import { monterSimulateurIA } from './routes/simulateur-ia.js';
+import { monterVisitesClients } from './routes/visites-clients.js';
 import { monterMarche } from './routes/marche.js';
 import { monterFormation } from './routes/formation.js';
 import { monterEntites } from './routes/entites.js';
@@ -458,7 +459,8 @@ app.post('/api/auth/updateMe', wrap((req, res) => {
 // protégé : on ne garde que les clés connues, à plat, bornées en taille.
 // `halo_teinte` et `design` ajoutés le 6 déc. 2026 (Jules : « je mets Prusse, et le simulateur remet Basalte ») : sans
 // eux, la couleur choisie ne restait que dans le navigateur, et chaque relecture du compte la remettait à Basalte.
-const CLES_PREFERENCES = new Set(['halo_teinte', 'design', 'mode', 'accent', 'fond_sombre', 'fond_clair', 'halo', 'surfaces', 'police', 'boutons', 'taille', 'animations', 'accueil', 'barre', 'menu_masques', 'menu_ordre', 'menu_autre', 'assistant', 'grille', 'grille_intensite', 'cartes_opacite', 'points_actions', 'agent_testeur', 'barre_sombre', 'barre_clair', 'accent_perso', 'personnage_haka', 'haka_longueur', 'haka_tableaux']);
+// `prevenir_observation` (10 déc. 2026) : prévenir le client quand cet admin regarde son écran (server/ecran-direct.js).
+const CLES_PREFERENCES = new Set(['halo_teinte', 'design', 'mode', 'accent', 'fond_sombre', 'fond_clair', 'halo', 'surfaces', 'police', 'boutons', 'taille', 'animations', 'accueil', 'barre', 'menu_masques', 'menu_ordre', 'menu_autre', 'assistant', 'grille', 'grille_intensite', 'cartes_opacite', 'points_actions', 'agent_testeur', 'barre_sombre', 'barre_clair', 'accent_perso', 'personnage_haka', 'haka_longueur', 'haka_tableaux', 'prevenir_observation']);
 app.post('/api/moi/preferences', wrap((req, res) => {
   const user = currentUser(req);
   if (!user) return res.status(401).json({ error: 'Not authenticated' });
@@ -1386,6 +1388,7 @@ monterAnalysePieces(app);
 
 monterAssistant(app);
 monterSimulateurIA(app);
+monterVisitesClients(app);
 
 monterMarche(app);
 monterFormation(app);

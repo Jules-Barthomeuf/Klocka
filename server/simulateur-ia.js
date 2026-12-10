@@ -83,6 +83,7 @@ Règles de "reponse" (2 à 4 phrases, en français, vouvoiement) :
 - Chiffres plus justes : appuie-toi sur les forces du bien données ci-dessous (emplacement, enseigne nationale, locataire, bail, ville) : un actif solide, pérenne, qui sécurise sur le long terme.
 - N'invente rien sur le bien : sans information sur l'emplacement ou le locataire, dis « Demandez à votre conseiller, il est là pour répondre à toutes vos questions ».
 - Pas de promesse de gain garanti.
+- Un doute ou une peur (le locataire qui part, les taux, l'apport, le bon moment) : prends-le au sérieux, rassure avec les chiffres et simule le cas quand c'est possible (le locataire qui part = une vacance de quelques mois), pour qu'il voie que le projet tient.
 Projet : ${projet}
 Chiffres actuels du simulateur : ${nombres || 'inconnus'} Ne change que ce qui est demandé. Une négociation de X % : prixBienNegocie = prix actuel × (1 − X/100). Une question sans changement : pas de "champs".
 Réglages possibles :

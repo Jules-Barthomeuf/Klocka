@@ -5,6 +5,8 @@ import MarqueKlocka from "@/components/MarqueKlocka";
 import LogoKP from "@/components/mandataire/LogoKP";
 import React, { Suspense, lazy, useState, useEffect, useRef } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { useSuiviVisite } from "@/lib/suivi-visite";
+import { PRESENTATION } from "@/lib/presentation";
 import { ENTREES_DOSSIER, NOUVELLE_BARRE } from "@/lib/barre-dossier";
 import { useEtatBarre } from "@/lib/barre-dossier-etat";
 import BarreEtapesDossier from "@/components/preanalyse/BarreEtapesDossier";
@@ -309,6 +311,9 @@ function LayoutContent({ children, currentPageName }) {
   const accueilFerme = currentPageName === "Dashboard" && pagesFermees.includes("Dashboard");
   const premiereOuverte = (isAdmin ? ["AdminProjets", "Analyse", "Prospection", "SimulateurRentabilite", "KData"] : ["MandataireBiens", "MandataireProspection", "MandataireClients", "SimulateurRentabilite"]).find((p) => !pagesFermees.includes(p)) || "Personnalisation";
   const vue = isAdmin ? apercu : user?.role === "mandataire" ? "mandataire" : "client";
+  // La visite d'un client (10 déc. 2026, Jules : Suivi > Clients) : pages, temps et écran, sans rien lui montrer. Jamais
+  // l'équipe, un mandataire ou le mode présentation (le serveur les écarte aussi).
+  useSuiviVisite(!!user && !isAdmin && user.role !== "mandataire" && !PRESENTATION);
   // Le bon domaine pour la vue (12 nov. 2026, Jules) : un mandataire, ou un admin en vue mandataire, sur
   // app.kpartners.immo ; le reste sur app.klocka.immo. Le passage garde la connexion et la page (server/domaines.js).
   // Tant que le domaine K Partners n'est pas branché, `domaines.kpartners` est vide et rien ne bouge.
@@ -553,7 +558,7 @@ function LayoutContent({ children, currentPageName }) {
       : menuEquipe ? menuAdmin(prefs.menu_masques || [], { email: user?.email, gereAcces: !!user?.gere_les_acces, fermees: pagesFermees }) : repartir(
       vue === "mandataire" ? ENTREES_MANDATAIRE : showClientView ? ENTREES_CLIENT : ENTREES_ADMIN,
       showClientView ? [] : ENTREES_AUTRE,
-      { ordre: prefs.menu_ordre, masques: prefs.menu_masques, menuAutre: prefs.menu_autre },
+      { ordre: prefs.menu_ordre, masques: (prefs.menu_masques || []).filter((c) => !(showClientView ? ENTREES_CLIENT : []).some((e) => e.fixe && e.cle === c)), menuAutre: prefs.menu_autre },
     );
     const entrees = compact ? ENTREES_DOSSIER : tousLesLiens;
     const autres = compact ? [] : autresLiens;

@@ -88,3 +88,39 @@ test('les champs des fiches liées, écrits au format de Twenty', async () => {
   assert.throws(() => valeurLiee('client', 'statut', 'N_IMPORTE'), /Choix inconnu/);
   assert.throws(() => valeurLiee('client', 'name', 'X'), /Champ inconnu/);
 });
+
+test('les primes : seul, leader, co-leader, et le palier du 6e projet', async () => {
+  const { primesDesDeals, honorairesDeChacun } = await import('./suivi-transactions.js');
+  const c = (id, statut, suivi_par, cree_le) => ({ objet: 'transactions2026', id, nom: id, statut, suivi_par, cree_le });
+  const cartes = [
+    c('a', 'FINALISEE', ['Paul'], '2026-01-01'),
+    c('b', 'COMPROMIS', ['Paul', 'Maxime'], '2026-02-01'),
+    c('x', 'AVORTEE', ['Paul'], '2026-02-15'),
+    c('c', 'LOI_EN_COURS', ['Maxime', 'Paul', 'Alexis'], '2026-03-01'),
+    c('d', 'OFFRE_ACCEPTEE', ['Paul'], '2026-04-01'),
+    c('e', 'OFFRE_ACCEPTEE', ['Paul', 'Nora'], '2026-05-01'),
+    c('f', 'FINANCEMENT_OK', ['Paul', 'Nora'], '2026-06-01'),
+    c('g', 'LOI_EN_COURS', ['Paul'], '2026-07-01'),
+  ];
+  const p = primesDesDeals(cartes);
+  assert.deepEqual(p.get('transactions2026:a').map((x) => x.montant), [500]);
+  assert.deepEqual(p.get('transactions2026:b').map((x) => [x.nom, x.role, x.montant]), [['Paul', 'leader', 350], ['Maxime', 'coleader', 150]]);
+  assert.equal(p.get('transactions2026:x'), undefined);
+  assert.deepEqual(p.get('transactions2026:c').map((x) => [x.nom, x.montant]), [['Maxime', 350], ['Paul', 150]]);
+  assert.deepEqual(p.get('transactions2026:f').map((x) => [x.nom, x.rang, x.montant]), [['Paul', 6, 450], ['Nora', 2, 150]]);
+  assert.deepEqual(p.get('transactions2026:g').map((x) => [x.rang, x.montant]), [[7, 700]]);
+  for (const k of cartes) k.primes = p.get(`${k.objet}:${k.id}`) || [];
+  const h = honorairesDeChacun(cartes);
+  assert.equal(h.Paul.prevision, 500 + 350 + 150 + 500 + 350 + 450 + 700);
+  assert.equal(h.Paul.acquis, 500);
+  assert.equal(h.Alexis, undefined);
+});
+
+test('les honoraires saisis : le total du détail', async () => {
+  const { sommeDetail } = await import('./suivi-transactions.js');
+  assert.equal(sommeDetail('500 + 500 + 350 + 150 + 500'), 2000);
+  assert.equal(sommeDetail('1 500 + 500 €'), 2000);
+  assert.equal(sommeDetail('150'), 150);
+  assert.equal(sommeDetail('150 + abc'), null);
+  assert.equal(sommeDetail(''), null);
+});

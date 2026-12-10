@@ -306,6 +306,7 @@ function regrouper(lignes) {
 // jugé). Sinon il se ramène au geste entier, quel que soit le nombre d'appels
 // qu'il a fallu.
 const ACTIONS = [
+  { cle: 'resume_client', libelle: 'Résumer un client pour l\'équipe', unite: 'par résumé', parAppel: true, operations: ['resume_client'], ou: 'Suivi > Clients : à l\'ouverture d\'un client qui a bougé depuis, ou « Refaire » (2 centimes au plus)' },
   { cle: 'visibilite_ia', libelle: 'Mesurer la visibilité de Klocka dans les réponses d\'une IA', unite: 'par question', parAppel: true, operations: ['visibilité IA'], ou: 'Suivi > AEO : « Mesurer », au clic seulement' },
   { cle: 'lecture_piece', libelle: 'Lire une pièce du dossier', unite: 'par document', parAppel: true, operations: ['matrice', 'lecture des pièces'], ou: "Étape Analyse, à l'arrivée d'une pièce ou sur « Relancer l'analyse »" },
   { cle: 'extraction', libelle: 'Extraire un document déposé', unite: 'par document', parAppel: true, operations: ['extraction'], ou: 'Au dépôt dans l’espace du dossier' },

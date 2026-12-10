@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useRef, useState, useMemo, useEffect } from "react";
 import { RENDEZ_VOUS_URL, PARCOURS_RENDEZ_VOUS_URL } from "@/lib/rendezVous";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, ChevronLeft, ChevronRight, Plus } from "lucide-react";
@@ -40,6 +40,14 @@ export default function SimulateurRentabilite() {
   const [activeTab, setActiveTab] = useState("graphiques");
   const [scenarioNegoPct, setScenarioNegoPct] = useState(0);
   const [animKey, setAnimKey] = useState(0);
+  // Le client arrive sur le chat IA ouvert (10 déc. 2026, Jules : « ça leur ouvre le chat IA », pour qu'il dise ce qui le
+  // tracasse) ; une fois par visite, l'équipe et les mandataires gardent les graphiques.
+  const iaOuverte = useRef(false);
+  useEffect(() => {
+    if (!user || iaOuverte.current) return;
+    iaOuverte.current = true;
+    if (!["admin", "mandataire"].includes(vueDe(user))) setActiveTab("ia");
+  }, [user]);
   // L'avatar dans la ligne d'en-tête, comme Dossiers (maquette du 4 déc. 2026) : celui du coin se cache le temps de la page.
   useEffect(() => {
     if (!["admin", "mandataire"].includes(vueDe(user))) return undefined;

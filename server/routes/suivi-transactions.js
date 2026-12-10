@@ -12,8 +12,15 @@ export function monterSuiviTransactions(app) {
     return user;
   };
   app.get('/api/suivi-transactions', wrap(async (req, res) => {
-    if (!equipe(req, res)) return;
-    ok(res, await (await S()).suiviTransactions({ annee: req.query.annee || null }));
+    const user = equipe(req, res);
+    if (!user) return;
+    ok(res, await (await S()).suiviTransactions({ annee: req.query.annee || null, email: user.email }));
+  }));
+  // Les honoraires saisis à la main d'une personne : { nom, detail } (« 150 + 500 » ; vide : retour au calcul).
+  app.patch('/api/suivi-transactions/honoraires', wrap(async (req, res) => {
+    const user = equipe(req, res);
+    if (!user) return;
+    ok(res, (await S()).saisirHonoraires({ nom: req.body?.nom, detail: req.body?.detail, par: user.email }));
   }));
   // La fiche entière d'une transaction : elle, ses fiches liées et son dossier.
   app.get('/api/suivi-transactions/:objet/:id', wrap(async (req, res) => {

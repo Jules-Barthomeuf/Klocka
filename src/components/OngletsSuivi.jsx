@@ -17,7 +17,8 @@ const PAGES = [
   // Statistiques, sortie de la carte du profil (3 déc. 2026, Jules : « Statistiques mets dans Suivi »).
   { to: "/Statistiques", page: "Statistiques", mot: "Statistiques" },
   // Les clients sur le simulateur, en direct, et leurs questions à l'IA (5 déc. 2026, Jules : « une mine d'or »).
-  { to: "/SuiviSimulateur", page: "SuiviSimulateur", mot: "Simulateur" },
+  // Clients (10 déc. 2026, Jules) : toute la plateforme, plus seulement le simulateur ; la page garde son adresse.
+  { to: "/SuiviSimulateur", page: "SuiviSimulateur", mot: "Clients" },
   // La part des réponses d'une IA qui citent Klocka (8 déc. 2026, Jules : « un module AEO, dans Suivi »).
   { to: "/SuiviAeo", page: "SuiviAeo", mot: "AEO" },
   // Réunion et Corrections retirées le 25 nov. 2026 (Jules : « dans Suivi, enlève Corrections ; Réunion, je veux qu'elle

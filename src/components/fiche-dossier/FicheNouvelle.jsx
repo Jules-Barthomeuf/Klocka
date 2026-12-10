@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from "react";
+import React, { Suspense, lazy, useCallback, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -17,7 +17,25 @@ import { EtoileAgent } from "@/components/fiche-dossier/EtoileAgent";
 // « Dire quelque chose sur … ». La fiche se lit à /api/fiche-dossier/fiche ; ses compléments (fiches envoyées, adresses
 // des dossiers, liens des notes) à /api/fiche-dossier/planche.
 
-const CARTE = "rounded-[20px] bg-surface-pleine";
+// Les cartes, les onglets et les ronds des gestes en `relief`, le gris translucide des cartes du Suivi, plus le noir
+// plein de `surface-pleine` (10 déc. 2026, Jules : « le fond des cards dans les fiches, agents, clients, biens, pas comme ça »).
+const CARTE = "rounded-[20px] bg-relief";
+// Une seule fiche pour un client (10 déc. 2026, Jules : « la fiche CRM doit remplacer la fiche assistant ; garde le design
+// des fiches CRM et mets-y tout ce qu'il y a dans les fiches assistant ») : un client du CRM a en tête l'onglet « Fiche »,
+// ses champs du CRM modifiables (ChampsCrm, CrmTwenty.jsx), puis les onglets de l'assistant ; l'en-tête au dessin de la
+// fiche CRM (la tête à gauche, le nom en DM Sans 28 px, la ligne en `ardoise`, les gestes à droite). Sans la barre
+// « Dire quelque chose sur … » en bas (même jour, Jules : « enlève ceci »).
+const ChampsCrm = lazy(() => import("@/pages/CrmTwenty").then((m) => ({ default: m.ChampsCrm })));
+export const idClientCrm = (cle) => (String(cle || "").startsWith("twenty:clients:") ? String(cle).slice("twenty:clients:".length) : null);
+// Les agents aussi (même jour, Jules : « pour les fiches des agents, fais pareil que le design des clients ») : leur ligne
+// d'Agent immobilier (ou du tableau Agences pour un mandataire).
+const OBJETS_CRM = new Set(["clients", "agentImmobilier", "agence"]);
+export function crmDeLaFiche(v) {
+  if (!["client", "agent"].includes(v?.genre)) return null;
+  if (v.crm?.id && OBJETS_CRM.has(v.crm.objet)) return { singulier: v.crm.objet, id: v.crm.id };
+  const id = idClientCrm(v.cle);
+  return id ? { singulier: "clients", id } : null;
+}
 // Après un geste : la fiche et ses compléments se relisent.
 const rafraichirFiche = (queryClient) => { for (const k of [["planche-fiche"], ["fiche-dossier"], ["fiche-dossier-mes-actions"]]) queryClient.invalidateQueries({ queryKey: k }); };
 const GENRES = [["bien", "Dossier"], ["client", "Client"], ["agent", "Agent"], ["agence", "Agence"]];
@@ -75,7 +93,7 @@ export function fusionner(liste, texte, date, jours = 4) {
 
 function Onglets({ items, choisi, onChoisir, plein = false }) {
   return (
-    <div className={`flex items-center gap-1 rounded-full bg-surface-pleine p-1 ${plein ? "w-full" : ""}`} role="tablist">
+    <div className={`flex items-center gap-1 rounded-full bg-relief p-1 ${plein ? "w-full" : ""}`} role="tablist">
       {items.map(([v, mot, point]) => (
         <button key={v} type="button" role="tab" aria-selected={choisi === v} onClick={() => onChoisir(v)}
           className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-4 text-[15px] transition-colors ${plein ? "flex-1" : ""} ${choisi === v ? "bg-encre text-fond" : "text-craie hover:text-encre"}`}
@@ -88,7 +106,7 @@ function Onglets({ items, choisi, onChoisir, plein = false }) {
 }
 
 function Action({ icone: I, mot, href = null, accent = false, onClick = null, pressed = undefined }) {
-  const rond = <span className={`grid h-12 w-12 place-items-center rounded-full transition-colors ${accent ? "bg-menthe text-sur-menthe group-hover:bg-menthe-survol" : "bg-surface-pleine text-encre group-hover:bg-relief"}`}><I className="h-[18px] w-[18px]" strokeWidth={1.8} /></span>;
+  const rond = <span className={`grid h-12 w-12 place-items-center rounded-full transition-colors ${accent ? "bg-menthe text-sur-menthe group-hover:bg-menthe-survol" : "bg-relief text-encre group-hover:bg-encre/[0.12]"}`}><I className="h-[18px] w-[18px]" strokeWidth={1.8} /></span>;
   const dedans = <>{rond}<span className="text-[13.5px] text-craie">{mot}</span></>;
   const cls = "group flex w-[72px] flex-col items-center gap-2";
   return href ? <a href={href} target={/^https?:/.test(href) ? "_blank" : undefined} rel="noreferrer" className={cls}>{dedans}</a> : <button type="button" onClick={onClick || undefined} aria-pressed={pressed} className={cls} style={{ background: "transparent" }}>{dedans}</button>;
@@ -98,7 +116,7 @@ function Action({ icone: I, mot, href = null, accent = false, onClick = null, pr
 function Ligne({ titre, sous, droite = null, bas = null, onClick = null }) {
   const Tag = onClick ? "button" : "div";
   return (
-    <Tag type={onClick ? "button" : undefined} onClick={onClick || undefined} className="flex w-full items-center gap-3 rounded-[14px] px-3 py-2.5 text-left transition-colors hover:bg-relief" style={{ background: "transparent" }}>
+    <Tag type={onClick ? "button" : undefined} onClick={onClick || undefined} className="flex w-full items-center gap-3 rounded-[14px] px-3 py-2.5 text-left transition-colors hover:bg-encre/[0.06]" style={{ background: "transparent" }}>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[15px] font-normal leading-[1.3] text-encre">{titre}</span>
         {sous && <span className="block truncate text-[15px] text-ardoise">{sous}</span>}
@@ -124,13 +142,13 @@ function FicheEnvoyee({ f, onOuvrir }) {
   // Le rendement à droite de chaque ligne, la première chose qu'on veut voir (1er déc. 2026) ; le détail sous la flèche.
   const detail = [["Prix", f.prixTxt], ["Loyer", f.loyerTxt], ["Reçue par", f.par]].filter(([, x]) => x);
   return (
-    <div className="rounded-[14px] transition-colors hover:bg-relief/60">
+    <div className="rounded-[14px] transition-colors hover:bg-encre/[0.06]">
       <div className="flex items-center gap-3 px-3 py-2.5">
         <button type="button" onClick={onOuvrir || undefined} disabled={!onOuvrir} className="min-w-0 flex-1 truncate text-left text-[16px] font-normal text-encre enabled:hover:text-menthe" style={{ background: "transparent" }}>{adresseLisible(f.titre)}</button>
         {f.rendement != null && <span className="flex-none text-[16px] tabular-nums text-menthe">{pourcent(f.rendement)}</span>}
         <span className="w-12 flex-none text-right text-[13.5px] tabular-nums text-ardoise">{jourMois(f.le)}</span>
         <button type="button" onClick={() => setOuvert((o) => !o)} aria-expanded={ouvert} aria-label={ouvert ? "Replier le détail" : "Voir le détail"}
-          className="grid h-7 w-7 flex-none place-items-center rounded-full text-craie transition-colors hover:bg-relief hover:text-encre" style={{ background: "transparent" }}>
+          className="grid h-7 w-7 flex-none place-items-center rounded-full text-craie transition-colors hover:bg-encre/[0.08] hover:text-encre" style={{ background: "transparent" }}>
           <ChevronDown className={`h-4 w-4 transition-transform ${ouvert ? "rotate-180" : ""}`} strokeWidth={1.8} />
         </button>
       </div>
@@ -240,7 +258,7 @@ function OngletAction({ v }) {
       {parties.map(([titre, liste], i) => (
         <React.Fragment key={titre}>
           <h3 className={`m-0 -mb-1 px-1 text-[20px] font-normal text-encre ${i ? "mt-1" : ""}`}>{titre}</h3>
-          <section className="rounded-[16px] bg-surface-pleine px-4 py-2">
+          <section className="rounded-[16px] bg-relief px-4 py-2">
             <ul className="m-0 list-none p-0">
               {/* Les actions précédentes : les trois dernières, puis « Voir tout » (1er déc. 2026, Jules). */}
               {(titre === "Actions précédentes" && !toutVoir ? liste.slice(0, 3) : liste).map((g) => <LigneActionFiche key={g.tete.id} x={g.tete} aussi={g.autres.length} nom={v.nom} fait={g.tete.statut === "faite"} onCocher={() => { basculer(g.tete); for (const y of g.autres) basculer(y); }} />)}
@@ -267,7 +285,7 @@ function LigneLiee({ l, lieu = null, onOuvrir, onRetirer }) {
   // À droite, le chevron ; au survol, la croix apparaît à sa gauche (1er déc. 2026, Jules).
   return (
     <li className="group/ligne relative">
-      <button type="button" onClick={() => onOuvrir(l.cle)} className="flex w-full min-w-0 items-center gap-4 rounded-[14px] py-2.5 pl-3 pr-16 text-left transition-colors hover:bg-relief/60" style={{ background: "transparent" }}>
+      <button type="button" onClick={() => onOuvrir(l.cle)} className="flex w-full min-w-0 items-center gap-4 rounded-[14px] py-2.5 pl-3 pr-16 text-left transition-colors hover:bg-encre/[0.06]" style={{ background: "transparent" }}>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[16px] font-normal leading-[1.3] text-encre">{adresseLisible(nomCourt)}</span>
           {sous && <span className="block truncate text-[13.5px] text-ardoise">{sous}</span>}
@@ -320,7 +338,7 @@ function OngletDossiers({ v, lieux = {}, onOuvrir }) {
           <h3 className={`m-0 -mb-1 flex items-center gap-2.5 px-1 text-[20px] font-normal text-encre ${i ? "mt-1" : ""}`}>
             {titre}<span className="text-[15px] font-normal tabular-nums text-ardoise">{liste.length}</span>
           </h3>
-          <section className="rounded-[20px] bg-surface-pleine px-3 py-2">
+          <section className="rounded-[20px] bg-relief px-3 py-2">
             <ul className="m-0 list-none p-0">{liste.map((l) => <LigneLiee key={l.cle} l={l} lieu={lieux[l.cle] || null} onOuvrir={onOuvrir} onRetirer={retirer} />)}</ul>
           </section>
         </React.Fragment>
@@ -373,7 +391,7 @@ function OngletHistorique({ v }) {
             const lignes = [...new Map([j, ...autres].flatMap((x) => x.lignes || []).filter((l) => l.texte && l.texte !== j.titre).map((l) => [sansAccents(l.texte), l])).values()].slice(0, 4);
             const sources = [...new Set(autres.map((x) => SOURCE[x.source] || x.source).filter(Boolean))];
             return (
-              <section key={j.id} className="group/ligne flex items-start gap-2 rounded-[16px] bg-surface-pleine px-4 py-3">
+              <section key={j.id} className="group/ligne flex items-start gap-2 rounded-[16px] bg-relief px-4 py-3">
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <span className="text-[16px] font-normal leading-[1.4] text-encre">{j.titre || j.lignes?.[0]?.texte || "Note"}</span>
                   {lignes.map((l, k) => <span key={k} className="text-[13.5px] leading-[1.5] text-craie">{l.texte}</span>)}
@@ -420,7 +438,7 @@ function OngletNotes({ v, liens = {}, onOuvrir }) {
       {notes.map((n) => {
         const l = liens[n.id] || [];
         return (
-          <section key={n.id} className="group/ligne flex flex-col gap-3 rounded-[20px] bg-surface-pleine px-5 py-4">
+          <section key={n.id} className="group/ligne flex flex-col gap-3 rounded-[20px] bg-relief px-5 py-4">
             <div className="flex items-center gap-3">
               <span aria-hidden className="grid h-8 w-8 flex-none place-items-center rounded-full bg-pervenche/15 text-[12.5px] font-normal text-pervenche">{String(n.par || "?").slice(0, 2).toUpperCase()}</span>
               <span className="min-w-0 flex-1 truncate text-[16px] font-normal text-encre">{n.par || "L'équipe"}</span>
@@ -515,7 +533,7 @@ function LierFiche({ v, onFermer }) {
       <div className="flex w-full max-w-[480px] flex-col gap-3 rounded-[20px] bg-barre p-4 shadow-[0_18px_40px_rgb(0_0_0/0.28)]" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-2">
           <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Un dossier, un client, un agent…" aria-label="Chercher la fiche à lier"
-            className="h-11 min-w-0 flex-1 rounded-[14px] bg-surface-pleine px-4 text-[15px] text-encre outline-none placeholder:text-brume max-md:text-[16px]" />
+            className="h-11 min-w-0 flex-1 rounded-[14px] bg-relief px-4 text-[15px] text-encre outline-none placeholder:text-brume max-md:text-[16px]" />
           <button type="button" onClick={onFermer} aria-label="Fermer" className="grid h-9 w-9 place-items-center rounded-full text-craie hover:text-encre" style={{ background: "transparent" }}><X className="h-4 w-4" strokeWidth={1.8} /></button>
         </div>
         {q.trim().length < 2 ? <p className="m-0 px-1 text-[13.5px] text-ardoise">Tape au moins deux lettres.</p>
@@ -545,7 +563,10 @@ export function NouvelleFiche({ d, onOuvrir, onFermer = null, noteId = null, ong
   const envoyees = v.envois?.lignes?.length
     ? v.envois.lignes.map((l) => ({ id: l.id, titre: [l.titre, l.ou].filter(Boolean).join(", "), le: l.jour, prixTxt: l.prix || null, loyerTxt: l.loyer || null, rendement: l.rendement ?? null, par: l.qui || null, url: l.fiche?.url || null, cle: l.envoi?.startsWith?.("deal:") ? l.envoi : null }))
     : (d.envoyees || []).map((f) => ({ id: f.deal_id, titre: f.titre, le: f.le, prixTxt: k(f.prix), loyerTxt: f.loyer ? `${k(f.loyer)} de loyer` : null, rendement: f.rendement, par: f.par, cle: `deal:${f.deal_id}` }));
-  const [onglet, setOnglet] = useState(ongletDepart || "resume");
+  const clientCrm = crmDeLaFiche(v);
+  // Le dessin de la fiche CRM pour tout client et tout agent ; l'onglet Fiche seulement quand il a sa ligne au CRM.
+  const dessinCrm = ["client", "agent"].includes(v.genre);
+  const [onglet, setOnglet] = useState(ongletDepart || (clientCrm ? "crm" : "resume"));
   const [onglets, setOnglets] = useState([]);
   // La liste vient de la fiche actuelle ; on ne la remplace que si elle change, pour ne pas boucler.
   const recevoirOnglets = useCallback((l) => setOnglets((avant) => (JSON.stringify(avant) === JSON.stringify(l) ? avant : l)), []);
@@ -558,10 +579,14 @@ export function NouvelleFiche({ d, onOuvrir, onFermer = null, noteId = null, ong
   const points = useQuery({ queryKey: ["planche-fiche-points", v.cle], queryFn: () => base44.request("GET", `/api/fiche-dossier/planche/points?cle=${encodeURIComponent(v.cle)}`), enabled: !!v.resume, staleTime: 10 * 60_000, retry: false });
   return (
     <div className="flex min-h-full flex-col gap-4">
+      {/* La pilule des genres retirée de la fiche d'un client (10 déc. 2026, Jules : « enlève ») : ses dossiers sont dans
+          l'onglet Dossiers ; sa croix passe à droite des gestes (même jour, Jules). */}
+      {!dessinCrm && (
       <div className="flex items-center justify-between gap-3">
         <Onglets items={genres} choisi={liste || v.genre} onChoisir={(g) => setListe(g === v.genre ? null : g)} />
-        {onFermer && <button type="button" onClick={onFermer} aria-label="Fermer la fiche" className="grid h-10 w-10 flex-none place-items-center rounded-full bg-surface-pleine text-craie hover:text-encre"><X className="h-4 w-4" strokeWidth={1.8} /></button>}
+        {onFermer && <button type="button" onClick={onFermer} aria-label="Fermer la fiche" className="grid h-10 w-10 flex-none place-items-center rounded-full bg-relief text-craie hover:text-encre"><X className="h-4 w-4" strokeWidth={1.8} /></button>}
       </div>
+      )}
 
       {liste ? (
         <section className={`${CARTE} flex flex-col gap-1 p-3`}>
@@ -569,9 +594,31 @@ export function NouvelleFiche({ d, onOuvrir, onFermer = null, noteId = null, ong
         </section>
       ) : (
         <>
+          {dessinCrm ? (
+            <div className="flex items-start gap-4 pt-1 max-md:flex-col">
+              <span className="grid h-14 w-14 flex-none place-items-center overflow-hidden rounded-full font-[family-name:var(--k-police-titre)] text-[19px] text-encre ring-1 ring-encre/15 shadow-[0_8px_24px_rgb(0_0_0/0.25)]"
+                style={{ background: "linear-gradient(145deg, rgb(var(--k-halo-rgb) / 1), rgb(var(--k-halo-rgb) / 0.35))" }}>
+                {v.photo ? <img src={v.photo} alt="" className="h-full w-full object-cover object-[50%_25%]" /> : initiales(v.nom)}
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <h2 className="m-0 truncate font-[family-name:var(--k-police-titre)] text-[28px] font-normal leading-tight text-encre">{v.nom}</h2>
+                  {v.genre === "agent" && /^(agent:|twenty:agentImmobilier:)/.test(v.cle) && <EtoileAgent cle={v.cle} />}
+                </div>
+                <span className="mt-0.5 block truncate text-[15px] text-ardoise">{[SOUS[v.genre], v.detail, d.telephone].filter(Boolean).join(" · ")}</span>
+              </div>
+              <div className="flex flex-none gap-1">
+                <Action icone={Phone} mot="Appeler" href={tel} accent />
+                <Action icone={Mail} mot="Mail" href={d.email ? `mailto:${d.email}` : null} />
+                <Action icone={MessageCircle} mot="Message" href={wa} />
+                <MenuPlus v={v} d={d} />
+                {onFermer && <Action icone={X} mot="Fermer" onClick={onFermer} />}
+              </div>
+            </div>
+          ) : (
           <div className="flex flex-col items-center gap-3 pt-2 text-center">
             {v.photo ? <img src={v.photo} alt="" className="h-24 w-24 rounded-full bg-relief object-cover object-[50%_25%]" />
-              : <span className="grid h-24 w-24 place-items-center rounded-full bg-surface-pleine text-[28px] font-normal text-encre">{initiales(v.nom)}</span>}
+              : <span className="grid h-24 w-24 place-items-center rounded-full bg-relief text-[28px] font-normal text-encre">{initiales(v.nom)}</span>}
             {/* Mettre l'agent en favori (1er déc. 2026, Jules) : l'étoile de la fiche actuelle, à droite du nom. */}
             <div className="flex items-center justify-center gap-1.5">
               <h2 className="m-0 text-[30px] font-normal leading-[1.15] tracking-[-0.02em] text-encre">{v.nom}</h2>
@@ -585,17 +632,18 @@ export function NouvelleFiche({ d, onOuvrir, onFermer = null, noteId = null, ong
               <MenuPlus v={v} d={d} />
             </div>
           </div>
+          )}
 
           {/* Les onglets et leur contenu sont ceux de la fiche actuelle (1er déc. 2026, Jules : « le contenu de Prochaine
               action, Dossiers, Historique, Notes, tu le mets dans la nouvelle ; ne change rien au contenu, juste le
               style ») : FicheVue en mode planche rend le contenu de l'onglet choisi, dans une carte pleine, et garde
               dessous la vraie barre « Dire quelque chose sur … ». Le Résumé garde en tête le résumé en points et, pour
               un agent, ses fiches envoyées. */}
-          {onglets.length > 0 && (
+          {(onglets.length > 0 || clientCrm) && (
             // Plus d'air entre les actions en ronds et les onglets (1er déc. 2026, Jules).
             <div className="mt-4 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {/* « Action » au lieu de « Prochaine action » (1er déc. 2026, Jules). */}
-              <Onglets plein choisi={onglets.some(([o]) => o === onglet) ? onglet : "resume"} onChoisir={setOnglet} items={onglets.map(([o, mot, point]) => [o, o === "action" ? "Action" : mot, point])} />
+              <Onglets plein choisi={onglet === "crm" || onglets.some(([o]) => o === onglet) ? onglet : "resume"} onChoisir={setOnglet} items={[...(clientCrm ? [["crm", "Fiche"]] : []), ...onglets.map(([o, mot, point]) => [o, o === "action" ? "Action" : mot, point])]} />
             </div>
           )}
 
@@ -624,13 +672,16 @@ export function NouvelleFiche({ d, onOuvrir, onFermer = null, noteId = null, ong
             </>
           )}
 
+          {onglet === "crm" && clientCrm && (
+            <section className="pt-1"><Suspense fallback={<p className="m-0 text-[13.5px] text-brume">Lecture de la fiche du CRM…</p>}><ChampsCrm singulier={clientCrm.singulier} id={clientCrm.id} /></Suspense></section>
+          )}
           {onglet === "action" && <OngletAction v={v} />}
           {onglet === "dossiers" && <OngletDossiers v={v} lieux={d.lieux || {}} onOuvrir={onOuvrir} />}
           {onglet === "historique" && <OngletHistorique v={v} />}
           {onglet === "notes" && <OngletNotes v={v} liens={d.liens_des_notes || {}} onOuvrir={onOuvrir} />}
 
           <FicheVue key={v.cle} cle={v.cle} noteId={noteId} onOuvrir={(c) => onOuvrir(c?.cle || c)} onAction={() => {}} onVue={() => {}}
-            planche={{ onglet, onOnglets: recevoirOnglets, chat: true, cacher: ["action", "dossiers", "historique"].includes(onglet), classe: ["resume", "action", "dossiers", "historique", "notes"].includes(onglet) ? "" : `${CARTE} px-5 py-4` }} />
+            planche={{ onglet: onglet === "crm" ? "resume" : onglet, onOnglets: recevoirOnglets, chat: !dessinCrm, cacher: ["crm", "action", "dossiers", "historique"].includes(onglet), classe: ["crm", "resume", "action", "dossiers", "historique", "notes"].includes(onglet) ? "" : `${CARTE} px-5 py-4` }} />
         </>
       )}
     </div>

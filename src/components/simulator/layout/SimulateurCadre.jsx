@@ -3,7 +3,8 @@ import { base44 } from "@/api/base44Client";
 import { useUser } from "@/components/providers/UserProvider";
 import { createPortal } from "react-dom";
 import { motion } from "framer-motion";
-import { ArrowLeftRight, ChartNoAxesColumnIncreasing, SlidersHorizontal, Sparkles, TrendingUp } from "lucide-react";
+import { ArrowLeftRight, ChartNoAxesColumnIncreasing, Eye, SlidersHorizontal, Sparkles, TrendingUp } from "lucide-react";
+import { useSuiviSimulateur } from "@/lib/suivi-simulateur";
 import SimReglagesMobile from "./SimReglagesMobile";
 import SimKpiRow from "./SimKpiRow";
 import SimBudgetDonut from "./SimBudgetDonut";
@@ -63,10 +64,18 @@ export default function SimulateurCadre({ rail, compact = false, railOuvert = fa
   const suivi = !!user && user.role !== "admin";
   const session = useRef(null);
   if (!session.current) session.current = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `s-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  // IA s'ouvre et se referme du même bouton (10 déc. 2026, Jules : « cliquer sur IA et recliquer dessus pour fermer ») :
+  // le second clic rend la vue d'avant.
+  const vueAvantIA = useRef("graphiques");
+  if (vue && vue !== "ia") vueAvantIA.current = vue;
+  const choisirVue = (id) => onVue(id === "ia" && vue === "ia" ? vueAvantIA.current : id);
   useEffect(() => {
     if (!suivi) return;
     base44.request("POST", "/api/simulateur/activite", { body: { session: session.current, type: "vue", vue, projet: nomProjet || contexteIA?.projet || contexteIA?.adresse || null } }).catch(() => {});
   }, [suivi, vue]);
+  // Le pouls, les réglages changés, le départ et l'écran en direct (10 déc. 2026, src/lib/suivi-simulateur.js). `observe` :
+  // les prénoms des admins qui regardent et ont choisi de prévenir le client (Paramètres > Suivi), vide sinon.
+  const observe = useSuiviSimulateur({ actif: suivi, session: session.current, vue, projet: nomProjet || contexteIA?.projet || contexteIA?.adresse || null, parametres });
   const appliquer = (patch) => appliquerIA(patch, onChange, advanced);
   // Le haut du Simulateur du dossier descend au moins jusqu'au bas de la carte Location (5 déc. 2026, Jules : « on ne doit
   // pas avoir à défiler dans le panneau pour voir Champs principaux, Acquisition et Location ») : mesuré dans le rail,
@@ -100,13 +109,22 @@ export default function SimulateurCadre({ rail, compact = false, railOuvert = fa
     <aside aria-label="IA du simulateur" aria-hidden={!ia} inert={ia ? undefined : ""}
       className={`k-colonne-chat-simulateur fixed bottom-0 top-0 z-30 hidden border-r border-trait bg-transparent transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] md:block ${ia ? "translate-x-0 opacity-100" : "pointer-events-none -translate-x-4 opacity-0"}`}
       style={{ left: "var(--k-rail-largeur, 88px)", width: "var(--k-chat-simulateur, 420px)" }}>
-      <SimChatIA pleinePage parametres={parametres} appliquer={appliquer} contexte={contexteIA} session={session.current} onFermer={() => onVue("graphiques")} />
+      <SimChatIA pleinePage parametres={parametres} appliquer={appliquer} contexte={contexteIA} session={session.current} onFermer={() => onVue(vueAvantIA.current)} />
     </aside>,
     document.body,
   );
   return (
     <div className={`${className} ${titreAGauche ? "k-sim-titre-haut" : ""}`}>
       {colonne}
+      {observe.length > 0 && typeof document !== "undefined" && createPortal(
+        <div role="status" className="pointer-events-none fixed bottom-5 left-1/2 z-[70] -translate-x-1/2 duration-300 animate-in fade-in slide-in-from-bottom-2 max-md:bottom-24">
+          <span className="inline-flex h-9 items-center gap-2 rounded-full border border-bord-doux bg-surface-pleine px-4 text-[13.5px] text-encre shadow-[0_10px_30px_rgb(0_0_0/0.18)]">
+            <Eye className="h-4 w-4 text-ardoise" />
+            {observe.length > 1 ? `${observe.slice(0, -1).join(", ")} et ${observe[observe.length - 1]} regardent votre écran` : `${observe[0]} regarde votre écran`}
+          </span>
+        </div>,
+        document.body,
+      )}
       <div data-zone="listes" className="k-sim flex min-h-0 items-stretch gap-4">
         {!compact && (
           <>
@@ -135,7 +153,7 @@ export default function SimulateurCadre({ rail, compact = false, railOuvert = fa
                 {VUES_SIMULATEUR.map((t) => {
                   const Icone = t.icone;
                   return (
-                    <button key={t.id} type="button" role="tab" aria-selected={vue === t.id} onClick={() => onVue(t.id)} className="k-pastille-ronde">
+                    <button key={t.id} type="button" role="tab" aria-selected={vue === t.id} onClick={() => choisirVue(t.id)} className="k-pastille-ronde">
                       <Icone strokeWidth={t.plein ? 1.6 : 2.4} fill={t.plein ? "currentColor" : "none"} />{t.label}
                     </button>
                   );
@@ -146,7 +164,7 @@ export default function SimulateurCadre({ rail, compact = false, railOuvert = fa
               {VUES_SIMULATEUR.map((t) => {
                 const ici = vue === t.id;
                 return (
-                  <button key={t.id} type="button" role="tab" aria-selected={ici} onClick={() => onVue(t.id)}
+                  <button key={t.id} type="button" role="tab" aria-selected={ici} onClick={() => choisirVue(t.id)}
                     className={`relative !bg-transparent ${ici ? "!text-encre" : ""}`}>
                     {ici && <motion.span layoutId={`${idCadre}-vue`} transition={{ type: "spring", stiffness: 420, damping: 40 }} className="absolute inset-0 rounded-[10px] bg-ctl" aria-hidden="true" />}
                     <span className="relative">{t.label}</span>

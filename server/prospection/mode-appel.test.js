@@ -259,9 +259,14 @@ test("le mode essai : tout le parcours, et rien n'en sort (ni Twenty CRM, ni mai
   // A un bien : actions, validation, mail resté brouillon d'essai, Monday pas touché.
   const r2 = await MA.noterIssue({ agence_id: a2.id, issue: 'a_des_murs', session_id: session.id, recit: 'Marc a deux murs à vendre, rappeler le 20', user });
   assert.equal(r2.simple, false);
-  const choix = r2.appel.propositions.filter((p) => p.coche !== false).map((p) => p.id);
-  const v = await MA.validerIssue({ appel_id: r2.appel.id, choix, session_id: session.id, user, issue: 'a_des_murs' });
+  // 11 déc. : un SMS sous les actions, décoché, au numéro appelé ; coché en essai, rien ne part vers le portable.
+  const sms = r2.appel.propositions.find((p) => p.type === 'sms');
+  assert.ok(sms && sms.coche === false && sms.a && /Klocka/.test(sms.texte), 'le SMS est proposé, décoché');
+  assert.equal(r2.appel.propositions.at(-1).type, 'sms', 'en dernier');
+  const choix = [...r2.appel.propositions.filter((p) => p.coche !== false).map((p) => p.id), 'sms'];
+  const v = await MA.validerIssue({ appel_id: r2.appel.id, choix, sms: 'Bonjour Marc, texte relu.', session_id: session.id, user, issue: 'a_des_murs' });
   assert.equal(v.ok, true);
+  assert.ok(!v.recu.extras.some((x) => x.quoi === 'sms'), "l'essai ne pousse rien sur le portable");
   assert.equal(v.recu.monday.etat, 'info');
   assert.match(v.recu.monday.texte, /^Essai/);
   assert.ok(!v.recu.diffusion);

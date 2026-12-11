@@ -676,7 +676,7 @@ export default function SequenceActions({ appel, agence, issue, coches, setCoche
     if (q.type === "sms") {
       const lien = `sms:${String(q.a || "").replace(/\s+/g, "")}${/iPhone|iPad|Mac/i.test(navigator.userAgent) ? "&" : "?"}body=${encodeURIComponent(sms)}`;
       return {
-        kicker: "SMS · DEPUIS VOTRE TÉLÉPHONE", titre: `SMS à ${interlocuteur || agence?.nom || "l'agent"}`,
+        kicker: "SMS · SUR VOTRE PORTABLE", titre: `SMS à ${interlocuteur || agence?.nom || "l'agent"}`,
         haut: (
           <div className="flex flex-wrap items-center gap-2.5">
             <a href={lien} className="inline-flex h-9 items-center rounded-full bg-menthe px-4 text-[13.5px] text-sur-menthe hover:bg-menthe-survol">Ouvrir dans Messages</a>
@@ -685,10 +685,10 @@ export default function SequenceActions({ appel, agence, issue, coches, setCoche
         ),
         cases: [
           { label: "À", large: true, valeur: q.a || "Numéro inconnu", warn: !q.a },
-          { label: "Message", large: true, statut: sms !== q.texte ? "modifié" : null, edit: { type: "zone", valeur: sms, changer: setSms, lignes: 5 } },
+          { label: "Message", large: true, statut: sms !== q.texte ? "modifié" : null, edit: { type: "zone", valeur: sms, changer: (v) => { setSms(v); setEdits?.((e) => ({ ...e, sms: v })); }, lignes: 5 } },
         ],
-        aide: "Il a demandé un SMS plutôt qu'un mail : envoyez-le depuis votre téléphone, la plateforme le note à la validation.",
-        retablir: sms !== q.texte ? () => setSms(q.texte) : null,
+        aide: "À la validation, une notification arrive sur votre portable : un tap ouvre Messages, le numéro et le texte déjà remplis.",
+        retablir: sms !== q.texte ? () => { setSms(q.texte); setEdits?.((e) => ({ ...e, sms: q.texte })); } : null,
       };
     }
     if (q.type === "relance") return {
@@ -775,7 +775,6 @@ export default function SequenceActions({ appel, agence, issue, coches, setCoche
   }
   if (par("ne_plus_appeler")) maintenant.push(etape(par("ne_plus_appeler"), { label: "Ne plus appeler", detail: "Ni relance ni mail" }));
   if (pm) maintenant.push(etape(pm, { label: "Email", detail: `${MAILS[mail?.modele || pm.modele] || pm.titre} · ${mail?.a ? `à ${mail.a}` : "adresse manquante : il ne part pas"}${pm.a_incertain && mail?.a === pm.a ? " · adresse à vérifier" : ""}${modifie ? " · modifié" : ""}`, warn: !mail?.a || (pm.a_incertain && mail?.a === pm.a) }));
-  if (psms) maintenant.push(etape(psms, { label: "SMS", detail: psms.a ? `au ${psms.a}, depuis votre téléphone` : "numéro manquant", warn: !psms.a }));
   // Plus de « Ajouter à la liste de diffusion agents » ni de « Noter le bien évoqué » (16 nov. 2026, Jules), même sur un
   // appel préparé avant : le bien part dans la remarque du contact Twenty CRM.
   for (const q of props.filter((x) => ["fiche", "nouveau_contact"].includes(x.type) && !x.cache)) {
@@ -787,6 +786,8 @@ export default function SequenceActions({ appel, agence, issue, coches, setCoche
   if (pr2) ensuite.push(etape(pr2, { label: "Seconde relance", detail: `${jourLong(relance2Le || pr2.prochaine?.le)} · ${pr2.prochaine?.quoi}`, warn: !relance2Le && !!pr2.incertain }));
   const pv = par("prevenir");
   if (pv) ensuite.push(etape(pv, { label: "Prévenir un collègue", detail: pv.pour.map((e) => e.split("@")[0].split(".")[0]).map((x) => x.charAt(0).toUpperCase() + x.slice(1)).join(", ") }));
+  // Le SMS en dernier, sous les autres (11 déc. 2026, Jules) : coché, il arrive prêt sur le portable à la validation.
+  if (psms) ensuite.push(etape(psms, { label: "SMS", detail: psms.a ? `au ${psms.a}, prêt sur votre portable à la validation` : "numéro manquant", warn: !psms.a }));
   const n = [...maintenant, ...ensuite].filter((e) => e.on).length;
   // Le compte et les noms des étapes pour le Valider épinglé au-dessus de la saisie (15 nov. 2026).
   const nomsResume = [...maintenant, ...ensuite].filter((e) => e.on).map((e) => e.label).join("|");

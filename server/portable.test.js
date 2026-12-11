@@ -68,3 +68,12 @@ test('les coordonnées par SMS : la phrase entendue, la carte de contact, le SMS
   assert.equal(essai.envoye, 1);
   assert.deepEqual([P.appelEnAttente(u).qui, P.appelEnAttente(u).telephone], ["Agent d'essai", '0611223344'], 'l\'essai s\'adresse à son propre numéro');
 });
+
+test("11 déc. : la ligne « SMS » des actions d'après-appel arrive sur le portable avec son texte relu", async () => {
+  const u = { email: 'sms-apres-appel@klocka.immo', full_name: 'Yann Roux' };
+  P.abonner(u, { endpoint: 'https://fcm.googleapis.com/fcm/send/yann' });
+  const r = await P.smsAuPortable(u, { telephone: '06 12 34 56 78', qui: 'Marc Petit', texte: 'Bonjour Marc, texte relu.' }, { envoyer: async () => ({ ok: true, status: 201 }) });
+  assert.equal(r.envoye, 1);
+  const a = P.appelEnAttente(u);
+  assert.deepEqual([a.sms, a.telephone, a.texte, a.titre], [true, '0612345678', 'Bonjour Marc, texte relu.', 'SMS à Marc Petit']);
+});

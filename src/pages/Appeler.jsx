@@ -20,7 +20,7 @@ function Sms({ tel, qui, texte }) {
   return (
     <>
       <div>
-        <p className="m-0 text-[15px] text-ardoise">Vos coordonnées pour {qui || "l'agent"}</p>
+        <p className="m-0 text-[15px] text-ardoise">SMS pour {qui || "l'agent"}</p>
         <p className="m-0 mt-1 font-titre text-[26px] font-medium tracking-[-0.01em] text-encre tabular-nums">{tel.replace(/^\+33/, "0").replace(/(\d{2})(?=\d)/g, "$1 ")}</p>
       </div>
       <p className="m-0 max-w-[34ch] select-text whitespace-pre-line rounded-bloc bg-surface px-4 py-3 text-left text-[15px] leading-[1.5] text-encre">{texte}</p>

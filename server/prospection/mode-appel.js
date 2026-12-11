@@ -1094,13 +1094,13 @@ export async function noterIssue({ agence_id, agent_id, issue: issueDemandee, se
   }
   // Il veut un SMS, pas un mail (16 oct. 2026, Jules) : le mail proposé devient un SMS, envoyé depuis le téléphone.
   const iMail = actions.findIndex((x) => x.type === 'mail');
+  const telSms = valeurSure(compris, 'telephone') || numero || numeroDe(a) || null;
+  // Le prénom, sans la civilité (« Madame Sophie Essai » : Sophie).
+  const prenomSms = String(f?.prenom || compris.champs?.interlocuteur?.valeur || '').trim().replace(/^(madame|monsieur|mme|mlle|m\.)\s+/i, '').split(/\s+/)[0] || '';
+  const texteSms = `Bonjour${prenomSms ? ` ${prenomSms}` : ''}, ${analyste} de Klocka. Merci pour notre échange : comme convenu, nous achetons des murs commerciaux loués. Dès qu'un bien se présente, envoyez-le-moi par SMS ou à ${moi}. Bonne journée !`;
   if (lu.appel.canal_prefere === 'sms' && iMail >= 0) {
-    const tel = valeurSure(compris, 'telephone') || numero || numeroDe(a) || null;
-    // Le prénom, sans la civilité (« Madame Sophie Essai » : Sophie).
-    const prenomAgent = String(f?.prenom || compris.champs?.interlocuteur?.valeur || '').trim().replace(/^(madame|monsieur|mme|mlle|m\.)\s+/i, '').split(/\s+/)[0] || '';
-    const texte = `Bonjour${prenomAgent ? ` ${prenomAgent}` : ''}, ${analyste} de Klocka. Merci pour notre échange : comme convenu, nous achetons des murs commerciaux loués. Dès qu'un bien se présente, envoyez-le-moi par SMS ou à ${moi}. Bonne journée !`;
-    actions.splice(iMail, 1, { id: 'sms', type: 'sms', titre: 'SMS', a: tel, texte, coche: true });
-    etape(`Il préfère un SMS : je le prépare${tel ? ` pour le ${tel}` : ''}, à envoyer depuis votre téléphone`);
+    actions.splice(iMail, 1, { id: 'sms', type: 'sms', titre: 'SMS', a: telSms, texte: texteSms, coche: true });
+    etape(`Il préfère un SMS : je le prépare${telSms ? ` pour le ${telSms}` : ''}, il arrivera sur votre portable`);
   }
   if (relance) {
     actions.push({ ...relance, titre: 'Planifier la relance', coche: true });
@@ -1128,6 +1128,12 @@ export async function noterIssue({ agence_id, agent_id, issue: issueDemandee, se
   if (compris.nouveau_contact) actions.push({ id: 'nouveau_contact', type: 'nouveau_contact', titre: `Ajouter ${compris.nouveau_contact.nom || 'ce contact'}${compris.nouveau_contact.telephone ? ` (${compris.nouveau_contact.telephone})` : ''} et l'appeler demain en tête de file`, contact: compris.nouveau_contact, source: compris.nouveau_contact.source, ...(compris.nouveau_contact.incertain ? { incertain: compris.nouveau_contact.incertain } : {}), coche: false });
   const autres = (a.pour || []).filter((e) => e !== moi);
   if (autres.length) actions.push({ id: 'prevenir', type: 'prevenir', titre: `Prévenir ${autres.map(prenom).join(', ')} : la ligne est aussi à eux`, pour: autres, coche: false });
+  // Un SMS sous les actions, à chaque appel abouti (11 déc. 2026, Jules : « en dessous, juste un truc SMS ; on valide, une
+  // notification arrive sur l'application Klocka, on clique, on est direct dans les messages avec le numéro de l'agent ») :
+  // décoché ; coché, la validation pousse le SMS rempli sur le portable (server/portable.js), il part de là.
+  if (!actions.some((x) => x.type === 'sms') && telSms && !ISSUES_APPEL[issue]?.simple && issue !== 'pas_interesse') {
+    actions.push({ id: 'sms', type: 'sms', titre: 'SMS', a: telSms, texte: texteSms, coche: false, parce_que: 'Coché, il arrive prêt sur votre portable à la validation.' });
+  }
   // « Noter le bien évoqué » n'est plus proposé (16 nov. 2026, Jules) : le bien part dans la remarque du contact Twenty CRM
   // (donneesMonday). Son exécution reste pour les appels déjà préparés.
   // Le téléphone : le direct s'il a été dit, sinon le numéro appelé.
@@ -1172,7 +1178,7 @@ export async function validerIssue(x) {
   return p;
 }
 
-async function validerUneFois({ appel_id, sans_twenty = false, passe = null, choix = [], mail = null, relance_le = null, relance2_le = null, monday_ligne = null, monday_cases = null, note = '', corrections = [], contact_choisi = false, cle = null, session_id = null, agence_id = null, user, issue = null, depuisFenetre = false, etapesVues = null, maintenantD = new Date() }) {
+async function validerUneFois({ appel_id, sans_twenty = false, passe = null, choix = [], mail = null, relance_le = null, relance2_le = null, monday_ligne = null, monday_cases = null, note = '', sms = null, corrections = [], contact_choisi = false, cle = null, session_id = null, agence_id = null, user, issue = null, depuisFenetre = false, etapesVues = null, maintenantD = new Date() }) {
   // « Ce qui s'est passé », réécrit par l'analyste : c'est sa phrase qui part dans Monday et le journal.
   const passeTapee = passe != null ? String(passe).trim() : null;
   const passeAvant = Records.get(APPEL, appel_id)?.passe ?? null;
@@ -1228,8 +1234,19 @@ async function validerUneFois({ appel_id, sans_twenty = false, passe = null, cho
     if (ag) Records.update(AGENCE, ag.id, { ne_plus_appeler: true });
   }
   // Le SMS demandé part du téléphone de l'analyste : la plateforme le note au journal de l'agent.
+  // Le SMS part du portable (11 déc. 2026) : la validation y pousse la notification, le texte tel que modifié à l'écran.
   const smsAct = action('sms');
-  if (smsAct) journal(appel.agent_id, { type: 'sms', texte: `SMS${smsAct.a ? ` au ${smsAct.a}` : ''}, envoyé depuis le téléphone : ${String(smsAct.texte || '').slice(0, 400)}`, par: moi });
+  const texteSmsFinal = String(sms || '').trim() || smsAct?.texte || '';
+  let smsRecu = null;
+  if (smsAct) {
+    journal(appel.agent_id, { type: 'sms', texte: `SMS${smsAct.a ? ` au ${smsAct.a}` : ''}, envoyé depuis le téléphone : ${texteSmsFinal.slice(0, 400)}`, par: moi });
+    if (!essai && smsAct.a) {
+      const quiSms = Records.get('AgentImmo', appel.agent_id)?.nom || appel.agent || null;
+      const r = await (await import('../portable.js')).smsAuPortable(user, { telephone: smsAct.a, qui: quiSms, texte: texteSmsFinal }).catch(() => null);
+      smsRecu = r?.envoye ? { quoi: 'sms', etat: 'ok', texte: 'SMS prêt sur votre portable : touchez la notification' }
+        : { quoi: 'sms', etat: 'attente', texte: 'SMS : aucun portable relié (Klocka sur l\'écran d\'accueil, « Recevoir les appels »)' };
+    }
+  }
   if (note && String(note).trim()) journal(appel.agent_id, { type: 'note', texte: `Note : ${String(note).trim().slice(0, 500)}`, par: moi });
   for (const c of (Array.isArray(corrections) ? corrections : []).slice(0, 8)) {
     if (c?.libelle && String(c.valeur || '').trim()) journal(appel.agent_id, { type: 'note', texte: `Corrigé à la validation · ${String(c.libelle).slice(0, 40)} : ${String(c.valeur).trim().slice(0, 300)}`, par: moi });
@@ -1245,6 +1262,7 @@ async function validerUneFois({ appel_id, sans_twenty = false, passe = null, cho
   const a = agentDe(appel.agent_id);
 
   const extras = [];
+  if (smsRecu) extras.push(smsRecu);
   // Le nouveau contact : ajouté à l'agence, en tête de file dès demain.
   const nc = action('nouveau_contact');
   if (nc && ag) {

@@ -154,7 +154,7 @@ export function texteSmsSansReponse(c, qui = null) {
  * Fin d'un appel où l'on a demandé nos coordonnées : la notification « Envoyer vos coordonnées à … ? » part sur ses
  * portables. `motif: 'sans_reponse'` : après un appel où l'agent n'a pas décroché, le SMS « j'ai essayé de vous joindre ».
  */
-export async function smsAuPortable(user, { telephone, qui = null, essai = false, motif = null }, { envoyer = fetch } = {}) {
+export async function smsAuPortable(user, { telephone, qui = null, essai = false, motif = null, texte = null }, { envoyer = fetch } = {}) {
   let c = carteDe(user);
   if (!c.slug) c = poserCarte(user, {}).carte;
   const numero = numeroPropre(telephone) || (essai ? numeroPropre(c.telephone) || '0600000000' : null);
@@ -164,6 +164,8 @@ export async function smsAuPortable(user, { telephone, qui = null, essai = false
   const nomQui = net(qui) || (essai ? "Agent d'essai" : null);
   const sansReponse = motif === 'sans_reponse';
   ATTENTES.set(bas(user.email), { sms: true, telephone: numero, affiche: String(telephone || numero).trim().slice(0, 40), qui: nomQui,
-    texte: sansReponse ? texteSmsSansReponse(c, nomQui) : texteSms(c, nomQui), titre: sansReponse ? `SMS à ${nomQui || numero} : il n'a pas décroché` : null, le: Date.now() });
+    // Le SMS de la ligne « SMS » des actions d'après-appel (11 déc. 2026) : son texte, tel que relu à l'écran.
+    texte: texte ? String(texte).slice(0, 1000) : sansReponse ? texteSmsSansReponse(c, nomQui) : texteSms(c, nomQui),
+    titre: texte ? `SMS à ${nomQui || numero}` : sansReponse ? `SMS à ${nomQui || numero} : il n'a pas décroché` : null, le: Date.now() });
   return pousser(user, portables, envoyer);
 }

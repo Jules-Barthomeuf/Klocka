@@ -208,3 +208,27 @@ export function vueAgents({ maintenantD = new Date() } = {}) {
   const compte = (niv) => lignes.filter((l) => l.niveau === niv).length;
   return { ok: true, total: lignes.length, niveaux: { A: compte('A'), B: compte('B'), C: compte('C'), N: compte('N') }, lignes };
 }
+
+/**
+ * Ce que la fiche unique montre des relances d'un agent (11 déc. 2026, Jules : « dans la fiche, son niveau, quand on l'a
+ * appelé, quand la relance est prévue ») : son niveau, son dernier appel (et qui), son prochain appel et son prochain mail.
+ */
+export function relancesDeLaFiche(f, { maintenantD = new Date() } = {}) {
+  if (!f) return null;
+  const jour = R.jourDe(maintenantD);
+  const nv = niveauDUnAgent(f, { maintenantD });
+  const nom = String(f.nom || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const appel = Records.list('AppelAgent')
+    .filter((x) => x.etat === 'valide' && !x.essai && !x.essai_archive && x.le && (x.agent_id === f.id || (!x.agent_id && nom && String(x.agent || '').toLowerCase().replace(/\s+/g, ' ').trim() === nom)))
+    .sort((x, y) => String(y.le).localeCompare(String(x.le)))[0] || null;
+  const dernier = dernierAppelDe(f);
+  const dernierLe = appel && (!dernier || R.jourDe(new Date(appel.le)) >= dernier) ? R.jourDe(new Date(appel.le)) : dernier;
+  const prochain = nv?.appel || nv?.suivante || null;
+  const prochainMail = nv?.mail || null;
+  return {
+    niveau: nv?.niveau || null,
+    dernier_appel: dernierLe ? { le: dernierLe, par: appel && R.jourDe(new Date(appel.le)) === dernierLe ? prenomDe(appel.par) || null : null } : null,
+    prochain_appel: prochain ? { le: prochain.le < jour ? jour : prochain.le, en_retard: prochain.le < jour, raison: prochain.raison || null } : null,
+    prochain_mail: prochainMail ? { le: prochainMail.le < jour ? jour : prochainMail.le } : null,
+  };
+}

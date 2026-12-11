@@ -165,3 +165,15 @@ test('les promesses des deux côtés, tenues ou non ; le récap du jour', () => 
   assert.equal(typeof r.appels, 'number');
   assert.equal(r.relances_demain, 0);
 });
+
+test("la fiche montre les relances d'un agent : niveau, dernier appel et qui, prochain appel", async () => {
+  const { relancesDeLaFiche } = await import('./niveaux.js');
+  const { Records } = await import('../db.js');
+  assert.equal(relancesDeLaFiche(null), null);
+  const f = Records.create('AgentImmo', { nom: 'Fiche Testée', ville: 'Nice' });
+  Records.create('AppelAgent', { agent: 'fiche  testée', par: 'maxime.p@klocka.immo', le: '2026-11-30T10:00:00Z', etat: 'valide', issue: 'a_rappeler' });
+  const r = relancesDeLaFiche(f, { maintenantD: new Date('2026-12-11T09:00:00Z') });
+  assert.equal(r.dernier_appel.le, '2026-11-30');
+  assert.equal(r.dernier_appel.par, 'Maxime');
+  assert.ok('niveau' in r && 'prochain_appel' in r && 'prochain_mail' in r);
+});

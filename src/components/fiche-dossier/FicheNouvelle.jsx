@@ -556,6 +556,35 @@ function LierFiche({ v, onFermer }) {
   );
 }
 
+/**
+ * Les relances d'un agent, en tête de sa fiche (11 déc. 2026, Jules : « son niveau, quand on l'a appelé, quand la relance
+ * est prévue ») : quatre lignes au dessin des champs du CRM. Lu à part (/api/prospection/relances/agent), sans IA ;
+ * rien si la fiche n'est pas celle d'un agent de Klocka ou si on n'y a pas accès.
+ */
+const jourFiche = (j) => (j ? new Date(`${j}T12:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: String(j).slice(0, 4) === String(new Date().getFullYear()) ? undefined : "numeric", timeZone: "UTC" }) : null);
+function RelancesAgent({ cle }) {
+  const id = String(cle || "").startsWith("agent:") ? String(cle).slice("agent:".length) : null;
+  const q = useQuery({ queryKey: ["fiche-relances-agent", id], queryFn: () => base44.request("GET", `/api/prospection/relances/agent?agent=${encodeURIComponent(id)}`), enabled: !!id, staleTime: 60_000, retry: false });
+  const r = q.data?.relances;
+  if (!r) return null;
+  const lignes = [
+    ["Niveau", r.niveau === "N" ? "Nouveau, jamais appelé" : r.niveau ? `Agent ${r.niveau}` : null],
+    ["Dernier appel", r.dernier_appel ? [jourFiche(r.dernier_appel.le), r.dernier_appel.par].filter(Boolean).join(" · ") : null],
+    ["Prochain appel", r.prochain_appel ? [r.prochain_appel.en_retard ? "En retard, à faire aujourd'hui" : jourFiche(r.prochain_appel.le), r.prochain_appel.raison].filter(Boolean).join(" · ") : null],
+    ["Prochain mail", r.prochain_mail ? jourFiche(r.prochain_mail.le) : null],
+  ];
+  return (
+    <section aria-label="Relances" className="grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] gap-x-10">
+      {lignes.map(([libelle, valeur]) => (
+        <div key={libelle} className="grid min-h-[40px] grid-cols-[132px_minmax(0,1fr)] items-center gap-2 border-b border-trait">
+          <span className="text-[13px] text-ardoise">{libelle}</span>
+          <span className={`min-w-0 px-2 py-1.5 text-[14px] ${valeur ? "text-encre" : "text-brume"}`}>{valeur || "Rien de prévu"}</span>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 export function NouvelleFiche({ d, onOuvrir, onFermer = null, noteId = null, ongletDepart = null }) {
   const v = d.vue;
   // Une seule liste de fiches envoyées (1er déc. 2026 : elle apparaissait deux fois, différente) : celles reçues de lui
@@ -649,6 +678,8 @@ export function NouvelleFiche({ d, onOuvrir, onFermer = null, noteId = null, ong
 
           {onglet === "resume" && (
             <>
+              {/* Sans onglet Fiche (pas de ligne au CRM), les relances de l'agent passent en tête du Résumé. */}
+              {!clientCrm && v.genre === "agent" && <RelancesAgent cle={v.cle} />}
               {/* Le titre hors de la carte, sans icône (1er déc. 2026, Jules). Le résumé : un texte court, une
                   idée par ligne, sans libellés (« juste un paragraphe, reviens à la ligne ») ; le paragraphe d'origine tant
                   que les lignes se préparent. */}
@@ -672,6 +703,7 @@ export function NouvelleFiche({ d, onOuvrir, onFermer = null, noteId = null, ong
             </>
           )}
 
+          {onglet === "crm" && clientCrm && v.genre === "agent" && <RelancesAgent cle={v.cle} />}
           {onglet === "crm" && clientCrm && (
             <section className="pt-1"><Suspense fallback={<p className="m-0 text-[13.5px] text-brume">Lecture de la fiche du CRM…</p>}><ChampsCrm singulier={clientCrm.singulier} id={clientCrm.id} /></Suspense></section>
           )}

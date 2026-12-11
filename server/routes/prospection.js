@@ -450,6 +450,13 @@ export function monterProspection(app) {
     ok(res, (await RL()).lacher(String(req.body?.cle || ''), user));
   }));
   // La fiche du mode appel pour la ligne prise.
+  // Les relances d'un agent pour la fiche unique (11 déc. 2026, Jules) : niveau, dernier appel, prochain appel et mail.
+  app.get('/api/prospection/relances/agent', wrap(async (req, res) => {
+    if (!admin(req, res)) return;
+    const f = Records.get('AgentImmo', String(req.query.agent || ''));
+    if (!f) return res.status(404).json({ error: 'Agent introuvable.' });
+    ok(res, { relances: (await import('../prospection/niveaux.js')).relancesDeLaFiche(f) });
+  }));
   app.get('/api/prospection/relances/fiche', wrap(async (req, res) => {
     const user = admin(req, res);
     if (!user) return;

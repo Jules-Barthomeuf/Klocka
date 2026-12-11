@@ -822,7 +822,7 @@ export function monterProspection(app) {
     const b = req.body || {};
     const r = await (await MA()).validerIssue({
       appel_id: req.params.id, choix: Array.isArray(b.choix) ? b.choix : [], mail: b.mail || null,
-      relance_le: b.relance_le || null, relance2_le: b.relance2_le || null, monday_ligne: b.monday_ligne || null, monday_cases: b.monday_cases && typeof b.monday_cases === 'object' ? b.monday_cases : null, sans_twenty: b.sans_twenty === true, note: String(b.note || '').slice(0, 2000), sms: b.sms != null ? String(b.sms).slice(0, 1000) : null,
+      relance_le: b.relance_le || null, relance2_le: b.relance2_le || null, monday_ligne: b.monday_ligne || null, monday_cases: b.monday_cases && typeof b.monday_cases === 'object' ? b.monday_cases : null, sans_twenty: b.sans_twenty === true, note: String(b.note || '').slice(0, 2000), sms: b.sms != null ? String(b.sms).slice(0, 1000) : null, sms_a: b.sms_a != null ? String(b.sms_a).slice(0, 40) : null,
       cle: b.cle ? String(b.cle).slice(0, 80) : null, session_id: b.session_id || null, issue: b.issue || null,
       depuisFenetre: !!b.depuis_fenetre, etapesVues: Array.isArray(b.etapes_vues) ? b.etapes_vues.slice(0, 30) : null,
       corrections: Array.isArray(b.corrections) ? b.corrections : [], contact_choisi: b.contact_choisi === true, passe: b.passe != null ? String(b.passe).slice(0, 300) : null, user,

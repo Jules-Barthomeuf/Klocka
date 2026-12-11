@@ -674,7 +674,7 @@ export default function SequenceActions({ appel, agence, issue, coches, setCoche
       };
     }
     if (q.type === "sms") {
-      const lien = `sms:${String(q.a || "").replace(/\s+/g, "")}${/iPhone|iPad|Mac/i.test(navigator.userAgent) ? "&" : "?"}body=${encodeURIComponent(sms)}`;
+      const lien = `sms:${String(edits?.sms_a ?? q.a ?? "").replace(/\s+/g, "")}${/iPhone|iPad|Mac/i.test(navigator.userAgent) ? "&" : "?"}body=${encodeURIComponent(sms)}`;
       return {
         kicker: "SMS · SUR VOTRE PORTABLE", titre: `SMS à ${interlocuteur || agence?.nom || "l'agent"}`,
         haut: (
@@ -684,7 +684,7 @@ export default function SequenceActions({ appel, agence, issue, coches, setCoche
           </div>
         ),
         cases: [
-          { label: "À", large: true, valeur: q.a || "Numéro inconnu", warn: !q.a },
+          { label: "À", large: true, statut: (edits?.sms_a ?? q.a ?? "") !== (q.a || "") ? "modifié" : null, warn: !String(edits?.sms_a ?? q.a ?? "").trim(), edit: setEdits ? { type: "texte", valeur: edits?.sms_a ?? q.a ?? "", changer: (v) => setEdits((e) => ({ ...e, sms_a: v })), placeholder: "06 12 34 56 78" } : null, valeur: setEdits ? undefined : q.a || "Numéro inconnu" },
           { label: "Message", large: true, statut: sms !== q.texte ? "modifié" : null, edit: { type: "zone", valeur: sms, changer: (v) => { setSms(v); setEdits?.((e) => ({ ...e, sms: v })); }, lignes: 5 } },
         ],
         aide: "À la validation, une notification arrive sur votre portable : un tap ouvre Messages, le numéro et le texte déjà remplis.",
@@ -781,13 +781,15 @@ export default function SequenceActions({ appel, agence, issue, coches, setCoche
     const lib = { fiche: "Compléter sa fiche", nouveau_contact: "Appeler le contact donné" }[q.type];
     maintenant.push(etape(q, { label: lib, detail: String(q.titre).replace(/^Ajouter à sa fiche : /, ""), warn: !!q.incertain }));
   }
+  // Le SMS à la validation, en dernier de « Maintenant » (11 déc. 2026, Jules : « il doit se faire immédiatement ») :
+  // coché, il arrive prêt sur le portable ; le numéro se change (en essai, on y met le sien pour recevoir la notification).
+  const aSms = String(edits?.sms_a ?? psms?.a ?? "").trim();
+  if (psms) maintenant.push(etape(psms, { label: "SMS", detail: aSms ? `au ${aSms}, prêt sur votre portable à la validation` : "numéro manquant", warn: !aSms }));
   const ensuite = [];
   if (pr) ensuite.push(etape(pr, { label: "Planifier la relance", detail: `${pr.prochaine?.quoi}${relanceLe ? " · date changée" : ""}`, warn: !relanceLe && !!pr.incertain }));
   if (pr2) ensuite.push(etape(pr2, { label: "Seconde relance", detail: `${jourLong(relance2Le || pr2.prochaine?.le)} · ${pr2.prochaine?.quoi}`, warn: !relance2Le && !!pr2.incertain }));
   const pv = par("prevenir");
   if (pv) ensuite.push(etape(pv, { label: "Prévenir un collègue", detail: pv.pour.map((e) => e.split("@")[0].split(".")[0]).map((x) => x.charAt(0).toUpperCase() + x.slice(1)).join(", ") }));
-  // Le SMS en dernier, sous les autres (11 déc. 2026, Jules) : coché, il arrive prêt sur le portable à la validation.
-  if (psms) ensuite.push(etape(psms, { label: "SMS", detail: psms.a ? `au ${psms.a}, prêt sur votre portable à la validation` : "numéro manquant", warn: !psms.a }));
   const n = [...maintenant, ...ensuite].filter((e) => e.on).length;
   // Le compte et les noms des étapes pour le Valider épinglé au-dessus de la saisie (15 nov. 2026).
   const nomsResume = [...maintenant, ...ensuite].filter((e) => e.on).map((e) => e.label).join("|");

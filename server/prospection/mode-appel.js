@@ -1178,7 +1178,7 @@ export async function validerIssue(x) {
   return p;
 }
 
-async function validerUneFois({ appel_id, sans_twenty = false, passe = null, choix = [], mail = null, relance_le = null, relance2_le = null, monday_ligne = null, monday_cases = null, note = '', sms = null, corrections = [], contact_choisi = false, cle = null, session_id = null, agence_id = null, user, issue = null, depuisFenetre = false, etapesVues = null, maintenantD = new Date() }) {
+async function validerUneFois({ appel_id, sans_twenty = false, passe = null, choix = [], mail = null, relance_le = null, relance2_le = null, monday_ligne = null, monday_cases = null, note = '', sms = null, sms_a = null, corrections = [], contact_choisi = false, cle = null, session_id = null, agence_id = null, user, issue = null, depuisFenetre = false, etapesVues = null, maintenantD = new Date() }) {
   // « Ce qui s'est passé », réécrit par l'analyste : c'est sa phrase qui part dans Monday et le journal.
   const passeTapee = passe != null ? String(passe).trim() : null;
   const passeAvant = Records.get(APPEL, appel_id)?.passe ?? null;
@@ -1236,13 +1236,17 @@ async function validerUneFois({ appel_id, sans_twenty = false, passe = null, cho
   // Le SMS demandé part du téléphone de l'analyste : la plateforme le note au journal de l'agent.
   // Le SMS part du portable (11 déc. 2026) : la validation y pousse la notification, le texte tel que modifié à l'écran.
   const smsAct = action('sms');
+  // Le numéro changé à l'écran l'emporte ; en essai aussi la notification part (11 déc. 2026, Jules : « le mode essai me
+  // permet de réellement tester : je mets un numéro et ça m'envoie la notification sur mon téléphone ») : le SMS ne part
+  // jamais seul, il faut encore toucher Envoyer dans Messages.
   const texteSmsFinal = String(sms || '').trim() || smsAct?.texte || '';
+  const aSms = String(sms_a || '').trim() || smsAct?.a || null;
   let smsRecu = null;
   if (smsAct) {
-    journal(appel.agent_id, { type: 'sms', texte: `SMS${smsAct.a ? ` au ${smsAct.a}` : ''}, envoyé depuis le téléphone : ${texteSmsFinal.slice(0, 400)}`, par: moi });
-    if (!essai && smsAct.a) {
+    journal(appel.agent_id, { type: 'sms', texte: `SMS${aSms ? ` au ${aSms}` : ''}, envoyé depuis le téléphone : ${texteSmsFinal.slice(0, 400)}`, par: moi });
+    if (aSms) {
       const quiSms = Records.get('AgentImmo', appel.agent_id)?.nom || appel.agent || null;
-      const r = await (await import('../portable.js')).smsAuPortable(user, { telephone: smsAct.a, qui: quiSms, texte: texteSmsFinal }).catch(() => null);
+      const r = await (await import('../portable.js')).smsAuPortable(user, { telephone: aSms, qui: quiSms, texte: texteSmsFinal }).catch(() => null);
       smsRecu = r?.envoye ? { quoi: 'sms', etat: 'ok', texte: 'SMS prêt sur votre portable : touchez la notification' }
         : { quoi: 'sms', etat: 'attente', texte: 'SMS : aucun portable relié (Klocka sur l\'écran d\'accueil, « Recevoir les appels »)' };
     }

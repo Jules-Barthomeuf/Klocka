@@ -259,14 +259,14 @@ test("le mode essai : tout le parcours, et rien n'en sort (ni Twenty CRM, ni mai
   // A un bien : actions, validation, mail resté brouillon d'essai, Monday pas touché.
   const r2 = await MA.noterIssue({ agence_id: a2.id, issue: 'a_des_murs', session_id: session.id, recit: 'Marc a deux murs à vendre, rappeler le 20', user });
   assert.equal(r2.simple, false);
-  // 11 déc. : un SMS sous les actions, décoché, au numéro appelé ; coché en essai, rien ne part vers le portable.
+  // 11 déc. : un SMS sous les actions, décoché, au numéro appelé ; en essai aussi la notification part, au numéro tapé.
   const sms = r2.appel.propositions.find((p) => p.type === 'sms');
   assert.ok(sms && sms.coche === false && sms.a && /Klocka/.test(sms.texte), 'le SMS est proposé, décoché');
   assert.equal(r2.appel.propositions.at(-1).type, 'sms', 'en dernier');
   const choix = [...r2.appel.propositions.filter((p) => p.coche !== false).map((p) => p.id), 'sms'];
-  const v = await MA.validerIssue({ appel_id: r2.appel.id, choix, sms: 'Bonjour Marc, texte relu.', session_id: session.id, user, issue: 'a_des_murs' });
+  const v = await MA.validerIssue({ appel_id: r2.appel.id, choix, sms: 'Bonjour Marc, texte relu.', sms_a: '06 99 88 77 66', session_id: session.id, user, issue: 'a_des_murs' });
   assert.equal(v.ok, true);
-  assert.ok(!v.recu.extras.some((x) => x.quoi === 'sms'), "l'essai ne pousse rien sur le portable");
+  assert.match(v.recu.extras.find((x) => x.quoi === 'sms')?.texte || '', /aucun portable relié/, "l'essai tente la notification (ici aucun portable)");
   assert.equal(v.recu.monday.etat, 'info');
   assert.match(v.recu.monday.texte, /^Essai/);
   assert.ok(!v.recu.diffusion);

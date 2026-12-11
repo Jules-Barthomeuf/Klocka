@@ -2155,7 +2155,7 @@ export default function ModeAppel({ relances = false, relance = null, onSuivante
 
   // --- Valider, une fois ; le reçu ; annuler dix secondes -----------------------
   const corpsValidation = () => ({
-    choix: [...coches], mail: coches.has("mail") ? mail : null, relance_le: relanceLe, relance2_le: relance2Le, monday_ligne: ligneMonday, note: String(edits.note || note).trim(), sms: coches.has("sms") ? edits.sms ?? null : null, cle,
+    choix: [...coches], mail: coches.has("mail") ? mail : null, relance_le: relanceLe, relance2_le: relance2Le, monday_ligne: ligneMonday, note: String(edits.note || note).trim(), sms: coches.has("sms") ? edits.sms ?? null : null, sms_a: coches.has("sms") ? edits.sms_a ?? null : null, cle,
     session_id: session?.id || null, issue, depuis_fenetre: depuisFenetre.current, etapes_vues: etapesVues.current,
     passe: edits.passe ?? null,
     // Les cases Monday corrigées à l'écran d'actions (16 oct. 2026) : elles partent telles quelles.

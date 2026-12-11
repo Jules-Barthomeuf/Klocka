@@ -332,6 +332,33 @@ export function monterProspection(app) {
     if (!user) return;
     ok(res, await (await MR()).mesRelances(user));
   }));
+  // La vue Agents (10 déc. 2026, Jules) : niveau A/B/C, fiches envoyées, dernier contact, prochaine relance de chaque agent.
+  app.get('/api/prospection/agents-niveaux', wrap(async (req, res) => {
+    if (!admin(req, res)) return;
+    ok(res, (await import('../prospection/niveaux.js')).vueAgents());
+  }));
+  // Relances (11 déc. 2026, Jules) : la vue d'ensemble en calendrier, et Aujourd'hui en cartes (appel et mail de chaque agent).
+  app.get('/api/prospection/relances/calendrier', wrap(async (req, res) => {
+    const user = admin(req, res);
+    if (!user) return;
+    ok(res, await (await MR()).calendrier(user, { mois: req.query.mois ? String(req.query.mois) : null }));
+  }));
+  app.get('/api/prospection/relances/aujourdhui', wrap(async (req, res) => {
+    const user = admin(req, res);
+    if (!user) return;
+    ok(res, await (await MR()).aujourdhui(user));
+  }));
+  app.get('/api/prospection/relances/fil', wrap(async (req, res) => {
+    if (!admin(req, res)) return;
+    const r = await (await MR()).filAgent(String(req.query.agent || ''), { frais: req.query.frais === '1' });
+    if (!r.ok) return res.status(404).json({ error: r.error });
+    ok(res, r);
+  }));
+  // Les mails à valider (fiche non reçue, sans réponse, recherches clients des B et des C) : rien ne part sans un clic.
+  app.get('/api/prospection/relances/mails', wrap(async (req, res) => {
+    if (!admin(req, res)) return;
+    ok(res, { ok: true, mails: (await import('../prospection/relances.js')).mailsAValider() });
+  }));
   app.post('/api/prospection/mes-relances/plus', wrap(async (req, res) => {
     const user = admin(req, res);
     if (!user) return;

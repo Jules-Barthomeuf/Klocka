@@ -47,6 +47,7 @@ export function gardePresentation(compteReel) {
     if (chemin.startsWith('/api/journal/')) return res.json({ consigne: false });
     if (chemin === '/api/simulateur/activite') return res.json({ suivi: false });
     if (chemin.startsWith('/api/simulateur/ecran/')) return res.json({ diffuser: false });
+    if (chemin === '/api/comparaison/preference') return res.json({ enregistre: false });
     if (chemin === '/api/formation/score') return res.json({ id: null });
     if (chemin === '/api/moi/preferences') return res.json({ preferences: req.body || {} });
     if (chemin === '/api/auth/updateMe') return res.json(compteEnPresentation(reel, projetPresente(req)));

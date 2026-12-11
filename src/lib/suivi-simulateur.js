@@ -10,6 +10,9 @@ import { abonner, instantane } from "@/lib/enregistreur";
 // - Les réglages changés : regroupés après 2 secondes de calme, avec l'avant et l'après (le serveur les nomme).
 // - Le départ : la page fermée ou quittée, le client n'est plus là tout de suite (sendBeacon).
 // - L'écran : décrit par rrweb seulement pendant qu'un admin regarde, envoyé chaque seconde (server/ecran-direct.js).
+//
+// Le même suivi sert la page d'un projet (le temps par onglet) et la comparaison de projets (10 déc. 2026) : `lieu`
+// simulateur | projet | comparaison ; `vue` est l'onglet ouvert.
 
 const POULS_MS = 5000;
 const ACTIF_MS = 2 * 60 * 1000;
@@ -68,14 +71,14 @@ function creerDiffusion(session, surConsignes) {
  * Le suivi d'une ouverture du simulateur. Rend les prénoms des admins qui regardent et ont choisi de prévenir (vide
  * sinon) : la page les affiche.
  */
-export function useSuiviSimulateur({ actif: suivi, session, vue, projet, parametres }) {
+export function useSuiviSimulateur({ actif: suivi, session, vue, projet, parametres = null, lieu = "simulateur", projetId = null }) {
   const [observe, setObserve] = useState([]);
   const derniereAction = useRef(Date.now());
   // Le dernier vrai geste (clic, touche, molette, doigt) : un réglage qui bouge sans geste (l'apport recalculé au
   // chargement d'un projet) n'est pas un choix du client.
   const dernierGeste = useRef(0);
-  const etat = useRef({ vue, projet });
-  etat.current = { vue, projet };
+  const etat = useRef({ vue, projet, lieu, projetId });
+  etat.current = { vue, projet, lieu, projetId };
   const diffusion = useRef(null);
 
   // Les consignes du serveur : diffuser ou non, reprendre une image complète, qui regarde.
@@ -101,7 +104,7 @@ export function useSuiviSimulateur({ actif: suivi, session, vue, projet, paramet
     const battre = async () => {
       if (document.visibilityState !== "visible") return;
       try {
-        const r = await base44.request("POST", "/api/simulateur/activite", { body: { type: "pouls", session, actif: Date.now() - derniereAction.current < ACTIF_MS, vue: etat.current.vue, projet: etat.current.projet } });
+        const r = await base44.request("POST", "/api/simulateur/activite", { body: { type: "pouls", session, actif: Date.now() - derniereAction.current < ACTIF_MS, vue: etat.current.vue, projet: etat.current.projet, projet_id: etat.current.projetId, lieu: etat.current.lieu } });
         consignes.current(r);
       } catch { /* hors ligne */ }
     };
@@ -120,13 +123,19 @@ export function useSuiviSimulateur({ actif: suivi, session, vue, projet, paramet
     };
   }, [suivi, session]);
 
+  // L'ouverture et chaque onglet ouvert (l'historique des vues ; le temps par onglet vient du pouls).
+  useEffect(() => {
+    if (!suivi || !session) return;
+    base44.request("POST", "/api/simulateur/activite", { body: { type: "vue", session, vue, projet, projet_id: projetId, lieu } }).catch(() => {});
+  }, [suivi, session, vue]);
+
   // Les réglages changés : la base se pose au premier rendu et à chaque changement de projet (un projet chargé n'est pas
   // un réglage du client) ; ensuite, après 2 secondes de calme, ce qui a bougé part avec l'avant et l'après.
   const base = useRef(null);
   const projetBase = useRef(projet);
   const cle = JSON.stringify(primitives(parametres));
   useEffect(() => {
-    if (!suivi || !session) return undefined;
+    if (!suivi || !session || !parametres) return undefined;
     const valeurs = JSON.parse(cle);
     if (!base.current || projetBase.current !== projet) {
       base.current = valeurs;
@@ -144,4 +153,14 @@ export function useSuiviSimulateur({ actif: suivi, session, vue, projet, paramet
   }, [suivi, session, cle, projet]);
 
   return observe;
+}
+
+/** La comparaison : les projets mis côte à côte, la préférence, le rendez-vous demandé (server/simulateur-suivi.js). */
+export function noterComparaison(session, donnees) {
+  return base44.request("POST", "/api/simulateur/activite", { body: { type: "comparaison", session, ...donnees } }).catch(() => {});
+}
+
+/** Un identifiant de session de suivi, tiré une fois par page ouverte. */
+export function nouvelleSession() {
+  return typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `s-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }

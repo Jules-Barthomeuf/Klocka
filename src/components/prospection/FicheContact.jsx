@@ -210,6 +210,15 @@ export default function FicheContact({ depart, onFermer }) {
         {f.linkedin && <>{(f.poste || f.ville || f.statut || f.agence) ? " · " : ""}<a href={/^https?:/.test(f.linkedin) ? f.linkedin : `https://${f.linkedin}`} target="_blank" rel="noreferrer" className="text-craie underline decoration-trait underline-offset-2 hover:text-encre">LinkedIn</a></>}
       </p>
 
+      {/* Son niveau et ses prochaines relances (11 déc. 2026, Jules : « quand on l'a appelé, quand la relance est prévue »). */}
+      {f.relance && (
+        <div className="mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-[13.5px]">
+          {f.relance.niveau && <span className="text-encre">{f.relance.niveau === "N" ? "Nouveau, jamais appelé" : `Agent ${f.relance.niveau}`}</span>}
+          {f.relance.appel && <span className="text-craie"><span className="text-ardoise">Prochain appel · </span>{dateCourte(`${f.relance.appel.le}T12:00:00Z`)}{f.relance.appel.raison ? <span className="text-ardoise"> · {f.relance.appel.raison}</span> : null}</span>}
+          {f.relance.mail && <span className="text-craie"><span className="text-ardoise">Mail dû · </span>{dateCourte(`${f.relance.mail.le}T12:00:00Z`)}</span>}
+          {!f.relance.appel && !f.relance.mail && f.relance.prochaine && <span className="text-craie"><span className="text-ardoise">Prochaine relance · </span>{dateCourte(`${f.relance.prochaine}T12:00:00Z`)}</span>}
+        </div>
+      )}
       <div className="mt-4 grid grid-cols-4 gap-2 max-md:grid-cols-2">
         <Chiffre libelle="On s'est parlé" valeur={c.conversations} note={`${pluriel(c.appels, "appel")}${c.minutes ? ` · ${c.minutes} min` : ""}`} />
         <Chiffre libelle="Mails" valeur={c.mails_envoyes + c.mails_recus} note={`${c.mails_envoyes} envoyés · ${c.mails_recus} reçus`} />

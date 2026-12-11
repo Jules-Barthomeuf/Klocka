@@ -1,4 +1,7 @@
-import React, { useEffect, useState, useMemo } from "react";
+import React, { useEffect, useRef, useState, useMemo } from "react";
+import { useUser } from "@/components/providers/UserProvider";
+import { nouvelleSession, useSuiviSimulateur } from "@/lib/suivi-simulateur";
+import BandeauObservation from "@/components/suivi/BandeauObservation";
 import { titreSansAdresse } from "@/lib/titre-projet";
 import { adresseAChercher } from "@/lib/adresse-projet";
 import { EditionContext, ValeurEditable, ValeurForcee, TexteEditable, ChampsPersonnalises, useEdition, estMasque, BoutonMasquer, Bloc, nombreForce, COULEURS_DOC_PROJET } from "./EditionEnPlace";
@@ -213,6 +216,13 @@ export default function ProjetContent({ project, isAdmin = false, showAsClient =
   const ongletsVisibles = ONGLETS_BASE.filter((o) => enEditionPage || !masquesOnglets.has(o.v));
   const premierVisible = ongletsVisibles[0]?.v || "marche";
   const ongletActif = apercuOnglet || (!enEditionPage && masquesOnglets.has(ongletChoisi) ? premierVisible : ongletChoisi);
+  // Le suivi du client sur son projet (10 déc. 2026, Jules : « voir sur quel onglet il a passé le plus de temps ») : le
+  // temps par onglet, la notification de l'équipe et « Voir son écran » (src/lib/suivi-simulateur.js). Les clients
+  // seulement : ni l'équipe, ni les mandataires, ni l'éditeur, ni le lien public.
+  const moi = useUser();
+  const sessionSuivi = useRef(null);
+  if (!sessionSuivi.current) sessionSuivi.current = nouvelleSession();
+  const observe = useSuiviSimulateur({ actif: moi?.role === "user" && !isPublic && !modeEdition && !apercuOnglet, session: sessionSuivi.current, vue: ongletActif, projet: titreSansAdresse(project.titre, project.adresse_complete) || project.titre || null, projetId: project.id, lieu: "projet" });
   const basculerOnglet = (v) => {
     const liste = project?.champs_masques || [];
     const cle = `onglet:${v}`;
@@ -363,6 +373,7 @@ export default function ProjetContent({ project, isAdmin = false, showAsClient =
 
   return (
     <EditionContext.Provider value={contexteEdition}>
+    <BandeauObservation noms={observe} />
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}

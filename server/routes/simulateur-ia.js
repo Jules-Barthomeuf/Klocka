@@ -36,6 +36,7 @@ export function monterSimulateurIA(app) {
     }
     if (b.type === 'depart') { ok(res, { suivi: suivi.depart(user, b.session) }); return; }
     if (b.type === 'reglages') { ok(res, { suivi: !!suivi.noterReglages(user, b.session, b.changements) }); return; }
+    if (b.type === 'comparaison') { ok(res, { suivi: !!suivi.noterComparaison(user, b.session, b) }); return; }
     ok(res, { suivi: !!suivi.noterActivite(user, b) });
   }));
 
@@ -46,6 +47,19 @@ export function monterSimulateurIA(app) {
     if (!user || incarnePar(req) || user.presentation || !appartient(user, req.params.session)) { ok(res, { diffuser: false }); return; }
     const { deposer } = await import('../ecran-direct.js');
     ok(res, deposer(req.params.session, req.body?.evenements));
+  }));
+
+  // Le projet préféré du client dans la comparaison (10 déc. 2026) : gardé sur son compte, retrouvé d'un appareil à
+  // l'autre ; jamais écrit par une session « en tant que » ni en mode présentation.
+  app.post('/api/comparaison/preference', wrap(async (req, res) => {
+    const user = currentUser(req);
+    if (!user) { res.status(401).json({ error: 'Connexion requise.' }); return; }
+    if (incarnePar(req) || user.presentation) { ok(res, { enregistre: false }); return; }
+    const { Records } = await import('../db.js');
+    const projet = req.body?.projet;
+    const projet_prefere = projet?.id ? { id: String(projet.id).slice(0, 80), titre: String(projet.titre || '').slice(0, 120), le: new Date().toISOString() } : null;
+    Records.update('User', user.id, { projet_prefere });
+    ok(res, { enregistre: true, projet_prefere });
   }));
 
   // Pour l'équipe : les clients là en ce moment (la notification en bas de l'écran), les sessions, et l'écran en direct.

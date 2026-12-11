@@ -18,14 +18,17 @@ import { Records } from '../db.js';
 import * as R from './regles.js';
 import { EQUIPE, prenomDe } from './equipe.js';
 import { MODELE_LEGER } from '../modeles.js';
+import { SANS_RELANCES } from './niveaux.js';
 
-export const PAR_JOUR = 5;
+// Quinze par jour (10 déc. 2026, Jules : « liste du jour, 15 appels maximum par analyste »).
+export const PAR_JOUR = 15;
 const LOT = 'LotRelances';
 const APPEL = 'AppelAgent';
 const AGENCE = 'AgenceProspect';
 const MODELE_RAPIDE = MODELE_LEGER;
 /** L'ordre des cinq du jour (1er déc. 2026). */
-export const ORDRE = ['engagement', 'bien_retenu', 'bien_refuse', 'fiche_non_recue', 'retenter', 'point_mensuel'];
+// Depuis le 10 déc. 2026 : fiches sans réponse, puis clients de la zone, puis relances dues, puis agents A.
+export const ORDRE = ['bien_retenu', 'bien_refuse', 'fiche_sans_reponse', 'reponse_mail', 'recherche_client', 'engagement', 'fiche_non_recue', 'retenter', 'point_mensuel', 'agent_a', 'point_b'];
 
 const bas = (e) => String(e || '').trim().toLowerCase();
 const DE_L_EQUIPE = new Set(EQUIPE.map((m) => m.email));
@@ -45,6 +48,8 @@ export function ordonner(lignes) {
  * de l'équipe, rien de noté) : on le demande à toute l'équipe.
  */
 export function proprietaireDe({ fiche = null, agence = null, appels = [] } = {}) {
+  // Les agents de Paul restent à lui, sans relances (10 déc. 2026, Jules : « si c'est à lui, c'est à lui »).
+  if ([fiche?.referent, agence?.referent].map(bas).some((e) => SANS_RELANCES.has(e))) return { qui: null, candidats: [], sans_relances: true };
   const non = new Set([...(fiche?.pas_a_moi || []), ...(agence?.pas_a_moi || [])].map(bas));
   // Un référent qui a dit « Pas à moi » ne fait plus foi (2 déc. 2026, Jules).
   const ref = [fiche?.referent, agence?.referent].map(bas).find((e) => deLEquipe(e) && !non.has(e));
@@ -55,7 +60,9 @@ export function proprietaireDe({ fiche = null, agence = null, appels = [] } = {}
   const parmi = [...new Set([...vus, ...(agence?.pour || []), agence?.en_relance?.par, ...sur].map(bas).filter(deLEquipe))].filter((e) => !non.has(e));
   if (parmi.length === 1) return { qui: parmi[0], candidats: parmi };
   if (parmi.length > 1) return { qui: null, candidats: parmi };
-  return { qui: null, candidats: [...DE_L_EQUIPE].filter((e) => !non.has(e)) };
+  if (sur.map(bas).some((e) => SANS_RELANCES.has(e))) return { qui: null, candidats: [], sans_relances: true };
+  // Personne de l'équipe ne l'a eu : il est à tout le monde (`personne`), le premier qui l'appelle le prend.
+  return { qui: null, candidats: [...DE_L_EQUIPE].filter((e) => !non.has(e)), personne: true };
 }
 
 /** Ce qu'il faut pour juger les lignes : fiches, agences, appels validés par agent et par agence. */
@@ -78,7 +85,7 @@ function appelsDeLaLigne(l, ctx) {
   return [...(ctx.parAgent.get(l.agent_id) || []), ...(ctx.parAgence.get(l.agence_id) || [])].filter((x) => (vus.has(x.id) ? false : vus.add(x.id)));
 }
 
-const instantane = (l) => ({ cle: l.cle, agence_id: l.agence_id || null, agent_id: l.agent_id || null, nom: l.nom || null, agence: l.agence || null, ville: l.ville || null, motif: l.motif || null, le: l.le || null });
+const instantane = (l) => ({ cle: l.cle, agence_id: l.agence_id || null, agent_id: l.agent_id || null, nom: l.nom || null, agence: l.agence || null, ville: l.ville || null, telephone: l.telephone || null, motif: l.motif || null, le: l.le || null, niveau: l.niveau || null, raison: l.raison || null, partagee: !!l.partagee });
 
 /** Pure : une relance du lot est faite si l'analyste a appelé l'agent ce jour-là, ou si elle n'est plus due. */
 export function estFaite(item, { appelsDuJour = [], duesCles = new Set() } = {}) {
@@ -119,30 +126,41 @@ export function repartirParJour(lignes = [], jour, parJour = PAR_JOUR) {
 }
 
 /** Mes relances du jour (le lot figé, ce qui est fait), ce qui reste, et les agents dont on me demande s'ils sont à moi. */
-export async function mesRelances(user, { maintenantD = new Date(), plus = false } = {}) {
+export async function mesRelances(user, { maintenantD = new Date(), plus = false, tout = false } = {}) {
   const moi = bas(user?.email);
   const jour = R.jourDe(maintenantD);
   const { relances } = await import('./relances.js');
   const r = await relances({ maintenantD });
   const ctx = contexte();
   const miennes = [];
+  const partagees = [];
   const questions = [];
   for (const l of r.lignes) {
     const p = proprietaireDe({ fiche: ctx.fiches.get(l.agent_id) || null, agence: ctx.agences.get(l.agence_id) || null, appels: appelsDeLaLigne(l, ctx) });
     if (p.qui === moi) miennes.push(l);
+    // Un agent A sans analyste : en tête de la liste de tous (10 déc. 2026, Jules), le premier qui l'appelle le prend.
+    else if (!p.qui && p.personne && l.niveau === 'A' && p.candidats.includes(moi)) partagees.push({ ...l, partagee: true });
     else if (!p.qui && p.candidats.includes(moi)) {
       const autres = p.candidats.filter((e) => e !== moi).map(prenomMaj);
       const appels = appelsDeLaLigne(l, ctx).filter((x) => deLEquipe(x.par)).sort((x, y) => String(y.le).localeCompare(String(x.le)));
       questions.push({ ...instantane(l), autres: autres.length <= 3 ? autres : [], toute_l_equipe: autres.length > 3, appels: appels.slice(0, 3).map((x) => ({ le: x.le, par: prenomMaj(x.par), issue: R.ISSUES[x.issue] || x.issue || null })) });
     }
   }
-  const ordre = ordonner(miennes);
+  const ordre = [...ordonner(partagees), ...ordonner(miennes)];
   const aVenir = (r.a_venir || []).filter((l) => proprietaireDe({ fiche: ctx.fiches.get(l.agent_id) || null, agence: ctx.agences.get(l.agence_id) || null, appels: appelsDeLaLigne(l, ctx) }).qui === moi);
   // Le lot du jour se remplit une fois, à la première lecture, puis seulement par « 5 de plus » (1er déc. 2026, Jules :
   // « si on l'a fait, on n'a pas une autre directe qui se remplace ; sinon c'est pas motivant ») : une relance faite ou
   // supprimée n'est jamais remplacée.
   let lot = Records.filter(LOT, { par: moi, jour })[0] || null;
-  if (!lot) lot = Records.create(LOT, { par: moi, jour, items: completerLot([], ordre, PAR_JOUR), plus: 0, cree_le: maintenantD.toISOString() });
+  if (!lot) {
+    lot = Records.create(LOT, { par: moi, jour, items: completerLot([], ordre, PAR_JOUR), plus: 0, cree_le: maintenantD.toISOString() });
+    // Les mails Gmail des agents du jour relus en arrière-plan (11 déc. 2026) : un échange d'un collègue décale la
+    // relance, une réponse la remet en tête. Jamais pendant les tests, et sans attendre.
+    if (!process.env.NODE_TEST_CONTEXT) {
+      const ids = (lot.items || []).map((x) => x.agent_id).filter(Boolean);
+      import('./fil-gmail.js').then((G) => G.rafraichirAgents(ids)).catch(() => {});
+    }
+  }
   else if (plus || lot.a_completer > 0) {
     // « Pas à moi » libère sa place : la suivante la prend (2 déc. 2026), en plus de « 5 de plus ».
     const avant = (lot.items || []).length;
@@ -152,11 +170,13 @@ export async function mesRelances(user, { maintenantD = new Date(), plus = false
     if (plus || items.length !== avant) lot = Records.update(LOT, lot.id, { items, a_completer: (lot.a_completer || 0) - comble, plus: (lot.plus || 0) + (plus ? 1 : 0) });
   }
   const items = lot.items || [];
-  const appelsDuJour = Records.list(APPEL).filter((x) => bas(x.par) === moi && !x.essai && x.etat === 'valide' && x.le && R.jourDe(new Date(x.le)) === jour);
+  const duJour = Records.list(APPEL).filter((x) => !x.essai && x.etat === 'valide' && x.le && R.jourDe(new Date(x.le)) === jour);
+  const appelsDuJour = duJour.filter((x) => bas(x.par) === moi);
   const duesCles = new Set(r.lignes.map((l) => l.cle));
   const dansLeLot = new Set(items.map((x) => x.cle));
   // Une relance supprimée reste comptée dans le lot (elle ne se remplace pas), sans se montrer.
-  const lignes = items.filter((x) => !x.supprimee).map((x) => ({ ...x, fait: estFaite(x, { appelsDuJour, duesCles }) }));
+  // Un agent partagé appelé par un autre aujourd'hui : il est pris, la ligne compte comme faite.
+  const lignes = items.filter((x) => !x.supprimee).map((x) => ({ ...x, fait: estFaite(x, { appelsDuJour: x.partagee ? duJour : appelsDuJour, duesCles }) }));
   const faites = lignes.filter((x) => x.fait).length;
   // Les questions : d'abord les plus urgentes, comme les relances.
   const qs = ordonner(questions);
@@ -172,6 +192,8 @@ export async function mesRelances(user, { maintenantD = new Date(), plus = false
     // Celles d'après, sous les relances du jour (colonne de la Prospection) : les dues hors du lot puis celles qui arrivent,
     // chacune avec le jour où elle viendra (`prevu`).
     suivantes: repartirParJour([...ordre, ...aVenir].filter((l) => !dansLeLot.has(l.cle)).map(instantane), jour).slice(0, 20),
+    // Pour le calendrier : tout ce qui reste, avec sa date d'échéance, avant répartition.
+    ...(tout ? { reste: [...ordre, ...aVenir].filter((l) => !dansLeLot.has(l.cle)).map(instantane) } : {}),
     questions: qs.slice(0, 5),
     questions_total: qs.length,
   };
@@ -401,4 +423,229 @@ export function remettreRelance(avant, user = null) {
   const lot = avant.lot_id ? Records.get(LOT, avant.lot_id) : null;
   if (lot && (!user || lot.par === bas(user.email))) Records.update(LOT, lot.id, { items: (lot.items || []).map((x) => (x.cle === avant.cle ? { ...x, supprimee: false } : x)) });
   return { ok: true };
+}
+
+// ---------------------------------------------------------------------------
+// La page Relances (11 déc. 2026, Jules) : la vue d'ensemble en calendrier, et Aujourd'hui en cartes
+// ---------------------------------------------------------------------------
+
+/** Pure : le groupe d'un motif, pour la couleur du calendrier : sous 24 h, client de la zone, dues, rythme A et B. */
+export function groupeDuMotif(motif) {
+  if (['bien_retenu', 'bien_refuse', 'fiche_sans_reponse', 'reponse_mail'].includes(motif)) return 'urgent';
+  if (motif === 'recherche_client') return 'client';
+  if (['agent_a', 'point_b'].includes(motif)) return 'rythme';
+  return 'dues';
+}
+
+/**
+ * Le calendrier de mes relances (11 déc. 2026, Jules : « une vue globale de toutes les relances, un mois à l'avance ») :
+ * aujourd'hui, le lot du jour ; ensuite, ce qui reste dû et ce qui vient (dates convenues, rythme des A et des B), réparti
+ * jour ouvré par jour ouvré au plafond, jamais avant sa date : une relance qui ne rentre pas passe au lendemain (`decalee`).
+ * Les jours passés du mois disent combien d'appels ont été faits.
+ */
+export async function calendrier(user, { maintenantD = new Date(), jours = 62, mois = null } = {}) {
+  const moi = bas(user?.email);
+  const jour = R.jourDe(maintenantD);
+  const m = await mesRelances(user, { maintenantD, tout: true });
+  const { niveauxDesAgents } = await import('./niveaux.js');
+  const niveaux = niveauxDesAgents({ maintenantD });
+  const vus = new Set([...(m.lot || []), ...(m.reste || [])].map((x) => x.agent_id).filter(Boolean));
+  // Le rythme des niveaux à venir pour mes agents (référent), absent de la liste des dues.
+  const venir = [];
+  for (const f of Records.list('AgentImmo')) {
+    if (bas(f.referent) !== moi || vus.has(f.id)) continue;
+    const s = niveaux.get(f.id)?.suivante;
+    if (!s || s.le > R.plusJours(jour, jours)) continue;
+    venir.push({ cle: f.id, agence_id: null, agent_id: f.id, nom: f.nom || null, agence: f.agence || null, ville: f.ville || null, telephone: (f.telephones || [])[0] || null,
+      motif: { cle: s.motif, libelle: s.motif === 'agent_a' ? 'Agent A' : s.motif === 'point_b' ? 'Point de suivi' : 'Engagement' }, le: s.le, niveau: niveaux.get(f.id)?.niveau || null, raison: s.raison || null });
+  }
+  const reparties = repartirParJour([...(m.reste || []), ...venir], jour, PAR_JOUR);
+  const parJour = new Map();
+  const ajouter = (j, x) => { if (!parJour.has(j)) parJour.set(j, []); parJour.get(j).push(x); };
+  const miennes = { moi: true, par: prenomMaj(moi) };
+  for (const x of m.lot || []) ajouter(jour, { ...x, ...miennes, groupe: groupeDuMotif(x.motif?.cle) });
+  // Décalée : elle arrive plus tard que le jour où elle était attendue, faute de place.
+  const demain = R.plusJoursOuvres(jour, 1);
+  for (const x of reparties) {
+    const attendu = x.le && x.le > demain ? R.ouvre(x.le) : demain;
+    ajouter(x.prevu, { ...x, ...miennes, groupe: groupeDuMotif(x.motif?.cle), decalee: x.prevu > attendu });
+  }
+  // Les relances des autres, en lecture (11 déc. 2026, Jules : « toutes les relances de l'équipe ce jour-là ; trier les
+  // siennes ou toute l'équipe ») : aujourd'hui leur lot déjà tiré (jamais tiré pour eux ici), ensuite le rythme des
+  // niveaux de leurs agents, au jour prévu.
+  for (const l of Records.list(LOT)) {
+    if (l.jour !== jour || bas(l.par) === moi) continue;
+    for (const x of l.items || []) {
+      if (x.supprimee) continue;
+      ajouter(jour, { ...x, moi: false, par: prenomMaj(l.par), fait: !!x.faite_main, groupe: groupeDuMotif(x.motif?.cle) });
+      if (x.agent_id) vus.add(x.agent_id);
+    }
+  }
+  for (const f of Records.list('AgentImmo')) {
+    if (!f.referent || bas(f.referent) === moi || vus.has(f.id)) continue;
+    const s = niveaux.get(f.id)?.suivante;
+    if (!s || s.le <= jour || s.le > R.plusJours(jour, jours)) continue;
+    ajouter(R.ouvre(s.le), { cle: f.id, agence_id: null, agent_id: f.id, nom: f.nom || null, agence: f.agence || null, ville: f.ville || null, moi: false, par: prenomMaj(f.referent),
+      motif: { cle: s.motif, libelle: s.motif === 'agent_a' ? 'Agent A' : s.motif === 'point_b' ? 'Point de suivi' : 'Engagement' }, le: s.le, niveau: niveaux.get(f.id)?.niveau || null, raison: s.raison || null, groupe: groupeDuMotif(s.motif) });
+  }
+  // Les appels faits, jour par jour, depuis le début du mois montré (on remonte jusqu'à un an) : les miens et ceux de
+  // l'équipe, chacun avec l'agent appelé (11 déc. 2026, Jules : « appelé quelqu'un le 30 novembre, je sais plus qui : on
+  // doit facilement retomber dessus ; les appels qu'on a faits, ainsi que ceux des autres »).
+  const debutMois = `${jour.slice(0, 8)}01`;
+  const unAn = `${R.plusJours(jour, -366).slice(0, 8)}01`;
+  const debut = /^\d{4}-\d{2}$/.test(String(mois || '')) && `${mois}-01` < debutMois ? (`${mois}-01` < unAn ? unAn : `${mois}-01`) : debutMois;
+  const parNom = new Map();
+  for (const f of Records.list('AgentImmo')) { const k = bas(f.nom).replace(/\s+/g, ' ').trim(); if (k && !parNom.has(k)) parNom.set(k, f); }
+  const faits = new Map();
+  const appelsDuJour = new Map();
+  for (const x of Records.list(APPEL)) {
+    if (x.essai || x.essai_archive || x.etat !== 'valide' || !x.le) continue;
+    const j = R.jourDe(new Date(x.le));
+    if (j < debut || j > jour) continue;
+    const mien = bas(x.par) === moi;
+    if (mien && j < jour) faits.set(j, (faits.get(j) || 0) + 1);
+    const f = (x.agent_id && Records.get('AgentImmo', x.agent_id)) || parNom.get(bas(x.agent).replace(/\s+/g, ' ').trim()) || null;
+    const ag = !f && x.agence_id ? Records.get(AGENCE, x.agence_id) : null;
+    if (!appelsDuJour.has(j)) appelsDuJour.set(j, []);
+    appelsDuJour.get(j).push({ id: x.id, le: x.le, par: prenomMaj(x.par), moi: mien, nom: f?.nom || x.agent || ag?.nom || null, agence: f?.agence || ag?.nom || null, ville: f?.ville || ag?.ville || null,
+      agent_id: f?.id || null, agence_id: f ? null : ag?.id || null, issue: R.ISSUES[x.issue] || x.issue || null, niveau: f ? niveaux.get(f.id)?.niveau || null : null });
+  }
+  const fin = R.plusJours(jour, jours);
+  const out = [];
+  for (let j = debut; j <= fin; j = R.plusJours(j, 1)) {
+    const items = parJour.get(j) || [];
+    const compte = (g) => items.filter((x) => x.groupe === g).length;
+    const appels = (appelsDuJour.get(j) || []).sort((x, y) => String(y.le).localeCompare(String(x.le)));
+    out.push({ jour: j, passe: j < jour, faits: faits.get(j) || 0, n: items.length, decalees: items.filter((x) => x.decalee).length, appels,
+      groupes: { urgent: compte('urgent'), client: compte('client'), dues: compte('dues'), rythme: compte('rythme') },
+      items: items.map((x) => ({ cle: x.cle, agent_id: x.agent_id || null, agence_id: x.agence_id || null, nom: x.nom || null, agence: x.agence || null, ville: x.ville || null,
+        motif: x.motif || null, niveau: x.niveau || null, raison: x.raison || null, groupe: x.groupe, fait: !!x.fait, decalee: !!x.decalee, moi: x.moi !== false, par: x.par || null })) });
+  }
+  return { ok: true, jour, debut, par_jour: PAR_JOUR, jours: out };
+}
+
+/**
+ * Aujourd'hui (11 déc. 2026, Jules : « une liste à gauche avec les cartes de chaque agent ; on clique, à droite le mail
+ * qu'on peut modifier, et au-dessus, si c'est un A, l'appel ») : une carte par agent, avec l'appel du jour s'il en a un
+ * (le lot du jour) et le mail préparé pour lui s'il y en a un (recherches clients, fiche non reçue…), jamais envoyé seul.
+ * Les mails d'agents sans analyste sont à part (`sans_analyste`), repliés en bas de la liste : à tous, sans noyer les siens.
+ */
+export async function aujourdhui(user, { maintenantD = new Date() } = {}) {
+  const moi = bas(user?.email);
+  const m = await mesRelances(user, { maintenantD });
+  const { mailsAValider } = await import('./relances.js');
+  const fiches = new Map(Records.list('AgentImmo').map((f) => [f.id, f]));
+  const tous = mailsAValider();
+  const refDe = (x) => bas(fiches.get(x.agent_id)?.referent);
+  const mails = tous.filter((x) => refDe(x) === moi);
+  const orphelins = deLEquipe(moi) ? tous.filter((x) => !refDe(x)) : [];
+  const mailDe = new Map();
+  for (const x of mails) if (x.agent_id && !mailDe.has(x.agent_id)) mailDe.set(x.agent_id, x);
+  const carteMail = (x) => { const f = fiches.get(x.agent_id); return { cle: `mail:${x.id}`, agent_id: x.agent_id || null, agence_id: null, nom: x.nom || f?.nom || null, agence: x.agence || f?.agence || null, ville: f?.ville || null, photo: f?.photo || null, niveau: x.niveau || null, motif: { cle: x.sous_genre, libelle: x.motif }, raison: null, email: x.a, appel: false, fait: false, mail: x }; };
+  const cartes = [];
+  const vus = new Set();
+  for (const x of m.lot || []) {
+    const f = fiches.get(x.agent_id);
+    cartes.push({ ...x, email: (f?.emails || [])[0] || null, photo: f?.photo || null, appel: true, mail: (x.agent_id && mailDe.get(x.agent_id)) || null });
+    if (x.agent_id) vus.add(x.agent_id);
+  }
+  for (const x of mails) {
+    if (x.agent_id && vus.has(x.agent_id)) continue;
+    cartes.push(carteMail(x));
+    if (x.agent_id) vus.add(x.agent_id);
+  }
+  const sansAnalyste = orphelins.filter((x) => !x.agent_id || !vus.has(x.agent_id)).map(carteMail);
+  return { ok: true, jour: m.jour, par_jour: m.par_jour, faites: m.faites, restantes: m.restantes, terminees: m.terminees, cartes, sans_analyste: sansAnalyste, recap: recapDuJour(moi, m, fiches, maintenantD) };
+}
+
+/**
+ * Le fil d'un agent (11 déc. 2026, Jules : « dans tous les cas l'historique de toutes nos conversations, de tous les mails
+ * qu'ils nous envoient ») : nos appels résumés, les mails échangés en entier (boîtes Gmail de l'équipe, fil-gmail.js), les
+ * fiches reçues et les notes, du plus ancien au plus récent ; et le mail préparé pour lui, s'il y en a un.
+ */
+export async function filAgent(agentId, { frais = false, lireGmail = null } = {}) {
+  const f = agentId ? Records.get('AgentImmo', agentId) : null;
+  if (!f) return { ok: false, error: 'Agent introuvable.' };
+  const fil = [];
+  for (const e of f.journal || []) {
+    if (!['appel', 'fiche', 'note'].includes(e.type) || !e.le) continue;
+    fil.push({ type: e.type, le: e.le, texte: String(e.texte || ''), par: e.par ? prenomMaj(e.par) : null, lien: e.lien || null });
+  }
+  // Les mails : d'abord ceux des boîtes Gmail de l'équipe, en entier, dans les deux sens (11 déc. 2026, Jules : « tout
+  // l'historique des conversations ») ; sans boîte lisible, ce que Klocka a gardé (nos envois, les mails reçus retenus,
+  // et l'objet des autres réponses).
+  const { mailsGmailDe } = await import('./fil-gmail.js');
+  const g = await mailsGmailDe(f, { frais, lire: lireGmail });
+  if (g.ok) {
+    for (const m of g.mails) fil.push({ type: m.sens === 'recu' ? 'reponse' : 'mail', le: m.le, objet: m.objet, texte: m.texte, par: m.sens === 'envoye' ? prenomMaj(m.de_email || m.compte) : null, pieces: m.pieces || 0 });
+  } else {
+    for (const m of Records.list('ProspectionMail')) {
+      if (m.agent_id !== f.id || m.essai || m.genre === 'sms' || m.etat !== 'envoye') continue;
+      fil.push({ type: 'mail', le: m.envoye_le || m.cree_le, objet: m.objet || null, texte: m.corps || '', par: m.par ? prenomMaj(m.par) : null });
+    }
+    const siennes = new Set((f.emails || []).map(bas));
+    const recus = Records.list('MailRecu').filter((m) => siennes.has(bas(m.de_email)) && !m.essai);
+    for (const m of recus) fil.push({ type: 'reponse', le: m.date, objet: m.objet || null, texte: String(m.texte || m.extrait || '').slice(0, 8000), pieces: (m.pieces_jointes || []).length });
+    for (const e of f.journal || []) {
+      if (e.type !== 'reponse' || !e.le || recus.some((m) => String(m.date).slice(0, 16) === String(e.le).slice(0, 16))) continue;
+      fil.push({ type: 'reponse', le: e.le, objet: String(e.texte || '').replace(/^Réponse : /, ''), texte: '' });
+    }
+  }
+  fil.sort((x, y) => String(x.le).localeCompare(String(y.le)));
+  const brouillon = Records.list('ProspectionMail').filter((m) => m.agent_id === f.id && !m.essai && m.etat === 'pret' && m.genre !== 'sms')
+    .sort((x, y) => String(y.cree_le).localeCompare(String(x.cree_le)))[0] || null;
+  const appelsAgent = Records.list(APPEL).filter((x) => x.agent_id === f.id);
+  const nosMails = fil.filter((e) => e.type === 'mail');
+  return {
+    ok: true,
+    source: g.ok ? 'gmail' : 'klocka',
+    promesses: promessesDe(f, { appels: appelsAgent, mails: nosMails }),
+    agent: { id: f.id, nom: f.nom || null, agence: f.agence || null, ville: f.ville || null, emails: f.emails || [], telephones: f.telephones || [], photo: f.photo || null, referent: f.referent ? prenomMaj(f.referent) : null, resume: f.resume_dernier_appel || null, remarques: f.remarques || null, statut: f.statut || null },
+    fil,
+    brouillon: brouillon ? { id: brouillon.id, a: brouillon.a || (f.emails || [])[0] || '', objet: brouillon.objet || '', corps: brouillon.corps || '', motif: brouillon.sous_genre || null } : null,
+  };
+}
+
+const SANS_REPONSE_ISSUES = new Set(['pas_de_reponse', 'repondeur', 'invalide']);
+
+/**
+ * Le récap du jour en trois lignes (11 déc. 2026, relecture « un vrai assistant ») : mes appels, combien joints, les fiches
+ * promises et reçues aujourd'hui, et ce qui attend demain (relances, dont fiches promises à surveiller). Rien que des faits.
+ */
+export function recapDuJour(moi, m, fiches, maintenantD = new Date()) {
+  const jour = R.jourDe(maintenantD);
+  const appels = Records.list(APPEL).filter((x) => bas(x.par) === moi && !x.essai && x.etat === 'valide' && x.le && R.jourDe(new Date(x.le)) === jour);
+  const joints = appels.filter((x) => !SANS_REPONSE_ISSUES.has(x.issue)).length;
+  const promises = appels.filter((x) => x.issue === 'a_des_murs').length;
+  const recues = [...fiches.values()].filter((f) => bas(f.referent) === moi && String(f.derniere_fiche_le || '').slice(0, 10) === jour).length;
+  const demain = R.plusJoursOuvres(jour, 1);
+  const pourDemain = (m.suivantes || []).filter((x) => x.prevu === demain);
+  return { appels: appels.length, joints, fiches_promises: promises, fiches_recues: recues, demain, relances_demain: pourDemain.length, fiches_a_surveiller: pourDemain.filter((x) => x.motif?.cle === 'fiche_non_recue').length };
+}
+
+/** Pure : de quel côté est une promesse (« Coralie envoie… » : nous ; « Il envoie la fiche… » : lui). */
+export function promesseDeNous(texte) {
+  const t = String(texte || '').trim();
+  if (/^(il|elle|l['’]agent|l['’]agence|le monsieur|la dame|ils|elles)\b/i.test(t)) return false;
+  return /^(on |nous |klocka|envoyer|lui envoyer|rappeler|coralie|maxime|nora|jules|paul)/i.test(t) || /\b(on|nous) (lui )?(envoie|envoyons|rappelle)/i.test(t);
+}
+
+/**
+ * Les promesses des derniers appels, dans les deux sens (11 déc. 2026) : « on devait lui envoyer nos critères : c'est
+ * fait ? », « il devait envoyer la fiche : pas reçue ». Tenue : un mail parti après l'appel pour les nôtres, une fiche
+ * reçue après pour les siennes qui parlent de fiche ou de dossier ; sinon on ne sait pas (null).
+ */
+export function promessesDe(f, { appels = [], mails = [] } = {}) {
+  const fiche = String(f?.derniere_fiche_le || '');
+  return appels
+    .filter((x) => x.etat === 'valide' && !x.essai && x.compris?.champs?.prochaine_etape?.valeur)
+    .sort((x, y) => String(y.le).localeCompare(String(x.le)))
+    .slice(0, 3)
+    .map((x) => {
+      const texte = String(x.compris.champs.prochaine_etape.valeur).trim();
+      const nous = promesseDeNous(texte);
+      const envoye = mails.some((m) => String(m.le || '') > String(x.le));
+      const tenue = nous ? (/(envoi|envoy|mail|présentation|critères|cahier)/i.test(texte) ? envoye : null) : (/(fiche|dossier|document|bail|plaquette)/i.test(texte) ? fiche > String(x.le) : null);
+      return { le: x.le, texte, nous, tenue };
+    });
 }

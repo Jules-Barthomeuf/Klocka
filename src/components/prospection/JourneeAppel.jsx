@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, ChevronRight, Mail, Phone } from "lucide-react";
+import { createPortal } from "react-dom";
+import { ArrowLeft, ChevronRight, Mail, Phone, X } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { createPageUrl } from "@/utils";
 import { useMesRelances } from "@/components/dashboard/RelancesDuJour";
@@ -285,7 +286,7 @@ export function groupesParJour(lignes = [], jour, depuis = 0) {
  */
 // La liste ouverte se garde d'une agence à l'autre, le temps de la page ; on arrive sur « À suivre ».
 let vueGardee = "suivre";
-const ligneColonne = (k) => `flex w-full items-baseline gap-3 border-t border-divider px-3 py-2.5 text-left text-[15px] leading-[22px] transition-colors ${k % 2 ? "hover:bg-encre/[0.03]" : "bg-encre/[0.03] hover:bg-encre/[0.05]"}`;
+export const ligneColonne = (k) => `flex w-full items-baseline gap-3 border-t border-divider px-3 py-2.5 text-left text-[15px] leading-[22px] transition-colors ${k % 2 ? "hover:bg-encre/[0.03]" : "bg-encre/[0.03] hover:bg-encre/[0.05]"}`;
 const FONDU_BAS = "linear-gradient(#000 calc(100% - 36px), transparent)";
 
 const DEFILE = "overflow-y-auto overscroll-contain pb-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
@@ -425,35 +426,71 @@ export function enTitre(texte) {
   return m ? { titre: m[1].replace(/\.$/, ""), suite: m[2] } : { titre: t, suite: null };
 }
 
+/** Une carte en grand, ouverte par son chevron (Échap, la croix ou un clic dehors) : le résumé ou l'historique en entier. */
+export function FenetreCarte({ titre, nom, onFermer, children }) {
+  useEffect(() => {
+    const echap = (e) => { if (e.key === "Escape") onFermer(); };
+    document.addEventListener("keydown", echap);
+    return () => document.removeEventListener("keydown", echap);
+  }, [onFermer]);
+  return createPortal(
+    <div className="fixed inset-0 z-[80] grid place-items-center bg-fond/60 p-4 backdrop-blur-sm duration-200 animate-in fade-in-0" onMouseDown={(e) => { if (e.target === e.currentTarget) onFermer(); }}>
+      <div role="dialog" aria-label={`${titre} de ${nom}`} className="flex max-h-[min(720px,90vh)] w-[min(560px,100%)] flex-col overflow-hidden rounded-[22px] border border-card-border bg-panel-solid shadow-[0_24px_60px_rgb(0_0_0/0.55)] duration-200 animate-in zoom-in-95">
+        <div className="flex items-center justify-between gap-3 px-6 pb-3 pt-5">
+          <div className="min-w-0">
+            <div className="k-section-info">{titre}</div>
+            <h3 className="k-section-titre truncate">{nom}</h3>
+          </div>
+          <button type="button" onClick={onFermer} aria-label="Fermer" className="grid h-9 w-9 flex-none place-items-center rounded-full text-ardoise transition-colors hover:bg-ctl hover:text-encre" style={{ background: "transparent" }}><X className="h-[18px] w-[18px]" strokeWidth={1.8} /></button>
+        </div>
+        <div className="min-h-0 flex-auto overflow-y-auto px-6 pb-6 pt-1 [scrollbar-width:none]">{children}</div>
+      </div>
+    </div>, document.body);
+}
+
 /**
  * L'historique d'une relance en frise (maquette Klocka-page-relances, 4 déc. 2026) : une pastille par échange (l'e-mail
  * ou le téléphone) reliée aux autres par un trait, la date, qui et quoi en petit, puis le titre et le détail. La carte
  * prend la hauteur qui reste et défile dedans. `lignes` : [{ quand, qui, quoi, texte }]. `sansTitre` : la carte seule.
+ *
+ * `enCarte` (11 déc. 2026, Jules : « historique, le même design que résumé IA, dans la carte
+ * avec le petit chevron ») : le titre dans la carte, le nombre d'échanges à droite, le chevron l'ouvre en grand.
  */
-export function HistoriqueRelance({ lignes = [], sansTitre = false }) {
+export function HistoriqueRelance({ lignes = [], sansTitre = false, enCarte = false, nom = "" }) {
+  const [enGrand, setEnGrand] = useState(false);
+  const liste = lignes.length ? (
+    <ol className="m-0 list-none p-0">
+      {lignes.map((h, k) => {
+        const { titre, suite } = enTitre(h.texte);
+        const Icone = /mail/i.test(String(h.quoi || "")) ? Mail : Phone;
+        return (
+          <li key={k} className="relative flex gap-3.5 pb-5">
+            {k < lignes.length - 1 && <span aria-hidden className="absolute bottom-0 left-[13px] top-[30px] w-px bg-divider" />}
+            <span className="grid h-[27px] w-[27px] flex-none place-items-center rounded-full bg-ctl text-encre"><Icone className="h-[13px] w-[13px]" strokeWidth={1.8} /></span>
+            <div className="min-w-0 flex-1 pt-[3px]">
+              <div className="text-[12px] leading-4 text-ardoise">{[h.quand, h.qui, h.quoi ? String(h.quoi).toLowerCase() : null].filter(Boolean).join(" · ")}</div>
+              {titre && <div className="mt-[3px] text-[15px] leading-5 text-encre [text-wrap:pretty]">{titre}</div>}
+              {suite && <div className="mt-[3px] text-[14px] leading-5 text-ardoise [text-wrap:pretty]">{suite}</div>}
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  ) : <p className="m-0 pb-3 text-[14px] text-ardoise">Premier échange : rien de noté avant.</p>;
+  if (enCarte) {
+    return (
+      <section className="relative min-w-0 flex-auto max-md:min-w-full md:min-h-[260px]" aria-label="Historique">
+        <div className={`${CARTE} flex flex-col md:absolute md:inset-0`}>
+          <TitreDeCarte onClick={() => setEnGrand(true)} droite={<span className="k-section-info tabular-nums">{lignes.length} échange{lignes.length > 1 ? "s" : ""}</span>}>Historique</TitreDeCarte>
+          <div className="min-h-0 flex-auto overflow-y-auto overscroll-contain px-[22px] pb-2 pt-1 [scrollbar-width:none]">{liste}</div>
+        </div>
+        {enGrand && <FenetreCarte titre="Historique" nom={nom} onFermer={() => setEnGrand(false)}>{liste}</FenetreCarte>}
+      </section>
+    );
+  }
   const carte = (
     <div className="relative min-h-[220px] flex-auto">
-      <div className={`${CARTE} absolute inset-0 overflow-y-auto px-[22px] pb-2 pt-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}>
-        {lignes.length ? (
-          <ol className="m-0 list-none p-0">
-            {lignes.map((h, k) => {
-              const { titre, suite } = enTitre(h.texte);
-              const Icone = /mail/i.test(String(h.quoi || "")) ? Mail : Phone;
-              return (
-                <li key={k} className="relative flex gap-3.5 pb-5">
-                  {k < lignes.length - 1 && <span aria-hidden className="absolute bottom-0 left-[13px] top-[30px] w-px bg-divider" />}
-                  <span className="grid h-[27px] w-[27px] flex-none place-items-center rounded-full bg-ctl text-encre"><Icone className="h-[13px] w-[13px]" strokeWidth={1.8} /></span>
-                  <div className="min-w-0 flex-1 pt-[3px]">
-                    <div className="text-[12px] leading-4 text-ardoise">{[h.quand, h.qui, h.quoi ? String(h.quoi).toLowerCase() : null].filter(Boolean).join(" · ")}</div>
-                    {titre && <div className="mt-[3px] text-[15px] leading-5 text-encre [text-wrap:pretty]">{titre}</div>}
-                    {suite && <div className="mt-[3px] text-[14px] leading-5 text-ardoise [text-wrap:pretty]">{suite}</div>}
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
-        ) : <p className="m-0 pb-3 text-[14px] text-ardoise">Premier échange : rien de noté avant.</p>}
-      </div>
+      <div className={`${CARTE} absolute inset-0 overflow-y-auto px-[22px] pb-2 pt-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}>{liste}</div>
     </div>
   );
   if (sansTitre) return carte;

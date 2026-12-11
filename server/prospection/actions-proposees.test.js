@@ -173,7 +173,7 @@ test('un envoi qui plante se dit « échec » sur le reçu, jamais « parti » (
   assert.equal(MA.recu(r.appel.id).recu.mail.etat, 'echec', 'le reçu relu le dit');
 });
 
-test("A un bien : la ligne existante est retrouvée par le téléphone et mise à jour sans rien écraser ; mail fiche commerciale ; relance J+3 ouvrés", async () => {
+test("A un bien : la ligne existante est retrouvée par le téléphone et mise à jour sans rien écraser ; mail fiche commerciale ; relance J+2 ouvrés (11 déc. 2026)", async () => {
   const faux = fauxMonday(); MON.brancherPourTests(faux); modeEnvoi = 'gmail'; avecBoite();
   const ag = agence();
   const existante = faux.ajouter('Sophie Martin', { phone: '+33' + R.normTel(ag.telephone), ville: 'Nice', entreprise: 'Libellé de l\'équipe', remarques: '12/09/2026 · ancienne note', priorite: 'Élevée', email: 'sophie@agence.fr' });
@@ -188,7 +188,7 @@ test("A un bien : la ligne existante est retrouvée par le téléphone et mise �
   assert.equal(l.colonnes.priorite, 'Élevée');
   assert.match(l.colonnes.remarques, /^12\/09\/2026 · ancienne note\n\d{2}\/\d{2}\/\d{4} · /, 'Remarques allongée');
   assert.equal(l.colonnes.statut, 'A un bien intéressant');
-  assert.equal(l.colonnes.relance, R.plusJoursOuvres(auj, 3));
+  assert.equal(l.colonnes.relance, R.plusJoursOuvres(auj, 2));
   assert.equal(r.appel.propositions.find((p) => p.id === 'mail').modele, 'demande-fiche');
   await MA.envoyerMailDiffere(r.appel.id);
   assert.match(envoyes.at(-1).body, /je serais ravi de découvrir le dossier concernant/);

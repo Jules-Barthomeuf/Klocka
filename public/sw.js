@@ -96,7 +96,7 @@ self.addEventListener('push', (event) => {
     } catch { /* la notification part quand même */ }
     // Les coordonnées par SMS après un appel (9 déc. 2026) : la même notification, un SMS déjà écrit au lieu d'un appel.
     const sms = !!appel?.sms;
-    await self.registration.showNotification(sms ? `Envoyer vos coordonnées à ${appel.qui || appel.affiche} ?` : appel ? `Appeler ${appel.qui || appel.affiche}` : 'Klocka', {
+    await self.registration.showNotification(sms ? (appel.titre || `Envoyer vos coordonnées à ${appel.qui || appel.affiche} ?`) : appel ? `Appeler ${appel.qui || appel.affiche}` : 'Klocka', {
       body: sms ? 'Un tap ouvre le SMS déjà écrit, il ne reste qu\'à l\'envoyer.' : appel ? `${appel.affiche} · touchez pour appeler` : 'Un appel vous attend dans Klocka.',
       tag: 'klocka-appel', renotify: true, requireInteraction: true,
       // La petite icône d'Android n'est qu'une silhouette : l'étoile seule sur fond transparent, sinon un carré plein.

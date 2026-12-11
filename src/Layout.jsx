@@ -41,7 +41,7 @@ import {
   ChevronLeft,
   ChevronDown,
   Globe,
-  Mic, Compass, Smartphone, Lock, PhoneCall, Palette, Settings, Handshake, ShieldCheck, Folder, Phone, PanelLeft, MapPin, FileSignature, CircleUser, MessagesSquare, Mail, Radar, CalendarDays, Landmark, LibraryBig, ChartColumn, FileSpreadsheet, Archive, Gamepad2, Timer, GraduationCap } from "lucide-react";
+  Mic, Compass, Smartphone, Lock, PhoneCall, Palette, Settings, Handshake, ShieldCheck, Folder, Phone, PanelLeft, MapPin, FileSignature, CircleUser, MessagesSquare, Mail, Radar, CalendarDays, Landmark, LibraryBig, ChartColumn, FileSpreadsheet, Archive, Gamepad2, Timer, GraduationCap, ListChecks } from "lucide-react";
 import RechercheRapide from "@/components/RechercheRapide";
 import ApercuTelephone, { estApercuTelephone } from "@/components/ApercuTelephone";
 import { PAGES_KDATA } from "@/lib/kdata-modules";
@@ -273,7 +273,8 @@ function LayoutContent({ children, currentPageName }) {
   // petites icônes, les icônes avec le texte dessous ; garde la ligne verticale »).
   const surSimulateur = etatBarre.vue === "analyse" && etatBarre.partie === "simulateur";
   // Le CRM aussi (7 déc. 2026, Jules, sur sa maquette) : les icônes seules, sans l'étoile.
-  const surCrm = currentPageName === "CrmTwenty";
+  // La page Relances aussi (11 déc. 2026, Jules : « comme le simulateur, les icônes deviennent plus petites, plus d'espace »).
+  const surCrm = currentPageName === "CrmTwenty" || currentPageName === "Relances";
   const railIcones = barreNue && !nueOuverte && (surCrm || (dossierCompact && !surSimulateur));
   const largeurRail = barreNue ? (nueOuverte ? "228px" : railIcones ? "56px" : "88px") : sidebarCollapsed ? "64px" : "228px";
   // Les étapes d'un dossier ouvert sont dans la page, sous son en-tête (même maquette) : la barre du dossier fixe ne reste
@@ -481,7 +482,10 @@ function LayoutContent({ children, currentPageName }) {
     AdminProjets: { to: createPageUrl("AdminProjets"), icon: Building2, actif: isActivePage("AdminProjets") },
     AValider: { to: createPageUrl("AValider"), icon: ClipboardCheck, actif: isActivePage("AValider"), badge: hakaAValider || null, badgeColor: "bg-menthe text-sur-menthe" },
     Analyse: { to: "/Dossiers", icon: Folder, actif: isActivePage("Analyse") || isActivePage("AdminProjets") || isActivePage("SuiviTransactions") || isActivePage("ConversationsMandataires") || isActivePage("MandatsMandataires") || isActivePage("MemoireKlocka"), badge: nonLusKlocka || null, badgeColor: "bg-menthe text-sur-menthe" },
-    Prospection: { to: createPageUrl("Prospection"), icon: Phone, actif: isActivePage("Prospection") },
+    // « Agents » reste allumé sur les Relances et le Tableau de bord (11 déc. 2026, Jules).
+    Prospection: { to: createPageUrl("Prospection"), icon: Phone, actif: isActivePage("Prospection") || isActivePage("Relances") },
+    // Relances (10 déc. 2026, Jules) : la liste du jour, la vue Agents (A, B, C) et les mails des B et des C.
+    Relances: { to: createPageUrl("Relances"), icon: ListChecks, actif: isActivePage("Relances") },
     OffMarket: { to: createPageUrl("OffMarket"), icon: Radar, actif: isActivePage("OffMarket") },
     Cerveau: { to: createPageUrl("Cerveau"), icon: Brain, actif: isActivePage("Cerveau") },
     ALX: { to: "/ALX", icon: Compass, actif: isActivePage("ALX") || isActivePage("ALXAtelier") || isActivePage("ALXVilles") || isActivePage("ALXCible") || isActivePage("ALXBilan") },

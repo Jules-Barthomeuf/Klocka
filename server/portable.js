@@ -96,7 +96,7 @@ export function appelEnAttente(user) {
   const k = bas(user?.email);
   const a = ATTENTES.get(k);
   if (!a || Date.now() - a.le > ATTENTE_MS) return null;
-  return { telephone: a.telephone, affiche: a.affiche, qui: a.qui, ...(a.sms ? { sms: true, texte: a.texte } : {}) };
+  return { telephone: a.telephone, affiche: a.affiche, qui: a.qui, ...(a.sms ? { sms: true, texte: a.texte, titre: a.titre || null } : {}) };
 }
 
 // --- Les coordonnées par SMS après un appel (9 déc. 2026, Jules : « quand la transcription entend « envoyez-moi vos
@@ -143,14 +143,27 @@ export function texteSms(c, qui = null) {
   return `Bonjour${prenom ? ` ${prenom}` : ''}, comme convenu, voici mes coordonnées : ${moi}${joindre ? `. ${joindre}` : ''}.${c.slug ? ` Ma carte de contact : ${SITE}/api/carte/${c.slug}.vcf` : ''}`;
 }
 
-/** Fin d'un appel où l'on a demandé nos coordonnées : la notification « Envoyer vos coordonnées à … ? » part sur ses portables. */
-export async function smsAuPortable(user, { telephone, qui = null, essai = false }, { envoyer = fetch } = {}) {
+/** Pure : le SMS après un appel sans réponse (11 déc. 2026, Jules : « une notification avec un SMS déjà préparé »). */
+export function texteSmsSansReponse(c, qui = null) {
+  const prenom = String(qui || '').trim().split(/\s+/)[0];
+  const moi = String(c?.nom || '').trim().split(/\s+/)[0];
+  return `Bonjour${prenom ? ` ${prenom}` : ''}, ${moi ? `${moi} de Klocka` : 'Klocka'}. J'ai essayé de vous joindre : nous cherchons des murs commerciaux loués pour nos investisseurs. Quand puis-je vous rappeler ?${c?.telephone ? ` ${c.telephone}` : ''}`;
+}
+
+/**
+ * Fin d'un appel où l'on a demandé nos coordonnées : la notification « Envoyer vos coordonnées à … ? » part sur ses
+ * portables. `motif: 'sans_reponse'` : après un appel où l'agent n'a pas décroché, le SMS « j'ai essayé de vous joindre ».
+ */
+export async function smsAuPortable(user, { telephone, qui = null, essai = false, motif = null }, { envoyer = fetch } = {}) {
   let c = carteDe(user);
   if (!c.slug) c = poserCarte(user, {}).carte;
   const numero = numeroPropre(telephone) || (essai ? numeroPropre(c.telephone) || '0600000000' : null);
   if (!numero) return { ok: false, error: 'Numéro illisible.' };
   const portables = portablesDe(user);
   if (!portables.length) return { ok: true, envoye: 0 };
-  ATTENTES.set(bas(user.email), { sms: true, telephone: numero, affiche: String(telephone || numero).trim().slice(0, 40), qui: net(qui) || (essai ? "Agent d'essai" : null), texte: texteSms(c, essai ? "Agent d'essai" : qui), le: Date.now() });
+  const nomQui = net(qui) || (essai ? "Agent d'essai" : null);
+  const sansReponse = motif === 'sans_reponse';
+  ATTENTES.set(bas(user.email), { sms: true, telephone: numero, affiche: String(telephone || numero).trim().slice(0, 40), qui: nomQui,
+    texte: sansReponse ? texteSmsSansReponse(c, nomQui) : texteSms(c, nomQui), titre: sansReponse ? `SMS à ${nomQui || numero} : il n'a pas décroché` : null, le: Date.now() });
   return pousser(user, portables, envoyer);
 }

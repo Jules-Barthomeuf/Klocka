@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import FicheContact from "@/components/prospection/FicheContact";
+import TitresAgents from "@/components/prospection/TitresAgents";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { appelMicro } from "@/lib/appel-micro";
 import { usePanneauEpingle } from "@/components/dashboard/CadreEpingle";
@@ -1033,12 +1034,8 @@ function PageProspection() {
           {/* Refonte « tableau de bord » (4 déc. 2026, maquette Klocka-page-prospection) : « Prospection » et « Relances »
               côte à côte au titre de page (.k-titre-page), la vue ouverte en blanc, l'autre en gris et cliquable ; en
               dégradé depuis le 6 déc. 2026, comme Dossiers / Projets (.k-titre-degrade). */}
-          <nav aria-label="Vue" className="k-titre-page mr-1.5 flex items-baseline gap-[22px]">
-            {[["Prospection", !(courante || mesRelances), "/Prospection"], ["Relances", !!(courante || mesRelances), "/Prospection?relances=1"]].map(([mot, ici, lien]) => (
-              ici ? <h1 key={mot} aria-current="page" className="k-titre-page k-titre-degrade m-0">{mot}</h1>
-                : <a key={mot} href={lien} className="k-titre-degrade--autre no-underline">{mot}</a>
-            ))}
-          </nav>
+          {/* Prospection, Relances, Tableau de bord (11 déc. 2026, Jules) : Relances mène à la page des relances du jour. */}
+          <TitresAgents ici={courante || mesRelances ? "relances" : "prospection"} className="mr-1.5" />
           {partie === "appels" && <div id="prospection-ville" className="flex min-w-0 flex-1 items-center" />}
           {/* Le micro (dicter une note à l'assistant) et Notes, comme l'en-tête de Dossiers (4 déc. 2026, maquette). */}
           <button type="button" onClick={appelMicro} aria-label="Dicter une note" title="Dicter une note à l'assistant" className="k-btn k-btn--verre k-btn--rond relative flex-none text-encre"><Mic className="h-[18px] w-[18px]" strokeWidth={1.7} /></button>

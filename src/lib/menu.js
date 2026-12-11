@@ -46,7 +46,7 @@ export const ENTREES_ADMIN = [
  */
 export const PILIERS_ACCES = [
   { cle: "Dashboard", label: "Assistant" }, { cle: "AdminProjets", label: "Projets" }, { cle: "Analyse", label: "Dossiers" },
-  { cle: "Prospection", label: "Appels" }, { cle: "Statistiques", label: "Statistiques" }, { cle: "SimulateurRentabilite", label: "Simulateur" }, { cle: "KData", label: "Outils" },
+  { cle: "Prospection", label: "Agents" }, { cle: "Statistiques", label: "Statistiques" }, { cle: "SimulateurRentabilite", label: "Simulateur" }, { cle: "KData", label: "Outils" },
   { cle: "CRM", label: "CRM" }, { cle: "AdminSuggestions", label: "Feedback" }, { cle: "AdminPresentations", label: "Présentations" },
   { cle: "Offres", label: "Offres" }, { cle: "AdminBanque", label: "Dossier bancaire" },
   // Tokimo et Emailing, à la suite (même jour, Jules).
@@ -115,7 +115,10 @@ export const MENU_ADMIN = [
   // deux listes (le titre bascule de l'une à l'autre), et un projet est l'étape Projet de son dossier.
   { cle: "Analyse", label: "Dossiers" },
   // À valider quitte le menu (26 oct. 2026, Jules) : la page reste ouverte par la cloche et les dossiers.
-  { cle: "Prospection", label: "Appels" },
+  // « Agents » (11 déc. 2026, Jules : « à la place d'Appels, Agents ; tu gardes le téléphone ; ça regroupe tout ») : une
+  // entrée pour la Prospection, les Relances et le Tableau de bord, qui passent de l'un à l'autre par leurs titres.
+  // Relances quitte la barre ; sa page reste (/Relances).
+  { cle: "Prospection", label: "Agents" },
   // Statistiques quitte la barre (25 nov. 2026, Jules : « je veux que ce soit visible, mais c'est en trop dans la barre de
   // navigation ») : elle s'ouvre depuis la carte du compte en haut à droite et l'onglet Suivi des Paramètres.
   // Le Simulateur dans le menu de gauche (18 oct. 2026, Jules) : toujours là, même masqué dans d'anciennes préférences.

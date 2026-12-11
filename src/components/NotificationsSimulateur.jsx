@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { Minus, MonitorPlay } from "lucide-react";
 import { base44 } from "@/api/base44Client";
-import EcranDirect, { VUES_SIMULATEUR_MOTS } from "@/components/suivi/EcranDirect";
+import EcranDirect, { LIEU_MOTS, VUES_SIMULATEUR_MOTS } from "@/components/suivi/EcranDirect";
 
 // La notification de l'équipe quand un client est sur le simulateur (5 déc. 2026, Jules : « une notification en direct
 // quand un client va sur le simulateur, et s'il ouvre l'IA et qu'il parle, voir ses messages »). Toute l'équipe la
@@ -31,7 +31,7 @@ function depuis(iso) {
 
 function Pastille({ p, onOuvrir }) {
   return (
-    <motion.button type="button" layout onClick={onOuvrir} title={`${p.nom} est sur le simulateur`}
+    <motion.button type="button" layout onClick={onOuvrir} title={`${p.nom} ${LIEU_MOTS[p.lieu] || LIEU_MOTS.simulateur}`}
       initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, x: 24 }} transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
       className="pointer-events-auto inline-flex h-10 items-center gap-2 rounded-full border border-bord-doux bg-surface-pleine py-1 pl-1 pr-3.5 text-[13.5px] text-encre shadow-[0_10px_30px_rgb(0_0_0/0.22)]">
       <span className="relative grid h-8 w-8 place-items-center rounded-full bg-ctl text-[13px] font-medium">
@@ -55,13 +55,13 @@ function Carte({ p, onReduire, onVoir }) {
           <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 animate-pulse rounded-full border-2 border-surface-pleine bg-pos" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="m-0 text-[14px] leading-[1.4] text-encre"><span className="font-medium">{p.nom}</span> est sur le simulateur</p>
+          <p className="m-0 text-[14px] leading-[1.4] text-encre"><span className="font-medium">{p.nom}</span> {LIEU_MOTS[p.lieu] || LIEU_MOTS.simulateur}</p>
           <p className="m-0 mt-0.5 truncate text-[13px] text-ardoise">
             {[p.projet, depuis(p.ouverte_le), p.visites > 1 ? ordinal(p.visites) : null].filter(Boolean).join(" · ")}
           </p>
-          {(p.dernier || vue) && (
+          {(p.dernier || (vue && p.lieu !== "comparaison")) && (
             <p className="m-0 mt-1.5 line-clamp-2 text-[13.5px] leading-[1.45] text-craie">
-              {p.dernier ? (p.dernier.type === "message" ? `« ${p.dernier.texte} »` : p.dernier.texte) : `Sur ${vue}`}
+              {p.dernier ? (p.dernier.type === "message" ? `« ${p.dernier.texte} »` : p.dernier.texte) : p.lieu === "comparaison" ? null : `Sur ${vue}`}
             </p>
           )}
         </div>

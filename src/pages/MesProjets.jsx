@@ -6,7 +6,7 @@ import PullToRefresh from "@/components/mobile/PullToRefresh";
 import { useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { Card, CardContent } from "@/components/ui/card";
-import { Building2, ArrowRight, Calendar, MapPin, ArrowUpRight, Search } from "lucide-react";
+import { Building2, ArrowRight, Calendar, MapPin, ArrowUpRight, Search, Columns3 } from "lucide-react";
 import { motion } from "framer-motion";
 import { NeonButton } from "@/components/ui/neon-button";
 import ClientProjectCard2 from "@/components/dashboard/ClientProjectCard2";
@@ -116,9 +116,17 @@ export default function MesProjets() {
           transition={{ duration: 0.6 }}
           className="mb-8 max-md:mb-6"
         >
-          <h1 className="k-titre-page text-encre m-0">
-            Mes projets
-          </h1>
+          {/* « Comparer » dès deux projets (10 déc. 2026, Jules : « surtout le module de comparaison de projets »). */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h1 className="k-titre-page text-encre m-0">
+              Mes projets
+            </h1>
+            {projects.length >= 2 && (
+              <button type="button" onClick={() => navigate(createPageUrl("Comparateur"))} className="k-btn k-btn--secondaire">
+                <Columns3 className="h-4 w-4" />Comparer mes projets
+              </button>
+            )}
+          </div>
           <p className="text-[13.5px] leading-[1.7] text-ardoise mt-2 mb-0">
             {projects.length} projet{projects.length > 1 ? 's' : ''} en cours de suivi avec votre conseiller.
           </p>

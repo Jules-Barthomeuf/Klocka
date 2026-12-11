@@ -109,3 +109,39 @@ test('consignesPour : un regard de plus de 15 s est oublié', () => {
   const r = { observateurs: new Map([['a', { email: 'a', prenom: 'A', prevenir: true, vu_ms: 0 }]]), instantane: true };
   assert.deepEqual(E.consignesPour(r, 20000), { diffuser: false, instantane: false, observe: [] });
 });
+
+test('comparaison : les projets, la préférence, le rendez-vous, et le lieu dans la présence', () => {
+  S._viderPresence();
+  const c = { email: 'lea@exemple.fr', full_name: 'Léa Martin', role: 'user' };
+  S.pouls(c, { session: 'cmp-1', actif: true, vue: 'comparaison', lieu: 'comparaison' });
+  const projets = [{ id: 'p1', titre: 'KFC Antibes' }, { id: 'p2', titre: 'Pharmacie Nice' }];
+  S.noterComparaison(c, 'cmp-1', { projets });
+  let la = S.direct().presents.find((p) => p.session === 'cmp-1');
+  assert.equal(la.lieu, 'comparaison');
+  assert.equal(la.dernier.texte, 'Compare KFC Antibes, Pharmacie Nice');
+  S.noterComparaison(c, 'cmp-1', { projets, prefere: { id: 'p2', titre: 'Pharmacie Nice' } });
+  la = S.direct().presents.find((p) => p.session === 'cmp-1');
+  assert.equal(la.dernier.texte, 'Préfère Pharmacie Nice (face à KFC Antibes)');
+  S.noterComparaison(c, 'cmp-1', { projets, rendezVous: true });
+  const s = S.sessions().find((x) => x.session === 'cmp-1');
+  assert.equal(s.lieu, 'comparaison');
+  assert.equal(s.comparaisons.length, 3);
+  assert.equal(s.comparaisons[1].prefere, 'Pharmacie Nice');
+  assert.equal(s.comparaisons[2].rendez_vous, true);
+  // Un lieu inconnu retombe sur le simulateur.
+  S.pouls(c, { session: 'cmp-2', actif: true, lieu: 'ailleurs' });
+  assert.equal(S.sessions().find((x) => x.session === 'cmp-2').lieu, 'simulateur');
+});
+
+test('projet : le temps va à l\'onglet ouvert', () => {
+  S._viderPresence();
+  const c = { email: 'tom@exemple.fr', full_name: 'Tom', role: 'user' };
+  S.noterActivite(c, { session: 'prj-1', vue: 'documents_projet', projet: 'KFC', projet_id: 'p1', lieu: 'projet' });
+  const p = S.pouls(c, { session: 'prj-1', actif: true, vue: 'documents_projet' });
+  p.actif_ms -= 6000;
+  S.pouls(c, { session: 'prj-1', actif: true, vue: 'documents_projet' });
+  const la = S.direct().presents.find((x) => x.session === 'prj-1');
+  assert.equal(la.lieu, 'projet');
+  assert.equal(la.projet_id, 'p1');
+  assert.ok(S.sessions().find((x) => x.session === 'prj-1').temps_vues.documents_projet >= 5);
+});

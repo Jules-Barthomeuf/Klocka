@@ -21,7 +21,8 @@ const pl = (n, mot, mots = `${mot}s`) => `${n} ${n > 1 ? mots : mot}`;
 const lacher = (cle) => base44.request("POST", `${API}/lacher`, { body: { cle } }).catch(() => {});
 const prendre = async (x) => {
   const r = await base44.request("POST", `${API}/prendre`, { body: { cle: x.cle } });
-  return { cle: x.cle, agence_id: r.agence_id };
+  // Le nom de l'agent de la ligne, pour le titre de la carte (11 déc. 2026, Jules : « vaut pour toutes les relances »).
+  return { cle: x.cle, agence_id: r.agence_id, nom: x.nom || null, niveau: x.niveau || null };
 };
 
 /** La liste des relances dues, avec ses filtres. `onOuvrir(courante)` : la ligne est prise, le Mode appel s'ouvre dessus. */

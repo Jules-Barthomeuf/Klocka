@@ -23,6 +23,7 @@ import { annoter, statutDeLAgence, recherchesDeLaZone, clientsDeLaZone, departem
 import { prenomDe, EQUIPE } from './equipe.js';
 import { majAgent, journal } from './carnet.js';
 import { mailSansReponse, prenomDeLAgent } from './mails.js';
+import { niveauxDesAgents, niveauDUnAgent, dernierContactDe, SANS_RELANCES } from './niveaux.js';
 
 const AGENCE = 'AgenceProspect';
 const LISTE = 'ListeAgences';
@@ -30,15 +31,25 @@ const APPEL = 'AppelAgent';
 const SESSION = 'SessionAppel';
 const MAIL = 'ProspectionMail';
 
+// Dans l'ordre de la liste du jour (10 déc. 2026, Jules) : les fiches sans réponse, puis les nouvelles recherches clients
+// dans la zone de l'agent, puis les relances en retard, puis les agents A (server/prospection/niveaux.js).
 export const MOTIFS = {
   bien_retenu: 'Bien retenu',
   bien_refuse: 'Bien refusé',
+  fiche_sans_reponse: 'Fiche sans réponse',
+  reponse_mail: 'A répondu à un mail',
+  recherche_client: 'Client dans sa zone',
   engagement: 'Engagement',
   fiche_non_recue: 'Fiche non reçue',
   point_mensuel: 'Point mensuel',
   retenter: 'Retenter',
+  agent_a: 'Agent A',
+  point_b: 'Point de suivi',
 };
 const RANG_MOTIF = Object.fromEntries(Object.keys(MOTIFS).map((k, i) => [k, i]));
+/** Les quatre temps de la liste du jour : fiches et réponses, clients de la zone, relances dues, agents A. */
+export const TEMPS = { bien_retenu: 0, bien_refuse: 0, fiche_sans_reponse: 0, reponse_mail: 0, recherche_client: 1, agent_a: 3, point_b: 3 };
+const tempsDe = (motif) => TEMPS[motif] ?? 2;
 const SANS_REPONSE = ['pas_de_reponse', 'repondeur'];
 const ENGAGEMENT = /(mandat|échéance qu'il a donnée|comme convenu|il a répondu|suite de notre échange)/i;
 const OUI = new Set(['documents_demandes', 'documents_recus', 'depouille', 'projet_cree']);
@@ -145,7 +156,7 @@ export function phraseRetenter(appels = [], { moment = null, monday = null } = {
   return `Vous l'avez déjà appelé ${sans.length > 1 ? `${sans.length} fois, ` : ''}${liste}, sans réponse.${message} Il faut le rappeler${moment ? `, plutôt ${moment}` : ''}.`;
 }
 
-export function phraseDe(motif, { bien = null, fiche = null, statut = {}, recherche = null, appels = null, monday = null } = {}) {
+export function phraseDe(motif, { bien = null, fiche = null, statut = {}, recherche = null, appels = null, monday = null, raison = null } = {}) {
   const p = fiche?.prochaine || null;
   if (motif === 'bien_retenu') return `Bien retenu : ${bien?.titre || 'son bien'}${bien?.adresse ? ` (${bien.adresse})` : ''}. On le retient : la suite, ce sont les documents.`;
   if (motif === 'bien_refuse') return `Bien refusé : ${bien?.titre || 'son bien'}${bien?.raison ? `. Raison : ${bien.raison}` : ''}.`;
@@ -157,6 +168,12 @@ export function phraseDe(motif, { bien = null, fiche = null, statut = {}, recher
     const n = Math.max(2, (statut.tentatives || fiche?.tentatives || 0) + 1);
     return `Retenter : ${n}e essai${p?.moment ? `, plutôt ${p.moment}` : ''}.`;
   }
+  // Les relances du niveau (10 déc. 2026) : la raison posée par server/prospection/niveaux.js, sinon une phrase simple.
+  if (motif === 'fiche_sans_reponse') return raison || 'Il nous a envoyé une fiche : lui donner notre réponse.';
+  if (motif === 'reponse_mail') return raison || 'Il a répondu à notre mail : le rappeler.';
+  if (motif === 'recherche_client') return raison || (recherche ? `Nouveau client qui cherche ${recherche.replace(/^murs/, 'des murs')} dans sa zone.` : 'Un nouveau client cherche dans sa zone.');
+  if (motif === 'agent_a') return raison || 'Agent A : l\'appel de la semaine. A-t-il rentré des murs ?';
+  if (motif === 'point_b') return raison || 'Point de suivi : trois mois sans appel. A-t-il rentré des murs ?';
   return recherche ? `Point mensuel : nouveau client qui cherche ${recherche.replace(/^murs/, 'des murs')}.` : 'Point mensuel : a-t-il rentré des murs ?';
 }
 
@@ -168,7 +185,7 @@ export function groupeDe(le, jour) {
 
 /** Pure : l'ordre de la liste : le motif le plus urgent, puis la plus ancienne. */
 export function ordreDesRelances(lignes) {
-  return [...lignes].sort((x, y) => RANG_MOTIF[x.motif.cle] - RANG_MOTIF[y.motif.cle]
+  return [...lignes].sort((x, y) => tempsDe(x.motif.cle) - tempsDe(y.motif.cle) || RANG_MOTIF[x.motif.cle] - RANG_MOTIF[y.motif.cle]
     || String(x.le || '9').localeCompare(String(y.le || '9'))
     || String(x.agence || x.nom).localeCompare(String(y.agence || y.nom), 'fr'));
 }
@@ -367,11 +384,51 @@ export function preparerMails(fiches, jour, dernierBien = new Map()) {
   return n;
 }
 
+const MOTIFS_MAIL = { fiche_non_recue: 'Fiche non reçue', sans_reponse: '3 appels sans réponse', recherches_a: 'Recherches clients (A)', recherches_b: 'Recherches clients (B)', recherches_c: 'Recherches clients (C)' };
+
+/** Pure : le mail des recherches clients de sa zone, pour un agent B ou C (10 déc. 2026). */
+export function mailRecherches(f, recherches = []) {
+  const p = prenomDeLAgent(f?.nom);
+  return {
+    objet: `Nos clients cherchent des murs commerciaux${f?.ville ? ` à ${f.ville}` : ''}`,
+    corps: [`Bonjour${p ? ` ${p}` : ''},`, '', `Voici ce que nos clients investisseurs cherchent en ce moment${f?.ville ? ` autour de ${f.ville}` : ''} :`, '',
+      ...recherches.slice(0, 6).map((r) => `- ${r}`), '',
+      'Si vous avez ou rentrez un bien qui s\'en approche, envoyez-moi sa fiche en réponse à ce mail : je vous réponds sous 24 h.', '', 'Bien à vous,', '{signature}'].join('\n'),
+  };
+}
+
+/**
+ * Prépare les mails des agents B (toutes les deux semaines) et C (une fois par mois) quand ils sont dus, avec les
+ * recherches clients actives de leur zone ; un agent sans adresse, ou sans recherche dans sa zone, n'en a pas. Ils
+ * attendent un clic dans « Mails à valider » (Jules, 10 déc. 2026 : brouillon, envoi au clic). Une fois chacun (clé).
+ */
+export function preparerMailsNiveau(fiches, niveaux, jour, { oppose = () => false } = {}) {
+  const existants = new Set(Records.list(MAIL).map((m) => m.cle).filter(Boolean));
+  const demandes = Records.list('DemandeClient').filter((d) => d.active && d.visible !== false && !d.test);
+  let n = 0;
+  for (const f of fiches) {
+    const x = niveaux.get(f.id);
+    const a = (f.emails || [])[0];
+    // Jamais à un « Ne plus appeler », ni à une adresse désinscrite (oppositions de l'Emailing).
+    if (!x?.mail || !a || f.ne_plus_appeler || f.statut === 'archive' || SANS_RELANCES.has(String(f.referent || '').toLowerCase()) || oppose(a)) continue;
+    const genre = { A: 'recherches_a', B: 'recherches_b', C: 'recherches_c' }[x.niveau];
+    if (!genre) continue;
+    const cle = `${genre}:${f.id}:${x.mail.le}`;
+    if (existants.has(cle)) continue;
+    const recherches = clientsDeLaZone(demandes, f.ville).filter((c) => !c.ailleurs && !c.partout).map((c) => c.recherche).filter(Boolean);
+    if (!recherches.length) continue;
+    Records.create(MAIL, { etat: 'pret', cree_le: new Date().toISOString(), genre: 'relance', sous_genre: genre, niveau: x.niveau, cle, agent_id: f.id, nom: f.nom, agence: f.agence || null, a, ...mailRecherches(f, recherches) });
+    existants.add(cle);
+    n += 1;
+  }
+  return n;
+}
+
 /** Les mails de relance qui attendent un clic. */
 export const mailsAValider = () => Records.list(MAIL)
-  .filter((m) => !m.essai && m.etat === 'pret' && m.genre === 'relance' && ['fiche_non_recue', 'sans_reponse'].includes(m.sous_genre))
+  .filter((m) => !m.essai && m.etat === 'pret' && m.genre === 'relance' && MOTIFS_MAIL[m.sous_genre])
   .sort((x, y) => String(x.cree_le).localeCompare(String(y.cree_le)))
-  .map((m) => ({ id: m.id, motif: m.sous_genre === 'fiche_non_recue' ? 'Fiche non reçue' : '3 appels sans réponse', nom: m.nom, agence: m.agence, a: m.a, objet: m.objet, corps: m.corps, cree_le: m.cree_le }));
+  .map((m) => ({ id: m.id, agent_id: m.agent_id || null, motif: MOTIFS_MAIL[m.sous_genre], sous_genre: m.sous_genre, niveau: m.niveau || null, nom: m.nom, agence: m.agence, a: m.a, objet: m.objet, corps: m.corps, cree_le: m.cree_le }));
 
 // ---------------------------------------------------------------------------
 // L'activité et le pilotage
@@ -440,10 +497,32 @@ export async function relances({ maintenantD = new Date() } = {}) {
     appelsDe.get(x.agent_id).push(x);
   }
   const biens = await biensDesAgents();
+  const niveaux = niveauxDesAgents({ maintenantD });
   const lignes = [];
   const aVenir = [];
   const vues = new Set();
-  const pousser = (x) => (x.groupe === 'a_venir' ? aVenir : lignes).push(x);
+  // La relance du niveau passe devant quand elle est due et plus urgente que celle de la fiche (10 déc. 2026).
+  const selonNiveau = (x, agentId) => {
+    const n = niveaux.get(agentId);
+    const d = n?.appel;
+    const avec = { ...x, niveau: n?.niveau || null, raison: d?.raison || null };
+    // Le point mensuel par défaut cède au rythme du niveau (A : son appel ; B : le suivi de trois mois ; C : le mail).
+    if (n && x.motif?.cle === 'point_mensuel' && !d) return null;
+    // Le nettoyage de la veille (11 déc. 2026, relecture « un vrai assistant ») : quelqu'un de Klocka l'a appelé ou lui a
+    // écrit depuis moins de deux jours (un dossier, un collègue) : la relance se décale, sauf une urgence (fiche, réponse,
+    // bien jugé) ou la date qu'il a lui-même donnée pour aujourd'hui.
+    const fiche = parId.get(agentId);
+    const contact = fiche ? dernierContactDe(fiche) : null;
+    const urgente = tempsDe(d?.motif || x.motif?.cle) === 0;
+    const promiseAujourdhui = x.motif?.cle === 'engagement' && x.le === jour;
+    if (contact && contact >= R.plusJours(jour, -2) && contact < jour && !urgente && !promiseAujourdhui) return null;
+    if (!d) return avec;
+    if (x.groupe === 'a_venir' || tempsDe(d.motif) < tempsDe(x.motif.cle)) {
+      return { ...avec, motif: { cle: d.motif, libelle: MOTIFS[d.motif] }, le: d.le, groupe: groupeDe(d.le, jour), retard: d.le < jour ? Math.round((Date.parse(`${jour}T12:00:00Z`) - Date.parse(`${d.le}T12:00:00Z`)) / 86400000) : 0 };
+    }
+    return avec;
+  };
+  const pousser = (x) => { const y = selonNiveau(x, x.agent_id); if (y) (y.groupe === 'a_venir' ? aVenir : lignes).push(y); };
 
   for (const a of annoter(agences, maintenantD)) {
     const fiche = parId.get(a.carnet_id) || null;
@@ -485,10 +564,29 @@ export async function relances({ maintenantD = new Date() } = {}) {
     });
   }
 
+  // Les agents dont seul le niveau fait une relance (un A à appeler cette semaine, une fiche sans réponse…).
+  for (const f of fiches) {
+    const n = niveaux.get(f.id);
+    if (!n?.appel || vues.has(f.id) || vues.has(`nom:${R.norm(f.nom)}`)) continue;
+    const telephone = (f.telephones || [])[0] || null;
+    if (!telephone || vues.has(`tel:${R.normTel(telephone)}`) || SANS_RELANCES.has(String(f.referent || '').toLowerCase())) continue;
+    vues.add(f.id);
+    vues.add(`nom:${R.norm(f.nom)}`);
+    vues.add(`tel:${R.normTel(telephone)}`);
+    pousser({
+      cle: f.id, agence_id: null, agent_id: f.id, pour: [], nom: f.nom, agence: f.agence || null, ville: f.ville || null, telephone,
+      motif: { cle: n.appel.motif, libelle: MOTIFS[n.appel.motif] }, le: n.appel.le, groupe: groupeDe(n.appel.le, jour),
+      retard: n.appel.le < jour ? Math.round((Date.parse(`${jour}T12:00:00Z`) - Date.parse(`${n.appel.le}T12:00:00Z`)) / 86400000) : 0,
+    });
+  }
+
   // Les mails dus se préparent au passage, une fois chacun.
   const derniersBiens = new Map();
   for (const x of appels) if ((x.biens || []).length && !derniersBiens.has(x.agent_id)) derniersBiens.set(x.agent_id, x.biens[0]);
   preparerMails(fiches, jour, derniersBiens);
+  let oppose = () => false;
+  try { const J = await import('../emailing/journal.js'); oppose = (a) => !!J.opposition(a); } catch { oppose = () => true; /* sans la liste des désinscrits, aucun mail préparé */ }
+  preparerMailsNiveau(fiches, niveaux, jour, { oppose });
 
   const { fiches: lesFiches } = await import('./index.js');
   let recues = [];
@@ -529,7 +627,12 @@ export async function ficheDeRelance(agenceId, user, { maintenantD = new Date() 
   const biens = (await biensDesAgents()).get(a.carnet_id) || [];
   const aJuger = biensAJuger(biens, jour);
   const r = relanceDe({ agence: a, fiche, statut: a.statut, aJuger, jour });
-  const motif = r?.motif || motifDe({ fiche, statut: a.statut, aJuger });
+  // La relance du niveau quand elle est plus urgente (10 déc. 2026), comme dans la liste.
+  const nv = niveauDUnAgent(fiche, { maintenantD });
+  const duNiveau = nv?.appel || null;
+  const motif0 = r?.motif || motifDe({ fiche, statut: a.statut, aJuger });
+  const motif = duNiveau && tempsDe(duNiveau.motif) < tempsDe(motif0) ? duNiveau.motif : motif0;
+  const raison = motif === duNiveau?.motif ? duNiveau.raison : null;
   const departement = departementDe([a]);
   const recherche = recherchesDeLaZone(Records.list('DemandeClient'), ville, { departement }).find((x) => !/^\d/.test(x)) || null;
   // Le bien en cours : celui qu'on annonce, sinon le dernier reçu, sinon celui dont on attend la fiche.
@@ -550,9 +653,11 @@ export async function ficheDeRelance(agenceId, user, { maintenantD = new Date() 
       raison: null,
       relance: {
         motif: { cle: motif, libelle: MOTIFS[motif] },
-        phrase: phraseDe(motif, { bien, fiche, statut: a.statut, recherche, appels, monday: a.monday_connu || null }),
+        phrase: phraseDe(motif, { bien, fiche, statut: a.statut, recherche, appels, monday: a.monday_connu || null, raison }),
         le: r?.le || null,
         agent: fiche?.nom && fiche.nom !== a.nom ? fiche.nom : null,
+        // Le niveau A/B/C à droite du nom sur la carte (11 déc. 2026, Jules).
+        niveau: nv?.niveau || null,
         dernier: d ? { le: d.le, par: prenomDe(d.par), issue: R.ISSUES[d.issue] || d.issue, resume: d.resume || null } : a.monday_connu ? { le: a.monday_connu.date || null, par: a.monday_connu.qui || null, issue: a.monday_connu.statut || null, resume: null, monday: true } : null,
         bien,
         historique: (fiche?.journal || []).slice(0, 40).map((j) => ({ le: j.le, type: j.type, texte: j.texte, par: j.par ? prenomDe(j.par) : null })),

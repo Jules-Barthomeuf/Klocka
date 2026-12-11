@@ -1,242 +1,217 @@
-import React, { useState, useMemo, useEffect } from "react";
-import { base44 } from "@/api/base44Client";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
+import { Check, Heart, Search } from "lucide-react";
+import { base44 } from "@/api/base44Client";
 import { useUser } from "@/components/providers/UserProvider";
-import { motion, AnimatePresence } from "framer-motion";
-import { ChevronUp, ChevronDown, BarChart3, MapPin, TrendingUp, Table2, Gauge, UserCheck } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import CompareProjectSelector from "../components/comparateur/CompareProjectSelector";
-import CompareKPICard from "../components/comparateur/CompareKPICard";
-import CompareSummaryTable from "../components/comparateur/CompareSummaryTable";
-import { RichesseChart, CashflowChart, CashflowCumuleChart, LoyerEvolutionChart, RendementCompareChart } from "../components/comparateur/CompareCharts";
-import CompareMap from "../components/comparateur/CompareMap";
-import InfoTooltip from "../components/comparateur/InfoTooltip";
-import CompareCompatibilite from "../components/comparateur/CompareCompatibilite";
-import { calculateProjectMetrics } from "../components/comparateur/ComparateurCalcul";
+import { TitrePage } from "@/components/mandataire/elements";
+import Chargement from "@/components/ui/Chargement";
+import { chiffresDuProjet, ligneLieu, TramePhoto } from "@/components/projet/CarteProjet";
+import { FenetreRendezVous } from "@/components/dashboard/ClientDashboardView";
+import { titreSansAdresse } from "@/lib/titre-projet";
+import { PARTIES, afficher, enBref, gagnant, metriquesProjet } from "@/lib/comparaison-projets";
+import { nouvelleSession, noterComparaison, useSuiviSimulateur } from "@/lib/suivi-simulateur";
+import BandeauObservation from "@/components/suivi/BandeauObservation";
 
-const TABS = [
-  { id: "compatibilite", label: "Mon profil", icon: UserCheck },
-  { id: "kpis", label: "Indicateurs", icon: Gauge },
-  { id: "carte", label: "Carte", icon: MapPin },
-  { id: "graphiques", label: "Graphiques", icon: TrendingUp },
-  { id: "tableau", label: "Récapitulatif", icon: Table2 },
-];
+// Comparer mes projets (10 déc. 2026, Jules : « surtout le module de comparaison de projets »). Remplace le comparateur
+// hérité de Base44 (cinq onglets, des calculs à part de ceux du simulateur) : une seule page, jusqu'à trois projets côte
+// à côte, avec les chiffres du simulateur et de la carte du projet (src/lib/comparaison-projets.js).
+//
+// Pour le client : « En bref », une phrase par point où un projet l'emporte ; puis le tableau par partie (le prix, ce
+// qu'il rapporte, dans la durée, le locataire et le bail), le meilleur chiffre de chaque ligne en `pos` ; « Je préfère
+// celui-ci », gardé sur son compte ; « En parler avec mon conseiller ».
+//
+// Pour nous (Suivi > Simulateur, la notification de l'équipe, « Voir son écran ») : les projets qu'il met côte à côte,
+// celui qu'il préfère, le rendez-vous demandé. Aucun appel au modèle.
+
+const MAX = 3;
+
+function nomDe(p) {
+  return titreSansAdresse(p.titre, p.adresse_complete) || p.titre || "Projet";
+}
+
+function Choix({ p, choisi, onBasculer, desactive }) {
+  const photo = p.photos?.[0];
+  return (
+    <button type="button" onClick={onBasculer} disabled={desactive} aria-pressed={choisi}
+      title={desactive ? `${MAX} projets au plus` : undefined}
+      className={`inline-flex h-10 max-w-[280px] items-center gap-2 rounded-full py-1 pl-1 pr-3.5 text-[14px] transition-colors disabled:opacity-40 ${choisi ? "bg-seg-on text-encre" : "bg-ctl text-ardoise hover:text-encre"}`}>
+      <span className="grid h-8 w-8 flex-none place-items-center overflow-hidden rounded-full bg-encre/[0.06]">
+        {choisi ? <Check className="h-4 w-4 text-encre" /> : photo ? <img src={photo} alt="" className="h-full w-full object-cover" /> : null}
+      </span>
+      <span className="truncate">{nomDe(p)}</span>
+    </button>
+  );
+}
 
 export default function Comparateur() {
   const user = useUser();
-  const [selectedIds, setSelectedIds] = useState([]);
-  const [showSelector, setShowSelector] = useState(true);
-  const [activeTab, setActiveTab] = useState("compatibilite");
-
-  // Gérer la présélection depuis l'URL
-  useEffect(() => {
-    const urlParams = new URLSearchParams(window.location.search);
-    const preselect = urlParams.get('preselect');
-    if (preselect && !selectedIds.includes(preselect)) {
-      setSelectedIds([preselect]);
-      setShowSelector(true);
-    }
-  }, []);
-
-  // Fetch user strategy
-  const { data: strategies = [] } = useQuery({
-    queryKey: ["comparateur-strategies", user?.email],
-    queryFn: () => base44.entities.Strategy.list(),
-    enabled: !!user,
-    initialData: [],
+  const navigate = useNavigate();
+  const [ids, setIds] = useState(() => {
+    const q = new URLSearchParams(typeof window !== "undefined" ? window.location.search : "");
+    return (q.get("ids") || q.get("preselect") || "").split(",").filter(Boolean).slice(0, MAX);
   });
+  const [recherche, setRecherche] = useState("");
+  const [rdv, setRdv] = useState(false);
+  const [prefere, setPrefere] = useState(null);
+  useEffect(() => { if (user && prefere === null) setPrefere(user.projet_prefere?.id || ""); }, [user]);
 
-  const userStrategy = useMemo(() => {
-    if (!user) return null;
-    const emailToCheck = user.est_compte_shadow && user.compte_maitre_email
-      ? user.compte_maitre_email
-      : user.email;
-    return strategies.find(s => s.client_email === emailToCheck || s.client_email === user.email) || null;
-  }, [strategies, user]);
-
-  const userProfil = user?.profil_investisseur || null;
-  const budgetMax = userStrategy?.budget_max || 0;
-
-  const { data: projects = [] } = useQuery({
-    queryKey: ["comparateur-projects", user?.email, user?.compte_maitre_email],
+  const { data: projets = [], isLoading } = useQuery({
+    queryKey: ["comparateur-projets", user?.email, user?.compte_maitre_email],
     queryFn: async () => {
-      if (!user) return [];
-      const emailToCheck = user.est_compte_shadow && user.compte_maitre_email
-        ? user.compte_maitre_email
-        : user.email;
-      const isAdmin = user.role === "admin";
-      const allProjects = await base44.entities.Project.list();
-      if (isAdmin) return allProjects;
-      return allProjects.filter(
-        (p) =>
-          p.client_email === emailToCheck ||
-          (p.client_emails && p.client_emails.includes(emailToCheck)) ||
-          p.client_email === user.email ||
-          (p.client_emails && p.client_emails.includes(user.email))
-      );
+      const tous = await base44.entities.Project.list();
+      if (user.role === "admin") return tous;
+      const emails = [user.email, user.est_compte_shadow ? user.compte_maitre_email : null].filter(Boolean);
+      return tous.filter((p) => emails.some((e) => p.client_email === e || (p.client_emails || []).includes(e)));
     },
     enabled: !!user,
-    initialData: [],
   });
 
-  const toggleProject = (id) => {
-    setSelectedIds((prev) => {
-      if (prev.includes(id)) return prev.filter((x) => x !== id);
-      if (prev.length >= 4) return prev;
-      return [...prev, id];
+  // Sans choix dans l'adresse, les premiers projets (trois au plus) : le client voit tout de suite une comparaison.
+  useEffect(() => {
+    if (!projets.length) return;
+    setIds((avant) => {
+      const gardes = avant.filter((id) => projets.some((p) => p.id === id));
+      return gardes.length ? gardes : projets.slice(0, Math.min(MAX, projets.length)).map((p) => p.id);
     });
+  }, [projets]);
+
+  const choisis = useMemo(() => ids.map((id) => projets.find((p) => p.id === id)).filter(Boolean), [ids, projets]);
+  const metriques = useMemo(() => choisis.map((p) => metriquesProjet(p, chiffresDuProjet(p))), [choisis]);
+  const bref = useMemo(() => enBref(metriques), [metriques]);
+  const basculer = (id) => setIds((avant) => (avant.includes(id) ? avant.filter((x) => x !== id) : avant.length >= MAX ? avant : [...avant, id]));
+
+  // Le suivi : clients seulement (ni l'équipe, ni les mandataires).
+  const session = useRef(null);
+  if (!session.current) session.current = nouvelleSession();
+  const suivi = user?.role === "user";
+  const titres = choisis.map((p) => ({ id: p.id, titre: nomDe(p) }));
+  const observe = useSuiviSimulateur({ actif: suivi, session: session.current, vue: "comparaison", projet: titres.map((t) => t.titre).join(" · ") || null, lieu: "comparaison" });
+  const cleChoix = ids.join(",");
+  useEffect(() => {
+    if (!suivi || titres.length < 2) return undefined;
+    const t = setTimeout(() => noterComparaison(session.current, { projets: titres }), 1500);
+    return () => clearTimeout(t);
+  }, [suivi, cleChoix]);
+
+  const preferer = (p) => {
+    const nouveau = prefere === p.id ? "" : p.id;
+    setPrefere(nouveau);
+    base44.request("POST", "/api/comparaison/preference", { body: { projet: nouveau ? { id: p.id, titre: nomDe(p) } : null } }).catch(() => {});
+    if (suivi) noterComparaison(session.current, { projets: titres, prefere: nouveau ? { id: p.id, titre: nomDe(p) } : null });
+  };
+  const parler = () => {
+    setRdv(true);
+    if (suivi) noterComparaison(session.current, { projets: titres, rendezVous: true });
   };
 
-  const metrics = useMemo(() => {
-    return selectedIds
-      .map((id) => projects.find((p) => p.id === id))
-      .filter(Boolean)
-      .map(calculateProjectMetrics);
-  }, [selectedIds, projects]);
+  if (!user || isLoading) return <div className="grid min-h-[60vh] place-items-center"><Chargement titre="Vos projets" /></div>;
 
-  const projectNames = metrics.map((m) => m.titre);
-
-  if (!user) return null;
+  const q = recherche.trim().toLowerCase();
+  const proposes = q ? projets.filter((p) => `${p.titre || ""} ${p.adresse_complete || ""}`.toLowerCase().includes(q) || ids.includes(p.id)) : projets;
+  const colonnes = { gridTemplateColumns: `minmax(150px, 220px) repeat(${Math.max(1, choisis.length)}, minmax(170px, 1fr))` };
+  const nomParId = Object.fromEntries(choisis.map((p) => [p.id, nomDe(p)]));
 
   return (
-    <div className="min-h-screen bg-fond text-encre">
-      <div className="max-w-7xl mx-auto px-4 md:px-8 py-8 md:py-12">
-        {/* Header */}
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
-          <div className="mb-2">
-            <p className="text-menthe uppercase tracking-[0.3em] text-[11px] font-medium">Comparateur</p>
-            <h1 className="k-titre-page text-encre">Comparer mes projets</h1>
-          </div>
+    <div className="mx-auto w-full max-w-[1200px] px-5 pb-20 pt-[22px] md:px-8">
+      {rdv && <FenetreRendezVous user={user} onFermer={() => setRdv(false)} />}
+      <BandeauObservation noms={observe} />
+      <TitrePage titre="Comparer mes projets" className="mb-1.5" />
+      <p className="m-0 mb-6 text-[14px] text-ardoise">Jusqu'à {MAX} projets côte à côte, avec les mêmes chiffres que le simulateur.</p>
 
-          <div className="flex items-center justify-between mb-4">
-            <p className="text-encre/30 text-sm">
-              Sélectionnez 2 à 4 projets pour les comparer côte à côte.
-              {selectedIds.length > 0 && <span className="text-encre/50 ml-2">({selectedIds.length} sélectionné{selectedIds.length > 1 ? "s" : ""})</span>}
-            </p>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setShowSelector(!showSelector)}
-              className="text-encre/40 hover:text-encre hover:bg-encre/10 gap-1.5"
-            >
-              {showSelector ? "Masquer" : "Afficher"} les projets
-              {showSelector ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-            </Button>
-          </div>
-
-          {/* Sélecteur de projets */}
-          <AnimatePresence>
-            {showSelector && (
-              <motion.div
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: "auto", opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
-                transition={{ duration: 0.3 }}
-                className="overflow-hidden"
-              >
-                <CompareProjectSelector
-                  projects={projects}
-                  selectedIds={selectedIds}
-                  onToggle={toggleProject}
-                 
-                />
-              </motion.div>
+      {projets.length < 2 ? (
+        <p className="m-0 border-t border-divider py-8 text-[15px] text-ardoise">
+          La comparaison s'ouvre dès que vous avez deux projets. {projets.length === 1 ? "Votre conseiller vous en proposera d'autres." : ""}
+        </p>
+      ) : (
+        <>
+          {/* Le choix des projets : des pastilles, trois au plus ; la recherche quand la liste est longue. */}
+          <div className="mb-8 flex flex-wrap items-center gap-2">
+            {projets.length > 8 && (
+              <label className="mr-1 inline-flex h-10 items-center gap-2 rounded-full bg-ctl px-3.5 text-[14px] text-ardoise">
+                <Search className="h-4 w-4" />
+                <input value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Chercher un projet" className="w-[180px] bg-transparent text-encre outline-none placeholder:text-ardoise" />
+              </label>
             )}
-          </AnimatePresence>
-        </motion.div>
+            {proposes.slice(0, 40).map((p) => (
+              <Choix key={p.id} p={p} choisi={ids.includes(p.id)} desactive={!ids.includes(p.id) && ids.length >= MAX} onBasculer={() => basculer(p.id)} />
+            ))}
+          </div>
 
-        {/* Résultats comparaison */}
-        {metrics.length >= 2 && (
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.1 }}
-            className="mt-10"
-          >
-            {/* Onglets */}
-            <div className="flex gap-1 border-b border-trait mb-8 overflow-x-auto">
-              {TABS.map((t) => {
-                const Icon = t.icon;
-                const isActive = activeTab === t.id;
-                return (
-                  <button
-                    key={t.id}
-                    onClick={() => setActiveTab(t.id)}
-                    className={`flex items-center gap-2 px-5 py-3 text-sm font-medium transition-all border-b-2 whitespace-nowrap ${
-                      isActive
-                        ? "text-menthe border-menthe"
-                        : "text-encre/30 border-transparent hover:text-encre/60"
-                    }`}
-                  >
-                    <Icon className="w-4 h-4" />
-                    {t.label}
-                  </button>
-                );
-              })}
+          {choisis.length < 2 ? (
+            <p className="m-0 border-t border-divider py-8 text-[15px] text-ardoise">Choisissez au moins deux projets.</p>
+          ) : (
+            <div className="overflow-x-auto [scrollbar-width:thin]">
+              <div className="min-w-fit">
+                {/* Les projets en tête de colonne : la photo, le nom, le lieu, « Je préfère celui-ci ». */}
+                <div className="grid gap-x-4" style={colonnes}>
+                  <div />
+                  {choisis.map((p) => {
+                    const photo = p.photos?.[0];
+                    const aime = prefere === p.id;
+                    return (
+                      <div key={p.id} className="min-w-0">
+                        <button type="button" onClick={() => navigate(`/Projet?id=${p.id}`)} title="Ouvrir le projet" className="block h-[130px] w-full overflow-hidden rounded-[14px] bg-ctl">
+                          {photo ? <img src={photo} alt="" className="h-full w-full object-cover" /> : <TramePhoto mot="" />}
+                        </button>
+                        <p className="m-0 mt-3 truncate font-titre text-[17px] font-medium text-encre" title={p.titre}>{nomDe(p)}</p>
+                        <p className="m-0 truncate text-[13px] text-ardoise">{ligneLieu(p) || " "}</p>
+                        <button type="button" onClick={() => preferer(p)} aria-pressed={aime}
+                          className={`mt-3 inline-flex h-9 items-center gap-2 rounded-full px-3.5 text-[13.5px] transition-colors ${aime ? "bg-pos/15 text-pos" : "bg-ctl text-encre hover:bg-seg-on"}`}>
+                          <Heart className={`h-4 w-4 ${aime ? "fill-current" : ""}`} />{aime ? "Mon préféré" : "Je préfère celui-ci"}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* En bref : une phrase par point où un projet l'emporte. */}
+                {bref.length > 0 && (
+                  <div className="mt-8 rounded-[18px] bg-encre/[0.055] px-5 py-4 shadow-[inset_0_0_0_1px_rgb(var(--k-encre-rgb)/0.06)]">
+                    <p className="m-0 mb-2 font-titre text-[17px] font-medium text-encre">En bref</p>
+                    <ul className="m-0 list-none space-y-1.5 p-0">
+                      {bref.map((b) => (
+                        <li key={b.cle} className="text-[15px] leading-[1.5] text-craie">
+                          <span className="text-encre">{nomParId[b.id]}</span> {b.texte}.
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {/* Le tableau, partie par partie ; le meilleur chiffre de chaque ligne en `pos`. */}
+                {PARTIES.map((partie) => (
+                  <section key={partie.titre} className="mt-10">
+                    <h2 className="m-0 mb-2 font-titre text-[17px] font-medium text-encre">{partie.titre}</h2>
+                    {partie.lignes.map((ligne) => {
+                      const meilleur = gagnant(metriques, ligne.cle, ligne.sens);
+                      const horizon = ligne.horizon && metriques[0]?.horizon ? ` sur ${metriques[0].horizon} ans` : "";
+                      return (
+                        <div key={ligne.cle} className="grid gap-x-4 border-t border-divider py-3" style={colonnes}>
+                          <div className="min-w-0 pr-2">
+                            <p className="m-0 text-[14px] text-encre">{ligne.libelle}{horizon}</p>
+                            {ligne.aide && <p className="m-0 mt-0.5 text-[12.5px] leading-[1.45] text-ardoise">{ligne.aide}</p>}
+                          </div>
+                          {metriques.map((m) => (
+                            <p key={m.id} className={`m-0 self-center text-[15px] tabular-nums ${meilleur === m.id ? "font-medium text-pos" : "text-encre"}`}>
+                              {afficher(m, ligne)}
+                            </p>
+                          ))}
+                        </div>
+                      );
+                    })}
+                  </section>
+                ))}
+
+                <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-divider pt-6">
+                  <p className="m-0 text-[13px] text-ardoise">Les chiffres viennent du simulateur de chaque projet, avec ses hypothèses.</p>
+                  <button type="button" onClick={parler} className="k-btn k-btn--principal">En parler avec mon conseiller</button>
+                </div>
+              </div>
             </div>
-
-            {/* Contenu onglet: Compatibilité profil */}
-            {activeTab === "compatibilite" && (
-              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>
-                <CompareCompatibilite metrics={metrics} userProfil={userProfil} budgetMax={budgetMax} />
-              </motion.div>
-            )}
-
-            {/* Contenu onglet: Indicateurs */}
-            {activeTab === "kpis" && (
-              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  <CompareKPICard label="Prix de revient" values={metrics.map(m => m.prixRevient)} projectNames={projectNames} higherIsBetter={false} tooltip="Coût total d'acquisition incluant le prix négocié, les droits d'enregistrement, les honoraires et les frais divers." />
-                  <CompareKPICard label="Rendement locatif global" values={metrics.map(m => m.rendementLocatifGlobal)} projectNames={projectNames} format="percent" tooltip="Performance annualisée totale de l'investissement rapportée à l'apport, incluant les loyers, les charges et la plus-value à la revente." />
-                  <CompareKPICard label="Apport" values={metrics.map(m => m.apport)} projectNames={projectNames} format="currency" higherIsBetter={false} tooltip="Montant investi en fonds propres, fixé à 15% du prix de revient par défaut." />
-                  <CompareKPICard label="Récupération apport" values={metrics.map(m => m.anneeRecuperationApport)} projectNames={projectNames} format="year" higherIsBetter={false} tooltip="Nombre d'années nécessaires pour récupérer votre apport grâce au cashflow et au capital remboursé." />
-                  <CompareKPICard label="Cashflow cumulé" values={metrics.map(m => m.cashFlowCumule)} projectNames={projectNames} tooltip="Somme de tous les flux de trésorerie nets depuis l'acquisition jusqu'à la revente." />
-                  <CompareKPICard label="Création de richesse" values={metrics.map(m => m.creationRichesse)} projectNames={projectNames} tooltip="Richesse nette créée = cashflow cumulé + prix de vente net - apport - capital restant dû. C'est le gain total de l'opération." />
-                  <CompareKPICard label="Loyer annuel" values={metrics.map(m => m.loyerAnnuel)} projectNames={projectNames} tooltip="Loyer annuel initial HT perçu, avant indexation." />
-                  <CompareKPICard label="Multiple fonds propres" values={metrics.map(m => m.multipleFondsPropres)} projectNames={projectNames} format="text" tooltip="Rapport entre la richesse créée et l'apport investi. Un multiple de 2x signifie que vous avez doublé votre mise." />
-                  <CompareKPICard label="Ancienneté locataire" values={metrics.map(m => m.ancienneteLocataire)} projectNames={projectNames} format="years" tooltip="Durée depuis laquelle le locataire est en place. Une ancienneté élevée est un signe de stabilité." />
-                  <CompareKPICard label="Échéance bail" values={metrics.map(m => m.echeanceBail)} projectNames={projectNames} format="date" higherIsBetter={false} tooltip="Date de fin du bail en cours. Une échéance lointaine sécurise les revenus locatifs." />
-                </div>
-              </motion.div>
-            )}
-
-            {/* Contenu onglet: Carte */}
-            {activeTab === "carte" && (
-              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>
-                <CompareMap metrics={metrics} />
-              </motion.div>
-            )}
-
-            {/* Contenu onglet: Graphiques */}
-            {activeTab === "graphiques" && (
-              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }} className="space-y-4">
-                <RendementCompareChart metrics={metrics} />
-                <RichesseChart metrics={metrics} />
-                <LoyerEvolutionChart metrics={metrics} />
-                <CashflowChart metrics={metrics} />
-                <CashflowCumuleChart metrics={metrics} />
-              </motion.div>
-            )}
-
-            {/* Contenu onglet: Récapitulatif */}
-            {activeTab === "tableau" && (
-              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>
-                <div className="flex items-center mb-4">
-                  <InfoTooltip text="Synthèse de tous les indicateurs clés pour chaque projet. Les valeurs sont calculées sur la durée de détention définie dans la simulation de chaque projet." />
-                </div>
-                <CompareSummaryTable metrics={metrics} />
-              </motion.div>
-            )}
-          </motion.div>
-        )}
-
-        {/* Message si < 2 projets sélectionnés */}
-        {metrics.length < 2 && selectedIds.length > 0 && (
-          <div className="mt-10 text-center py-12 bg-fond rounded-md border border-trait">
-            <p className="text-encre/30 text-sm">Sélectionnez au moins 2 projets pour voir la comparaison.</p>
-          </div>
-        )}
-      </div>
+          )}
+        </>
+      )}
     </div>
   );
 }

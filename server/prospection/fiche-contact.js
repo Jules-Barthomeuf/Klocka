@@ -195,7 +195,11 @@ export async function ficheAgent(id) {
   const echanges = echangesDe([a], await donneesDe([a], { liensLayer: [{ type_entite: 'agent', entite_id: a.id }] }));
   const collegues = agence ? agentsDeLAgence(agence).filter((x) => x.id !== a.id) : [];
   const lecture = lectureGardee('agent', a.id);
+  // Son niveau et ses prochaines relances (11 déc. 2026, Jules : « on clique sur l'agent, sa fiche, quand on l'a appelé,
+  // quand la relance est prévue »).
+  const nv = (await import('./niveaux.js')).niveauDUnAgent(a);
   return {
+    relance: nv ? { niveau: nv.niveau || null, prochaine: nv.prochaine || null, appel: nv.appel || nv.suivante || null, mail: nv.mail || null } : null,
     type: 'agent', id: a.id, nom: nomAgent(a), poste: a.poste || null, linkedin: a.linkedin || null, ville: a.ville || null, statut: a.statut || null,
     agence: agence ? { id: agence.id, nom: agence.nom, ville: agence.ville || null } : (a.agence ? { id: null, nom: a.agence, ville: null } : null),
     annonces: a.annonces || 0, referent: a.referent || null,

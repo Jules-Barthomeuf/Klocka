@@ -600,9 +600,15 @@ function TableauBien({ lot, emplacement = null, outils = null, info = null, adre
           champs, le marché, les liens du locataire), Notes, et « ··· » à droite ; le Verdict en dernière ligne. */}
       <TableauAnalyse titre={titre} limite={null} avecSource={false} colonnes={["Ligne", "Valeur", "Notes"]} contexte={titre}
         // Plus de pastille « N à vérifier » à droite du titre (6 déc. 2026, Jules) : le trait rouge devant chaque ligne suffit.
-        lignes={lignes.map(({ id, element, c, cMarche, st, decision, avecMarche: cleMarche }) => {
-          const modifiable = !!(c && onVerifier) && st !== "vide" && st !== "info";
-          const enChangement = c && enVerification === cleLigne(c);
+        lignes={lignes.map(({ id, element, c: critere, cMarche, st: calcule, decision: decisionCritere, avecMarche: cleMarche }) => {
+          // Toutes les lignes se vérifient d'un clic (11 déc. 2026, retour de l'équipe : « je n'arrive pas à changer le trait
+          // rouge, sauf pour l'adresse et l'emplacement ») : une ligne sans critère de la grille (Surface, Équipements, Nom du
+          // locataire, Bail) ou dont la grille ne dit rien garde son état sous une clé à elle, rouge tant qu'on ne l'a pas vérifiée.
+          const c = critere || { groupe: "Fiche", champ: id };
+          const decision = critere ? decisionCritere : (lot?.verifications?.[cleLigne(c)] || null);
+          const st = calcule === "info" ? (decision?.statut === "ok" ? "ok" : "a_verifier") : calcule === "vide" ? "a_verifier" : calcule;
+          const modifiable = !!onVerifier;
+          const enChangement = enVerification === cleLigne(c);
           const etat = !modifiable ? null : st === "ok" ? `Vérifié${decision?.par ? ` par ${decision.par.split("@")[0]}` : ""} · cliquer pour revenir à « lu par l'IA »` : "Lu par l'IA · cliquer quand c'est vérifié";
           const aide = [c?.critere ? `${c.critere}${c.groupe ? ` · ${c.groupe}` : ""}` : null, etat].filter(Boolean).join("\n");
           return {

@@ -36,12 +36,15 @@ test("à qui est l'agent : le référent ; sinon le seul de l'équipe qui l'a ap
   assert.equal(ancien.candidats.length, 4);
 });
 
-test("l'ordre des cinq : engagement, biens jugés, fiche promise, retenter, point mensuel ; le lot se complète sans rien sortir", () => {
+test("l'ordre du jour : biens jugés, puis engagement, retenter, point mensuel ; le lot se complète sans rien sortir", () => {
   const l = (cle, motif, le = null) => ({ cle, motif: { cle: motif }, le });
   const o = M.ordonner([l('a', 'point_mensuel', '2026-01-01'), l('b', 'retenter'), l('c', 'engagement', '2026-11-01'), l('d', 'bien_retenu'), l('e', 'engagement', '2026-10-01')]);
-  assert.deepEqual(o.map((x) => x.cle), ['e', 'c', 'd', 'b', 'a']);
+  // Depuis le 10 déc. 2026 : les fiches et biens jugés d'abord, puis les clients de la zone, les relances dues, les agents A.
+  assert.deepEqual(o.map((x) => x.cle), ['d', 'e', 'c', 'b', 'a']);
+  const n = M.ordonner([l('a', 'agent_a'), l('r', 'recherche_client'), l('p', 'point_mensuel'), l('f', 'fiche_sans_reponse')]);
+  assert.deepEqual(n.map((x) => x.cle), ['f', 'r', 'p', 'a']);
   const lot = M.completerLot([{ cle: 'x' }], o, 3);
-  assert.deepEqual(lot.map((x) => x.cle), ['x', 'e', 'c']);
+  assert.deepEqual(lot.map((x) => x.cle), ['x', 'd', 'e']);
   assert.equal(M.completerLot(lot, o, 3).length, 3, 'déjà plein');
   assert.equal(M.estFaite({ cle: 'e', agent_id: 'f1' }, { appelsDuJour: [{ agent_id: 'f1' }], duesCles: new Set(['e']) }), true);
   assert.equal(M.estFaite({ cle: 'e', agent_id: 'f1' }, { appelsDuJour: [], duesCles: new Set(['e']) }), false);
@@ -52,23 +55,24 @@ test("l'ordre des cinq : engagement, biens jugés, fiche promise, retenter, poin
 test("mes relances : seulement les miennes, cinq figées dans la journée, « 5 de plus », et « Est-ce à toi ? »", async () => {
   RL.oublierPrises();
   const liste = Records.create('ListeAgences', { ville: 'Nice' });
-  const mk = (n, { referent = null, par = [CORALIE.email], quoi = 'point du mois', le = plus(-1) } = {}) => {
+  const mk = (n, { referent = null, par = [CORALIE.email], quoi = 'rappeler comme convenu', le = plus(-1) } = {}) => {
     const tel = `04930001${String(n).padStart(2, '0')}`;
-    const f = Records.create('AgentImmo', { nom: `Agent ${n}`, telephones: [tel], referent, prochaine: { le, quoi } });
+    // Des agents déjà eus et intéressés (B) : leur relance datée reste due (10 déc. 2026, niveaux A/B/C).
+    const f = Records.create('AgentImmo', { nom: `Agent ${n}`, telephones: [tel], referent, prochaine: { le, quoi }, statut: 'en_discussion', dernier_contact_le: `${plus(-20)}T10:00:00Z` });
     const a = Records.create('AgenceProspect', { liste_id: liste.id, nom: `Agence ${n}`, telephone: tel, carnet_id: f.id, sources: ['Google Maps'] });
     for (const p of par) Records.create('AppelAgent', { agent_id: f.id, agence_id: a.id, etat: 'valide', le: `${plus(-20)}T10:00:00Z`, par: p, issue: 'pas_de_murs' });
     return { f, a };
   };
-  const coralie = Array.from({ length: 7 }, (_, i) => mk(i + 1, { referent: CORALIE.email }));
+  const coralie = Array.from({ length: M.PAR_JOUR + 2 }, (_, i) => mk(i + 1, { referent: CORALIE.email }));
   const maxime = mk(20, { referent: MAXIME.email, par: [MAXIME.email] });
   const partage = mk(30, { par: [CORALIE.email, MAXIME.email] });
   const engagement = mk(40, { par: [CORALIE.email], quoi: "faire le point sur le mandat annoncé : comme convenu", le: plus(-2) });
 
   const r = await M.mesRelances(CORALIE, { maintenantD: MAINTENANT });
-  assert.equal(r.lot.length, 5);
+  assert.equal(r.lot.length, M.PAR_JOUR);
   assert.equal(r.lot[0].agent_id, engagement.f.id, "l'engagement daté d'abord");
   assert.ok(!r.lot.some((x) => x.agent_id === maxime.f.id), "jamais l'agent de Maxime");
-  assert.equal(r.restantes, 3, '8 à moi, 5 dans le lot');
+  assert.equal(r.restantes, 3, 'trois de plus que le lot');
   assert.equal(r.questions_total, 1);
   assert.equal(r.questions[0].agent_id, partage.f.id);
   assert.deepEqual(r.questions[0].autres, ['Maxime']);
@@ -83,12 +87,12 @@ test("mes relances : seulement les miennes, cinq figées dans la journée, « 5 
   // Les quatre autres faites : « Bravo », toujours cinq.
   for (const x of r.lot.filter((_, i) => i !== 1)) Records.create('AppelAgent', { agent_id: x.agent_id, agence_id: x.agence_id, etat: 'valide', le: MAINTENANT.toISOString(), par: CORALIE.email, issue: 'pas_de_murs' });
   const fini = await M.mesRelances(CORALIE, { maintenantD: MAINTENANT });
-  assert.equal(fini.lot.length, 5);
+  assert.equal(fini.lot.length, M.PAR_JOUR);
   assert.equal(fini.terminees, true);
 
   // « 5 de plus » : le reste arrive.
   const r3 = await M.cinqDePlus(CORALIE, { maintenantD: MAINTENANT });
-  assert.equal(r3.lot.length, 8);
+  assert.equal(r3.lot.length, M.PAR_JOUR + 3);
   assert.equal(r3.restantes, 0);
 
   // Maxime ne voit que le sien, et la même question.
@@ -140,40 +144,40 @@ test('pour reprendre : le mail resté sans réponse, ce qui était convenu, écr
 test('supprimer une relance de la carte : elle sort, rien ne la remplace ; Annuler la remet', async () => {
   const liste = Records.create('ListeAgences', { ville: 'Lyon' });
   const JULES = { email: 'jules.b@klocka.immo', role: 'admin' };
-  const fs_ = Array.from({ length: 6 }, (_, i) => {
+  const fs_ = Array.from({ length: M.PAR_JOUR + 1 }, (_, i) => {
     const tel = `04780002${String(i).padStart(2, '0')}`;
-    const f = Records.create('AgentImmo', { nom: `Lyon ${i}`, telephones: [tel], referent: JULES.email, prochaine: { le: plus(-1 - i), quoi: 'point du mois' } });
+    const f = Records.create('AgentImmo', { nom: `Lyon ${i}`, telephones: [tel], referent: JULES.email, prochaine: { le: plus(-1 - i), quoi: 'rappeler comme convenu' }, statut: 'en_discussion', dernier_contact_le: `${plus(-20)}T10:00:00Z` });
     Records.create('AgenceProspect', { liste_id: liste.id, nom: `Agence Lyon ${i}`, telephone: tel, carnet_id: f.id });
     return f;
   });
   const r = await M.mesRelances(JULES, { maintenantD: MAINTENANT });
-  assert.equal(r.lot.length, 5);
+  assert.equal(r.lot.length, M.PAR_JOUR);
   const vise = r.lot[0];
   const s = await M.supprimerRelance(vise.cle, JULES, { maintenantD: MAINTENANT });
   assert.equal(s.ok, true);
   assert.equal(Records.get('AgentImmo', vise.agent_id).prochaine, null);
   const r2 = await M.mesRelances(JULES, { maintenantD: MAINTENANT });
-  assert.equal(r2.lot.length, 4, 'pas remplacée');
+  assert.equal(r2.lot.length, M.PAR_JOUR - 1, 'pas remplacée');
   assert.ok(!r2.lot.some((x) => x.cle === vise.cle));
   assert.equal((await M.supprimerRelance(vise.cle, JULES, { maintenantD: MAINTENANT })).ok, false, 'déjà supprimée');
   assert.equal((await M.supprimerRelance('inconnue', JULES, { maintenantD: MAINTENANT })).ok, false);
   M.remettreRelance(s.avant, JULES);
   const f = Records.get('AgentImmo', vise.agent_id);
-  assert.equal(f.prochaine.quoi, 'point du mois');
+  assert.equal(f.prochaine.quoi, 'rappeler comme convenu');
   assert.ok(!(f.journal || []).some((j) => j.texte === 'Retiré des relances'));
   const r3 = await M.mesRelances(JULES, { maintenantD: MAINTENANT });
   assert.equal(r3.lot[0].cle, vise.cle, 'revenue à sa place');
-  assert.equal(r3.lot.length, 5);
+  assert.equal(r3.lot.length, M.PAR_JOUR);
   void fs_;
 });
 
 test("« Pas à moi » : l'agent n'est plus à moi, sa place se remplit, il va à l'autre qui l'a appelé ; Annuler le remet", async () => {
   // Un référent qui a dit non ne fait plus foi.
   assert.equal(M.proprietaireDe({ fiche: { referent: CORALIE.email, pas_a_moi: [CORALIE.email] }, appels: [{ par: MAXIME.email, le: '1' }] }).qui, MAXIME.email);
-  // Les six agents de Lyon de Jules (test d'avant) : cinq dans son lot, un qui attend.
+  // Les agents de Lyon de Jules (test d'avant) : un lot plein, un qui attend.
   const JULES = { email: 'jules.b@klocka.immo', role: 'admin' };
   const r = await M.mesRelances(JULES, { maintenantD: MAINTENANT });
-  assert.equal(r.lot.length, 5);
+  assert.equal(r.lot.length, M.PAR_JOUR);
   const vise = r.lot[1];
   Records.create('AppelAgent', { agent_id: vise.agent_id, agence_id: vise.agence_id, etat: 'valide', le: `${plus(-30)}T10:00:00Z`, par: MAXIME.email, issue: 'pas_de_murs' });
   const p = M.pasAMoi(vise.cle, JULES, { maintenantD: MAINTENANT });
@@ -183,7 +187,7 @@ test("« Pas à moi » : l'agent n'est plus à moi, sa place se remplit, il va �
   assert.deepEqual(f.pas_a_moi, [JULES.email]);
   const r2 = await M.mesRelances(JULES, { maintenantD: MAINTENANT });
   assert.ok(!r2.lot.some((x) => x.cle === vise.cle), 'sortie de mon lot');
-  assert.equal(r2.lot.length, 5, 'sa place remplie par la suivante');
+  assert.equal(r2.lot.length, M.PAR_JOUR, 'sa place remplie par la suivante');
   const ctx = { fiche: f, agence: Records.get('AgenceProspect', vise.agence_id), appels: Records.list('AppelAgent').filter((x) => x.agent_id === vise.agent_id) };
   assert.equal(M.proprietaireDe(ctx).qui, MAXIME.email, "à Maxime, qui l'a appelé");
   assert.equal(M.pasAMoi(vise.cle, JULES, { maintenantD: MAINTENANT }).ok, false, 'plus dans mon lot');
@@ -196,8 +200,42 @@ test("« Pas à moi » : l'agent n'est plus à moi, sa place se remplit, il va �
 test("les relances d'après : cinq par jour ouvré, jamais avant leur date", () => {
   // Le vendredi 4 déc. 2026 : le jour d'après est le lundi 7.
   const dues = Array.from({ length: 6 }, (_, i) => ({ cle: `d${i}`, le: '2026-11-20' }));
-  const r = M.repartirParJour([...dues, { cle: 'v1', le: '2026-12-08' }, { cle: 'v2', le: '2026-12-12' }], '2026-12-04');
+  const r = M.repartirParJour([...dues, { cle: 'v1', le: '2026-12-08' }, { cle: 'v2', le: '2026-12-12' }], '2026-12-04', 5);
   assert.deepEqual(r.map((x) => x.prevu), ['2026-12-07', '2026-12-07', '2026-12-07', '2026-12-07', '2026-12-07', '2026-12-08', '2026-12-08', '2026-12-14']);
   assert.deepEqual(r.slice(5).map((x) => x.cle), ['d5', 'v1', 'v2']);
   assert.deepEqual(M.repartirParJour([], '2026-12-04'), []);
+});
+
+test("le calendrier remonte le temps : les appels de chacun, jour par jour, avec l'agent retrouvé par son nom", async () => {
+  const f = Records.create('AgentImmo', { nom: 'Lucien Passé', agence: 'Agence Hier', ville: 'Lyon' });
+  const il_y_a = (n) => { const d = new Date(`${JOUR}T10:00:00Z`); d.setUTCDate(d.getUTCDate() - n); return d; };
+  const jourDe = (d) => d.toLocaleDateString('fr-CA', { timeZone: 'Europe/Paris' });
+  const vieux = il_y_a(40);
+  Records.create('AppelAgent', { agent: 'lucien  passé', par: MAXIME.email, le: vieux.toISOString(), etat: 'valide', issue: 'pas_de_murs' });
+  Records.create('AppelAgent', { agent: 'Essai', par: MAXIME.email, le: vieux.toISOString(), etat: 'valide', essai: true });
+  const mois = jourDe(vieux).slice(0, 7);
+  const c = await M.calendrier(CORALIE, { maintenantD: MAINTENANT, mois });
+  assert.equal(c.debut, `${mois}-01`);
+  const j = c.jours.find((x) => x.jour === jourDe(vieux));
+  assert.equal(j.appels.length, 1, 'sans les essais');
+  assert.equal(j.appels[0].agent_id, f.id, 'retrouvé par son nom');
+  assert.equal(j.appels[0].par, 'Maxime');
+  assert.equal(j.appels[0].moi, false);
+  assert.equal(j.appels[0].issue, "Pas de bien pour l'instant");
+  assert.equal(j.faits, 0, 'les miens seulement dans le chiffre');
+  // Plus loin qu'un an : on s'arrête à un an.
+  const loin = await M.calendrier(CORALIE, { maintenantD: MAINTENANT, mois: '2000-01' });
+  assert.ok(loin.debut > '2000-01-01');
+});
+
+test("le calendrier montre aussi les relances du jour des autres, en lecture, avec leur prénom", async () => {
+  Records.create('LotRelances', { par: NORA.email, jour: JOUR, items: [{ cle: 'autre-1', nom: 'Agent de Nora', motif: { cle: 'agent_a', libelle: 'Agent A' } }, { cle: 'autre-2', nom: 'Retiré', supprimee: true }] });
+  const c = await M.calendrier(CORALIE, { maintenantD: MAINTENANT });
+  const j = c.jours.find((x) => x.jour === JOUR);
+  const x = j.items.find((y) => y.cle === 'autre-1');
+  assert.ok(x, 'la relance de Nora est là');
+  assert.equal(x.moi, false);
+  assert.equal(x.par, 'Nora');
+  assert.ok(!j.items.some((y) => y.cle === 'autre-2'), 'sans les retirées');
+  assert.ok(j.items.filter((y) => y.moi).every((y) => y.par === 'Coralie'));
 });

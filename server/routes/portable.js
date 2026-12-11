@@ -46,7 +46,7 @@ export function monterPortable(app) {
   }));
   app.post('/api/portable/sms', wrap(async (req, res) => {
     const user = equipe(req, res); if (!user) return;
-    const r = await (await P()).smsAuPortable(user, { telephone: req.body?.telephone, qui: req.body?.qui, essai: req.body?.essai === true });
+    const r = await (await P()).smsAuPortable(user, { telephone: req.body?.telephone, qui: req.body?.qui, essai: req.body?.essai === true, motif: req.body?.motif === 'sans_reponse' ? 'sans_reponse' : null });
     if (!r.ok) return res.status(400).json({ error: r.error });
     ok(res, r);
   }));

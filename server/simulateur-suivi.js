@@ -10,6 +10,10 @@
 // La présence (10 déc. 2026, Jules : « la notification reste tant qu'il reste sur la page et est actif ») : la page
 // envoie un pouls toutes les 5 secondes tant qu'elle est visible ; il est gardé en mémoire, et la base n'est écrite
 // qu'une fois toutes les 30 secondes. Sans pouls actif depuis 20 secondes, le client n'est plus « là ».
+//
+// Les lieux (10 déc. 2026, Jules : « dans le projet, voir sur quel onglet il a passé le plus de temps » ; « surtout le
+// module de comparaison ») : la même session suit le simulateur, la page d'un projet (le temps par onglet) et la
+// comparaison de projets (ceux qu'il compare, celui qu'il préfère). `lieu` : simulateur | projet | comparaison.
 
 import { Records } from './db.js';
 
@@ -33,6 +37,9 @@ function trouver(id) {
 // --- Les réglages changés (10 déc. 2026, Jules : « on voit les chiffres qu'il change ») ---
 
 /** Les réglages du simulateur qu'on raconte, avec leur nom à l'écran (SimControlRail) et leur unité. */
+export const LIEUX = new Set(['simulateur', 'projet', 'comparaison']);
+const lieuDe = (l) => (LIEUX.has(l) ? l : 'simulateur');
+
 export const REGLAGES = {
   prixBienFAI: ['Prix FAI', '€'],
   prixBienNegocie: ['Prix négocié', '€'],
@@ -104,7 +111,7 @@ function poser(s, user, patch = {}) {
     // Les visites : combien de sessions ce client a déjà ouvertes (une fois, à son arrivée).
     let visites = 1;
     try { visites = s.par ? Records.filter(ENTITE, { par: s.par }).length : 1; } catch { /* une base qui hésite ne coupe pas le suivi */ }
-    p = { session: cle, id: s.id, par: s.par, nom: s.nom, projet: s.projet, ouverte_le: s.ouverte_le, visites, actif_s: Number(s.actif_s) || 0, temps_vues: { ...(s.temps_vues || {}) }, vu_ms: 0, actif_ms: 0, ecrit_ms: Date.now(), vue: null, dernier: null };
+    p = { session: cle, id: s.id, par: s.par, nom: s.nom, projet: s.projet, projet_id: s.projet_id || null, lieu: lieuDe(s.lieu), ouverte_le: s.ouverte_le, visites, actif_s: Number(s.actif_s) || 0, temps_vues: { ...(s.temps_vues || {}) }, vu_ms: 0, actif_ms: 0, ecrit_ms: Date.now(), vue: null, dernier: null };
     PRESENCE.set(cle, p);
   }
   Object.assign(p, patch);
@@ -120,7 +127,7 @@ function ecrire(p, { force = false } = {}) {
 }
 
 /** L'ouverture du simulateur ou le passage à une vue (Graphiques, Revente…). */
-export function noterActivite(user, { session, type = 'vue', vue = null, projet = null } = {}) {
+export function noterActivite(user, { session, type = 'vue', vue = null, projet = null, projet_id = null, lieu = null } = {}) {
   if (!estSuivi(user) || !session) return null;
   const le = maintenant();
   const s = trouver(session);
@@ -128,7 +135,8 @@ export function noterActivite(user, { session, type = 'vue', vue = null, projet 
     const cree = Records.create(ENTITE, {
       session: cleSession(session), par: user.email || null, nom: user.full_name || user.email || 'Un client',
       role: user.role || 'client', projet: projet ? String(projet).slice(0, 160) : null,
-      ouverte_le: le, vu_le: le, actif_s: 0, vues: vue ? [{ vue, le }] : [], reglages: [], messages: [],
+      projet_id: projet_id ? String(projet_id).slice(0, 80) : null, lieu: lieuDe(lieu),
+      ouverte_le: le, vu_le: le, actif_s: 0, vues: vue ? [{ vue, le }] : [], reglages: [], messages: [], comparaisons: [],
     });
     poser(cree, user, { vue, vu_ms: Date.now(), actif_ms: Date.now() });
     return cree;
@@ -143,11 +151,11 @@ export function noterActivite(user, { session, type = 'vue', vue = null, projet 
  * Le pouls de la page, toutes les 5 secondes tant qu'elle est visible. `actif` : le client a bougé la souris, tapé ou
  * fait défiler dans les 2 dernières minutes. Le temps actif s'additionne entre deux pouls actifs proches.
  */
-export function pouls(user, { session, actif = true, vue = null, projet = null } = {}) {
+export function pouls(user, { session, actif = true, vue = null, projet = null, projet_id = null, lieu = null } = {}) {
   if (!estSuivi(user) || !session) return null;
   let p = presenceDe(session);
   if (!p) {
-    const s = trouver(session) || noterActivite(user, { session, type: 'ouverture', vue, projet });
+    const s = trouver(session) || noterActivite(user, { session, type: 'ouverture', vue, projet, projet_id, lieu });
     if (!s) return null;
     p = poser(s, user);
   }
@@ -159,13 +167,14 @@ export function pouls(user, { session, actif = true, vue = null, projet = null }
       p.actif_s += ecart;
       // Le temps par onglet (10 déc. 2026, Jules : « voir sur quel onglet il a passé le plus de temps ») : l'écart va à
       // l'onglet ouvert pendant cet écart.
-      const ou = p.vue || 'graphiques';
+      const ou = p.vue || (p.lieu === 'simulateur' ? 'graphiques' : p.lieu);
       p.temps_vues[ou] = (p.temps_vues[ou] || 0) + ecart;
     }
     p.actif_ms = t;
   }
   p.vu_ms = t;
   if (vue) p.vue = vue;
+  if (projet && projet !== p.projet && p.lieu === 'comparaison') p.projet = String(projet).slice(0, 160);
   ecrire(p);
   return p;
 }
@@ -192,6 +201,27 @@ export function noterReglages(user, session, changements = []) {
   return maj;
 }
 
+/**
+ * La comparaison de projets : ceux qu'il met côte à côte, celui qu'il préfère (ou plus aucun). `projets` et `prefere` :
+ * { id, titre }. Gardé dans la session (le fil de Suivi) ; la préférence va aussi sur son compte (la route).
+ */
+export function noterComparaison(user, session, { projets = [], prefere, rendezVous = false } = {}) {
+  if (!estSuivi(user) || !session) return null;
+  const s = trouver(session) || noterActivite(user, { session, type: 'ouverture', lieu: 'comparaison' });
+  if (!s) return null;
+  const le = maintenant();
+  const titres = (Array.isArray(projets) ? projets : []).slice(0, 6).map((x) => String(x?.titre || '').slice(0, 120)).filter(Boolean);
+  const e = { le, projets: titres };
+  if (prefere !== undefined) e.prefere = prefere ? String(prefere.titre || '').slice(0, 120) : null;
+  if (rendezVous) e.rendez_vous = true;
+  const texte = rendezVous ? `Demande un rendez-vous pour en parler (${titres.join(', ')})`
+    : prefere ? `Préfère ${e.prefere}${titres.length > 1 ? ` (face à ${titres.filter((t) => t !== e.prefere).join(', ')})` : ''}`
+      : prefere === null ? 'Retire sa préférence' : `Compare ${titres.join(', ')}`;
+  const maj = Records.update(ENTITE, s.id, { vu_le: le, comparaisons: [...(s.comparaisons || []), { ...e, texte }].slice(-100), ...(titres.length ? { projet: titres.join(' · ').slice(0, 160) } : {}) });
+  poser(maj, user, { dernier: { type: 'comparaison', texte, le }, vu_ms: Date.now(), ...(titres.length ? { projet: titres.join(' · ').slice(0, 160) } : {}) });
+  return maj;
+}
+
 /** Un échange avec l'IA du simulateur, gardé mot pour mot. */
 export function noterEchange(user, session, question, reponse) {
   if (!estSuivi(user) || !session) return null;
@@ -210,7 +240,7 @@ export function presentsParmi(presences, t = Date.now()) {
   return [...presences]
     .filter((p) => t - (p.actif_ms || 0) < PRESENT_MS && t - (p.vu_ms || 0) < PRESENT_MS)
     .sort((a, b) => String(a.ouverte_le).localeCompare(String(b.ouverte_le)))
-    .map((p) => ({ session: p.session, nom: p.nom, par: p.par, projet: p.projet, ouverte_le: p.ouverte_le, visites: p.visites, actif_s: Math.round(p.actif_s), vue: p.vue, dernier: p.dernier }));
+    .map((p) => ({ session: p.session, nom: p.nom, par: p.par, projet: p.projet, projet_id: p.projet_id || null, lieu: p.lieu || 'simulateur', ouverte_le: p.ouverte_le, visites: p.visites, actif_s: Math.round(p.actif_s), vue: p.vue, dernier: p.dernier }));
 }
 
 /** Pour la notification de l'équipe : les clients sur le simulateur en ce moment. */

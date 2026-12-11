@@ -1,10 +1,10 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { base44 } from "@/api/base44Client";
 import { useUser } from "@/components/providers/UserProvider";
 import { createPortal } from "react-dom";
 import { motion } from "framer-motion";
-import { ArrowLeftRight, ChartNoAxesColumnIncreasing, Eye, SlidersHorizontal, Sparkles, TrendingUp } from "lucide-react";
+import { ArrowLeftRight, ChartNoAxesColumnIncreasing, SlidersHorizontal, Sparkles, TrendingUp } from "lucide-react";
 import { useSuiviSimulateur } from "@/lib/suivi-simulateur";
+import BandeauObservation from "@/components/suivi/BandeauObservation";
 import SimReglagesMobile from "./SimReglagesMobile";
 import SimKpiRow from "./SimKpiRow";
 import SimBudgetDonut from "./SimBudgetDonut";
@@ -69,10 +69,6 @@ export default function SimulateurCadre({ rail, compact = false, railOuvert = fa
   const vueAvantIA = useRef("graphiques");
   if (vue && vue !== "ia") vueAvantIA.current = vue;
   const choisirVue = (id) => onVue(id === "ia" && vue === "ia" ? vueAvantIA.current : id);
-  useEffect(() => {
-    if (!suivi) return;
-    base44.request("POST", "/api/simulateur/activite", { body: { session: session.current, type: "vue", vue, projet: nomProjet || contexteIA?.projet || contexteIA?.adresse || null } }).catch(() => {});
-  }, [suivi, vue]);
   // Le pouls, les réglages changés, le départ et l'écran en direct (10 déc. 2026, src/lib/suivi-simulateur.js). `observe` :
   // les prénoms des admins qui regardent et ont choisi de prévenir le client (Paramètres > Suivi), vide sinon.
   const observe = useSuiviSimulateur({ actif: suivi, session: session.current, vue, projet: nomProjet || contexteIA?.projet || contexteIA?.adresse || null, parametres });
@@ -116,15 +112,7 @@ export default function SimulateurCadre({ rail, compact = false, railOuvert = fa
   return (
     <div className={`${className} ${titreAGauche ? "k-sim-titre-haut" : ""}`}>
       {colonne}
-      {observe.length > 0 && typeof document !== "undefined" && createPortal(
-        <div role="status" className="pointer-events-none fixed bottom-5 left-1/2 z-[70] -translate-x-1/2 duration-300 animate-in fade-in slide-in-from-bottom-2 max-md:bottom-24">
-          <span className="inline-flex h-9 items-center gap-2 rounded-full border border-bord-doux bg-surface-pleine px-4 text-[13.5px] text-encre shadow-[0_10px_30px_rgb(0_0_0/0.18)]">
-            <Eye className="h-4 w-4 text-ardoise" />
-            {observe.length > 1 ? `${observe.slice(0, -1).join(", ")} et ${observe[observe.length - 1]} regardent votre écran` : `${observe[0]} regarde votre écran`}
-          </span>
-        </div>,
-        document.body,
-      )}
+      <BandeauObservation noms={observe} />
       <div data-zone="listes" className="k-sim flex min-h-0 items-stretch gap-4">
         {!compact && (
           <>

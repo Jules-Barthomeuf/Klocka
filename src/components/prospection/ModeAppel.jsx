@@ -4,7 +4,7 @@ import CeQueKlockaSait from "@/components/layer/CeQueKlockaSait";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Briefcase, Building2, Check, ChevronDown, ExternalLink, Link2, Loader2, Mail, Mic, MoreHorizontal, PanelRight, Phone, PhoneMissed, PhoneOff, Sparkles, Square, Trash2, X } from "lucide-react";
 import { base44 } from "@/api/base44Client";
-import { coordonneesAuPortable, demandeCoordonnees, numeroAuPortable } from "@/lib/portable";
+import { coordonneesAuPortable, demandeCoordonnees, numeroAuPortable, smsSansReponseAuPortable } from "@/lib/portable";
 import { toast } from "@/components/ui/avis";
 import { useDictee, versWav } from "@/lib/dictee";
 import { garder, enAttente, retirer, erreurReseau } from "@/lib/file-hors-ligne";
@@ -449,7 +449,7 @@ function FicheAppel({ a, relances, essai, choisi, onChoisir, onMicro, resumeEnCo
   if (!enLigne) return <CarteAvantAppel a={a} contacts={contacts} standard={standard} choisi={choisi} onChoisir={onChoisir} histo={histo} essai={essai} onMicro={onMicro} onPasser={onPasser} passerEnCours={passerEnCours} onSupprimer={onSupprimer} onRetour={onRetour} onSupprimerRelance={onSupprimerRelance} onFait={onFait} onSansConversation={onSansConversation} occupe={resumeEnCours} siteLe={siteLe} droite={droite} rang={rang} />;
   // Pendant l'appel : la carte en ligne, partagée avec l'appel enregistré depuis l'assistant (CarteEnLigne, 2 déc. 2026).
   return (
-    <CarteEnLigne titre={nomLisible(a.nom)} sur={relances ? `Relances${a.ville ? ` · ${a.ville}` : ""}` : null}
+    <CarteEnLigne titre={nomLisible(a.titre || a.nom)} sur={relances ? `Relances${a.ville ? ` · ${a.ville}` : ""}` : null}
       personne={personne?.nom ? `${nomLisible(personne.nom)}${personne.fonction ? `, ${personne.fonction.charAt(0).toLowerCase()}${personne.fonction.slice(1)}` : ""}` : null}
       alertes={[a.raison, a.reseau].filter(Boolean)} duree={enLigne?.duree || 0} onRaccrocher={enLigne.onRaccrocher} onAnnuler={enLigne.onAnnuler}
       milieu={enLigne.milieu} droite={enLigne.droite} pied={enLigne.pied} />
@@ -727,7 +727,14 @@ const dateLisible = (q) => { const m = /^(\d{1,2})\/(\d{1,2})/.exec(String(q || 
 // `onFermer` : la croix en haut à droite pendant l'appel (4 déc. 2026, Jules : « comme avant ») : l'appel s'annule, rien
 // n'est noté, on revient à la carte d'avant l'appel.
 export function EnteteAgence({ a, standard = null, nbContacts = 0, rang = null, sur = null, actions, pastillesEnPlus = null, pastillesFin = null, dernierAppel = undefined, sansPastilles = false, alertes = [], onFermer = null }) {
-  const [nom, ...activite] = String(nomLisible(a.nom) || "").split(/\s+-\s+/);
+  const [nomAgence, ...activite] = String(nomLisible(a.nom) || "").split(/\s+-\s+/);
+  // Une relance porte le nom de l'agent qu'on appelle, pas celui de son agence (11 déc. 2026, Jules : « j'ai cliqué sur
+  // François et la carte titre c'est son agence ; on appelle des agents ») ; l'agence passe dans la ligne du haut.
+  const nom = nomLisible(a.titre) || nomAgence;
+  const agenceEnPlus = a.titre && nomLisible(a.titre) !== nomAgence ? nomAgence : null;
+  // Le niveau d'une relance en filigrane, à la place du rang (11 déc. 2026, Jules : « remplace le chiffre derrière dans la
+  // carte par A, B ou C »).
+  const niveau = ["A", "B", "C"].includes(a.niveau || a.relance?.niveau) ? (a.niveau || a.relance?.niveau) : null;
   const ville = a.ville || String(a.lieu || "").split(" · ")[0] || null;
   // L'état, sauf « Déjà en contact » (1er déc. 2026, Jules : « enlève le truc Déjà en contact »).
   const etat0 = a.statut?.libelle || a.badge || null;
@@ -737,7 +744,7 @@ export function EnteteAgence({ a, standard = null, nbContacts = 0, rang = null, 
   // Les pastilles sur une ligne (4 déc. 2026, Jules) : les collaborateurs, l'état (à défaut, le dernier appel) ; la spécialité passe dans la ligne du haut (« Agence 18 sur 98 · Rennes · Immobilier d'entreprise »).
   const pastilles = [nbContacts ? `${nbContacts} collaborateur${nbContacts > 1 ? "s" : ""}` : null, etat || quand].filter(Boolean);
   const specialite = activite.join(" - ") || null;
-  const ligneHaut = [sur || (rang ? `Agence ${rang.n} sur ${rang.total}` : null), sur ? null : ville, sur ? null : specialite].filter(Boolean).join(" · ");
+  const ligneHaut = [sur || (rang ? `Agence ${rang.n} sur ${rang.total}` : null), sur ? null : ville, sur ? null : specialite, agenceEnPlus].filter(Boolean).join(" · ");
   return (
     <section aria-label="Agence en cours" className="k-entree relative z-[5] flex flex-wrap items-center justify-between gap-7 rounded-carte border border-card-border bg-panel px-8 py-[34px] max-md:px-5 max-md:py-6">
       {onFermer && (
@@ -770,7 +777,7 @@ export function EnteteAgence({ a, standard = null, nbContacts = 0, rang = null, 
       {/* Toute la hauteur de la carte (6 déc. 2026, Jules : « le chiffre prend toute la hauteur de sa carte ») : la carte
           est un conteneur, le corps fait 143 % de sa hauteur et l'interligne 0,7 (la hauteur d'un chiffre en DM Sans), si
           bien que le chiffre va du haut au bas de la carte. */}
-      {rang && <span aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden rounded-carte max-md:hidden" style={{ containerType: "size" }}><Filigrane className="left-[40%] top-0" style={{ fontSize: "143cqh", lineHeight: 0.7 }}>{rang.filigrane || rang.n}</Filigrane></span>}
+      {(niveau || rang) && <span aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden rounded-carte max-md:hidden" style={{ containerType: "size" }}><Filigrane className="left-[40%] top-0" style={{ fontSize: "143cqh", lineHeight: 0.7 }}>{niveau || rang.filigrane || rang.n}</Filigrane></span>}
       <div className="relative z-[1] flex flex-wrap items-end gap-2.5 max-md:w-full max-md:flex-nowrap max-md:justify-between max-md:gap-0">{actions}</div>
     </section>
   );
@@ -837,10 +844,10 @@ function EnteteEtCorps({ a, contacts, standard, choisi, onChoisir, histo, essai,
   // Le corps prend toute la hauteur qui reste : le bas de Résumé et de Collaborateurs tombe sur celui de Relances du jour.
   const corps = (
     <div className="flex flex-auto flex-col gap-4">
-      <CorpsAgence a={a} contacts={contacts} standard={standard} choisi={choisi} onChoisir={onChoisir} histo={histo} essai={essai} occupe={occupe} siteLe={siteLe} sansLiens />
+      <CorpsAgence a={a} contacts={contacts} standard={standard} choisi={choisi} onChoisir={onChoisir} histo={histo} essai={essai} occupe={occupe} siteLe={siteLe} sansLiens historiqueACote={droite?.historiqueACote || null} />
     </div>
   );
-  if (!droite) return <div className="flex flex-col gap-8">{entete}{corps}</div>;
+  if (!droite || droite.historiqueACote) return <div className="flex flex-col gap-8">{entete}{corps}</div>;
   // Hors relances (7 déc. 2026, Jules : « une colonne », deux listes) : la colonne a la hauteur de la carte principale et du
   // corps réunis, jamais l'inverse (elle est hors du flux) ; sous xl, elle passe après le corps.
   if (droite.seule) {
@@ -982,7 +989,7 @@ function AppelEnCours({ a, rang = null, relances = false, courante = null, apres
 
 /** Le menu « Plus » sous son rond : une carte pleine, les choix en lignes, Supprimer en `alerte`. */
 // `titre` : une petite étiquette grise en tête (« Issue de l'appel ») ; un choix `separe` passe sous un trait.
-function MenuPlus({ choix, onFermer, titre = null }) {
+export function MenuPlus({ choix, onFermer, titre = null }) {
   return (
     <div role="menu" aria-label={titre || "Plus"} className="absolute right-0 top-[84px] z-30 flex min-w-[220px] flex-col rounded-[18px] border border-card-border bg-panel-solid p-1.5 shadow-[0_18px_44px_rgb(0_0_0/0.5)] duration-150 animate-in fade-in-0">
       {titre && <span className="px-3 pb-1 pt-2 text-[12px] text-ardoise">{titre}</span>}
@@ -1025,7 +1032,7 @@ export function LiensAgence({ a, avecMots = false }) {
  * à la planche de la nouvelle page Prospection (Jules : « résumé IA et collaborateurs dans la même carte, présentés
  * comme dans la prospection actuellement »).
  */
-export function CorpsAgence({ a, contacts, standard = null, choisi = null, onChoisir = () => {}, histo = [], essai = false, onSansConversation = null, occupe = false, siteLe = null, sansLiens = false, resumeRemplace = null }) {
+export function CorpsAgence({ a, contacts, standard = null, choisi = null, onChoisir = () => {}, histo = [], essai = false, onSansConversation = null, occupe = false, siteLe = null, sansLiens = false, resumeRemplace = null, historiqueACote = null }) {
   const resume = useQuery({
     // Relu quand le site de l'agence vient d'être lu : le résumé dit alors ses villes, sa taille, ses offres.
     ...requeteResume(a.id, siteLe),
@@ -1061,9 +1068,9 @@ export function CorpsAgence({ a, contacts, standard = null, choisi = null, onCho
     // Refonte « tableau de bord » (4 déc. 2026, maquette Klocka-page-prospection) : « Résumé IA » (35 %) et
     // « Collaborateurs » (65 %), deux cartes du design system, leur titre au-dessus ; le résumé prend la hauteur des
     // collaborateurs et défile dedans. Les pastilles et le dernier appel sont passés dans l'en-tête.
-    return (
-      <div className="flex flex-auto flex-wrap items-stretch gap-4">
-        <ResumeEtReprise a={a} resume={resume} />
+    // La page Relances (11 déc. 2026, Jules : « le résumé IA et l'historique sur la même ligne, sous la carte du titre ») :
+    // `historiqueACote` pose l'historique à côté du résumé, et les collaborateurs passent dessous.
+    const collaborateurs = (
         <section className="flex min-w-0 flex-[65_1_0] flex-col gap-3 max-md:min-w-full md:min-w-[440px]">
           <div className="flex items-baseline justify-between px-1">
             <h3 className="k-section-titre m-0">Collaborateurs</h3>
@@ -1100,6 +1107,23 @@ export function CorpsAgence({ a, contacts, standard = null, choisi = null, onCho
             )}
           </div>
         </section>
+    );
+    if (historiqueACote) {
+      return (
+        <div className="flex flex-auto flex-col gap-6">
+          <div className="flex flex-wrap items-stretch gap-4">
+            <ResumeEtReprise a={a} resume={resume} />
+            {/* Le résumé et l'historique à la même largeur (11 déc. 2026, Jules : « historique beaucoup trop large »). */}
+            <div className="flex min-w-0 flex-[35_1_0] flex-col max-md:min-w-full md:min-w-[250px]">{historiqueACote}</div>
+          </div>
+          {collaborateurs}
+        </div>
+      );
+    }
+    return (
+      <div className="flex flex-auto flex-wrap items-stretch gap-4">
+        <ResumeEtReprise a={a} resume={resume} />
+        {collaborateurs}
       </div>
     );
   }
@@ -1330,7 +1354,7 @@ function FenetreSupprimer({ nom, onFermer, onConfirmer }) {
   );
 }
 
-export default function ModeAppel({ relances = false, relance = null, onSuivante = null, onRetour = null, onSupprimerRelance = null, essaiSeul = false, entete = null, listeInitiale = null, relancesDues = null, onApresAppel = null, aRelancer = null }) {
+export default function ModeAppel({ relances = false, relance = null, onSuivante = null, onRetour = null, onSupprimerRelance = null, essaiSeul = false, entete = null, listeInitiale = null, relancesDues = null, onApresAppel = null, aRelancer = null, pageRelances = false, onEcran = null }) {
   // `essaiSeul` (page Relances, 8 oct. 2026) : seulement le mode Essai, sans les villes, les relances d'abord.
   const [scenario, setScenario] = useState(null);
   // En essai, écrire pour de vrai dans Monday (8 oct. 2026) : oui par défaut, retenu dans le navigateur.
@@ -1341,6 +1365,10 @@ export default function ModeAppel({ relances = false, relance = null, onSuivante
   const nbDues = useQuery({ queryKey: ["relances"], queryFn: () => base44.request("GET", "/api/prospection/relances"), enabled: !!relancesDues || !!aRelancer, refetchInterval: 60_000 }).data?.lignes?.length || 0;
   const [sessions, setSessions] = useState({}); // onglet → { id, liste_id, ville, essai, debut }
   const [ecran, setEcran] = useState("fiche");
+  // La page Relances retire « À faire » pendant l'appel et la note d'après (11 déc. 2026, Jules).
+  const onEcranRef = useRef(onEcran);
+  onEcranRef.current = onEcran;
+  useEffect(() => { onEcranRef.current?.(ecran); }, [ecran]);
   const [passees, setPassees] = useState(() => new Set());
   const [prise, setPrise] = useState(null); // { agence_id, agent_id }
   const [rappel, setRappel] = useState(null); // l'agence d'un appel entrant, ou d'un appel resté sans issue
@@ -1591,7 +1619,10 @@ export default function ModeAppel({ relances = false, relance = null, onSuivante
   // complets) ; ceux de la file en attendant. La photo de la page équipe se pose sur chacun.
   const contacts = useMemo(() => avecPhotos(equipe.data?.contacts || a?.contacts || [], equipe.data?.photos || {}), [a?.contacts, equipe.data]);
   // La carte d'avant l'appel montre ces interlocuteurs ; pendant l'appel, la fiche reste celle de la file (17 nov. 2026).
-  const aCarte = useMemo(() => (a ? { ...a, contacts } : a), [a, contacts]);
+  // Le nom de l'agent appelé en titre d'une relance (11 déc. 2026, Jules) : celui de la ligne cliquée, sinon celui de sa fiche.
+  const titreRelance = relances ? (relance?.nom || a?.relance?.agent || null) : null;
+  const enPlusRelance = useMemo(() => (relances ? { ...(titreRelance ? { titre: titreRelance } : {}), ...(relance?.niveau ? { niveau: relance.niveau } : {}) } : {}), [relances, titreRelance, relance?.niveau]);
+  const aCarte = useMemo(() => (a ? { ...a, contacts, ...enPlusRelance } : a), [a, contacts, enPlusRelance]);
   const contactChoisi = contacts.find((x) => x.id === choisi) || contacts.find((x) => !x.standard) || contacts[0] || null;
   // Le nom de l'autre voix dans la transcription : la personne choisie, sinon « Interlocuteur ».
   const nomAutre = (contactChoisi && !contactChoisi.standard && nomLisible(contactChoisi.nom)) || "Interlocuteur";
@@ -1902,6 +1933,7 @@ export default function ModeAppel({ relances = false, relance = null, onSuivante
   };
   // Message laissé (13 oct. 2026, Jules) : rien à lire, l'issue est posée et les actions proposées s'ouvrent.
   const messageLaisse = () => {
+    smsSansReponse();
     finAppel.current = Date.now();
     clearInterval(chrono.current);
     couperMicro(false);
@@ -1910,7 +1942,11 @@ export default function ModeAppel({ relances = false, relance = null, onSuivante
     noter.mutate({ issue: "repondeur", simple: false });
   };
   // Avant l'appel (16 nov. 2026, Jules) : composé sans écoute, personne ou un répondeur ; l'agence est prise, l'issue posée.
+  // Il n'a pas décroché (11 déc. 2026, Jules) : le SMS « j'ai essayé de vous joindre » part en notification sur le portable,
+  // prêt à envoyer d'un tap ; rien ne part seul.
+  const smsSansReponse = () => { if (!session?.essai && numeroAppel) smsSansReponseAuPortable(numeroAppel, contactChoisi && !contactChoisi.standard ? contactChoisi.nom || a.nom : a.nom); };
   const sansConversation = (is) => {
+    if (is === "pas_de_reponse" || is === "repondeur") smsSansReponse();
     if (!prise || prise.agence_id !== a.id) prendre.mutate(a.id);
     finAppel.current = Date.now();
     clearInterval(chrono.current);
@@ -1921,6 +1957,7 @@ export default function ModeAppel({ relances = false, relance = null, onSuivante
   };
   // Pas de réponse (16 nov. 2026, maquette de Jules : « Rappeler plus tard ») : l'écoute s'efface, la relance se planifie.
   const pasDeReponse = () => {
+    smsSansReponse();
     finAppel.current = Date.now();
     clearInterval(chrono.current);
     couperMicro(true);
@@ -2389,7 +2426,7 @@ export default function ModeAppel({ relances = false, relance = null, onSuivante
                       onFait={relances && onSupprimerRelance && !session.essai ? faitRelance : null}
                       onSansConversation={session.essai && scenario !== LIBRE ? null : sansConversation}
                       rang={relances ? rangRelance : !rappel && c && onglet !== ESSAI ? { n: c.appelees + 1, total: c.agences - c.mortes } : null}
-                      droite={relances ? { haut: <RelancesRestantes courante={relance?.cle || null} />, bas: <HistoriqueRelance lignes={lignesHisto(a)} /> } : { seule: <ColonneDroite agences={agences} rang={c && onglet !== ESSAI && !rappel ? c.appelees + 1 : null} restantes={c && onglet !== ESSAI && !rappel ? Math.max(0, c.agences - c.mortes - c.appelees - 1) : null} /> }} />
+                      droite={relances && pageRelances ? { historiqueACote: <HistoriqueRelance lignes={lignesHisto(a)} enCarte nom={nomLisible(a.nom)} /> } : relances ? { haut: <RelancesRestantes courante={relance?.cle || null} />, bas: <HistoriqueRelance lignes={lignesHisto(a)} /> } : { seule: <ColonneDroite agences={agences} rang={c && onglet !== ESSAI && !rappel ? c.appelees + 1 : null} restantes={c && onglet !== ESSAI && !rappel ? Math.max(0, c.agences - c.mortes - c.appelees - 1) : null} /> }} />
                   )}
                   {/* Le paquet de cartes (17 nov. 2026) laisse la place à « Ensuite », à droite (1er déc. 2026). */}
                 </div>
@@ -2412,7 +2449,7 @@ export default function ModeAppel({ relances = false, relance = null, onSuivante
                 droite. Rien ne change dans ce que fait l'appel. */}
             {ecran === "appel" && a && (
               <>
-                <AppelEnCours a={a} relances={relances} courante={relance?.cle || null} apres={relances ? null : <><Ensuite agences={agences} rang={c && onglet !== ESSAI && !rappel ? c.appelees + 1 : null} restantes={c && onglet !== ESSAI && !rappel ? Math.max(0, c.agences - c.mortes - c.appelees - 1) : null} /></>} personne={contactChoisi && !contactChoisi.standard ? contactChoisi : null}
+                <AppelEnCours a={a ? { ...a, ...enPlusRelance } : a} relances={relances} courante={relance?.cle || null} apres={relances ? null : <><Ensuite agences={agences} rang={c && onglet !== ESSAI && !rappel ? c.appelees + 1 : null} restantes={c && onglet !== ESSAI && !rappel ? Math.max(0, c.agences - c.mortes - c.appelees - 1) : null} /></>} personne={contactChoisi && !contactChoisi.standard ? contactChoisi : null}
                   rang={relances ? rangRelance : !rappel && c && onglet !== ESSAI ? { n: c.appelees + 1, total: c.agences - c.mortes } : null}
                   duree={secondes} onRaccrocher={raccrocher} onAnnuler={annulerAppel} onPasDeReponse={pasDeReponse} onMessageLaisse={messageLaisse} onIssue={issueEnLigne} occupe={noter.isPending}
                   agences={agences} notes={notesAppel} setNotes={setNotesAppel} mots={notes ? motsTranscrits : 0}
@@ -2469,7 +2506,7 @@ export default function ModeAppel({ relances = false, relance = null, onSuivante
               <EcranApresAppel key={a.id} appel={appel} personneAppel={personneAppel} issue={issue} coches={coches} setCoches={setCoches} mail={mail} setMail={setMail}
                 relanceLe={relanceLe} setRelanceLe={setRelanceLe} relance2Le={relance2Le} setRelance2Le={setRelance2Le} edits={edits} setEdits={setEdits} voirTranscription={voirTranscription} enRelecture={ecran === "analyse"}
                 annonce={annonce} onRefaire={refaireActions} onLancer={() => setLancement((n) => n + 1)}
-                titre={nomLisible(a.nom)} sousTitre={sousTitreAppel} onTranscription={() => setVoirTranscription((x) => !x)}
+                titre={nomLisible(enPlusRelance.titre || a.nom)} sousTitre={sousTitreAppel} onTranscription={() => setVoirTranscription((x) => !x)}
                 transcription={<div className="flex flex-col gap-4"><ChaineRepliee etapes={etapesFinies} /><PanneauTranscription direct={direct} notes={!appel?.sans_details} fin={null} nu /></div>}>
                 {ecran === "analyse" || !appel ? <ChaineEtapes etapes={chaine.etapes} nu /> : (
                   <SequenceActions appel={appel} agence={a} issue={issue} coches={coches} setCoches={setCoches} mail={mail} setMail={setMail}

@@ -60,14 +60,19 @@ function parClient(sessions) {
       reglages: c.sessions.reduce((n, s) => n + (s.reglages?.length || 0), 0),
       onglets: Object.entries(tv).filter(([, t]) => t >= 5).sort((a, b) => b[1] - a[1]),
       la: c.sessions.find((s) => s.en_ce_moment) || null,
+      // Le projet qu'il préfère dans la comparaison (10 déc. 2026) : sa dernière préférence dite, null s'il l'a retirée.
+      prefere: c.sessions.flatMap((s) => s.comparaisons || []).filter((e) => e.prefere !== undefined).sort((a, b) => String(b.le).localeCompare(String(a.le)))[0]?.prefere || null,
     };
   }).sort((a, b) => (!!b.la - !!a.la) || b.dernier.localeCompare(a.dernier));
 }
 
 const Onglets = ({ onglets }) => (onglets.length ? `${onglets.slice(0, 3).map(([v, t]) => `${VUES_SIMULATEUR_MOTS[v] || v} ${duree(t)}`).join(", ")}` : null);
 
+const LIEUX = { simulateur: "Simulateur", projet: "Projet", comparaison: "Comparaison" };
+
 function Visite({ s }) {
   const fil = [
+    ...(s.comparaisons || []).map((c) => ({ le: c.le, type: "comparaison", texte: c.texte })),
     ...(s.reglages || []).map((r) => ({ le: r.le, type: "reglage", texte: r.texte })),
     ...(s.messages || []).map((m) => ({ le: m.le, type: "message", texte: m.question, reponse: m.reponse })),
   ].sort((a, b) => String(a.le).localeCompare(String(b.le)));
@@ -77,7 +82,7 @@ function Visite({ s }) {
     <div className="border-t border-divider py-3 first:border-t-0">
       <p className="m-0 text-[13.5px] text-encre">
         {jour(s.ouverte_le)} à {heure(s.ouverte_le)}
-        <span className="text-ardoise">{[s.projet, duree(tempsDe(s)), onglets.length ? `surtout ${Onglets({ onglets })}` : vues.length ? `vu : ${vues.join(", ")}` : null].filter(Boolean).map((x) => ` · ${x}`).join("")}</span>
+        <span className="text-ardoise">{[LIEUX[s.lieu] || LIEUX.simulateur, s.projet, duree(tempsDe(s)), onglets.length ? `surtout ${Onglets({ onglets })}` : vues.length ? `vu : ${vues.join(", ")}` : null].filter(Boolean).map((x) => ` · ${x}`).join("")}</span>
       </p>
       {fil.length > 0 && (
         <div className="mt-2 space-y-2">
@@ -187,7 +192,7 @@ function DetailClient({ email, sessions }) {
         : <p className="m-0 text-[14px] text-ardoise">Ses visites se notent depuis le 10 déc. 2026, page par page, avec son écran.</p>}
       {sessions.length > 0 && (
         <>
-          <h3 className={SOUS_TITRE}>Sur le simulateur</h3>
+          <h3 className={SOUS_TITRE}>Simulateur, projets et comparaison</h3>
           {sessions.map((s) => <Visite key={s.id} s={s} />)}
         </>
       )}
@@ -209,9 +214,10 @@ function Client({ c, onVoir }) {
               {c.ici && <span className="inline-flex flex-none items-center gap-1.5 text-[12px] text-pos"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-pos" />en ce moment</span>}
             </span>
             <span className="block truncate text-[13px] text-ardoise">
-              {[`${c.nbVisites} visite${c.nbVisites > 1 ? "s" : ""}`, c.dernier && `dernière le ${jour(c.dernier)} à ${heure(c.dernier)}`, c.temps !== null ? `${duree(c.temps)} en tout` : null, c.onglets?.length ? `simulateur : surtout ${Onglets({ onglets: c.onglets })}` : null].filter(Boolean).join(" · ")}
+              {[`${c.nbVisites} visite${c.nbVisites > 1 ? "s" : ""}`, c.dernier && `dernière le ${jour(c.dernier)} à ${heure(c.dernier)}`, c.temps !== null ? `${duree(c.temps)} en tout` : null, c.onglets?.length ? `surtout ${Onglets({ onglets: c.onglets })}` : null].filter(Boolean).join(" · ")}
             </span>
           </span>
+          {c.prefere && <span className="flex-none truncate text-[13.5px] text-pos max-md:hidden" title="Son préféré dans la comparaison">préfère {c.prefere}</span>}
           <span className="flex-none text-right text-[13.5px] text-ardoise max-md:hidden">
             {[c.questions && `${c.questions} question${c.questions > 1 ? "s" : ""}`, c.reglages && `${c.reglages} réglage${c.reglages > 1 ? "s" : ""}`].filter(Boolean).join(" · ") || "sans question"}
           </span>

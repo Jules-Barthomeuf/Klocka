@@ -94,7 +94,8 @@ test("la liste partagée : motifs, échéances, « demain », agents du carnet s
   };
   mk('Agence du Port', '0493000001', { tentatives: 1, prochaine: { le: plus(-4), quoi: 'rappeler (essai 2 sur 3)' } }, { par: CORALIE.email, issue: 'pas_de_reponse' });
   const azurea = mk('Azurea Commerces', '0493000002', { emails: ['contact@azurea.fr'], statut: 'en_discussion', prochaine: { le: JOUR, quoi: 'rappeler si la fiche n\'est pas arrivée', si_fiche: true } }, { par: CORALIE.email, issue: 'a_des_murs', resume: 'un local rue de France', biens: ['un local rue de France'] });
-  mk('Riviera Pro', '0493000003', { statut: 'pas_de_murs', prochaine: { le: plus(1), quoi: 'point du mois' } }, { par: MAXIME.email, issue: 'pas_de_murs' });
+  // Un rappel convenu pour demain (le point du mois par défaut d'un C cède au mail depuis les niveaux, 10 déc. 2026).
+  mk('Riviera Pro', '0493000003', { statut: 'pas_de_murs', prochaine: { le: plus(1), quoi: 'rappeler comme convenu' } }, { par: MAXIME.email, issue: 'pas_de_murs' });
   mk('Jamais Appelée', '0493000004', {}, null);
   mk('Ne Plus', '0493000005', { ne_plus_appeler: true, statut: 'archive' }, { par: CORALIE.email, issue: 'pas_interesse' });
   // Un agent du carnet sans ligne d'agence, avec une échéance qu'il a donnée.
@@ -208,8 +209,8 @@ test("la liste des relances : un nom en double ne fait qu'une ligne ; supprimer 
     /^Vous l'avez déjà appelé 2 fois, le 7 octobre \(Nora\) et le 9 octobre \(Jules\), sans réponse\. Un message a été laissé sur son répondeur\. Il faut le rappeler, plutôt le matin\.$/);
   const L = Records.create('ListeAgences', { ville: 'Grasse', etat: 'fini', journal: [] });
   const jour = new Date().toISOString().slice(0, 10);
-  const f1 = Records.create('AgentImmo', { nom: 'Nicolas Mened', agence: 'Agence A', telephones: ['0493000101'], emails: [], statut: 'pas_de_murs', prochaine: { quoi: 'point', le: jour } });
-  const f2 = Records.create('AgentImmo', { nom: 'Nicolas MENED', agence: 'Agence B', telephones: ['0493000102'], emails: [], statut: 'pas_de_murs', prochaine: { quoi: 'point', le: jour } });
+  const f1 = Records.create('AgentImmo', { nom: 'Nicolas Mened', agence: 'Agence A', telephones: ['0493000101'], emails: [], statut: 'pas_de_murs', prochaine: { quoi: 'rappeler comme convenu', le: jour } });
+  const f2 = Records.create('AgentImmo', { nom: 'Nicolas MENED', agence: 'Agence B', telephones: ['0493000102'], emails: [], statut: 'pas_de_murs', prochaine: { quoi: 'rappeler comme convenu', le: jour } });
   const a1 = Records.create('AgenceProspect', { liste_id: L.id, nom: 'Agence A', telephone: '04 93 00 01 01', carnet_id: f1.id, agents: [], gerants: [], sources: ['Google Maps'] });
   Records.create('AgenceProspect', { liste_id: L.id, nom: 'Agence B', telephone: '04 93 00 01 02', carnet_id: f2.id, agents: [], gerants: [], sources: ['Google Maps'] });
   const r = await RL.relances();

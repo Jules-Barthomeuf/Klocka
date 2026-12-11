@@ -37,9 +37,9 @@ test('la suite d\'un appel, issue par issue', () => {
   assert.equal(troisieme.prochaine.le, '2026-10-26', 'un mois de pause, glissé au lundi');
   const murs = R.suiteDeLIssue('pas_de_murs', { maintenant: vendrediMatin, date_dite: '2026-10-31' });
   assert.deepEqual([murs.statut, murs.prochaine.le, murs.mails[0]], ['pas_de_murs', '2026-11-02', 'presentation'], 'la date du mandat, glissée au lundi');
-  // Spec du 7 oct. : a un bien → J+3 ouvrés (annulé si la fiche arrive) ; pas intéressé → ne plus appeler.
+  // Spec du 7 oct. : a un bien → J+2 ouvrés depuis le 11 déc. 2026 (annulé si la fiche arrive) ; pas intéressé → ne plus appeler.
   const a = R.suiteDeLIssue('a_des_murs', { maintenant: vendrediMatin });
-  assert.deepEqual([a.mails[0], a.prochaine.le, a.prochaine.si_fiche, a.diffusion], ['demande_fiche', '2026-09-30', true, true]);
+  assert.deepEqual([a.mails[0], a.prochaine.le, a.prochaine.si_fiche, a.diffusion], ['demande_fiche', '2026-09-29', true, true]);
   const pi = R.suiteDeLIssue('pas_interesse', { maintenant: vendrediMatin });
   assert.deepEqual([pi.statut, pi.prochaine, pi.ne_plus_appeler], ['archive', null, true]);
   assert.equal(R.suiteDeLIssue('pas_de_murs', { maintenant: vendrediMatin }).prochaine.le, '2026-10-26', 'J+30');

@@ -14,7 +14,15 @@ const LIRE_MS = 1000;
 const RETARD_MS = 2000;
 const PARTI_S = 25;
 
-export const VUES_SIMULATEUR_MOTS = { ia: "IA", graphiques: "Graphiques", revente: "Revente", scenarios: "Négociation", avance: "Paramètres avancés" };
+export const VUES_SIMULATEUR_MOTS = {
+  ia: "IA", graphiques: "Graphiques", revente: "Revente", scenarios: "Négociation", avance: "Paramètres avancés",
+  // Les onglets d'un projet et la comparaison (10 déc. 2026).
+  marche: "Marché", bien: "Bien", locataire: "Locataire", bail: "Analyse du bail", copropriete: "Copropriété", documents_projet: "Documents",
+  projet: "Projet", comparaison: "Comparaison",
+};
+
+/** Ce que fait le client, selon le lieu : « est sur le simulateur », « regarde un projet », « compare ses projets ». */
+export const LIEU_MOTS = { simulateur: "est sur le simulateur", projet: "regarde un projet", comparaison: "compare ses projets" };
 
 export default function EcranDirect({ session, nom = "Le client", onFermer }) {
   const boite = useRef(null);
@@ -93,7 +101,7 @@ export default function EcranDirect({ session, nom = "Le client", onFermer }) {
             <p className="m-0 flex items-center gap-2 text-[15px] text-encre">
               <span className="truncate">Écran de {nom}</span>
               {statut === "direct" && <span className="inline-flex flex-none items-center gap-1.5 text-[12px] text-pos"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-pos" />en direct</span>}
-              {statut === "parti" && <span className="flex-none text-[12px] text-ardoise">a quitté le simulateur</span>}
+              {statut === "parti" && <span className="flex-none text-[12px] text-ardoise">a quitté la page</span>}
             </p>
             <p className="m-0 truncate text-[13px] text-ardoise">
               {[present?.projet, vue && `sur ${vue}`, present?.dernier?.texte && `dernier geste : ${present.dernier.type === "message" ? `« ${present.dernier.texte} »` : present.dernier.texte}`].filter(Boolean).join(" · ") || " "}

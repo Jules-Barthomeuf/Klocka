@@ -75,3 +75,12 @@ export async function coordonneesAuPortable(telephone, qui = null, { essai = fal
     return 0;
   }
 }
+
+/** Après un appel sans réponse (11 déc. 2026, Jules) : le SMS « j'ai essayé de vous joindre » arrive prêt sur le portable. */
+export async function smsSansReponseAuPortable(telephone, qui = null) {
+  try {
+    const r = await base44.request("POST", "/api/portable/sms", { body: { telephone, qui, motif: "sans_reponse" } });
+    if (r?.envoye) toast(`Le SMS pour ${qui || "l'agent"} est prêt sur ton portable.`);
+    return r?.envoye || 0;
+  } catch { return 0; }
+}

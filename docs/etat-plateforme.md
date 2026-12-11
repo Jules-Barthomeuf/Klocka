@@ -1,58 +1,58 @@
 # État de la plateforme
 
-Écrit le 10/12/2026 par `npm run etat`, sur les 30 derniers jours. Ne le modifiez pas à la main : il est réécrit.
+Écrit le 11/12/2026 par `npm run etat`, sur les 30 derniers jours. Ne le modifiez pas à la main : il est réécrit.
 
 Ce fichier existe pour qu'une session de travail connaisse l'usage réel avant de proposer quoi que ce soit. Les écrans Suivi et Coûts IA disent la même chose, en plus détaillé.
 
 ## Qui travaille
 
-6 personnes, 6 490 pages ouvertes, 0 demandes à l'assistant, 29 actions exécutées.
+6 personnes, 6 422 pages ouvertes, 0 demandes à l'assistant, 29 actions exécutées.
 
 | Personne | Pages | IA | Actions | Vu le |
 | --- | ---: | ---: | ---: | --- |
-| jules.b@klocka.immo (équipe) | 4 902 | 0 | 24 | 10/12/2026 |
-| admin.stress@test.local (équipe) | 1 078 | 0 | 2 | 10/12/2026 |
-| admin@klocka.local (équipe) | 374 | 0 | 2 | 09/12/2026 |
+| jules.b@klocka.immo (équipe) | 4 850 | 0 | 24 | 11/12/2026 |
+| admin.stress@test.local (équipe) | 1 051 | 0 | 2 | 10/12/2026 |
+| admin@klocka.local (équipe) | 377 | 0 | 2 | 10/12/2026 |
 | test.mandataire@kpartners.fr | 101 | 0 | 0 | 03/12/2026 |
-| client.stress@test.local | 35 | 0 | 0 | 10/12/2026 |
+| client.stress@test.local | 43 | 0 | 0 | 10/12/2026 |
 | nora.l@klocka.immo | 0 | 0 | 1 | — |
 
 ## Les pages qui comptent
 
 L'ordre est celui de l'usage, pas celui du menu. Une page en tête mérite le soin qu'on donne à ce qui sert tous les jours ; une page absente de cette liste n'est pas ouverte.
 
-- **Analyse** — 2 182 (34 %)
-- **Dashboard** — 884 (14 %)
-- **AdminProjets** — 733 (11 %)
-- **Prospection** — 558 (9 %)
-- **CrmTwenty** — 483 (7 %)
-- **ProjetDetail** — 189 (3 %)
-- **SimulateurRentabilite** — 168 (3 %)
+- **Analyse** — 2 116 (33 %)
+- **Dashboard** — 886 (14 %)
+- **AdminProjets** — 725 (11 %)
+- **Prospection** — 561 (9 %)
+- **CrmTwenty** — 485 (8 %)
+- **ProjetDetail** — 190 (3 %)
 - **Productivite** — 153 (2 %)
+- **SimulateurRentabilite** — 148 (2 %)
 - **Home** — 123 (2 %)
-- **Personnalisation** — 120 (2 %)
+- **Personnalisation** — 113 (2 %)
 - **Statistiques** — 79 (1 %)
 - **CoutsIA** — 54 (1 %)
-- Le reste, sous 1 % : Monitoring, Outils, PlancheCrm, Formation, PlancheAnalyse, SuiviTransactions, AdminSuggestions, PlancheCashFlow, KPatrimoine, SuiviAppels, Jeux, PlancheDossiers, MandataireBiens, AdminPresentations, PlancheVerre, Offres, MandataireProspection, PlancheProjet, Emailing, KData, AdminModeles, MandataireClients, PlancheJeux, Tokimo, MemoireKlocka, SuiviSimulateur, PlancheFiche, PlancheAppel, PlancheVacance, SuiviExtension, PlancheDossier, PlancheChronologie, Ressources, AdminBanque, AdminUtilisateurs, MesProjets, AppelFenetre, PlancheRichesse, MesPresentations, MandataireTableauDeBord, AccesPages, PlancheMarche, KZoning, Appeler, Semaine, MonCompte, Productivit%C3%A9, PlancheDataRoom, VisioEssai, Nouveautes, PlancheAttente, MandataireDossier, MandataireDocuments, PlancheCartesDeal, SuiviAeo, MandatsMandataires, Suggestions, Feedback, Producitivt%C3%A9, MandataireMarche, MandataireEstimation, PlancheLocataire, PlancheKanban, Appels, PlancheTableau, KExpertise, PlancheApresAppel, MandataireProjets, MandataireMandat, PlancheProjets, SimulateurPublic, PlancheImport, Parametres, OffMarket, TokimoAdmin, AdminClients, PlancheAutres, PlancheSuiviPieces, PlancheCartes, Users, Assistant, ALX, SuiviReunion, PlancheCarte, KFoncier, KTransactions, MandataireOffMarket, SuiviCorrections
+- Le reste, sous 1 % : Monitoring, Outils, PlancheCrm, Formation, PlancheAnalyse, SuiviTransactions, AdminSuggestions, SuiviAppels, PlancheCashFlow, KPatrimoine, Jeux, PlancheDossiers, MandataireBiens, AdminPresentations, PlancheVerre, Offres, MandataireProspection, Relances, PlancheProjet, Emailing, AdminModeles, KData, MandataireClients, SuiviSimulateur, PlancheJeux, MesProjets, Tokimo, MemoireKlocka, PlancheFiche, PlancheAppel, PlancheVacance, SuiviExtension, PlancheDossier, PlancheChronologie, Ressources, AdminBanque, AdminUtilisateurs, AppelFenetre, PlancheRichesse, MesPresentations, MandataireTableauDeBord, AccesPages, PlancheMarche, KZoning, Appeler, Semaine, MonCompte, Productivit%C3%A9, PlancheDataRoom, VisioEssai, Nouveautes, PlancheAttente, MandataireDossier, MandataireDocuments, PlancheCartesDeal, SuiviAeo, MandatsMandataires, Suggestions, Feedback, Producitivt%C3%A9, MandataireMarche, MandataireEstimation, PlancheLocataire, ProspectionMandataires, Comparateur, PlancheKanban, Appels, PlancheTableau, KExpertise, PlancheApresAppel, MandataireProjets, MandataireMandat, PlancheProjets, AdminMandataires, PlancheImport, Parametres, OffMarket, TokimoAdmin, AdminClients, PlancheAutres, PlancheSuiviPieces, PlancheCartes, Users, Assistant, ALX, SuiviReunion, PlancheCarte, KFoncier, KTransactions, MandataireOffMarket, SuiviCorrections, SimulateurPublic
 
 ## Ce que l'IA coûte
 
-457,88 € sur la période, 5 414 appels, 231 143 k jetons. 94 % part en tâche de fond, sans que personne clique. 3 % des jetons d'entrée sont servis par le cache, à un dixième du prix.
+457,99 € sur la période, 5 445 appels, 231 330 k jetons. 94 % part en tâche de fond, sans que personne clique. 3 % des jetons d'entrée sont servis par le cache, à un dixième du prix.
 
 | Geste | Prix courant | Volume | Total | Durée |
 | --- | ---: | ---: | ---: | ---: |
 | Non attribué (fond) | 0,09 € par appel | 2 427 | 430,00 € | — |
-| Lire le site d'une agence (et le trouver s'il manque) | 0,0061 € par agence | 901 | 6,30 € | 4 s |
+| Lire le site d'une agence (et le trouver s'il manque) | 0,0061 € par agence | 905 | 6,32 € | 4 s |
 | Chercher la page web de la personne appelée | 0,08 € par personne | 46 | 4,29 € | 24 s |
 | Ranger une note sur les fiches | 0,02 € par note | 170 | 3,65 € | 5 s |
 | Demander quelque chose à l'assistant de l'extension | 0,03 € par demande | 41 | 3,22 € | 11 s |
 | Demander quelque chose à l'Assistant Klocka | 0,12 € par message | 27 | 2,31 € | 8 s |
 | Lire la page équipe d'une agence | 0,0032 € par agence | 435 | 1,66 € | 2 s |
-| Lire un appel et proposer la suite | 0,0011 € par appel | 228 | 1,63 € | 4 s |
+| Lire un appel et proposer la suite | 0,0011 € par appel | 229 | 1,63 € | 4 s |
 | Chercher la presse sur un dossier | 0,20 € par dossier | 5 | 1,14 € | 1 min |
 | Lire le passage devant le bien sur Street View | 0,01 € par bien | 58 | 0,59 € | 7 s |
 | Trouver les liens du locataire | 0,09 € par dossier | 5 | 0,33 € | 22 s |
-| Suivre le questionnaire pendant une visio | 0,0026 € par relecture | 125 | 0,32 € | 2 s |
+| Résumer une agence avant l'appel | 0,0012 € par agence | 281 | 0,32 € | 4 s |
 
 Le prix courant est la médiane : un dossier hors norme ne doit pas fausser ce qu'on paie d'habitude.
 
@@ -80,7 +80,7 @@ Pour qui : Jules 24 · Admin 4 · Nora 1.
 
 ## Ce qu'il faut en retenir
 
-- L'écran de travail, c'est **Analyse** : 34 % des pages ouvertes. Une régression y coûte plus cher qu'ailleurs.
+- L'écran de travail, c'est **Analyse** : 33 % des pages ouvertes. Une régression y coûte plus cher qu'ailleurs.
 - Le geste le plus cher est « lire le site d'une agence (et le trouver s'il manque) » à 0,0061 € par agence : tout ce qui évite de le refaire vaut mieux qu'une optimisation de jetons.
 - 94 % de la dépense part sans personne devant l'écran : la veille et les tâches de fond se règlent, elles ne se surveillent pas.
 

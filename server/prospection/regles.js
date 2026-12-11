@@ -194,7 +194,8 @@ export function suiteDeLIssue(issue, { tentatives = 0, maintenant = new Date(), 
   // Une date de rappel dite (« à rappeler le 20 ») passe avant le délai par défaut.
   // A un bien intéressant : on demande les documents ; rappel à J+3 ouvrés si
   // la fiche n'est pas arrivée, annulé dès qu'elle arrive (si_fiche).
-  if (issue === 'a_des_murs') return { statut: 'en_discussion', tentatives: 0, prochaine: { quoi: 'rappeler si la fiche n\'est pas arrivée', le: dite || plusJoursOuvres(auj, 3), si_fiche: true }, mails: ['demande_fiche'], diffusion: true, date_par_defaut: !dite };
+  // Deux jours ouvrés depuis le 11 déc. 2026 (relecture « un vrai assistant » : c'est là qu'on perd le plus de fiches).
+  if (issue === 'a_des_murs') return { statut: 'en_discussion', tentatives: 0, prochaine: { quoi: 'rappeler si la fiche n\'est pas arrivée', le: dite || plusJoursOuvres(auj, 2), si_fiche: true }, mails: ['demande_fiche'], diffusion: true, date_par_defaut: !dite };
   if (issue === 'veut_mail') return { statut: 'en_discussion', tentatives: 0, prochaine: { quoi: 'rappeler : a-t-il lu notre mail, a-t-il des murs ?', le: dite || ouvre(plusJours(auj, 7)) }, mails: ['presentation'], relance_mail_jours: 3 };
   // Agent prévenu (page Relances) : on lui a dit oui ou non pour son bien ; le point du mois suit.
   if (issue === 'agent_prevenu') return { statut: statut === 'envoie_des_fiches' ? statut : 'en_discussion', tentatives: 0, prochaine: { quoi: 'point du mois : a-t-il rentré des murs ?', le: dite || ouvre(plusJours(auj, 30)) }, mails: [], date_par_defaut: !dite };

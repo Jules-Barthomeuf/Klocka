@@ -62,7 +62,6 @@ import Signature from "@/components/offres/Signature";
 import AssistantFlottant from "@/components/AssistantFlottant";
 import FeedbackSurvol from "@/components/FeedbackSurvol";
 import RecordEquipe from "@/components/RecordEquipe";
-import { PresentationsDuLundi } from "@/components/objectifs/Presentations";
 import CarteRecevoirAppels from "@/components/RecevoirAppels";
 import RecapsRecus from "@/components/dashboard/RecapsRecus";
 import PopupTransfert from "@/components/haka/PopupTransfert";
@@ -888,8 +887,8 @@ function LayoutContent({ children, currentPageName }) {
           <PopupTransfert />
           {/* Le record de l'équipe (22 nov. 2026, Jules) : aux admins, une fois par semaine à la première ouverture. */}
           <RecordEquipe />
-          {/* Les présentations de la semaine (11 déc. 2026, Jules) : à l'équipe, à la première ouverture de chaque semaine. */}
-          <PresentationsDuLundi />
+          {/* La fenêtre « présentations de la semaine » (6 / 8) RETIRÉE le 11 déc. 2026 (Jules : « enlève le truc 6/8 présentations ») ;
+              composant gardé dans components/objectifs/Presentations.jsx. */}
           {/* Les récaps de la semaine reçus (27 nov. 2026, Jules) : à l'ouverture, à partir du lundi qui suit leur envoi. */}
           <RecapsRecus />
           {/* Le portable de l'équipe (9 déc. 2026) : « Recevoir les appels sur ce téléphone », dans Klocka installée sur le téléphone. */}

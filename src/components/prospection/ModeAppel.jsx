@@ -2186,6 +2186,8 @@ export default function ModeAppel({ relances = false, relance = null, onSuivante
       if (r.hors_ligne) return suivante("Hors ligne : la validation est gardée et partira une seule fois au retour du réseau");
       if (r.lente) return suivante("La validation est enregistrée, Twenty CRM suit : le reçu sera dans le Suivi");
       setRecu(r.recu);
+      const smsR = (r.recu?.extras || []).find((x) => x.quoi === "sms");
+      if (smsR) (smsR.etat === "ok" ? toast.success : toast)(smsR.texte);
       if (!depuisFenetre.current) setEcran("recu");
       queryClient.invalidateQueries({ queryKey: ["mode-appel-suspens"] });
       if (relances) queryClient.invalidateQueries({ queryKey: ["relances"] });
@@ -2223,7 +2225,8 @@ export default function ModeAppel({ relances = false, relance = null, onSuivante
   useEffect(() => {
     if (!(ecran === "recu" || (ecran === "actions" && recu)) || !r || aFaire || mailEnRoute || annuler.isPending) return;
     clearInterval(compte.current);
-    const ok = [r.monday, r.mail, r.diffusion, r.relance].filter(Boolean);
+    // Le SMS dit où il en est (11 déc. 2026) : prêt sur le portable, ou aucun portable relié.
+    const ok = [r.monday, r.mail, r.diffusion, r.relance, ...(r.extras || []).filter((x) => x.quoi === "sms")].filter(Boolean);
     setBilan(ok.map((x) => x.texte).join(" · "));
     noterTemps("prepare", appel?.id);
     finAppel.current = null;

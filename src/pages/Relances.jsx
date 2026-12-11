@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Check, ChevronLeft, ChevronRight, Loader2, Mail, MoreHorizontal, Phone, Search } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -7,7 +6,8 @@ import { base44 } from "@/api/base44Client";
 import { createPageUrl } from "@/utils";
 import { toast } from "@/components/ui/avis";
 import TitresAgents from "@/components/prospection/TitresAgents";
-import FicheContact from "@/components/prospection/FicheContact";
+import { FicheDossierHote } from "@/components/fiche-dossier/FicheDossier";
+import { ouvrirFiche } from "@/lib/fiche-dossier";
 import ModeAppel, { EnteteAgence, MenuPlus, PASTILLE_AGENCE } from "@/components/prospection/ModeAppel";
 import ActionRonde from "@/components/prospection/ActionRonde";
 import { FenetreCarte, ligneColonne, TitreDeCarte } from "@/components/prospection/JourneeAppel";
@@ -39,12 +39,15 @@ const jourLong = (j) => new Date(`${j}T12:00:00Z`).toLocaleDateString("fr-FR", {
 
 const heure = (iso) => (iso ? new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" }) : "");
 
-/** Un nom qu'on clique pour ouvrir la fiche de l'agent (ou de l'agence), quand on l'a en base. */
-function NomCliquable({ x, onFiche, barre = false }) {
-  const depart = x.agent_id ? { type: "agent", id: x.agent_id } : x.agence_id ? { type: "agence", id: x.agence_id } : null;
+/**
+ * Un nom qu'on clique pour ouvrir la fiche de l'agent, la seule fiche de la plateforme (11 déc. 2026, Jules : « une fiche,
+ * c'est toujours le même modèle, pour un agent, un bien ou un client ») : celle du CRM et de l'assistant, au centre.
+ */
+const voirFiche = (x) => (x.agent_id ? ouvrirFiche(`agent:${x.agent_id}`, { nom: x.nom || null }) : null);
+function NomCliquable({ x, barre = false }) {
   const cls = `truncate text-left text-[14.5px] ${barre ? "text-ardoise line-through" : "text-encre"}`;
-  if (!depart) return <span className={cls}>{libelleAgent(x)}</span>;
-  return <button type="button" onClick={() => onFiche(depart)} className={`${cls} p-0 underline-offset-2 hover:underline`} style={TRANSPARENT} title="Ouvrir sa fiche">{libelleAgent(x)}</button>;
+  if (!x.agent_id) return <span className={cls}>{libelleAgent(x)}</span>;
+  return <button type="button" onClick={() => voirFiche(x)} className={`${cls} p-0 underline-offset-2 hover:underline`} style={TRANSPARENT} title="Ouvrir sa fiche">{libelleAgent(x)}</button>;
 }
 
 // Le Tableau de bord (11 déc. 2026, Jules : « dans le calendrier, aller avant et voir les appels qu'on a faits, ainsi que
@@ -56,7 +59,6 @@ function VueEnsemble({ ouvrirAujourdhui }) {
   const [decalage, setDecalage] = useState(0);
   const [choisi, setChoisi] = useState(null);
   const [qui, setQui] = useState("tous");
-  const [fiche, setFiche] = useState(null);
   const auj = new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
   const [a0, m0] = auj.split("-").map(Number);
   const premier = new Date(Date.UTC(a0, m0 - 1 + decalage, 1));
@@ -143,7 +145,7 @@ function VueEnsemble({ ouvrirAujourdhui }) {
                   <li key={x.cle} className="flex items-start gap-2.5 border-t border-trait py-2.5">
                     <Niveau n={x.niveau} />
                     <span className="flex min-w-0 flex-1 flex-col">
-                      <NomCliquable x={x} onFiche={setFiche} barre={x.fait} />
+                      <NomCliquable x={x} barre={x.fait} />
                       <span className="truncate text-[12.5px] text-ardoise"><span className={`mr-1.5 inline-block h-[7px] w-[7px] rounded-full ${COULEUR[x.groupe] || "bg-craie"}`} />{[x.motif?.libelle, x.ville, x.moi === false ? x.par : null, x.raison].filter(Boolean).join(" · ")}</span>
                     </span>
                   </li>
@@ -159,7 +161,7 @@ function VueEnsemble({ ouvrirAujourdhui }) {
                   <li key={x.id} className="flex items-start gap-2.5 border-t border-trait py-2.5">
                     <Niveau n={x.niveau} />
                     <span className="flex min-w-0 flex-1 flex-col">
-                      <NomCliquable x={x} onFiche={setFiche} />
+                      <NomCliquable x={x} />
                       <span className="truncate text-[12.5px] text-ardoise">{[x.issue, x.ville, `${x.moi ? "moi" : x.par || "?"} à ${heure(x.le)}`].filter(Boolean).join(" · ")}</span>
                     </span>
                   </li>
@@ -175,11 +177,6 @@ function VueEnsemble({ ouvrirAujourdhui }) {
           )}
         </aside>
       </div>
-      {/* La fiche de l'agent, à droite, comme dans la Prospection. */}
-      {fiche && createPortal(
-        <div className="animate-in slide-in-from-right duration-300 ease-out fixed inset-y-0 right-0 z-[45] w-full max-w-[640px] overflow-y-auto border-l border-relief bg-rail p-5 shadow-2xl max-md:z-[70] max-md:border-l-0 max-md:p-4">
-          <FicheContact key={`${fiche.type}:${fiche.id}`} depart={fiche} onFermer={() => setFiche(null)} />
-        </div>, document.body)}
     </section>
   );
 }
@@ -230,7 +227,7 @@ function MenuLigne({ x, onOuvrir, onRetiree, onFiche = null }) {
       {ouvert && (
         <span className="absolute right-0 top-8 z-20 block min-w-[200px] rounded-[14px] border border-trait bg-surface-pleine py-1.5 shadow-[0_18px_40px_rgb(0_0_0/0.14)]">
           <button type="button" onClick={() => { setOuvert(false); onOuvrir(); }} className={`${action} text-encre hover:bg-encre/[0.04]`} style={TRANSPARENT}>Ouvrir</button>
-          {onFiche && (x.agent_id || x.agence_id) && <button type="button" onClick={() => { setOuvert(false); onFiche(x.agent_id ? { type: "agent", id: x.agent_id } : { type: "agence", id: x.agence_id }); }} className={`${action} text-encre hover:bg-encre/[0.04]`} style={TRANSPARENT}>Voir sa fiche</button>}
+          {onFiche && x.agent_id && <button type="button" onClick={() => { setOuvert(false); onFiche(x); }} className={`${action} text-encre hover:bg-encre/[0.04]`} style={TRANSPARENT}>Voir sa fiche</button>}
           <button type="button" onClick={retirer} className={`${action} text-alerte hover:bg-alerte/[0.08]`} style={TRANSPARENT}>Retirer de mes relances</button>
         </span>
       )}
@@ -477,7 +474,6 @@ function Aujourdhui() {
   // Pendant l'appel et la note d'après, « À faire » se retire : la page devient celle du mode appel, à l'identique
   // (11 déc. 2026, Jules : « exactement le même layout que l'onglet Relances du mode appel »).
   const [enAppel, setEnAppel] = useState(false);
-  const [fiche, setFiche] = useState(null);
   const cartes = data?.cartes || [];
   const sansAnalyste = data?.sans_analyste || [];
   // Les faites en fin de liste, cochées.
@@ -509,7 +505,7 @@ function Aujourdhui() {
     )}
     <section className="flex flex-col gap-6 xl:flex-row">
       {!enAppel && <div className="flex w-full flex-none flex-col xl:w-[250px]">
-        <RelancesRestantesPage lignes={rangees} sansAnalyste={sansAnalyste} carte={carte} onChoisir={(x) => setChoisie(x.cle)} onFiche={setFiche} orphelins={orphelins} setOrphelins={setOrphelins}
+        <RelancesRestantesPage lignes={rangees} sansAnalyste={sansAnalyste} carte={carte} onChoisir={(x) => setChoisie(x.cle)} onFiche={voirFiche} orphelins={orphelins} setOrphelins={setOrphelins}
           faites={cartes.filter((x) => x.fait).length} total={cartes.length} onRetiree={rafraichir} />
       </div>}
       {carte && (
@@ -525,10 +521,6 @@ function Aujourdhui() {
         </div>
       )}
     </section>
-    {fiche && createPortal(
-      <div className="animate-in slide-in-from-right duration-300 ease-out fixed inset-y-0 right-0 z-[45] w-full max-w-[640px] overflow-y-auto border-l border-relief bg-rail p-5 shadow-2xl max-md:z-[70] max-md:border-l-0 max-md:p-4">
-        <FicheContact key={`${fiche.type}:${fiche.id}`} depart={fiche} onFermer={() => setFiche(null)} />
-      </div>, document.body)}
     </div>
   );
 }
@@ -546,6 +538,8 @@ export default function Relances() {
       </div>
       {vue === "tableau" && <VueEnsemble ouvrirAujourdhui={() => navigate("/Relances")} />}
       {vue === "relances" && <Aujourdhui />}
+      {/* La fiche (agent, client, bien), au centre, comme dans le CRM. */}
+      <FicheDossierHote cote="centre" />
     </div>
   );
 }

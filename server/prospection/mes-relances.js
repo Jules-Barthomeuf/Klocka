@@ -504,8 +504,10 @@ export async function calendrier(user, { maintenantD = new Date(), jours = 62, m
     if (j < debut || j > jour) continue;
     const mien = bas(x.par) === moi;
     if (mien && j < jour) faits.set(j, (faits.get(j) || 0) + 1);
-    const f = (x.agent_id && Records.get('AgentImmo', x.agent_id)) || parNom.get(bas(x.agent).replace(/\s+/g, ' ').trim()) || null;
-    const ag = !f && x.agence_id ? Records.get(AGENCE, x.agence_id) : null;
+    // L'agent appelé : sa fiche, sinon celle de l'agence appelée (carnet), sinon son nom.
+    const ag0 = x.agence_id ? Records.get(AGENCE, x.agence_id) : null;
+    const f = (x.agent_id && Records.get('AgentImmo', x.agent_id)) || (ag0?.carnet_id && Records.get('AgentImmo', ag0.carnet_id)) || parNom.get(bas(x.agent).replace(/\s+/g, ' ').trim()) || null;
+    const ag = f ? null : ag0;
     if (!appelsDuJour.has(j)) appelsDuJour.set(j, []);
     appelsDuJour.get(j).push({ id: x.id, le: x.le, par: prenomMaj(x.par), moi: mien, nom: f?.nom || x.agent || ag?.nom || null, agence: f?.agence || ag?.nom || null, ville: f?.ville || ag?.ville || null,
       agent_id: f?.id || null, agence_id: f ? null : ag?.id || null, issue: R.ISSUES[x.issue] || x.issue || null, niveau: f ? niveaux.get(f.id)?.niveau || null : null });

@@ -146,6 +146,13 @@ export function monterPreanalyse(app) {
       Records.update('Deal', brut.id, { verdict_texte });
       return ok(res, { ok: true, verdict_texte });
     }
+    // L'avis de l'analyste, texte libre (11 déc. 2026, Jules : « dans la préanalyse, un truc avis de l'analyste ») : signé et daté.
+    if (Object.prototype.hasOwnProperty.call(req.body || {}, 'avis')) {
+      const t = String(req.body.avis || '').trim().slice(0, 8000);
+      const avis_analyste = t ? { texte: t, ...signe } : null;
+      Records.update('Deal', brut.id, { avis_analyste });
+      return ok(res, { ok: true, avis_analyste });
+    }
     const valeur = req.body?.verdict ?? null;
     if (valeur !== null && !['GO', 'GO SOUS RÉSERVE', 'INSUFFISANT', 'NO-GO'].includes(valeur)) return res.status(400).json({ error: 'Verdict inconnu' });
     const verdict_choisi = valeur ? { valeur, ...signe } : null;

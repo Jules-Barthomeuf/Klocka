@@ -57,6 +57,7 @@ import ChoixVue from "@/components/socle/ChoixVue";
 import ProjetsApercu from "@/components/projet/ProjetsApercu";
 import MenuProfil from "@/components/MenuProfil";
 import { BoutonMicro, BoutonNotes } from "@/components/socle/BoutonsEnTete";
+import { BoutonProjetsAssignes } from "@/components/admin/ProjetsAssignes";
 import { useUser } from "@/components/providers/UserProvider";
 import { MenuEtapesDroite } from "@/components/preanalyse/EtapesDossier";
 import { GROUPES_ANALYSE_PAR_DEFAUT, NOUVELLE_BARRE } from "@/lib/barre-dossier";
@@ -2067,6 +2068,7 @@ export default function AdminProjets() {
           <button type="button" onClick={() => { resetForm(); setIsDialogOpen(true); }} aria-label="Nouveau projet" title="Nouveau projet" className="k-btn k-btn--principal k-btn--rond md:hidden"><Plus className="h-[17px] w-[17px]" strokeWidth={2} /></button>
           <BoutonMicro />
           <BoutonNotes />
+          <BoutonProjetsAssignes onOuvrir={(id) => { const p = projects.find((x) => x.id === id); if (p) handleEdit(p); else base44.entities.Project.get(id).then((x) => { if (x) handleEdit(x); }).catch(() => {}); }} />
           <span className="-mt-1 flex max-md:hidden"><MenuProfil user={utilisateur} vue="admin" onDeconnexion={() => base44.auth.logout(window.location.origin + "/Connexion")} /></span>
         </header>
 

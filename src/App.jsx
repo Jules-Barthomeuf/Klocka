@@ -92,6 +92,7 @@ const PlancheSuiviPieces = lazy(() => import('@/pages/PlancheSuiviPieces'));
 const PlancheDataRoom = lazy(() => import('@/pages/PlancheDataRoom'));
 const PlancheAutres = lazy(() => import('@/pages/PlancheAutres'));
 const PlancheFiche = lazy(() => import('@/pages/PlancheFiche'));
+const PlancheCalendrier = lazy(() => import('@/pages/PlancheCalendrier'));
 const PlancheDossier = lazy(() => import('@/pages/PlancheDossier'));
 const PlancheProjet = lazy(() => import('@/pages/PlancheProjet'));
 const AppelFenetre = lazy(() => import('@/pages/AppelFenetre'));
@@ -205,7 +206,7 @@ const PAGES_PUBLIQUES = {
 };
 
 // Les pages déclarées à la main, hors de pages.config.
-const PAGES_MANUELLES = { Automatismes, AdminModeles, AdminAccesCrm, SauvegardeMonday, AdminPortail, AdminBrouillons, AdminBanque, Banque, Analyse, Monitoring, CoutsIA, SuiviAppels, SuiviExtension, VisioEssai, SuiviMandataires, SuiviActivite, MandataireTableauDeBord, SuiviTesteur, SuiviChat, AValider, SuiviHaka, SuiviReunion, SuiviCorrections, SuiviSimulateur, SuiviAeo, Statistiques, SuiviTransactions, PlancheCarte, PlancheVacance, PlancheRichesse, PlancheCashFlow, PlancheTableau, PlancheCartes, PlancheSuiviPieces, PlancheDataRoom, PlancheAutres, PlancheFiche, PlancheDossier, PlancheProjet, AppelFenetre, Appeler, ProspectionMandataires, Jeux, Formation, Semaine, Productivite, Alexis, AdminPresentations, AdminModeleZone };
+const PAGES_MANUELLES = { Automatismes, AdminModeles, AdminAccesCrm, SauvegardeMonday, AdminPortail, AdminBrouillons, AdminBanque, Banque, Analyse, Monitoring, CoutsIA, SuiviAppels, SuiviExtension, VisioEssai, SuiviMandataires, SuiviActivite, MandataireTableauDeBord, SuiviTesteur, SuiviChat, AValider, SuiviHaka, SuiviReunion, SuiviCorrections, SuiviSimulateur, SuiviAeo, Statistiques, SuiviTransactions, PlancheCarte, PlancheVacance, PlancheRichesse, PlancheCashFlow, PlancheTableau, PlancheCartes, PlancheSuiviPieces, PlancheDataRoom, PlancheAutres, PlancheFiche, PlancheCalendrier, PlancheDossier, PlancheProjet, AppelFenetre, Appeler, ProspectionMandataires, Jeux, Formation, Semaine, Productivite, Alexis, AdminPresentations, AdminModeleZone };
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, isAuthenticated, navigateToLogin, checkAppState } = useAuth();

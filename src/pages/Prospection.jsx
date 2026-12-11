@@ -1035,7 +1035,9 @@ function PageProspection() {
               côte à côte au titre de page (.k-titre-page), la vue ouverte en blanc, l'autre en gris et cliquable ; en
               dégradé depuis le 6 déc. 2026, comme Dossiers / Projets (.k-titre-degrade). */}
           {/* Prospection, Relances, Tableau de bord (11 déc. 2026, Jules) : Relances mène à la page des relances du jour. */}
-          <TitresAgents ici={courante || mesRelances ? "relances" : "prospection"} className="mr-1.5" />
+          {/* Les titres à leur taille, hors du zoom de la page (11 déc. 2026, Jules : « les titres de page toujours pareils ») :
+              ceux de Relances ne sont pas zoomés. */}
+          <TitresAgents ici={courante || mesRelances ? "relances" : "prospection"} className="mr-1.5" style={{ zoom: 1 / ZOOM_PAGE }} />
           {partie === "appels" && <div id="prospection-ville" className="flex min-w-0 flex-1 items-center" />}
           {/* Le micro (dicter une note à l'assistant) et Notes, comme l'en-tête de Dossiers (4 déc. 2026, maquette). */}
           <button type="button" onClick={appelMicro} aria-label="Dicter une note" title="Dicter une note à l'assistant" className="k-btn k-btn--verre k-btn--rond relative flex-none text-encre"><Mic className="h-[18px] w-[18px]" strokeWidth={1.7} /></button>

@@ -93,3 +93,26 @@ export async function recalculerPrixHorsTaxe({ Records, reevaluerLot }) {
   if (refaits) console.log(`[prix HT] ${refaits} lot(s) recalculé(s) sur le prix TTC`);
   return refaits;
 }
+
+/**
+ * Pure : un montant tapé à la main, à la française (11 déc. 2026, Jules : « on doit pouvoir changer le prix comme on veut ») :
+ * « 450 000 », « 450.000 », « 1.250.000 », « 1 250 000,50 », « 450 k€ », « 1,2 M€ », « 1.2M ». Rend un nombre, ou null.
+ */
+export function lireMontant(brut) {
+  if (typeof brut === 'number') return Number.isFinite(brut) ? brut : null;
+  let t = String(brut ?? '').toLowerCase().replace(/[\s\u00a0\u202f'’€]|eur(os?)?/g, '');
+  if (!/\d/.test(t)) return null;
+  const facteur = /(m|millions?|meur)$/.test(t) ? 1e6 : /(k|keur)$/.test(t) ? 1e3 : 1;
+  t = t.replace(/[a-z]+$/, '');
+  if (!/^-?[\d.,]+$/.test(t)) return null;
+  const seps = t.match(/[.,]/g) || [];
+  if (seps.length > 1 && new Set(seps).size > 1) {
+    // « 1.250.000,50 » ou « 1,250,000.50 » : le dernier séparateur est la virgule décimale.
+    const dernier = t[Math.max(t.lastIndexOf('.'), t.lastIndexOf(','))];
+    t = t.split(dernier === ',' ? '.' : ',').join('').replace(dernier, '.');
+  } else if (seps.length > 1) t = t.replace(/[.,]/g, '');
+  // Un seul séparateur suivi de trois chiffres, sans k ni M : des milliers (« 450.000 ») ; sinon des décimales (« 1,2 M »).
+  else if (seps.length === 1) t = facteur === 1 && /^-?\d{1,3}[.,]\d{3}$/.test(t) ? t.replace(/[.,]/, '') : t.replace(',', '.');
+  const n = Number(t) * facteur;
+  return Number.isFinite(n) ? n : null;
+}

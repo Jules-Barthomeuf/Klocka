@@ -24,6 +24,9 @@ export function cadreDemande(contexte, { competence = null } = {}) {
   if (competence?.texte) {
     const eteintes = (Array.isArray(contexte?.sources_eteintes) ? contexte.sources_eteintes : []).map((s) => propre(typeof s === 'string' ? s : s?.nom)).filter(Boolean).slice(0, 20);
     t += `\n\nLA PERSONNE A CHOISI LA COMPÉTENCE « ${propre(competence.nom)} ». Suis sa méthode à la lettre ; elle est publiée, elle fait foi :\n${String(competence.texte).slice(0, 12000)}`;
+    // La pré-analyse se fait par la plateforme, pas à la main dans la réponse (11 déc. 2026, Jules : « ça aurait dû
+    // préanalyser la fiche directement ») : la méthode ci-dessus est celle que le dossier applique de lui-même.
+    if (String(contexte?.competence || '') === 'pre-analyse-fiche') t += "\n\nCETTE MÉTHODE, LA PRÉ-ANALYSE DU DOSSIER L'APPLIQUE D'ELLE-MÊME : la fiche donnée (jointe, collée dans le message ou en image) part TOUT DE SUITE dans analyser_fiche (texte_du_message quand elle est collée), sans rien demander avant et sans la résumer d'abord. Puis tu dis en une ligne ce qui en sort, avec le lien du dossier. Plusieurs fiches : une analyser_fiche par fiche.";
     if (eteintes.length) t += `\n\nSOURCES ÉTEINTES POUR CE LANCEMENT : ${eteintes.join(', ')}. N'appelle pas ces sources, et DIS-LE dans le livrable (par exemple « analyse faite sans ${eteintes[0]} »).`;
   }
   // Les trois gestes fixes des raccourcis (19 oct. 2026, Jules) : pas des compétences publiées, une consigne chacun.

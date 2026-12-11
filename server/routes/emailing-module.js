@@ -11,6 +11,7 @@ const R = () => import('../emailing/reponses.js');
 const S = () => import('../emailing/scores.js');
 const C = () => import('../emailing/capture.js');
 const X = () => import('../emailing/expediteurs.js');
+const PG = () => import('../emailing/programmes.js');
 
 export function monterModuleEmailing(app) {
   const route = (methode, chemin, fn, { code = 400 } = {}) => app[methode](`/api/emailing/m${chemin}`, wrap(async (req, res) => {
@@ -22,6 +23,15 @@ export function monterModuleEmailing(app) {
     if (r.ok === false) return res.status(code).json({ error: r.error || 'Impossible.' });
     ok(res, r);
   }));
+
+  // --- Les programmes (11 déc. 2026, spec de Jules) : À envoyer, Programmes, Réponses ---
+  route('get', '/a-envoyer', async () => (await PG()).aEnvoyer());
+  route('get', '/programmes', async () => (await PG()).liste());
+  route('post', '/programmes/webinaire', async (req) => (await PG()).creerWebinaire(req.body?.webinaire_id));
+  route('post', '/programmes/a-repondu', async (req, user) => (await PG()).apresReponse(req.body?.email, { main: true, par: user?.email || null }));
+  route('put', '/programmes/signatures', async (req) => (await PG()).poserSignature(req.body?.email, req.body || {}));
+  route('patch', '/programmes/:id', async (req) => (await PG()).modifier(req.params.id, req.body || {}));
+  route('post', '/programmes/:id/apercus', async (req) => (await PG()).apercus(req.params.id, req.body || {}));
 
   // --- Le tableau de bord ---
   route('get', '/tableau', async (req) => (await P()).tableau({ jours: Math.min(365, Number(req.query.jours) || 30) }));

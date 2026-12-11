@@ -44,3 +44,24 @@ test('le fil : les mails des deux sens en entier, sans doublon entre les boîtes
   assert.equal(r3.source, 'klocka');
   assert.equal(r3.fil[0].objet, 'Le local');
 });
+
+test("le fil garde les mails reçus par la veille même quand une boîte Gmail est lisible (Sébastien Robic, 11 déc. 2026)", async () => {
+  const f = Records.create('AgentImmo', { nom: 'Sébastien Essai', emails: ['seb@essai.bzh'] });
+  // La boîte lisible ne voit qu'un vieux mail ; le mail d'hier est arrivé dans une autre boîte, relevé par la veille.
+  const vieux = { gmail_message_id: 'v1', message_id_rfc: '<v@e>', de: 'Seb <seb@essai.bzh>', de_email: 'seb@essai.bzh', objet: 'Murs loués', date: '2026-11-20T10:00:00Z', texte: 'Bonjour' };
+  Records.create('MailRecu', { compte: 'jules.b@klocka.immo', gmail_message_id: 'x9', message_id_rfc: '<v@e>', de_email: 'seb@essai.bzh', objet: 'Murs loués', date: '2026-11-20T10:00:00Z', texte: 'Bonjour' });
+  Records.create('MailRecu', { compte: 'jules.b@klocka.immo', gmail_message_id: 'h1', message_id_rfc: '<h@e>', de_email: 'seb@essai.bzh', objet: 'Nouvelle opportunité', date: '2026-12-10T16:00:00Z', texte: 'Je te partage ce local.' });
+  Records.create('MailEcarte', { compte: 'jules.b@klocka.immo', gmail_message_id: 'h2', de_email: 'seb@essai.bzh', objet: 'Bonne fin de semaine', le: '2026-12-11T08:00:00Z' });
+  const r = await M.filAgent(f.id, { lireGmail: async () => [vieux] });
+  assert.equal(r.source, 'gmail');
+  assert.deepEqual(r.fil.map((e) => [e.type, e.objet]), [['reponse', 'Murs loués'], ['reponse', 'Nouvelle opportunité'], ['reponse', 'Bonne fin de semaine']], 'le même mail une fois, les récents en plus');
+  assert.equal(r.fil[1].texte, 'Je te partage ce local.');
+});
+
+test('dejaDansLeFil : même message, même objet proche, rien de plus', () => {
+  const l = [{ type: 'reponse', le: '2026-12-03T10:00:00Z', objet: 'Re: La fiche', id: 'a', rfc: '<a>' }];
+  assert.ok(M.dejaDansLeFil(l, { type: 'reponse', le: '2026-12-09T10:00:00Z', objet: 'x', rfc: '<a>' }));
+  assert.ok(M.dejaDansLeFil(l, { type: 'reponse', le: '2026-12-03T20:00:00Z', objet: 'TR: la fiche' }));
+  assert.ok(!M.dejaDansLeFil(l, { type: 'reponse', le: '2026-12-08T10:00:00Z', objet: 'La fiche' }));
+  assert.ok(!M.dejaDansLeFil(l, { type: 'mail', le: '2026-12-03T10:00:00Z', objet: 'La fiche' }));
+});

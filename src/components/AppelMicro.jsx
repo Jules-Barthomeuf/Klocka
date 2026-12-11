@@ -293,7 +293,8 @@ export default function AppelMicro({ fenetre = false }) {
   // L'agent choisi d'avance (9 déc. 2026, mode Prospection de l'extension : « Appeler » sur un agent vu sur un site) : la
   // fenêtre s'ouvre sur lui, l'appel suit le même chemin qu'un appel du mode appel.
   const prevu = fenetre ? new URLSearchParams(location.search) : null;
-  const agencePrevue = useRef(prevu?.get("agence") ? { agence_id: prevu.get("agence"), agent_id: prevu.get("agent") || null } : null);
+  // Ou l'agent seul (11 déc. 2026, « Appeler » sur un mail : l'agent du carnet trouvé par son mail ou son numéro).
+  const agencePrevue = useRef(prevu?.get("agence") || prevu?.get("agent") ? { agence_id: prevu.get("agence") || null, agent_id: prevu.get("agent") || null } : null);
   const corpsRappel = () => (essaiRef.current ? { sens: "sortant", essai: true } : { sens: "sortant" });
   const lancerAppel = ({ scenario = null } = {}) => {
     setEcran("appel");

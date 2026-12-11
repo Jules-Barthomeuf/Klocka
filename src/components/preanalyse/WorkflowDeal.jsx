@@ -1436,7 +1436,7 @@ function DepotFiche({ onFichier, onTexte, onArreter = null, enCours = false, ape
             onDragLeave={() => setSurvol(false)}
             onDrop={(e) => { e.preventDefault(); setSurvol(false); choisir(e.dataTransfer.files?.[0]); }}
             disabled={inerte}
-            className={`k-carte-fond flex min-h-[240px] flex-col items-center justify-center gap-3 rounded-[16px] px-6 text-center transition-[box-shadow,opacity] duration-300 disabled:opacity-50 ${survol ? "ring-2 ring-pervenche/60" : "hover:opacity-95"}`}
+            className={`k-verre flex min-h-[240px] flex-col items-center justify-center gap-3 rounded-[16px] px-6 text-center transition-[box-shadow,opacity] duration-300 disabled:opacity-50 ${survol ? "ring-2 ring-pervenche/60" : "hover:opacity-95"}`}
           >
             <span className={`grid h-12 w-12 place-items-center rounded-full transition-colors duration-300 ${survol ? "bg-pervenche text-sur-pervenche" : "bg-barre text-ardoise"}`}><Upload className="h-5 w-5" /></span>
             <span className="text-[15px] text-encre">{survol ? "Lâchez la fiche ici" : "Déposez la fiche commerciale"}</span>
@@ -1453,7 +1453,7 @@ function DepotFiche({ onFichier, onTexte, onArreter = null, enCours = false, ape
         </section>
         <section className="flex flex-col gap-2.5">
           <h3 className="m-0 px-1 text-[17px] font-medium text-encre">Ou un texte</h3>
-          <div className="k-carte-fond flex min-h-[240px] flex-col rounded-[16px] p-4">
+          <div className="k-verre flex min-h-[240px] flex-col rounded-[16px] p-4">
             <Textarea
               data-pilote="texte-fiche"
               value={texte}

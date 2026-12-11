@@ -59,7 +59,7 @@ import {
 } from "lucide-react";
 import { createPortal } from "react-dom";
 import { GRILLE_TABLEAU, TableauAnalyse } from "@/components/preanalyse/AnalysePieces";
-import { prixFai as prixFaiCalcul, prixEtTva } from "../../../server/deal/prix.js";
+import { prixFai as prixFaiCalcul, prixEtTva, prixDeLaFiche, lireMontant } from "../../../server/deal/prix.js";
 import { resteDuBail } from "../../../server/deal/reste-du-bail.js";
 import { FenetreCalculatrice } from "@/components/prospection/EcranEnLigne";
 import { toast } from "@/components/ui/avis";
@@ -76,6 +76,7 @@ const CLE_MAPS = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || "";
 import { EncartConnexionGmail, useConnexionGmail } from "@/components/mails/ConnexionGmail";
 import { J } from "@/design/jetons";
 import { VERRE, VERRE_LG } from "@/lib/verre";
+import MiniaturePiece, { DocumentClassique } from "@/components/preanalyse/MiniaturePiece";
 
 // Bibliothèque partagée du workflow d'analyse : verdicts, statuts, carte d'un
 // lot, dialogue de mail d'intention, journal de suivi. Consommée par
@@ -308,15 +309,15 @@ function NotesLigne({ textes, manuelle = null, onNoter = null, enCours = false }
   const affiches = manuelle ? [manuelle.texte] : textes;
   if (!onNoter) {
     return affiches.length
-      ? <ul className="m-0 flex list-none flex-col gap-1.5 p-0">{affiches.map((t) => <li key={t} className="whitespace-pre-line text-[12.5px] leading-[1.5] text-craie">{t}</li>)}</ul>
-      : <span className="text-[12.5px] text-brume">—</span>;
+      ? <ul className="m-0 flex list-none flex-col gap-1.5 p-0">{affiches.map((t) => <li key={t} className="whitespace-pre-line text-[15px] leading-[22px] text-encre">{t}</li>)}</ul>
+      : <span className="text-[15px] text-brume">—</span>;
   }
 
   return (
     <div className="group">
       <TexteEnPlace libre valeur={affiches.join("\n")} placeholder="—"
         onEnregistrer={(t) => onNoter(t)}
-        className="whitespace-pre-line text-[12.5px] leading-[1.5] text-craie placeholder:text-brume max-md:text-[16px]" />
+        className="whitespace-pre-line text-[15px] leading-[22px] text-encre placeholder:text-brume max-md:text-[16px]" />
       {manuelle && (
         <span className="mt-1 flex flex-wrap items-center gap-x-2 text-[12.5px] text-ambre">
           écrite à la main{manuelle.par ? ` · ${manuelle.par.split("@")[0]}` : ""}
@@ -393,7 +394,7 @@ function ChiffresCles({ fai, tva, loyer, surface, simulateur = null }) {
   );
 }
 
-function TableauBien({ lot, emplacement = null, outils = null, info = null, adresseEmplacement = null, avecVerdict = true, dealId = null, verdictChoisi = "", verdictTexte = "", onSaisieDirecte = null, onSaisie, enCours, apercu, onVerifier = null, enVerification = null, onNoter = null, enNote = null, titre, sousTitre = null, actions = null }) {
+function TableauBien({ lot, emplacement = null, outils = null, info = null, adresseEmplacement = null, avecVerdict = true, dealId = null, verdictChoisi = "", verdictTexte = "", avantTableau = null, onSaisieDirecte = null, onSaisie, enCours, apercu, onVerifier = null, enVerification = null, onNoter = null, enNote = null, titre, sousTitre = null, actions = null }) {
   // Le marché autour : lu une fois par état du bien (prix, loyer, surface).
   const { data: marche, isLoading: marcheEnLecture } = useQuery({
     queryKey: ["marche-comparaison", dealId, lot.index ?? 0, valChamp(lot.lot?.prix_fai), valChamp(lot.lot?.loyer_annuel_ht_hc), valChamp(lot.lot?.surface_m2), texteBrut("adresse", lot.lot?.adresse)],
@@ -435,7 +436,7 @@ function TableauBien({ lot, emplacement = null, outils = null, info = null, adre
               // Un prix écrit hors taxe (27 nov. 2026, Jules : « il faut le signaler et recalculer ») : le TTC, sur lequel
               // tout se calcule, puis le HT de la fiche, qui se corrige ; « Pas hors taxe » si la lecture s'est trompée.
               <>
-                <span className="text-[15px] text-encre" style={{ fontVariantNumeric: "tabular-nums" }}>{euros(fai)} TTC</span>
+                <PrixEnTete lot={lot} fai={fai} suffixe=" TTC" onSaisie={direct} apercu={apercu} />
                 <span className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 text-[12.5px] text-ambre">
                   {hors ? <>net vendeur {champ("prix_fai", "text-[12.5px]")} HT + {champ("montant_honoraires", "text-[12.5px]")} d'honoraires</> : <>{champ("prix_fai", "text-[12.5px]")} HT sur la fiche</>}, + 20 % de TVA
                   {!apercu && direct && (
@@ -445,7 +446,7 @@ function TableauBien({ lot, emplacement = null, outils = null, info = null, adre
               </>
             ) : hors ? (
               <>
-                <span className="text-[15px] text-encre" style={{ fontVariantNumeric: "tabular-nums" }}>{euros(fai)}</span>
+                <PrixEnTete lot={lot} fai={fai} onSaisie={direct} apercu={apercu} />
                 <span className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 text-[12.5px] text-brume">net vendeur {champ("prix_fai", "text-[12.5px]")} + {champ("montant_honoraires", "text-[12.5px]")} d'honoraires</span>
               </>
             ) : champ("prix_fai")}
@@ -484,11 +485,9 @@ function TableauBien({ lot, emplacement = null, outils = null, info = null, adre
       );
       case "activite": return <ChampFiche champ="locataire_activite" lot={lot} onSaisie={direct} enCours={enCours || enDirect} apercu={apercu} sansNote aGauche crayonADroite taille="text-[15px]" />;
       // Qualité de l'enseigne écrite à la main (10 nov. 2026, Jules) ; sans saisie, la signature calculée s'y lit.
-      case "enseigne": {
-        const saisie = lot.lot?.qualite_enseigne;
-        const vu = saisie && !saisie.absent ? lot : { ...lot, lot: { ...lot.lot, qualite_enseigne: signature ? { valeur: signature, absent: false } : { absent: true } } };
-        return <ChampFiche champ="qualite_enseigne" lot={vu} onSaisie={direct} enCours={enCours || enDirect} apercu={apercu} sansNote aGauche crayonADroite taille="text-[15px]" />;
-      }
+      // En étoiles (11 déc. 2026, Jules : « qualité de l'enseigne, mettre des étoiles ») : un clic note sur 5 ; sans note,
+      // celles que donne la signature calculée, en pâle.
+      case "enseigne": return <EtoilesEnseigne saisie={lot.lot?.qualite_enseigne} signature={ctx.signature} libelle={signature} onSaisie={direct} apercu={apercu} />;
       // L'adresse sous l'emplacement (17 oct. 2026, Jules) : la changer déplace Street View et le plan, et l'emplacement repasse à vérifier.
       // Enregistrée tout de suite, comme le nom et l'activité (11 nov. 2026).
       case "emplacement":
@@ -579,6 +578,9 @@ function TableauBien({ lot, emplacement = null, outils = null, info = null, adre
       </div>
       {/* Sans les cartes Google, les outils restent en tête (l'onglet Fiche de l'Analyse). */}
       {!emplacement && outils && <div className="flex flex-wrap items-center gap-2 pb-4">{outils}</div>}
+      {/* L'avis de l'analyste et la source tout en haut, au-dessus de l'Emplacement (11 déc. 2026, Jules : « on va le mettre
+          tout en haut, avec la source, au-dessus de Emplacement »). */}
+      {avantTableau && <div className="mb-8">{avantTableau}</div>}
       {/* L'emplacement en premier (4 déc. 2026, Jules : « mets en premier l'emplacement avec les intégrations Maps ») : sa
           carte, son titre et l'adresse à droite, Street View et le plan dedans. */}
       {emplacement && (
@@ -693,8 +695,85 @@ function LigneVerdict({ dealId, initial = "", texteInitial = "", apercu = false 
           « dans l'onglet notes à la place de sous les pills »). */}
       <TexteEnPlace valeur={texte} disabled={apercu} placeholder="+ Ajouter un commentaire"
         onEnregistrer={commenter}
-        className="whitespace-pre-line text-[12.5px] leading-[1.5] text-craie placeholder:text-brume max-md:text-[16px]" />
+        className="whitespace-pre-line text-[15px] leading-[22px] text-encre placeholder:text-brume max-md:text-[16px]" />
     </div>
+  );
+}
+
+const ETOILES_DE_SIGNATURE = { nationale_premium: 5, nationale: 4, regionale: 3, independant: 2 };
+/** Pure : la note sur 5 écrite (« 4/5 »), sinon null. */
+export const noteEnseigne = (v) => { const m = /^\s*([1-5])\s*\/\s*5\s*$/.exec(String(v ?? "")); return m ? Number(m[1]) : null; };
+
+/** La qualité de l'enseigne en cinq étoiles cliquables ; un ancien texte écrit à la main reste lisible dessous. */
+function EtoilesEnseigne({ saisie, signature, libelle, onSaisie, apercu = false }) {
+  const ecrite = saisie && !saisie.absent ? saisie.valeur : null;
+  // Instantané (11 déc. 2026, Jules : « on met 4 étoiles, on voit 4 étoiles ; là j'attends 4 secondes ») : la note cliquée
+  // s'affiche tout de suite et reste jusqu'à ce que le dossier relu la porte ; refusée, elle revient.
+  const [cliquee, setCliquee] = useState(null);
+  useEffect(() => { setCliquee(null); }, [ecrite]);
+  const note = cliquee ?? noteEnseigne(ecrite);
+  const choisir = (i) => {
+    setCliquee(i);
+    const r = onSaisie({ qualite_enseigne: `${i}/5` });
+    if (r && typeof r.then === "function") r.then((ok) => { if (ok === false) setCliquee(null); }).catch(() => setCliquee(null));
+  };
+  const proposee = note == null ? ETOILES_DE_SIGNATURE[signature] ?? null : null;
+  const [survol, setSurvol] = useState(null);
+  const vue = survol ?? note ?? proposee ?? 0;
+  return (
+    <div className="min-w-0">
+      <div role="radiogroup" aria-label="Qualité de l'enseigne, sur 5" className="inline-flex items-center gap-0.5" onMouseLeave={() => setSurvol(null)}>
+        {[1, 2, 3, 4, 5].map((i) => (
+          <button key={i} type="button" role="radio" aria-checked={note === i} aria-label={`${i} sur 5`} disabled={apercu}
+            onMouseEnter={() => setSurvol(i)} onClick={() => choisir(i)}
+            className={`text-[19px] leading-none transition-colors duration-150 disabled:cursor-default ${i <= vue ? (note == null && survol == null ? "text-ambre/45" : "text-ambre") : "text-brume/40"}`}
+            style={{ background: "transparent" }}>★</button>
+        ))}
+      </div>
+      {note == null && (ecrite || libelle) && <span className="mt-1 block text-[12.5px] text-brume">{ecrite || `${libelle}, d'après le référentiel`}</span>}
+    </div>
+  );
+}
+
+/**
+ * L'avis de l'analyste et la source (11 déc. 2026, Jules : « à gauche un champ avis de l'analyste, libre, on met du texte comme
+ * on veut ; à droite Source : la première page du document en icône, on clique dessus, ça ouvre le truc »).
+ */
+function AvisEtSource({ dossier, apercu = false, onOuvrirSource }) {
+  const queryClient = useQueryClient();
+  const initial = dossier?.avis_analyste?.texte || "";
+  const [avis, setAvis] = useState(initial);
+  useEffect(() => { setAvis(initial); }, [initial]);
+  const donner = (t) => {
+    const avant = avis;
+    setAvis(t);
+    base44.request("POST", `/api/preanalyse/dossiers/${dossier.deal_id}/verdict`, { body: { avis: t } })
+      .then(() => queryClient.invalidateQueries({ queryKey: ["preanalyse-pipeline"] }))
+      .catch((e) => { setAvis(avant); toast.error(e?.message || "Avis non enregistré"); });
+  };
+  const signe = dossier?.avis_analyste?.par && avis ? `${dossier.avis_analyste.par.split("@")[0]}, le ${new Date(dossier.avis_analyste.le).toLocaleDateString("fr-FR")}` : "";
+  const url = dossier?.source?.url || null;
+  const nom = dossier?.source?.nom_fichier || (dossier?.source?.type === "texte" ? "Texte collé" : "La fiche");
+  return (
+    <section aria-label="Avis de l'analyste et source" className="grid gap-4 md:grid-cols-[minmax(0,1fr)_200px]">
+      <div className={`${VERRE} flex min-h-[200px] flex-col p-5`}>
+        <h3 className="m-0 mb-2 text-[15px] font-normal text-encre">Avis de l'analyste</h3>
+        <TexteEnPlace valeur={avis} disabled={apercu || !dossier?.deal_id} libre placeholder="Écris ce que tu penses de ce bien"
+          onEnregistrer={donner}
+          className="min-h-[120px] whitespace-pre-line text-[15px] leading-[22px] text-encre placeholder:text-brume max-md:text-[16px]" />
+        {signe && <p className="m-0 mt-auto pt-2 text-[12.5px] text-brume">{signe}</p>}
+      </div>
+      <div className={`${VERRE} flex flex-col items-center gap-3 p-5`}>
+        <h3 className="m-0 self-start text-[15px] font-normal text-encre">Source</h3>
+        {onOuvrirSource ? (
+          <button type="button" onClick={onOuvrirSource} title={`Ouvrir ${nom}`} aria-label={`Ouvrir la source : ${nom}`}
+            className="group flex flex-col items-center gap-2 rounded-[8px] transition-transform duration-200 hover:-translate-y-0.5" style={{ background: "transparent" }}>
+            {url ? <MiniaturePiece url={url} largeur={112} /> : <DocumentClassique taille={84} />}
+            <span className="max-w-[160px] truncate text-[12.5px] text-ardoise group-hover:text-encre">{nom}</span>
+          </button>
+        ) : <span className="text-[12.5px] text-brume">Aucune source gardée</span>}
+      </div>
+    </section>
   );
 }
 
@@ -1206,6 +1285,42 @@ export function VuesLieu({ lot, enr, coteACote = false, dealId = null, empile = 
   );
 }
 
+// Le prix en tête, celui sur lequel tout se calcule, se tape tel qu'on le veut (11 déc. 2026, Jules : « on doit pouvoir changer
+// le prix comme on veut ; là, on peut pas ») : avec des honoraires à part ou un prix hors taxe, seuls les petits chiffres
+// dessous se corrigeaient. Le montant tapé devient ce prix ; la fiche garde sa forme (net vendeur, HT) quand c'est possible.
+function PrixEnTete({ lot, fai, suffixe = "", onSaisie, apercu = false }) {
+  const [edition, setEdition] = useState(null);
+  // Le prix tapé s'affiche tout de suite, jusqu'à la relecture du dossier (11 déc. 2026, Jules : « instantané »).
+  const [tape, setTape] = useState(null);
+  useEffect(() => { setTape(null); }, [fai]);
+  const modifiable = !apercu && !!onSaisie;
+  const valider = () => {
+    const v = lireMontant(edition);
+    setEdition(null);
+    if (!v || v <= 0 || Math.round(v) === Math.round(fai || 0)) return;
+    setTape(Math.round(v));
+    const surLaFiche = prixDeLaFiche(lot.lot, v);
+    const r = onSaisie(surLaFiche > 0 ? { prix_fai: surLaFiche } : { prix_fai: Math.round(v), honoraires_inclus: true, prix_ht: false });
+    if (r && typeof r.then === "function") r.then((ok) => { if (ok === false) setTape(null); }).catch(() => setTape(null));
+  };
+  if (edition !== null) {
+    return (
+      <input autoFocus value={edition} onChange={(e) => setEdition(e.target.value)} onFocus={(e) => e.target.select()} onBlur={valider}
+        onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") setEdition(null); }}
+        inputMode="decimal" placeholder="450 000" aria-label="Le prix"
+        className="w-[170px] rounded-[3px] border-0 bg-menthe/[0.12] px-1 -mx-1 py-0 text-[15px] tabular-nums text-encre outline-none placeholder:text-brume max-md:text-[16px]" />
+    );
+  }
+  return (
+    <button type="button" onClick={() => modifiable && setEdition(fai != null ? String(Math.round(fai)) : "")} disabled={!modifiable}
+      title={modifiable ? "Modifier le prix" : undefined} aria-label={modifiable ? "Modifier le prix" : undefined}
+      className="group inline-flex items-baseline gap-2 text-left text-[15px] text-encre disabled:cursor-default" style={{ background: "transparent", fontVariantNumeric: "tabular-nums" }}>
+      {euros(tape ?? fai)}{suffixe}
+      {modifiable && <Pencil className="h-3 w-3 text-brume opacity-0 transition-opacity group-hover:opacity-100 max-md:opacity-100" />}
+    </button>
+  );
+}
+
 // Le prix FAI, modifiable partout où il s'affiche : la fiche ne le donne pas
 // toujours, et tout en dépend — verdict, rendement AEM, simulateur, puis le
 // projet créé depuis le deal. Un clic, un nombre, tout se recalcule.
@@ -1265,7 +1380,8 @@ export function ChampFiche({ champ, lot, onSaisie, enCours, apercu = false, sans
   const absent = !c || c.absent;
   const [edition, setEdition] = useState(null);
   const [choix, setChoix] = useState(null);
-  useEffect(() => { if (!enCours) setChoix(null); }, [enCours]);
+  const actuelBool = !c || c.absent ? null : c.valeur === true;
+  useEffect(() => { setChoix(null); }, [actuelBool]);
   const modifiable = !apercu && !!onSaisie;
   // On écrit, la case montre tout de suite la nouvelle valeur, un petit spinner à droite dit qu'elle se synchronise
   // (11 nov. 2026, Jules : « on modifie, hop, et on voit la bonne valeur ; le spinner, c'est la synchro avec le projet »).
@@ -1280,7 +1396,7 @@ export function ChampFiche({ champ, lot, onSaisie, enCours, apercu = false, sans
     const r = onSaisie?.({ [champ]: v });
     if (r && typeof r.then === "function") {
       setSync(true);
-      r.then((ok) => { if (ok === false) setOptimiste(null); }).catch(() => setOptimiste(null)).finally(() => setSync(false));
+      r.then((ok) => { if (ok === false) { setOptimiste(null); setChoix(null); } }).catch(() => { setOptimiste(null); setChoix(null); }).finally(() => setSync(false));
       // Si la relecture du dossier tarde, la valeur écrite reste affichée jusqu'à elle.
     } else setOptimiste(null);
   };
@@ -1290,14 +1406,14 @@ export function ChampFiche({ champ, lot, onSaisie, enCours, apercu = false, sans
     const actuel = absent ? null : c.valeur === true;
     // Le clic répond tout de suite : le bouton choisi passe en menthe et
     // respire pendant le recalcul, avant même que le serveur ait répondu.
-    const choisi = choix !== null && enCours ? choix : actuel;
+    const choisi = choix !== null ? choix : actuel;
     return (
       <span className="inline-flex items-center gap-1">
         {[["Oui", true], ["Non", false]].map(([mot, v]) => {
           const actif = choisi === v;
           const attend = enCours && choix === v;
           return (
-            <button key={mot} onClick={() => { if (modifiable && actuel !== v) { setChoix(v); valider(v); } }} disabled={!modifiable || enCours} className={`px-2.5 py-0.5 rounded-full text-[12.5px] border transition-all duration-200 disabled:cursor-default ${attend ? "bg-menthe border-menthe text-sur-menthe font-semibold animate-pulse" : actif ? "bg-menthe rounded-full border-menthe text-sur-menthe font-semibold" : "border-bord-doux text-brume hover:text-encre hover:border-bord-vif"}`}>{mot}</button>
+            <button key={mot} onClick={() => { if (modifiable && choisi !== v) { setChoix(v); valider(v); } }} disabled={!modifiable} className={`px-2.5 py-0.5 rounded-full text-[12.5px] border transition-all duration-200 disabled:cursor-default ${attend ? "bg-menthe border-menthe text-sur-menthe font-semibold animate-pulse" : actif ? "bg-menthe rounded-full border-menthe text-sur-menthe font-semibold" : "border-bord-doux text-brume hover:text-encre hover:border-bord-vif"}`}>{mot}</button>
           );
         })}
         {enCours && choix !== null ? <span className="ml-1 text-[11px] text-menthe">recalcul…</span> : !sansNote && !absent && c.saisi_a_la_main && <span className="ml-1 text-[11px] text-ambre">saisi à la main</span>}
@@ -1479,6 +1595,7 @@ export function CarteLot({ lot, dossier, onSaisie, onRefresh, enCours, apercu = 
               dealId={dossier?.deal_id || null}
               verdictChoisi={dossier?.verdict_choisi?.valeur || ""}
               verdictTexte={dossier?.verdict_texte?.texte || ""}
+              avantTableau={dossier?.deal_id ? <AvisEtSource dossier={dossier} apercu={apercu} onOuvrirSource={boutonFicheSource(dossier) ? () => setFicheOuverte(true) : null} /> : null}
               onSaisieDirecte={enregistrerTout}
               onNoter={apercu || !dossier?.deal_id ? null : (ligne, texte) => noter.mutate({ ligne, texte })}
               enNote={noter.isPending ? noter.variables?.ligne : null}

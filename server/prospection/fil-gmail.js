@@ -36,7 +36,7 @@ export function fusionner(listes = [], emails = []) {
     if (!cle || vus.has(cle)) continue;
     vus.add(cle);
     out.push({
-      sens: siens.has(bas(m.de_email)) ? 'recu' : 'envoye',
+      sens: siens.has(bas(m.de_email)) ? 'recu' : 'envoye', id: m.gmail_message_id || null, rfc: m.message_id_rfc || null,
       le: m.date, de: m.de || m.de_email || null, de_email: bas(m.de_email), compte: m.compte || null,
       objet: m.objet || null, texte: (sansCitation(m.texte) || String(m.extrait || '')).slice(0, TEXTE_MAX), pieces: (m.pieces_jointes || []).length,
     });

@@ -6,12 +6,12 @@ Ce fichier existe pour qu'une session de travail connaisse l'usage réel avant d
 
 ## Qui travaille
 
-6 personnes, 6 422 pages ouvertes, 0 demandes à l'assistant, 29 actions exécutées.
+6 personnes, 6 327 pages ouvertes, 0 demandes à l'assistant, 29 actions exécutées.
 
 | Personne | Pages | IA | Actions | Vu le |
 | --- | ---: | ---: | ---: | --- |
-| jules.b@klocka.immo (équipe) | 4 850 | 0 | 24 | 11/12/2026 |
-| admin.stress@test.local (équipe) | 1 051 | 0 | 2 | 10/12/2026 |
+| jules.b@klocka.immo (équipe) | 4 775 | 0 | 24 | 11/12/2026 |
+| admin.stress@test.local (équipe) | 1 031 | 0 | 2 | 10/12/2026 |
 | admin@klocka.local (équipe) | 377 | 0 | 2 | 10/12/2026 |
 | test.mandataire@kpartners.fr | 101 | 0 | 0 | 03/12/2026 |
 | client.stress@test.local | 43 | 0 | 0 | 10/12/2026 |
@@ -21,42 +21,42 @@ Ce fichier existe pour qu'une session de travail connaisse l'usage réel avant d
 
 L'ordre est celui de l'usage, pas celui du menu. Une page en tête mérite le soin qu'on donne à ce qui sert tous les jours ; une page absente de cette liste n'est pas ouverte.
 
-- **Analyse** — 2 116 (33 %)
-- **Dashboard** — 886 (14 %)
-- **AdminProjets** — 725 (11 %)
-- **Prospection** — 561 (9 %)
-- **CrmTwenty** — 485 (8 %)
+- **Analyse** — 2 096 (33 %)
+- **Dashboard** — 883 (14 %)
+- **AdminProjets** — 720 (11 %)
+- **Prospection** — 555 (9 %)
+- **CrmTwenty** — 426 (7 %)
 - **ProjetDetail** — 190 (3 %)
 - **Productivite** — 153 (2 %)
-- **SimulateurRentabilite** — 148 (2 %)
-- **Home** — 123 (2 %)
+- **SimulateurRentabilite** — 147 (2 %)
+- **Home** — 122 (2 %)
 - **Personnalisation** — 113 (2 %)
 - **Statistiques** — 79 (1 %)
 - **CoutsIA** — 54 (1 %)
-- Le reste, sous 1 % : Monitoring, Outils, PlancheCrm, Formation, PlancheAnalyse, SuiviTransactions, AdminSuggestions, SuiviAppels, PlancheCashFlow, KPatrimoine, Jeux, PlancheDossiers, MandataireBiens, AdminPresentations, PlancheVerre, Offres, MandataireProspection, Relances, PlancheProjet, Emailing, AdminModeles, KData, MandataireClients, SuiviSimulateur, PlancheJeux, MesProjets, Tokimo, MemoireKlocka, PlancheFiche, PlancheAppel, PlancheVacance, SuiviExtension, PlancheDossier, PlancheChronologie, Ressources, AdminBanque, AdminUtilisateurs, AppelFenetre, PlancheRichesse, MesPresentations, MandataireTableauDeBord, AccesPages, PlancheMarche, KZoning, Appeler, Semaine, MonCompte, Productivit%C3%A9, PlancheDataRoom, VisioEssai, Nouveautes, PlancheAttente, MandataireDossier, MandataireDocuments, PlancheCartesDeal, SuiviAeo, MandatsMandataires, Suggestions, Feedback, Producitivt%C3%A9, MandataireMarche, MandataireEstimation, PlancheLocataire, ProspectionMandataires, Comparateur, PlancheKanban, Appels, PlancheTableau, KExpertise, PlancheApresAppel, MandataireProjets, MandataireMandat, PlancheProjets, AdminMandataires, PlancheImport, Parametres, OffMarket, TokimoAdmin, AdminClients, PlancheAutres, PlancheSuiviPieces, PlancheCartes, Users, Assistant, ALX, SuiviReunion, PlancheCarte, KFoncier, KTransactions, MandataireOffMarket, SuiviCorrections, SimulateurPublic
+- Le reste, sous 1 % : Monitoring, PlancheCrm, Relances, Outils, Formation, PlancheAnalyse, SuiviTransactions, AdminSuggestions, SuiviAppels, PlancheCashFlow, KPatrimoine, Jeux, PlancheDossiers, MandataireBiens, Emailing, AdminPresentations, PlancheVerre, Offres, MandataireProspection, PlancheProjet, MandataireClients, SuiviSimulateur, AdminModeles, PlancheJeux, MesProjets, Tokimo, KData, MemoireKlocka, PlancheFiche, PlancheAppel, PlancheVacance, SuiviExtension, PlancheDossier, PlancheChronologie, Ressources, AdminBanque, Objectifs, AppelFenetre, PlancheRichesse, MesPresentations, MandataireTableauDeBord, AccesPages, PlancheMarche, Appeler, Semaine, MonCompte, Productivit%C3%A9, PlancheDataRoom, VisioEssai, Nouveautes, PlancheAttente, MandataireDossier, MandataireDocuments, PlancheCartesDeal, SuiviAeo, MandatsMandataires, Suggestions, Feedback, Producitivt%C3%A9, MandataireMarche, MandataireEstimation, PlancheLocataire, ProspectionMandataires, Comparateur, PlancheKanban, Appels, PlancheTableau, PlancheApresAppel, MandataireProjets, MandataireMandat, PlancheProjets, PlancheCalendrier, AdminMandataires, PlancheImport, Parametres, OffMarket, TokimoAdmin, AdminClients, PlancheAutres, PlancheSuiviPieces, PlancheCartes, Users, Assistant, ALX, SuiviReunion, PlancheCarte, KFoncier, KTransactions, KExpertise, MandataireOffMarket, SuiviCorrections
 
 ## Ce que l'IA coûte
 
-457,99 € sur la période, 5 445 appels, 231 330 k jetons. 94 % part en tâche de fond, sans que personne clique. 3 % des jetons d'entrée sont servis par le cache, à un dixième du prix.
+458,24 € sur la période, 5 447 appels, 231 332 k jetons. 94 % part en tâche de fond, sans que personne clique. 3 % des jetons d'entrée sont servis par le cache, à un dixième du prix.
 
 | Geste | Prix courant | Volume | Total | Durée |
 | --- | ---: | ---: | ---: | ---: |
-| Non attribué (fond) | 0,09 € par appel | 2 427 | 430,00 € | — |
+| Non attribué (fond) | 0,09 € par appel | 2 423 | 429,83 € | — |
 | Lire le site d'une agence (et le trouver s'il manque) | 0,0061 € par agence | 905 | 6,32 € | 4 s |
 | Chercher la page web de la personne appelée | 0,08 € par personne | 46 | 4,29 € | 24 s |
 | Ranger une note sur les fiches | 0,02 € par note | 170 | 3,65 € | 5 s |
-| Demander quelque chose à l'assistant de l'extension | 0,03 € par demande | 41 | 3,22 € | 11 s |
+| Demander quelque chose à l'assistant de l'extension | 0,03 € par demande | 42 | 3,46 € | 11 s |
 | Demander quelque chose à l'Assistant Klocka | 0,12 € par message | 27 | 2,31 € | 8 s |
 | Lire la page équipe d'une agence | 0,0032 € par agence | 435 | 1,66 € | 2 s |
 | Lire un appel et proposer la suite | 0,0011 € par appel | 229 | 1,63 € | 4 s |
 | Chercher la presse sur un dossier | 0,20 € par dossier | 5 | 1,14 € | 1 min |
 | Lire le passage devant le bien sur Street View | 0,01 € par bien | 58 | 0,59 € | 7 s |
 | Trouver les liens du locataire | 0,09 € par dossier | 5 | 0,33 € | 22 s |
-| Résumer une agence avant l'appel | 0,0012 € par agence | 281 | 0,32 € | 4 s |
+| Résumer une agence avant l'appel | 0,0012 € par agence | 282 | 0,32 € | 4 s |
 
 Le prix courant est la médiane : un dossier hors norme ne doit pas fausser ce qu'on paie d'habitude.
 
-Pas encore rangé dans un geste, à classer dans `server/llm-couts.js` : essai cerveau (0,05 €) · POST /api/admin/presentations-bancaires (0,0096 €) · simulateur (0,0060 €) · essai (0,0013 €) · essai portrait (0,0001 €) · POST /api/fiche-dossier/enregistrements/:id/morceau (0 €).
+Pas encore rangé dans un geste, à classer dans `server/llm-couts.js` : essai effort high (0,10 €) · essai effort medium (0,08 €) · essai cerveau (0,05 €) · POST /api/admin/presentations-bancaires (0,0096 €) · simulateur (0,0060 €) · essai (0,0013 €).
 
 ## Les leviers sur la dépense
 

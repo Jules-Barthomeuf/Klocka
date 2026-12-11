@@ -197,6 +197,7 @@ async function ecrireDansGoogleChat(nom, texte) {
 async function outilNavigateur(tabId, lieu, ou, { nom, input = {} }, { surBrouillon = null } = {}) {
   const cle = cleChat(tabId, lieu);
   if (nom === "lire_page") return lirePageWeb(tabId);
+  if (nom === "preanalyser_fiches_de_la_page") return lireFichesDeLaPage(tabId, input);
   if (nom === "lire_conversation_whatsapp") {
     if (ou.site !== "whatsapp" && ou.site !== "gchat") return { ok: false, error: "On n'est ni dans WhatsApp Web ni dans Google Chat." };
     const { lieux } = await reglages();
@@ -317,7 +318,7 @@ async function garderDiscussion(cle, lieu) {
   if (!c.discussion) c = await ecrireChat(cle, (x) => ({ ...x, discussion: x.discussion || `ext-${nouvelId()}` }));
   await klocka("/api/extension/discussion", { methode: "POST", corps: {
     cle: c.discussion, mode: lieu === "libre" ? "assistant" : "message",
-    canal: c.site || (lieu === "libre" ? null : String(lieu || "").split(":")[0] || null), titre: c.titre || null,
+    canal: c.site || (lieu === "libre" ? null : String(lieu || "").split(":")[0] || null), titre: c.titre || null, conversation_id: c.conversation_id || null,
     messages: c.messages.map(({ id, de, le, texte, fait, brouillon, proposition, erreur, note, avis }) => ({ id, de, le, texte, fait, brouillon, proposition: proposition ? { etat: proposition.etat } : null, erreur, note, avis })),
   } });
 }
@@ -476,7 +477,7 @@ async function pageWeb(tabId) {
 function extraireLaPage() {
   const net = (t) => String(t || "").replace(/[\t\u00a0\u202f ]+/g, " ").replace(/ *\n */g, "\n").replace(/\n{3,}/g, "\n\n").trim();
   const un = (x) => [...new Set(x.map((y) => net(y)).filter(Boolean))].slice(0, 15);
-  const texte = net(document.body?.innerText);
+  const corps = net(document.body?.innerText);
   const coeur = net((document.querySelector("main, article, [role=main]") || document.body)?.innerText);
   // Les parties de page isolées (« shadow DOM ») que l'on peut ouvrir : un numéro y est parfois affiché (9 déc. 2026).
   const racines = [document];
@@ -484,13 +485,87 @@ function extraireLaPage() {
   const tous = (sel) => racines.flatMap((r) => [...r.querySelectorAll(sel)]);
   const liens = (debut) => tous(`a[href^="${debut}"]`).map((a) => { try { return decodeURIComponent(a.getAttribute("href").slice(debut.length).split("?")[0]); } catch { return ""; } });
   const cache = [...racines.slice(1).map((r) => r.textContent || ""), ...tous("[data-phone],[data-tel],[data-telephone],[aria-label],[title]").map((e) => [e.dataset.phone, e.dataset.tel, e.dataset.telephone, e.getAttribute("aria-label"), e.getAttribute("title")].filter(Boolean).join(" "))].join("\n");
+  // Une page faite de parties isolées : leur texte compte aussi (11 déc. 2026).
+  const texte = corps.length < 1500 ? net(`${corps}\n${racines.slice(1).map((r) => r.textContent || "").join("\n")}`) : corps;
   const donnees = [...document.querySelectorAll('script[type="application/ld+json"]')].map((s) => s.textContent.trim()).filter((t) => /offer|price|realestate|residence|product|organization|person|address/i.test(t)).join("\n").slice(0, 4000);
   return {
     url: location.href, titre: document.title, donnees,
-    texte: (coeur.length > 600 ? `${coeur}\n\n${texte.slice(-1500)}` : texte).slice(0, 18000),
+    // Toute la page quand elle tient : une fiche affichée hors du cadre principal (une fenêtre posée sur la liste) se perdait
+    // (11 déc. 2026, Jules sur une fiche Korn : « il y avait tout de mis »).
+    texte: (texte.length <= 18000 || coeur.length <= 600 ? texte : `${coeur}\n\n${texte.slice(-1500)}`).slice(0, 18000),
     telephones: un([...liens("tel:"), ...(`${texte}\n${cache}`.match(/(?:\+33\s?(?:\(0\)\s?)?|0)[1-9](?:[\s.-]?\d{2}){4}/g) || [])]),
     mails: un([...liens("mailto:"), ...(texte.match(/[\w.+-]+@[\w-]+\.[\w.-]+\w/g) || [])]),
   };
+}
+
+/**
+ * La page et ses cadres intégrés (11 déc. 2026) : une fiche d'agence s'affiche souvent dans un cadre venu d'un autre site, que la
+ * lecture du seul cadre principal ne voyait pas (le titre et un numéro, rien d'autre).
+ */
+async function extraireToutesLesFrames(tabId) {
+  let rs;
+  try { rs = await api.scripting.executeScript({ target: { tabId, allFrames: true }, func: extraireLaPage }); } catch { rs = await api.scripting.executeScript({ target: { tabId }, func: extraireLaPage }); }
+  const principal = (rs.find((r) => r.frameId === 0) || rs[0])?.result || null;
+  const autres = rs.filter((r) => r.frameId !== 0 && r.result && String(r.result.texte || "").length > 200).map((r) => r.result);
+  if (!principal || !autres.length) return principal || autres[0] || null;
+  const un = (x) => [...new Set(x.filter(Boolean))].slice(0, 15);
+  const toutes = [principal, ...autres];
+  return {
+    ...principal,
+    texte: toutes.map((p) => p.texte).filter(Boolean).join("\n\n").slice(0, 18000),
+    telephones: un(toutes.flatMap((p) => p.telephones || [])), mails: un(toutes.flatMap((p) => p.mails || [])),
+    donnees: toutes.map((p) => p.donnees).filter(Boolean).join("\n").slice(0, 4000),
+  };
+}
+
+/** Les liens des fiches d'une liste d'annonces : les « voir plus », sinon les liens des cartes qui portent un prix. Lu dans la page. */
+function liensDesFiches() {
+  const ici = location.href.split("#")[0];
+  const visible = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  const adresse = (a) => { try { const u = new URL(a.getAttribute("href"), location.href); const h = u.href.split("#")[0]; return /^https?:$/.test(u.protocol) && h !== ici ? h : null; } catch { return null; } };
+  const uniques = (x) => [...new Set(x.filter(Boolean))];
+  const liens = [...document.querySelectorAll("a[href]")].filter(visible);
+  const VOIR = /voir (plus|le bien|l.annonce|la fiche|le d[ée]tail|d[ée]tails?|l.offre)|en savoir plus|plus d.infos?|^\s*d[ée]tails?\s*$|consulter|d[ée]couvrir (le bien|l.offre|l.annonce)/i;
+  const voir = uniques(liens.filter((a) => VOIR.test(`${a.innerText || ""} ${a.getAttribute("aria-label") || ""} ${a.getAttribute("title") || ""}`)).map(adresse));
+  if (voir.length >= 2) return voir.slice(0, 10);
+  const PRIX = /\d[\d\s.\u00a0\u202f]{2,}\s?€/;
+  const cartes = uniques(liens.map((a) => {
+    for (let e = a, i = 0; e && i < 6; e = e.parentElement, i += 1) { const t = e.innerText || ""; if (t.length > 1500) break; if (PRIX.test(t)) return adresse(a); }
+    return null;
+  }));
+  return (cartes.length >= 2 ? cartes : voir).slice(0, 10);
+}
+
+/** Une fiche ouverte à part, sans la montrer : chargée, lue, refermée. */
+async function lireUneFiche(url, depuis) {
+  const t = await api.tabs.create({ url, active: false, ...(depuis ? { windowId: depuis.windowId, index: depuis.index + 1 } : {}) });
+  try {
+    for (let i = 0; i < 50; i += 1) { await pause(250); const x = await api.tabs.get(t.id).catch(() => null); if (!x) return null; if (x.status === "complete") break; }
+    await pause(900);
+    return await extraireToutesLesFrames(t.id);
+  } catch { return null; } finally { api.tabs.remove(t.id).catch(() => {}); }
+}
+
+/**
+ * « Préanalyse ces fiches » (11 déc. 2026, Jules : « j'avais juste les prix et un bouton voir plus ») : sur une liste, chaque fiche
+ * s'ouvre à part et se lit, dix au plus, quatre à la fois ; sinon la page ouverte. Klocka fait le reste.
+ */
+async function lireFichesDeLaPage(tabId, { plusieurs = false } = {}) {
+  const ouverte = await lirePageWeb(tabId);
+  if (!ouverte.ok) return ouverte;
+  if (!plusieurs) return { ok: true, pages: [ouverte.page] };
+  let liens = [];
+  try { liens = (await api.scripting.executeScript({ target: { tabId }, func: liensDesFiches }))[0]?.result || []; } catch { /* lue sans ses liens */ }
+  if (!liens.length) return { ok: true, pages: [ouverte.page], seule: true };
+  const depuis = await api.tabs.get(tabId).catch(() => null);
+  const pages = new Array(liens.length);
+  let i = 0;
+  await Promise.all(Array.from({ length: Math.min(4, liens.length) }, async () => {
+    while (i < liens.length) { const k = i; i += 1; pages[k] = await lireUneFiche(liens[k], depuis); }
+  }));
+  const lues = pages.filter((p) => p?.texte);
+  if (!lues.length) return { ok: false, error: "Les fiches de cette page ne s'ouvrent pas à part : ouvre-en une, puis redemande." };
+  return { ok: true, pages: lues, liens: liens.length };
 }
 
 async function lirePageWeb(tabId) {
@@ -498,11 +573,11 @@ async function lirePageWeb(tabId) {
   if (!url) return { ok: false, error: "Il n'y a pas de page web à lire dans cet onglet." };
   const acces = async () => url !== INCONNUE && (!api.permissions?.contains || (await api.permissions.contains({ origins: [`${new URL(url).origin}/*`] }).catch(() => true)));
   try {
-    const [r] = await api.scripting.executeScript({ target: { tabId }, func: extraireLaPage });
-    if (!r?.result?.texte) return { ok: false, error: "Je ne lis rien sur cette page : elle est vide, ou pas encore chargée." };
+    const lue = await extraireToutesLesFrames(tabId);
+    if (!lue?.texte) return { ok: false, error: "Je ne lis rien sur cette page : elle est vide, ou pas encore chargée." };
     // Le calque se pose ensuite : la page est déjà lue, son texte à lui n'y est pas.
     try { await api.scripting.executeScript({ target: { tabId }, files: ["apparence.js", "calque.js", "annonce.js"] }); await page(tabId, { quoi: "annonce:lire" }); } catch { /* sans le calque */ }
-    return { ok: true, page: r.result };
+    return { ok: true, page: lue };
   } catch (e) {
     if (await acces()) return { ok: false, error: `Cette page ne se laisse pas lire (${String(e?.message || e).slice(0, 100)}).` };
     return { ok: false, permission: true, error: "Je n'ai pas encore le droit de lire les pages web. Je n'en lis une que quand tu me le demandes." };
@@ -591,6 +666,26 @@ async function pourMandataires(msg) {
     await etats.set({ [k]: { etat: "erreur", erreur: e?.message || String(e) } });
     return { error: e?.message || String(e) };
   }
+}
+
+/**
+ * « Appeler » sur un mail (11 déc. 2026, Jules) : la personne qui a écrit, son numéro (sa signature, sinon le carnet), envoyé en
+ * notification au portable comme le mode Prospection ; puis la fenêtre d'appel, qui enregistre comme le mode appel, sur son agent
+ * s'il est au carnet. Seulement dans une boîte dont la lecture est autorisée.
+ */
+async function appelerDuMail(msg) {
+  const { lieux, active } = await reglages();
+  if (!active) return { error: "L'extension est éteinte." };
+  const ou = await page(msg.tabId, { quoi: "ou" }).catch(() => null);
+  if (ou?.site !== "gmail" || !ou.cle || !lieux[ou.cle]) return { error: "Autorise d'abord la lecture de cette boîte." };
+  const qui = await page(msg.tabId, { quoi: "appel:qui" }).catch(() => null);
+  if (!qui?.email) return { error: "Je ne vois pas qui t'a écrit dans ce mail." };
+  const r = await klocka("/api/extension/appel-mail", { methode: "POST", corps: qui });
+  const portable = await klocka("/api/portable/appeler", { methode: "POST", corps: { telephone: r.telephone, qui: r.qui || null } }).catch(() => null);
+  const { base } = await reglages();
+  const n = (x, d) => (Number.isFinite(Number(x)) ? Math.round(Number(x)) : d);
+  await api.windows.create({ url: `${base.replace(/\/+$/, "")}/AppelFenetre?le=${Date.now()}${r.agent_id ? `&agent=${encodeURIComponent(r.agent_id)}` : ""}`, type: "popup", width: n(msg.largeur, 1200), height: n(msg.hauteur, 860), ...(msg.gauche != null && msg.haut != null ? { left: n(msg.gauche, 0), top: n(msg.haut, 0) } : {}) });
+  return { ...r, envoye: portable?.envoye || 0 };
 }
 
 async function pourProspection(msg, tabIdPanneau) {
@@ -986,6 +1081,11 @@ api.runtime.onMessage.addListener((msg, de, rendre) => {
   // Le mode essai de la visio (30 nov. 2026) : la page d'essai de Klocka, dans un nouvel onglet.
   if (msg?.quoi === "visio:essai") { reglages().then(({ base }) => api.tabs.create({ url: `${base.replace(/\/+$/, "")}/VisioEssai` })).then(() => rendre({ ok: true }), (e) => rendre({ error: e?.message || String(e) })); return true; }
   // Le micro de la fenêtre (2 déc. 2026) : la page d'appel de Klocka dans une grande fenêtre à part, centrée.
+  if (msg?.quoi === "mail:appeler") {
+    if (de?.url && !de.url.startsWith(api.runtime.getURL(""))) { rendre({ error: "Refusé." }); return false; }
+    appelerDuMail(msg).then(rendre, (e) => rendre({ error: e?.message || String(e) }));
+    return true;
+  }
   if (msg?.quoi === "appel:ouvrir") {
     if (de?.url && !de.url.startsWith(api.runtime.getURL(""))) { rendre({ error: "Refusé." }); return false; }
     const n = (x, d) => (Number.isFinite(Number(x)) ? Math.round(Number(x)) : d);
@@ -1010,7 +1110,7 @@ api.runtime.onMessage.addListener((msg, de, rendre) => {
   const puisGarder = (travailFait) => Promise.resolve(travailFait).finally(() => garderDiscussion(cleChat(tabId, lieu), lieu).catch(() => {}));
   if (msg?.quoi === "repondre") puisGarder(repondre(tabId, lieu, msg.libelle));
   else if (msg?.quoi === "ranger") puisGarder(ranger(tabId, lieu));
-  else if (msg?.quoi === "dire") puisGarder(dire(tabId, lieu, String(msg.texte || "").slice(0, 2000), Array.isArray(msg.liens) ? msg.liens.filter((l) => l?.cle).slice(0, 8) : [], msg.lirePage === true));
+  else if (msg?.quoi === "dire") puisGarder(dire(tabId, lieu, String(msg.texte || "").slice(0, 20000), Array.isArray(msg.liens) ? msg.liens.filter((l) => l?.cle).slice(0, 8) : [], msg.lirePage === true));
   // Une nouvelle conversation de l'assistant : l'ancienne reste dans l'Historique de la page Assistant.
   else if (msg?.quoi === "effacer") etats.remove(cleChat(tabId, lieu));
   else if (msg?.quoi === "valider") puisGarder(valider(tabId, lieu, msg.id, msg.garde, msg.reponses));

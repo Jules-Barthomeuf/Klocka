@@ -75,7 +75,7 @@ const dealDe = (id) => { const d = id ? Records.findBy('Deal', 'deal_id', propre
 const parti = (user, plan, prive = null) => ({ ok: true, mission: creerMission(user, plan, prive), tache: plan.tache, a_dire: VU });
 
 // --- La pré-analyse depuis un mail ------------------------------------------------------------------------------------------
-const MAX_FICHES = 5;
+const MAX_FICHES = 10; // 11 déc. 2026, Jules : « jusqu'à 10 avec l'extension »
 
 /**
  * La fiche du mail ouvert dans Gmail : ses pièces lues par l'accès de la boîte, celles qui ont l'air d'une fiche (ou celles
@@ -124,6 +124,16 @@ async function rentrerPreanalyse(input, user, contexte, { gmail = null } = {}) {
   const t = await fichesDuMail(input, user, contexte, { gmail });
   if (t.deja) return parti(user, { tache: 'montrer', deal_id: t.deja.deal_id, titre: titreDe(t.deja), texte: `Cette fiche a déjà son dossier : « ${titreDe(t.deja)} ». Je te l'ai ouvert, je n'ai rien créé.`, suites: ["Crée-le quand même"], memoire: `La fiche du mail ouvert est déjà dans le dossier ${t.deja.deal_id}. « Crée-le quand même » : rentrer_preanalyse avec quand_meme.` });
   if (!t.ok) return t;
+  // Plusieurs fiches (11 déc. 2026, Jules : « juste envoie ces fiches en préanalyse et ça le fait ») : en fond, quatre à la fois,
+  // un dossier chacune ; l'écran ne les joue plus l'une après l'autre, une minute chacune.
+  if (t.fiches.length >= 2) {
+    const M = await import('./extension-fiche-mail.js');
+    const r = await M.rentrerLesFiches(user, t, contexte, { gmail });
+    if (!r.ok) return r;
+    M.preanalyser(user, r.dossiers.map((d) => d.deal_id));
+    const dire = `Les ${r.dossiers.length} fiches partent en pré-analyse : chaque dossier arrive dans Dossiers d'ici une à deux minutes.\n${r.dossiers.map((d) => `- ${d.titre}`).join('\n')}`;
+    return { ok: true, dire, lancees: r.dossiers.length, dossiers: r.dossiers, note: 'Les fiches partent en pré-analyse, en fond. Dis-le en une ligne, sans rien ajouter.' };
+  }
   const { mail, garde, fiches, texte } = t;
   const nomme = nommeFiche;
   const prenom = propre(user?.full_name, 60).split(' ')[0];

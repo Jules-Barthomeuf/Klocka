@@ -12,7 +12,8 @@ import Templates from "@/components/emailing/Templates";
 import Contacts from "@/components/emailing/Contacts";
 import Statistiques from "@/components/emailing/Statistiques";
 import Automatisations from "@/components/emailing/module/Automatisations";
-import { AValider, ContactsScores, Expediteurs, Formulaires, ImporterVue, Oppositions, Reponses, Resultats, Scores, TableauDeBord, Webinaires } from "@/components/emailing/module/Pages";
+import { AEnvoyer, Programmes, SecoursReponses } from "@/components/emailing/module/Programmes";
+import { ContactsScores, Expediteurs, Formulaires, ImporterVue, Oppositions, Reponses, Resultats, Scores, TableauDeBord, Webinaires } from "@/components/emailing/module/Pages";
 import { boutonCrm, outilCrm } from "@/components/emailing/module/briques";
 import { usePersonnalisation } from "@/components/providers/PersonnalisationProvider";
 import { CLAIR, definirCadreCrm, themeEffectif } from "@/lib/personnalisation";
@@ -22,12 +23,15 @@ import { CLAIR, definirCadreCrm, themeEffectif } from "@/lib/personnalisation";
 // hors Render, rien ne part chez un vrai contact. Newsletters, campagnes, modèles, assets et listes sont les écrans
 // d'avant, repris tels quels dans ce cadre.
 
+// 11 déc. 2026 (spec de Jules) : trois écrans en tête, À envoyer, Programmes, Réponses ; « À valider » devient
+// « À envoyer » (les lots par programme). Le reste du module suit, inchangé.
 const GROUPES = [
-  ["Piloter", [["bord", "Tableau de bord"], ["valider", "À valider"]]],
+  ["Programmes", [["envoyer", "À envoyer"], ["programmes", "Programmes"], ["reponses", "Réponses"]]],
+  ["Piloter", [["bord", "Tableau de bord"]]],
   ["Envoyer", [["campagnes", "Campagnes"], ["newsletters", "Newsletters"], ["automatisations", "Automatisations"], ["prospection", "Prospection agents"], ["webinaires", "Webinaires"]]],
   ["Audience", [["contacts", "Contacts"], ["listes", "Listes et segments"], ["formulaires", "Formulaires et lead magnets"], ["scores", "Scores MQL et SQL"]]],
   ["Contenu", [["modeles", "Modèles"], ["assets", "Assets"]]],
-  ["Retour", [["reponses", "Réponses"], ["statistiques", "Statistiques"]]],
+  ["Retour", [["statistiques", "Statistiques"]]],
   ["Réglages", [["expediteurs", "Expéditeurs et domaines"], ["oppositions", "Oppositions"]]],
 ];
 const PAGES = GROUPES.flatMap(([, p]) => p.map(([v]) => v));
@@ -44,7 +48,8 @@ const TITRES = Object.fromEntries(GROUPES.flatMap(([, p]) => p));
 
 export default function Emailing() {
   const [params, setParams] = useSearchParams();
-  const page = PAGES.includes(params.get("p")) ? params.get("p") : "bord";
+  const brut = params.get("p") === "valider" ? "envoyer" : params.get("p");
+  const page = PAGES.includes(brut) ? brut : "envoyer";
   const [demande, setDemande] = useState(null);
   const [detail, setDetail] = useState(false);
   const [vueCrm, setVueCrm] = useState(false);
@@ -61,7 +66,7 @@ export default function Emailing() {
   const aller = (v, plus = {}) => { setDemande(null); setDetail(false); setParams({ p: v, ...plus }); };
   const commun = { demande, onDetail: setDetail };
   const repris = !!ACTIONS[page] || ["statistiques", "listes"].includes(page);
-  const nombre = { valider: compteurs?.a_valider, reponses: compteurs?.reponses_a_traiter };
+  const nombre = { envoyer: compteurs?.a_valider, reponses: compteurs?.reponses_a_traiter };
   return (
     <div className="k-cadre-l flex h-[100dvh] min-h-0 flex-col bg-rail max-md:h-auto">
       {createPortal(<span className="pointer-events-none fixed left-[15px] top-0 z-[45] flex h-12 items-center max-md:hidden"><span className="logo-kp logo-kp-theme text-[24px] tracking-[-0.03em]" role="img" aria-label="Emailing">mail<span className="logo-kp-trait" style={{ width: "0.4em", marginLeft: "0.17em" }} aria-hidden="true" /></span></span>, document.body)}
@@ -102,7 +107,8 @@ export default function Emailing() {
             </div>
           )}
           {page === "bord" && <TableauDeBord aller={aller} />}
-          {page === "valider" && <AValider />}
+          {page === "envoyer" && <AEnvoyer aller={aller} />}
+          {page === "programmes" && <Programmes />}
           {page === "campagnes" && <Campagnes {...commun} />}
           {page === "newsletters" && <Newsletters {...commun} />}
           {page === "automatisations" && <Automatisations key="d" nature="diffusion" onDetail={setDetail} />}
@@ -114,7 +120,7 @@ export default function Emailing() {
           {page === "scores" && <Scores />}
           {page === "modeles" && <Templates {...commun} />}
           {page === "assets" && <Assets {...commun} />}
-          {page === "reponses" && <Reponses />}
+          {page === "reponses" && <><Reponses /><SecoursReponses /></>}
           {page === "statistiques" && <><Resultats /><Statistiques /></>}
           {page === "expediteurs" && <Expediteurs />}
           {page === "oppositions" && <Oppositions />}

@@ -115,25 +115,40 @@ export async function rattacherMailsOrphelins() {
 // Une relève demandée pendant qu'une autre tourne (un mail arrivé par notification Gmail, 17 nov. 2026) : elle repart
 // juste après, sans quoi le mail attendrait le passage suivant.
 let aRefaire = false;
-export async function relever(uploadDir = null) {
-  if (enCours) { aRefaire = true; return dernier; }
+export async function relever(uploadDir = null, { communesSeules = false } = {}) {
+  if (enCours) { if (!communesSeules) aRefaire = true; return dernier; }
   const { mesurer } = await import('../llm-couts.js');
   // Tout ce que la veille déclenche — tri des mails, lecture des pièces
   // jointes, engagements — porte son nom dans le journal des coûts. Sans ce
   // contexte, la moitié de la dépense de fond s'y affichait « hors contexte »,
   // c'est-à-dire nulle part.
-  const { resultat } = await mesurer({ operation: 'veille des boîtes' }, () => releverVraiment(uploadDir));
+  const { resultat } = await mesurer({ operation: 'veille des boîtes' }, () => releverVraiment(uploadDir, { communesSeules }));
   return resultat;
 }
 
-async function releverVraiment(uploadDir = null) {
+// Les boîtes communes d'abord, et leurs transferts lancés avant les autres boîtes (11 déc. 2026, Jules : « préanalyser plus
+// rapidement quand on envoie par mail à sourcing ») : un mail arrivé sur sourcing@ attendait que toutes les boîtes de l'équipe
+// soient relevées et triées, chacune lue par l'IA. Le coup d'oeil des quinze secondes ne relève plus que les boîtes communes.
+async function releverVraiment(uploadDir = null, { communesSeules = false } = {}) {
   enCours = true;
   const erreurs = [];
   const echecs = [];
   let nouveaux = 0;
   let ecartes = 0;
   try {
-    for (const compte of comptesLisibles()) {
+    const { BOITES_COMMUNES } = await import('../haka/drapeaux.js');
+    const commune = (c) => BOITES_COMMUNES.has(String(c.email).toLowerCase());
+    const comptes = comptesLisibles().filter((c) => !communesSeules || commune(c)).sort((a, b) => Number(commune(b)) - Number(commune(a)));
+    let transfertsLances = false;
+    for (const compte of comptes) {
+      // Les communes relevées, leurs transferts partent tout de suite ; les autres boîtes suivent.
+      if (!transfertsLances && !commune(compte) && nouveaux) {
+        transfertsLances = true;
+        try {
+          const { FICHES, FILE } = await import('../haka/drapeaux.js');
+          if (FICHES || FILE) await (await import('../haka/declencheurs.js')).surReleve({ uploadDir: uploadDir || CHEMIN_UPLOADS });
+        } catch (e) { erreurs.push(`Transferts de sourcing@ : ${e?.message || e}`); }
+      }
       try {
         const { mesurer } = await import('../llm-couts.js');
         const { resultat: r } = await mesurer({ operation: 'veille de la boîte', par: compte.email }, () => releverBoite(compte.email, { max: 25 }));
@@ -174,6 +189,11 @@ async function releverVraiment(uploadDir = null) {
       erreurs.push(`Préanalyse des nouvelles fiches : ${e?.message || e}`);
     }
     const rattaches = await rattacherMailsOrphelins();
+    // Le coup d'oeil sur les communes s'arrête là : le reste (engagements, Assistant ambiant, CRM) attend la relève complète.
+    if (communesSeules) {
+      dernier = { ...(dernier || {}), le: new Date().toISOString(), nouveaux, ecartes, rattaches, preanalyses: fiches.crees, erreurs };
+      return dernier;
+    }
 
     // Haka ambiant (22 oct. 2026) : chaque mail retenu, une fois rattaché, devient une question oui / non. Avant
     // l'ingestion : des pièces qui attendent le oui ne se rangent pas seules.
@@ -287,8 +307,8 @@ const COUP_D_OEIL_S = Math.max(10, Number(process.env.MAIL_COMMUNES_SECONDES || 
 let coupDOeil = null;
 const dejaRelances = new Set();
 
-/** Un mail arrivé sur une boîte commune ? La relève part. Rend les ids qui l'ont fait partir. */
-export async function regarderCommunes({ inconnus = null, releve = relever } = {}) {
+/** Un mail arrivé sur une boîte commune ? La relève de ces boîtes seules part. Rend les ids qui l'ont fait partir. */
+export async function regarderCommunes({ inconnus = null, releve = (u) => relever(u, { communesSeules: true }) } = {}) {
   if (enCours) return [];
   const { BOITES_COMMUNES } = await import('../haka/drapeaux.js');
   const lire = inconnus || (await import('../gmail-inbox.js')).idsInconnus;

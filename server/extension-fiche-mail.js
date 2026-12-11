@@ -41,6 +41,12 @@ export async function rentrer(user, brut, { gmail = null, uploadDir = CHEMIN_UPL
   const t = await T.fichesDuMail({}, user, contexte, { gmail });
   if (t.deja) return { ok: true, deja: { deal_id: t.deja.deal_id, titre: titreDe(t.deja) } };
   if (!t.ok) return t;
+  return rentrerLesFiches(user, t, contexte, { gmail, uploadDir });
+}
+
+/** Les fiches déjà trouvées dans le mail (fichesDuMail) : un dossier chacune, la fiche dans sa Data Room, le mail relié. */
+export async function rentrerLesFiches(user, t, contexte, { gmail = null, uploadDir = CHEMIN_UPLOADS } = {}) {
+  const T = await import('./extension-taches.js');
   if (!t.fiches.length) return { ok: false, error: "Je ne trouve pas de fiche jointe à ce mail : rentre-la depuis l'assistant." };
   const G = gmail || await import('./gmail-inbox.js');
   const { creerCoquille } = await import('./deal/index.js');
@@ -68,14 +74,15 @@ export async function rentrer(user, brut, { gmail = null, uploadDir = CHEMIN_UPL
 /** « Je pré-analyse ? Oui » : chaque dossier lit sa fiche, en fond ; la carte suit avec etat(). */
 export function preanalyser(user, ids = [], { analyser = null, uploadDir = CHEMIN_UPLOADS } = {}) {
   const lances = [];
-  for (const id of (Array.isArray(ids) ? ids : []).slice(0, 5)) {
+  const travaux = [];
+  for (const id of (Array.isArray(ids) ? ids : []).slice(0, 10)) {
     const deal = dealDe(id);
     if (!deal || EN_COURS.get(deal.deal_id)?.etat === 'en_cours') continue;
     const doc = (deal.documents_espace || []).find((x) => /^\/uploads\//.test(x.url || ''));
     if (!doc) { EN_COURS.set(deal.deal_id, { etat: 'erreur', erreur: "La fiche n'est plus dans la Data Room.", par: bas(user?.email) }); continue; }
     EN_COURS.set(deal.deal_id, { etat: 'en_cours', par: bas(user?.email), le: Date.now() });
     lances.push(deal.deal_id);
-    (async () => {
+    travaux.push(async () => {
       try {
         const faire = analyser || (await import('./deal/index.js')).analyserFiche;
         const buffer = fs.readFileSync(path.join(uploadDir, doc.url.replace(/^\/uploads\//, '')));
@@ -88,8 +95,10 @@ export function preanalyser(user, ids = [], { analyser = null, uploadDir = CHEMI
         console.warn('[fiche-mail]', e?.message || e);
         EN_COURS.set(deal.deal_id, { etat: 'erreur', erreur: String(e?.message || e).slice(0, 200), par: bas(user?.email) });
       }
-    })();
+    });
   }
+  // Quatre à la fois (11 déc. 2026, Jules : jusqu'à dix fiches d'un mail, « juste envoie ces fiches en préanalyse »).
+  import('./par-paquets.js').then(({ parPaquets }) => parPaquets(travaux, 4, (faire) => faire())).catch((e) => console.warn('[fiche-mail]', e?.message || e));
   return { ok: true, lances };
 }
 
@@ -103,7 +112,7 @@ export function resumeDe(deal) {
 }
 
 export function etat(user, ids = []) {
-  return (Array.isArray(ids) ? ids : []).slice(0, 5).map((id) => {
+  return (Array.isArray(ids) ? ids : []).slice(0, 10).map((id) => {
     const d = dealDe(id);
     if (!d) return { deal_id: id, etat: 'absent' };
     const e = EN_COURS.get(d.deal_id);

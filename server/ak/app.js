@@ -374,7 +374,9 @@ ASSETS DISPONIBLES :\n${resumeAssets()}`;
       // Stop : plus rien ne s'exécute, le modèle est prié de conclure sur ce qui est fait.
       if (estAnnule?.()) return { ok: false, error: "La personne a arrêté la demande : ne fais plus rien, dis en une ligne ce qui a déjà été fait." };
       // Une page du web dans la conversation : seuls quelques outils partent (server/ak/extension.js).
-      if (N && pageLue) { const a = v2 ? v2.versAncien(appelRecu)?.name || appelRecu.name : appelRecu.name; if (!N.permisAvecPage(a) && !N.permisAvecPage(appelRecu.name)) return N.REFUS_AVEC_PAGE; }
+      // Une fiche à pré-analyser, demandée par la personne elle-même dans son message, passe (11 déc. 2026, Jules) : la page ne
+      // peut pas la déclencher seule.
+      if (N && pageLue) { const a = v2 ? v2.versAncien(appelRecu)?.name || appelRecu.name : appelRecu.name; if (!N.permisAvecPage(a) && !N.permisAvecPage(appelRecu.name) && !N.ficheDemandee(a, texte)) return N.REFUS_AVEC_PAGE; }
       // Ce qui se fait à l'écran (8 déc. 2026) : l'extension ouvre Klocka dès que l'outil a posé la mission.
       if (N?.estOutilEcran(appelRecu.name)) {
         outils.push(appelRecu.name);
@@ -390,6 +392,12 @@ ASSETS DISPONIBLES :\n${resumeAssets()}`;
         outils.push(appelRecu.name);
         surEtape?.(N.LIBELLES_NAVIGATEUR[appelRecu.name](appelRecu.input));
         const r = await surOutilNavigateur(appelRecu);
+        // Les fiches de la page (11 déc. 2026) : leur texte ne passe pas par le modèle, chacune part en pré-analyse.
+        if (appelRecu.name === 'preanalyser_fiches_de_la_page') {
+          const f = r?.ok ? (await import('../extension-fiches-page.js')).preanalyserPages(r.pages, user) : r;
+          souvenirs.push({ outil: appelRecu.name, args: appelRecu.input, resultat: { ok: f?.ok !== false, lancees: f?.lancees || 0, titres: f?.titres || [], error: f?.error || null } });
+          return f?.ok ? { ok: true, lancees: f.lancees, titres: f.titres, note: f.a_dire } : f;
+        }
         if (appelRecu.name === 'lire_page' && r?.ok) {
           pageLue = true;
           contexte.page_web = r.page;
@@ -416,7 +424,9 @@ ASSETS DISPONIBLES :\n${resumeAssets()}`;
       if (v2 && appelRecu.name === 'lire_procedure') return v2.lireProcedure(appelRecu.input);
       const traduit = v2 ? v2.versAncien(appelRecu) : null;
       if (traduit?.erreur) return { ok: false, error: traduit.erreur };
-      const appel = traduit || appelRecu;
+      let appel = traduit || appelRecu;
+      // « Préanalyse ce bien » sur sa page : la page lue fait la fiche, quand le message n'en porte pas une.
+      if (N && pageLue && contexte.page_web) appel = N.ficheDeLaPage(appel, texte, contexte.page_web);
       outils.push(appel.name);
       surEtape?.(libelleOutil(appel.name, appel.input));
       const resultat = await executerOutil(appel, user, { fond: (t) => fond.push(t), apres: (t) => apres.push(t), message });

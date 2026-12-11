@@ -1026,7 +1026,7 @@ function TeteClient({ photo, nom }) {
   );
 }
 const CHAMPS_CARTE = { statut: ["statutClient", "statut"], montants: ["revenu", "fondPropre", "fondsPropre"] };
-function CartesFiches({ objet, fiches, liens, colonnes, onOuvrir }) {
+function CartesFiches({ objet, fiches: brutes, liens, colonnes, onOuvrir }) {
   const titre = objet.champs.find((x) => x.nom === objet.principal) || SANS_NOM;
   const champ = (nom) => objet.champs.find((c) => c.nom === nom);
   const statut = CHAMPS_CARTE.statut.map(champ).find(Boolean);
@@ -1034,6 +1034,13 @@ function CartesFiches({ objet, fiches, liens, colonnes, onOuvrir }) {
   const suiveurs = objet.champs.filter((c) => c.personnes);
   // Sans ces champs (un autre tableau), les colonnes de la vue.
   const autres = statut || montants.length ? [] : colonnes.filter((c) => c.nom !== objet.principal && c.type !== "SELECT" && !c.personnes).slice(0, 3);
+  // Ceux qui sont en recherche d'abord (11 déc. 2026, Jules : « voir directement ceux qui sont en recherche en haut de la
+  // liste ») ; les autres gardent l'ordre de la vue.
+  const enRecherche = (f) => !!statut && /recherche/i.test(`${f[statut.nom] ?? ""} ${affiche(statut, f[statut.nom]) ?? ""}`);
+  const fiches = [...brutes].sort((a, b) => Number(enRecherche(b)) - Number(enRecherche(a)));
+  // Supprimer un client depuis sa carte (11 déc. 2026, Jules) : la corbeille de Twenty, « Annuler » dans l'avis.
+  const supprimer = useSupprimer(objet);
+  const plein = objet.niveau === "plein";
   if (!fiches.length) return <p className="py-10 text-[14px] text-brume">Aucune fiche.</p>;
   return (
     // Quatre cartes par rangée (10 déc. 2026, Jules : « je veux quatre cartes ici »), trois puis deux puis une quand la place manque.
@@ -1043,8 +1050,9 @@ function CartesFiches({ objet, fiches, liens, colonnes, onOuvrir }) {
         const gens = [...new Set(suiveurs.filter((c) => f[c.nom]).flatMap((c) => String(f[c.nom]).split(",").map((x) => x.trim()).filter(Boolean)))];
         const lignes = [...montants.map((c) => [c, f[c.nom] != null && f[c.nom] !== "" ? <Euros v={f[c.nom]} /> : null]), ...autres.map((c) => [c, affiche(c, f[c.nom], liens)])];
         return (
-          <button key={f.id} type="button" onClick={() => onOuvrir(f.id)}
-            className="group relative flex min-w-0 flex-col overflow-hidden rounded-[18px] bg-relief px-4 pb-3.5 pt-4 text-left text-encre transition-colors hover:bg-encre/[0.07]">
+          <div key={f.id} className="group/carte relative min-w-0">
+          <button type="button" onClick={() => onOuvrir(f.id)}
+            className="group relative flex h-full w-full min-w-0 flex-col overflow-hidden rounded-[18px] bg-relief px-4 pb-3.5 pt-4 text-left text-encre transition-colors hover:bg-encre/[0.07]">
             {/* L'arc de lumière du coin retiré le même jour (Jules : « enlève le truc en haut à gauche avec la lumière »). */}
             <span className="relative flex min-w-0 items-center gap-3.5">
               <TeteClient photo={f.photo_klocka} nom={nom} />
@@ -1064,6 +1072,13 @@ function CartesFiches({ objet, fiches, liens, colonnes, onOuvrir }) {
             )}
             {gens.length > 0 && <span className="relative mt-3 flex justify-end -space-x-2">{gens.map((p) => <Tete key={p} nom={p} taille="h-9 w-9 text-[12px]" className="ring-2 ring-fond" />)}</span>}
           </button>
+          {plein && (
+            <button type="button" onClick={() => supprimer.mutate([f.id])} disabled={supprimer.isPending} aria-label={`Supprimer ${nom}`} title="Supprimer"
+              className="absolute right-2.5 top-2.5 grid h-8 w-8 place-items-center rounded-full text-ardoise opacity-0 transition-opacity hover:text-alerte focus-visible:opacity-100 group-hover/carte:opacity-100 max-md:opacity-100" style={{ background: "transparent" }}>
+              <Trash2 className="h-4 w-4" />
+            </button>
+          )}
+          </div>
         );
       })}
     </div>

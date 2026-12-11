@@ -41,7 +41,7 @@ import {
   ChevronLeft,
   ChevronDown,
   Globe,
-  Mic, Compass, Smartphone, Lock, PhoneCall, Palette, Settings, Handshake, ShieldCheck, Folder, Phone, PanelLeft, MapPin, FileSignature, CircleUser, MessagesSquare, Mail, Radar, CalendarDays, Landmark, LibraryBig, ChartColumn, FileSpreadsheet, Archive, Gamepad2, Timer, GraduationCap, ListChecks } from "lucide-react";
+  Mic, Compass, Smartphone, Lock, PhoneCall, Palette, Settings, Handshake, ShieldCheck, Folder, Phone, PanelLeft, MapPin, FileSignature, CircleUser, MessagesSquare, Mail, Radar, CalendarDays, Landmark, LibraryBig, ChartColumn, FileSpreadsheet, Archive, Gamepad2, Timer, GraduationCap, ListChecks, Target } from "lucide-react";
 import RechercheRapide from "@/components/RechercheRapide";
 import ApercuTelephone, { estApercuTelephone } from "@/components/ApercuTelephone";
 import { PAGES_KDATA } from "@/lib/kdata-modules";
@@ -62,6 +62,7 @@ import Signature from "@/components/offres/Signature";
 import AssistantFlottant from "@/components/AssistantFlottant";
 import FeedbackSurvol from "@/components/FeedbackSurvol";
 import RecordEquipe from "@/components/RecordEquipe";
+import { PresentationsDuLundi } from "@/components/objectifs/Presentations";
 import CarteRecevoirAppels from "@/components/RecevoirAppels";
 import RecapsRecus from "@/components/dashboard/RecapsRecus";
 import PopupTransfert from "@/components/haka/PopupTransfert";
@@ -483,7 +484,9 @@ function LayoutContent({ children, currentPageName }) {
     AValider: { to: createPageUrl("AValider"), icon: ClipboardCheck, actif: isActivePage("AValider"), badge: hakaAValider || null, badgeColor: "bg-menthe text-sur-menthe" },
     Analyse: { to: "/Dossiers", icon: Folder, actif: isActivePage("Analyse") || isActivePage("AdminProjets") || isActivePage("SuiviTransactions") || isActivePage("ConversationsMandataires") || isActivePage("MandatsMandataires") || isActivePage("MemoireKlocka"), badge: nonLusKlocka || null, badgeColor: "bg-menthe text-sur-menthe" },
     // « Agents » reste allumé sur les Relances et le Tableau de bord (11 déc. 2026, Jules).
-    Prospection: { to: createPageUrl("Prospection"), icon: Phone, actif: isActivePage("Prospection") || isActivePage("Relances") },
+    // « Agents » ouvre le tableau de bord, la maison (11 déc. 2026, Jules : « lorsqu'on clique sur Agents, on arrive sur le
+    // tableau de vue d'ensemble ») ; Prospection et Relances sont à côté, dans les titres.
+    Prospection: { to: `${createPageUrl("Relances")}?vue=tableau`, icon: Phone, actif: isActivePage("Prospection") || isActivePage("Relances") },
     // Relances (10 déc. 2026, Jules) : la liste du jour, la vue Agents (A, B, C) et les mails des B et des C.
     Relances: { to: createPageUrl("Relances"), icon: ListChecks, actif: isActivePage("Relances") },
     OffMarket: { to: createPageUrl("OffMarket"), icon: Radar, actif: isActivePage("OffMarket") },
@@ -492,6 +495,7 @@ function LayoutContent({ children, currentPageName }) {
     // Suivi : l'usage de la plateforme et ce que coûte chaque geste, deux onglets d'une même page.
     SuiviActivite: { to: "/SuiviActivite", icon: ChartColumn, actif: isActivePage("SuiviActivite") },
     // Statistiques (20 nov. 2026, Jules) : les fiches reçues, global et par analyste.
+    Objectifs: { to: createPageUrl("Objectifs"), icon: Target, actif: isActivePage("Objectifs") },
     Statistiques: { to: createPageUrl("Statistiques"), icon: ChartColumn, actif: isActivePage("Statistiques") },
     Jeux: { to: createPageUrl("Jeux"), icon: Gamepad2, actif: isActivePage("Jeux") },
     // Productivité (28 nov. 2026) : dans le menu de Jules seul (RACCOURCIS_PAR_PERSONNE de src/lib/menu.js).
@@ -884,6 +888,8 @@ function LayoutContent({ children, currentPageName }) {
           <PopupTransfert />
           {/* Le record de l'équipe (22 nov. 2026, Jules) : aux admins, une fois par semaine à la première ouverture. */}
           <RecordEquipe />
+          {/* Les présentations de la semaine (11 déc. 2026, Jules) : à l'équipe, à la première ouverture de chaque semaine. */}
+          <PresentationsDuLundi />
           {/* Les récaps de la semaine reçus (27 nov. 2026, Jules) : à l'ouverture, à partir du lundi qui suit leur envoi. */}
           <RecapsRecus />
           {/* Le portable de l'équipe (9 déc. 2026) : « Recevoir les appels sur ce téléphone », dans Klocka installée sur le téléphone. */}

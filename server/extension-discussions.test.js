@@ -61,3 +61,15 @@ test('l\'historique de l\'extension : chacun ne voit et n\'ouvre que ses convers
   assert.equal(D.maDiscussion(b.id, nora), null, 'pas celle d\'un autre');
   assert.deepEqual(D.mesDiscussions(null), []);
 });
+
+test('reprendre une conversation : sa clé et sa conversation de l\'Assistant reviennent, la suite s\'y ajoute', () => {
+  const ines = { email: 'ines.r@klocka.immo' };
+  const a = D.garder(ines, { cle: 'ext-ines-1', conversation_id: 'conv-42', messages: [{ id: 'i1', de: 'moi', texte: 'Le bail de Suez ?', le: 1 }] });
+  const d = D.maDiscussion(a.id, ines);
+  assert.equal(d.cle, 'ext-ines-1');
+  assert.equal(d.conversation_id, 'conv-42');
+  const b = D.garder(ines, { cle: d.cle, messages: [{ id: 'i1', de: 'moi', texte: 'Le bail de Suez ?', le: 1 }, { id: 'i2', de: 'moi', texte: 'Et la suite ?', le: 2 }] });
+  assert.equal(b.id, a.id, 'la même discussion');
+  assert.equal(D.maDiscussion(a.id, ines).conversation_id, 'conv-42', 'gardée sans être renvoyée');
+  assert.equal(D.maDiscussion(a.id, ines).messages.length, 2);
+});

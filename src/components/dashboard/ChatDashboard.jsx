@@ -2538,10 +2538,13 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
     // réponse courte à sa question, ni une nouvelle note liée à la main.
     const relance = sansCorrection.current;
     sansCorrection.current = false;
+    // Une fiche à pré-analyser (11 déc. 2026, Jules : « j'ai mis le mode pour analyser une fiche, et ça a mis Voici ce que je
+    // propose, zéro action ») : elle va à l'assistant, jamais à la carte de note ni au rangement, même avec des fiches devinées.
+    const ficheAAnalyser = reglagesRef.current?.competence?.cle === "pre-analyse-fiche" || /pr[ée]\s*-?\s*analy/i.test(t);
     let iCarte = -1;
     for (let i = fil.length - 1; i >= 0; i--) { const m = fil[i]; if (m.role === "bloc" && m.type === "note_dossier" && m.donnees?.note_id) { iCarte = i; break; } }
     const carteSous = iCarte >= 0 && fil[iCarte].donnees?.etat !== "remplacee" && !fil.slice(iCarte + 1).some((m) => m.role === "user") ? fil[iCarte] : null;
-    if (carteSous && !relance && !mode && !jointes.length && !recapRef.current && !(lienNote && liensNote.some((x) => !x.auto)) && reglagesRef.current?.competence?.cle !== "geste:passation") {
+    if (carteSous && !relance && !mode && !ficheAAnalyser && !jointes.length && !recapRef.current && !(lienNote && liensNote.some((x) => !x.auto)) && reglagesRef.current?.competence?.cle !== "geste:passation") {
       const attendue = lireNote(carteSous.donnees.note_id);
       const et = attendue && attendue.donnees?.etat !== "rangee" ? prochaineEtape(attendue) : null;
       const surLaCarte = /\b(li[ée]e?s?|liens?|lier|d[ée]li|enl[eè]v|retir|supprim|chang|remplac|modifi|corrig|pourquoi|bon (dossier|projet|bien)|mauvais|erreur|au lieu|plut[oô]t|pas (le|la|les|du|de|sur)\b|fiches?|dossiers?|projets?|mail|message|objet|tutoi|vouvoi|ajout|rajout|actions?)/i.test(t);
@@ -2569,7 +2572,7 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
     const enAttente = qn ? lireNote(qn.noteId) : null;
     const etape = enAttente && enAttente.donnees?.etat !== "rangee" ? prochaineEtape(enAttente) : null;
     questionsNote.current = etape ? qn : null;
-    if (etape && !mode && !(lienNote && liensNote.some((x) => !x.auto))) {
+    if (etape && !mode && !ficheAAnalyser && !(lienNote && liensNote.some((x) => !x.auto))) {
       const d = etape.genre === "date" ? dateDite(t) : null;
       if (etape.genre === "question" || d || t.length <= 60) {
         setTexte("");
@@ -2599,7 +2602,7 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
     // sur un autre dossier ne parte pas sur celui-ci.
     // La passation (27 nov. 2026) : ce qu'elle ajoute reste dans la conversation, l'assistant le range lui-même au « ok ».
     const enPassation = reglagesRef.current?.competence?.cle === "geste:passation";
-    if (lienNote && liensNote.length && !mode && !enPassation) {
+    if (lienNote && liensNote.length && !mode && !enPassation && !ficheAAnalyser) {
       pousser({ role: "user", contenu: t, liens: liensNote });
       setTexte("");
       setSuites([]);

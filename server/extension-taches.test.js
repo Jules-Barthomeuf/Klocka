@@ -343,3 +343,15 @@ test('le mode Prospection : le tri gratuit, une page lue une fois, chaque agent 
   assert.equal(Records.get('AgenceProspect', a.agence_id).liste_id, T.listeAAppeler(JULES).id);
   assert.equal((await P.pourAppeler({ nom: 'Sans', agence: 'Personne Immo' }, JULES)).ok, false);
 });
+
+test('un mail de plusieurs fiches : un dossier chacune, pré-analysées en fond, sans les jouer à l’écran', async () => {
+  const MAIL2 = { ...MAIL, gmail_message_id: 'm9', thread_id: 't9', objet: 'Trois dossiers', texte: 'Bonjour, voici trois fiches.', pieces_jointes: ['Fiche Lyon.pdf', 'Fiche Lille.pdf', 'Fiche Metz.pdf'].map((nom, i) => ({ nom, mime: 'application/pdf', taille: 90000, piece_id: `q${i}` })) };
+  const g = { lireFil: async () => [MAIL2], lireMessage: async () => MAIL2, telechargerPieceJointe: async (_a, _m, id) => Buffer.from(`%PDF ${id}`) };
+  const avant = Records.list('Deal').length;
+  const r = await T.executerEcran({ name: 'rentrer_preanalyse', input: {} }, JULES, { ...FIL, fil_id: 't9', messages_ids: ['m9'], titre: 'Trois dossiers' }, { gmail: g });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.mission, undefined, 'plus de mission à l’écran');
+  assert.equal(r.lancees, 3);
+  assert.match(r.dire, /Les 3 fiches partent en pré-analyse/);
+  assert.equal(Records.list('Deal').length, avant + 3);
+});

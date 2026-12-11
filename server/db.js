@@ -257,6 +257,12 @@ function lireGardee(entity) {
   return l;
 }
 
+// Qui écoute les écritures des projets (11 déc. 2026) : les assignations aux clients s'y datent
+// (server/assignations-projets.js). Un écouteur qui échoue n'empêche jamais l'écriture.
+let ecouteProjets = null;
+export function ecouterProjets(fn) { ecouteProjets = typeof fn === 'function' ? fn : null; }
+const prevenirProjet = (avant, apres, par) => { if (ecouteProjets) { try { ecouteProjets(avant, apres, par); } catch { /* l'écriture passe avant */ } } };
+
 export const Records = {
   list(entity, { sort, limit, skip } = {}) {
     if (GARDEES.has(entity)) {
@@ -458,7 +464,9 @@ export const Records = {
       `INSERT INTO records (id, entity, data, created_date, updated_date, created_by)
        VALUES (?, ?, ?, ?, ?, ?)`
     ).run(id, entity, JSON.stringify(stripMeta(data)), data.created_date || ts, ts, data.created_by || createdBy || null);
-    return this.get(entity, id);
+    const cree = this.get(entity, id);
+    if (entity === 'Project') prevenirProjet(null, cree, createdBy || null);
+    return cree;
   },
 
   /**
@@ -477,6 +485,7 @@ export const Records = {
     );
     const relu = this.get(entity, id);
     if (GARDEES.has(entity)) remplacerGardee(entity, relu ? { ...relu } : null);
+    if (entity === 'Project' && ('client_email' in (patch || {}) || 'client_emails' in (patch || {}))) prevenirProjet(existing, relu, null);
     return relu;
   },
 

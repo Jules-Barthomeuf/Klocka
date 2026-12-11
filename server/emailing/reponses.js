@@ -46,6 +46,8 @@ export async function lireReponses({ quand = new Date() } = {}) {
     const pour = dernier?.boite || c?.suivi_par || null;
     Records.create(REPONSE, { email, contact_id: c?.id || null, nom: m.de || email, objet: m.objet || '', extrait: String(m.texte || m.extrait || '').slice(0, 2000), lecture, le, statut: 'a_traiter', pour, en_reponse_a: dernier?.objet || null, automatisation_id: dernier?.automatisation_id || null, mail_id: l.id });
     n += 1;
+    // Un programme s'arrête pour qui répond ; un agent passe en « le rappeler sous 24 h » chez son analyste.
+    try { await (await import('./programmes.js')).apresReponse(email, { le }); } catch (e) { console.warn('[emailing] réponse et programmes :', e?.message || e); }
     if (dernier?.automatisation_id && !process.env.NODE_TEST_CONTEXT) {
       try { (await import('../notifications.js')).notifier({ pour, titre: `${m.de || email} a répondu`, texte: dernier.objet || null, lien: '/Emailing?p=reponses', cle: `module-reponse:${l.id}` }); } catch { /* la notification n'empêche rien */ }
     }

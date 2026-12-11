@@ -113,7 +113,7 @@ export function monterFicheDossier(app) {
   // trois outils que le navigateur exécute (demandés par le flux, rendus par /api/extension/outil).
   app.post('/api/extension/assistant', wrap(async (req, res) => {
     const user = equipe(req, res); if (!user) return;
-    const texte = String(req.body?.texte || '').trim().slice(0, 4000);
+    const texte = String(req.body?.texte || '').trim().slice(0, 20000);
     if (!texte) return refus(res, { error: 'Le message est vide.' });
     const c = req.body?.contexte && typeof req.body.contexte === 'object' ? req.body.contexte : {};
     const contexte = { page: 'extension', pilote: c.pilote === true, moi: String(user.full_name || user.email || ''), canal: ['mail', 'chat', 'libre'].includes(c.canal) ? c.canal : 'whatsapp', titre: String(c.titre || '').slice(0, 200), fil: String(c.fil || '').slice(0, 60000), brouillon: String(c.brouillon || '').slice(0, 8000), conversations: Array.isArray(c.conversations) ? c.conversations.slice(0, 60).map(String) : [] };
@@ -150,6 +150,18 @@ export function monterFicheDossier(app) {
       if (contexte.pilote) {
         const X = await import('../extension-direct.js');
         const historique = Array.isArray(req.body?.historique) ? req.body.historique : [];
+        // « Préanalyse ce bien », « préanalyse ces fiches » sur une page du web (11 déc. 2026, Jules) : sans l'assistant, l'extension
+        // ouvre et lit la ou les fiches (dix au plus), chacune part en pré-analyse.
+        const F = contexte.canal === 'libre' && contexte.onglet_web ? await import('../extension-fiches-page.js') : null;
+        const combien = F?.demandeDeFiches(texte);
+        if (combien) {
+          const { demanderAuNavigateur: demander } = await import('../ak/extension.js');
+          flux.etape(combien === 'plusieurs' ? "J'ouvre chaque fiche de la page" : 'Je prends la fiche de la page');
+          const r = await demander({ name: 'preanalyser_fiches_de_la_page', input: { plusieurs: combien === 'plusieurs' } }, user.email, flux.brut, { delai: 180000 });
+          const f = r?.ok ? F.preanalyserPages(r.pages, user) : r;
+          const dire = f?.ok ? `${f.lancees > 1 ? `Les ${f.lancees} fiches partent` : 'La fiche part'} en pré-analyse : ${f.lancees > 1 ? 'chaque dossier arrive' : 'le dossier arrive'} dans Dossiers d'ici une à deux minutes.${f.lancees > 1 ? `\n${f.titres.filter(Boolean).map((t) => `- ${t}`).join('\n')}` : ''}` : f?.error || "Je n'ai pas pu lire la page.";
+          return flux.fin({ texte: dire, outils: ['preanalyser_fiches_de_la_page'], memoire: f?.ok ? `- à l'écran : ${f.lancees} fiche(s) de la page ${contexte.onglet_web} parties en pré-analyse.` : null, reconnu: null });
+        }
         let direct = X.demandeDirecte(texte, { canal: contexte.canal, dossier: contexte.dossier, historique });
         const raccourci = !direct && contexte.page_web ? X.raccourciDePage(texte) : null;
         if (raccourci) { flux.etape('Je lis la page'); direct = (await mesurer({ operation: "page lue par l'extension", par: user.email }, () => X.lirePourLaPage(raccourci, contexte.page_web)).catch((e) => { console.warn('[extension] page :', e?.message || e); return { resultat: null }; })).resultat; }
@@ -228,6 +240,14 @@ export function monterFicheDossier(app) {
   app.post('/api/extension/prospection/appeler', wrap(async (req, res) => {
     const user = equipe(req, res); if (!user) return;
     const r = await (await import('../extension-prospection.js')).pourAppeler(agentDuCorps(req.body), user);
+    if (!r.ok) return refus(res, r);
+    ok(res, r);
+  }));
+  // Appeler la personne du mail ouvert (11 déc. 2026, server/extension-appel-mail.js) : son numéro et son agent du carnet.
+  app.post('/api/extension/appel-mail', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const b = req.body || {};
+    const r = (await import('../extension-appel-mail.js')).pourAppelerDuMail({ email: String(b.email || '').slice(0, 200), nom: String(b.nom || '').slice(0, 120), texte: String(b.texte || '').slice(0, 20000) });
     if (!r.ok) return refus(res, r);
     ok(res, r);
   }));

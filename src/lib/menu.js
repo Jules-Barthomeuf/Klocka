@@ -46,7 +46,7 @@ export const ENTREES_ADMIN = [
  */
 export const PILIERS_ACCES = [
   { cle: "Dashboard", label: "Assistant" }, { cle: "AdminProjets", label: "Projets" }, { cle: "Analyse", label: "Dossiers" },
-  { cle: "Prospection", label: "Agents" }, { cle: "Statistiques", label: "Statistiques" }, { cle: "SimulateurRentabilite", label: "Simulateur" }, { cle: "KData", label: "Outils" },
+  { cle: "Prospection", label: "Appels" }, { cle: "Objectifs", label: "Objectifs" }, { cle: "Statistiques", label: "Statistiques" }, { cle: "SimulateurRentabilite", label: "Simulateur" }, { cle: "KData", label: "Outils" },
   { cle: "CRM", label: "CRM" }, { cle: "AdminSuggestions", label: "Feedback" }, { cle: "AdminPresentations", label: "Présentations" },
   { cle: "Offres", label: "Offres" }, { cle: "AdminBanque", label: "Dossier bancaire" },
   // Tokimo et Emailing, à la suite (même jour, Jules).
@@ -118,7 +118,11 @@ export const MENU_ADMIN = [
   // « Agents » (11 déc. 2026, Jules : « à la place d'Appels, Agents ; tu gardes le téléphone ; ça regroupe tout ») : une
   // entrée pour la Prospection, les Relances et le Tableau de bord, qui passent de l'un à l'autre par leurs titres.
   // Relances quitte la barre ; sa page reste (/Relances).
-  { cle: "Prospection", label: "Agents" },
+  // Le nom « Appels » revient (11 déc. 2026, Jules : « remets le nom comme avant ») ; l'entrée garde la maison, la
+  // Prospection et les Relances.
+  { cle: "Prospection", label: "Appels" },
+  // Objectifs, une page à part dans la barre (11 déc. 2026, Jules : « objectif, tu mets une autre page séparée »).
+  { cle: "Objectifs", label: "Objectifs" },
   // Statistiques quitte la barre (25 nov. 2026, Jules : « je veux que ce soit visible, mais c'est en trop dans la barre de
   // navigation ») : elle s'ouvre depuis la carte du compte en haut à droite et l'onglet Suivi des Paramètres.
   // Le Simulateur dans le menu de gauche (18 oct. 2026, Jules) : toujours là, même masqué dans d'anciennes préférences.

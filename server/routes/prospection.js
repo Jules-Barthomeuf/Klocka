@@ -343,6 +343,21 @@ export function monterProspection(app) {
     if (!user) return;
     ok(res, await (await MR()).calendrier(user, { mois: req.query.mois ? String(req.query.mois) : null }));
   }));
+  // Décaler une relance à un autre jour (11 déc. 2026, Jules : glisser le nom dans le calendrier), et l'annuler.
+  app.post('/api/prospection/relances/decaler', wrap(async (req, res) => {
+    const user = admin(req, res);
+    if (!user) return;
+    const r = (await MR()).decalerRelance({ cle: req.body?.cle || null, agent_id: req.body?.agent_id || null, jour: req.body?.jour || null }, user);
+    if (!r.ok) return res.status(400).json({ error: r.error });
+    ok(res, r);
+  }));
+  app.post('/api/prospection/relances/decaler/annuler', wrap(async (req, res) => {
+    const user = admin(req, res);
+    if (!user) return;
+    const r = (await MR()).annulerDecalage(req.body?.id, user);
+    if (!r.ok) return res.status(400).json({ error: r.error });
+    ok(res, r);
+  }));
   app.get('/api/prospection/relances/aujourdhui', wrap(async (req, res) => {
     const user = admin(req, res);
     if (!user) return;

@@ -13,6 +13,9 @@ import { analyserFiche } from './index.js';
 import { piecesFiche, dossierDeLaConversation, doublonDe, contexteDesConversations } from './fiches-auto.js';
 import { fichesDuZip, zipsDuMail } from './zip-fiches.js';
 import { ajouterSuivi } from './lifecycle.js';
+import { parPaquets } from '../par-paquets.js';
+
+const EN_MEME_TEMPS = 4;
 
 /**
  * @returns {Promise<object>} le premier dossier ; avec plusieurs fiches, sa
@@ -61,12 +64,12 @@ export async function preanalyserMail(mailRecu, { user = null, uploadDir = null,
       aCreer.push(...(await fichesDuZip(zbuf)));
     }
     if (aCreer.length) {
-      const dossiers = [];
-      for (const f of aCreer) {
+      // Quatre fiches à la fois (11 déc. 2026, Jules : « préanalyser plus rapidement »), dans l'ordre du mail.
+      const dossiers = await parPaquets(aCreer, EN_MEME_TEMPS, async (f) => {
         const dossier = await analyserFiche({ buffer: f.buffer, filename: f.nom, mimetype: f.mime || undefined, contactEmail: contact }, { user, uploadDir, automatique });
         Records.update('Deal', Records.findBy('Deal', 'deal_id', dossier.deal_id).id, { source_mail: { ...origine, piece: f.nom } });
-        dossiers.push(dossier);
-      }
+        return dossier;
+      }, { strict: true });
       Records.update('MailRecu', mailRecu.id, { deal_id: dossiers[0].deal_id, deal_ids: dossiers.map((d) => d.deal_id) });
       return Object.assign(dossiers[0], { dossiers });
     }
@@ -74,16 +77,15 @@ export async function preanalyserMail(mailRecu, { user = null, uploadDir = null,
 
   const fiches = piecesFiche(mailRecu).filter((p) => p?.piece_id).filter((p) => !seulement || seulement.includes(p.piece_id));
   if (fiches.length >= 2 || (seulement && fiches.length)) {
-    const dossiers = [];
-    for (const p of fiches) {
+    const dossiers = await parPaquets(fiches, EN_MEME_TEMPS, async (p) => {
       const buffer = await telechargerPieceJointe(mailRecu.compte, mailRecu.gmail_message_id, p.piece_id);
       const dossier = await analyserFiche(
         { buffer, filename: p.nom, mimetype: p.mime || undefined, contactEmail: contact },
         { user, uploadDir, automatique }
       );
       Records.update('Deal', Records.findBy('Deal', 'deal_id', dossier.deal_id).id, { source_mail: { ...origine, piece: p.nom } });
-      dossiers.push(dossier);
-    }
+      return dossier;
+    }, { strict: true });
     Records.update('MailRecu', mailRecu.id, { deal_id: dossiers[0].deal_id, deal_ids: dossiers.map((d) => d.deal_id) });
     return Object.assign(dossiers[0], { dossiers });
   }

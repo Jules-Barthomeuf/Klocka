@@ -14,10 +14,10 @@ export const VUES_AGENTS = [
 ];
 const LIEN_TABLEAU = "/Relances?vue=tableau";
 
-export default function TitresAgents({ ici, className = "" }) {
+export default function TitresAgents({ ici, className = "", style = undefined }) {
   const maison = ici === "tableau";
   return (
-    <nav aria-label="Agents" className={`k-titre-page flex flex-wrap items-center gap-x-[22px] gap-y-1 ${className}`}>
+    <nav aria-label="Agents" style={style} className={`k-titre-page flex flex-wrap items-center gap-x-[22px] gap-y-1 ${className}`}>
       {maison && <h1 className="sr-only">Tableau de bord</h1>}
       <Link to={LIEN_TABLEAU} aria-label="Tableau de bord" title="Tableau de bord : les appels et les relances de chacun, jour par jour"
         aria-current={maison ? "page" : undefined}

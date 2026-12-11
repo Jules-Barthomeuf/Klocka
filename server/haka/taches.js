@@ -87,7 +87,9 @@ export function enfiler(type, charge = {}, { cle = null, pour = null, dossier = 
 
 const declencheurDe = (type) => ({ fiche_recue: 'mail_fiche_recue', relances_matin: 'planifie', relance_mail: 'planifie', demande_equipe: 'mail_sourcing' })[type] || 'automatique';
 
-const prochaine = () => db.prepare("SELECT * FROM haka_taches WHERE etat = 'en_attente' AND (apres IS NULL OR apres <= ?) ORDER BY cree_le LIMIT 1").get(maintenant());
+// Un transfert à sourcing@ passe devant (11 déc. 2026, Jules : « préanalyser plus rapidement ») : quelqu'un attend son dossier,
+// une relance ou une demande peut attendre une minute.
+const prochaine = () => db.prepare("SELECT * FROM haka_taches WHERE etat = 'en_attente' AND (apres IS NULL OR apres <= ?) ORDER BY CASE WHEN type = 'transfert' THEN 0 ELSE 1 END, cree_le LIMIT 1").get(maintenant());
 
 /** Traite les tâches une à une, jusqu'à ce qu'il n'y en ait plus de prête. Un tour déjà en cours est attendu, pas doublé. */
 export function tourner() {

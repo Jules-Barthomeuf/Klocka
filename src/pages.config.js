@@ -94,6 +94,7 @@ const Home = lazy(() => import('./pages/Home'));
 const Personnalisation = lazy(() => import('./pages/Personnalisation'));
 const Prospection = lazy(() => import('./pages/Prospection'));
 const Relances = lazy(() => import('./pages/Relances'));
+const Objectifs = lazy(() => import('./pages/Objectifs'));
 const OffMarket = lazy(() => import('./pages/OffMarket'));
 const Outils = lazy(() => import('./pages/Outils'));
 const Cerveau = lazy(() => import('./pages/Intelligence'));
@@ -163,6 +164,7 @@ export const PAGES = {
     "Personnalisation": Personnalisation,
     "Prospection": Prospection,
     "Relances": Relances,
+    "Objectifs": Objectifs,
     "OffMarket": OffMarket,
     "Outils": Outils,
     "Cerveau": Cerveau,

@@ -9,6 +9,7 @@ import { currentUser, normEmail, ok, retirerChampsProteges, sansSecret, wrap } f
 import { projetsPourPresentation } from '../mode-presentation.js';
 import { ecrireCompte } from '../famille.js';
 import { listerProjets } from '../projets-liste.js';
+import { assignationsDeLaPeriode, avecAuteur } from '../assignations-projets.js';
 
 // L'entité User est traitée à part : ses enregistrements portent l'empreinte du
 // mot de passe et le rôle. On les nettoie en lecture, et on interdit d'y
@@ -40,6 +41,15 @@ export function monterEntites(app) {
   // La liste des Projets par pages (30 oct. 2026, Jules : « que les plus récents ») : 20 par page, le plus récent
   // d'abord, la recherche et les archivés filtrés ici ; la page n'envoie plus les centaines de projets d'un coup.
   // Mêmes droits que la liste générique.
+  // Les projets assignés aux clients sur une période (11 déc. 2026, Jules) : le mois en cours par défaut, ?du=&au= en
+  // AAAA-MM-JJ. L'équipe admin seule ; lu sans IA.
+  app.get('/api/projets/assignations', wrap((req, res) => {
+    const user = currentUser(req);
+    if (!user) return res.status(401).json({ error: 'Connexion requise.' });
+    if (user.role !== 'admin') return res.status(403).json({ error: "Réservé à l'équipe." });
+    ok(res, assignationsDeLaPeriode({ du: req.query.du, au: req.query.au }));
+  }));
+
   app.get('/api/projets/page', wrap(async (req, res) => {
     const user = accesEntite(req, res, 'Project');
     if (!user) return;
@@ -138,7 +148,7 @@ export function monterEntites(app) {
     const avantProjet = entity === 'Project' && user.role === 'admin' ? Records.get('Project', id) : null;
 
     // Son propre compte, pour un membre d'une famille : le dossier va chez le titulaire.
-    const rec = estUser(entity) && user.role !== 'admin' ? ecrireCompte(user, patch) : Records.update(entity, id, patch);
+    const rec = estUser(entity) && user.role !== 'admin' ? ecrireCompte(user, patch) : avecAuteur(user.email, () => Records.update(entity, id, patch));
     if (!rec) return res.status(404).json({ error: 'Not found' });
     if (avantProjet) {
       try { await (await import('../corrections-projet.js')).noterCorrections(avantProjet, patch, user.email); } catch (e) { console.warn('[corrections] note impossible :', e?.message || e); }

@@ -239,3 +239,29 @@ test("le calendrier montre aussi les relances du jour des autres, en lecture, av
   assert.ok(!j.items.some((y) => y.cle === 'autre-2'), 'sans les retirées');
   assert.ok(j.items.filter((y) => y.moi).every((y) => y.par === 'Coralie'));
 });
+
+test("décaler une relance : elle quitte la liste du jour et tient le jour choisi dans le calendrier ; jamais dans le passé ni le week-end", async () => {
+  const { ouvre } = await import('./regles.js');
+  assert.equal(M.decalerRelance({ cle: 'x', jour: plus(-1) }, CORALIE, { maintenantD: MAINTENANT }).ok, false, 'pas dans le passé');
+  assert.equal(M.decalerRelance({ jour: plus(3) }, CORALIE, { maintenantD: MAINTENANT }).ok, false, 'quelle relance');
+  let samedi = plus(1); for (let i = 1; i < 8; i++) { const j = plus(i); if (new Date(`${j}T12:00:00Z`).getUTCDay() === 6) { samedi = j; break; } }
+  assert.equal(M.decalerRelance({ cle: 'x', jour: samedi }, CORALIE, { maintenantD: MAINTENANT }).ok, false, 'pas le week-end');
+  const avant = await M.mesRelances(CORALIE, { maintenantD: MAINTENANT });
+  const x = avant.lot.find((l) => !l.fait);
+  assert.ok(x, 'une relance à décaler');
+  const cible = ouvre(plus(9));
+  const d = M.decalerRelance({ cle: x.cle, agent_id: x.agent_id, jour: cible }, CORALIE, { maintenantD: MAINTENANT });
+  assert.equal(d.ok, true);
+  const apres = await M.mesRelances(CORALIE, { maintenantD: MAINTENANT });
+  assert.ok(!apres.lot.some((l) => l.cle === x.cle), "elle quitte aujourd'hui");
+  const c = await M.calendrier(CORALIE, { maintenantD: MAINTENANT });
+  const j = c.jours.find((y) => y.jour === cible);
+  const ici = j.items.find((y) => y.cle === x.cle);
+  assert.ok(ici, 'elle est au jour choisi');
+  assert.equal(ici.decale_au, cible);
+  assert.equal(ici.decalee, false, 'pas « décalée faute de place »');
+  // Annuler : elle revient.
+  assert.equal(M.annulerDecalage(d.id, MAXIME).ok, false, "pas le report d'un autre");
+  assert.equal(M.annulerDecalage(d.id, CORALIE).ok, true);
+  assert.ok((await M.mesRelances(CORALIE, { maintenantD: MAINTENANT })).lot.some((l) => l.cle === x.cle));
+});

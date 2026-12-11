@@ -255,6 +255,7 @@ const demanderSites = () => (accesSites ? Promise.resolve(true) : api.permission
 /** Un geste sur la page ouverte, depuis l'accueil : l'accès, l'Assistant, puis la demande, qui lit la page. */
 async function surLaPage(texte) {
   if (!(await demanderSites())) { fil.replaceChildren(ligne(message("Sans cet accès, je ne vois pas la page. Je n'en lis une que quand tu me le demandes."))); return; }
+  await conversationNeuve();
   await etats.set({ [cleMode()]: "assistant" });
   await dessiner();
   envoyer("dire", { texte, lirePage: true });
@@ -374,6 +375,9 @@ const MODES = [
   ["visio", "Visio", CAMERA, "Découverte ou présentation, transcrite pendant l'appel"],
   ["notes", "Notes", CRAYON, "Ta Note, la même que dans l'Assistant"],
 ];
+const NOMS_MODES = { message: "Message", notes: "Notes", calculatrice: "Calculatrice", prospection: "Prospection", mandataires: "Mandataires", historique: "Historique", afaire: "À faire", feedback: "Feedback" };
+// Les modes qui ne lisent pas la conversation ouverte : ils s'affichent sans en demander la lecture.
+const SANS_LA_PAGE = ["notes", "calculatrice", "historique", "afaire", "feedback"];
 const raccourci = () => (/Mac/.test(navigator.platform) ? "⌘ K" : "Ctrl K");
 
 async function choisirMode(k, site) {
@@ -388,12 +392,24 @@ $("retour").addEventListener("click", retourAccueil);
 $("fil-klocka").addEventListener("click", retourAccueil);
 // Les conversations passées (9 déc. 2026, Jules : « une simple icône ») : la liste des siennes, puis une conversation en lecture.
 let discussionVue = null;
-$("historique").addEventListener("click", async () => { discussionVue = null; await etats.set({ [cleMode()]: "historique" }); dessiner(); });
-// « Un problème ? », tout en bas de chaque écran de l'extension (29 nov. 2026, Jules) : la page Feedback de Klocka.
+let repriseVue = null;
+$("historique").addEventListener("click", async () => { discussionVue = null; repriseVue = null; await etats.set({ [cleMode()]: "historique" }); dessiner(); });
+// À faire et la calculatrice, deux boutons toujours là en haut (11 déc. 2026, Jules : « la calculatrice dans l'extension, de
+// base un bouton toujours accessible »). Un second clic ramène à l'accueil.
+const basculer = async (k) => { await etats.set({ [cleMode()]: modeCourant === k ? "accueil" : k }); liens = []; $("lier").hidden = true; dessiner(); };
+$("afaire").addEventListener("click", () => basculer("afaire"));
+$("calculer").addEventListener("click", () => basculer("calculatrice"));
+// « Un problème ? », tout en bas de chaque écran de l'extension (29 nov. 2026, Jules) : la remarque s'écrit dans la fenêtre
+// même et part dans le Feedback de Klocka (11 déc. 2026, Jules : « sans qu'on ait à quitter la page »). Rien d'autre ne s'y
+// déclenche : Jules la lit et change son état à la main.
+let modeAvantFeedback = null;
+let feedback = { envoye: false, erreur: null };
 $("feedback").addEventListener("click", async () => {
-  const { base } = await reglages();
-  await onglets.create({ url: `${base.replace(/\/+$/, "")}/Feedback` });
-  if (!dansPage && !panneau) window.close();
+  if (modeCourant !== "feedback") modeAvantFeedback = modeCourant;
+  feedback = { envoye: false, erreur: null };
+  await etats.set({ [cleMode()]: "feedback" });
+  await dessiner();
+  zone.focus();
 });
 $("nouveau").addEventListener("click", () => envoyer("effacer"));
 
@@ -412,7 +428,7 @@ function estPageWeb() {
  * allumé), la saisie en bas. Écrire envoie à l'Assistant ; sur une visio, la saisie demande avec qui, et le nom tapé
  * ouvre le panneau sur ce client. Plus d'ouverture d'office du panneau visio ni du mode Message.
  */
-function accueil(genre, site, brut) {
+function accueil(genre, site, brut, reprendre = false) {
   const raccs = [];
   let ici;
   const nomSite = site?.nom || (() => { try { return new URL(onglet?.url || "").hostname.replace(/^www\./, ""); } catch { return "cette page"; } })();
@@ -424,6 +440,8 @@ function accueil(genre, site, brut) {
       ici.push(el("button", { type: "button", classe: "lien-action", onclick: () => autoriser(brut.cle, false, { refuser: true }) }, "Ne plus lire"));
       const libelle = qui ? `Répondre à ${qui}` : "Écrire la réponse";
       raccs.push([libelle, () => repondreDepuisAccueil(libelle)]);
+      // Appeler la personne du mail (11 déc. 2026, Jules) : le numéro sur le portable, la fenêtre d'appel qui enregistre.
+      if (brut.site === "gmail" && brut.sujet && qui) raccs.push([`Appeler ${qui}`, () => appelerDuMail()]);
       // Une fiche reçue (8 déc. 2026, Jules) : elle entre dans Klocka sous ses yeux.
       if (brut.site === "gmail" && brut.pieces > 0) raccs.push(["Pré-analyser la fiche", () => demanderDepuisAccueil("Rentre cette fiche en pré-analyse")]);
     } else {
@@ -443,16 +461,38 @@ function accueil(genre, site, brut) {
     else raccs.push(["Visio", () => ouvrirVisio(site)]);
     raccs.push(["Notes", () => choisirMode("notes", site)]);
   }
-  // La calculatrice (7 déc. 2026, Jules), sur toutes les pages ; ouverte sur un mail ou une conversation lue, ses chiffres y sont.
-  raccs.push(["Calculatrice", () => choisirMode("calculatrice", site)]);
+  // La calculatrice est en haut, toujours là (11 déc. 2026). L'accueil s'ouvre à la place de la conversation : elle se reprend d'ici.
+  if (reprendre) raccs.push(["Reprendre la conversation", () => choisirMode("assistant", site)]);
   return el("div", { classe: "accueil-chat" },
     el("div", { classe: "accueil-centre" },
       el("h1", { classe: "salut" }, prenomCompte ? `Bonjour ${prenomCompte}.` : "Bonjour."),
       el("p", { classe: "ici" }, ...ici),
       el("div", { classe: "raccourcis" }, raccs.map(([t, faire], i) => el("button", { type: "button", classe: `raccourci${i === 0 ? " premier" : ""}`, onclick: faire }, t)))));
 }
+// Le chat de l'Assistant, le même d'un onglet à l'autre (fond.js, cleChat).
+const CHAT_LIBRE = "chat:panneau:libre";
+/**
+ * Une demande écrite depuis l'accueil ouvre une conversation neuve (11 déc. 2026, Jules : « ne pas arriver sur une conversation
+ * quand on ouvre l'extension ») ; l'ancienne, déjà gardée, se retrouve dans l'historique ou par « Reprendre la conversation ».
+ */
+async function conversationNeuve() {
+  const { [CHAT_LIBRE]: c } = await etats.get(CHAT_LIBRE);
+  if (c?.messages?.length && !c.travail) await etats.remove(CHAT_LIBRE);
+}
+/** « Appeler … » sur un mail : le fond trouve le numéro, l'envoie au portable et ouvre la fenêtre d'appel. */
+async function appelerDuMail() {
+  const largeur = Math.min(1240, screen.availWidth - 40);
+  const hauteur = Math.min(900, screen.availHeight - 40);
+  fil.replaceChildren(ligne(frise(["Je cherche son numéro"], { enCours: true })));
+  const r = await api.runtime.sendMessage({ quoi: "mail:appeler", tabId: onglet.id, largeur, hauteur, gauche: Math.round((screen.availWidth - largeur) / 2), haut: Math.round((screen.availHeight - hauteur) / 2) }).catch((e) => ({ error: e?.message || String(e) }));
+  if (r?.error) { fil.replaceChildren(ligne(message(r.error), pilules([pilule("Revenir", () => dessiner())]))); return; }
+  navigator.clipboard.writeText(r.telephone).catch(() => {});
+  const dit = r.envoye ? `${r.telephone} est sur ton portable : touche la notification, puis mets le haut-parleur. L'appel s'enregistre dans sa fenêtre, comme le mode appel.` : `${r.telephone} copié (aucun portable relié pour la notification). L'appel s'enregistre dans sa fenêtre, comme le mode appel.`;
+  fil.replaceChildren(ligne(el("div", { classe: "fait" }, icone(COCHE), el("div", {}, r.qui || "Appel", r.agence ? el("span", { classe: "detail" }, ` · ${r.agence}`) : null)), message(dit), pilules([pilule("Revenir", () => dessiner())])));
+}
 /** Une demande toute faite, depuis l'accueil : elle part à l'Assistant. */
 async function demanderDepuisAccueil(texte) {
+  await conversationNeuve();
   await etats.set({ [cleMode()]: "assistant" });
   await dessiner();
   envoyer("dire", { texte });
@@ -531,6 +571,89 @@ async function vueCalculatrice(m, brut) {
   m.push(c);
   setTimeout(() => c.querySelector("input")?.focus(), 30);
   return { ouverte: false, occupe: false };
+}
+// --- À faire (11 déc. 2026, Jules) : la même liste que « À faire » de l'Assistant, ses choses ouvertes ; un rond les coche, la
+// saisie en ajoute une telle qu'on l'écrit (le jour se lit dans le texte). Sans IA.
+const AUJOURDHUI = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+function quandAFaire(a) {
+  if (!a.echeance) return null;
+  if (a.echeance < AUJOURDHUI()) return "en retard";
+  if (a.echeance === AUJOURDHUI()) return "aujourd'hui";
+  return new Date(`${a.echeance}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+}
+async function vueAFaire(m) {
+  let actions;
+  try { actions = (await klockaIci("/api/fiche-dossier/mes-actions")).actions || []; } catch (e) { m.push(ecranCentre(e.message)); return { ouverte: false, occupe: false }; }
+  if (!actions.length) { m.push(ecranCentre("Rien à faire pour l'instant. Écris dessous ce que tu ne veux pas oublier.")); return { ouverte: true, occupe: false }; }
+  m.push(el("div", { classe: "histo" }, actions.map((a) => {
+    const quand = quandAFaire(a);
+    // Les comptes rendus et les notifications gardées (« cr: », « notif: ») s'ouvrent dans Klocka : pas de rond ici.
+    const cochable = !String(a.id).includes(":");
+    const coche = cochable ? el("button", { type: "button", classe: "afaire-coche", title: "C'est fait", "aria-label": `Fait : ${a.titre}`, onclick: async (e) => {
+      e.currentTarget.disabled = true;
+      e.currentTarget.classList.add("faite");
+      try { await klockaIci(`/api/fiche-dossier/actions/${encodeURIComponent(a.id)}`, { methode: "PATCH", corps: { statut: "faite" } }); } catch { /* la liste relue dit la vérité */ }
+      setTimeout(dessiner, 350);
+    } }, icone(COCHE, 12, 3)) : el("span", { classe: "afaire-coche vide" });
+    const retard = quand === "en retard";
+    const reste = [retard ? null : quand, a.pour, ...(a.fiches || []).map((f) => f.nom)].filter(Boolean).join(" · ");
+    return el("div", { classe: "afaire-ligne" }, coche, el("div", { classe: "afaire-textes" },
+      el("span", { classe: "afaire-titre" }, a.titre),
+      reste || retard ? el("span", { classe: "histo-detail" }, retard ? el("span", { classe: "en-retard" }, "en retard") : null, retard && reste ? " · " : null, reste || null) : null));
+  })));
+  return { ouverte: true, occupe: false };
+}
+async function ajouterAFaire(texte) {
+  zone.value = ""; ajuster(); majEnvoi();
+  try { await klockaIci("/api/fiche-dossier/a-faire", { methode: "POST", corps: { texte } }); } catch (e) { zone.value = texte; ajuster(); majEnvoi(); fil.prepend(el("p", { classe: "note" }, e.message)); return; }
+  dessiner();
+}
+// --- Feedback : la remarque, écrite ici, part dans le Feedback de Klocka. ------------------------------------------------
+function vueFeedback(m) {
+  const revenir = async () => { await etats.set({ [cleMode()]: modeAvantFeedback || "accueil" }); dessiner(); };
+  if (feedback.envoye) {
+    m.push(ligne(el("div", { classe: "fait" }, icone(COCHE), "Merci, c'est noté. Tu la retrouves dans la page Feedback de Klocka."), pilules([pilule("Revenir", revenir, { principale: true })])));
+    return { ouverte: false, occupe: false };
+  }
+  m.push(ligne(message("Un problème, une idée ? Écris-le dessous : la remarque part dans le Feedback de Klocka, sans quitter la page."),
+    feedback.erreur ? el("p", { classe: "note" }, feedback.erreur) : null,
+    pilules([pilule("Annuler", revenir)])));
+  return { ouverte: true, occupe: !!feedback.enCours };
+}
+async function envoyerFeedback(texte) {
+  feedback = { envoye: false, erreur: null, enCours: true };
+  zone.value = ""; ajuster();
+  await dessiner();
+  try {
+    const moi = await klockaIci("/api/auth/me");
+    const ou = NOMS_MODES[modeAvantFeedback] || "Accueil";
+    await klockaIci("/api/entities/Suggestion", { methode: "POST", corps: { contenu: `Depuis l'extension (${ou}) : ${texte}`, statut: "nouveau", client_email: moi.email, client_name: moi.full_name || moi.email } });
+    feedback = { envoye: true, erreur: null };
+  } catch (e) {
+    feedback = { envoye: false, erreur: e.message };
+    zone.value = texte;
+  }
+  await dessiner();
+  ajuster(); majEnvoi();
+}
+// --- Reprendre une conversation passée (11 déc. 2026) : elle redevient le chat de l'Assistant, avec son fil ; la suite
+// s'ajoute à la même discussion et à la même conversation de la page Assistant.
+async function reprendre(d, texte) {
+  const { [CHAT_LIBRE]: c } = await etats.get(CHAT_LIBRE);
+  if (c?.travail) { zone.value = texte; ajuster(); majEnvoi(); fil.append(el("p", { classe: "note" }, "Une réponse est en cours dans l'Assistant : attends qu'elle arrive, puis reprends.")); return; }
+  if (!d.cle || c?.discussion !== d.cle) {
+    const messages = (d.messages || []).filter((x) => !x.erreur && (x.texte || x.fait || x.brouillon?.texte)).slice(-60).map((x) => ({
+      id: x.id, de: x.de, le: Date.parse(x.le || "") || Date.now(),
+      ...(x.texte ? { texte: x.texte } : {}), ...(x.fait ? { fait: x.fait } : {}),
+      ...(x.brouillon?.texte ? { brouillon: x.brouillon } : {}), ...(typeof x.note === "number" ? { note: x.note } : {}),
+    }));
+    await etats.set({ [CHAT_LIBRE]: { messages, travail: null, discussion: d.cle || null, conversation_id: d.conversation_id || null } });
+  }
+  discussionVue = null;
+  repriseVue = null;
+  await etats.set({ [cleMode()]: "assistant" });
+  await dessiner();
+  envoyer("dire", { texte });
 }
 // --- Prospection (9 déc. 2026, Jules : « on se balade sur les sites ; lui on l'a, lui on l'a pas ; appeler, ou ajouter au CRM ») ---
 // Tant que le panneau est sur ce mode, chaque page ouverte est regardée : un tri gratuit (des mots de l'immobilier commercial),
@@ -733,6 +856,9 @@ async function dessiner() {
       $("saisie").classList.toggle("cachee", !saisie.ouverte);
       $("texte").disabled = saisie.occupe;
       if (modeCourant === "assistant") dessinerLiens();
+      else if (modeCourant === "feedback") zone.placeholder = "Ce qui ne va pas, ou ton idée";
+      else if (modeCourant === "afaire") zone.placeholder = "Ajouter une chose à faire, ex. rappeler Paul lundi";
+      else if (modeCourant === "historique") zone.placeholder = "Écrire la suite de cette conversation";
       else if (accueilGenre) zone.placeholder = accueilGenre.genre === "visio" ? "Avec qui ? Dis-moi son nom…" : accueilGenre.genre === "message" ? "Demande-moi, ou dis « réponds-lui »…" : "Demande-moi : un dossier, une fiche, un rappel…";
       else zone.placeholder = "Dis-moi quoi faire, ex. plus court";
       majEnvoi();
@@ -757,8 +883,9 @@ async function vueHistorique(m) {
   try {
     if (discussionVue) {
       const d = await klockaIci(`/api/extension/discussions/${encodeURIComponent(discussionVue)}`);
+      repriseVue = d;
       m.push(el("div", { classe: "histo-tete" },
-        el("button", { type: "button", classe: "lien-action", onclick: () => { discussionVue = null; dessiner(); } }, "Toutes les conversations"),
+        el("button", { type: "button", classe: "lien-action", onclick: () => { discussionVue = null; repriseVue = null; dessiner(); } }, "Toutes les conversations"),
         el("span", { classe: "histo-detail" }, [ouDiscussion(d), quand(d.maj_le)].filter(Boolean).join(" · "))));
       for (const x of d.messages || []) {
         if (x.de === "moi") { if (x.texte) m.push(el("div", { classe: "envoye" }, el("div", { classe: "bulle" }, x.texte))); continue; }
@@ -768,8 +895,10 @@ async function vueHistorique(m) {
         if (x.texte) corps.push(message(x.texte));
         if (corps.length) m.push(ligne(...corps));
       }
-      return ferme;
+      // On y ajoute des messages (11 déc. 2026, Jules : « pouvoir cliquer sur une ancienne conversation et ajouter des messages »).
+      return { ouverte: true, occupe: false };
     }
+    repriseVue = null;
     const { discussions = [] } = await klockaIci("/api/extension/discussions");
     if (!discussions.length) { m.push(ecranCentre("Pas encore de conversation passée. Elles s'ajoutent ici après chaque échange.")); return ferme; }
     m.push(el("div", { classe: "histo" }, discussions.map((d) => el("button", { type: "button", classe: "histo-ligne", onclick: () => { discussionVue = d.id; dessiner(); } },
@@ -802,7 +931,9 @@ async function construire(m, lieu) {
   if (panneau && mode === "message" && genre !== "message") mode = null;
   modeCourant = mode;
   $("retour").hidden = !mode;
-  $("fil-mode").textContent = { message: "Message", notes: "Notes", calculatrice: "Calculatrice", prospection: "Prospection", mandataires: "Mandataires", historique: "Historique" }[mode] || "Assistant";
+  $("fil-mode").textContent = NOMS_MODES[mode] || "Assistant";
+  $("afaire").setAttribute("aria-pressed", String(mode === "afaire"));
+  $("calculer").setAttribute("aria-pressed", String(mode === "calculatrice"));
   $("nouveau").hidden = true;
   document.body.classList.toggle("dans-un-mode", !!mode);
   $("bouton-lier").hidden = mode !== "assistant";
@@ -812,7 +943,7 @@ async function construire(m, lieu) {
   // L'autorisation d'abord (7 déc. 2026, Jules : « lorsqu'on arrive sur la conversation, on doit pouvoir faire comme avant,
   // autoriser à lire ou non »). Depuis l'accueil du 6 déc., on écrivait à l'Assistant sans l'avoir donnée : il ne voyait pas
   // la conversation et rendait un texte à copier au lieu de l'écrire dans la case. Vaut aussi quand on change de conversation.
-  if (genre === "message" && mode !== "notes" && mode !== "calculatrice" && mode !== "historique") {
+  if (genre === "message" && !SANS_LA_PAGE.includes(mode)) {
     if (!messagerie && !sansLire) { ou = null; m.push(await sansReponse()); return ferme; }
     if (brut?.cle && !r.lieux[brut.cle] && (mode === "message" || !r.refus[brut.cle])) {
       const boite = brut.site === "gmail";
@@ -823,7 +954,14 @@ async function construire(m, lieu) {
       return ferme;
     }
   }
-  if (!mode) { accueilGenre = { genre, site }; m.push(accueil(genre, site, brut)); return { ouverte: true, occupe: false }; }
+  if (!mode) {
+    accueilGenre = { genre, site };
+    const { [CHAT_LIBRE]: libre } = await etats.get(CHAT_LIBRE);
+    m.push(accueil(genre, site, brut, !!libre?.messages?.length));
+    return { ouverte: true, occupe: false };
+  }
+  if (mode === "afaire") return vueAFaire(m);
+  if (mode === "feedback") return vueFeedback(m);
   if (mode === "notes") return vueNotes(m);
   if (mode === "historique") return vueHistorique(m);
   if (mode === "calculatrice") return vueCalculatrice(m, brut);
@@ -878,13 +1016,16 @@ $("saisie").addEventListener("submit", (e) => {
   e.preventDefault();
   const texte = zone.value.trim();
   if (!texte || zone.disabled) return;
+  if (modeCourant === "feedback") { envoyerFeedback(texte); return; }
+  if (modeCourant === "afaire") { ajouterAFaire(texte); return; }
+  if (modeCourant === "historique" && repriseVue) { zone.value = ""; ajuster(); reprendre(repriseVue, texte); return; }
   // Depuis l'accueil : sur une visio, le nom ouvre le panneau sur ce client ; ailleurs, la question part à l'Assistant.
   if (accueilGenre) {
     const { genre, site } = accueilGenre;
     zone.value = "";
     ajuster();
     if (genre === "visio") { ouvrirVisio(site, { client: texte }); return; }
-    etats.set({ [cleMode()]: "assistant" }).then(dessiner).then(() => envoyer("dire", { texte }));
+    conversationNeuve().then(() => etats.set({ [cleMode()]: "assistant" })).then(dessiner).then(() => envoyer("dire", { texte }));
     return;
   }
   envoyer("dire", { texte, ...(modeCourant === "assistant" && liens.length ? { liens } : {}) });
@@ -1098,6 +1239,13 @@ if (panneau) {
   };
   api.tabs.onActivated.addListener(({ tabId, windowId }) => { if (windowId === fenetre) suivre(tabId); });
   api.tabs.onUpdated.addListener((id, change) => { if ((change.status === "complete" || change.url) && id === onglet?.id) { scriptsTentes.delete(id); suivre(id); } });
+}
+// À l'ouverture, l'accueil plutôt que la dernière conversation (11 déc. 2026, Jules) ; une réponse encore en cours se retrouve.
+// Notes, calculatrice, À faire, Prospection et Mandataires restent où on les a laissés. Dans la page, le fond a déjà posé l'accueil.
+if (!dansPage) {
+  const { [cleMode()]: avant } = await etats.get(cleMode());
+  const { [CHAT_LIBRE]: libre } = await etats.get(CHAT_LIBRE);
+  if (["assistant", "message", "historique", "feedback"].includes(avant)) await etats.set({ [cleMode()]: avant === "assistant" && libre?.travail ? "assistant" : "accueil" });
 }
 await dessiner();
 zone.focus();

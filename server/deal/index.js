@@ -11,7 +11,7 @@
 import { notesDuLot } from './notes-bien.js';
 import { titreDuLot } from './titre-dossier.js';
 import { rendementNetMoyen } from '../video/indicateurs.js';
-import { prixFai as prixFaiDuLot, prixDeLaFiche } from './prix.js';
+import { prixFai as prixFaiDuLot, prixDeLaFiche, lireMontant } from './prix.js';
 import { randomUUID } from 'crypto';
 import { Records, CHEMIN_UPLOADS } from '../db.js';
 import fs from 'fs';
@@ -313,7 +313,8 @@ function lireValeur(champ, brut) {
   if (brut === '' || brut == null) return { vide: true };
   switch (def.type) {
     // « abc » ne vaut pas 0 : sans chiffre, ou à zéro, la valeur est refusée.
-    case 'nombre': { const t = String(brut).replace(/[^\d.,-]/g, '').replace(',', '.'); const n = Number(t); if (!/\d/.test(t) || !isFinite(n) || n <= 0) return { erreur: `${def.libelle} invalide` }; return { valeur: Math.round(n) }; }
+    // Un montant à la française : « 1.250.000 », « 450 k€ », « 1,2 M€ » (lireMontant, 11 déc. 2026).
+    case 'nombre': { const n = lireMontant(brut); if (n == null || n <= 0) return { erreur: `${def.libelle} invalide` }; return { valeur: Math.round(n) }; }
     case 'decimal': { const t = String(brut).replace(/[^\d.,-]/g, '').replace(',', '.'); const n = Number(t); if (!/\d/.test(t) || !isFinite(n) || n <= 0) return { erreur: `${def.libelle} invalide` }; return { valeur: Math.round(n * 100) / 100 }; }
     case 'booleen': return { valeur: brut === true || /^(oui|true|1|yes)$/i.test(String(brut)) };
     case 'adresse': return { valeur: lireAdresse(brut) };
@@ -321,6 +322,9 @@ function lireValeur(champ, brut) {
     default: return { valeur: String(brut).trim().slice(0, 300) };
   }
 }
+
+// Lus par personne d'autre que l'écran et le projet (ni enrich.js, ni rules.js, ni redact.js) : aucun recalcul à leur suite.
+const SANS_RECALCUL = new Set(['qualite_enseigne', 'equipements']);
 
 export async function reevaluerLot(dealId, indexLot, saisie = {}) {
   const dossier = Records.findBy('Deal', 'deal_id', dealId);
@@ -351,6 +355,18 @@ export async function reevaluerLot(dealId, indexLot, saisie = {}) {
     };
     // Un loyer posé à la main garde son origine ; un bail lu (matrice) la passe à « reel ».
     if (champ === 'loyer_annuel_ht_hc') lot = { ...lot, origine_loyer: lu.vide ? null : 'saisi' };
+  }
+
+  // Un champ qui ne pèse ni dans l'enrichissement, ni dans le verdict, ni dans la synthèse s'enregistre sans tout refaire
+  // (11 déc. 2026, Jules : « je mets 4 étoiles, j'attends 4 secondes ») : la relecture des sources et la synthèse prenaient
+  // trois secondes pour une étoile.
+  const cles = Object.keys(saisie || {});
+  if (cles.length && cles.every((k) => SANS_RECALCUL.has(k))) {
+    const lots = [...dossier.lots];
+    lots[indexLot] = { ...entree, lot };
+    Records.update('Deal', dossier.id, { lots });
+    if (indexLot === 0 && dossier.projet_id) await (await import('./projet.js')).projetSuitLeDossier(dealId, null, { forcer: cles });
+    return { deal_id: dealId, lot: { ...lotPourLecture(lots[indexLot]), index: indexLot } };
   }
 
   // Le bail écrit librement : l'IA le lit, et le type et l'échéance du lot suivent ce qu'elle en tire ; une date que le

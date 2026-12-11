@@ -32,9 +32,12 @@ function Niveau({ n }) {
 }
 
 // La couleur d'un groupe de relances (11 déc. 2026) : sous 24 h, client de la zone, convenues ou en retard, rythme A et B.
-const GROUPES = [["urgent", "bg-alerte", "Sous 24 h (fiche, réponse)"], ["client", "bg-bleu", "Client dans sa zone"], ["dues", "bg-craie", "Convenues ou en retard"], ["rythme", "bg-vert", "Rythme A et B"]];
-const COULEUR = Object.fromEntries(GROUPES.map(([g, c]) => [g, c]));
-const NOMS_JOURS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
+// Les cases du calendrier sans code couleur (11 déc. 2026, Jules : « on ne comprend pas le vert, les deux chiffres, les
+// 13 décalées ») : en toutes lettres « 8 relances » ou « 5 appels », les premiers noms, « +5 autres » ; seules les
+// urgentes (une fiche ou une réponse à traiter sous 24 h) en rouge ; « Plein » quand le jour a ses relances au plafond.
+const nomCourt = (x) => { const m = String(x.nom || x.agence || "Agent").trim().split(/\s+/); return m.length > 1 ? `${m[0]} ${m[m.length - 1].charAt(0)}.` : m[0]; };
+const pluriel = (n, un, plusieurs) => `${n} ${n > 1 ? plusieurs : un}`;
+// Du lundi au vendredi seulement (11 déc. 2026, Jules : « samedi et dimanche, ça sert à rien, il n'y a rien ; cache-le »).
 const jourLong = (j) => new Date(`${j}T12:00:00Z`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).replace(/^./, (x) => x.toUpperCase());
 
 const heure = (iso) => (iso ? new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" }) : "");
@@ -56,9 +59,26 @@ function NomCliquable({ x, barre = false }) {
 // ou toute l'équipe), un jour à venir les relances prévues ; chaque nom ouvre la fiche de l'agent, à droite.
 function VueEnsemble({ ouvrirAujourdhui }) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  // Décaler une relance en glissant son nom sur un autre jour (11 déc. 2026, Jules : « on a pris un jour de congé ; on
+  // clique longtemps sur un nom et on le glisse dans le jour qu'on veut »). Les miennes seulement, vers aujourd'hui ou plus
+  // tard, jamais le week-end ; « Annuler » la remet.
+  const [glisse, setGlisse] = useState(null);
+  const [survol, setSurvol] = useState(null);
+  const rafraichirTout = () => { for (const k of [["relances-calendrier"], ["relances-aujourdhui"], ["mes-relances"]]) queryClient.invalidateQueries({ queryKey: k }); };
+  const decaler = useMutation({
+    mutationFn: ({ x, jour }) => base44.request("POST", "/api/prospection/relances/decaler", { body: { cle: x.cle, agent_id: x.agent_id || null, jour } }).then((r) => ({ r, x, jour })),
+    onSuccess: ({ r, x, jour }) => {
+      rafraichirTout();
+      setChoisi(jour);
+      toast.success(`${x.nom || "La relance"} : ${jourLong(jour).toLowerCase()}`, { action: { mot: "Annuler", faire: () => base44.request("POST", "/api/prospection/relances/decaler/annuler", { body: { id: r.id } }).then(rafraichirTout).catch(() => toast.error("Le report n'a pas été annulé.")) } });
+    },
+    onError: (e) => toast.error(e?.message || "La relance n'a pas été décalée."),
+  });
   const [decalage, setDecalage] = useState(0);
   const [choisi, setChoisi] = useState(null);
-  const [qui, setQui] = useState("tous");
+  // « Les miens » d'abord en arrivant (11 déc. 2026, Jules) ; « Toute l'équipe » d'un clic.
+  const [qui, setQui] = useState("moi");
   const auj = new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
   const [a0, m0] = auj.split("-").map(Number);
   const premier = new Date(Date.UTC(a0, m0 - 1 + decalage, 1));
@@ -74,10 +94,9 @@ function VueEnsemble({ ouvrirAujourdhui }) {
   const moisLabel = premier.toLocaleDateString("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" }).replace(/^./, (x) => x.toUpperCase());
   const debut = new Date(premier); debut.setUTCDate(1 - ((premier.getUTCDay() + 6) % 7));
   const cases = Array.from({ length: 42 }, (_, i) => { const d = new Date(debut); d.setUTCDate(debut.getUTCDate() + i); return d; });
-  const semaines = cases.slice(35).some((d) => d.getUTCMonth() === premier.getUTCMonth()) ? cases : cases.slice(0, 35);
+  const semaines = (cases.slice(35).some((d) => d.getUTCMonth() === premier.getUTCMonth()) ? cases : cases.slice(0, 35)).filter((d) => ![0, 6].includes(d.getUTCDay()));
   const appelsDe = (x) => (x?.appels || []).filter((y) => qui === "tous" || y.moi);
   const relancesDe = (x) => (x?.items || []).filter((y) => qui === "tous" || y.moi !== false);
-  const groupesDe = (items) => Object.fromEntries(GROUPES.map(([g]) => [g, items.filter((y) => y.groupe === g).length]));
   const selJour = choisi || data.jour;
   const sel = parJour.get(selJour) || null;
   const appelsSel = appelsDe(sel);
@@ -98,38 +117,68 @@ function VueEnsemble({ ouvrirAujourdhui }) {
               className={`h-8 rounded-full px-3.5 text-[13px] transition-colors ${qui === k ? "bg-relief text-encre" : "text-ardoise hover:text-encre"}`} style={qui === k ? undefined : TRANSPARENT}>{mot}</button>
           ))}
         </span>
-        <span className="ml-auto flex flex-wrap gap-4 text-[12.5px] text-ardoise">
-          {GROUPES.map(([g, c, mot]) => <span key={g} className="inline-flex items-center gap-1.5"><span className={`h-2 w-2 rounded-full ${c}`} />{mot}</span>)}
+        {/* Le mois en une ligne : ce qui a été fait, ce qui vient. */}
+        <span className="ml-auto text-[13.5px] text-ardoise">
+          {(() => {
+            const duMois = data.jours.filter((y) => y.jour.slice(0, 7) === mois);
+            const faits = duMois.reduce((t, y) => t + appelsDe(y).length, 0);
+            const aVenir = duMois.filter((y) => y.jour >= data.jour).reduce((t, y) => t + relancesDe(y).filter((z) => !z.fait).length, 0);
+            return <><span className="text-encre">{pluriel(faits, "appel fait", "appels faits")}</span>{` · ${pluriel(aVenir, "relance à venir", "relances à venir")} en ${moisLabel.split(" ")[0].toLowerCase()}`}</>;
+          })()}
         </span>
       </div>
       <div className="flex flex-col gap-5 lg:flex-row">
         <div className="min-w-0 flex-1">
-          <div className="grid grid-cols-7 gap-1.5 pb-1.5 text-[12px] uppercase tracking-[0.12em] text-brume">{NOMS_JOURS.map((n) => <span key={n} className="px-2">{n}</span>)}</div>
-          <div className="grid grid-cols-7 gap-1.5">
+          {/* Le jour au-dessus de sa carte, en « MAR 3 », et dans la carte ce qui est fait et ce qui reste (11 déc. 2026,
+              Jules, essai 4 de la planche : « le jour en dehors avec le chiffre du jour en dehors, c'est une constante »). */}
+          <div className="grid grid-cols-5 gap-x-1.5 gap-y-3">
             {semaines.map((d) => {
               const j = d.toISOString().slice(0, 10);
               const x = parJour.get(j);
               const dans = d.getUTCMonth() === premier.getUTCMonth();
-              const we = [0, 6].includes(d.getUTCDay());
               const nAppels = appelsDe(x).length;
-              const off = !dans || !x || (we && !nAppels);
+              const off = !dans || !x;
               const estAuj = j === data.jour;
               const rel = relancesDe(x);
-              const gr = groupesDe(rel);
+              const faites = rel.filter((y) => y.fait).length;
               const n = x?.passe ? nAppels : rel.length;
+              // Avant : les appels faits ; aujourd'hui et après : les relances qui restent.
+              const noms = x?.passe ? appelsDe(x) : rel.filter((y) => !y.fait);
+              const urgentes = x?.passe ? 0 : rel.filter((y) => y.groupe === "urgent" && !y.fait).length;
+              const ligne = x?.passe ? (nAppels ? pluriel(nAppels, "appel", "appels") : "")
+                : estAuj ? (rel.length ? `${faites} sur ${rel.length} faite${faites > 1 ? "s" : ""}` : nAppels ? pluriel(nAppels, "appel fait", "appels faits") : "")
+                : rel.length ? pluriel(rel.length, "relance", "relances") : "";
+              // La barre : aujourd'hui la part faite (vert) et ce qui reste (clair) ; plus tard, dans « Les miens », la charge sur le plafond du jour.
+              const barre = off || x?.passe ? null : estAuj ? (rel.length ? [faites / rel.length, (rel.length - faites) / rel.length] : null) : qui === "moi" ? [0, rel.length / (data.par_jour || 15)] : null;
+              const cible = glisse && j >= data.jour;
               return (
-                <button key={j} type="button" disabled={off} onClick={() => setChoisi(j)} aria-label={`${jourLong(j)} : ${n} ${x?.passe ? "appels" : "relances"}`}
-                  className={`flex min-h-[104px] flex-col justify-between gap-1.5 rounded-[18px] border p-2.5 text-left transition-colors ${selJour === j ? "border-bord-vif bg-relief" : "border-bord-doux bg-surface hover:border-bord-vif"} ${off ? "opacity-30" : ""}`}>
-                  <span className="flex items-baseline justify-between">
-                    <span className={`text-[13.5px] tabular-nums ${estAuj ? "rounded-full bg-menthe px-1.5 text-sur-menthe" : "text-craie"}`}>{d.getUTCDate()}</span>
-                    <span className="text-[12px] text-ardoise">{x?.passe && nAppels ? (nAppels > 1 ? "appels" : "appel") : estAuj ? "Aujourd'hui" : ""}</span>
+                <div key={j} className={`flex flex-col gap-1.5 ${off && !cible ? "opacity-30" : ""}`}>
+                  <span className={`self-start px-1 text-[12px] uppercase tabular-nums tracking-[0.12em] ${estAuj ? "rounded-full bg-menthe px-2 text-sur-menthe" : x?.passe ? "text-brume" : "text-craie"}`}>
+                    {d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", timeZone: "UTC" }).replace(".", "")}
                   </span>
-                  <span className={`font-titre text-[24px] leading-none tabular-nums ${x?.passe ? "text-craie" : "text-encre"}`}>{off || !n ? "" : n}</span>
-                  <span className="flex h-[5px] gap-0.5 overflow-hidden rounded-full">
-                    {!off && !x?.passe && GROUPES.map(([g, c]) => (gr[g] ? <span key={g} className={c} style={{ flex: `${gr[g]} 1 0` }} /> : null))}
-                  </span>
-                  <span className="min-h-[15px] text-[12px] text-alerte">{!off && x?.decalees ? `${x.decalees} décalée${x.decalees > 1 ? "s" : ""}` : ""}</span>
-                </button>
+                  <button type="button" disabled={off && !cible} onClick={() => setChoisi(j)} aria-label={`${jourLong(j)} : ${n} ${x?.passe ? "appels" : "relances"}`}
+                    onDragOver={cible ? (e) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; if (survol !== j) setSurvol(j); } : undefined}
+                    onDragLeave={glisse ? () => setSurvol((v) => (v === j ? null : v)) : undefined}
+                    onDrop={cible ? (e) => { e.preventDefault(); const g = glisse; setGlisse(null); setSurvol(null); if (g && g.depuis !== j) decaler.mutate({ x: g.x, jour: j }); } : undefined}
+                    className={`flex min-h-[120px] flex-1 flex-col gap-1 rounded-[18px] border p-3 text-left transition-colors ${survol === j ? "border-menthe bg-relief" : selJour === j ? "border-bord-vif bg-relief" : "border-bord-doux bg-surface hover:border-bord-vif"}`}>
+                    {!off && ligne && <span className={`text-[13px] ${x?.passe ? "text-craie" : "text-encre"}`}>{ligne}</span>}
+                    {!off && urgentes > 0 && <span className="text-[12px] text-alerte">{pluriel(urgentes, "urgente", "urgentes")}</span>}
+                    {!off && noms.length > 0 && (
+                      <span className="flex min-w-0 flex-col gap-0.5">
+                        {noms.slice(0, 2).map((y) => (
+                          <span key={y.cle || y.id} className={`truncate text-[12.5px] ${y.groupe === "urgent" && !x?.passe ? "text-alerte" : "text-ardoise"}`}>{nomCourt(y)}</span>
+                        ))}
+                        {noms.length > 2 && <span className="text-[12px] text-brume">+{noms.length - 2} autre{noms.length - 2 > 1 ? "s" : ""}</span>}
+                      </span>
+                    )}
+                    {barre && (
+                      <span className="mt-auto flex h-1.5 overflow-hidden rounded-full bg-relief" aria-hidden>
+                        <span className="h-full bg-menthe" style={{ width: `${Math.min(100, barre[0] * 100)}%` }} />
+                        <span className="h-full bg-craie" style={{ width: `${Math.min(100, barre[1] * 100)}%` }} />
+                      </span>
+                    )}
+                  </button>
+                </div>
               );
             })}
           </div>
@@ -139,17 +188,24 @@ function VueEnsemble({ ouvrirAujourdhui }) {
           {!sel?.passe && (
             <>
               <span className="text-[13.5px] text-ardoise">{!relancesSel.length ? "Pas de relance prévue ce jour-là." : `${relancesSel.length} relance${relancesSel.length > 1 ? "s" : ""} prévue${relancesSel.length > 1 ? "s" : ""}${urgentesSel ? ` · ${urgentesSel} sous 24 h` : ""}`}</span>
-              {sel?.decalees > 0 && <span className="rounded-[12px] bg-alerte/15 px-3 py-2 text-[13px] text-alerte">{sel.decalees} relance{sel.decalees > 1 ? "s arrivent" : " arrive"} ici faute de place le jour prévu (plafond de {data.par_jour}).</span>}
+              {selJour >= data.jour && relancesSel.some((y) => y.moi !== false && !y.fait) && <span className="text-[12.5px] text-brume">Glissez un nom sur un autre jour pour décaler la relance.</span>}
+              {sel?.decalees > 0 && <span className="rounded-[12px] bg-relief px-3 py-2 text-[13px] text-craie">{sel.decalees > 1 ? `${sel.decalees} de ces relances étaient prévues avant` : "Une de ces relances était prévue avant"} : les jours d'avant avaient déjà leurs {data.par_jour} relances, le plus qu'on prévoit par jour.</span>}
               <ul className="m-0 flex max-h-[360px] list-none flex-col overflow-auto p-0">
-                {relancesSel.map((x) => (
-                  <li key={x.cle} className="flex items-start gap-2.5 border-t border-trait py-2.5">
+                {relancesSel.map((x) => {
+                  const mobile = x.moi !== false && !x.fait && selJour >= data.jour;
+                  return (
+                  <li key={x.cle} draggable={mobile} title={mobile ? "Glissez sur un autre jour pour la décaler" : undefined}
+                    onDragStart={mobile ? (e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", x.nom || x.cle); setGlisse({ x, depuis: selJour }); } : undefined}
+                    onDragEnd={mobile ? () => { setGlisse(null); setSurvol(null); } : undefined}
+                    className={`flex items-start gap-2.5 border-t border-trait py-2.5 ${mobile ? "cursor-grab active:cursor-grabbing" : ""} ${glisse?.x?.cle === x.cle ? "opacity-50" : ""}`}>
                     <Niveau n={x.niveau} />
                     <span className="flex min-w-0 flex-1 flex-col">
                       <NomCliquable x={x} barre={x.fait} />
-                      <span className="truncate text-[12.5px] text-ardoise"><span className={`mr-1.5 inline-block h-[7px] w-[7px] rounded-full ${COULEUR[x.groupe] || "bg-craie"}`} />{[x.motif?.libelle, x.ville, x.moi === false ? x.par : null, x.raison].filter(Boolean).join(" · ")}</span>
+                      <span className="truncate text-[12.5px] text-ardoise">{x.groupe === "urgent" && <span className="text-alerte">Urgente · </span>}{[x.decale_au ? "Décalée ici" : null, x.motif?.libelle, x.ville, x.moi === false ? x.par : null, x.raison].filter(Boolean).join(" · ")}</span>
                     </span>
                   </li>
-                ))}
+                  );
+                })}
               </ul>
             </>
           )}
@@ -259,13 +315,24 @@ function RelancesRestantesPage({ lignes, sansAnalyste, carte, onChoisir, orpheli
       </li>
     );
   };
+  // Quinze lignes visibles au plus, le reste défile dans la colonne (11 déc. 2026, Jules : « max 15, ensuite on scrolle
+  // dedans »). La hauteur se mesure sur les lignes elles-mêmes, la quinzième comprise.
+  const liste = React.useRef(null);
+  const [hauteur, setHauteur] = useState(null);
+  React.useLayoutEffect(() => {
+    const ul = liste.current;
+    const els = ul ? ul.children : [];
+    if (els.length <= 15) { setHauteur(null); return; }
+    const derniere = els[14];
+    setHauteur(derniere.offsetTop - els[0].offsetTop + derniere.offsetHeight);
+  }, [lignes]);
   return (
     <section className="flex flex-col" aria-label="À faire">
       <div className="flex items-baseline justify-between gap-3 px-1 pb-3">
         <h3 className="k-section-titre m-0">À faire</h3>
         <span className="k-section-info tabular-nums">{faites} sur {total}</span>
       </div>
-      <ul className="m-0 list-none p-0">{lignes.map(ligne)}</ul>
+      <ul ref={liste} className="relative m-0 list-none overflow-y-auto overscroll-contain p-0" style={hauteur ? { maxHeight: hauteur } : undefined}>{lignes.map(ligne)}</ul>
       {sansAnalyste.length > 0 && (
         <>
           <button type="button" onClick={() => setOrphelins((v) => !v)} className="mt-2 self-start rounded-full px-2 py-1 text-[13px] text-craie hover:text-encre" style={TRANSPARENT}>
@@ -492,17 +559,9 @@ function Aujourdhui() {
   if (isLoading) return <p className="py-10 text-center text-[14px] text-ardoise">Chargement des relances du jour…</p>;
   if (error || !data?.ok) return <p className="py-10 text-center text-[14px] text-ardoise">Les relances ne se chargent pas. Réessayez dans un instant.</p>;
   if (!cartes.length && !sansAnalyste.length) return <p className="border-y border-trait py-10 text-center text-[14px] text-ardoise">Rien à relancer aujourd'hui.</p>;
-  // Le récap du jour en une ligne (11 déc. 2026, relecture « un vrai assistant ») : ce qui est fait, ce qui attend demain.
-  const r = data.recap;
-  const pl = (n, un, plusieurs) => `${n} ${n > 1 ? plusieurs : un}`;
   return (
     <div className="flex flex-col gap-5">
-    {r && !enAppel && (
-      <p className="m-0 text-[14px] leading-[1.5] text-craie">
-        <span className="text-encre">Aujourd'hui :</span> {pl(r.appels, "appel", "appels")}, {pl(r.joints, "joint", "joints")}, {pl(r.fiches_promises, "fiche promise", "fiches promises")}, {pl(r.fiches_recues, "reçue", "reçues")}.
-        <span className="text-ardoise"> Demain : {pl(r.relances_demain, "relance", "relances")}{r.fiches_a_surveiller ? `, dont ${pl(r.fiches_a_surveiller, "fiche promise", "fiches promises")} à surveiller` : ""}.</span>
-      </p>
-    )}
+    {/* Le récap du jour en une ligne retiré (11 déc. 2026, Jules : « enlève Aujourd'hui : 0 appel… Demain : 15 relances »). */}
     <section className="flex flex-col gap-6 xl:flex-row">
       {!enAppel && <div className="flex w-full flex-none flex-col xl:w-[250px]">
         <RelancesRestantesPage lignes={rangees} sansAnalyste={sansAnalyste} carte={carte} onChoisir={(x) => setChoisie(x.cle)} onFiche={voirFiche} orphelins={orphelins} setOrphelins={setOrphelins}

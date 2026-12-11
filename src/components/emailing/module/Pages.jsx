@@ -22,7 +22,7 @@ export function TableauDeBord({ aller }) {
   if (isLoading || !t) return <Page titre="Tableau de bord">{isLoading ? <Chargement /> : <Panne />}</Page>;
   return (
     <Page titre="Tableau de bord" role="Ce qui demande un geste aujourd'hui, et ce que l'emailing a rapporté sur 30 jours."
-      actions={t.a_valider > 0 ? <button type="button" className={boutonCrm} onClick={() => aller("valider")}>{t.a_valider} à valider</button> : null}>
+      actions={t.a_valider > 0 ? <button type="button" className={boutonCrm} onClick={() => aller("envoyer")}>{t.a_valider} à envoyer</button> : null}>
       <Chiffres items={[[t.fiches, "fiches reçues après une séquence"], [t.calls, "calls pris"], [t.reponses_a_traiter, "réponses à traiter"], [pct(t.taux_plaintes), "plaintes, limite Resend 0,08 %"]]} />
       <div className="mt-2.5"><Chiffres items={[[t.stades.sql, "contacts SQL"], [t.stades.mql, "contacts MQL"], [t.stades.lead, "leads"], [t.leads_recents, "nouveaux inscrits"]]} /></div>
       <h2 className="m-0 mb-2 mt-6 text-[15px] font-medium text-encre">Prochains départs</h2>

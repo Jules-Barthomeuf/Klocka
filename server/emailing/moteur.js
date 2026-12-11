@@ -228,6 +228,7 @@ export async function avancerParcours({ quand = new Date() } = {}) {
 /** Le mail est parti : le parcours reprend à l'étape d'après. */
 function apresEnvoi(l, quand, envoi = {}) {
   J.emettre('envoye', { email: l.email, contact_id: l.contact_id, source: l.automatisation_id, cle: `envoye:${l.id}`, le: quand.toISOString() });
+  if (l.automatisation_id && !l.parcours_id) import('./programmes.js').then((m) => m.journaliserEnvoi(l, quand)).catch((e) => console.warn('[emailing] journal du programme :', e?.message || e));
   if (!l.parcours_id) return;
   const p = J.parcours(l.parcours_id);
   if (!p || p.statut !== 'attente_envoi') return;
@@ -285,7 +286,8 @@ export async function tourFile({ quand = new Date(), envoyerParResend = envoyerR
   const depuis = new Date(quand.getTime() - JOUR).toISOString();
   let partis = 0;
   for (const l of J.fileDue(quand.toISOString())) {
-    const a = l.automatisation_id ? Records.get(AUTO, l.automatisation_id) : null;
+    // Un programme (programmes.js) porte les mêmes réglages qu'une automatisation : statut, expéditeur, réponse à.
+    const a = l.automatisation_id ? (Records.get(AUTO, l.automatisation_id) || Records.get('EmailingProgramme', l.automatisation_id)) : null;
     if (a && a.statut !== 'active') continue;
     const nature = l.canal === 'gmail' ? 'prospection' : 'diffusion';
     const droit = J.peutEcrire(l.email, { nature });

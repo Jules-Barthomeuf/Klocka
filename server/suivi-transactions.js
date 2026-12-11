@@ -77,7 +77,7 @@ export function valeursPropres(valeurs, annee) {
 }
 
 /** L'équipe proposée dans « Suivi par » : le SPOC du CRM (crm/equipe.json), écrit avec les noms Monday que la synchro relie. */
-function equipeDuSuivi() {
+export function equipeDuSuivi() {
   try {
     const f = JSON.parse(fs.readFileSync(new URL('../crm/equipe.json', import.meta.url), 'utf8'));
     return (f._spoc || []).map((p) => ({

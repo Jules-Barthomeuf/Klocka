@@ -56,7 +56,7 @@ function resume(messages) {
 }
 
 /** Le chat entier, envoyé par l'extension après chaque échange ; `cle` le reconnaît d'un envoi à l'autre. */
-export function garder(user, { cle, mode, canal = null, titre = null, messages = [] } = {}, { maintenant = new Date() } = {}) {
+export function garder(user, { cle, mode, canal = null, titre = null, conversation_id = null, messages = [] } = {}, { maintenant = new Date() } = {}) {
   if (!user?.email) return { ok: false, error: 'Connexion requise.' };
   const id = /^[\w:.-]{4,80}$/.test(String(cle || '')) ? String(cle) : null;
   if (!id) return { ok: false, error: 'Discussion inconnue.' };
@@ -69,6 +69,8 @@ export function garder(user, { cle, mode, canal = null, titre = null, messages =
     par, cle: id, mode: MODES.includes(mode) ? mode : 'assistant', canal: texte(canal, 20),
     titre: texte(titre, 160) || deja?.titre || null, debut_le: deja?.debut_le || tous[0]?.le || maintenant.toISOString(),
     maj_le: maintenant.toISOString(), messages: tous, ...resume(tous),
+    // La conversation de la page Assistant où ce chat est aussi gardé : reprise depuis l'historique, la suite s'y ajoute (11 déc. 2026).
+    conversation_id: texte(conversation_id, 80) || deja?.conversation_id || null,
   };
   const r = deja ? Records.update(ENTITE, deja.id, fiche) : Records.create(ENTITE, fiche);
   if (!deja) Records.elaguer(ENTITE, PLAFOND);
@@ -96,7 +98,7 @@ export const lister = ({ jours = 30, maintenant = new Date(), nomDe } = {}) => l
 export function lire(id, { nomDe = () => null } = {}) {
   const d = Records.get(ENTITE, String(id || ''));
   if (!d) return null;
-  return { id: d.id, par: d.par, par_nom: nomDe(d.par) || null, mode: d.mode, canal: d.canal, titre: d.titre, debut_le: d.debut_le, maj_le: d.maj_le, messages: d.messages || [] };
+  return { id: d.id, cle: d.cle || null, conversation_id: d.conversation_id || null, par: d.par, par_nom: nomDe(d.par) || null, mode: d.mode, canal: d.canal, titre: d.titre, debut_le: d.debut_le, maj_le: d.maj_le, messages: d.messages || [] };
 }
 
 // Ses propres conversations, depuis l'icône d'historique de l'extension (9 déc. 2026, Jules : « un truc pour voir les

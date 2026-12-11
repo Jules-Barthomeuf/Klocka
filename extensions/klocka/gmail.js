@@ -195,6 +195,25 @@ globalThis.klockaGmailIds = gmailIds;
 globalThis.klockaObjetGmail = objet;
 globalThis.klockaLireGmail = lire;
 
+/**
+ * Qui appeler dans le mail ouvert (11 déc. 2026) : le dernier à avoir écrit, hors soi, et le texte de ses messages avec leur
+ * signature (là où est son numéro), sans les mails cités (là où serait le nôtre).
+ */
+function aAppeler() {
+  const c = compte();
+  const siens = [...document.querySelectorAll("div.adn")].filter((m) => { const e = m.querySelector("span.gD")?.getAttribute("email"); return e && e !== c && m.querySelector("div.a3s"); });
+  const dernier = siens[siens.length - 1];
+  if (!dernier) return null;
+  const de = dernier.querySelector("span.gD");
+  const email = de.getAttribute("email");
+  const texte = siens.filter((m) => m.querySelector("span.gD").getAttribute("email") === email).map((m) => {
+    const copie = m.querySelector("div.a3s").cloneNode(true);
+    copie.querySelectorAll(".gmail_quote, blockquote").forEach((x) => x.remove());
+    return texteDeLaCopie(copie);
+  }).join("\n\n");
+  return { email, nom: de.getAttribute("name") || de.innerText || null, texte };
+}
+
 api.runtime.onMessage.addListener((msg, _de, repondre) => {
   if (msg?.quoi === "ou") {
     const c = compte();
@@ -203,6 +222,8 @@ api.runtime.onMessage.addListener((msg, _de, repondre) => {
     repondre({ site: "gmail", cle: c ? `gmail:${c}` : null, libelle: c, sujet: o, dernier: noms[noms.length - 1] || null, adresses: adressesDuFil(), peutRanger: false, pieces: gmailIds().pieces.length });
   } else if (msg?.quoi === "lire") {
     repondre(lire());
+  } else if (msg?.quoi === "appel:qui") {
+    repondre(aAppeler());
   } else if (msg?.quoi === "ecrire") {
     if (msg.nouveau) { ecrireNouveau(msg.texte, { force: true, a: msg.a || "", objet: msg.objet || "" }).then((r) => repondre(r)); return true; }
     ecrire(msg.texte).then((ok) => repondre({ ok }));

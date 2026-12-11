@@ -19,13 +19,32 @@ export { OUTILS_ECRAN, estOutilEcran, LIBELLES_ECRAN, executerEcran } from '../e
 // chercher, ajouter l'agent demandé, regarder l'annonce ou écrire un brouillon. Aucun autre outil ne part.
 const PERMIS_AVEC_PAGE = new Set(['lire_page', 'poser_brouillon', 'regarder_annonce', 'ajouter_agent', 'trouver_bien', 'chercher_dossier', 'chercher_projet', 'chercher_biens', 'etat_dossier', 'etat_projet', 'lire_fiche_crm', 'lister_fiches_crm', 'chercher_agents', 'marche_ville']);
 export const permisAvecPage = (nom) => PERMIS_AVEC_PAGE.has(nom);
-export const REFUS_AVEC_PAGE = { ok: false, error: "Une page web est ouverte dans cette conversation : d'ici, on cherche, on regarde l'annonce, on ajoute l'agent ou on écrit un brouillon. Pour le reste, dis à la personne de le demander dans une nouvelle conversation, sans la page." };
+export const REFUS_AVEC_PAGE = { ok: false, error: "Une page web est ouverte dans cette conversation : d'ici, on cherche, on regarde l'annonce, on ajoute l'agent, on écrit un brouillon ou on pré-analyse la fiche que la personne demande. Pour le reste, dis à la personne de le demander dans une nouvelle conversation, sans la page." };
+
+// Sauf la pré-analyse d'une fiche que la personne demande elle-même, avec ses mots (11 déc. 2026, Jules : « Préanalyse ce bien »
+// sur une annonce, puis la fiche collée, refusées). Le message de la personne en décide, jamais la page.
+const DEMANDE_DE_FICHE = /pr[ée]\s*-?\s*ana[a-z]*|\banaly[sz]e|\bdossiers?\b|\brentre|\bm[ée]moire\b|plateforme/i;
+export const ficheDemandee = (nom, texte) => ['analyser_fiche', 'preanalyser_fiches_de_la_page'].includes(nom) && DEMANDE_DE_FICHE.test(String(texte || ''));
+
+/** La page lue tient lieu de fiche quand le message de la personne n'en est pas une (« Préanalyse ce bien »). */
+export function ficheDeLaPage(appel, texte, page) {
+  if (appel?.name !== 'analyser_fiche' || appel.input?.chemin) return appel;
+  const message = String(texte || '').trim();
+  if (appel.input?.texte_du_message && message.length >= 300) return appel;
+  if (String(appel.input?.texte || '').length >= 300) return appel;
+  return { ...appel, input: { ...(appel.input || {}), texte_du_message: false, texte: `Page : ${propre(page?.url, 400)}\n${texteDePage(page)}`.replace(/<<<PAGE|PAGE>>>/g, '') } };
+}
 
 export const OUTILS_NAVIGATEUR = [
   {
     name: 'lire_page',
     description: "Lit la page web ouverte dans l'onglet (une annonce de bien, le site d'une agence) : son texte, les numéros et les adresses mail affichés. À utiliser dès que la personne parle de la page qu'elle regarde (« cette annonce », « ce bien », « on l'a déjà ? », « ça intéresse quel client ? », « ajoute cet agent ») et que la page n'est pas déjà dans la consigne. Jamais pour une autre demande. Pas dans une messagerie.",
     input_schema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'preanalyser_fiches_de_la_page',
+    description: "Pré-analyse la ou les fiches de la page web ouverte, quand la personne le demande (« préanalyse ce bien », « préanalyse ces fiches », « rentre-les en mémoire »). plusieurs à vrai sur une liste d'annonces (des prix et des boutons « voir plus ») : l'extension ouvre chaque fiche, jusqu'à dix, et chacune devient un dossier ; à faux pour la seule fiche ouverte. Une fiche collée dans le message : analyser_fiche avec texte_du_message, pas cet outil.",
+    input_schema: { type: 'object', properties: { plusieurs: { type: 'boolean', description: 'vrai sur une liste de biens, faux sur la fiche d\'un seul bien' } } },
   },
   {
     name: 'lire_conversation_whatsapp',
@@ -75,6 +94,7 @@ export const estOutilNavigateur = (nom) => NOMS.has(nom);
 
 export const LIBELLES_NAVIGATEUR = {
   lire_page: () => 'Je lis la page ouverte',
+  preanalyser_fiches_de_la_page: (i) => (i?.plusieurs ? "J'ouvre chaque fiche de la page" : 'Je prends la fiche de la page'),
   lire_conversation_whatsapp: (i) => `Je lis la conversation avec ${i?.nom || 'ce contact'}`,
   poser_brouillon: (i) => (i?.canal === 'gchat' && i?.pour ? `J'écris le message dans Google Chat, pour ${String(i.pour).slice(0, 80)}` : i?.nouveau ? `J'ouvre un nouveau message${i?.a ? ` pour ${String(i.a).slice(0, 80)}` : ''} dans Gmail` : "J'écris le message dans la case de réponse"),
   ranger_conversation: () => 'Je regarde ce qui revient à chaque fiche',
@@ -107,6 +127,7 @@ export function cadreExtension(contexte = {}) {
       ...(contexte.onglet_web ? [
         p ? null : "- lire_page : dès que la personne parle de ce qu'elle a sous les yeux (« cette agence », « ce bien », « cet agent », « cette annonce », « ici »), lis la page d'abord, sans lui demander de quoi elle parle. Jamais pour une demande qui ne la concerne pas.",
         "- Une annonce, « on l'a déjà ? », « ça intéresse quel client ? » : regarder_annonce, avec ce que l'annonce dit.",
+        "- « Préanalyse ce bien », « préanalyse ces fiches », « rentre-les en mémoire » : preanalyser_fiches_de_la_page (plusieurs sur une liste d'annonces), sans demander la fiche : l'extension l'ouvre et la lit. Une fiche collée dans le message : analyser_fiche avec texte_du_message.",
         "- « Ajoute cet agent au CRM », « mets-le dans la liste d'appels », « à appeler », « est-ce qu'on a cette agence ? » : ajouter_agent, avec ses coordonnées lues sur la page ; il dit lui-même si on l'a déjà (dans une liste de la Prospection ou dans le CRM) et n'ajoute rien alors.",
       ] : []),
       "- poser_brouillon : un message à écrire (WhatsApp, mail) ; il s'affiche dans le chat pour être copié, rien ne part. Ne lis aucune conversation et ne range rien : ici, il n'y en a pas. Pas d'autre moyen d'écrire un mail : rien ne s'envoie d'ici (ne dis jamais d'écrire « envoie »).",

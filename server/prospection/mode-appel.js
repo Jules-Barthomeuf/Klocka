@@ -954,6 +954,41 @@ export const cibleMonday = (d, agence, fiche) => ({
  * va y changer, le mail du modèle, la liste de diffusion, la relance.
  * Une transcription ratée n'empêche rien : l'écran s'ouvre sur l'issue seule.
  */
+// Le lien de la carte de l'analyste (créée au premier usage), pour l'image en fin de SMS.
+async function carteDeLAnalyste(user) {
+  try {
+    const P = await import('../portable.js');
+    let c = P.carteDe(user);
+    if (!c.slug) c = P.poserCarte(user, {}).carte;
+    return P.lienDeCarte(c);
+  } catch { return null; }
+}
+
+/**
+ * Pure : le SMS d'après-appel, au modèle de Jules (11 déc. 2026 : « Monsieur Pama, Je vous remercie pour la qualité de
+ * notre échange… », les retours à la ligne compris). « Monsieur Pama » quand la civilité est dite, sinon « Bonjour » et le
+ * nom ; les dossiers évoqués seulement s'il y en a eu.
+ */
+export function texteSmsApresAppel({ interlocuteur = '', biens = false, analyste = '', email = '', carte = null } = {}) {
+  const nom = String(interlocuteur || '').split(/[,·(]/)[0].replace(/\s+/g, ' ').trim();
+  const civ = (nom.match(/^(madame|monsieur|mme|m\.)\s+/i) || [])[1];
+  const sansCiv = civ ? nom.slice(civ.length).trim() : nom;
+  const famille = sansCiv.split(' ').filter(Boolean).at(-1) || '';
+  const civilite = civ ? (/^m(adame|me)/i.test(civ) ? 'Madame' : 'Monsieur') : null;
+  const appel = civilite && famille ? `${civilite} ${famille},` : sansCiv ? `Bonjour ${sansCiv},` : 'Bonjour,';
+  const suite = biens ? 'reviendrai vers vous avec plus de précisions sur les dossiers évoqués.' : 'reste à votre écoute dès qu\'un bien correspondant à nos critères se présentera.';
+  return [
+    appel, '',
+    `Je vous remercie pour la qualité de notre échange et ${suite}`, '',
+    'Dans ce laps de temps vous pouvez consulter notre site internet afin de mieux nous connaître.', '',
+    'Pour vous éviter de chercher :', 'klocka.immo', 'Passez une belle journée', '',
+    'Bien à vous', '',
+    ...[String(analyste || '').trim(), String(email || '').trim()].filter(Boolean),
+    // La carte en dernier, seule sur sa ligne : Messages en montre l'image (11 déc. 2026, essai).
+    ...(carte ? ['', carte] : []),
+  ].join('\n').trim();
+}
+
 export async function noterIssue({ agence_id, agent_id, issue: issueDemandee, session_id = null, audio = null, recit = null, transcription = null, remplace = null, numero = null, motif = null, notes = null, entrant = false, surEtape = null, mondayEssai = false, dureeS = null, source = null, user }) {
   // Le suivi de l'usage (9 oct. 2026) : quand la lecture a commencé, pour mesurer son temps.
   const debutLecture = Date.now();
@@ -1095,9 +1130,7 @@ export async function noterIssue({ agence_id, agent_id, issue: issueDemandee, se
   // Il veut un SMS, pas un mail (16 oct. 2026, Jules) : le mail proposé devient un SMS, envoyé depuis le téléphone.
   const iMail = actions.findIndex((x) => x.type === 'mail');
   const telSms = valeurSure(compris, 'telephone') || numero || numeroDe(a) || null;
-  // Le prénom, sans la civilité (« Madame Sophie Essai » : Sophie).
-  const prenomSms = String(f?.prenom || compris.champs?.interlocuteur?.valeur || '').trim().replace(/^(madame|monsieur|mme|mlle|m\.)\s+/i, '').split(/\s+/)[0] || '';
-  const texteSms = `Bonjour${prenomSms ? ` ${prenomSms}` : ''}, ${analyste} de Klocka. Merci pour notre échange : comme convenu, nous achetons des murs commerciaux loués. Dès qu'un bien se présente, envoyez-le-moi par SMS ou à ${moi}. Bonne journée !`;
+  const texteSms = texteSmsApresAppel({ interlocuteur: compris.champs?.interlocuteur?.valeur || [f?.prenom, f?.nom].filter(Boolean).join(' ') || f?.nom || '', biens: (lu.appel.biens || []).length > 0 || issue === 'a_des_murs', analyste, email: moi, carte: await carteDeLAnalyste(user) });
   if (lu.appel.canal_prefere === 'sms' && iMail >= 0) {
     actions.splice(iMail, 1, { id: 'sms', type: 'sms', titre: 'SMS', a: telSms, texte: texteSms, coche: true });
     etape(`Il préfère un SMS : je le prépare${telSms ? ` pour le ${telSms}` : ''}, il arrivera sur votre portable`);

@@ -6,6 +6,9 @@
 // fois et gardée en base (rien à poser dans l'environnement).
 
 import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import { Records } from './db.js';
 
 const CLES = 'ClePortable';
@@ -134,6 +137,35 @@ export function vcard(c) {
   return ['BEGIN:VCARD', 'VERSION:3.0', `N:${echapper(reste.join(' '))};${echapper(prenom)};;;`, `FN:${echapper(c.nom)}`, c.societe ? `ORG:${echapper(c.societe)}` : null, c.fonction ? `TITLE:${echapper(c.fonction)}` : null, c.telephone ? `TEL;TYPE=CELL:${c.telephone.replace(/[^\d+]/g, '')}` : null, c.email ? `EMAIL:${c.email}` : null, 'URL:https://klocka.immo', 'END:VCARD'].filter(Boolean).join('\r\n');
 }
 export const carteParSlug = (slug) => { const c = Records.filter(CARTES, { slug: String(slug || '') })[0]; return c ? { ...c } : null; };
+
+// --- La carte en lien avec aperçu (11 déc. 2026, Jules : « créer une image qu'on envoie avec le message, avec notre photo »).
+// Un SMS rempli d'avance ne porte pas d'image ; un lien en fin de message, si : iMessage (et la plupart des Android) affiche
+// l'image de partage de la page (og:image, 1200 × 630). L'image d'une personne : public/cartes/<prénom>.png, sinon celle de
+// Klocka. Essai : celle de Jules ; le dessin final viendra de lui.
+const RACINE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const html = (t) => String(t ?? '').replace(/[&<>"]/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[x]));
+export const lienDeCarte = (c) => (c?.slug ? `${SITE}/c/${c.slug}` : null);
+export function imageDeCarte(c) {
+  const prenom = bas(c?.par || c?.email).split('@')[0].split('.')[0].replace(/[^a-z0-9-]/g, '');
+  if (prenom && ['dist', 'public'].some((d) => fs.existsSync(path.join(RACINE, d, 'cartes', `${prenom}.png`)))) return `/cartes/${prenom}.png`;
+  return '/og-klocka.png';
+}
+/** Pure : la page de la carte, lue par l'aperçu de Messages (balises og) puis par l'agent qui la touche. */
+export function pageCarte(c) {
+  const image = `${SITE}${imageDeCarte(c)}`;
+  const titre = [c.nom, c.societe || 'Klocka'].filter(Boolean).join(' · ');
+  const desc = 'Murs commerciaux loués · klocka.immo';
+  return `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${html(titre)}</title>
+<meta property="og:type" content="profile"><meta property="og:title" content="${html(titre)}"><meta property="og:description" content="${html(desc)}">
+<meta property="og:image" content="${html(image)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:url" content="${html(lienDeCarte(c))}"><meta name="twitter:card" content="summary_large_image">
+</head><body style="margin:0;background:#050703;color:#f2f2f0;font-family:-apple-system,Helvetica,Arial,sans-serif;display:flex;flex-direction:column;align-items:center;gap:20px;padding:24px">
+<img src="${html(image)}" alt="${html(titre)}" style="width:100%;max-width:600px;border-radius:16px">
+<a href="/api/carte/${html(c.slug)}.vcf" style="background:#f2f2f0;color:#000;padding:14px 28px;border-radius:999px;text-decoration:none;font-size:17px">Ajouter le contact</a>
+<a href="https://klocka.immo" style="color:#c9cbc7;font-size:15px">klocka.immo</a>
+</body></html>`;
+}
 
 /** Pure : le SMS déjà écrit, en une phrase, avec le lien de la carte de contact. */
 export function texteSms(c, qui = null) {

@@ -685,7 +685,7 @@ export default function SequenceActions({ appel, agence, issue, coches, setCoche
         ),
         cases: [
           { label: "À", large: true, statut: (edits?.sms_a ?? q.a ?? "") !== (q.a || "") ? "modifié" : null, warn: !String(edits?.sms_a ?? q.a ?? "").trim(), edit: setEdits ? { type: "texte", valeur: edits?.sms_a ?? q.a ?? "", changer: (v) => setEdits((e) => ({ ...e, sms_a: v })), placeholder: "06 12 34 56 78" } : null, valeur: setEdits ? undefined : q.a || "Numéro inconnu" },
-          { label: "Message", large: true, statut: sms !== q.texte ? "modifié" : null, edit: { type: "zone", valeur: sms, changer: (v) => { setSms(v); setEdits?.((e) => ({ ...e, sms: v })); }, lignes: 5 } },
+          { label: "Message", large: true, statut: sms !== q.texte ? "modifié" : null, edit: { type: "zone", valeur: sms, changer: (v) => { setSms(v); setEdits?.((e) => ({ ...e, sms: v })); }, lignes: 14 } },
         ],
         aide: "À la validation, une notification arrive sur votre portable : un tap ouvre Messages, le numéro et le texte déjà remplis.",
         retablir: sms !== q.texte ? () => { setSms(q.texte); setEdits?.((e) => ({ ...e, sms: q.texte })); } : null,

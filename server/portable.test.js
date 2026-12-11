@@ -77,3 +77,14 @@ test("11 déc. : la ligne « SMS » des actions d'après-appel arrive sur le por
   const a = P.appelEnAttente(u);
   assert.deepEqual([a.sms, a.telephone, a.texte, a.titre], [true, '0612345678', 'Bonjour Marc, texte relu.', 'SMS à Marc Petit']);
 });
+
+test("11 déc. : la carte en lien, avec son image de partage (1200 × 630) et le contact à ajouter", () => {
+  const { carte } = P.poserCarte({ email: 'jules.b@klocka.immo', full_name: 'Jules Barthomeuf' }, {});
+  assert.match(P.lienDeCarte(carte), /\/c\/[\w-]{12}$/);
+  assert.equal(P.imageDeCarte(carte), '/cartes/jules.png', "l'image de la personne");
+  assert.equal(P.imageDeCarte({ par: 'personne@klocka.immo' }), '/og-klocka.png', 'sinon celle de Klocka');
+  const page = P.pageCarte(carte);
+  assert.match(page, /<meta property="og:image" content="https:\/\/[^"]+\/cartes\/jules\.png">/);
+  assert.match(page, /og:image:width" content="1200"/);
+  assert.match(page, new RegExp(`/api/carte/${carte.slug}\\.vcf`));
+});

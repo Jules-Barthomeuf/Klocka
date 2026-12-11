@@ -6,11 +6,11 @@ Ce fichier existe pour qu'une session de travail connaisse l'usage réel avant d
 
 ## Qui travaille
 
-6 personnes, 6 329 pages ouvertes, 0 demandes à l'assistant, 29 actions exécutées.
+6 personnes, 6 330 pages ouvertes, 0 demandes à l'assistant, 29 actions exécutées.
 
 | Personne | Pages | IA | Actions | Vu le |
 | --- | ---: | ---: | ---: | --- |
-| jules.b@klocka.immo (équipe) | 4 777 | 0 | 24 | 11/12/2026 |
+| jules.b@klocka.immo (équipe) | 4 778 | 0 | 24 | 11/12/2026 |
 | admin.stress@test.local (équipe) | 1 031 | 0 | 2 | 10/12/2026 |
 | admin@klocka.local (équipe) | 377 | 0 | 2 | 10/12/2026 |
 | test.mandataire@kpartners.fr | 101 | 0 | 0 | 03/12/2026 |
@@ -24,7 +24,7 @@ L'ordre est celui de l'usage, pas celui du menu. Une page en tête mérite le so
 - **Analyse** — 2 096 (33 %)
 - **Dashboard** — 883 (14 %)
 - **AdminProjets** — 720 (11 %)
-- **Prospection** — 556 (9 %)
+- **Prospection** — 557 (9 %)
 - **CrmTwenty** — 426 (7 %)
 - **ProjetDetail** — 190 (3 %)
 - **Productivite** — 153 (2 %)
@@ -37,22 +37,22 @@ L'ordre est celui de l'usage, pas celui du menu. Une page en tête mérite le so
 
 ## Ce que l'IA coûte
 
-458,32 € sur la période, 5 455 appels, 231 393 k jetons. 94 % part en tâche de fond, sans que personne clique. 3 % des jetons d'entrée sont servis par le cache, à un dixième du prix.
+458,39 € sur la période, 5 462 appels, 231 446 k jetons. 94 % part en tâche de fond, sans que personne clique. 3 % des jetons d'entrée sont servis par le cache, à un dixième du prix.
 
 | Geste | Prix courant | Volume | Total | Durée |
 | --- | ---: | ---: | ---: | ---: |
 | Non attribué (fond) | 0,09 € par appel | 2 423 | 429,83 € | — |
 | Lire le site d'une agence (et le trouver s'il manque) | 0,0061 € par agence | 905 | 6,32 € | 4 s |
-| Chercher la page web de la personne appelée | 0,08 € par personne | 48 | 4,33 € | 23 s |
+| Chercher la page web de la personne appelée | 0,08 € par personne | 50 | 4,37 € | 23 s |
 | Ranger une note sur les fiches | 0,02 € par note | 170 | 3,65 € | 5 s |
 | Demander quelque chose à l'assistant de l'extension | 0,03 € par demande | 42 | 3,46 € | 11 s |
 | Demander quelque chose à l'Assistant Klocka | 0,12 € par message | 27 | 2,31 € | 8 s |
+| Lire un appel et proposer la suite | 0,0011 € par appel | 235 | 1,68 € | 4 s |
 | Lire la page équipe d'une agence | 0,0032 € par agence | 435 | 1,66 € | 2 s |
-| Lire un appel et proposer la suite | 0,0011 € par appel | 232 | 1,66 € | 4 s |
 | Chercher la presse sur un dossier | 0,20 € par dossier | 5 | 1,14 € | 1 min |
 | Lire le passage devant le bien sur Street View | 0,01 € par bien | 58 | 0,59 € | 7 s |
 | Trouver les liens du locataire | 0,09 € par dossier | 5 | 0,33 € | 22 s |
-| Résumer une agence avant l'appel | 0,0012 € par agence | 283 | 0,32 € | 4 s |
+| Résumer une agence avant l'appel | 0,0012 € par agence | 285 | 0,32 € | 4 s |
 
 Le prix courant est la médiane : un dossier hors norme ne doit pas fausser ce qu'on paie d'habitude.
 

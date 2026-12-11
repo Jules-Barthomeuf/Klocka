@@ -50,6 +50,14 @@ export function monterPortable(app) {
     if (!r.ok) return res.status(400).json({ error: r.error });
     ok(res, r);
   }));
+  // Publique : la carte en lien, avec son image de partage (11 déc. 2026), lue par l'aperçu de Messages.
+  app.get('/c/:slug', wrap(async (req, res) => {
+    const p = await P();
+    const c = p.carteParSlug(String(req.params.slug || ''));
+    if (!c) return res.status(404).send('Carte introuvable.');
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.send(p.pageCarte(c));
+  }));
   // Publique : l'agent touche le lien du SMS, son téléphone propose d'ajouter le contact.
   app.get('/api/carte/:fichier', wrap(async (req, res) => {
     const p = await P();

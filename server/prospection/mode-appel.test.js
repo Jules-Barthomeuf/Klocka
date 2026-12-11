@@ -261,7 +261,7 @@ test("le mode essai : tout le parcours, et rien n'en sort (ni Twenty CRM, ni mai
   assert.equal(r2.simple, false);
   // 11 déc. : un SMS sous les actions, décoché, au numéro appelé ; en essai aussi la notification part, au numéro tapé.
   const sms = r2.appel.propositions.find((p) => p.type === 'sms');
-  assert.ok(sms && sms.coche === false && sms.a && /Klocka/.test(sms.texte), 'le SMS est proposé, décoché');
+  assert.ok(sms && sms.coche === false && sms.a && /\nklocka\.immo\n/.test(sms.texte), 'le SMS est proposé, décoché');
   assert.equal(r2.appel.propositions.at(-1).type, 'sms', 'en dernier');
   const choix = [...r2.appel.propositions.filter((p) => p.coche !== false).map((p) => p.id), 'sms'];
   const v = await MA.validerIssue({ appel_id: r2.appel.id, choix, sms: 'Bonjour Marc, texte relu.', sms_a: '06 99 88 77 66', session_id: session.id, user, issue: 'a_des_murs' });
@@ -320,4 +320,26 @@ test('16 nov. : un bien évoqué au téléphone se lit comme une fiche (qui, où
   assert.match(t, /Le bien : boulangerie louée 24 000 euros par an/);
   assert.match(t, /Ville : Antibes/);
   assert.match(t, /Ce que l'agent a dit : « une boulangerie/);
+});
+
+test("11 déc. : le SMS d'après-appel au modèle de Jules, retours à la ligne compris", () => {
+  assert.equal(MA.texteSmsApresAppel({ interlocuteur: 'Monsieur Pierre Pama', biens: true, analyste: 'Pierre Perrotin', email: 'pperrotin@century21.fr' }), [
+    'Monsieur Pama,', '',
+    'Je vous remercie pour la qualité de notre échange et reviendrai vers vous avec plus de précisions sur les dossiers évoqués.', '',
+    'Dans ce laps de temps vous pouvez consulter notre site internet afin de mieux nous connaître.', '',
+    'Pour vous éviter de chercher :', 'klocka.immo', 'Passez une belle journée', '',
+    'Bien à vous', '',
+    'Pierre Perrotin', 'pperrotin@century21.fr',
+  ].join('\n'));
+  const sansBien = MA.texteSmsApresAppel({ interlocuteur: 'Sophie Martin', analyste: 'Nora L', email: 'n@klocka.immo' });
+  assert.match(sansBien, /^Bonjour Sophie Martin,\n/);
+  assert.match(sansBien, /reste à votre écoute/);
+  assert.ok(!/dossiers évoqués/.test(sansBien));
+  assert.match(MA.texteSmsApresAppel({ interlocuteur: 'Mme Durand' }), /^Madame Durand,/);
+  assert.match(MA.texteSmsApresAppel({}), /^Bonjour,\n/);
+});
+
+test("11 déc. : la carte en lien finit le SMS, seule sur sa ligne", () => {
+  const t = MA.texteSmsApresAppel({ interlocuteur: 'Monsieur Pama', analyste: 'Jules B', email: 'j@klocka.immo', carte: 'https://app.klocka.immo/c/abc' });
+  assert.match(t, /j@klocka\.immo\n\nhttps:\/\/app\.klocka\.immo\/c\/abc$/);
 });

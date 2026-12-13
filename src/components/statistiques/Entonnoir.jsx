@@ -2,6 +2,7 @@ import React, { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/components/ui/avis";
 import { base44 } from "@/api/base44Client";
+import { ArrowRight } from "lucide-react";
 import Chargement from "@/components/ui/Chargement";
 import { TABLEAU, TITRE_SECTION } from "@/components/monitoring/DessinSuivi";
 
@@ -15,34 +16,38 @@ const pct = (x) => (x == null ? "–" : `${Math.round(x * 100)} %`);
 const jourLisible = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
 const PRECEDENTE = { dossiers: "des fiches", projets: "des dossiers", lois: "des projets", actes: "des projets" };
 
-const HAUT = 76; // la hauteur d'une tranche
-const MIN = 0.16; // la tranche la plus étroite garde 16 % de la largeur, pour qu'on y lise encore quelque chose
+// Les colonnes (13 déc. 2026, Jules, planche /PlancheEntonnoir : « mets la D », « je n'aime pas le gris, prends des
+// variantes de couleur système ») : une colonne par étape, de gauche à droite, chacune dans sa couleur du système ; ce qui
+// ne passe pas de l'étape d'avant en hachures de la même couleur ; le taux entre deux colonnes. Même jour (Jules : « des
+// variantes de la couleur choisie, pas différentes couleurs, sinon il y en a trop ») : une seule couleur, la « Couleur »
+// choisie dans Personnalisation (la teinte du halo, en franc : --k-couleur-rgb, index.css), de plus en plus légère d'une
+// étape à l'autre. Pas l'accent, qui reste blanc depuis le 4 déc.
+const HAUT = 280; // la hauteur des colonnes
+const FORCES = [1, 0.78, 0.6, 0.45, 0.34];
+const teinte = (i, a = FORCES[Math.min(i, FORCES.length - 1)]) => `rgb(var(--k-couleur-rgb) / ${a})`;
 
-// Une tranche : un trapèze centré, du haut (sa largeur) au bas (celle de l'étape suivante), le vert plus léger en
-// descendant ; le nombre et le mot posés dessus.
-function Tranche({ e, haut, bas, rang, total }) {
-  const g = (1 - haut) * 50, d = (1 - bas) * 50;
-  const force = 0.62 - (0.4 * rang) / Math.max(1, total - 1);
+function Colonne({ e, avant, max, rang }) {
+  const part = (n) => (n / max) * 100;
+  const haut = part(avant ? avant.nombre : e.nombre); // le nombre au-dessus de la colonne, ou de sa perte
   return (
-    <div className="relative" style={{ height: HAUT }}>
-      <svg className="absolute inset-0 h-full w-full" viewBox={`0 0 100 ${HAUT}`} preserveAspectRatio="none" aria-hidden>
-        <polygon points={`${g},0 ${100 - g},0 ${100 - d},${HAUT - 3} ${d},${HAUT - 3}`} className="fill-menthe" style={{ fillOpacity: force }} />
-      </svg>
-      <div className="relative flex h-full flex-col items-center justify-center pb-[3px] text-center">
-        <span className="font-titre text-[26px] leading-8 tabular-nums text-encre">{e.nombre}</span>
-        <span className="text-[13px] leading-[18px] text-encre/80">{e.mot}</span>
+    <div className="flex min-w-[96px] flex-1 flex-col gap-2">
+      <div className="relative mt-9 rounded-[14px]" style={{ height: HAUT }}>
+        {avant && <div className="absolute inset-x-0 bottom-0 rounded-[14px]" style={{ height: `${part(avant.nombre)}%`, background: `repeating-linear-gradient(135deg, ${teinte(rang, 0.2)} 0 6px, transparent 6px 12px)` }} />}
+        <div className="absolute inset-x-0 bottom-0 rounded-[14px]" style={{ height: `${Math.max(2, part(e.nombre))}%`, background: teinte(rang) }} />
+        <span className={`absolute inset-x-0 text-center font-titre text-[24px] leading-7 tabular-nums text-encre`} style={{ bottom: `calc(${haut}% + 8px)` }}>{e.nombre}</span>
       </div>
+      <span className="text-center text-[13px] leading-[17px] text-ardoise">{e.mot}</span>
     </div>
   );
 }
 
-// Le passage d'une étape à la suivante, à droite de sa tranche : la part gardée de l'étape d'avant.
+// Le passage d'une étape à la suivante, entre deux colonnes : la part gardée de l'étape d'avant.
 function Passage({ e }) {
-  if (!e.de) return <span className="text-[13px] text-ardoise">le départ</span>;
   return (
-    <span className="flex flex-col text-[15px] leading-5 tabular-nums sm:flex-row sm:items-baseline sm:gap-1.5">
-      <span className="text-encre">{pct(e.taux)}</span><span className="whitespace-nowrap text-[13px] text-ardoise">{PRECEDENTE[e.cle]}</span>
-    </span>
+    <div className="flex w-[72px] flex-none flex-col items-center justify-end gap-1 pb-[60px] max-sm:w-[52px]" style={{ height: HAUT + 96 }} title={`${pct(e.taux)} ${PRECEDENTE[e.cle] || ""}`}>
+      <span className="rounded-full bg-relief px-2.5 py-1 text-[13px] tabular-nums text-encre">{pct(e.taux)}</span>
+      <ArrowRight className="h-4 w-4 text-brume" />
+    </div>
   );
 }
 
@@ -87,7 +92,6 @@ export default function Entonnoir({ jours }) {
   const { equipe, personnes } = data;
   const etapes = equipe.etapes;
   const max = Math.max(1, ...etapes.map((e) => e.nombre));
-  const largeur = (n) => MIN + (1 - MIN) * (n / max);
   const parCle = (p, cle) => p.etapes.find((x) => x.cle === cle);
 
   return (
@@ -97,14 +101,14 @@ export default function Entonnoir({ jours }) {
           Du {jourLisible(data.depuis)} à aujourd'hui, {data.jours} jour{data.jours > 1 ? "s" : ""}{data.borne ? " (les statistiques partent du 16 novembre)" : ""}.
           {equipe.global != null && <> De la fiche reçue au projet présenté : <span className="text-encre">{pct(equipe.global)}</span>.</>}
         </p>
-        <ol className="m-0 grid list-none grid-cols-[minmax(0,1fr)_132px] p-0 max-sm:grid-cols-[minmax(0,1fr)_96px]">
+        <div className="flex items-end gap-2 overflow-x-auto pb-1">
           {etapes.map((e, i) => (
-            <li key={e.cle} className="contents">
-              <Tranche e={e} haut={largeur(e.nombre)} bas={largeur(etapes[i + 1]?.nombre ?? e.nombre * 0.8)} rang={i} total={etapes.length} />
-              <div className="flex items-center pl-5 max-sm:pl-3" style={{ height: HAUT }}><Passage e={e} /></div>
-            </li>
+            <React.Fragment key={e.cle}>
+              {i > 0 && <Passage e={e} />}
+              <Colonne e={e} avant={etapes[i - 1]} max={max} rang={i} />
+            </React.Fragment>
           ))}
-        </ol>
+        </div>
         {!data.twenty && <p className="m-0 text-[12.5px] text-brume">Twenty ne répond pas : les actes ne se lisent pas.</p>}
         <SourceOffres offres={data.offres} />
       </section>

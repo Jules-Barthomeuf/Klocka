@@ -16,6 +16,7 @@
 
 import { Records } from './db.js';
 import { PRIMES, ETAPES } from './suivi-transactions.js';
+import { partsValides } from './objectif-calcul.js';
 
 const ENTITE = 'ObjectifPrimes';
 export const SEMAINES = 52;
@@ -99,32 +100,39 @@ export function phraseBlocage(blocage) {
   if (blocage === 'fiches') return 'Pas assez de fiches reçues : relancer les agents, les A d\'abord, et les fiches promises.';
   if (blocage === 'dossiers') return 'Les fiches reçues ne sont pas assez pré-analysées : trier chaque fiche le jour où elle arrive.';
   if (blocage === 'projets') return 'Trop peu de dossiers deviennent des projets présentés : présenter plus vite aux clients.';
+  if (blocage === 'transactions') return 'Trop peu de projets présentés passent en transaction : relancer chaque client après la présentation, jusqu\'à la LOI.';
   if (blocage === 'actes') return 'Les projets présentés vont trop rarement à l\'acte : suivre chaque offre jusqu\'au compromis.';
   return null;
 }
 
 /** Pure : les primes d'une personne à partir des cartes du Suivi des transactions (`primes` posées par primesDesDeals). */
-export function primesDe(nom, cartes, { aujourdhui }) {
+export function primesDe(nom, cartes, { aujourdhui, depuis = null }) {
   const debut12 = jourIso(moinsJours(new Date(`${aujourdhui}T12:00:00Z`), 365));
   let rang = 0;
   const roles = [];
-  const out = { acquis_12_mois: 0, acquis_total: 0, en_cours: 0, projets_en_cours: 0, projets_finalises_12_mois: 0 };
+  const out = { acquis_12_mois: 0, acquis_total: 0, acquis_depuis: 0, en_cours: 0, projets_en_cours: 0, projets_finalises_12_mois: 0 };
+  const enCours = [];
   for (const c of cartes) {
     const p = (c.primes || []).find((x) => x.nom === nom);
     if (!p) continue;
     rang = Math.max(rang, p.rang);
     roles.push(p.role);
+
     if (c.statut === 'FINALISEE') {
       out.acquis_total += p.montant;
       const acte = c.date_acte || c.depuis || null;
       if (acte && acte >= debut12) { out.acquis_12_mois += p.montant; out.projets_finalises_12_mois += 1; }
+      // `depuis` : le jour où l'objectif a été posé ; une prime se touche quand le projet va au bout (13 déc. 2026).
+      if (depuis && acte && acte >= depuis) out.acquis_depuis += p.montant;
     } else {
       out.en_cours += p.montant;
       out.projets_en_cours += 1;
+      enCours.push({ nom: c.nom || '', role: p.role, rang: p.rang, prime: p.montant });
     }
   }
+  const compte = { seul: roles.filter((r) => r === 'seul').length, leader: roles.filter((r) => r === 'leader').length, coleader: roles.filter((r) => r === 'coleader').length };
   const i = rang + 1 >= PRIMES.palier ? 1 : 0;
-  return { ...out, rang, palier: PRIMES.palier, mix: mixDe(roles), prochain: { seul: PRIMES.seul[i], leader: PRIMES.leader[i], coleader: PRIMES.coleader[i] } };
+  return { ...out, rang, en_cours_liste: enCours, compte, palier: PRIMES.palier, mix: mixDe(roles), prochain: { seul: PRIMES.seul[i], leader: PRIMES.leader[i], coleader: PRIMES.coleader[i] } };
 }
 
 // ---------------------------------------------------------------------------
@@ -135,12 +143,30 @@ export function objectifDe(email) {
   return Records.findBy(ENTITE, 'email', bas(email)) || null;
 }
 
-export function poserObjectif({ email, montant, par = null }) {
+// `confirme` : l'objectif choisi depuis la question du Dashboard (13 déc. 2026) ; tant qu'il manque, la question revient.
+// `echeance` (13 déc. 2026, Jules : « jusqu'à quand on veut le faire, pas forcément sur 12 mois ») : le jour visé, entre
+// demain et trois ans ; sans elle, l'objectif court sur 12 mois à partir du jour où il est posé. `depuis` : ce jour-là.
+export function poserObjectif({ email, montant, par = null, confirme = false, echeance = null, parts = null, maintenant = new Date() }) {
   const m = Math.round(Number(montant));
   if (!Number.isFinite(m) || m < 0 || m > 1_000_000) throw Object.assign(new Error('Un montant en euros, par exemple 6000.'), { status: 400 });
   const e = bas(email);
   const vu = objectifDe(e);
-  const v = { email: e, montant: m, par: bas(par) || null, le: new Date().toISOString() };
+  const aujourdhui = jourParis(maintenant);
+  let fin = vu?.echeance || null;
+  if (echeance != null) {
+    const j = String(echeance).slice(0, 10);
+    const max = jourIso(moinsJours(new Date(`${aujourdhui}T12:00:00Z`), -3 * 366));
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(j) || j <= aujourdhui || j > max) throw Object.assign(new Error('Une échéance entre demain et trois ans.'), { status: 400 });
+    fin = j;
+  }
+  const v = {
+    email: e, montant: m, par: bas(par) || null, le: maintenant.toISOString(),
+    confirme_le: confirme ? maintenant.toISOString() : (vu?.confirme_le || null),
+    depuis: confirme || !vu?.depuis ? aujourdhui : vu.depuis,
+    echeance: fin,
+    // Les parts seul / leader / co-leader choisies (13 déc. 2026) ; sans elles, celles de l'historique.
+    parts: parts ? partsValides(parts) || (() => { throw Object.assign(new Error('Les parts seul, leader et co-leader doivent faire 100 %.'), { status: 400 }); })() : (vu?.parts || null),
+  };
   if (vu) Records.update(ENTITE, vu.id, v); else Records.create(ENTITE, v);
   return { ok: true, montant: m };
 }
@@ -235,6 +261,146 @@ export async function suiviObjectifs({ user, email = null, maintenant = new Date
       projets_necessaires: projetsEquipe || null,
       entonnoir: entEquipe, blocage_phrase: entEquipe ? phraseBlocage(entEquipe.blocage) : null,
     },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Mon objectif, dans le Dashboard
+// ---------------------------------------------------------------------------
+// 13 déc. 2026, Jules : « la première fois qu'on arrive sur le Dashboard, pour Coralie, Maxime, Nora et Jules, ça demande,
+// avant de commencer, quels sont vos objectifs de commission ? On sélectionne, on voit le résultat, et ça nous montre ce
+// qu'on doit faire ». Le calcul : objectif-calcul.js (projet par projet, combien en transaction, ce qu'il faut en amont).
+
+export const CHOIX_OBJECTIF = [4000, 6000, 8000, 12000];
+
+// Le calcul lui-même vit dans objectif-calcul.js (pur, lu aussi par l'écran) : ici, on rassemble ce qu'il lui faut.
+// Les taux, mesurés dans Twenty sur toutes les transactions (13 déc. 2026, Jules : « ceux en transaction ne vont pas
+// tous au bout, prends les pourcentages ») :
+//   - au bout : finalisées ÷ (finalisées + arrêtées), la mesure « vont à l'acte après la LOI » du Dashboard ; faute
+//     d'au moins cinq transactions terminées, une sur trois ;
+//   - transaction par projet présenté : transactions créées sur 12 mois ÷ projets présentés sur 12 mois (arrêtées
+//     comprises : elles ont été en transaction) ; faute de mesure, une sur quatre.
+// Mesurés le 13 déc. 2026 : 12 finalisées pour 42 terminées (29 %), 60 transactions pour 234 projets présentés (26 %).
+export const AU_BOUT_DEFAUT = 1 / 3;
+export const TRANSACTION_PAR_PROJET_DEFAUT = 0.25;
+
+/** Pure : les taux des transactions, mesurés sur les cartes du Suivi. */
+export function tauxTransactions({ finalisees, arretees, enCours = 0, creees12, projets12 }) {
+  const terminees = finalisees + arretees;
+  const auBoutMesure = terminees >= 5;
+  const parProjetMesure = creees12 >= 3 && projets12 >= 10;
+  return {
+    au_bout: auBoutMesure ? Math.max(0.05, finalisees / terminees) : AU_BOUT_DEFAUT,
+    au_bout_mesure: auBoutMesure, finalisees, arretees, en_cours: enCours, terminees,
+    transaction_par_projet: parProjetMesure ? Math.min(1, creees12 / projets12) : TRANSACTION_PAR_PROJET_DEFAUT,
+    transaction_par_projet_mesure: parProjetMesure, creees12, projets12,
+  };
+}
+
+/**
+ * Pure : l'étape qui coince, sur les quatre dernières semaines face au rythme visé. `fait` et `cible` : { fiches, dossiers,
+ * projets, transactions } sur la même durée. Comme la page Objectifs : l'étape où le rapport « fait ÷ visé » chute le plus
+ * par rapport à l'étape d'avant (les fiches : leur propre rapport) ; rien quand tout est tenu.
+ */
+export function etapeQuiCoince(fait, cible) {
+  const ordre = ['fiches', 'dossiers', 'projets', 'transactions'];
+  let pire = null;
+  let avant = 1;
+  for (const k of ordre) {
+    if (!cible[k]) continue;
+    const r = Math.min(1, (fait[k] || 0) / cible[k]);
+    const chute = avant - r;
+    if (r < 1 && (!pire || chute > pire.chute)) pire = { cle: k, chute };
+    avant = r;
+  }
+  return pire?.cle || null;
+}
+
+export async function monObjectif({ user, maintenant = new Date() } = {}) {
+  const { equipeDuSuivi, suiviTransactions, ARRETS } = await import('./suivi-transactions.js');
+  const { planObjectif, palierObjectif, partsDeLHistorique, semainesJusqua } = await import('./objectif-calcul.js');
+  const { estSuperAdmin } = await import('./acces-pages.js');
+  const { lignesDeLaMemoire } = await import('./memoire/record-memoire.js');
+  const { SANS_RELANCES } = await import('./prospection/niveaux.js');
+  const moi = bas(user?.email);
+  const tout = estSuperAdmin(user);
+  // Paul n'y est pas, comme pour les relances et les présentations.
+  const membres = equipeDuSuivi().filter((p) => p.email && !SANS_RELANCES.has(p.email));
+  const lui = membres.find((p) => p.email === moi) || null;
+  if (!lui && !tout) return { ok: true, concerne: false };
+
+  const aujourdhui = jourParis(maintenant);
+  const ici = new Date(`${aujourdhui}T12:00:00Z`);
+  const lundi = jourIso(moinsJours(ici, (ici.getUTCDay() + 6) % 7));
+  const il4 = jourIso(moinsJours(ici, 28));
+  const debut12 = jourIso(moinsJours(ici, 365));
+  let cartes = [];
+  let twenty = true;
+  try { const s = await suiviTransactions({}); twenty = s.configure !== false; cartes = s.cartes || []; } catch { twenty = false; }
+  const jourDe = (v) => (v ? jourParis(new Date(v)) : '');
+  const donnees = {
+    fiches: lignesDeLaMemoire().map((l) => ({ qui: bas(l.qui), jour: String(l.jour || '').slice(0, 10) })),
+    dossiers: Records.list('Deal').filter((d) => !d.test && !d.essai_marche && !d.essai).map((d) => ({ qui: bas(d.cree_par || d.created_by), jour: jourDe(d.cree_le || d.created_date) })),
+    projets: Records.list('Project').filter((x) => !x.test && !x.essai).map((x) => ({ qui: bas(x.created_by), jour: jourDe(x.created_date) })),
+  };
+  const creee = (c) => String(c.cree_le || '').slice(0, 10);
+  const estArrete = (c) => ARRETS.some((a) => a.cle === c.statut);
+  const taux = {
+    ...tauxTransactions({
+      finalisees: cartes.filter((c) => c.statut === 'FINALISEE').length,
+      arretees: cartes.filter(estArrete).length,
+      enCours: cartes.filter((c) => c.statut && c.statut !== 'FINALISEE' && !estArrete(c)).length,
+      creees12: cartes.filter((c) => creee(c) >= debut12).length,
+      projets12: donnees.projets.filter((x) => x.jour >= debut12).length,
+    }),
+    projet_par_dossier: MOYENNES_EQUIPE.projets / MOYENNES_EQUIPE.dossiers,
+    dossier_par_fiche: MOYENNES_EQUIPE.dossiers / MOYENNES_EQUIPE.fiches,
+  };
+  // Les projets mis en transaction par une personne depuis un jour : ceux où elle est nommée (leader, co-leader ou seule).
+  const transactionsDe = (p, depuis) => cartes.filter((c) => creee(c) >= depuis && (c.suivi_par || []).slice(0, 2).includes(p.valeur)).length;
+  const activite = (p, depuis) => ({ ...comptes(donnees, p, depuis), transactions: transactionsDe(p, depuis) });
+  // Ses rôles sur toutes les transactions du Suivi, arrêtées comprises (« sur le Suivi des transactions, vous avez été
+  // tant de fois seul, leader, co-leader ») : seul quand il est le seul nommé, leader le premier, co-leader le second.
+  const rolesDe = (p) => {
+    const compte = { seul: 0, leader: 0, coleader: 0 };
+    for (const c of cartes) {
+      const qui = (c.suivi_par || []).slice(0, 2);
+      const i = qui.indexOf(p.valeur);
+      if (i < 0) continue;
+      compte[qui.length === 1 ? 'seul' : i === 0 ? 'leader' : 'coleader'] += 1;
+    }
+    return compte;
+  };
+
+  const ligne = (p) => {
+    const o = objectifDe(p.email);
+    // Un objectif posé avant l'échéance au choix : 12 mois à partir du jour où il l'a été.
+    const depuis = o ? (o.depuis || jourParis(new Date(o.le || maintenant))) : aujourdhui;
+    const echeance = o ? (o.echeance || jourIso(moinsJours(new Date(`${depuis}T12:00:00Z`), -365))) : null;
+    const primes = primesDe(p.valeur, cartes, { aujourdhui, depuis });
+    const roles = rolesDe(p);
+    const historique = partsDeLHistorique(roles);
+    const parts = partsValides(o?.parts) || historique;
+    const semaines = echeance ? semainesJusqua(aujourdhui, echeance > aujourdhui ? echeance : null) || 1 : null;
+    const base = { acquis: primes.acquis_depuis, rang: primes.rang, enCours: primes.en_cours_liste, taux };
+    const plan = o?.montant ? planObjectif({ ...base, montant: o.montant, parts, semaines }) : null;
+    const coince = plan?.semaine ? etapeQuiCoince(activite(p, il4), Object.fromEntries(Object.entries(plan.semaine).map(([k, v]) => [k, v * 4]))) : null;
+    return {
+      prenom: String(p.nom || '').split(' ')[0], email: p.email,
+      objectif: o?.montant ?? null, confirme: !!o?.confirme_le, depuis, echeance, parts,
+      // Ce qu'il faut à l'écran pour refaire le calcul à chaque clic (objectif-calcul.js, planObjectif).
+      base: { acquis: primes.acquis_depuis, rang: primes.rang, enCours: primes.en_cours_liste },
+      historique: { compte: roles, parts: historique },
+      plan,
+      palier: o?.montant ? palierObjectif({ montant: o.montant, acquis: primes.acquis_depuis, enCours: primes.en_cours_liste, aujourdhui, echeance,
+        primesSuivantes: (plan?.lignes || []).filter((l) => !l.deja).map((l) => l.prime) }) : null,
+      semaine: activite(p, lundi),
+      blocage: coince, blocage_phrase: coince ? phraseBlocage(coince) : null,
+    };
+  };
+  return {
+    ok: true, concerne: !!lui, twenty, choix: CHOIX_OBJECTIF, lundi, aujourdhui, taux,
+    moi: lui ? ligne(lui) : null,
   };
 }
 

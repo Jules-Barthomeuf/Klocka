@@ -30,6 +30,7 @@ import "./crm.css";
 const TiroirAgent = lazy(() => import("@/pages/Agents").then((m) => ({ default: m.TiroirAgent })));
 // Inviter et Familles, en haut à droite d'Utilisateurs et de Clients, comme sur l'ancienne page (10 nov. 2026, Jules).
 const ActionsComptes = lazy(() => import("@/components/crm/ActionsComptes"));
+const ImporterTranscript = lazy(() => import("@/components/crm/ImporterTranscript"));
 const ChampLien = lazy(() => import("@/components/prospection/ChampLien"));
 // Les pages du CRM d'une personne de l'équipe ou d'un mandataire, dans sa fiche (11 nov. 2026, Jules : « cliquer sur un
 // utilisateur et sélectionner quelle page il peut voir ») ; Jules seul.
@@ -1377,6 +1378,8 @@ export default function CrmTwenty() {
   // La fiche de Klocka ouverte depuis une ligne (`{ type, id, singulier, twenty }`), et un appel client lancé depuis elle.
   const [klocka, setKlocka] = useState(null);
   const [appel, setAppel] = useState(null);
+  // Importer le transcript d'un appel sur un client (12 déc. 2026, Jules ; components/crm/ImporterTranscript.jsx).
+  const [importer, setImporter] = useState(false);
   // Le panneau de l'espace de travail : l'espace choisi, le panneau replié ou non (gardés dans le navigateur).
   const lireLocal = (cle, defaut) => { try { return JSON.parse(localStorage.getItem(cle)) ?? defaut; } catch { return defaut; } };
   const ecrireLocal = (cle, v) => { try { localStorage.setItem(cle, JSON.stringify(v)); } catch { /* sans stockage */ } };
@@ -1989,6 +1992,7 @@ export default function CrmTwenty() {
                   </Flottant>
                 )}
                 {objet.niveau === "lecture" && <span className="px-2 text-[13px] text-ardoise">En lecture</span>}
+                {equipe && vrai(objet.singulier) === "clients" && <button type="button" onClick={() => setImporter(true)} className={outil}><FileText className="h-4 w-4" />Importer un transcript</button>}
                 {equipe && (objet.singulier === "utilisateurs" || objet.singulier === "clients") && (
                   <Suspense fallback={null}><ActionsComptes singulier={objet.singulier} /></Suspense>
                 )}
@@ -2083,6 +2087,12 @@ export default function CrmTwenty() {
       <Suspense fallback={null}>
         {klocka?.type === "agent" && <TiroirAgent id={klocka.id} onFermer={() => setKlocka(null)} onCrm={versCrm} />}
         {klocka?.type === "client" && <FicheClient id={klocka.id} onFermer={() => setKlocka(null)} onAppel={(client, mode) => setAppel({ client, mode })} onCrm={versCrm} />}
+        {importer && (
+          <Suspense fallback={null}>
+            <ImporterTranscript clients={fiches.map((f) => ({ id: f.id, nom: nomDeFiche(f) || "Sans nom" }))} onFermer={() => setImporter(false)}
+              onFiche={(id) => { setImporter(false); setKlocka({ type: "client", id, singulier: "clients" }); }} />
+          </Suspense>
+        )}
         {appel && <AppelClient client={appel.client} mode={appel.mode} onFermer={() => setAppel(null)} onFait={() => queryClient.invalidateQueries({ queryKey: ["client-equipe"] })} />}
       </Suspense>
     </div>

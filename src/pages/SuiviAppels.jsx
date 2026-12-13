@@ -7,6 +7,8 @@ import OngletsSuivi from "@/components/OngletsSuivi";
 import RetoursAnalystes from "@/components/monitoring/RetoursAnalystes";
 import LecteurEcran from "@/components/monitoring/LecteurEcran";
 import { useAuth } from "@/lib/AuthContext";
+import { Navigate } from "react-router-dom";
+import { useUser } from "@/components/providers/UserProvider";
 import { TempsPostAppel, TempsEtAppels, AppelsParJour, BarresHorizontales, Chiffre, ChiffreCourbe, CarteSemaine, ClassementAnalystes, CourbesAnalystes, Cumul, Cadre, DureeParJour, Durees, ParHeure, PetitsMultiples, TauxJoints, useCouleurs } from "@/components/monitoring/GraphesAppels";
 import { BoutonOutil, TitrePage } from "@/components/mandataire/elements";
 import { FiltresSuivi, PAGE_SUIVI, TABLEAU, TITRE_SECTION } from "@/components/monitoring/DessinSuivi";
@@ -294,7 +296,18 @@ function VueEnsemble({ data, jours, c, onChoisir }) {
 
 // `dansProspection` (13 oct. 2026, Jules) : la même page dans l'onglet Suivi de la Prospection, ouverte à
 // toute l'équipe : les trois vues, sans le titre ni la remise à zéro ni la validation à la main (réservées au Suivi).
-export default function SuiviAppels({ dansProspection = false }) {
+// Les Appels sont rangés dans les Statistiques (13 déc. 2026, Jules : « mettre dedans usage et appels ») : /SuiviAppels y
+// mène (sa vue gardée), sauf à qui les Statistiques sont fermées. `integre` : le contenu seul, dans la page Statistiques.
+export default function SuiviAppels({ dansProspection = false, integre = false }) {
+  const user = useUser();
+  if (!dansProspection && !integre && !(user?.pages_fermees || []).includes("Statistiques")) {
+    const vue = new URLSearchParams(window.location.search).get("vue");
+    return <Navigate to={`/Statistiques?partie=appels${vue ? `&vue=${encodeURIComponent(vue)}` : ""}`} replace />;
+  }
+  return <SuiviAppelsContenu dansProspection={dansProspection} integre={integre} />;
+}
+
+function SuiviAppelsContenu({ dansProspection, integre }) {
   const base = dansProspection ? "/api/prospection/suivi-appels" : "/api/monitoring/appels";
   const [jours, setJours] = useState(30);
   const [ouvert, setOuvert] = useState(null);
@@ -326,9 +339,15 @@ export default function SuiviAppels({ dansProspection = false }) {
   const journal = (data?.journal || []).filter((x) => !qui || x.par === qui);
 
   return (
-    <div className={`${dansProspection ? "text-encre" : "min-h-screen text-encre"} ${PAGE_SUIVI}`}>
-      <div className={dansProspection ? "" : "mx-auto max-w-[1500px] px-5 py-[22px] md:px-8"}>
-        {!dansProspection && <>
+    <div className={`${dansProspection || integre ? "text-encre" : "min-h-screen text-encre"} ${PAGE_SUIVI}`}>
+      <div className={dansProspection || integre ? "" : "mx-auto max-w-[1500px] px-5 py-[22px] md:px-8"}>
+        {integre && (
+          <div className="mb-4 flex flex-wrap justify-end gap-2">
+            <BoutonOutil onClick={() => { window.location.href = "/api/monitoring/appels/csv"; }} title="Tous les appels, toutes leurs données : transcription, mails, SMS, fiche de l'agent…">Télécharger le CSV</BoutonOutil>
+            <BoutonOutil disabled={zero.isPending} onClick={() => { if (window.confirm("Remettre le suivi des appels à zéro ? Il comptera à partir de maintenant. Rien n'est effacé : « Tout afficher » revient en arrière.")) zero.mutate("remettre-a-zero"); }}>Remettre à zéro</BoutonOutil>
+          </div>
+        )}
+        {!dansProspection && !integre && <>
           <TitrePage titre="Appels et relances" className="mb-3 md:!pr-[112px]" actions={<><BoutonOutil onClick={() => { window.location.href = "/api/monitoring/appels/csv"; }} title="Tous les appels, toutes leurs données : transcription, mails, SMS, fiche de l'agent…">Télécharger le CSV</BoutonOutil><BoutonOutil disabled={zero.isPending} onClick={() => { if (window.confirm("Remettre le suivi des appels à zéro ? Il comptera à partir de maintenant. Rien n'est effacé : « Tout afficher » revient en arrière.")) zero.mutate("remettre-a-zero"); }}>Remettre à zéro</BoutonOutil></>} />
           <OngletsSuivi className="mb-4" />
         </>}

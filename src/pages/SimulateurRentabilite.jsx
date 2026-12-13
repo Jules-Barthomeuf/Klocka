@@ -1,4 +1,4 @@
-import React, { useRef, useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { RENDEZ_VOUS_URL, PARCOURS_RENDEZ_VOUS_URL } from "@/lib/rendezVous";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, ChevronLeft, ChevronRight, Plus } from "lucide-react";
@@ -40,14 +40,9 @@ export default function SimulateurRentabilite() {
   const [activeTab, setActiveTab] = useState("graphiques");
   const [scenarioNegoPct, setScenarioNegoPct] = useState(0);
   const [animKey, setAnimKey] = useState(0);
-  // Le client arrive sur le chat IA ouvert (10 déc. 2026, Jules : « ça leur ouvre le chat IA », pour qu'il dise ce qui le
-  // tracasse) ; une fois par visite, l'équipe et les mandataires gardent les graphiques.
-  const iaOuverte = useRef(false);
-  useEffect(() => {
-    if (!user || iaOuverte.current) return;
-    iaOuverte.current = true;
-    if (!["admin", "mandataire"].includes(vueDe(user))) setActiveTab("ia");
-  }, [user]);
+  // Le chat IA ne s'ouvre plus à l'arrivée (13 déc. 2026, Jules : « tout le monde le ferme ») : le client reçoit une
+  // invitation à tester une hypothèse après un temps sur les chiffres (InvitationIA) ; l'équipe et les mandataires, non.
+  const estClient = !!user && !["admin", "mandataire"].includes(vueDe(user));
   // L'avatar dans la ligne d'en-tête, comme Dossiers (maquette du 4 déc. 2026) : celui du coin se cache le temps de la page.
   useEffect(() => {
     if (!["admin", "mandataire"].includes(vueDe(user))) return undefined;
@@ -510,7 +505,10 @@ export default function SimulateurRentabilite() {
           de 80 px avec le fil « dossier › Simulateur », le filet vertical le long du menu. */}
       {typeof document !== "undefined" && createPortal(<span aria-hidden className="pointer-events-none fixed inset-y-0 z-30 hidden w-px bg-divider md:block" style={{ left: "var(--k-rail-largeur, 56px)" }} />, document.body)}
       <div className={`w-full pb-16 pl-5 pr-8 max-md:px-4 ${isEtape2 ? 'blur-md' : ''}`}>
-        <header className="k-entete k-entree relative z-40 flex h-20 flex-wrap items-center gap-2.5">
+        {/* De l'air en haut (13 déc. 2026, Jules : « pas de marge en haut, c'est bizarre ») : 8 px au-dessus de l'en-tête, qui
+            grandit s'il passe à la ligne au lieu de déborder sur les vues (au téléphone, le bouton des notes recouvrait IA),
+            et 28 px entre l'en-tête et les blocs. */}
+        <header className="k-entete k-entree relative z-40 mt-2 flex min-h-20 flex-wrap items-center gap-2.5 max-md:mt-0 max-md:py-3">
           {/* Venu d'un projet (« Simulateur complet ») : la flèche y ramène, par l'historique d'abord. */}
           {projetDOrigine && (
             <button type="button" onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate(`${createPageUrl("ProjetDetail")}?id=${projetDOrigine}`))}
@@ -551,7 +549,7 @@ export default function SimulateurRentabilite() {
         {/* Exactement le simulateur du dossier (6 déc. 2026, Jules : « dans la page Simulateur, exactement comme dans la page
             dossier ») : `k-sim-nu` (tableaux, graphiques, cartes au dessin du dossier), les vues à droite et « Budget total » sur
             leur ligne. */}
-        <SimulateurCadre className="k-sim-nu k-entree mt-3 max-md:mt-6" idCadre="page" vuesADroite titreAGauche={activeTab === "graphiques" ? "Budget total" : null}
+        <SimulateurCadre className="k-sim-nu k-entree mt-7 max-md:mt-4" idCadre="page" vuesADroite titreAGauche={activeTab === "graphiques" ? "Budget total" : null}
           rail={rail} vue={activeTab} onVue={(v) => { setActiveTab(v); if (v !== "scenarios") setScenarioNegoPct(0); setAnimKey((k) => k + 1); }}
           parametres={{ ...parametresCalcul, prixBienNegocie: prixBienNegocieEffectif }} calculs={calculs} anneeRevente={anneeRevente} prixBienNegocie={prixBienNegocieEffectif}
           nego={{ prixRef: prixBienNegocie, niveau: scenarioNegoPct, onNiveau: setScenarioNegoPct }}
@@ -559,7 +557,7 @@ export default function SimulateurRentabilite() {
           bandeaux={negoActive && <span className="k-pastille self-start">Négociation −{scenarioNegoPct} % appliquée : le tableau ci-dessous suit ce scénario.</span>}
           hypotheses={lignesHypotheses({ ...values, apport }, DEFAUTS_SIMULATEUR)}
           avances={<SimParametresAvances values={values} advanced={advanced} calculs={calculs} formatCurrency={formatCurrency} />}
-          actions={null} />
+          actions={null} invitationIA={estClient} />
         <p className="m-0 mt-4 px-1 text-[12px] text-ardoise">Projection financière : hypothèses par défaut du simulateur là où le dossier est muet. Elle ne pourra être reprochée à Klocka en cas d'acquisition et d'exploitation.</p>
       </div>
     </div>

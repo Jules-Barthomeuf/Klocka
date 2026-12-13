@@ -9,13 +9,13 @@ import { prechargerAuSurvol } from "@/lib/precharger";
 // question — qu'est-ce qui tourne, et à quel prix. Deux lignes dans la barre
 // latérale les séparaient sans raison ; elles se lisent l'une après l'autre.
 
+// Usage et Appels rangés dans Statistiques (13 déc. 2026, Jules : « mettre dedans usage et appels ») : leurs onglets
+// partent, leurs adresses mènent à Statistiques, qui passe en tête.
 const PAGES = [
-  { to: "/Suivi", page: "Monitoring", mot: "Usage" },
-  { to: "/SuiviAppels", page: "SuiviAppels", mot: "Appels" },
+  { to: "/Statistiques", page: "Statistiques", mot: "Statistiques" },
   // L'extension (29 nov. 2026, Jules) : adoption, qualité (les pouces), impact.
   { to: "/SuiviExtension", page: "SuiviExtension", mot: "Extension" },
-  // Statistiques, sortie de la carte du profil (3 déc. 2026, Jules : « Statistiques mets dans Suivi »).
-  { to: "/Statistiques", page: "Statistiques", mot: "Statistiques" },
+  // Statistiques, sortie de la carte du profil (3 déc. 2026, Jules : « Statistiques mets dans Suivi ») : en tête ci-dessus.
   // Les clients sur le simulateur, en direct, et leurs questions à l'IA (5 déc. 2026, Jules : « une mine d'or »).
   // Clients (10 déc. 2026, Jules) : toute la plateforme, plus seulement le simulateur ; la page garde son adresse.
   { to: "/SuiviSimulateur", page: "SuiviSimulateur", mot: "Clients" },

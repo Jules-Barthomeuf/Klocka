@@ -115,7 +115,79 @@ function Frise({ statut, onChoisir }) {
   );
 }
 
-export default function FicheTransaction({ carte, statutNeuf = "LOI_EN_COURS", anneeNeuve, annees = [2026, 2027], equipe = [], onEcrire, onCreer, onFermer }) {
+// Sécuriser le deal (12 déc. 2026, Jules : les deals meurent après la LOI, vendeur trop lent, pas de financement, offre
+// refusée, acheteur qui se retire, travaux de copropriété découverts tard). Ce que Klocka retient (server/suivi-deals.js),
+// pas écrit dans Twenty : le financement vérifié, les PV d'AG reçus, les échéances de la LOI ; pour un deal arrêté, sa cause.
+const SOURCE_ECHEANCES = { loi: "De la LOI rédigée dans Klocka", estimees: "Estimées : la règle de la LOI (7, 9 et 23 jours) depuis la création", saisies: "Saisies à la main" };
+const dateCourte = (d) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "");
+
+function Pilules({ valeur, options, onChoisir }) {
+  return (
+    <div className="flex flex-wrap gap-1.5 px-2 py-1">
+      {options.map(([v, mot]) => (
+        <button key={String(v)} type="button" onClick={() => v !== valeur && onChoisir(v)} aria-pressed={v === valeur}
+          className={`h-8 rounded-full border px-3 text-[13px] transition-colors ${v === valeur ? "border-menthe bg-menthe/15 text-encre" : "border-trait text-ardoise hover:text-encre"}`}>{mot}</button>
+      ))}
+    </div>
+  );
+}
+
+function SecuriserDeal({ deal, onDeal }) {
+  const e = deal?.echeances;
+  const date = (k, libelle) => (
+    <Ligne libelle={libelle} edite>
+      <Champ valeur={e?.[k] || ""} type="date" placeholder="" onValider={(x) => onDeal({ echeances: { [k]: x } })} />
+    </Ligne>
+  );
+  return (
+    <Partie titre="Sécuriser le deal">
+      {deal?.alertes?.length > 0 && (
+        <ul className="m-0 mb-2 list-none rounded-[14px] bg-relief p-0 px-3 py-2">
+          {deal.alertes.map((a) => (
+            <li key={a.cle} className="flex items-center gap-2 py-1 text-[13.5px]">
+              <span className={`h-1.5 w-1.5 flex-none rounded-full ${a.niveau === "alerte" ? "bg-alerte" : "bg-ambre"}`} />
+              <span className={a.niveau === "alerte" ? "text-alerte" : "text-ardoise"}>{a.texte}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Ligne libelle="Financement" edite>
+        <Pilules valeur={deal?.financement === "verifie" ? "verifie" : ""} options={[["verifie", "Vérifié"], ["", "À vérifier"]]} onChoisir={(v) => onDeal({ financement: v })} />
+      </Ligne>
+      <Ligne libelle="PV d'AG reçus" edite>
+        <Pilules valeur={!!deal?.pieces_copro} options={[[true, "Oui, lus"], [false, "Non"]]} onChoisir={(v) => onDeal({ pieces_copro: v })} />
+      </Ligne>
+      {date("validite", "Réponse vendeur")}
+      {date("documents", "Pièces dues le")}
+      {date("exclusivite", "Fin d'exclusivité")}
+      {e && (
+        <p className="m-0 pt-1.5 text-[12px] text-brume">
+          {SOURCE_ECHEANCES[e.source]}{e.date_loi && e.source !== "saisies" ? ` (lettre du ${dateCourte(e.date_loi)})` : ""}{e.saisies?.length && e.source !== "saisies" ? ", retouchées à la main" : ""}
+        </p>
+      )}
+    </Partie>
+  );
+}
+
+function CauseArret({ deal, causes, onDeal }) {
+  const [note, setNote] = useState(deal?.cause_note || "");
+  useEffect(() => setNote(deal?.cause_note || ""), [deal?.cause_note]);
+  return (
+    <Partie titre="Pourquoi c'est arrêté">
+      <Ligne libelle="Cause" edite>
+        <Choix valeur={deal?.cause || ""} options={causes} onValider={(v) => onDeal({ raison_arret: v })} />
+      </Ligne>
+      <Ligne libelle="En un mot" edite>
+        <input value={note} onChange={(ev) => setNote(ev.target.value)} placeholder="Ce qui s'est passé"
+          onBlur={() => { if (note.trim() !== (deal?.cause_note || "")) onDeal({ raison_note: note }); }}
+          onKeyDown={(ev) => { if (ev.key === "Enter") ev.currentTarget.blur(); }}
+          className={champ} />
+      </Ligne>
+    </Partie>
+  );
+}
+
+export default function FicheTransaction({ carte, statutNeuf = "LOI_EN_COURS", anneeNeuve, annees = [2026, 2027], equipe = [], causes = [], onDeal = null, onEcrire, onCreer, onFermer }) {
   const neuve = !carte;
   const [brouillon, setBrouillon] = useState(() => ({ statut: statutNeuf }));
   const [annee, setAnnee] = useState(anneeNeuve || annees[0]);
@@ -149,6 +221,10 @@ export default function FicheTransaction({ carte, statutNeuf = "LOI_EN_COURS", a
     if (neuve) { setBrouillon((b) => ({ ...b, ...valeurs })); return; }
     setEtat({ encours: true });
     try { await onEcrire(valeurs); setEtat({ ok: true }); refetch(); } catch (e) { setEtat({ erreur: e?.message || "Twenty n'a pas répondu" }); }
+  };
+  const ecrireDeal = async (valeurs) => {
+    setEtat({ encours: true, klocka: true });
+    try { await onDeal(valeurs); setEtat({ ok: true, klocka: true }); } catch (e) { setEtat({ erreur: e?.message || "Pas enregistré" }); }
   };
   const creer = async () => {
     setEtat({ encours: true });
@@ -257,6 +333,9 @@ export default function FicheTransaction({ carte, statutNeuf = "LOI_EN_COURS", a
 
           <div className="mt-6 grid grid-cols-2 gap-x-10 max-md:grid-cols-1">
             <div>
+              {!neuve && onDeal && (arretee
+                ? <CauseArret deal={carte.deal} causes={causes} onDeal={ecrireDeal} />
+                : statut && statut !== "FINALISEE" && <SecuriserDeal deal={carte.deal} onDeal={ecrireDeal} />)}
               <Partie titre="Transaction" lien={neuve ? null : carte.lien}>
                 {ligne("prixAffiche", "Prix affiché", { euros: true })}
                 {ligne("prixNegocie", "Prix négocié", { euros: true })}
@@ -339,9 +418,9 @@ export default function FicheTransaction({ carte, statutNeuf = "LOI_EN_COURS", a
 
         <div className="relative flex min-h-[58px] items-center justify-between gap-3 border-t border-trait px-8 py-3 text-[12.5px] max-md:px-5">
           <span className={etat?.erreur ? "text-alerte" : "text-brume"}>
-            {etat?.encours ? <span className="inline-flex items-center gap-1.5"><Loader2 className="h-3.5 w-3.5 animate-spin" />{neuve ? "Création dans le CRM…" : "Enregistrement dans le CRM…"}</span>
+            {etat?.encours ? <span className="inline-flex items-center gap-1.5"><Loader2 className="h-3.5 w-3.5 animate-spin" />{neuve ? "Création dans le CRM…" : etat.klocka ? "Enregistrement…" : "Enregistrement dans le CRM…"}</span>
               : etat?.erreur ? etat.erreur
-              : etat?.ok ? "Enregistré dans le CRM"
+              : etat?.ok ? (etat.klocka ? "Enregistré dans Klocka" : "Enregistré dans le CRM")
               : neuve ? "Créée dans le CRM à la validation" : `Transactions ${carte.annee} · chaque champ s'enregistre dans le CRM`}
           </span>
           {neuve ? (

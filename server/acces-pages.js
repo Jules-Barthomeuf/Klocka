@@ -35,6 +35,8 @@ export const API_DES_PAGES = {
   AdminUtilisateurs: ['/api/admin/equipe'],
   // Clients (16 oct. 2026) : les fiches nourries par les appels, fermées avec leur page.
   AdminClients: ['/api/clients-equipe'],
+  // Le Dashboard de l'équipe (12 déc. 2026) : les derniers clients, fermés avec sa page.
+  DashboardEquipe: ['/api/dashboard-equipe'],
   // La Mémoire Klocka (30 oct. 2026) : les fiches gardées et le lecteur des boîtes, fermés avec leur page.
   MemoireKlocka: ['/api/memoire'],
   // Tokimo (6 nov. 2026) : le module d'analyse des opérations présentées à Tokimo.
@@ -138,6 +140,21 @@ export function poserAccesMandataire(par, email, fermees) {
   const liste = [...new Set((Array.isArray(fermees) ? fermees : []).map(String))].filter((p) => CLES_MANDATAIRE.includes(p));
   Records.update('User', u.id, { pages_fermees_mandataire: liste, acces_modifies_le: new Date().toISOString(), acces_modifies_par: norm(par.email) });
   return { ok: true, email: norm(u.email), pages_fermees: liste };
+}
+
+/**
+ * Une fois par admin : le Dashboard de l'équipe lui est ouvert (12 déc. 2026, Jules : « je veux qu'ils aient un tableau de
+ * bord »). Jules peut ensuite le lui fermer dans les Accès, comme toute page.
+ */
+export function migrerDashboardEquipe() {
+  let n = 0;
+  for (const u of Records.list('User')) {
+    if (u.role !== 'admin' || estSuperAdmin(u) || u.acces_dashboard_equipe_le) continue;
+    Records.update('User', u.id, { pages_ouvertes: [...new Set([...(u.pages_ouvertes || []), 'DashboardEquipe'])], acces_dashboard_equipe_le: new Date().toISOString() });
+    n += 1;
+  }
+  if (n) console.log(`[acces] ${n} admin(s) : Dashboard ouvert une fois`);
+  return n;
 }
 
 /** Une fois par admin : les pages devenues réglables le 14 nov. 2026 lui sont ouvertes, sa barre ne change pas. */

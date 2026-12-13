@@ -372,7 +372,7 @@ const CRAYON = ["M12 20h9", "M16.38 3.62a1 1 0 0 1 3 3L7.37 18.64a2 2 0 0 1-.85.
 const MODES = [
   ["message", "Message", BULLE, "Répondre dans WhatsApp, Gmail ou Google Chat"],
   ["assistant", "Assistant", ETINCELLE, "Un chat avec Klocka : dossiers, fiches, rappels"],
-  ["visio", "Visio", CAMERA, "Découverte ou présentation, transcrite pendant l'appel"],
+  ["visio", "Visio", CAMERA, "Appel de stratégie ou présentation, transcrit pendant l'appel"],
   ["notes", "Notes", CRAYON, "Ta Note, la même que dans l'Assistant"],
 ];
 const NOMS_MODES = { message: "Message", notes: "Notes", calculatrice: "Calculatrice", prospection: "Prospection", mandataires: "Mandataires", historique: "Historique", afaire: "À faire", feedback: "Feedback" };
@@ -452,7 +452,7 @@ function accueil(genre, site, brut, reprendre = false) {
     raccs.push(["Visio", () => ouvrirVisio(site)], ["Notes", () => choisirMode("notes", site)]);
   } else if (genre === "visio") {
     ici = ["Une visio sur ", el("b", {}, nomSite), "."];
-    raccs.push(["Lancer la découverte", () => ouvrirVisio(site, { type: "decouverte" })], ["Présentation", () => ouvrirVisio(site, { type: "presentation" })], ["Notes", () => choisirMode("notes", site)]);
+    raccs.push(["Appel de stratégie", () => ouvrirVisio(site, { type: "decouverte" })], ["Présentation", () => ouvrirVisio(site, { type: "presentation" })], ["Notes", () => choisirMode("notes", site)]);
   } else {
     ici = ["Tu es sur ", el("b", {}, nomSite), "."];
     // « On l'a déjà ? Pour quel client ? » retiré de l'accueil le 9 déc. 2026 (Jules : « pas sûr que ce soit utile ») ; la phrase tapée marche encore.
@@ -461,6 +461,9 @@ function accueil(genre, site, brut, reprendre = false) {
     else raccs.push(["Visio", () => ouvrirVisio(site)]);
     raccs.push(["Notes", () => choisirMode("notes", site)]);
   }
+  // L'essai d'un appel de stratégie, partout (12 déc. 2026, Jules : « un moyen facile d'accéder au mode essai ») : un onglet
+  // Klocka où Paul et un client inventé jouent l'appel tout seuls ; transcription, questionnaire, puis l'après-appel.
+  raccs.push(["Essai d'appel", () => lancerEssaiJoue()]);
   // La calculatrice est en haut, toujours là (11 déc. 2026). L'accueil s'ouvre à la place de la conversation : elle se reprend d'ici.
   if (reprendre) raccs.push(["Reprendre la conversation", () => choisirMode("assistant", site)]);
   return el("div", { classe: "accueil-chat" },
@@ -834,6 +837,17 @@ async function ouvrirVisio(site, { auto = false, type = null, client = null } = 
     // Ouvert d'office sans l'accès à la page : l'accueil s'affiche, le clic sur Visio redemandera l'accès.
     if (auto) return false;
     fil.replaceChildren(ligne(message(`Je ne peux pas me poser sur cette page (${String(e?.message || e).slice(0, 120)}). Les pages du navigateur et des boutiques d'extensions me sont fermées.`)));
+  }
+}
+
+/** L'essai joué : un onglet /VisioEssai?joue=strategie, le panneau s'y ouvre et l'appel se joue tout seul. */
+async function lancerEssaiJoue() {
+  try {
+    const r = await api.runtime.sendMessage({ quoi: "visio:essai", joue: "strategie" });
+    if (r?.error) throw new Error(r.error);
+    if (!dansPage && !panneau) window.close();
+  } catch (e) {
+    fil.replaceChildren(ligne(message(`L'essai ne s'est pas ouvert (${String(e?.message || e).slice(0, 120)}).`)));
   }
 }
 

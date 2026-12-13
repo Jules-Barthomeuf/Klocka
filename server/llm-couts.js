@@ -144,7 +144,8 @@ export function mesurerRequetes(lireUser) {
     try { compteur.par = lireUser(req)?.email || null; } catch { compteur.par = null; }
     const debut = Date.now();
     res.on('finish', () => {
-      const route = req.route?.path || req.path;
+      // Une route en expression régulière a un `path` qui n'est pas un texte : le chemin demandé le remplace.
+      const route = typeof req.route?.path === 'string' ? req.route.path : req.path;
       compteur.ferme = true;
       compteur.libelle = libelleRoute(req.method, route);
       if (!compteur.appels) return;

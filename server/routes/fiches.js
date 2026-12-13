@@ -105,6 +105,14 @@ export function monterFiches(app) {
     ok(res, await calculerFichesAnalystes(Math.min(365, Math.max(1, Number(req.query.jours) || 30))));
   }));
 
+  // Les statistiques avancées (13 déc. 2026, Jules) : l'entonnoir de la période, ses taux face aux cibles de l'équipe et
+  // l'étape où se concentrer d'abord (server/statistiques-avancees.js, sans IA).
+  app.get('/api/statistiques/avancees', wrap(async (req, res) => {
+    if (!admin(req, res)) return;
+    const { statistiquesAvancees } = await import('../statistiques-avancees.js');
+    ok(res, await statistiquesAvancees({ jours: Math.min(365, Math.max(1, Number(req.query.jours) || 30)) }));
+  }));
+
   // « Mes statistiques » (22 nov. 2026, maquette de Jules) : une personne, par jour sur 30 jours, et les 30 d'avant.
   app.get('/api/statistiques/personne', wrap(async (req, res) => {
     const user = admin(req, res);

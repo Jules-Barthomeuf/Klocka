@@ -83,3 +83,105 @@ test('les présentations de la semaine : chacun, la semaine d\'avant, la cible d
   assert.deepEqual(r.equipe, { cette_semaine: 2, semaine_derniere: 2, cible: 4 });
   assert.equal(r.lundi_avant, '2026-11-30');
 });
+
+test('le plan d\'un objectif : projet par projet, combien en transaction, ce qu\'il faut en amont', async () => {
+  const C = await import('./objectif-calcul.js');
+  const taux = { au_bout: 12 / 42, transaction_par_projet: 60 / 234, projet_par_dossier: 15 / 40, dossier_par_fiche: 40 / 110 };
+  // Le cas de Jules le 13 déc. 2026 : rang 2, deux projets en transaction (co-leader à 150 €, seul à 500 €), tout seul.
+  const enCours = [{ nom: 'BELLIARDO', role: 'coleader', rang: 1, prime: 150 }, { nom: 'LEPAS', role: 'seul', rang: 2, prime: 500 }];
+  const plan = C.planObjectif({ montant: 8000, rang: 2, enCours, parts: { seul: 100, leader: 0, coleader: 0 }, taux, semaines: 26 });
+  // 150 + 500, puis 3e, 4e et 5e à 500 € (2 150 €), puis 700 € dès le 6e : 9 de plus (8 450 €). 14 projets au bout.
+  assert.deepEqual(plan.lignes.map((l) => l.prime), [150, 500, 500, 500, 500, 700, 700, 700, 700, 700, 700, 700, 700, 700]);
+  assert.equal(plan.cumul, 8450);
+  assert.equal(plan.au_bout, 14);
+  // 29 % vont au bout : 49 en transaction, dont 2 déjà : 47 à mettre en transaction.
+  assert.equal(plan.en_transaction, Math.ceil(14 / (12 / 42)));
+  assert.equal(plan.a_ouvrir, plan.en_transaction - 2);
+  assert.equal(plan.presentes, Math.ceil(plan.a_ouvrir / (60 / 234)));
+  assert.equal(plan.semaine.transactions, C.rythme(plan.a_ouvrir / 26));
+  // Ce qui est déjà touché se retire ; atteint, plus rien à faire.
+  assert.equal(C.planObjectif({ montant: 8000, acquis: 8000, rang: 2, parts: { seul: 100, leader: 0, coleader: 0 }, taux }).au_bout, 0);
+  assert.equal(C.rythme(22 / 52), 0.5);
+  assert.equal(C.rythme(12.2), 13);
+  assert.equal(C.semainesJusqua('2026-12-13', '2027-06-13'), 26);
+});
+
+test('les parts seul / leader / co-leader : tirées de l\'historique, et le rôle de chaque projet suivant', async () => {
+  const C = await import('./objectif-calcul.js');
+  assert.deepEqual(C.partsDeLHistorique({}), { seul: 100, leader: 0, coleader: 0 });
+  assert.deepEqual(C.partsDeLHistorique({ seul: 1, coleader: 1 }), { seul: 50, leader: 0, coleader: 50 });
+  assert.deepEqual(C.partsDeLHistorique({ seul: 1, leader: 1, coleader: 1 }), { seul: 40, leader: 30, coleader: 30 });
+  assert.deepEqual(C.rolesSuivants(4, { seul: 50, leader: 0, coleader: 50 }), ['seul', 'coleader', 'seul', 'coleader']);
+  assert.equal(C.partsValides({ seul: 60, leader: 30, coleader: 0 }), null);
+  assert.deepEqual(C.partsValides({ seul: '70', leader: 30, coleader: 0 }), { seul: 70, leader: 30, coleader: 0 });
+});
+
+test('les taux des transactions : mesurés, sinon par défaut', () => {
+  const t = O.tauxTransactions({ finalisees: 12, arretees: 30, creees12: 60, projets12: 234 });
+  assert.equal(t.au_bout, 12 / 42);
+  assert.equal(t.transaction_par_projet, 60 / 234);
+  const d = O.tauxTransactions({ finalisees: 1, arretees: 1, creees12: 1, projets12: 2 });
+  assert.equal(d.au_bout_mesure, false);
+  assert.equal(d.transaction_par_projet, O.TRANSACTION_PAR_PROJET_DEFAUT);
+});
+
+test('les primes se touchent quand le projet va au bout, depuis que l\'objectif est posé', () => {
+  const cartes = [
+    { statut: 'LOI_EN_COURS', nom: 'B', cree_le: '2026-12-20', primes: [{ nom: 'Maxime', role: 'seul', rang: 2, montant: 500 }] },
+    { statut: 'FINALISEE', nom: 'A', cree_le: '2026-10-01', date_acte: '2026-12-15', primes: [{ nom: 'Maxime', role: 'seul', rang: 1, montant: 500 }] },
+  ];
+  const p = O.primesDe('Maxime', cartes, { aujourdhui: '2026-12-21', depuis: '2026-12-13' });
+  assert.equal(p.acquis_depuis, 500);
+  assert.deepEqual(p.en_cours_liste, [{ nom: 'B', role: 'seul', rang: 2, prime: 500 }]);
+});
+
+test('l\'étape qui coince : celle où le rapport chute le plus', () => {
+  const cible = { fiches: 40, dossiers: 16, projets: 8, transactions: 4 };
+  assert.equal(O.etapeQuiCoince({ fiches: 40, dossiers: 16, projets: 2, transactions: 1 }, cible), 'projets');
+  assert.equal(O.etapeQuiCoince({ fiches: 10, dossiers: 4, projets: 2, transactions: 1 }, cible), 'fiches');
+  assert.equal(O.etapeQuiCoince(cible, cible), null);
+});
+
+test('l\'objectif confirmé depuis le Dashboard le reste quand on le change ensuite', () => {
+  O.poserObjectif({ email: 'nora.l@klocka.immo', montant: 6000 });
+  assert.equal(O.objectifDe('nora.l@klocka.immo').confirme_le, null);
+  O.poserObjectif({ email: 'nora.l@klocka.immo', montant: 8000, confirme: true });
+  const le = O.objectifDe('nora.l@klocka.immo').confirme_le;
+  assert.ok(le);
+  O.poserObjectif({ email: 'nora.l@klocka.immo', montant: 9000 });
+  assert.equal(O.objectifDe('nora.l@klocka.immo').confirme_le, le);
+});
+
+test('l\'échéance : entre demain et trois ans, gardée quand on change le montant', () => {
+  const maintenant = new Date('2026-12-13T10:00:00Z');
+  assert.throws(() => O.poserObjectif({ email: 'maxime.p@klocka.immo', montant: 8000, echeance: '2026-12-13', maintenant }), /échéance/);
+  assert.throws(() => O.poserObjectif({ email: 'maxime.p@klocka.immo', montant: 8000, echeance: '2031-01-01', maintenant }), /échéance/);
+  O.poserObjectif({ email: 'maxime.p@klocka.immo', montant: 8000, echeance: '2027-06-30', confirme: true, maintenant });
+  assert.equal(O.objectifDe('maxime.p@klocka.immo').echeance, '2027-06-30');
+  assert.equal(O.objectifDe('maxime.p@klocka.immo').depuis, '2026-12-13');
+  O.poserObjectif({ email: 'maxime.p@klocka.immo', montant: 9000, maintenant });
+  assert.equal(O.objectifDe('maxime.p@klocka.immo').echeance, '2027-06-30');
+  // Les parts : gardées, refusées si elles ne font pas 100 %.
+  O.poserObjectif({ email: 'maxime.p@klocka.immo', montant: 9000, parts: { seul: 70, leader: 30, coleader: 0 }, maintenant });
+  assert.deepEqual(O.objectifDe('maxime.p@klocka.immo').parts, { seul: 70, leader: 30, coleader: 0 });
+  assert.throws(() => O.poserObjectif({ email: 'maxime.p@klocka.immo', montant: 9000, parts: { seul: 70, leader: 0, coleader: 0 }, maintenant }), /100/);
+});
+
+test("le palier : le millier suivant, compté sur les primes comme si les projets en transaction allaient au bout", async () => {
+  const { palierObjectif } = await import('./objectif-calcul.js');
+  // Le cas de Jules le 13 déc. 2026 : 150 € et 500 € en transaction, rien de touché, 10 000 € au 11 déc. 2027.
+  const p = palierObjectif({ montant: 10000, acquis: 0, enCours: [{ prime: 150 }, { prime: 500 }], aujourdhui: '2026-12-13', echeance: '2027-12-11' });
+  assert.equal(p.numero, 1); assert.equal(p.total, 10); assert.equal(p.cible, 1000); assert.equal(p.en_route, 650);
+  assert.equal(Math.round(p.pct * 100), 65);
+  // 350 € sur les 9 350 qui restent, pris sur 363 jours : 14 jours.
+  assert.equal(p.date, '2026-12-27');
+  // Les paliers, et les projets de plus à mettre en transaction pour chacun (primes suivantes : 350, 500, 150…).
+  const q = palierObjectif({ montant: 3000, enCours: [{ prime: 150 }, { prime: 500 }], aujourdhui: '2026-12-13', echeance: '2027-12-11', primesSuivantes: [350, 500, 150, 450, 700] });
+  assert.deepEqual(q.paliers.map((x) => x.projets), [1, 4, null]);
+  assert.deepEqual(q.paliers.map((x) => x.cible), [1000, 2000, 3000]);
+  assert.equal(q.paliers[2].date, '2027-12-11');
+  // Au-delà d'un millier, le palier suivant ; le dernier est l'objectif lui-même.
+  assert.equal(palierObjectif({ montant: 4500, acquis: 4200, aujourdhui: '2026-12-13', echeance: '2027-06-30' }).cible, 4500);
+  const fini = palierObjectif({ montant: 4000, acquis: 4100, aujourdhui: '2026-12-13', echeance: '2027-06-30' });
+  assert.equal(fini.atteint, true); assert.equal(fini.pct, 1); assert.equal(fini.date, null);
+});

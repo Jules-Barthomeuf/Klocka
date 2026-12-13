@@ -88,3 +88,17 @@ test("11 déc. : la carte en lien, avec son image de partage (1200 × 630) et le
   assert.match(page, /og:image:width" content="1200"/);
   assert.match(page, new RegExp(`/api/carte/${carte.slug}\\.vcf`));
 });
+
+test("11 déc. : un client se connecte, l'équipe reçoit la nouvelle sur ses portables (pas un client abonné)", async () => {
+  const { Records } = await import('./db.js');
+  Records.create('User', { email: 'paul.equipe@klocka.immo', role: 'admin' });
+  Records.create('User', { email: 'client.abonne@gmail.com', role: 'user' });
+  P.abonner({ email: 'paul.equipe@klocka.immo' }, { endpoint: 'https://fcm.googleapis.com/fcm/send/paul' });
+  P.abonner({ email: 'client.abonne@gmail.com' }, { endpoint: 'https://fcm.googleapis.com/fcm/send/client' });
+  const vers = [];
+  const r = await P.notifierEquipe({ titre: 'Marie Client est sur Klocka', corps: 'Un client vient de se connecter', url: '/SuiviSimulateur' }, { envoyer: async (url) => { vers.push(url); return { ok: true, status: 201 }; } });
+  assert.ok(vers.includes('https://fcm.googleapis.com/fcm/send/paul'));
+  assert.ok(!vers.includes('https://fcm.googleapis.com/fcm/send/client'), 'jamais vers un client');
+  assert.ok(r.envoye >= 1);
+  assert.deepEqual(P.appelEnAttente({ email: 'paul.equipe@klocka.immo' }), { notif: true, titre: 'Marie Client est sur Klocka', corps: 'Un client vient de se connecter', url: '/SuiviSimulateur' });
+});

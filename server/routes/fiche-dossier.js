@@ -586,6 +586,12 @@ export function monterFicheDossier(app) {
     ok(res, { ok: true });
   }));
 
+  // L'onglet Stratégie de la fiche d'un client (13 déc. 2026, server/visio/strategie-client.js).
+  app.get('/api/fiche-dossier/strategie', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const cle = (await import('../fiche-dossier/une-cle.js')).cleUnique(req.query.cle);
+    ok(res, (await import('../visio/strategie-client.js')).strategieDuClient(cle, { nom: String(req.query.nom || '').trim().slice(0, 120) || null }));
+  }));
   app.get('/api/fiche-dossier/fiche', wrap(async (req, res) => {
     const user = equipe(req, res); if (!user) return;
     const m = await M();

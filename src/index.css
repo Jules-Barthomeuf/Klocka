@@ -1190,6 +1190,12 @@ body[data-editeur-projet] .assistant-flottant {
    dans les deux modes, à la place de `barre`. */
 .k-voile-carte { background: rgb(var(--k-encre-rgb) / 0.03); }
 .k-kpi-carte:hover { background: rgb(var(--k-encre-rgb) / 0.05); }
+/* Dans les vues du Dashboard (Statistiques, Clients, Appels), les petites cartes de chiffres prennent le dessin des cartes
+   de deal (13 déc. 2026, Jules : « pas le bon style de carte ») : `relief`, rayon 18, sans bord, `encre/0.07` au survol,
+   la choisie un cran plus claire. `!important` pour passer devant les `!bg-…` des cartes qui se choisissent. */
+.k-cartes-dashboard .k-kpi-carte { background-color: var(--k-relief) !important; border-radius: 18px !important; border: 0 !important; }
+.k-cartes-dashboard .k-kpi-carte:hover { background-color: rgb(var(--k-encre-rgb) / 0.07) !important; }
+.k-cartes-dashboard .k-kpi-carte[aria-pressed="true"] { background-color: rgb(var(--k-encre-rgb) / 0.18) !important; }
 @keyframes k-monte { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes k-blanchit { from { color: rgb(var(--k-encre-rgb) / 0.4); } to { color: rgb(var(--k-encre-rgb)); } }
 @keyframes k-coche { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: scale(1); } }

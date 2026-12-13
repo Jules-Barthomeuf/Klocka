@@ -172,7 +172,7 @@ export default function TableauDeBordProspection({ onAppeler }) {
       </div>
 
       {data.par_personne.length > 0 && (
-        <Bloc titre="L'équipe, sur 7 jours" droite={<Link to="/SuiviAppels" className="text-[12.5px] text-ardoise hover:text-encre">Le détail dans Suivi</Link>}>
+        <Bloc titre="L'équipe, sur 7 jours" droite={<Link to="/Statistiques?partie=appels" className="text-[12.5px] text-ardoise hover:text-encre">Le détail dans Statistiques</Link>}>
           <div className="k-verre px-4 py-1">
             {data.par_personne.map((p) => (
               <div key={p.email} className="flex min-h-[44px] items-center justify-between gap-4 border-b border-trait px-1 last:border-b-0">

@@ -102,37 +102,60 @@ function Visite({ s }) {
 }
 
 const NOMS_PAGES = Object.fromEntries(ENTREES_CLIENT.map((e) => [e.cle, e.label]));
-const nomPage = (p) => { const cle = pageDeChemin(`/${p}`); return NOMS_PAGES[cle] || cle || p; };
+// Le nom interne noté d'abord (« Dashboard », l'accueil d'un client) : depuis le 13 déc. 2026, l'adresse /Dashboard est
+// celle du Dashboard de l'équipe, et la relire comme une adresse donnait « DashboardEquipe ».
+const nomPage = (p) => { if (NOMS_PAGES[p]) return NOMS_PAGES[p]; const cle = pageDeChemin(`/${p}`); return NOMS_PAGES[cle] || cle || p; };
 const INTERET = { chaud: "text-pos", "tiède": "text-ambre", froid: "text-ardoise" };
 const SOUS_TITRE = "m-0 mb-2 mt-6 text-[13px] font-medium uppercase tracking-[0.06em] text-ardoise first:mt-0";
 
 /** Le résumé de l'IA : fait à l'ouverture s'il manque ou si le client a bougé depuis. */
-function Resume({ email, resume }) {
+// `exemple` : un client inventé (la Ruche en local) ; rien ne part à l'IA, ni d'office ni par « Refaire ».
+function Resume({ email, resume, exemple = false }) {
   const qc = useQueryClient();
   const faire = useMutation({
     mutationFn: (forcer = false) => base44.request("POST", `/api/suivi/clients/${encodeURIComponent(email)}/resume`, { body: { forcer } }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["suivi-client", email] }),
   });
   const aFaire = !resume || !resume.a_jour;
-  useEffect(() => { if (aFaire && !faire.isPending && !faire.isError && !faire.isSuccess) faire.mutate(false); }, [aFaire]);
+  useEffect(() => { if (!exemple && aFaire && !faire.isPending && !faire.isError && !faire.isSuccess) faire.mutate(false); }, [aFaire]);
   if (faire.isPending && !resume) return <p className="m-0 flex items-center gap-2 text-[14px] text-ardoise"><RefreshCw className="h-3.5 w-3.5 animate-spin" />L'IA lit ses visites et ses questions…</p>;
   if (faire.isError && !resume) return <p className="m-0 text-[14px] text-alerte">{faire.error?.message || "Résumé impossible."}</p>;
   if (!resume) return null;
   return (
     <div className="space-y-2.5">
       <p className="m-0 text-[15px] leading-[1.6] text-encre">{resume.resume}</p>
-      {resume.inquietudes?.length > 0 && (
-        <p className="m-0 text-[14px] leading-[1.55] text-craie"><span className="text-ardoise">Inquiétudes probables : </span>{resume.inquietudes.join(" · ")}</p>
+      {(resume.inquietudes?.length > 0 || resume.interet) && (
+        <table className="w-full border-collapse text-left text-[13.5px]">
+          <thead>
+            <tr className="border-b border-divider">
+              <th className="w-1/2 py-2 pr-4 align-bottom text-[13px] font-normal text-ardoise">Inquiétudes probables</th>
+              <th className="w-1/2 py-2 align-bottom text-[13px] font-normal text-ardoise">Intérêt</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td className="py-2.5 pr-4 align-top leading-[1.55] text-craie">
+                {resume.inquietudes?.length > 0
+                  ? <ul className="m-0 list-none space-y-1 p-0">{resume.inquietudes.map((x, i) => <li key={i}>{x}</li>)}</ul>
+                  : <span className="text-brume">·</span>}
+              </td>
+              <td className="py-2.5 align-top leading-[1.55] text-craie">
+                {resume.interet
+                  ? <><span className={`font-medium ${INTERET[resume.interet] || ""}`}>{resume.interet}</span>{resume.pourquoi_interet && <p className="m-0 mt-1">{resume.pourquoi_interet}</p>}</>
+                  : <span className="text-brume">·</span>}
+              </td>
+            </tr>
+          </tbody>
+        </table>
       )}
-      {resume.interet && (
-        <p className="m-0 text-[14px] leading-[1.55] text-craie"><span className="text-ardoise">Intérêt : </span><span className={`font-medium ${INTERET[resume.interet] || ""}`}>{resume.interet}</span>{resume.pourquoi_interet ? ` · ${resume.pourquoi_interet}` : ""}</p>
-      )}
+      {/* La phrase pour ouvrir l'appel, remise sous le tableau (13 déc. 2026, Jules, sur sa capture du Suivi : « voici le
+          contenu que je veux »). */}
       {resume.accroche && (
         <div className="border-l-2 border-menthe pl-3"><p className="m-0 text-[12.5px] text-ardoise">Pour ouvrir l'appel</p><p className="m-0 text-[15px] leading-[1.55] text-encre">« {resume.accroche} »</p></div>
       )}
       <p className="m-0 flex items-center gap-3 text-[12.5px] text-brume">
         {faire.isPending ? "Mise à jour…" : `Analyse du ${jour(resume.le)} à ${heure(resume.le)}`}
-        <button type="button" disabled={faire.isPending} onClick={() => faire.mutate(true)} className="inline-flex items-center gap-1 text-ardoise hover:text-encre disabled:opacity-50" style={{ background: "transparent" }}><RefreshCw className="h-3 w-3" />Refaire</button>
+        {!exemple && <button type="button" disabled={faire.isPending} onClick={() => faire.mutate(true)} className="inline-flex items-center gap-1 text-ardoise hover:text-encre disabled:opacity-50" style={{ background: "transparent" }}><RefreshCw className="h-3 w-3" />Refaire</button>}
       </p>
     </div>
   );
@@ -160,14 +183,18 @@ function VisitePlateforme({ v, onRevoir }) {
   );
 }
 
-function DetailClient({ email, sessions }) {
+// Exporté (13 déc. 2026) : le plateau du Dashboard montre un client à la fois, exactement comme ici.
+// `exemple` : la fiche d'un client inventé, toute faite (la Ruche en local, 13 déc. 2026), sans rien lire ni demander à l'IA.
+export function DetailClient({ email, sessions, exemple = null }) {
   const [revoir, setRevoir] = useState(null);
-  const { data, isLoading } = useQuery({
+  const lue = useQuery({
     queryKey: ["suivi-client", email],
     queryFn: () => base44.request("GET", `/api/suivi/clients/${encodeURIComponent(email)}`),
-    enabled: !!email,
+    enabled: !!email && !exemple,
     refetchInterval: 30000,
   });
+  const data = exemple || lue.data;
+  const isLoading = !exemple && lue.isLoading;
   if (!email) return <div className="py-3">{sessions.map((s) => <Visite key={s.id} s={s} />)}</div>;
   if (isLoading) return <div className="py-4"><Chargement taille="moyen" titre="Sa fiche" /></div>;
   const echanges = [...(data?.echanges || [])].reverse();
@@ -175,7 +202,7 @@ function DetailClient({ email, sessions }) {
   return (
     <div className="py-3">
       <h3 className={SOUS_TITRE}>Résumé de l'IA</h3>
-      <Resume email={email} resume={data?.resume} />
+      <Resume email={email} resume={data?.resume} exemple={!!exemple} />
       <h3 className={SOUS_TITRE}>Ses questions à l'IA{echanges.length ? ` · ${echanges.length}` : ""}</h3>
       {echanges.length ? (
         <div className="space-y-3">
@@ -256,7 +283,9 @@ function reunir(simulateur, plateforme) {
   return [...m.values()].sort((a, b) => (!!b.ici - !!a.ici) || String(b.dernier || "").localeCompare(String(a.dernier || "")));
 }
 
-export default function SuiviSimulateur() {
+// `integre` : le contenu seul, dans le Dashboard (13 déc. 2026, Jules : « un menu sous Dashboard : Statistiques, Clients
+// comme dans la partie Suivi, Appels »).
+export default function SuiviSimulateur({ integre = false }) {
   const [ecran, setEcran] = useState(null);
   const { data, isLoading } = useQuery({
     queryKey: ["sessions-simulateur"],
@@ -275,11 +304,11 @@ export default function SuiviSimulateur() {
   return (
     // La même mise en page que les autres onglets du Suivi (6 déc. 2026) : le titre et les pastilles au même endroit ; la
     // liste sans carte, au dessin des tableaux de l'Analyse (un filet `divider` par ligne, le survol en voile).
-    <div className={`min-h-screen text-encre ${PAGE_SUIVI}`}>
-    <div className="mx-auto max-w-[1100px] px-5 pb-16 pt-[22px] md:px-8">
-      <TitrePage titre="Suivi" className="mb-3" />
-      <OngletsSuivi className="mb-4" />
-      <div className="mt-8 flex flex-col gap-3">
+    <div className={`${integre ? "" : "min-h-screen"} text-encre ${PAGE_SUIVI}`}>
+    <div className={integre ? "" : "mx-auto max-w-[1100px] px-5 pb-16 pt-[22px] md:px-8"}>
+      {!integre && <TitrePage titre="Suivi" className="mb-3" />}
+      {!integre && <OngletsSuivi className="mb-4" />}
+      <div className={`${integre ? "" : "mt-8"} flex flex-col gap-3`}>
         <div className="flex items-baseline justify-between gap-3">
           <h2 className={TITRE_SECTION}>Les clients</h2>
           <span className="text-[13px] text-ardoise">{clients.length} client{clients.length > 1 ? "s" : ""} · {nbVisites} visite{nbVisites > 1 ? "s" : ""} · {questions} question{questions > 1 ? "s" : ""} à l'IA</span>

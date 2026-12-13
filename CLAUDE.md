@@ -15,7 +15,7 @@
 ## Continuité
 - `docs/etat-plateforme.md` dit l'usage réel : qui travaille, quelles pages comptent, ce que l'IA coûte par geste, et les leviers qui attendent une décision. Lisez-le avant de proposer une amélioration, une refonte ou une économie : ce fichier évite de reproposer ce qui est déjà mesuré ou déjà en place.
 - Il est écrit par le serveur au démarrage puis une fois par jour, et à la main par `npm run etat` (`npm run etat -- 90` pour 90 jours). Écrit, jamais édité : une correction se fait dans `server/etat-plateforme.js` ou dans les leviers de `server/llm-couts.js`.
-- Le Feedback (page Feedback et bulle en haut à droite) enregistre une remarque, rien de plus : Jules la lit et change son état à la main. Rien ne s'y déclenche tout seul, et rien ne doit s'y brancher.
+- Le Feedback (page Feedback et bulle en haut à droite) enregistre une remarque, rien de plus : Jules la lit et change son état à la main. Rien ne s'y déclenche tout seul, et rien ne doit s'y brancher. Seule exception (12 déc. 2026, Jules) : l'équipe peut y répondre à la main, et l'auteur voit la réponse dans son app (avis, page Feedback, portable relié) ; voir `server/feedback-reponses.js`.
 
 ## Design
 - `docs/design-system.md` dit quoi choisir pour tout écran : couleurs par rôle (jetons de `src/design/jetons.json`, jamais d'hexadécimal), les sept tailles de texte, les rayons, les listes en lignes, l'écran scindé chat / aperçu, les documents imprimés, les mots de l'interface. Lisez-le avant tout choix visuel, et reprenez un motif existant plutôt que d'en inventer un.

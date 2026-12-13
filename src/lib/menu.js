@@ -4,6 +4,8 @@
 // son ordre d'origine (celui de la maquette).
 
 export const ENTREES_ADMIN = [
+  // Le Dashboard de l'équipe (12 déc. 2026, Jules) : quoi faire maintenant et les derniers clients.
+  { cle: "DashboardEquipe", label: "Dashboard" },
   { cle: "Dashboard", label: "Assistant" },
   // L'Agenda de l'équipe (16 oct. 2026) : qui est là, les briefings d'un jour, le résumé du retour.
   { cle: "Semaine", label: "Agenda" },
@@ -45,7 +47,7 @@ export const ENTREES_ADMIN = [
  * reste »), sous leur nom dans la barre. Chacun se cache à un admin d'un clic, et quitte alors sa barre.
  */
 export const PILIERS_ACCES = [
-  { cle: "Dashboard", label: "Assistant" }, { cle: "AdminProjets", label: "Projets" }, { cle: "Analyse", label: "Dossiers" },
+  { cle: "DashboardEquipe", label: "Dashboard" }, { cle: "Dashboard", label: "Assistant" }, { cle: "AdminProjets", label: "Projets" }, { cle: "Analyse", label: "Dossiers" },
   { cle: "Prospection", label: "Appels" }, { cle: "Objectifs", label: "Objectifs" }, { cle: "Statistiques", label: "Statistiques" }, { cle: "SimulateurRentabilite", label: "Simulateur" }, { cle: "KData", label: "Outils" },
   { cle: "CRM", label: "CRM" }, { cle: "AdminSuggestions", label: "Feedback" }, { cle: "AdminPresentations", label: "Présentations" },
   { cle: "Offres", label: "Offres" }, { cle: "AdminBanque", label: "Dossier bancaire" },
@@ -109,6 +111,9 @@ export const ENTREES_MANDATAIRE = [
  * ENTREES_ADMIN reste la liste des pages de l'équipe (les accès en dépendent).
  */
 export const MENU_ADMIN = [
+  // Le Dashboard en tête (12 déc. 2026, Jules : « mets une page Dashboard ») : quoi faire maintenant, les derniers
+  // clients rentrés (visio, chiffres, objectif) et le chiffre de la semaine. L'Assistant reste juste dessous.
+  { cle: "DashboardEquipe", label: "Dashboard" },
   { cle: "Dashboard", label: "Assistant" },
   // Le tableau de bord quitte le menu de l'équipe (3 nov. 2026, Jules) ; sa page reste, et celui des mandataires aussi.
   // Projets quitte la barre (26 nov. 2026, Jules : « projets et dossiers dans le même truc ») : « Dossiers » mène aux
@@ -121,8 +126,8 @@ export const MENU_ADMIN = [
   // Le nom « Appels » revient (11 déc. 2026, Jules : « remets le nom comme avant ») ; l'entrée garde la maison, la
   // Prospection et les Relances.
   { cle: "Prospection", label: "Appels" },
-  // Objectifs, une page à part dans la barre (11 déc. 2026, Jules : « objectif, tu mets une autre page séparée »).
-  { cle: "Objectifs", label: "Objectifs" },
+  // Objectifs, une page à part dans la barre (11 déc. 2026, Jules : « objectif, tu mets une autre page séparée ») ; elle
+  // quitte la barre le 12 déc. 2026 (Jules, Dashboard refait) : le chiffre Présentations du Dashboard y mène, l'adresse reste.
   // Statistiques quitte la barre (25 nov. 2026, Jules : « je veux que ce soit visible, mais c'est en trop dans la barre de
   // navigation ») : elle s'ouvre depuis la carte du compte en haut à droite et l'onglet Suivi des Paramètres.
   // Le Simulateur dans le menu de gauche (18 oct. 2026, Jules) : toujours là, même masqué dans d'anciennes préférences.
@@ -268,7 +273,7 @@ export function menuAdmin(masques = [], { email = null, gereAcces = false, ferme
 
 /** Les pages qu'on peut choisir comme page d'ouverture : [nom de page, libellé]. */
 export const PAGES_OUVERTURE_ADMIN = [
-  ["Dashboard", "Assistant"], ["AdminProjets", "Projets"], ["Analyse", "Dossiers"],
+  ["DashboardEquipe", "Dashboard"], ["Dashboard", "Assistant"], ["AdminProjets", "Projets"], ["Analyse", "Dossiers"],
   ["Prospection", "Prospection"], ["OffMarket", "Off-market"], ["ALX", "ALX"], ["Monitoring", "Suivi"], ["AdminClients", "Clients"], ["AdminUtilisateurs", "Utilisateurs"], ["SimulateurRentabilite", "Simulateur"],
 ];
 export const PAGES_OUVERTURE_CLIENT = [

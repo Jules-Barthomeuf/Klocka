@@ -38,6 +38,7 @@ export function choixDates() {
  * connu de qui l'ouvre (une ligne du CRM), pour une fiche du CRM que Klocka ne connaît pas encore ; `crm` :
  * { objet, id } de cette ligne, pour revenir à sa fiche du CRM.
  */
-export const ouvrirFiche = (cle, { nom = null, crm = null } = {}) => window.dispatchEvent(new CustomEvent("klocka:fiche-dossier", { detail: { cle, nom, crm } }));
+// `onglet` (13 déc. 2026) : la fiche s'ouvre sur cet onglet, « strategie » depuis Nos clients du Dashboard.
+export const ouvrirFiche = (cle, { nom = null, crm = null, onglet = null } = {}) => window.dispatchEvent(new CustomEvent("klocka:fiche-dossier", { detail: { cle, nom, crm, onglet } }));
 
 export const enRetard = (iso) => !!iso && iso < isoJour();

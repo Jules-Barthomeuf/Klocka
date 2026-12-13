@@ -177,7 +177,7 @@ export default function PlancheDataRoom() {
       {/* La bande du haut, comme dans le dossier : « Data Room » à la place du nom du dossier, l'import et le ⋯ à droite. */}
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-4">
         <div className="flex items-center gap-3">
-          <a href="/Dashboard" className="grid h-9 w-9 place-items-center rounded-full text-ardoise hover:text-encre" aria-label="Retour"><ArrowLeft className="h-4 w-4" /></a>
+          <a href="/TableauDeBord" className="grid h-9 w-9 place-items-center rounded-full text-ardoise hover:text-encre" aria-label="Retour"><ArrowLeft className="h-4 w-4" /></a>
           <div className="inline-flex rounded-full bg-barre p-1" role="tablist" aria-label="Style des cases">
             {[["verre", "Actuel"], ["pleine", "Revolut"]].map(([id, mot]) => (
               <button key={id} type="button" role="tab" aria-selected={style === id} onClick={() => setStyle(id)}

@@ -1,30 +1,40 @@
-// Le questionnaire de découverte, premier rendez-vous investisseur (28 nov. 2026, Paul et Jules). Il sert deux fois :
-// guide d'entretien pour Paul pendant la visio (le panneau de l'extension, sur Google Meet ou Teams), puis grille de
-// lecture pour l'IA qui suit la transcription. C'est un canevas : la version finale de Paul remplace ce fichier, rien
-// d'autre ne bouge (les codes restent la clé ; un code retiré ici disparaît du panneau, ses réponses passées restent
-// sur les fiches).
+// Le questionnaire de l'appel de stratégie (12 déc. 2026, Jules : « ce qu'on enregistre et ce qui est intéressant, c'est
+// une fois que le client est signé et qu'on définit sa stratégie ; là, on parle vraiment de ses doutes, de ses craintes,
+// des projets qu'il veut, qu'il ne veut pas ; remplace le mode découverte »). Il remplace le questionnaire de découverte
+// du 28 nov. (Paul et Jules), dont il garde les codes : les fiches déjà remplies se lisent toujours. Il sert deux fois :
+// guide d'entretien pour Paul pendant la visio (le panneau de l'extension), puis grille de lecture pour l'IA qui suit la
+// transcription. Nouveaux : les doutes et craintes (K), les projets voulus et refusés (J). Retirés : comment il a connu
+// Klocka (P4), les autres intermédiaires (E5), le motif de refus (D4, devenu J2).
 //
 // - `titre` : le libellé court du panneau ; `question` : ce que Paul demande ; `relance` : pour creuser une réponse vague.
 // - `indispensable` (★) : nécessaire au matching ; une ★ sans réponse à la fin part « à compléter », jamais devinée.
 // - `apres` : le bloc « Ce que Paul a ressenti », dicté juste après le call, pas suivi pendant.
 
-export const VERSION = 'canevas-2026-11-28';
+export const VERSION = 'strategie-2026-12-12';
 
 export const SECTIONS = [
   {
-    cle: 'investisseur', titre: "Qui est l'investisseur",
+    cle: 'investisseur', titre: 'Où il en est',
     questions: [
-      { code: 'P1', titre: 'Activité et parcours', question: 'Pouvez-vous vous présenter en quelques mots : activité, parcours ?' },
-      { code: 'P2', titre: "Structure d'achat", question: 'Vous investiriez en nom propre, via une SCI, une holding ?', relance: 'IS ou IR ? Structure déjà créée ?', indispensable: true },
+      { code: 'P1', titre: 'Activité et situation', question: 'Votre situation a-t-elle changé depuis notre premier échange : activité, famille, revenus ?' },
+      { code: 'P2', titre: "Structure d'achat", question: 'Vous achetez en nom propre, via une SCI, une holding ? Est-ce décidé ?', relance: 'IS ou IR ? Structure déjà créée ? Votre comptable est-il d\'accord ?', indispensable: true },
       { code: 'P3', titre: 'Patrimoine immobilier', question: 'Que détenez-vous déjà en immobilier : résidentiel, commercial, SCPI ?' },
-      { code: 'P4', titre: 'Comment il a connu Klocka', question: 'Comment avez-vous connu Klocka ?', relance: 'Webinaire, bouche-à-oreille, LinkedIn…' },
-      { code: 'P5', titre: 'Lieu de vie', question: 'Où vivez-vous, et est-ce important pour vous que le bien soit proche ?' },
+      { code: 'P5', titre: 'Lieu de vie', question: 'Est-ce important pour vous que le bien soit proche de chez vous ?' },
     ],
   },
   {
-    cle: 'projet', titre: 'Le projet',
+    cle: 'craintes', titre: 'Ses doutes et ses craintes',
     questions: [
-      { code: 'O1', titre: 'Déclencheur', question: 'Pourquoi les murs de commerce, et pourquoi maintenant ?', relance: 'Un déclencheur : vente, héritage, départ à la retraite, déception sur un autre placement ?', indispensable: true },
+      { code: 'K1', titre: "Ce qui l'inquiète", question: "Qu'est-ce qui vous inquiète le plus dans ce projet ?", relance: 'Le locataire qui part, la vacance, payer trop cher, le crédit, les travaux, la revente ?', indispensable: true },
+      { code: 'K2', titre: 'Mauvaise expérience', question: "Avez-vous déjà eu une mauvaise expérience en immobilier, ou entendu une histoire qui vous a refroidi ?" },
+      { code: 'K3', titre: 'Ce qui le rassurerait', question: "Qu'est-ce qui vous rassurerait avant de faire une offre ?", relance: 'Visiter, voir les comptes du locataire, un avis de votre banque, de votre comptable ?', indispensable: true },
+      { code: 'K4', titre: 'Doutes sur la méthode', question: 'Avez-vous des doutes sur notre façon de travailler, le calendrier ou les honoraires ?' },
+    ],
+  },
+  {
+    cle: 'projet', titre: "L'objectif",
+    questions: [
+      { code: 'O1', titre: 'Déclencheur', question: 'Pourquoi les murs de commerce, et pourquoi maintenant ?', relance: 'Un déclencheur : vente, héritage, départ à la retraite, déception sur un autre placement ?' },
       { code: 'O2', titre: 'Priorités', question: 'Si vous deviez classer : revenu immédiat, sécurité du locataire, plus-value, transmission, fiscalité ?', indispensable: true },
       { code: 'O3', titre: 'Durée de détention', question: 'Combien de temps comptez-vous garder le bien ?' },
       { code: 'O4', titre: 'Un bien ou plusieurs', question: 'Un seul bien, ou plusieurs sur les trois prochaines années ?' },
@@ -32,17 +42,26 @@ export const SECTIONS = [
     ],
   },
   {
+    cle: 'projets', titre: "Les projets qu'il veut, et ceux qu'il ne veut pas",
+    questions: [
+      { code: 'J1', titre: 'Le projet idéal', question: 'Décrivez-moi le bien que vous seriez content d\'acheter demain.', relance: 'La ville, la rue, le commerce, le locataire, le prix, le rendement', indispensable: true },
+      { code: 'J2', titre: "Ce qu'il refuse", question: 'Quel projet refuseriez-vous, même à un bon prix ?', relance: 'Une activité, une ville, un état du local, un type de bail ?', indispensable: true },
+      { code: 'J3', titre: 'Projets déjà vus', question: "Parmi les biens que vous avez vus (chez nous ou ailleurs), qu'est-ce qui vous a plu ou déplu ?" },
+      { code: 'J4', titre: 'Compromis acceptables', question: 'Sur quoi seriez-vous prêt à faire un compromis : la ville, le rendement, le locataire, des travaux ?' },
+    ],
+  },
+  {
     cle: 'financement', titre: 'Financement',
     questions: [
       { code: 'F1', titre: 'Budget frais compris', question: 'Quel budget global, frais compris ?', relance: 'Fourchette basse et haute', indispensable: true },
       { code: 'F2', titre: 'Apport', question: 'Quel apport, et en combien de temps pouvez-vous le mobiliser ?', indispensable: true },
-      { code: 'F3', titre: 'Mode de financement', question: 'Financement : comptant, crédit déjà accordé, ou crédit à obtenir ?', relance: 'Banque consultée, courtier ?', indispensable: true },
+      { code: 'F3', titre: 'Mode de financement', question: 'Où en est le financement : comptant, crédit accordé, banque ou courtier consulté ?', relance: 'Un accord de principe ? Un justificatif à nous envoyer ?', indispensable: true },
       { code: 'F4', titre: 'Loyer et mensualité', question: "Faut-il que le loyer couvre la mensualité, ou acceptez-vous un effort d'épargne ?" },
       { code: 'F5', titre: 'Condition préalable', question: "L'achat dépend-il d'un événement : vente d'un bien, déblocage de fonds ?" },
     ],
   },
   {
-    cle: 'bien', titre: 'Le bien recherché',
+    cle: 'bien', titre: 'Les critères arrêtés',
     questions: [
       { code: 'C1', titre: 'Zones', question: 'Quelles zones : villes, régions, et celles que vous excluez ?', indispensable: true },
       { code: 'C2', titre: 'Rendement minimum', question: 'En dessous de quel rendement brut vous ne regardez pas ?', indispensable: true },
@@ -61,7 +80,6 @@ export const SECTIONS = [
       { code: 'E2', titre: 'Départ du locataire', question: 'Si le locataire partait dans deux ans, comment le vivriez-vous ?' },
       { code: 'E3', titre: 'Rendement ou emplacement', question: "Entre 8 % dans une petite ville et 5,5 % en plein centre d'une grande ville, vous prenez lequel ?", relance: 'Pourquoi ?', indispensable: true },
       { code: 'E4', titre: 'Peu ou beaucoup de biens', question: 'Vous préférez recevoir peu de biens très triés, ou en voir beaucoup ?' },
-      { code: 'E5', titre: 'Autres intermédiaires', question: "Travaillez-vous avec d'autres intermédiaires ? Qu'est-ce qui vous a manqué chez eux ?" },
     ],
   },
   {
@@ -70,26 +88,25 @@ export const SECTIONS = [
       { code: 'D1', titre: 'Qui décide avec lui', question: 'Qui décide avec vous ?', relance: 'Associé, conjoint, comptable, banquier', indispensable: true },
       { code: 'D2', titre: 'Délai pour se positionner', question: 'Quand on vous présente un bien, en combien de temps pouvez-vous vous positionner ?' },
       { code: 'D3', titre: "Date d'achat visée", question: 'À quelle date aimeriez-vous avoir acheté ?', indispensable: true },
-      { code: 'D4', titre: 'Motif de refus', question: "Qu'est-ce qui vous ferait refuser un bien qui coche toutes les cases ?" },
       { code: 'D5', titre: 'Canal et fréquence', question: "Comment préférez-vous qu'on échange : WhatsApp, mail, appel ? À quelle fréquence ?" },
     ],
   },
   {
     cle: 'ressenti', titre: 'Ce que Paul a ressenti', apres: true,
     questions: [
-      { code: 'R1', titre: 'Maturité du projet', question: 'Maturité du projet : curieux, en réflexion, ou prêt à acheter ?' },
+      { code: 'R1', titre: 'Où il en est', question: 'Le client est-il encore hésitant, en confiance, ou prêt à faire une offre ?' },
       { code: 'R2', titre: 'Financement ressenti', question: 'Le financement te paraît confirmé, probable ou flou ?' },
       { code: 'R3', titre: 'Animé ou hésitant', question: "Sur quoi le client s'est-il animé ? Sur quoi a-t-il hésité ou changé d'avis ?" },
-      { code: 'R4', titre: 'Méfiance ou objection', question: 'Une méfiance ou une objection, même non dite ?' },
-      { code: 'R5', titre: 'Confiance sur 5', question: "Ta confiance, sur 5, qu'il achète avec Klocka dans les six mois ?" },
+      { code: 'R4', titre: 'Crainte non dite', question: "Une crainte ou une objection qu'il n'a pas dite ?" },
+      { code: 'R5', titre: 'Confiance sur 5', question: "Ta confiance, sur 5, qu'il fasse une offre dans les trois mois ?" },
     ],
   },
   {
     cle: 'cloture', titre: 'Clôture',
     questions: [
-      { code: 'N1', titre: 'Reformulation', question: '« Si je résume, vous cherchez… » : Paul reformule les critères et le client corrige.' },
+      { code: 'N1', titre: 'Reformulation', question: '« Si je résume votre stratégie… » : Paul reformule et le client corrige.' },
       { code: 'N2', titre: 'Prochaine étape datée', question: 'Prochaine étape convenue, avec une date.', indispensable: true },
-      { code: 'N3', titre: 'Documents', question: 'Documents à recevoir ou à envoyer : justificatif de financement, mandat de recherche.' },
+      { code: 'N3', titre: 'Documents', question: 'Documents à recevoir ou à envoyer : justificatif de financement, statuts de la SCI, avis du comptable.' },
       { code: 'N4', titre: 'Groupe WhatsApp', question: 'Groupe WhatsApp du client à créer ?' },
     ],
   },
@@ -121,7 +138,12 @@ export const FICHE_SORTIE = [
   { cle: 'arbitrage', libelle: 'Arbitrage rendement / emplacement', type: 'liste', options: ['rendement', 'emplacement'], source: 'E3' },
   { cle: 'decideurs', libelle: 'Décideurs', type: 'texte', source: 'D1' },
   { cle: 'achat_avant', libelle: 'Achat souhaité avant', type: 'texte', source: 'D3' },
-  { cle: 'maturite', libelle: 'Maturité', type: 'liste', options: ['curieux', 'en réflexion', 'prêt'], source: 'R1' },
+  { cle: 'craintes', libelle: 'Ses craintes', type: 'texte', source: 'K1' },
+  { cle: 'rassure', libelle: 'Ce qui le rassurerait', type: 'texte', source: 'K3' },
+  { cle: 'projets_voulus', libelle: 'Le projet qu\'il veut', type: 'texte', source: 'J1' },
+  { cle: 'projets_refuses', libelle: 'Ce qu\'il refuse', type: 'texte', source: 'J2' },
+  { cle: 'compromis', libelle: 'Compromis acceptables', type: 'texte', source: 'J4' },
+  { cle: 'maturite', libelle: 'Où il en est', type: 'liste', options: ['hésitant', 'en confiance', 'prêt à faire une offre'], source: 'R1' },
   { cle: 'confiance', libelle: 'Confiance de Paul (sur 5)', type: 'nombre', source: 'R5' },
   { cle: 'prochaine_action', libelle: 'Prochaine action', type: 'texte', source: 'N2' },
   { cle: 'date_prochaine_action', libelle: 'Date de la prochaine action', type: 'texte', source: 'N2' },

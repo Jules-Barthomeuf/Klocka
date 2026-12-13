@@ -94,6 +94,14 @@ self.addEventListener('push', (event) => {
       const r = await fetch('/api/portable/attente', { credentials: 'same-origin', cache: 'no-store' });
       if (r.ok) appel = (await r.json()).appel || null;
     } catch { /* la notification part quand même */ }
+    // Une simple nouvelle pour l'équipe (11 déc. 2026 : un client se connecte) : son titre, un tap ouvre sa page.
+    if (appel?.notif) {
+      await self.registration.showNotification(appel.titre || 'Klocka', {
+        body: appel.corps || '', tag: 'klocka-nouvelle', renotify: true,
+        icon: '/icones/etoile-192.png?v=3', badge: '/icones/badge-etoile-96.png?v=1', data: { url: appel.url || '/' },
+      });
+      return;
+    }
     // Les coordonnées par SMS après un appel (9 déc. 2026) : la même notification, un SMS déjà écrit au lieu d'un appel.
     const sms = !!appel?.sms;
     await self.registration.showNotification(sms ? (appel.titre || `Envoyer vos coordonnées à ${appel.qui || appel.affiche} ?`) : appel ? `Appeler ${appel.qui || appel.affiche}` : 'Klocka', {
@@ -108,8 +116,8 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const { tel, qui, sms, texte } = event.notification.data || {};
-  const url = tel ? `/Appeler?tel=${encodeURIComponent(tel)}${qui ? `&qui=${encodeURIComponent(qui)}` : ''}${sms ? `&sms=1&texte=${encodeURIComponent(texte || '')}` : ''}` : '/';
+  const { tel, qui, sms, texte, url: page } = event.notification.data || {};
+  const url = page ? page : tel ? `/Appeler?tel=${encodeURIComponent(tel)}${qui ? `&qui=${encodeURIComponent(qui)}` : ''}${sms ? `&sms=1&texte=${encodeURIComponent(texte || '')}` : ''}` : '/';
   event.waitUntil((async () => {
     const fenetres = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const f = fenetres.find((x) => new URL(x.url).origin === self.location.origin);

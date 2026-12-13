@@ -1,4 +1,6 @@
 import React, { useState } from "react";
+import { Navigate } from "react-router-dom";
+import { useUser } from "@/components/providers/UserProvider";
 import OngletsSuivi from "@/components/OngletsSuivi";
 import { FRAIS_USAGE, cleUsage, lireUsage } from "@/lib/suivi-usage-requete";
 import { useQuery } from "@tanstack/react-query";
@@ -30,7 +32,16 @@ const FENETRES = [
   { jours: 90, libelle: "90 jours" },
 ];
 
-export default function Monitoring() {
+// L'Usage est rangé dans les Statistiques (13 déc. 2026, Jules : « mettre dedans usage et appels ») : /Suivi y mène, sauf
+// à qui les Statistiques sont fermées. `integre` : le contenu seul, dans la page Statistiques.
+export default function Monitoring({ integre = false }) {
+  const user = useUser();
+  const versStatistiques = !integre && !(user?.pages_fermees || []).includes("Statistiques");
+  if (versStatistiques) return <Navigate to="/Statistiques?partie=usage" replace />;
+  return <Usage integre={integre} />;
+}
+
+function Usage({ integre }) {
   const [jours, setJours] = useState(30);
   const c = useCouleurs();
 
@@ -50,11 +61,14 @@ export default function Monitoring() {
     );
   }
 
+  const periode = <FiltresSuivi label="Période" valeur={jours} onChange={setJours} options={FENETRES.map((f) => [f.jours, f.libelle])} />;
   return (
-    <div className={`min-h-screen text-encre ${PAGE_SUIVI}`}>
-      <div className="mx-auto max-w-[1500px] px-5 py-[22px] md:px-8">
-        <TitrePage titre="Usage de la plateforme" className="mb-3 md:!pr-[112px]" actions={<FiltresSuivi label="Période" valeur={jours} onChange={setJours} options={FENETRES.map((f) => [f.jours, f.libelle])} />} />
-        <OngletsSuivi className="mb-4" />
+    <div className={`${integre ? "" : "min-h-screen"} text-encre ${PAGE_SUIVI}`}>
+      <div className={integre ? "" : "mx-auto max-w-[1500px] px-5 py-[22px] md:px-8"}>
+        {integre ? <div className="mb-6 flex justify-end">{periode}</div> : <>
+          <TitrePage titre="Usage de la plateforme" className="mb-3 md:!pr-[112px]" actions={periode} />
+          <OngletsSuivi className="mb-4" />
+        </>}
 
         {isLoading || !data ? (
           <Chargement taille="grand" />

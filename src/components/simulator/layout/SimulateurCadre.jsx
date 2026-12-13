@@ -14,6 +14,7 @@ import SimQuandRevendre from "./SimQuandRevendre";
 import SimScenarios from "./SimScenarios";
 import SimHypotheses from "./SimHypotheses";
 import SimChatIA from "./SimChatIA";
+import InvitationIA from "./InvitationIA";
 
 // Le simulateur, un seul dessin partout (5 déc. 2026, Jules : « le simulateur de /Simulateur doit être exactement pareil
 // dans la pré-analyse, etc. ») : celui de la page Simulateur. À gauche le rail des réglages en carte (260 px), à la hauteur
@@ -57,7 +58,7 @@ function appliquerIA(patch, onChange, advanced) {
   if (patch.travauxBailleur) advanced?.setTravauxBailleur?.(patch.travauxBailleur);
 }
 
-export default function SimulateurCadre({ rail, compact = false, railOuvert = false, vue, onVue, parametres, calculs, anneeRevente, prixBienNegocie, onChange, formatCurrency, hypotheses, avances, nego = null, advanced = null, contexteIA = null, nomProjet = null, actions = null, bandeaux = null, pied = null, idCadre = "sim", className = "", vuesADroite = false, titreAGauche = null }) {
+export default function SimulateurCadre({ rail, compact = false, railOuvert = false, vue, onVue, parametres, calculs, anneeRevente, prixBienNegocie, onChange, formatCurrency, hypotheses, avances, nego = null, advanced = null, contexteIA = null, nomProjet = null, actions = null, bandeaux = null, pied = null, idCadre = "sim", className = "", vuesADroite = false, titreAGauche = null, invitationIA = false }) {
   // Le suivi des clients (5 déc. 2026, Jules : Suivi > Simulateur et notification de l'équipe) : une session par ouverture,
   // la vue regardée ; le serveur ignore l'équipe et les sessions « en tant que ». Rien d'affiché au client.
   const user = useUser();
@@ -93,7 +94,12 @@ export default function SimulateurCadre({ rail, compact = false, railOuvert = fa
     if (ro) { ro.observe(el); for (const c of el.querySelectorAll("[data-carte-section]")) ro.observe(c); }
     return () => ro?.disconnect();
   }, [vuesADroite, vue]);
-  const chat = <SimChatIA parametres={parametres} appliquer={appliquer} contexte={contexteIA} session={session.current} />;
+  // Une question venue de l'invitation : elle va au seul chat affiché (la colonne sur ordinateur, le bloc au téléphone),
+  // jamais aux deux, sinon l'IA serait appelée deux fois.
+  const [demande, setDemande] = useState(null);
+  const surOrdi = () => typeof window === "undefined" || !window.matchMedia || window.matchMedia("(min-width: 768px)").matches;
+  const demanderIA = (texte) => { setDemande({ id: Date.now(), texte, ordi: surOrdi() }); onVue("ia"); };
+  const chat = <SimChatIA parametres={parametres} appliquer={appliquer} contexte={contexteIA} session={session.current} demande={demande && !demande.ordi ? demande : null} />;
   // Sur ordinateur, l'IA est une colonne pleine hauteur à gauche, à côté de la barre, comme le chat des dossiers ; la page
   // se pousse vers la droite (html.k-chat-simulateur, index.css). Elle reste montée : le fil se retrouve en revenant sur IA.
   const ia = vue === "ia";
@@ -105,13 +111,14 @@ export default function SimulateurCadre({ rail, compact = false, railOuvert = fa
     <aside aria-label="IA du simulateur" aria-hidden={!ia} inert={ia ? undefined : ""}
       className={`k-colonne-chat-simulateur fixed bottom-0 top-0 z-30 hidden border-r border-trait bg-transparent transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] md:block ${ia ? "translate-x-0 opacity-100" : "pointer-events-none -translate-x-4 opacity-0"}`}
       style={{ left: "var(--k-rail-largeur, 88px)", width: "var(--k-chat-simulateur, 420px)" }}>
-      <SimChatIA pleinePage parametres={parametres} appliquer={appliquer} contexte={contexteIA} session={session.current} onFermer={() => onVue(vueAvantIA.current)} />
+      <SimChatIA pleinePage parametres={parametres} appliquer={appliquer} contexte={contexteIA} session={session.current} onFermer={() => onVue(vueAvantIA.current)} demande={demande?.ordi ? demande : null} />
     </aside>,
     document.body,
   );
   return (
     <div className={`${className} ${titreAGauche ? "k-sim-titre-haut" : ""}`}>
       {colonne}
+      {invitationIA && <InvitationIA actif chatOuvert={ia} onDemande={demanderIA} />}
       <BandeauObservation noms={observe} />
       <div data-zone="listes" className="k-sim flex min-h-0 items-stretch gap-4">
         {!compact && (

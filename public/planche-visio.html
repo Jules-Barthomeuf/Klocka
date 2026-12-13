@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Panneau visio · planche</title>
+<!--
+  La planche des écrans de l'appel de stratégie (12 déc. 2026, Jules : « une page avec les écrans, avant, pendant et les
+  différents écrans après l'appel ; naviguer entre les étapes et dans chaque écran »). Ouverte dans un cadre par
+  /PlancheVisio (src/pages/PlancheVisio.jsx), avec ?etape=avant|pendant|pause|preparation|apres|recu.
+
+  Le VRAI panneau de l'extension (extensions/klocka/visio.js, servi par server/routes/planche-visio.js) tourne ici, sur
+  un fond de visio dessiné. À la place de l'extension, une fausse (window.chrome ci-dessous) ; à la place du serveur, un
+  faux qui rejoue un appel de stratégie écrit d'avance (APPEL) : ni IA, ni Twenty, ni mail, rien n'est enregistré.
+  Seul le questionnaire est lu pour de vrai (GET /api/visio/questionnaire), pour que les questions soient celles du jour.
+-->
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0c0c; font-family: Inter, system-ui, sans-serif; color: #e8e8e6; overflow: hidden; }
+  .visio { position: absolute; inset: 0 440px 0 0; display: grid; grid-template-rows: 1fr 72px; }
+  .tuiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 18px; }
+  .tuile { position: relative; border-radius: 16px; background: #1d1f1e; display: grid; place-items: center; }
+  .rond { width: 112px; height: 112px; border-radius: 50%; display: grid; place-items: center; font-size: 40px; color: #fff; }
+  .nom { position: absolute; left: 14px; bottom: 12px; font-size: 14px; color: #d8d8d6; }
+  .barre { display: flex; align-items: center; justify-content: center; gap: 12px; }
+  .bouton { width: 44px; height: 44px; border-radius: 50%; background: #2a2c2b; }
+  .bouton.rouge { width: 64px; border-radius: 22px; background: #c8463c; }
+  @media (max-width: 900px) { .visio { inset: 0 0 0 0; opacity: .35; } }
+</style>
+</head>
+<body>
+<div class="visio" aria-hidden="true">
+  <div class="tuiles">
+    <div class="tuile"><span class="rond" style="background:#4b5bd6">P</span><span class="nom">Paul De Zulueta</span></div>
+    <div class="tuile"><span class="rond" style="background:#2f7d6d">TG</span><span class="nom">Thomas Garnier</span></div>
+  </div>
+  <div class="barre"><span class="bouton"></span><span class="bouton"></span><span class="bouton rouge"></span><span class="bouton"></span></div>
+</div>
+<script>
+(() => {
+  const ETAPE = new URLSearchParams(location.search).get("etape") || "avant";
+  const ID = "planche";
+  const CLE = `visio_seance:${location.host}${location.pathname}`;
+  const attendre = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  const auj = new Date();
+  const iso = (d) => d.toISOString();
+
+  // --- L'appel écrit d'avance : un appel de stratégie, client signé. `codes` : ce que la réplique du client répond. ----
+  const APPEL = [
+    { qui: "paul", texte: "Bonjour Thomas, c'est Paul. Merci pour ce créneau. Maintenant que le mandat est signé, on définit ensemble votre stratégie. Vous m'entendez bien ?" },
+    { qui: "client", texte: "Oui, très bien, bonjour Paul. J'ai une petite heure, ça devrait aller." },
+    { qui: "paul", texte: "Parfait. Votre situation a-t-elle changé depuis notre premier échange ? Et la structure, nom propre ou SCI, c'est tranché ?" },
+    { qui: "client", texte: "Rien n'a changé, toujours médecin généraliste à Lyon, en libéral. Pour la structure, c'est décidé : une SCI à l'IS, mon comptable la crée en janvier. J'ai déjà deux appartements loués à Lyon, pas de SCPI. Le bien n'a pas besoin d'être près de chez moi.",
+      codes: { P1: ["Médecin généraliste libéral à Lyon, situation inchangée", "toujours médecin généraliste à Lyon, en libéral"], P2: ["SCI à l'IS, créée en janvier par son comptable", "une SCI à l'IS, mon comptable la crée en janvier"], P3: ["Deux appartements loués à Lyon, pas de SCPI", "J'ai déjà deux appartements loués à Lyon, pas de SCPI"], P5: ["La proximité ne compte pas", "Le bien n'a pas besoin d'être près de chez moi"] } },
+    { qui: "paul", texte: "Très bien. Parlons franchement : qu'est-ce qui vous inquiète le plus dans ce projet ?" },
+    { qui: "client", texte: "Honnêtement, que le locataire parte et que je me retrouve avec un local vide et un crédit à payer. Un confrère a acheté des murs à Saint-Étienne, la boutique a fermé, il a mis deux ans à relouer. Ça m'a refroidi.",
+      codes: { K1: ["Le départ du locataire : un local vide avec un crédit à payer", "que le locataire parte et que je me retrouve avec un local vide et un crédit à payer"], K2: ["Un confrère a mis deux ans à relouer des murs à Saint-Étienne", "il a mis deux ans à relouer. Ça m'a refroidi"] } },
+    { qui: "paul", texte: "Je comprends. Qu'est-ce qui vous rassurerait avant de faire une offre ? Et sur notre façon de travailler, vous avez des doutes ?" },
+    { qui: "client", texte: "Voir les bilans du locataire sur trois ans, et visiter le local moi-même. Sur votre méthode, pas de doute, je veux juste savoir quand vos honoraires tombent.",
+      codes: { K3: ["Les bilans du locataire sur trois ans, et une visite", "Voir les bilans du locataire sur trois ans, et visiter le local moi-même"], K4: ["Aucun doute sur la méthode ; veut savoir quand les honoraires sont dus", "je veux juste savoir quand vos honoraires tombent"] } },
+    { qui: "paul", texte: "Ils ne sont dus qu'à l'acte, chez le notaire. Pourquoi les murs maintenant, et qu'est-ce qui compte le plus pour vous ?" },
+    { qui: "client", texte: "Je prépare ma retraite, et je suis lassé des locataires en résidentiel. Le revenu d'abord, la sécurité ensuite. Je garderai le bien au moins quinze ans, j'aimerais en avoir deux d'ici trois ans. Réussi, c'est un loyer qui tombe tous les mois sans que j'y pense.",
+      codes: { O1: ["Préparer la retraite, lassé du résidentiel", "Je prépare ma retraite, et je suis lassé des locataires en résidentiel"], O2: ["Revenu d'abord, puis sécurité", "Le revenu d'abord, la sécurité ensuite"], O3: ["Au moins quinze ans", "Je garderai le bien au moins quinze ans"], O4: ["Deux biens d'ici trois ans", "j'aimerais en avoir deux d'ici trois ans"], O5: ["Un loyer qui tombe chaque mois sans souci", "un loyer qui tombe tous les mois sans que j'y pense"] } },
+    { qui: "paul", texte: "Décrivez-moi le bien que vous seriez content d'acheter demain. Et celui que vous refuseriez, même à bon prix ?" },
+    { qui: "client", texte: "Une pharmacie ou un cabinet médical en centre-ville de Lyon, bail récent. Je refuse la restauration et les bars, trop de rotation. Des deux biens envoyés, la boulangerie me plaisait, l'opticien de Villefranche non, ville trop petite. Je peux lâcher un peu de rendement si l'emplacement est top.",
+      codes: { J1: ["Pharmacie ou cabinet médical, centre de Lyon, bail récent", "Une pharmacie ou un cabinet médical en centre-ville de Lyon, bail récent"], J2: ["Restauration et bars", "Je refuse la restauration et les bars, trop de rotation"], J3: ["La boulangerie lui plaisait ; l'opticien de Villefranche non (ville trop petite)", "la boulangerie me plaisait, l'opticien de Villefranche non"], J4: ["Un peu de rendement contre un très bon emplacement", "Je peux lâcher un peu de rendement si l'emplacement est top"] } },
+    { qui: "paul", texte: "Côté financement : budget frais compris, apport, et où en est la banque ?" },
+    { qui: "client", texte: "650 000 euros maximum, frais compris. 120 000 d'apport, disponibles tout de suite. Le Crédit Mutuel m'a donné un accord de principe la semaine dernière. Le loyer doit couvrir la mensualité. Et je n'ai rien à vendre avant.",
+      codes: { F1: ["650 000 € frais compris, au plus", "650 000 euros maximum, frais compris"], F2: ["120 000 €, disponibles tout de suite", "120 000 d'apport, disponibles tout de suite"], F3: ["Crédit, accord de principe du Crédit Mutuel", "Le Crédit Mutuel m'a donné un accord de principe"], F4: ["Le loyer doit couvrir la mensualité", "Le loyer doit couvrir la mensualité"], F5: ["Aucune condition préalable", "je n'ai rien à vendre avant"] } },
+    { qui: "paul", texte: "Les critères maintenant : zones, rendement minimum, activités, locataire, emplacement, bail ?" },
+    { qui: "client", texte: "Lyon et Villeurbanne d'abord, Annecy pourquoi pas, pas Saint-Étienne. Pas sous 6,5 % brut. Santé, alimentaire, services. Une enseigne nationale de préférence, en centre-ville, plus de 50 000 habitants. Six ans de bail restant au moins. Ni travaux ni local vide. Et une copropriété avec de gros travaux votés, c'est non.",
+      codes: { C1: ["Lyon, Villeurbanne, Annecy ; pas Saint-Étienne", "Lyon et Villeurbanne d'abord, Annecy pourquoi pas, pas Saint-Étienne"], C2: ["6,5 % brut", "Pas sous 6,5 % brut"], C3: ["Santé, alimentaire, services", "Santé, alimentaire, services"], C4: ["Enseigne nationale", "Une enseigne nationale de préférence"], C5: ["Centre-ville, plus de 50 000 habitants", "en centre-ville, plus de 50 000 habitants"], C6: ["Six ans au moins", "Six ans de bail restant au moins"], C7: ["Ni travaux ni local vacant", "Ni travaux ni local vide"], C8: ["Copropriété avec gros travaux votés", "une copropriété avec de gros travaux votés, c'est non"] } },
+    { qui: "paul", texte: "Vous avez déjà acheté des murs ? Si le locataire partait dans deux ans ? Et entre 8 % dans une petite ville et 5,5 % en plein centre ?" },
+    { qui: "client", texte: "Jamais de murs. Un départ au bout de deux ans, je le vivrais mal, d'où l'enseigne. Je prends le 5,5 % en centre, sans hésiter. Et envoyez-moi peu de biens, mais très triés.",
+      codes: { E1: ["Jamais acheté de murs", "Jamais de murs"], E2: ["Il le vivrait mal", "je le vivrais mal, d'où l'enseigne"], E3: ["L'emplacement : 5,5 % en centre", "Je prends le 5,5 % en centre, sans hésiter"], E4: ["Peu de biens, très triés", "envoyez-moi peu de biens, mais très triés"] } },
+    { qui: "paul", texte: "Qui décide avec vous, en combien de temps pouvez-vous vous positionner, et pour quand visez-vous l'achat ?" },
+    { qui: "client", texte: "Ma femme et mon comptable. Je réponds en 48 heures. J'aimerais avoir acheté avant juin 2027. Écrivez-moi sur WhatsApp, un point toutes les deux semaines.",
+      codes: { D1: ["Sa femme et son comptable", "Ma femme et mon comptable"], D2: ["48 heures", "Je réponds en 48 heures"], D3: ["Avant juin 2027", "J'aimerais avoir acheté avant juin 2027"], D5: ["WhatsApp, un point toutes les deux semaines", "Écrivez-moi sur WhatsApp, un point toutes les deux semaines"] } },
+    { qui: "paul", texte: "Si je résume : SCI à l'IS, 650 000 frais compris, santé ou alimentaire en centre de Lyon, enseigne, 6,5 % minimum, six ans de bail. Je vous envoie trois biens vendredi 18, vous m'envoyez l'accord de principe et les statuts. Je crée le groupe WhatsApp ?" },
+    { qui: "client", texte: "C'est exactement ça. Oui pour le groupe, et je vous envoie les documents demain. Merci Paul, bonne journée.",
+      codes: { N1: ["Stratégie reformulée, confirmée par le client", "C'est exactement ça"], N2: ["Paul envoie trois biens vendredi 18 décembre", "Je vous envoie trois biens vendredi 18"], N3: ["Accord de principe et statuts de la SCI, envoyés demain", "je vous envoie les documents demain"], N4: ["Oui, groupe à créer", "Oui pour le groupe"] } },
+    { qui: "paul", texte: "Merci Thomas, à vendredi." },
+  ];
+  const confiance = { F1: "haute", C2: "haute", P2: "haute" };
+  const reponsesJusqua = (n) => {
+    const r = {};
+    APPEL.slice(0, n).forEach((x) => { for (const [code, [valeur, citation]] of Object.entries(x.codes || {})) r[code] = { etat: "repondu", valeur, citation, confiance: confiance[code] || "haute", le: iso(auj) }; });
+    return r;
+  };
+  const RESSENTI = {
+    R1: { etat: "repondu", valeur: "En confiance, prêt à se positionner vite", citation: "", confiance: "moyenne" },
+    R2: { etat: "repondu", valeur: "Confirmé : accord de principe", citation: "", confiance: "haute" },
+    R3: { etat: "repondu", valeur: "Animé sur la santé et le centre de Lyon ; hésite sur Annecy", citation: "", confiance: "moyenne" },
+    R4: { etat: "repondu", valeur: "La peur de la vacance, à rassurer par l'enseigne et les bilans", citation: "", confiance: "moyenne" },
+    R5: { etat: "repondu", valeur: "4", citation: "", confiance: "moyenne" },
+  };
+  const f = (valeur, source, citation = null) => ({ valeur, citation, confiance: "haute", source });
+  const FICHE = {
+    structure: f("SCI IS", "P2", "une SCI à l'IS"), budget_max: f(650000, "F1", "650 000 euros maximum, frais compris"), apport: f(120000, "F2"),
+    financement: f("crédit accordé", "F3", "accord de principe"), zones: f(["Lyon", "Villeurbanne", "Annecy"], "C1"), zones_exclues: f(["Saint-Étienne"], "C1"),
+    rendement_min: f(6.5, "C2"), activites: f(["santé", "alimentaire", "services"], "C3"), activites_exclues: f(["restauration", "bars"], "C3"),
+    locataire: f("enseigne", "C4"), bail_min: f(6, "C6"), objectif: f("revenu", "O2"), arbitrage: f("emplacement", "E3"),
+    craintes: f("Le départ du locataire et un local vide avec le crédit à payer", "K1"), rassure: f("Les bilans du locataire sur trois ans, une visite", "K3"),
+    projets_voulus: f("Pharmacie ou cabinet médical en centre de Lyon, bail récent", "J1"), projets_refuses: f("Restauration, bars, petites villes", "J2"),
+    compromis: f("Un peu de rendement contre un très bon emplacement", "J4"), decideurs: f("Sa femme et son comptable", "D1"), achat_avant: f("Juin 2027", "D3"),
+    maturite: f("en confiance", "R1"), confiance: f(4, "R5"), prochaine_action: f("Envoyer trois biens", "N2"), date_prochaine_action: f("2026-12-18", "N2"),
+  };
+  const FIN = {
+    resume: "Médecin à Lyon, 45 ans, achète en SCI à l'IS (créée en janvier). 650 000 € frais compris, 120 000 € d'apport, accord de principe du Crédit Mutuel. Veut de la santé ou de l'alimentaire en centre de Lyon, une enseigne, 6,5 % brut et six ans de bail au moins. Sa crainte : la vacance. Achat visé avant juin 2027.",
+    raisonnement: [
+      "La stratégie est nette : SCI à l'IS, 650 k€ frais compris, financement confirmé par un accord de principe.",
+      "Sa vraie crainte est la vacance : je mets l'enseigne et les bilans sur trois ans au cœur des biens à lui envoyer.",
+      "Il préfère l'emplacement au rendement : je garde 6,5 % comme plancher, mais le centre de Lyon passe avant.",
+      "Toutes les questions indispensables ont une réponse : rien à compléter.",
+    ],
+    contact: { email: "thomas.garnier@exemple.fr", telephone: "06 12 34 56 78" },
+    pour_mandataires: "Investisseur privé, 650 k€ frais compris : murs de santé ou d'alimentaire en centre de Lyon ou Villeurbanne, enseigne, 6,5 % brut minimum, bail de six ans au moins.",
+    propositions: {
+      mail: { objet: "Votre stratégie d'investissement", corps: "Bonjour Thomas,\n\nMerci pour notre échange de ce matin. Voici la stratégie que nous avons arrêtée ensemble : des murs de santé ou d'alimentaire en centre de Lyon ou Villeurbanne, loués à une enseigne, avec au moins six ans de bail et 6,5 % brut, pour 650 000 € frais compris, en SCI à l'IS.\n\nVotre crainte d'un local vide est légitime : chaque bien que je vous enverrai sera accompagné des bilans du locataire sur trois ans.\n\nJe vous envoie trois premiers biens vendredi 18 décembre. De votre côté, pouvez-vous me transmettre l'accord de principe du Crédit Mutuel et les statuts de la SCI ?\n\nBien à vous,\nPaul De Zulueta" },
+      relance: { titre: "Envoyer trois biens à Thomas Garnier", echeance: "2026-12-18", contexte: ["Santé ou alimentaire, centre de Lyon ou Villeurbanne, enseigne", "6,5 % brut minimum, six ans de bail au moins", "Joindre les bilans du locataire sur trois ans", "Recevoir l'accord de principe et les statuts de la SCI"] },
+    },
+  };
+  const RECU = [
+    { cle: "fiche", nom: "Fiche client", resultat: "Complétée dans Klocka" },
+    { cle: "twenty", nom: "Twenty CRM", resultat: "Contact mis à jour, note ajoutée" },
+    { cle: "mail", nom: "Email", resultat: "Envoyé à thomas.garnier@exemple.fr" },
+    { cle: "relance", nom: "Relance", resultat: "Vendredi 18 décembre, dans À faire" },
+  ];
+
+  // --- Le faux serveur : une séance en mémoire, dans l'état de l'étape. ---------------------------------------------
+  let S = null;
+  const debut = iso(new Date(Date.now() - 21 * 60000));
+  const base = (etat, extra = {}) => ({ id: ID, type: "decouverte", projets: [], etat, debut, fin: null, client_nom: "Thomas Garnier", client_id: null, plateforme: "meet",
+    reponses: {}, repliques: 0, lu_jusqua: 0, ressenti: null, fiche: null, resume: null, preparation_erreur: null, a_completer: [], pour_mandataires: null,
+    client_cree: null, appel_id: null, crm: null, raisonnement: [], propositions: null, contact: null, recu: null, twenty_existant: true, essai: false, ...extra });
+  const prete = () => base("a_valider", { fin: iso(auj), reponses: { ...reponsesJusqua(APPEL.length), ...RESSENTI }, repliques: APPEL.length, fiche: FICHE, ...FIN });
+  if (ETAPE === "pause") S = base("en_cours", { reponses: reponsesJusqua(14), repliques: 14 });
+  if (ETAPE === "preparation") S = { ...base("preparation", { reponses: reponsesJusqua(APPEL.length), repliques: APPEL.length }), _pret: Date.now() + 7000 };
+  if (ETAPE === "apres") S = prete();
+  if (ETAPE === "recu") S = { ...prete(), etat: "validee", recu: RECU, appel_id: "appel", client_id: "client" };
+  const vue = () => { const { _pret, _recues, ...v } = S; return v; };
+
+  async function serveur(chemin, methode, corps) {
+    await attendre(250);
+    const [route] = chemin.split("?");
+    if (route === "/api/visio/questionnaire") return (await fetch("/api/visio/questionnaire", { credentials: "include" })).json();
+    if (route === "/api/visio/agenda") return { evenement: { titre: "Appel de stratégie · Thomas Garnier", debut: iso(auj) }, client: { nom: "Thomas Garnier" } };
+    if (route === "/api/visio/clients") return { clients: [{ id: "client", nom: "Thomas Garnier" }] };
+    if (route === "/api/visio/avis") return { ok: true };
+    if (route === "/api/visio/essai/joue") return { essai: { id: "planche", nom: "Thomas Garnier", type: "decouverte" } };
+    if (route === "/api/visio/essai/planche/dialogue") {
+      const deja = (corps?.deja || []).length;
+      await attendre(500);
+      const morceau = APPEL.slice(deja, deja + (deja ? 12 : 6)).map(({ qui, texte }) => ({ qui, texte }));
+      return { ok: true, repliques: morceau, fin: deja + morceau.length >= APPEL.length };
+    }
+    if (route === "/api/visio/seances" && methode === "POST") { S = { ...base("en_cours"), _recues: 0 }; return { seance: vue() }; }
+    if (!S) return { error: "Visio introuvable." };
+    const action = route.replace(`/api/visio/seances/${ID}`, "");
+    if (action === "" && methode === "GET") {
+      if (S.etat === "preparation" && Date.now() >= (S._pret || 0)) S = prete();
+      return { seance: vue() };
+    }
+    if (action === "/repliques") {
+      // La lecture en direct : chaque réplique du client coche ses questions (dans l'ordre de l'appel écrit).
+      const avant = S._recues || 0;
+      S._recues = avant + (corps?.repliques || []).length;
+      const n = Math.min(S._recues, APPEL.length);
+      const anciennes = new Set(Object.keys(S.reponses));
+      S.reponses = reponsesJusqua(n);
+      S.repliques = n;
+      S.lu_jusqua = Math.max(S.lu_jusqua || 0, ...(corps?.repliques || []).map((x) => Number(x.n) || 0));
+      return { seance: vue(), changes: Object.keys(S.reponses).filter((c) => !anciennes.has(c)) };
+    }
+    if (action === "/transcription") return { repliques: APPEL.slice(0, S.repliques || APPEL.length).map(({ qui, texte }, n) => ({ n: n + 1, qui, texte })) };
+    if (action === "/client") { S.client_nom = corps?.client_nom || S.client_nom; return { seance: vue() }; }
+    if (action === "/terminer") { S = { ...S, etat: "preparation", _pret: Date.now() + 6000, reponses: reponsesJusqua(APPEL.length) }; return { seance: vue() }; }
+    if (action === "/assistant") {
+      await attendre(900);
+      const m = String(corps?.message || "");
+      const decision = { reponse: "C'est noté, je l'ajoute à la fiche.", cocher: [], decocher: [] };
+      if (/pas de mail|sans mail/i.test(m)) { decision.decocher.push("mail"); decision.reponse = "D'accord, pas de mail : je décoche l'email."; }
+      else if (/lundi|mardi|mercredi|jeudi|vendredi/i.test(m)) decision.reponse = "Entendu, je déplace la relance à ce jour-là.";
+      else if (/valide/i.test(m)) { decision.reponse = "Je valide."; decision.valider = true; }
+      return { decision, seance: vue() };
+    }
+    if (action === "/valider") {
+      await attendre(1200);
+      const a = corps?.actions || {};
+      const recu = RECU.filter((l) => l.cle === "fiche" || (l.cle === "twenty" && a.twenty) || (l.cle === "mail" && a.mail?.on) || (l.cle === "relance" && a.relance?.on));
+      S = { ...S, etat: "validee", recu, client_nom: corps?.client_nom || S.client_nom };
+      return { seance: vue(), client: { id: "client", nom: S.client_nom }, nouveau: false, crm: null, recu };
+    }
+    if (action === "/abandonner") { S = { ...S, etat: "abandonnee" }; return { seance: vue() }; }
+    return { error: "Pas dans la planche." };
+  }
+
+  // --- La fausse extension : messages, stockage, son. ----------------------------------------------------------------
+  const ecouteurs = [];
+  const store = {};
+  if (S) store[CLE] = { id: ID, cumulMs: 21 * 60000 };
+  const port = () => ({ postMessage() {}, disconnect() {}, onMessage: { addListener() {} }, onDisconnect: { addListener() {} } });
+  window.__klockaPlanche = { plateforme: "meet", joue: ETAPE === "pendant" ? "strategie" : null };
+  window.chrome = {
+    runtime: {
+      sendMessage: async (msg) => (msg?.quoi === "visio:api" ? serveur(msg.chemin, msg.methode || "GET", msg.corps) : {}),
+      getURL: (p = "") => `${location.origin}/api/planche-visio/ext/${p}`,
+      onMessage: { addListener: (fn) => ecouteurs.push(fn) },
+      connect: port,
+    },
+    storage: {
+      local: {
+        get: async (k) => { const l = k == null ? Object.keys(store) : [].concat(k); return Object.fromEntries(l.filter((x) => x in store).map((x) => [x, store[x]])); },
+        set: async (o) => { Object.assign(store, o); },
+        remove: async (k) => { for (const x of [].concat(k)) delete store[x]; },
+      },
+      onChanged: { addListener() {} },
+    },
+  };
+
+  const charger = (f) => new Promise((ok, ko) => { const s = document.createElement("script"); s.src = `/api/planche-visio/ext/${f}`; s.onload = ok; s.onerror = () => ko(new Error(f)); document.body.append(s); });
+  (async () => {
+    try {
+      for (const f of ["apparence.js", "etoiles.js", "visio.js"]) await charger(f);
+      // Avant l'appel : le panneau s'ouvre comme au clic sur « Appel de stratégie » dans l'extension.
+      if (ETAPE === "avant") { await attendre(150); for (const fn of ecouteurs) fn({ quoi: "visio:ouvrir", type: "decouverte" }, {}, () => {}); }
+    } catch (e) {
+      document.body.insertAdjacentHTML("beforeend", `<p style="position:fixed;inset:auto 0 40% 0;text-align:center;color:#e8746a">Le panneau n'a pas pu se charger (${e.message}). Connecte-toi à Klocka en admin.</p>`);
+    }
+  })();
+})();
+</script>
+</body>
+</html>

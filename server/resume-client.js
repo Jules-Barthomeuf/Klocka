@@ -67,15 +67,14 @@ const SCHEMA = {
     inquietudes: { type: 'array', items: { type: 'string' }, description: 'Ses inquiétudes probables, une par élément, courtes (prix, locataire, financement…).' },
     interet: { type: 'string', enum: ['froid', 'tiède', 'chaud'] },
     pourquoi_interet: { type: 'string', description: "Une phrase : ce qui fonde ce niveau d'intérêt." },
-    accroche: { type: 'string', description: "La phrase pour ouvrir l'appel avec lui, au vouvoiement, naturelle, sans dire qu'on a vu son écran." },
   },
-  required: ['resume', 'inquietudes', 'interet', 'pourquoi_interet', 'accroche'],
+  required: ['resume', 'inquietudes', 'interet', 'pourquoi_interet'],
 };
 
 export function consigne(dossier) {
   return `Tu aides un conseiller de Klocka (investissement en murs commerciaux) à comprendre un client avant de l'appeler.
 Voici ce que le client a fait sur la plateforme. Lis ses questions mot pour mot : ce qu'il demande et ce qu'il teste (baisser le prix, monter l'apport, simuler une vacance) dit ce qui l'inquiète. Le temps passé et les retours disent son intérêt.
-Analyse en français, concret, sans jargon. Écris « probablement » quand tu déduis. N'invente rien qui ne soit pas dans le dossier. L'accroche ne doit jamais laisser deviner qu'on a suivi ses visites : elle part d'un sujet naturel pour un conseiller.
+Analyse en français, concret, sans jargon. Écris « probablement » quand tu déduis. N'invente rien qui ne soit pas dans le dossier.
 
 ${dossier}`;
 }
@@ -104,7 +103,6 @@ export async function resumer(par, { admin = null, forcer = false } = {}) {
     inquietudes: (Array.isArray(r.inquietudes) ? r.inquietudes : []).map((x) => String(x).slice(0, 160)).slice(0, 6),
     interet: ['froid', 'tiède', 'chaud'].includes(r.interet) ? r.interet : null,
     pourquoi_interet: String(r.pourquoi_interet || '').slice(0, 300),
-    accroche: String(r.accroche || '').slice(0, 400),
   };
   const fait = garde ? Records.update(ENTITE, garde.id, champs) : Records.create(ENTITE, champs);
   return { ok: true, ...fait, a_jour: true };

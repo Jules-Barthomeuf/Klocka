@@ -437,7 +437,7 @@ export async function annoncer() {
   for (const q of Records.list(ENTITE).filter((x) => x.etat === 'ouverte' && x.annonce !== cleAnnonce(x))) {
     const cle = cleAnnonce(q);
     const quoi = `${q.agence || q.agent || 'Un appel'} : ${q.motifs.map((m) => MOTIFS[m].toLowerCase()).join(', ')}`;
-    notifier({ pour: q.par, titre: 'L\'Assistant Klocka a une question sur un de tes appels', texte: `${quoi}. L'écran enregistré t'attend sur le Dashboard.`, lien: '/Dashboard', cle: `question-appel:${q.id}:${cle}` });
+    notifier({ pour: q.par, titre: 'L\'Assistant Klocka a une question sur un de tes appels', texte: `${quoi}. L'écran enregistré t'attend sur le Dashboard.`, lien: '/TableauDeBord', cle: `question-appel:${q.id}:${cle}` });
     Records.update(ENTITE, q.id, { annonce: cle });
     n += 1;
   }

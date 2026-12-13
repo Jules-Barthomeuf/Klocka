@@ -99,7 +99,29 @@ export function appelEnAttente(user) {
   const k = bas(user?.email);
   const a = ATTENTES.get(k);
   if (!a || Date.now() - a.le > ATTENTE_MS) return null;
+  if (a.notif) return { notif: true, titre: a.titre, corps: a.corps || '', url: a.url || '/' };
   return { telephone: a.telephone, affiche: a.affiche, qui: a.qui, ...(a.sms ? { sms: true, texte: a.texte, titre: a.titre || null } : {}) };
+}
+
+// --- Une simple nouvelle pour l'équipe (11 déc. 2026, Jules : « lorsqu'un client se connecte à la plateforme, ça nous
+// met une notification sur le téléphone ») : à chaque membre de l'équipe dont un portable est relié ; un tap ouvre `url`.
+export async function notifierEquipe({ titre, corps = '', url = '/' }, { envoyer = fetch } = {}) {
+  const pars = [...new Set(Records.list(ABONNEMENTS).map((x) => x.par).filter(Boolean))];
+  let envoye = 0;
+  for (const par of pars) {
+    if (Records.findBy('User', 'email', par)?.role !== 'admin') continue;
+    envoye += (await notifierPersonne(par, { titre, corps, url }, { envoyer })).envoye;
+  }
+  return { ok: true, envoye };
+}
+
+/** Une nouvelle pour une personne, sur chacun de ses portables reliés (aucun : rien ne part). */
+export async function notifierPersonne(email, { titre, corps = '', url = '/' }, { envoyer = fetch } = {}) {
+  const user = { email: bas(email) };
+  const portables = portablesDe(user);
+  if (!user.email || !portables.length) return { ok: true, envoye: 0 };
+  ATTENTES.set(user.email, { notif: true, titre: net(titre, 120), corps: net(corps, 200), url: String(url || '/').slice(0, 300), le: Date.now() });
+  return pousser(user, portables, envoyer);
 }
 
 // --- Les coordonnées par SMS après un appel (9 déc. 2026, Jules : « quand la transcription entend « envoyez-moi vos

@@ -81,6 +81,8 @@ export default function AdminSuggestions() {
   const [filtre, setFiltre] = useState("tous");
   const [zoom, setZoom] = useState(null);
   const [edition, setEdition] = useState(null); // { id, texte }
+  // Répondre à une remarque (12 déc. 2026, Jules) : l'auteur la voit en avis dans son app, et sur son portable s'il est relié.
+  const [reponse, setReponse] = useState(null); // { id, texte }
   const fichierRef = useRef(null);
   // Le micro : la dictée remplit le champ, on relit, on envoie.
   const { supporte: dicteeOk, ecoute, demarrer, arreter } = useDictee({ onTexte: (t) => setTexte(t) });
@@ -131,6 +133,11 @@ export default function AdminSuggestions() {
     onError: (e) => toast.error(e?.message || "Modification impossible"),
   });
 
+  const repondre = useMutation({
+    mutationFn: ({ id, texte }) => base44.request("POST", `/api/feedback/${id}/reponse`, { body: { texte } }),
+    onSuccess: (_r, v) => { setReponse(null); rafraichir(); toast.success(v.texte ? "Réponse envoyée : l'auteur la verra dans son app" : "Réponse retirée"); },
+    onError: (e) => toast.error(e?.message || "Réponse impossible"),
+  });
   const supprimer = useMutation({
     mutationFn: (id) => base44.entities.Suggestion.delete(id),
     onSuccess: rafraichir,
@@ -243,6 +250,22 @@ export default function AdminSuggestions() {
                       </p>
                     ) : null}
                     {r.prompt_correction && <PromptCorrection r={r} />}
+                    {reponse?.id === r.id ? (
+                      <div className="mt-2.5">
+                        <textarea autoFocus value={reponse.texte} placeholder="C'est bon, j'ai réglé le problème…" onChange={(e) => setReponse({ id: r.id, texte: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); repondre.mutate({ id: r.id, texte: reponse.texte.trim() }); } if (e.key === "Escape") setReponse(null); }} rows={Math.min(8, Math.max(2, reponse.texte.split("\n").length))} className="w-full resize-y rounded-[12px] border-0 bg-ctl px-3 py-2 text-[15px] leading-[22px] text-encre outline-none placeholder:text-brume focus:ring-1 focus:ring-inset focus:ring-bord-vif max-md:text-[16px]" />
+                        <div className="mt-2 flex items-center gap-1.5">
+                          <button type="button" onClick={() => repondre.mutate({ id: r.id, texte: reponse.texte.trim() })} disabled={repondre.isPending || (!reponse.texte.trim() && !r.reponse)} className="k-btn k-btn--principal !h-8 !px-3.5 !text-[14px] font-medium disabled:opacity-40">{reponse.texte.trim() ? "Envoyer" : "Retirer la réponse"}</button>
+                          <button type="button" onClick={() => setReponse(null)} className="k-btn k-btn--verre !h-8 !px-3.5 !text-[14px] font-medium">Annuler</button>
+                        </div>
+                      </div>
+                    ) : r.reponse?.texte ? (
+                      <button type="button" onClick={() => setReponse({ id: r.id, texte: r.reponse.texte })} className="relative mt-2.5 block w-full rounded-[12px] border-0 bg-ctl px-3 py-2 text-left" title="Modifier la réponse">
+                        <span className="block text-[13.5px] text-ardoise">Réponse de {r.reponse.nom}{r.reponse.le ? ` · ${quand(r.reponse.le)}` : ""} · {r.reponse_vue ? "vue" : "pas encore vue"}</span>
+                        <span className="mt-0.5 block whitespace-pre-wrap text-[15px] leading-[22px] text-encre">{r.reponse.texte}</span>
+                      </button>
+                    ) : (
+                      <button type="button" onClick={() => setReponse({ id: r.id, texte: "" })} className="relative mt-1.5 border-0 bg-transparent p-0 text-[13.5px] text-ardoise underline decoration-divider underline-offset-2 hover:text-encre">Répondre</button>
+                    )}
                     <p className="m-0 mt-1.5 flex flex-wrap items-center gap-x-2 text-[13.5px] text-ardoise">
                       <span>{r.client_name || r.client_email}{r.created_date ? ` · ${quand(r.created_date)}` : ""}</span>
                       {/* D'où part la remarque : « ça ne marche pas » ne dit

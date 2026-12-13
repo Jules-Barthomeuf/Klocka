@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ArrowUp, ChevronLeft, Loader2, RotateCcw } from "lucide-react";
+import { ArrowUp, ChevronRight, Loader2, RotateCcw } from "lucide-react";
 import AvatarAK from "@/components/AvatarAK";
 import { base44 } from "@/api/base44Client";
 import { calculerTableauAnnuel } from "@/components/simulator/CalculFinancier";
@@ -13,7 +13,7 @@ import { milliers, decimal } from "@/lib/chiffres";
 
 // L'accueil (10 déc. 2026, Jules) : une phrase neutre, « on le sent qu'on va se faire surveiller » ; les questions
 // toutes prêtes portent les inquiétudes courantes, puis des hypothèses à tester.
-const EXEMPLES = [
+export const EXEMPLES = [
   "Et si le locataire part ?",
   "Et si on négocie 10 % ?",
   "Simule 10 mois de vacance tous les 5 ans",
@@ -68,7 +68,8 @@ export function accroche(avant, apres) {
   };
 }
 
-export default function SimChatIA({ parametres, appliquer, onFermer = null, pleinePage = false, contexte = null, session = null }) {
+/** `demande` : { id, texte } venu de l'invitation (InvitationIA) ; envoyé une fois par id. */
+export default function SimChatIA({ parametres, appliquer, onFermer = null, pleinePage = false, contexte = null, session = null, demande = null }) {
   const [messages, setMessages] = useState([]);
   const [texte, setTexte] = useState("");
   const [enCours, setEnCours] = useState(false);
@@ -116,6 +117,13 @@ export default function SimChatIA({ parametres, appliquer, onFermer = null, plei
     }
   };
 
+  const demandeEnvoyee = useRef(null);
+  useEffect(() => {
+    if (!demande?.texte || demandeEnvoyee.current === demande.id) return;
+    demandeEnvoyee.current = demande.id;
+    envoyer(demande.texte);
+  }, [demande?.id]);
+
   const defaire = (i) => {
     const m = messages[i];
     if (!m?.annuler) return;
@@ -129,11 +137,10 @@ export default function SimChatIA({ parametres, appliquer, onFermer = null, plei
   return (
     <div className={`flex flex-col ${pleinePage ? "h-full" : "min-h-[420px]"}`}>
       {onFermer && (
-        <div className="flex h-20 flex-none items-center justify-between px-6">
+        <div className="flex h-20 flex-none items-center justify-end px-6">
           <button type="button" onClick={onFermer} className="inline-flex items-center gap-1.5 text-[15px] text-craie hover:text-encre" style={{ background: "transparent" }}>
-            <ChevronLeft className="h-4 w-4" /> Revenir au simulateur
+            Fermer <ChevronRight className="h-4 w-4" />
           </button>
-          <span className="text-[13px] text-ardoise">IA du simulateur</span>
         </div>
       )}
       <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 pb-4 pt-2">

@@ -63,7 +63,7 @@ export default function PlancheAutres() {
   return (
     <div className="mx-auto flex w-full max-w-[1100px] flex-col gap-7 px-6 py-8 max-md:px-4">
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-4">
-        <a href="/Dashboard" className="grid h-9 w-9 place-items-center rounded-full text-ardoise hover:text-encre" aria-label="Retour"><ArrowLeft className="h-4 w-4" /></a>
+        <a href="/TableauDeBord" className="grid h-9 w-9 place-items-center rounded-full text-ardoise hover:text-encre" aria-label="Retour"><ArrowLeft className="h-4 w-4" /></a>
         <h1 className="m-0 text-[24px] font-normal leading-[1.2] tracking-[-0.01em] text-encre">Permis de construire</h1>
         <span className="justify-self-end text-[13px] text-ardoise">{enLecture ? <span className="inline-flex items-center gap-1.5"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Lecture de {enLecture} document{enLecture > 1 ? "s" : ""}</span> : "Tout est lu"}</span>
       </div>

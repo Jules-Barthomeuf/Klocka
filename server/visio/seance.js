@@ -21,6 +21,7 @@ const MODELE_RAPIDE = MODELE_LEGER;
 const ECART_MIN_MS = 4000;
 const NOUVEAU_MIN = 25;
 const COURT_MAX_MS = 5000;
+const ESSAI_ECART_MS = 2000;
 const CONFIANCES = ['haute', 'moyenne', 'basse'];
 const PLATEFORMES = ['meet', 'teams'];
 // Deux sortes de visio (29 nov. 2026, Jules : « pas forcément que le questionnaire de découverte ; il faut que ça serve aux
@@ -109,8 +110,10 @@ export function aRelire(s, { maintenant = new Date(), force = false } = {}) {
   if (!nouvelles.length) return false;
   if (force) return true;
   const longueur = nouvelles.reduce((t, r) => t + r.texte.length, 0);
-  if (longueur < NOUVEAU_MIN && maintenant - new Date(nouvelles.at(-1).t) < COURT_MAX_MS) return false;
-  return !s.lu_le || maintenant - new Date(s.lu_le) >= ECART_MIN_MS;
+  // L'essai joué va vite (12 déc. 2026, Jules : « en trente secondes, toutes les questions remplies ») : une relecture
+  // toutes les deux secondes au plus, sans attendre la suite d'un bout court.
+  if (!s.essai && longueur < NOUVEAU_MIN && maintenant - new Date(nouvelles.at(-1).t) < COURT_MAX_MS) return false;
+  return !s.lu_le || maintenant - new Date(s.lu_le) >= (s.essai ? ESSAI_ECART_MS : ECART_MIN_MS);
 }
 
 // --- La lecture en direct --------------------------------------------------------
@@ -139,7 +142,7 @@ export const SCHEMA_SUIVI = {
 const resumeReponses = (reponses = {}) => Object.entries(reponses).map(([code, r]) => `${code} (${r.etat === 'repondu' ? 'répondu' : 'à creuser'}) : ${r.valeur}`).join('\n') || '(rien encore)';
 
 export function consigneSuivi({ avant, nouveau, reponses, client = 'le client' }) {
-  return `Tu suis en direct une visio de découverte entre Paul, conseiller chez Klocka, et ${client}, un investisseur qui veut acheter des murs de commerce loués. ${NOTE_KLOCKA}
+  return `Tu suis en direct un appel de stratégie entre Paul, conseiller chez Klocka, et ${client}, un investisseur qui a signé avec Klocka et veut acheter des murs de commerce loués : on définit sa stratégie, ses doutes et ses craintes, les projets qu'il veut et ceux qu'il ne veut pas. ${NOTE_KLOCKA}
 
 Le questionnaire de Paul (★ = indispensable) :
 ${enTexte(SUIVIES)}
@@ -272,7 +275,7 @@ const dateOk = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) && !Number.is
 
 export function consigneFin({ transcription: t, reponses, ressenti, client = 'le client', aujourdhui = new Date(), paul = 'Paul' }) {
   const fiche = FICHE_SORTIE.map((f) => `${f.cle} (${f.libelle}, d'après ${f.source}${f.options ? ` ; l'une de : ${f.options.join(' / ')}` : ''})`).join('\n');
-  return `Voici une visio de découverte entière entre Paul, conseiller chez Klocka (investissement en murs commerciaux loués), et ${client}, un investisseur. ${NOTE_KLOCKA}
+  return `Voici un appel de stratégie entier entre Paul, conseiller chez Klocka (investissement en murs commerciaux loués), et ${client}, un investisseur qui a signé avec Klocka : on y définit sa stratégie, ses doutes et ses craintes, les projets qu'il veut et ceux qu'il ne veut pas. ${NOTE_KLOCKA}
 
 Le questionnaire de Paul (★ = indispensable) :
 ${enTexte(QUESTIONS)}
@@ -291,7 +294,7 @@ ${aDesLignesDePiece(t) ? `${NOTE_PIECE}\n\n` : ''}1. reponses : toutes les quest
 ${fiche}
 3. resume, coordonnées si dites, pour_mandataires.
 4. raisonnement : ce que tu as compris, en trois à cinq phrases courtes, comme tu le dirais à Paul.
-5. mail : le mail de suite que ${paul} enverrait au client ce soir (vouvoiement, ce qui a été convenu, la suite). Rien d'inventé : seulement ce qui s'est dit.
+5. mail : le mail que ${paul} enverrait au client ce soir : la stratégie convenue en quelques lignes (ce qu'on cherche, ce qu'on écarte), une réponse à la crainte principale s'il en a dit une, la suite. Vouvoiement. Rien d'inventé : seulement ce qui s'est dit.
 6. relance : la prochaine action de Paul. Nous sommes le ${jourDit(aujourdhui)} ; « jeudi prochain » se compte depuis cette date.
 Ne devine rien : une valeur non dite n'apparaît pas. Les montants en « k » sont des milliers d'euros. Un budget dit en fourchette : la borne haute pour budget_max.`;
 }
@@ -506,7 +509,7 @@ export function lectureDepuisFiche({ fiche = {}, reponses = {}, resume = null, c
   const [prenom, ...reste] = String(client_nom || '').trim().split(/\s+/).filter(Boolean);
   const bail = valeur(fiche, 'bail_min');
   const lignes = ficheEnLignes(fiche);
-  const resumeComplet = [resume, lignes.length ? `Fiche de découverte :\n${lignes.map((l) => `- ${l}`).join('\n')}` : null].filter(Boolean).join('\n\n');
+  const resumeComplet = [resume, lignes.length ? `Stratégie :\n${lignes.map((l) => `- ${l}`).join('\n')}` : null].filter(Boolean).join('\n\n');
   return {
     prenom: prenom || '', nom: reste.join(' '), email: contact?.email || '', telephone: contact?.telephone || '',
     fonction: rep(reponses, 'P1') || '', localisation: rep(reponses, 'P5') || '', patrimoine: rep(reponses, 'P3') || '',
@@ -522,9 +525,9 @@ export function lectureDepuisFiche({ fiche = {}, reponses = {}, resume = null, c
     situation: [rep(reponses, 'P1'), valeur(fiche, 'structure') ? `achète en ${valeur(fiche, 'structure')}` : null].filter(Boolean).join(' ; '),
     horizon: valeur(fiche, 'achat_avant') || rep(reponses, 'D3') || '',
     financement: [valeur(fiche, 'financement'), rep(reponses, 'F3')].filter(Boolean).join(' : '),
-    preferences: [valeur(fiche, 'locataire') ? `locataire : ${valeur(fiche, 'locataire')}` : null, rep(reponses, 'C5'), valeur(fiche, 'arbitrage') ? `préfère ${valeur(fiche, 'arbitrage')}` : null, rep(reponses, 'E4'), rep(reponses, 'D5')].filter(Boolean),
-    exclusions: [...enListe(valeur(fiche, 'zones_exclues')).map((z) => `zone : ${z}`), ...enListe(valeur(fiche, 'activites_exclues')).map((a) => `activité : ${a}`), rep(reponses, 'C8')].filter(Boolean),
-    points_attention: [valeur(fiche, 'decideurs') ? `décide avec : ${valeur(fiche, 'decideurs')}` : null, rep(reponses, 'R4'), rep(reponses, 'F5'), rep(reponses, 'D4')].filter(Boolean),
+    preferences: [valeur(fiche, 'projets_voulus') ? `veut : ${valeur(fiche, 'projets_voulus')}` : null, valeur(fiche, 'compromis') ? `compromis possibles : ${valeur(fiche, 'compromis')}` : null, valeur(fiche, 'locataire') ? `locataire : ${valeur(fiche, 'locataire')}` : null, rep(reponses, 'C5'), valeur(fiche, 'arbitrage') ? `préfère ${valeur(fiche, 'arbitrage')}` : null, rep(reponses, 'E4'), rep(reponses, 'D5')].filter(Boolean),
+    exclusions: [valeur(fiche, 'projets_refuses') ? `refuse : ${valeur(fiche, 'projets_refuses')}` : null, ...enListe(valeur(fiche, 'zones_exclues')).map((z) => `zone : ${z}`), ...enListe(valeur(fiche, 'activites_exclues')).map((a) => `activité : ${a}`), rep(reponses, 'C8')].filter(Boolean),
+    points_attention: [valeur(fiche, 'craintes') ? `craint : ${valeur(fiche, 'craintes')}` : null, valeur(fiche, 'rassure') ? `le rassurerait : ${valeur(fiche, 'rassure')}` : null, valeur(fiche, 'decideurs') ? `décide avec : ${valeur(fiche, 'decideurs')}` : null, rep(reponses, 'R4'), rep(reponses, 'F5'), rep(reponses, 'K4')].filter(Boolean),
     questions_ouvertes: a_completer.map((c) => PAR_CODE[c]?.question).filter(Boolean),
     prochaine_etape: valeur(fiche, 'prochaine_action') || '', date_prochaine_etape: valeur(fiche, 'date_prochaine_action') || '',
     pour_mandataires: pour_mandataires || '', statut: '', source: '', mandat_signe: '',
@@ -677,6 +680,8 @@ export function decouverteLisible(dec) {
   const reponses = dec.reponses || {};
   return {
     le: dec.le || null, par: dec.par || null, ressenti: dec.ressenti || null,
+    // Le titre sur la fiche : les visios d'avant le 12 déc. 2026 étaient des découvertes.
+    titre: String(dec.version || '').startsWith('strategie') ? 'APPEL DE STRATÉGIE' : 'DÉCOUVERTE',
     lignes: QUESTIONS.filter((q) => reponses[q.code]).map((q) => ({ code: q.code, titre: q.titre, indispensable: q.indispensable, etat: reponses[q.code].etat, valeur: reponses[q.code].valeur, citation: reponses[q.code].citation || null })),
     a_completer: (dec.a_completer || []).map((c) => ({ code: c, titre: PAR_CODE[c]?.titre || c })),
     fiche: ficheEnLignes(dec.fiche || {}),

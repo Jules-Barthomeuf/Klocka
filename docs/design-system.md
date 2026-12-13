@@ -2865,3 +2865,195 @@ en lignes (titre, client · par qui, date à droite) ; une ligne rouvre le proje
 - La colonne Notes du tableau du bien a la police des autres colonnes : 15 px, interligne 22 px, `encre`. La mention « écrite à la main » reste en 12,5 px.
 - La qualité de l'enseigne se note en cinq étoiles `ambre`, cliquables (`4/5` enregistré). Sans note, les étoiles de la signature calculée (nationale premium 5, nationale 4, régionale 3, indépendant 2) s'affichent pâles (`ambre/45`), avec la signature en 12,5 px `brume` dessous.
 - Tout en haut de la Pré-analyse, au-dessus de l'Emplacement, deux cartes `k-verre` côte à côte (une colonne au téléphone) : à gauche « Avis de l'analyste », un texte libre en 15 px `encre`, enregistré à la frappe, signé et daté en 12,5 px `brume` ; à droite « Source » (200 px), la vraie première page de la fiche en vignette de 112 px (`MiniaturePiece`, l'icône d'un document pour un texte collé), son nom dessous, qui ouvre le panneau « Fiche commerciale » au clic.
+
+**12 déc. 2026, Jules : le Suivi devient le tableau de bord des deals** (« un dashboard avec le suivi de tous les projets, les honoraires, pour tout rassembler »).
+- Sous les honoraires prévisionnels, au dessin de « Chiffres clés » de l'Analyse (bande entre deux filets `divider`, cases séparées d'un filet vertical, une sur deux teintée, libellé 14 `ardoise`, chiffre 26 en police de titre) : Encaissé, En cours si tout va au bout (avec « probable » au taux de réussite), Réussite après la LOI, Perdu (sous-ligne en `alerte`).
+- Dessous, une ligne en 13,5 : « Sur 12 mois », projets présentés, LOI, actes, et le taux de passage entre chaque, flèches `brume`.
+- Puis deux colonnes (1,5 / 1, une au téléphone), titres `.k-section-titre` : « À traiter » (lignes à filet `trait` : client 15 px, étape et dossier 12,5 `ardoise`, la menace la plus grave et « +n », honoraires à droite ; huit puis « Voir les n autres ») ; « Pourquoi on perd » (cause, barre fine `alerte`/60, nombre, honoraires ; « Cause à renseigner » en `ambre` mène à la liste des arrêtées) et « Clients à replacer » (bouton contour « Replacé »). Puis le kanban, titré « Les deals, étape par étape ».
+- Une menace urgente s'écrit en `alerte` ; une menace d'attention en `ardoise` avec le point `ambre` seul : les deux jetons ont la même teinte, la couleur du texte fait la hiérarchie. Même règle sur la carte du kanban (une ligne sous un filet `trait`) et dans la fiche.
+- Dans la fiche d'un deal en cours, « Sécuriser le deal » en tête de la colonne de gauche : les menaces dans un bloc `relief` rayon 14, Financement et PV d'AG en pilules (choisie : contour `menthe`, fond `menthe`/15), les trois échéances de la LOI en champs date, leur origine en 12 `brume`. Un deal arrêté montre à la place « Pourquoi c'est arrêté » (cause et un mot).
+
+### Le Dashboard de l'équipe (12 déc. 2026, Jules : « un tableau de bord pour savoir exactement quoi faire, consulter les derniers clients rentrés, leurs visios, leurs chiffres, objectifs » ; première version jugée « juste horrible », refaite le même jour)
+
+Une page qui rassemble ce qui existe, sans IA (`src/pages/DashboardEquipe.jsx`, `server/dashboard-equipe.js`, adresse
+`/Aujourdhui`, `/Dashboard` étant alors l'ancienne adresse de l'Assistant ; /Dashboard depuis le 13 déc.). Première entrée du menu de l'équipe, « Dashboard »
+(icône jauge), l'Assistant juste dessous ; ouverte une fois à chaque admin (`migrerDashboardEquipe`), Jules la ferme dans
+les Accès. Objectifs quitte la barre : le chiffre Présentations y mène.
+
+- **Titre « Dashboard » centré, rien dessous** (Jules : « mets Dashboard au centre, enlève le truc dessous »).
+- **La bande des chiffres**, au dessin de « Chiffres clés » (filets dessus et dessous, filet vertical entre les cases, une
+  sur deux teintée `encre/[0.03]`), dans l'ordre de Jules (même jour : « relance, tu peux enlever » ; plus de « / 8 ») :
+  **Honoraires**, **Deals en cours** (sous-titre : la part qui va à l'acte après la LOI), **Fiches reçues** (cette
+  semaine, la précédente), **Présentations** (idem). Un nombre seul, jamais de cible en « / n ». Libellé 14 `ardoise`,
+  chiffre DM Sans 32 (26 au téléphone), sous-titre 13 `ardoise`. Deux sur deux au téléphone.
+- **Honoraires = nos honoraires, pas ceux de Klocka** (13 déc. 2026, Jules : « le truc de 500 € par deal, plus 150 € si
+  on est co-leader, 350 € si on est leader ») : la prime de la personne sur chaque deal en cours ou finalisé, au barème du
+  Suivi (`PRIMES` de `server/suivi-transactions.js`, renvoyé en `honoraires.bareme`), le montant saisi à la main dans le
+  Suivi passant devant ; sous-titre « si tout va au bout · n € acquis ». Qui n'est pas dans l'équipe du Suivi voit le
+  total de l'équipe. Un clic ouvre « Mes honoraires » : les pilules de l'équipe (le sien d'abord, les autres au choix,
+  comme le Suivi), chaque deal (client et dossier, étape ou « Acquis » en `pos`, rôle et rang « Seul · 2e projet »,
+  prime), le total, et le barème en clair (seul, leader, co-leader ; montants dès le 6e projet ; un deal arrêté ne
+  rapporte rien). Un montant saisi différent du calcul se signale en tête. Un deal ouvre sa fiche dans le Suivi.
+- **Les cases mènent où l'on travaille** (13 déc. 2026, Jules) : **Deals en cours** ouvre une fenêtre large avec tout le
+  kanban, chaque colonne en entier (`TableauTransactions compact entier`), un deal ouvrant sa fiche dans le Suivi ;
+  **Fiches reçues** mène à la Mémoire, plus à Statistiques (« on va faire un truc de statistiques avancées de toute
+  façon »).
+- **Le kanban des deals à la place de « Maintenant »** (Jules : « tu enlèves Maintenant ; deux cartes au maximum sur la
+  colonne, et ensuite on peut scroller dedans ; ça évite que le kanban soit énorme en hauteur ») : celui du Suivi des
+  transactions (`TableauTransactions compact`), les cinq étapes seulement (« Sans statut » reste dans le Suivi), colonnes
+  qui se partagent la largeur, la liste d'une colonne haute de deux cartes (332 px) puis défilante ; ni glisser ni
+  « Nouvelle » ; un clic ouvre la fiche du deal sur le Dashboard même (13 déc. 2026, Jules : « je veux que ça reste sur la
+  page Dashboard »), la fiche de l'ancien Suivi des transactions (`FicheTransaction`). Mêmes données et même cache que le Suivi. Sans titre « Les deals »
+  (13 déc. 2026, Jules : « enlève les deals ; LOI en cours, Offre acceptée… en plus gros, de la même police ») : chaque
+  étape au corps `.k-section-titre` (19 px), son nombre en `brume`, le montant dessous en 13 `ardoise`.
+- **La ruche**, d'abord appelée « le plateau » (renommée le 13 déc. 2026, Jules : « pas le plateau, un autre nom sympa ») (13 déc. 2026, refait, Jules : « en une phrase, avec un petit point qui clignote lentement : Maxime est en
+  train d'analyser la data room de Lorient ; au centre Klocka, des lignes partout autour ; pareil pour les clients de la
+  semaine avec un petit résumé ; une grosse map qu'on peut zoomer ») : une carte zoomable (`server/plateau.js`, sans IA),
+  dans la page même, plus en fenêtre plein écran (même jour, Jules : « le même fond exactement que Dashboard ; un menu à
+  droite : Dashboard, et à droite en gris, Ruche ») : en tête du Dashboard, les deux mots au corps du titre comme Dossiers /
+  Projets, l'ouvert en `encre`, l'autre en `brume` ; « Ruche » ouvre la carte à la place du contenu (`?vue=ruche`), sur la
+  hauteur de l'écran, sans bord qui coupe les cartes (la carte va jusqu'aux bords de l'écran) ; par-dessus, une seule ligne
+  (même jour, Jules : « au même niveau que Dashboard et Ruche ») : à gauche « n en ligne · n clients », au centre les deux
+  mots, à droite les commandes. Toutes ses cartes, le rond Klocka et les commandes au fond des cartes de deals du kanban
+  (Jules : « on doit voir la lumière derrière ») : `relief` translucide, arrondi 18 px (14 px pour les commandes), survol
+  `encre/0.07` ; les traits s'arrêtent au bord des cartes (taille mesurée), pour ne pas se voir au travers. Au centre, le mot « Klocka » seul (pas le logo) dans un rond
+  `surface-pleine`. Premier cercle, l'équipe venue dans le mois, une phrase par personne, rien d'autre (même jour, Jules :
+  « pas ces deux jours ») : en ligne, « Maxime est en train de … », point `menthe` qui pulse en 2,6 s, « depuis 12 min » ;
+  sinon ce qu'elle a fait à sa dernière connexion, au passé (« Coralie a appelé Agence du Port, analysé le dossier « KFC -
+  Lyon » et prospecté des agents » : les trois choses où elle a passé le plus de temps), « Dernière connexion vendredi 14 h
+  20 · 45 min », carte un peu effacée et trait pointillé. Trois activités liées à la personne au plus, des dernières
+  vingt-quatre heures : les mails retenus par la veille (MailRecu, jamais toute la boîte), chacun sa propre petite carte
+  (250 px : l'expéditeur, l'heure, « a envoyé un mail à Coralie », l'objet), en colonne au-delà de la carte de la personne
+  et reliée à elle par un trait (Jules : « pas juste en dessous du résumé, d'autres cartes liées à la personne »). Second cercle : les clients venus en sept jours, au même dessin que l'équipe
+  (initiales, nom, résumé, point s'il est là) ; un clic ouvre sa fiche du Suivi, un client à la fois, présentée exactement
+  comme dans Suivi > Clients (`DetailClient` : résumé de l'IA, inquiétudes et intérêt, questions, visites et « Revoir »).
+  Glisser pour se déplacer, molette ou pincement pour zoomer, − / + / Recentrer. La phrase vient de l'écran
+  quand il la dit (`useActivite`, src/lib/activite.js : le mode appel, l'appel d'un client), sinon de la page ouverte et de
+  son adresse ; le pouls part toutes les 45 s de l'onglet visible, l'équipe seulement, jamais d'une session « en tant
+  que ». En local, « Voir un exemple » montre sept personnes, leurs mails et quatre clients inventés (« Exemple inventé ») ;
+  un clic sur un client inventé ouvre sa fiche inventée, au dessin exact de Suivi > Clients (13 déc. 2026, Jules : « je
+  dois pouvoir cliquer sur un client »), sans rien lire ni demander à l'IA (`DetailClient exemple`). Dans Suivi > Clients,
+  « Pour ouvrir l'appel » (l'accroche du résumé) revient sous le tableau inquiétudes / intérêt (Jules, sur sa capture).
+- **Nos clients** (13 déc. 2026, Jules : « pas Clients à servir : Nos clients ; des sortes de documents, plus en hauteur
+  qu'en largeur ; cinq par ligne ; un clic, on est dans sa fiche, directement sur Stratégie ») : les clients en cours de
+  Twenty (dix au plus), ceux qui ont un appel de stratégie d'abord. La carte au format 3:4, comme la première page d'un
+  document : « Stratégie · 11 déc. » ou « Stratégie à définir », le nom, budget et lieu, un filet, le résumé de la
+  stratégie (huit lignes), sinon des lignes grisées, et en pied le statut et qui le suit. Cinq, quatre, trois, deux par
+  ligne selon la largeur. Le clic ouvre la fiche du client (`ouvrirFiche(cle, { onglet: "strategie" })`).
+- **L'onglet Stratégie de la fiche d'un client** (13 déc. 2026, Jules : « à droite de Résumé ; la transcription complète à
+  gauche, qu'on peut scroller, et à droite un encart détaillé avec le résumé de l'interaction ») : la dernière séance de
+  l'appel de stratégie (`server/visio/strategie-client.js`, `src/components/fiche-dossier/OngletStrategie.jsx`). À gauche
+  les répliques (le client en `encre`, l'équipe en `ardoise`, son prénom en `pervenche`, la minute de l'appel) ; à droite
+  le résumé, « Sa stratégie » (la fiche de sortie en lignes libellé / valeur), le ressenti, ce qu'on en retient, à
+  compléter, pour les mandataires, puis les réponses au questionnaire par section avec leur citation. Un clic sur une
+  citation amène la transcription à sa réplique. Les deux colonnes défilent chacune ; l'une sous l'autre au téléphone.
+- Écartés : le tableau à colonnes de la première version (libellés, tirets, « Pas encore » sur chaque ligne) ; la carte
+  « Maintenant » (la prochaine action et trois lignes), remplacée par le kanban ; le premier plateau (une colonne par
+  personne avec ses deals et ses dossiers : « je veux pas voir ça ») ; « Clients à servir » (DemandeClient), remplacé par
+  Nos clients.
+- **Le menu du Dashboard** (13 déc. 2026, Jules : « un menu sous Dashboard et Ruche : Statistiques ; Clients, comme dans
+  la partie Suivi ; Appels ») : cinq mots au corps du titre, Dashboard, Ruche, Statistiques, Clients, Appels, l'ouvert en
+  `encre`, les autres en `brume` ; chacun ouvre sa vue dans la page (`?vue=`) : Statistiques (Entonnoir, Fiches, Usage ;
+  Appels a son propre mot), Clients (Suivi > Clients) et Appels (Suivi > Appels), sans leur titre ni les onglets du Suivi.
+  Statistiques n'apparaît qu'à qui a la page ouverte, Clients et Appels qu'à qui a le Suivi. Au téléphone, les mots
+  défilent de côté.
+- **La bande des chiffres, « cette semaine » et une courbe** (13 déc. 2026, Jules : « plus de "0 la précédente" ; juste
+  cette semaine dessous ; à droite, une petite courbe ») : Fiches reçues et Présentations disent « cette semaine » (« l'équipe,
+  cette semaine » pour qui voit l'équipe) et portent à droite la courbe des jours, du lundi à aujourd'hui (112 × 44 px,
+  trait `menthe` 1,75, aire `menthe/10`, le dernier point marqué) ; Honoraires, la courbe de ses primes cumulées sur huit
+  semaines (deals arrêtés exclus). Deals en cours sans courbe. Au téléphone, pas de courbe.
+- **Statistiques avancées** (13 déc. 2026, Jules : « les pourcentages de fiches qu'on reçoit, combien vont en projets ;
+  les taux qu'on devrait avoir à chaque étape et où se focus d'abord ; mettre dedans usage et appels » ; « reprends ce
+  qu'on a mis dans Statistiques, Suivi ») : la page Statistiques en quatre parties, en pastilles `FiltresSuivi` sous les
+  onglets du Suivi (`?partie=`) : **Entonnoir** (d'office, 30 jours), **Fiches** (la page d'avant, 7 jours), **Usage** et
+  **Appels** (les pages du Suivi, sans leur titre ; /Suivi et /SuiviAppels y mènent, la barre « Suivi » aussi ; montrées à
+  qui a le Suivi ouvert). Les onglets du Suivi perdent Usage et Appels, Statistiques passe en tête. L'Entonnoir
+  (`server/statistiques-avancees.js`, sans IA) : fiches reçues (la Mémoire), dossiers pré-analysés, projets présentés,
+  offres (LOI) et actes (Twenty), une carte `surface-pleine` par étape (nombre DM Sans 28, barre `menthe` à l'échelle de
+  la plus grande étape), à droite le taux de l'étape d'avant et sa cible : `pos` à la cible, `neg` sous 80 %, `encre` entre
+  les deux, `ardoise` quand le volume ne juge pas (moins de cinq à l'étape d'avant ; dix projets pour les actes). Les
+  cibles sont celles d'Objectifs (moyennes de l'équipe, un acte pour quinze projets ou mesuré). À droite, « Où se
+  concentrer d'abord » : l'étape la plus loin sous sa cible, avec la phrase d'Objectifs, sa carte cernée de `neg` ; puis
+  « Les cibles » en clair. Dessous, « Par personne » (fiches, dossiers et projets avec leur taux, de la fiche au projet,
+  où se concentrer). Au téléphone, « Où se concentrer d'abord » d'abord, puis les étapes empilées.
+  Même jour, refait (Jules : « vraiment un entonnoir, qu'on voit l'entonnoir ; les cibles, enlève, je ne sais pas à quoi
+  ça sert ; ce n'est pas le bon style de carte ») : **l'entonnoir est dessiné**, une tranche par étape, trapèze centré dont
+  la largeur suit le nombre (16 % au moins, pour qu'on y lise encore), `menthe` de plus en plus léger en descendant, le
+  nombre en DM Sans 26 et le mot posés dessus ; à droite de chaque tranche, la part gardée de l'étape d'avant (« 54 % des
+  fiches », sur deux lignes au téléphone), en `neg` pour l'étape où se concentrer. **Plus aucune cible à l'écran** (ni
+  « Les cibles », ni « cible », ni « attendus », ni couleurs de jugement dans « Par personne ») ; le serveur les garde
+  pour choisir l'étape où se concentrer. « Où se concentrer d'abord » dit le taux de l'étape et la phrase d'Objectifs,
+  dans une carte au **dessin des cartes de deal** : `relief`, rayon 18, sans bord ni liseré. Dans les vues du Dashboard
+  (Statistiques, Clients, Appels, `.k-cartes-dashboard`), toutes les petites cartes de chiffres (`k-kpi-carte`) prennent
+  ce même dessin, survol `encre/0.07`, la choisie à `encre/0.18` ; ailleurs (simulateur, pages seules) rien ne change.
+- **L'adresse est /Dashboard** (13 déc. 2026, Jules : « pourquoi tu l'as appelée Aujourd'hui ? je veux /dashboard ») :
+  /Aujourdhui y renvoie ; l'Assistant garde /TableauDeBord, et /Dashboard ne renvoie plus vers lui.
+- **La page Suivi des transactions est supprimée** (13 déc. 2026, Jules : « supprime complètement cette page ») : le kanban,
+  le calcul des honoraires et la fiche d'un deal sont sur le Dashboard ; /SuiviTransactions (et `?fiche=`) mène au
+  Dashboard, qui ouvre la fiche. Son tableau de bord (menaces, causes d'arrêt, clients à replacer :
+  `src/components/suivi/TableauDeBord.jsx`) n'est plus affiché ; le composant et l'API restent.
+- **Stratégie : deux colonnes égales** (13 déc. 2026, Jules : « la transcription est trop large ») : transcription et résumé
+  à la même largeur.
+- **« Suivi » quitte le titre des Dossiers** (13 déc. 2026, Jules : « je veux juste Dossier et Projet, pas Suivi à droite,
+  ça sert à rien ») : il ne reste que « Dossiers Projets » ; la page du Suivi garde son mot quand on y arrive (un deal du
+  Dashboard).
+- **Le Dashboard : le titre seul, les vues en pastilles** (13 déc. 2026, Jules : « juste le titre Dashboard, et en dessous un
+  menu comme dans le simulateur ») : « Dashboard » centré, dessous les vues en `k-pastille-ronde` à icône, celles de
+  SimulateurCadre (Vue d'ensemble, Ruche, Statistiques, Clients, Appels). Sur la Ruche, cet en-tête a sa place au-dessus de
+  la carte, plus posé dessus (« derrière, on doit rien voir ») ; un trait vers une personne en ligne porte une pulsation
+  légère, puis une lumière (un point clair dans un halo `menthe`, une courte traîne) qui traverse le trait du centre vers elle toutes les 3,2 s (`.dash-flux`, coupée si le système réduit
+  les animations).
+- **Les onglets des fiches en pastilles** (13 déc. 2026, Jules : « dans les fiches, Fiche, Résumé, Stratégie, Dossiers,
+  Historique, Notes, pour le bien, l'agent, le client : des menus comme dans le simulateur ; centrés ; à la taille du
+  contenu ») : `PastillesOnglets` (FicheNouvelle) remplace la pilule pleine largeur : `k-pastille-ronde` à icône, centrées,
+  défilables si elles débordent ; la pilule des genres en tête de fiche ne change pas.
+- **Le Simulateur respire en haut** (13 déc. 2026, Jules : « pas de marge en haut, c'est bizarre ») : 8 px au-dessus de
+  l'en-tête, 28 px entre l'en-tête et les blocs ; l'en-tête grandit quand il passe à la ligne au lieu de déborder sur les
+  vues (au téléphone, le bouton des notes recouvrait IA).
+- **Mon objectif, dans le Dashboard** (13 déc. 2026, Jules : « la première fois qu'on arrive sur le Dashboard, pour Coralie,
+  Maxime, Nora et Jules, ça demande quels sont vos objectifs de commission ; on sélectionne, on voit le résultat, et ça
+  montre ce qu'on doit faire ») : tant que l'objectif n'est pas confirmé, la fenêtre « Quel est ton objectif de commissions
+  sur 12 mois ? » s'ouvre à l'arrivée (`Fenetre`) : 4 000, 6 000, 8 000, 12 000 € en pastilles rondes et « Autre » ;
+  dessous, dans une carte `relief` rayon 18, les actes qu'il faut, puis un tableau Sur l'année / Chaque semaine (projets
+  présentés, dossiers pré-analysés, fiches reçues). « C'est mon objectif » l'enregistre (`confirme_le`) ; « Plus tard » la
+  remet à la visite suivante (session du navigateur). Le calcul est celui de la page Objectifs (`monObjectif`,
+  server/objectifs.js), sans IA ; les quatre montants arrivent calculés d'un coup, un montant libre se calcule une
+  demi-seconde après la dernière touche. En tête de la Vue d'ensemble, « Mon objectif » : commissions acquises et en cours
+  face à l'objectif avec sa jauge, puis cette semaine (fait / il faut) et la phrase de l'étape qui bloque ; « Changer »
+  rouvre la question. Jules voit dessous une ligne par personne. Paul n'y est pas.
+  Même jour (Jules : « jusqu'à quand on veut le faire, pas forcément sur 12 mois ») : la question demande aussi
+  « Jusqu'à quand ? » (3 mois, 6 mois, 1 an en pastilles, ou une date, entre demain et trois ans) et s'intitule « Quel est
+  ton objectif de commissions ? ». L'aperçu dit « Pour 8 000 € d'ici le 13 juin 2027, il te faut N actes », les deals en
+  cours comptés, puis Au total / Chaque semaine (sur les semaines jusqu'à l'échéance). La bande compte ce qui est acquis
+  depuis le jour où l'objectif est posé, plus les deals en cours, et le rythme de la semaine sur ce qui reste à faire
+  dans le temps qui reste. Un objectif posé avant court sur 12 mois à partir du jour où il l'a été.
+  Même jour, corrigé (Jules : « ça calcule comme s'il fallait des actes signés ; il faut juste que les projets soient
+  rentrés ») : une commission compte **dès que le deal rentre au Suivi, à la LOI**, plus à l'acte. Le montant devient des
+  deals rentrés (barème et palier du 6e projet), puis des projets présentés (la part des projets présentés devenue un deal
+  sur 12 mois, mesurée dans Twenty, un sur quatre faute de mesure), des dossiers et des fiches (moyennes de l'équipe). La
+  première ligne de l'aperçu et de la bande est « Deals rentrés » ; la bande compte les primes des deals rentrés depuis le
+  jour où l'objectif est posé. Le rythme par semaine s'arrondit au-dessus, à l'unité dès 10, au dixième dessous (« 0,5 »
+  plutôt que « 1 »). L'étape qui coince se juge sur les quatre dernières semaines face à ce rythme. La note dit aussi la
+  part des deals qui ont cassé sur 12 mois (un deal arrêté ne rapporte rien), sans l'ajouter au calcul.
+  Refait le même jour (Jules : « le breakdown de chaque deal, pour bien comprendre ; ceux en transaction ne vont pas
+  tous au bout, prends les pourcentages ; dis-nous combien de fois on a été seul, leader, co-leader, préconise, et si on
+  change les parts le calcul change ; projet en transaction plutôt que deal rentré ; pas d'ambiguïté ») : une prime se
+  touche quand le projet **va au bout** (barème `server/primes.js`). Le calcul, pur et partagé avec l'écran
+  (`server/objectif-calcul.js`), s'écrit en trois temps numérotés dans la question : **1. Projet par projet** (une ligne par
+  projet qui doit aller au bout : rang, rôle, prime, cumul ; ceux déjà en transaction d'abord, avec leur nom ; puis les
+  suivants, le rôle donné par les parts) ; **2. Combien en transaction** (la part qui va au bout, finalisées ÷ terminées
+  dans Twenty, la même que « vont à l'acte après la LOI » ; projets au bout ÷ cette part, moins ceux déjà en transaction) ;
+  **3. Ce qu'il faut en amont** (à mettre en transaction, projets présentés, dossiers, fiches, au total et chaque
+  semaine, avec la source de chaque taux). « Seul, leader ou co-leader ? » dit le compte sur le Suivi des transactions
+  (arrêtées comprises), préconise ces parts par dizaines, et trois compteurs − / + les changent (un pas pris à la plus
+  grande des autres) ; « Revenir à mon historique ». Les parts et l'échéance s'enregistrent avec l'objectif. La bande dit
+  « Commissions touchées d'ici le … », ce qu'il faut (projets au bout, en transaction, déjà, encore) et cette semaine :
+  mis en transaction, projets présentés, dossiers, fiches. Le tableau de chacun sous la bande est retiré (même jour, Jules : « enlève »).
+
+- 13 déc. 2026 (Jules : « tu mets juste le pourcentage de l'objectif ; dès qu'on clique dessus, on voit le détail ; tu enlèves le truc Mon objectif en haut ») : la bande « Mon objectif » quitte la Vue d'ensemble. Dans la bande des chiffres, la case « Objectif » remplace « Deals en cours » : le pourcentage touché seul, « de X € d'ici le … » dessous ; au clic, la fenêtre « Quel est ton objectif de commissions ? » avec son calcul projet par projet. Qui n'a pas d'objectif garde « Deals en cours ».
+
+- 13 déc. 2026 (Jules : « le fond des cartes de nos clients, le même fond que Statistiques, Clients, Appels ») : les cartes de « Nos clients » prennent au repos le fond des pastilles rondes (`ctl`), et au survol leur fond choisi (`seg-on`).
+
+- 13 déc. 2026 (Jules : « 0 % d'un truc énorme, c'est déprimant ; un pourcentage sur le premier milestone, 1 000 €, avec une date » ; « les honoraires qu'on toucherait si tous les projets allaient au bout, comme s'ils l'avaient ») : la case « Objectif · palier N » montre le pourcentage du palier en cours (paliers de 1 000 €, le dernier = l'objectif), compté sur les primes touchées plus celles des projets en transaction comme s'ils allaient au bout ; dessous « 650 € / 1 000 € avant le 27 déc. ». La date se recalcule depuis aujourd'hui (la part de ce qui reste, sur les jours qui restent), jamais dans le passé, jamais en rouge. Une fois l'objectif posé, la fenêtre s'ouvre sur ce palier. Calcul : server/objectif-calcul.js, palierObjectif.
+
+- 13 déc. 2026 (Jules : « dès qu'on clique, on doit voir clairement les paliers ; beaucoup trop compliqué actuellement ») : la case Objectif ouvre « Mon objectif », une liste de paliers de 1 000 € (numéro rond, montant, « Avant le 27 déc. 2026 », « +N projets en transaction » comptés depuis aujourd'hui) ; le palier en cours en relief avec sa jauge et son pourcentage, les paliers passés cochés en menthe. Le calcul détaillé (montant, échéance, parts, projet par projet) passe derrière « Changer mon objectif ». Sur téléphone, les projets passent sous la date.

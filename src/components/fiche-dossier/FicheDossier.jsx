@@ -1066,7 +1066,7 @@ function PanneauFiche({ vue, onVue, onFermer }) {
 export function usePanneau() {
   const [vue, setVue] = useState(null);
   useEffect(() => {
-    const surFiche = (e) => { const cle = e?.detail?.cle; if (cle) setVue({ vue: "fiche", cle, nom: e.detail.nom || null, crm: e.detail.crm || null }); };
+    const surFiche = (e) => { const cle = e?.detail?.cle; if (cle) setVue({ vue: "fiche", cle, nom: e.detail.nom || null, crm: e.detail.crm || null, onglet: e.detail.onglet || null }); };
     // `{ fermer: true }` referme le panneau (20 nov. 2026 : la fiche d'appel arrive dans le chat seul).
     const surPanneau = (e) => { if (e?.detail?.fermer) setVue(null); else if (e?.detail) setVue(e.detail); };
     window.addEventListener("klocka:fiche-dossier", surFiche);

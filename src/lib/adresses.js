@@ -9,6 +9,10 @@
 export const ADRESSES = {
   Home: "Connexion",
   Dashboard: "TableauDeBord",
+  // Le Dashboard de l'équipe (12 déc. 2026) : d'abord /Aujourdhui, /Dashboard étant l'ancienne adresse de l'Assistant ;
+  // /Dashboard depuis le 13 déc. 2026 (Jules : « je veux que ce soit /dashboard »). /Aujourdhui y renvoie, l'Assistant
+  // garde /TableauDeBord.
+  DashboardEquipe: "Dashboard",
   AdminProjets: "Projets",
   MesProjets: "MesProjets",
   MesPresentations: "MesPresentations",
@@ -30,7 +34,6 @@ export const ADRESSES = {
   SuiviSimulateur: "SuiviSimulateur",
   SuiviAeo: "SuiviAeo",
   Statistiques: "Statistiques",
-  SuiviTransactions: "SuiviTransactions",
   Jeux: "Jeux",
   Productivite: "Productivite",
   // La page Semaine s'appelle Agenda depuis le 16 oct. 2026 (Jules) ; /Semaine y mène.
@@ -145,10 +148,14 @@ for (const page of Object.keys(ADRESSES)) {
 }
 // L'ancienne préanalyse est devenue les dossiers.
 PAR_ADRESSE.set("preanalyse", "Analyse");
+// La première adresse du Dashboard de l'équipe (12 déc. 2026).
+PAR_ADRESSE.set("aujourdhui", "DashboardEquipe");
+// Le Suivi des transactions, supprimé le 13 déc. 2026 : ses liens mènent au Dashboard.
+PAR_ADRESSE.set("suivitransactions", "DashboardEquipe");
 
 /**
- * Le nom interne de la page d'un chemin : « /TableauDeBord » et « /Dashboard »
- * rendent tous deux « Dashboard ». La racine rend « » ; un segment inconnu est
+ * Le nom interne de la page d'un chemin : « /TableauDeBord » rend « Dashboard »,
+ * « /Dashboard » rend « DashboardEquipe » (13 déc. 2026). La racine rend « » ; un segment inconnu est
  * rendu tel quel.
  */
 export function pageDeChemin(chemin) {

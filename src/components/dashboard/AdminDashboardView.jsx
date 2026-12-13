@@ -121,6 +121,18 @@ export default function AdminDashboardView() {
       window.dispatchEvent(new CustomEvent("klocka:ouvrir-conversation", { detail: { id: null, api: "/api/assistant", qs: "", secours: [{ role: "assistant", reprise: true, contenu: question.texte }] } }));
     }).catch(() => {});
   }, [search]);
+  // Une action ouverte depuis le Dashboard de l'équipe (12 déc. 2026) : ?action=<id> la reprend comme un clic dans « À faire »
+  // (sa conversation, puis l'action ou la fiche à droite), une fois le chat monté.
+  useEffect(() => {
+    const id = new URLSearchParams(search).get("action");
+    if (!id) return undefined;
+    let fini = false;
+    base44.request("GET", "/api/fiche-dossier/mes-actions").then(({ actions = [] }) => {
+      const a = actions.find((x) => String(x.id) === id);
+      if (a && !fini) setTimeout(() => window.dispatchEvent(new CustomEvent("klocka:reprendre-action", { detail: { action: a } })), 300);
+    }).catch(() => {});
+    return () => { fini = true; };
+  }, [search]);
 
   // En conversation, la page ne défile plus : le chat (et le livrable) défilent chacun dans sa colonne ; la barre
   // latérale reste. L'écran se scinde seulement quand quelque chose a été produit.

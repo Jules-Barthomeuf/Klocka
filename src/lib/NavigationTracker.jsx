@@ -7,6 +7,7 @@ import { useAuth } from './AuthContext';
 import { base44 } from '@/api/base44Client';
 import { pagesConfig } from '@/pages.config';
 import { queryClientInstance } from '@/lib/query-client';
+import { poulsDePage } from './activite';
 
 const PAGE_TITLES = {
     Dashboard: "Tableau de Bord",
@@ -128,8 +129,10 @@ export default function NavigationTracker() {
             base44.appLogs.logUserInApp(pageName).catch(() => {
                 // Silently fail - logging shouldn't break the app
             });
+            // Le plateau du Dashboard (13 déc. 2026) : l'équipe seulement (le serveur écarte une session « en tant que »).
+            if (user?.role === 'admin') poulsDePage(pageName);
         }
-    }, [location, isAuthenticated, Pages, mainPageKey]);
+    }, [location, isAuthenticated, Pages, mainPageKey, user?.role]);
 
     // Le temps de chargement de la page ouverte (un changement d'adresse sans changer de page ne compte pas).
     useEffect(() => {

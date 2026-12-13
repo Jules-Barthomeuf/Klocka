@@ -18,13 +18,20 @@
   if (window.__klockaPanneau) return;
   window.__klockaPanneau = true;
   const api = globalThis.browser ?? globalThis.chrome;
+  // La planche des écrans (12 déc. 2026, /PlancheVisio) : le panneau tourne dans un cadre de Klocka, avec une fausse
+  // extension ; elle peut dire la plateforme montrée et lancer l'appel joué. Ailleurs, rien de posé : sans effet.
+  const PLANCHE = globalThis.__klockaPlanche || null;
   // Posé aussi, au clic sur « Mode visio », sur une autre page de visio que Meet ou Teams.
-  const PLATEFORME = location.hostname === "meet.google.com" ? "meet" : /(^|\.)teams\.(microsoft|live)\.com$/.test(location.hostname) ? "teams" : null;
+  const PLATEFORME = PLANCHE?.plateforme ? PLANCHE.plateforme : location.hostname === "meet.google.com" ? "meet" : /(^|\.)teams\.(microsoft|live)\.com$/.test(location.hostname) ? "teams" : null;
   // Le mode essai (30 nov. 2026, Jules : « faire comme si je faisais un vrai call avec un prospect ou un client ») : la
   // page /VisioEssai de Klocka joue l'appel. Le client simulé y parle ; ses répliques arrivent ici par la page, nommées
   // « client », et ce qui s'entend pendant qu'il parle (sa voix dans les haut-parleurs) n'est pas transcrit. Le reste est
   // le chemin d'une vraie visio ; au OK, rien ne part (server/visio/seance.js).
   const ESSAI = /^\/VisioEssai/i.test(location.pathname) && /(^|\.)klocka\.immo$|^localhost$|^127\.0\.0\.1$/.test(location.hostname);
+  // L'essai joué ouvert d'un clic (12 déc. 2026, Jules : « un moyen facile d'accéder au mode essai ; je tape, ça met la
+  // transcription, ça remplit le questionnaire, et je teste le post-call ») : /VisioEssai?joue=strategie (ou presentation),
+  // ouvert par « Essai d'appel » dans l'extension ; le panneau s'ouvre et l'appel se joue tout seul, sans micro.
+  const JOUE = ESSAI ? new URLSearchParams(location.search).get("joue") : PLANCHE?.joue || null;
   const NOM = ESSAI ? "Essai" : PLATEFORME === "meet" ? "Google Meet" : PLATEFORME === "teams" ? "Teams" : location.hostname;
   let essaiId = null;
   let muetJusqua = 0;
@@ -86,6 +93,9 @@
   // La visio de l'heure dans l'agenda de Paul (29 nov. 2026, Jules : « on sait qu'on fait une visio avec Christophe ;
   // on n'a plus qu'à démarrer ») : { titre, debut } ; le client est posé dans le champ s'il est vide.
   let agenda = null;
+  // La transcription complète de la séance (12 déc. 2026, Jules : « dans la fiche après l'appel, il doit aussi y avoir le
+  // transcript complet ») : lue chez Klocka une fois l'appel fini, le panneau n'en garde que les 60 dernières phrases.
+  let texteEntier = null; // { id, repliques }
   let suggestions = [];
   let saisies = {}; // les corrections de la fiche de sortie, par champ
   let dicte = false;
@@ -380,12 +390,17 @@
     if (!essaiJoue || phase !== "enregistre") return;
     if (jeu.file.length < 5 && !jeu.fin) chargerMorceau();
     const r = jeu.file.shift();
-    if (!r) { jeu.minuterie = setTimeout(jouerSuite, jeu.fin ? 4000 : 700); if (jeu.fin) dessiner(); return; }
+    if (!r) {
+      // L'appel joué est fini : une dernière relecture prend les dernières réponses tout de suite.
+      if (jeu.fin && !jeu.relu) { jeu.relu = true; setTimeout(() => envoyer({ relire: true }), 400); }
+      jeu.minuterie = setTimeout(jouerSuite, jeu.fin ? 4000 : 500); if (jeu.fin) dessiner(); return;
+    }
     jeu.joue.push(r);
     repliqueDuClientSimule(r.texte, r.qui);
-    // Le temps de dire la réplique, à peu près : une seconde, plus un quart de seconde par mot, six secondes au plus.
+    // L'essai en trente secondes (12 déc. 2026, Jules) : le temps de lire la réplique d'un coup d'œil, pas de la dire ;
+    // 0,4 s plus 25 ms par mot, 1,8 s au plus.
     const mots = r.texte.split(/\s+/).length;
-    jeu.minuterie = setTimeout(jouerSuite, Math.min(6000, 1000 + mots * 250));
+    jeu.minuterie = setTimeout(jouerSuite, Math.min(1800, 400 + mots * 25));
   }
   // Un silence : la phrase en cours compte comme finie.
   setInterval(() => {
@@ -429,7 +444,7 @@
         const r = await appel("/api/visio/essai/joue", "POST", { type: typeVisio });
         essaiId = r.essai.id;
         clientNom = r.essai.nom;
-        Object.assign(jeu, { file: [], joue: [], fin: false, charge: false });
+        Object.assign(jeu, { file: [], joue: [], fin: false, charge: false, relu: false });
         await chargerMorceau();
         if (!jeu.file.length) throw new Error(erreur || "L'appel d'essai ne s'est pas écrit : réessaie.");
       }
@@ -641,7 +656,7 @@
   function nouvelle() {
     seance = null; phase = "pret"; erreur = null; cumulMs = 0; enregistreDepuis = null; saisies = {};
     clientNom = ""; clientId = null; clientEmail = null; agenda = null; aEnvoyer = []; typeVisio = typeDefaut; menuType = false; deplies.clear(); recents.clear(); toutVoir = false;
-    vu.length = 0; aLire = 0; apres = apresVide();
+    vu.length = 0; aLire = 0; apres = apresVide(); texteEntier = null;
     clearTimeout(jeu.minuterie); Object.assign(jeu, { file: [], joue: [], fin: false, charge: false }); essaiJoue = false; essaiId = null;
     for (const q of VOIX) { tampons[q] = ""; etatVoix[q] = null; }
     api.storage.local.remove(CLE);
@@ -659,7 +674,7 @@
   const panneau = document.createElement("section");
   panneau.className = "panneau";
   panneau.setAttribute("role", "complementary");
-  panneau.setAttribute("aria-label", "Questionnaire de découverte");
+  panneau.setAttribute("aria-label", "Questionnaire de l'appel de stratégie");
   const pastille = document.createElement("button");
   pastille.className = "pastille";
   pastille.type = "button";
@@ -943,7 +958,8 @@
       el("span", { classe: "tete-fiche" }, el("span", { classe: "nom-fiche" }, clientNom || seance?.client_nom || "Client à nommer"), el("span", { classe: "genre-fiche" }, "Fiche client")),
       seance?.resume ? el("span", { classe: "resume-fiche" }, seance.resume) : null,
       lignes.length ? el("span", { classe: "grille-fiche" }, lignes) : null,
-      manquent.length ? el("span", { classe: "manque-fiche" }, `À compléter : ${manquent.join(", ")}`) : null);
+      manquent.length ? el("span", { classe: "manque-fiche" }, `À compléter : ${manquent.join(", ")}`) : null,
+      seance?.repliques ? el("span", { classe: "pied-fiche" }, `Transcription complète dans la fiche · ${seance.repliques} répliques`) : null);
   }
 
   // La présentation : les projets montrés et l'avis du client (29 nov. 2026, Jules).
@@ -970,6 +986,7 @@
           zone(p.ressenti, (x) => { p.ressenti = x; }, { "aria-label": `Ressenti sur ${p.nom}` }),
           p.citation ? el("p", { classe: "citation" }, `« ${p.citation} »`) : null);
       }),
+      blocTranscription(),
       el("p", { classe: "aide" }, "Sur la fiche du client : chaque projet avec son avis, la transcription avec l'appel."),
     ];
   }
@@ -1013,11 +1030,33 @@
     return el("div", { classe: "fil" }, fil);
   }
 
+  async function chargerTexte() {
+    if (!seance?.id || texteEntier?.id === seance.id) return;
+    texteEntier = { id: seance.id, repliques: null };
+    try { texteEntier.repliques = (await appel(`/api/visio/seances/${seance.id}/transcription`)).repliques || []; } catch { texteEntier = null; return; }
+    dessiner();
+  }
+  /** Toutes les répliques de l'appel, lues chez Klocka ; en attendant, ce que le panneau a gardé. */
+  function lignesTranscription() {
+    if (!["apres", "recu"].includes(phase)) return vu;
+    chargerTexte();
+    return texteEntier?.repliques || vu;
+  }
   function vueTranscriptionEntiere() {
     const nom = (q) => (q === "paul" ? "Toi" : q === "client" ? clientNom || "Client" : "");
-    return el("div", { classe: "transcription-entiere" }, vu.length
-      ? vu.map((l) => el("p", {}, nom(l.qui) ? el("span", { classe: "qui" }, `${nom(l.qui)} : `) : null, l.texte))
-      : el("p", { classe: "aide" }, "La transcription de cette visio est gardée avec l'appel, sur la fiche du client."));
+    const lignes = lignesTranscription();
+    return el("div", { classe: "transcription-entiere" }, lignes.length
+      ? lignes.map((l) => el("p", {}, nom(l.qui) ? el("span", { classe: "qui" }, `${nom(l.qui)} : `) : null, l.texte))
+      : el("p", { classe: "aide" }, texteEntier && !texteEntier.repliques ? "Je charge la transcription…" : "Aucune réplique enregistrée pour cette visio."));
+  }
+  /** Le bloc de la fiche : la transcription complète, repliée sous son titre. */
+  function blocTranscription() {
+    const n = texteEntier?.repliques?.length ?? seance?.repliques ?? 0;
+    const ouvert = apres.texteOuvert;
+    return el("div", { classe: "bloc-champ" },
+      el("button", { type: "button", classe: "titre-transcription", "aria-expanded": String(!!ouvert), onclick: () => { apres.texteOuvert = !ouvert; dessiner(); } },
+        el("span", { classe: "etiquette" }, `Transcription complète${n ? ` · ${n} répliques` : ""}`), el("span", { classe: "aide-champ" }, ouvert ? "Replier" : "Lire")),
+      ouvert ? vueTranscriptionEntiere() : null);
   }
 
   // --- L'œil : le détail d'une action, comme la fenêtre d'étapes du mode appel ------------------------------------
@@ -1058,6 +1097,7 @@
       manquent.length ? el("div", { classe: "bloc-champ" }, el("span", { classe: "etiquette" }, `À compléter · ${manquent.length}`),
         manquent.map((q) => el("p", { classe: "a-completer" }, q.titre, el("span", { classe: "aide-champ" }, ` · ${q.question}`)))) : null,
       el("div", { classe: "bloc-champ" }, el("span", { classe: "etiquette" }, "Fiche de sortie"), lignes),
+      blocTranscription(),
     ];
   }
 
@@ -1071,7 +1111,7 @@
     return [
       el("p", { classe: "aide" }, seance?.twenty_existant ? "Sa ligne du tableau Clients se met à jour, et la note de la visio s'y ajoute." : "Un nouveau contact dans le tableau Clients, avec la note de la visio."),
       el("div", { classe: "tableau" }, lignes.map(([k, v]) => el("div", { classe: "ligne-tableau" }, el("span", { classe: "cle-fiche" }, k), el("span", { classe: "val-fiche" }, v)))),
-      el("p", { classe: "aide" }, "La note : le résumé, puis la fiche de découverte ligne à ligne. Un champ vide n'efface rien dans Twenty."),
+      el("p", { classe: "aide" }, "La note : le résumé, puis la stratégie ligne à ligne. Un champ vide n'efface rien dans Twenty."),
     ];
   }
 
@@ -1278,7 +1318,7 @@
         : hamburger),
       // « Klocka › Découverte » (ou Présentation) avant l'appel, « Klocka › le client » ensuite ; Klocka ramène à l'accueil.
       el("div", { classe: "centre fil-titre" }, el("button", { type: "button", classe: "fil-a", title: "Revenir à l'accueil de l'extension", onclick: revenirAuxModes }, "Klocka"), icone("m9 18 6-6-6-6", 14, 1.8),
-        el("span", { classe: "fil-b" }, phase === "pret" || phase === "prepare" ? (presentation() ? "Présentation" : "Découverte") : (clientNom || seance?.client_nom || "Visio"))),
+        el("span", { classe: "fil-b" }, phase === "pret" || phase === "prepare" ? (presentation() ? "Présentation" : "Stratégie") : (clientNom || seance?.client_nom || "Visio"))),
       el("div", { classe: "outils" },
         // L'essai, à droite de la barre (30 nov. 2026, Jules : « le mode essai, un truc comme Sorte de visio mais à droite ;
         // on clique dessus et ça lance ») : un clic joue l'appel tout seul, sans micro, dans la sorte de visio choisie.
@@ -1302,7 +1342,9 @@
       enfants = [tete, el("div", { classe: "corps avant-appel" }, el("div", { classe: "milieu" },
         ...alertes,
         // Plus de grand titre (6 déc. 2026, Jules) : le fil « Klocka › Découverte » le dit.
-        ...(essaiJoue ? [el("p", { classe: "aide centre" }, presentation() ? "Essai : un client inventé, deux projets de la plateforme, l'appel se joue tout seul. Au OK, rien ne part." : "Essai : un prospect inventé, l'appel se joue tout seul, sans micro. Au OK, rien ne part.")] : [champClient(), testMicro()]),
+        // L'essai à portée de clic sur l'écran d'avant l'appel (12 déc. 2026, Jules : « là, je ne le trouve pas »).
+        ...(!essaiJoue && !ESSAI ? [el("button", { type: "button", classe: "lien-essai", title: "L'appel se joue tout seul, sans micro ; rien ne part au OK", onclick: () => { essaiJoue = true; menuType = false; demarrer(); } }, icone(ESSAI_ICONE, 14, 1.8), presentation() ? "Essai : regarder une présentation jouée" : "Essai : regarder un appel de stratégie joué")] : []),
+        ...(essaiJoue ? [el("p", { classe: "aide centre" }, presentation() ? "Essai : un client inventé, deux projets de la plateforme, l'appel se joue tout seul. Au OK, rien ne part." : "Essai : un appel de stratégie entre Paul et un client inventé, joué tout seul, sans micro. Au OK, rien ne part.")] : [champClient(), testMicro()]),
         ...(presentation() ? [el("p", { classe: "aide centre" }, "Pas de questionnaire : je transcris, puis je note son avis sur chaque projet présenté.")] : questionsAvant()))), el("footer", { classe: "pied" }, pied())];
     } else if (phase === "enregistre" || phase === "pause") {
       const etatSon = etatTranscription();
@@ -1340,7 +1382,7 @@
           // dans la barre du haut ») : un clic lance l'appel joué tout seul, dans la sorte de visio choisie.
           el("div", { classe: "titre-menu" }, el("span", {}, "Sorte de visio"),
             ESSAI ? null : el("button", { type: "button", classe: "essai-menu", title: "L'appel se joue tout seul, sans micro ; rien ne part au OK", onclick: () => { essaiJoue = true; menuType = false; demarrer(); } }, icone(ESSAI_ICONE, 14, 1.8), "Essai")),
-          choix("decouverte", QUESTIONNAIRE, "Questionnaire de découverte", "Les questions de Paul, cochées pendant l'appel"),
+          choix("decouverte", QUESTIONNAIRE, "Appel de stratégie", "Client signé : ses doutes, ses craintes, les projets qu'il veut ou non ; les questions cochées pendant l'appel"),
           choix("presentation", PRESENTATION, "Présentation client", "L'avis du client sur chaque projet montré")));
     }
     panneau.replaceChildren(...enfants.filter(Boolean));
@@ -1468,10 +1510,18 @@
     if (lu.visio_type_defaut === "presentation") { typeDefaut = "presentation"; typeVisio = "presentation"; }
     place = lu.visio_place || null;
     const garde = lu[CLE];
-    if (!garde?.id) return;
+    const lancerJoue = async () => {
+      typeVisio = JOUE === "presentation" ? "presentation" : "decouverte";
+      essaiJoue = true;
+      await ouvrir();
+      demarrer();
+    };
+    if (!garde?.id) { if (JOUE) lancerJoue(); return; }
     try {
       const r = await appel(`/api/visio/seances/${garde.id}`);
       seance = r.seance;
+      // Un essai joué demandé : un essai resté d'avant laisse la place ; une vraie visio en cours, jamais.
+      if (JOUE && seance.essai) { nouvelle(); await lancerJoue(); return; }
       cumulMs = garde.cumulMs || 0;
       clientNom = seance.client_nom || "";
       clientId = seance.client_id || null;
@@ -1630,6 +1680,8 @@
     .titre-menu { display: flex; align-items: center; justify-content: space-between; margin: 0 2px 2px 6px; font-size: 12.5px; color: var(--ardoise); }
     .essai-menu { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 999px; font-size: 13px; color: var(--craie); transition: background .15s, color .15s; }
     .essai-menu:hover { background: var(--barre-relief); color: var(--encre); }
+    .lien-essai { display: inline-flex; align-items: center; justify-content: center; gap: 7px; align-self: center; height: 34px; margin: 4px auto 10px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--trait); font-size: 13.5px; color: var(--craie); transition: background .15s, color .15s; }
+    .lien-essai:hover { background: var(--barre-relief); color: var(--encre); }
     .choix-menu { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 48px; padding: 10px 14px; border-radius: 14px; background: var(--barre); text-align: left; transition: background-color .2s ease; }
     .choix-menu:hover { background: var(--barre-relief); }
     .choix-menu.choisi { background: var(--pervenche); }
@@ -1829,6 +1881,10 @@
 
     .transcription-entiere { display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.55; color: var(--craie); }
     .transcription-entiere .qui { color: var(--brume); }
+    .titre-transcription { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; width: 100%; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
+    .titre-transcription:hover .aide-champ { color: var(--encre); }
+    .bloc-champ .transcription-entiere { max-height: 420px; overflow-y: auto; padding-right: 6px; font-size: 13.5px; }
+    .pied-fiche { font-size: 12.5px; color: var(--brume); }
 
     /* « Tout est complété » : blanc et gris, le titre traversé d'un reflet, chaque ligne cochée à 0,3 s d'écart. */
     .corps.recu { display: flex; }

@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Loader2, X } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { versWav } from "@/lib/dictee";
+import { useActivite } from "@/lib/activite";
 
 // L'appel d'un client (16 oct. 2026, Jules) : « Enregistrer » écoute l'appel
 // et le transcrit en direct, morceau par morceau ; ou on colle le résumé.
@@ -33,6 +34,9 @@ export default function AppelClient({ client = null, mode: mode0 = "enregistrer"
   const morceaux = useRef([]);
   const chrono = useRef(null);
   const fin = useRef(null);
+  // Le plateau du Dashboard (13 déc. 2026) : « Maxime est en train d'appeler Bruno Thierry ».
+  const nomClient = client?.client_nom || [client?.prenom, client?.nom].filter(Boolean).join(" ") || null;
+  useActivite(etat === "ecoute" ? `est en train d'appeler ${nomClient || "un client"}` : null);
 
   useEffect(() => () => { arreter(true); clearInterval(chrono.current); }, []);
   useEffect(() => { fin.current?.scrollIntoView({ block: "nearest" }); }, [direct.length]);

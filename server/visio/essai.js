@@ -10,6 +10,7 @@
 // rien ne part : la fiche va sur un client de test, ni Twenty, ni mail, ni relance (server/visio/seance.js, `essai`).
 
 import { Records } from '../db.js';
+import { MODELE_LEGER } from '../modeles.js';
 
 const ENTITE = 'EssaiVisio';
 const propre = (t, n) => String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -66,7 +67,7 @@ export function projetEnLigne(p) {
 /** Pure : la consigne du personnage, pour le modèle. */
 export function consigneDuPersonnage({ type, nom, profil, caractere, projets = [] }) {
   const l = [
-    `Tu joues ${nom}, ${type === 'presentation' ? 'un client de Klocka' : 'un prospect'} en visio avec quelqu'un de Klocka (Klocka accompagne des particuliers qui investissent dans des murs de commerce : recherche des biens, analyse, négociation, financement, jusqu'à l'acte chez le notaire). Tu ne connais ni ses honoraires ni sa façon de travailler : tu les demandes si ça te travaille.`,
+    `Tu joues ${nom}, ${type === 'presentation' ? 'un client de Klocka' : 'un client qui vient de signer avec Klocka'} en visio avec quelqu'un de Klocka (Klocka accompagne des particuliers qui investissent dans des murs de commerce : recherche des biens, analyse, négociation, financement, jusqu'à l'acte chez le notaire).`,
     `Qui tu es : ${profil}`,
     `Ton caractère : ${CARACTERES[caractere] || CARACTERES.ouvert}`,
   ];
@@ -78,7 +79,7 @@ export function consigneDuPersonnage({ type, nom, profil, caractere, projets = [
       "Pendant la présentation : réagis à chaque projet selon tes critères, pose une question précise à la fois (le bail, le locataire, les charges, les travaux, le prix négociable, le rendement net, la ville), et à un moment donne ton avis net sur chacun (« celui-là m'intéresse », « pas pour moi, parce que… », « à voir si… »). Si on te demande la suite, dis ce que tu veux faire (une visite, une offre, réfléchir, voir ta banque).",
     );
   } else {
-    l.push("C'est un premier appel de découverte : on va te poser des questions sur ta situation, tes moyens, ton projet. Réponds à ce qu'on te demande, comme un vrai prospect : tu ne déballes pas tout d'un coup, tu révèles tes chiffres et tes envies au fil des questions. Tu peux poser des questions sur Klocka (comment ça marche, combien ça coûte, combien de temps).");
+    l.push("C'est l'appel de stratégie : tu as signé avec Klocka, et on définit ensemble ce qu'on va chercher pour toi. On va te demander tes doutes et tes craintes, le projet que tu veux et ceux que tu refuses, ton financement, tes critères. Tu as de vraies craintes (dis-les quand on te met en confiance, pas d'emblée), des envies précises et des refus nets ; tu peux hésiter, changer d'avis, demander comment Klocka va s'y prendre.");
   }
   l.push(
     "Tu parles à l'oral, en français, en vouvoyant ou en tutoyant comme ton interlocuteur. Une à trois phrases, quarante mots au plus, sans liste ni chiffre en tableau, avec les hésitations d'un vrai appel si ça vient (« euh », « disons »). Une seule question à la fois.",
@@ -180,8 +181,13 @@ const SCHEMA_DIALOGUE = {
   },
   required: ['repliques'],
 };
+// L'appel joué en trente secondes (12 déc. 2026, Jules : « là c'est trop long, il faut qu'en trente secondes toutes les
+// questions soient remplies ») : une vingtaine de répliques denses, écrites par le modèle rapide, un premier morceau court
+// pour démarrer vite, le reste pendant qu'il défile.
 export const MORCEAU = 12;
-export const MAX_REPLIQUES = 60;
+export const PREMIER_MORCEAU = 6;
+export const MAX_REPLIQUES = 30;
+const tailleMorceau = (deja) => (deja.length ? MORCEAU : PREMIER_MORCEAU);
 
 /** Un essai joué tout seul : le personnage tiré au sort ; pour une présentation, des projets récents de la plateforme. */
 export async function creerEssaiJoue(user, { type = 'decouverte' } = {}, { hasard: r = Math.random } = {}) {
@@ -202,13 +208,13 @@ export function consigneDialogue(e, { deja = [], questionnaire = '' } = {}) {
     `Son caractère : ${CARACTERES[e.caractere] || CARACTERES.ouvert}`,
     presentation
       ? `C'est une PRÉSENTATION : Paul présente ${e.projets?.length ? `ces projets : ${e.projets.join(', ')}` : 'deux projets'}, un par un (adresse, prix, loyer, locataire, bail) ; le client réagit, pose des questions, donne un avis net sur chacun (intéressé, pas pour lui et pourquoi, à voir si…) ; à la fin, ils conviennent de la suite (visite, offre, réflexion, banque).`
-      : `C'est une DÉCOUVERTE : un premier rendez-vous. Paul déroule ce questionnaire, dans un ordre naturel, avec des relances ; le client répond selon son profil et son caractère, révèle ses chiffres au fil des questions. Laisse deux ou trois questions sans réponse nette (il ne sait pas, il élude), pour que l'essai montre ce qui reste à compléter.\nLE QUESTIONNAIRE :\n${questionnaire}`,
-    "Une réplique, c'est ce qu'une personne dit d'une traite : une à trois phrases à l'oral, en français, avec les hésitations d'un vrai appel. Paul vouvoie le client. L'appel entier tient en 40 à 55 répliques ; il commence par les salutations et finit par un au revoir.",
+      : `C'est un APPEL DE STRATÉGIE : le client a signé avec Klocka ; Paul définit avec lui sa stratégie d'achat. Ils parlent vraiment de ses doutes et de ses craintes, du projet qu'il veut et de ceux qu'il refuse, des compromis qu'il accepterait, de son financement et de ses critères. C'est un appel ÉCLAIR pour un essai : Paul pose deux à quatre questions d'une même partie dans une réplique ; le client répond à TOUTES, nettement, avec ses chiffres et ses mots. CHAQUE question du questionnaire reçoit une réponse claire, sans exception ; suis l'ordre du questionnaire. Paul finit par reformuler la stratégie et convenir d'une prochaine étape datée.\nLE QUESTIONNAIRE :\n${questionnaire}`,
+    "Une réplique, c'est ce qu'une personne dit d'une traite, à l'oral, en français : Paul une ou deux phrases, le client deux à quatre phrases (soixante mots au plus). Paul vouvoie le client. L'appel entier tient en 18 à 24 répliques : des salutations d'une ligne, puis le fond, puis un au revoir d'une ligne.",
   ];
   if (deja.length) {
-    l.push('', "L'APPEL JUSQU'ICI :", deja.map((x) => `${x.qui === 'paul' ? 'Paul' : e.nom} : ${x.texte}`).join('\n'), '', `Écris la suite : les ${MORCEAU} répliques suivantes (moins si l'appel se termine). \`fin\` vaut vrai quand la dernière est l'au revoir.`);
+    l.push('', "L'APPEL JUSQU'ICI :", deja.map((x) => `${x.qui === 'paul' ? 'Paul' : e.nom} : ${x.texte}`).join('\n'), '', `Écris la suite : les ${tailleMorceau(deja)} répliques suivantes (moins si l'appel se termine). \`fin\` vaut vrai quand la dernière est l'au revoir.`);
   } else {
-    l.push('', `Écris le début : les ${MORCEAU} premières répliques. \`fin\` vaut faux.`);
+    l.push('', `Écris le début : les ${tailleMorceau(deja)} premières répliques. \`fin\` vaut faux.`);
   }
   return l.join('\n');
 }
@@ -221,11 +227,11 @@ export async function dialogueEssai(e, { deja = [] } = {}, { lire = null } = {})
   try { questionnaire = (await import('./questionnaire.js')).enTexte(); } catch { questionnaire = ''; }
   const prompt = consigneDialogue(e, { deja: passe, questionnaire });
   const { mesurer } = await import('../llm-couts.js');
-  const appeler = lire || (async () => (await import('../llm.js')).invokeLLM({ prompt, response_json_schema: SCHEMA_DIALOGUE, effort: 'low', max_tokens: 2500 }));
+  const appeler = lire || (async () => (await import('../llm.js')).invokeLLM({ prompt, response_json_schema: SCHEMA_DIALOGUE, effort: 'low', modele: MODELE_LEGER, max_tokens: 2500 }));
   const { resultat } = await mesurer({ operation: 'client simulé (essai visio)', par: e.par || null }, appeler);
   const repliques = (Array.isArray(resultat?.repliques) ? resultat.repliques : [])
     .map((x) => ({ qui: x?.qui === 'paul' ? 'paul' : 'client', texte: String(x?.texte || '').replace(/—/g, ',').trim() }))
-    .filter((x) => x.texte).slice(0, MORCEAU + 2);
+    .filter((x) => x.texte).slice(0, tailleMorceau(passe) + 2);
   if (!repliques.length) return { ok: false, error: "L'appel d'essai ne s'est pas écrit : réessaie." };
   return { ok: true, repliques, fin: !!resultat?.fin || passe.length + repliques.length >= MAX_REPLIQUES };
 }

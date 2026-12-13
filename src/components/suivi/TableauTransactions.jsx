@@ -62,22 +62,34 @@ function Suiveurs({ noms, taille = "h-6 w-6 text-[10px]" }) {
 
 const Vide = () => <p className="m-0 px-2.5 py-4 text-[12.5px] text-brume">Rien à cette étape.</p>;
 
-function VarianteC({ colonnes, cartesDe, parColonne, survol, zone, onGlisser, onOuvrir, onNouvelle }) {
+// `compact` (le Dashboard, 12 déc. 2026, Jules : « deux cartes au maximum sur la colonne, et ensuite on peut scroller dedans ;
+// ça évite que le kanban soit énorme en hauteur ») : les colonnes se partagent la largeur, chacune montre deux cartes et
+// défile au-delà ; ni glisser ni « Nouvelle ».
+function VarianteC({ colonnes, cartesDe, parColonne, survol, zone, onGlisser, onOuvrir, onNouvelle, compact = false, entier = false }) {
   return (
-    <div className="-mx-5 mt-5 overflow-x-auto px-5 pb-6 md:-mx-10 md:px-10">
-      <div className="flex min-w-max items-stretch">
+    <div className={compact ? "mt-3 overflow-x-auto pb-2" : "-mx-5 mt-5 overflow-x-auto px-5 pb-6 md:-mx-10 md:px-10"}>
+      <div className={`flex items-stretch ${compact ? "min-w-full" : "min-w-max"}`}>
         {colonnes.map((col, i) => {
           const l = cartesDe(col.cle);
           const T = TEINTES[col.cle] || TEINTES.sans;
           const finie = col.cle === "FINALISEE";
           return (
             <section key={col.cle} aria-label={col.titre} {...zone(col.cle)}
-              className={`flex w-[306px] flex-none flex-col px-4 transition-colors ${i ? "border-l border-trait" : "pl-0"} ${survol === col.cle ? "bg-menthe/[0.06]" : ""}`}>
-              <div className="mb-3 flex items-center justify-between gap-2 py-2">
-                <span className="flex items-center gap-2 text-[14px] text-encre"><span className={`h-2 w-2 rounded-full ${T.point}`} />{col.titre}<span className="tabular-nums text-brume">{l.length}</span></span>
-                <span className="text-[13.5px] tabular-nums text-encre">{euros(parColonne[col.cle]?.honoraires)}</span>
-              </div>
-              <div className="flex min-h-[80px] flex-col gap-2.5">
+              className={`flex flex-col px-4 transition-colors ${compact ? "min-w-[200px] flex-1 basis-0" : "w-[306px] flex-none"} ${i ? "border-l border-trait" : "pl-0"} ${survol === col.cle ? "bg-menthe/[0.06]" : ""}`}>
+              {compact ? (
+                // Le Dashboard (13 déc. 2026, Jules : « enlève "Les deals", mets LOI en cours, Offre acceptée… en plus gros, de la
+                // même police ») : l'étape au corps des titres de section, le montant dessous.
+                <div className="mb-3 flex flex-col gap-0.5 py-1">
+                  <h3 className="k-section-titre flex min-w-0 items-baseline gap-2 whitespace-nowrap"><span className="truncate">{col.titre}</span><span className="tabular-nums text-brume">{l.length}</span></h3>
+                  <span className="whitespace-nowrap text-[13px] tabular-nums text-ardoise">{euros(parColonne[col.cle]?.honoraires)}</span>
+                </div>
+              ) : (
+                <div className="mb-3 flex items-center justify-between gap-2 py-2">
+                  <span className="flex min-w-0 items-center gap-2 text-[14px] text-encre"><span className={`h-2 w-2 flex-none rounded-full ${T.point}`} /><span>{col.titre}</span><span className="tabular-nums text-brume">{l.length}</span></span>
+                  <span className="flex-none whitespace-nowrap text-[13.5px] tabular-nums text-encre">{euros(parColonne[col.cle]?.honoraires)}</span>
+                </div>
+              )}
+              <div className={`flex min-h-[80px] flex-col gap-2.5 ${compact && !entier ? "max-h-[332px] overflow-y-auto overscroll-contain pr-1" : ""}`}>
                 {l.map((c) => {
                   const j = joursDepuis(c.depuis);
                   const rang = ORDRE.indexOf(c.statut);
@@ -102,11 +114,19 @@ function VarianteC({ colonnes, cartesDe, parColonne, survol, zone, onGlisser, on
                         </span>
                         <Suiveurs noms={c.suivi_par} taille="h-5 w-5 text-[9px]" />
                       </div>
+                      {/* Ce qui menace le deal (12 déc. 2026, server/suivi-deals.js) : la plus grave, le reste au survol. */}
+                      {c.deal?.alertes?.length > 0 && (
+                        <div className="mt-2.5 flex items-center gap-1.5 border-t border-trait pt-2 text-[12.5px]" title={c.deal.alertes.map((a) => a.texte).join("\n")}>
+                          <span className={`h-1.5 w-1.5 flex-none rounded-full ${c.deal.alertes[0].niveau === "alerte" ? "bg-alerte" : "bg-ambre"}`} />
+                          <span className={`min-w-0 truncate ${c.deal.alertes[0].niveau === "alerte" ? "text-alerte" : "text-ardoise"}`}>{c.deal.alertes[0].texte}</span>
+                          {c.deal.alertes.length > 1 && <span className="flex-none text-brume">+{c.deal.alertes.length - 1}</span>}
+                        </div>
+                      )}
                     </Glissable>
                   );
                 })}
                 {!l.length && <Vide />}
-                {col.cle !== "sans" && (
+                {col.cle !== "sans" && !compact && (
                   <button type="button" onClick={() => onNouvelle(col.cle)}
                     className="flex h-10 items-center gap-1.5 rounded-[14px] px-3 text-[13.5px] text-brume transition-colors hover:bg-encre/[0.05] hover:text-encre">
                     <Plus className="h-4 w-4" />Nouvelle
@@ -122,7 +142,9 @@ function VarianteC({ colonnes, cartesDe, parColonne, survol, zone, onGlisser, on
 }
 
 
-export default function TableauTransactions({ colonnes, cartes, parColonne, survol, zone, onGlisser, onOuvrir, onNouvelle }) {
+// `entier` (13 déc. 2026, Jules : « un clic sur Deals en cours, une pop-up avec tout le kanban, en entier ») : compact, sans
+// limite de hauteur par colonne.
+export default function TableauTransactions({ colonnes, cartes, parColonne, survol, zone, onGlisser, onOuvrir, onNouvelle, compact = false, entier = false }) {
   const cartesDe = (cle) => cartes.filter((c) => (c.statut || "sans") === cle);
-  return <VarianteC colonnes={colonnes} cartesDe={cartesDe} parColonne={parColonne} survol={survol} zone={zone} onGlisser={onGlisser} onOuvrir={onOuvrir} onNouvelle={onNouvelle} />;
+  return <VarianteC colonnes={colonnes} cartesDe={cartesDe} parColonne={parColonne} survol={survol} zone={zone} onGlisser={onGlisser} onOuvrir={onOuvrir} onNouvelle={onNouvelle} compact={compact} entier={entier} />;
 }

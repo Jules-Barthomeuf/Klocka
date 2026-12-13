@@ -30,8 +30,8 @@ function fauxCrm() {
   };
 }
 
-test('le canevas : 13 indispensables, des codes uniques, le ressenti à part', () => {
-  assert.equal(Q.INDISPENSABLES.length, 13);
+test("l'appel de stratégie : 16 indispensables, des codes uniques, le ressenti à part", () => {
+  assert.equal(Q.INDISPENSABLES.length, 16);
   assert.equal(new Set(Q.QUESTIONS.map((q) => q.code)).size, Q.QUESTIONS.length);
   assert.ok(Q.SUIVIES.every((q) => !q.code.startsWith('R')));
   for (const f of Q.FICHE_SORTIE) assert.ok(Q.PAR_CODE[f.source], `${f.cle} vient d'une question connue`);
@@ -99,7 +99,7 @@ test('la fiche de sortie : les nombres, les listes, les options fermées', () =>
 });
 
 test('les ★ à compléter', () => {
-  const r = Object.fromEntries(Q.INDISPENSABLES.slice(0, 11).map((c) => [c, { etat: 'repondu', valeur: 'x' }]));
+  const r = Object.fromEntries(Q.INDISPENSABLES.filter((c) => !['D3', 'N2'].includes(c)).map((c) => [c, { etat: 'repondu', valeur: 'x' }]));
   r.D3 = { etat: 'a_creuser', valeur: 'bientôt' };
   assert.deepEqual(S.aCompleter(r), ['D3', 'N2']);
 });
@@ -154,7 +154,7 @@ test('une visio de bout en bout : suivie, terminée, validée vers la fiche clie
   assert.equal(v.client.decouverte.reponses.P2.citation, 'On a une SCI à l’IS');
   assert.equal(v.client.decouverte.fiche.budget_max.corrige, true);
   const note = crm.fait.find((f) => f[0] === 'note');
-  assert.match(note[2], /Fiche de découverte/);
+  assert.match(note[2], /Stratégie :/);
   assert.match(note[2], /Budget max frais compris \(€\) : 950/);
   assert.equal(Records.get('AppelClient', v.appel.id).visio.seance_id, s.id);
   assert.equal((await S.valider(v.seance, PAUL, { monday: crm.m })).ok, false, 'une seule fois');

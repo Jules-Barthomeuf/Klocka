@@ -42,7 +42,7 @@ export function consigneAssistant({ seance: s, etat = {}, message, historique = 
   const relance = etat.relance || s.propositions?.relance || null;
   const projets = Array.isArray(etat.projets) ? etat.projets : s.projets || [];
   const fil = (historique || []).slice(-8).map((h) => `${h.qui === 'moi' ? 'Paul' : 'Toi'} : ${h.texte}`).join('\n');
-  return `Tu es l'assistant de Klocka (investissement en murs commerciaux loués). Paul sort d'une visio de découverte avec ${s.client_nom || 'un investisseur'}. Tu as préparé la fiche et des actions ; il les relit avec toi avant de valider. Nous sommes le ${jourDit(aujourdhui)}.
+  return `Tu es l'assistant de Klocka (investissement en murs commerciaux loués). Paul sort ${s.type === 'presentation' ? 'd\'une présentation de projets' : 'd\'un appel de stratégie'} avec ${s.client_nom || 'un investisseur'}. Tu as préparé la fiche et des actions ; il les relit avec toi avant de valider. Nous sommes le ${jourDit(aujourdhui)}.
 
 Résumé de la visio : ${s.resume || '(aucun)'}
 

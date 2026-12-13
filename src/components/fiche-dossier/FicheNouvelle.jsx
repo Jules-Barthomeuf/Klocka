@@ -2,11 +2,12 @@ import React, { Suspense, lazy, useCallback, useMemo, useRef, useState } from "r
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronDown, ChevronRight, Copy, Mail, MessageCircle, MoreHorizontal, Phone, X } from "lucide-react";
+import { Building2, Check, ChevronDown, ChevronRight, Copy, FileText, FolderOpen, History, IdCard, Mail, MessageCircle, MoreHorizontal, NotebookPen, Phone, Target, Users, UsersRound, X, Zap } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { FicheVue } from "@/components/fiche-dossier/FicheDossier";
 import { toast } from "@/components/ui/avis";
 import { EtoileAgent } from "@/components/fiche-dossier/EtoileAgent";
+import OngletStrategie from "@/components/fiche-dossier/OngletStrategie";
 
 // La fiche d'un dossier, d'un agent, d'un client ou d'une agence, au nouveau dessin (1er déc. 2026, Jules : la planche
 // /PlancheFiche, puis « en termes de design c'est bon, mets ça dans la vraie plateforme »). C'est elle qui s'ouvre dès
@@ -101,6 +102,27 @@ function Onglets({ items, choisi, onChoisir, plein = false }) {
           {mot}{point && <span className="h-1.5 w-1.5 rounded-full bg-menthe" aria-label="nouveau" />}
         </button>
       ))}
+    </div>
+  );
+}
+
+// Les onglets d'une fiche (agent, bien, client) en pastilles rondes à icône, au dessin des vues du simulateur
+// (`k-pastille-ronde`, SimulateurCadre), centrés et à la taille de leur contenu (13 déc. 2026, Jules : « comme dans le
+// simulateur IA, Graphiques, Revente, Négociation ; centré ; fit to content, pas toute la largeur de la fiche »).
+const ICONES_ONGLETS = { crm: IdCard, resume: FileText, strategie: Target, collaborateurs: UsersRound, action: Zap, identite: Building2, dossiers: FolderOpen, historique: History, notes: NotebookPen, personnes: Users };
+function PastillesOnglets({ items, choisi, onChoisir }) {
+  return (
+    <div className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div role="tablist" aria-label="Les parties de la fiche" className="mx-auto flex w-max items-center gap-1.5">
+        {items.map(([v, mot, point]) => {
+          const Icone = ICONES_ONGLETS[v];
+          return (
+            <button key={v} type="button" role="tab" aria-selected={choisi === v} onClick={() => onChoisir(v)} className="k-pastille-ronde flex-none">
+              {Icone && <Icone strokeWidth={2.4} />}{mot}{point && <span className="h-1.5 w-1.5 rounded-full bg-menthe" aria-label="nouveau" />}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -670,9 +692,9 @@ export function NouvelleFiche({ d, onOuvrir, onFermer = null, noteId = null, ong
               un agent, ses fiches envoyées. */}
           {(onglets.length > 0 || clientCrm) && (
             // Plus d'air entre les actions en ronds et les onglets (1er déc. 2026, Jules).
-            <div className="mt-4 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="mt-4">
               {/* « Action » au lieu de « Prochaine action » (1er déc. 2026, Jules). */}
-              <Onglets plein choisi={onglet === "crm" || onglets.some(([o]) => o === onglet) ? onglet : "resume"} onChoisir={setOnglet} items={[...(clientCrm ? [["crm", "Fiche"]] : []), ...onglets.map(([o, mot, point]) => [o, o === "action" ? "Action" : mot, point])]} />
+              <PastillesOnglets choisi={onglet === "crm" || (onglet === "strategie" && v.genre === "client") || onglets.some(([o]) => o === onglet) ? onglet : "resume"} onChoisir={setOnglet} items={[...(clientCrm ? [["crm", "Fiche"]] : []), ...onglets.flatMap(([o, mot, point]) => [[o, o === "action" ? "Action" : mot, point], ...(o === "resume" && v.genre === "client" ? [["strategie", "Stratégie"]] : [])])]} />
             </div>
           )}
 
@@ -711,9 +733,12 @@ export function NouvelleFiche({ d, onOuvrir, onFermer = null, noteId = null, ong
           {onglet === "dossiers" && <OngletDossiers v={v} lieux={d.lieux || {}} onOuvrir={onOuvrir} />}
           {onglet === "historique" && <OngletHistorique v={v} />}
           {onglet === "notes" && <OngletNotes v={v} liens={d.liens_des_notes || {}} onOuvrir={onOuvrir} />}
+          {/* Stratégie, à droite de Résumé (13 déc. 2026, Jules) : la transcription de l'appel de stratégie et son résumé, rien
+              d'autre (même jour, Jules : « une autre carte qui n'est pas remplie ») : ni carte vide de la vue, ni chat dessous. */}
+          {onglet === "strategie" && v.genre === "client" && <OngletStrategie v={v} />}
 
           <FicheVue key={v.cle} cle={v.cle} noteId={noteId} onOuvrir={(c) => onOuvrir(c?.cle || c)} onAction={() => {}} onVue={() => {}}
-            planche={{ onglet: onglet === "crm" ? "resume" : onglet, onOnglets: recevoirOnglets, chat: !dessinCrm, cacher: ["crm", "action", "dossiers", "historique"].includes(onglet), classe: ["crm", "resume", "action", "dossiers", "historique", "notes"].includes(onglet) ? "" : `${CARTE} px-5 py-4` }} />
+            planche={{ onglet: onglet === "crm" ? "resume" : onglet, onOnglets: recevoirOnglets, chat: !dessinCrm && onglet !== "strategie", cacher: ["crm", "action", "dossiers", "historique", "strategie"].includes(onglet), classe: ["crm", "resume", "action", "dossiers", "historique", "notes", "strategie"].includes(onglet) ? "" : `${CARTE} px-5 py-4` }} />
         </>
       )}
     </div>

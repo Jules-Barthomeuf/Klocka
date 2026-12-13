@@ -95,7 +95,7 @@ export async function signalerExterieur(mail) {
     type: 'mail_exterieur', titre: `Mail reçu sur sourcing@ : ${String(mail.objet || 'sans objet').slice(0, 80)}`,
     resume: `${String(mail.de || mail.de_email || '?').replace(/<[^>]*>/g, '').trim()} a écrit. L'Assistant Klocka ne répond jamais seul à l'extérieur : à vous de voir.`,
     charge: { mail_id: mail.id, de: mail.de_email || null, objet: mail.objet || null, extrait: String(mail.texte || '').slice(0, 600) },
-    sources: [sourceMail(mail), source({ outil: 'gmail', libelle: 'Ouvrir dans la boîte', lien: '/Dashboard' })],
+    sources: [sourceMail(mail), source({ outil: 'gmail', libelle: 'Ouvrir dans la boîte', lien: '/TableauDeBord' })],
     pour: null, dossier: mail.deal_id || null, competence: COMPETENCE, version: VERSION, tache_id: null, etape: null,
     cle: `exterieur:${mail.id}`, actions: ['vu'],
   });

@@ -18,6 +18,30 @@ export function monterClientsEquipe(app) {
     if (!admin(req, res)) return;
     ok(res, { clients: (await C()).listerClients() });
   }));
+  // Le Dashboard de l'équipe (12 déc. 2026, server/dashboard-equipe.js) : hors de /api/clients-equipe, pour s'ouvrir avec
+  // le Dashboard même quand la page Clients est fermée à la personne (server/acces-pages.js).
+  const D = () => import('../dashboard-equipe.js');
+  app.get('/api/dashboard-equipe/clients', wrap(async (req, res) => {
+    if (!admin(req, res)) return;
+    ok(res, await (await D()).clientsDuDashboard());
+  }));
+  app.get('/api/dashboard-equipe/chiffres', wrap(async (req, res) => {
+    const user = admin(req, res);
+    if (!user) return;
+    ok(res, await (await D()).chiffres(user));
+  }));
+  // Le plateau : qui travaille sur quoi, toute l'équipe le voit (12 déc. 2026).
+  app.get('/api/dashboard-equipe/plateau', wrap(async (req, res) => {
+    if (!admin(req, res)) return;
+    ok(res, await (await import('../plateau.js')).plateauEnDirect());
+  }));
+  // Le pouls du navigateur pour le plateau (server/plateau.js) : hors des pages, chacun déclare son propre passage.
+  app.post('/api/plateau/pouls', wrap(async (req, res) => {
+    const { noterPouls } = await import('../plateau.js');
+    const { incarnePar } = await import('../sessions.js');
+    // Une session « en tant que » ne dit pas ce que fait la personne : c'est quelqu'un d'autre derrière l'écran.
+    ok(res, { note: incarnePar(req) ? false : noterPouls(currentUser(req), req.body || {}) });
+  }));
   app.post('/api/clients-equipe', wrap(async (req, res) => {
     const user = admin(req, res);
     if (!user) return;

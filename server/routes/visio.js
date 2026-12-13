@@ -46,6 +46,22 @@ export function monterVisio(app) {
     const M = await S();
     ok(res, { seance: M.vue(M.preparationPerdue(s)) });
   }));
+  // Un transcript importé depuis Twenty CRM (12 déc. 2026, server/visio/import.js) : la séance naît, la fiche se prépare
+  // comme après une visio ; l'écran relit la séance, puis la valide par les routes du live.
+  app.post('/api/visio/import', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const b = req.body || {};
+    const r = await (await import('../visio/import.js')).importer(user, { contenu: b.contenu, twenty_id: b.twenty_id || null, client_id: b.client_id || null, type: b.type });
+    if (!r.ok) return refus(res, r);
+    ok(res, { seance: (await S()).vue(r.seance), repliques: r.repliques, client: r.client });
+  }));
+  // La transcription complète (12 déc. 2026, Jules : « dans la fiche après l'appel, il doit aussi y avoir le transcript
+  // complet ») : toutes les répliques de la séance, lues à la demande par la fiche du panneau (la vue n'en donne que le nombre).
+  app.get('/api/visio/seances/:id/transcription', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const s = await seance(req, res, user); if (!s) return;
+    ok(res, { repliques: (s.repliques || []).map(({ n, qui, texte, t }) => ({ n, qui, texte, t: t || null })) });
+  }));
   app.post('/api/visio/seances/:id/client', wrap(async (req, res) => {
     const user = equipe(req, res); if (!user) return;
     const s = await seance(req, res, user); if (!s) return;

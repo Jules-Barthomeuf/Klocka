@@ -1079,7 +1079,7 @@ api.runtime.onMessage.addListener((msg, de, rendre) => {
   if (msg?.quoi === "yousign:tache") { tacheYousign(de?.tab?.id, msg.prendre === true).then(rendre, () => rendre(null)); return true; }
   if (msg?.quoi === "visio:api") { visioApi(msg).then(rendre); return true; }
   // Le mode essai de la visio (30 nov. 2026) : la page d'essai de Klocka, dans un nouvel onglet.
-  if (msg?.quoi === "visio:essai") { reglages().then(({ base }) => api.tabs.create({ url: `${base.replace(/\/+$/, "")}/VisioEssai` })).then(() => rendre({ ok: true }), (e) => rendre({ error: e?.message || String(e) })); return true; }
+  if (msg?.quoi === "visio:essai") { reglages().then(({ base }) => api.tabs.create({ url: `${base.replace(/\/+$/, "")}/VisioEssai${msg.joue ? `?joue=${encodeURIComponent(msg.joue)}` : ""}` })).then(() => rendre({ ok: true }), (e) => rendre({ error: e?.message || String(e) })); return true; }
   // Le micro de la fenêtre (2 déc. 2026) : la page d'appel de Klocka dans une grande fenêtre à part, centrée.
   if (msg?.quoi === "mail:appeler") {
     if (de?.url && !de.url.startsWith(api.runtime.getURL(""))) { rendre({ error: "Refusé." }); return false; }

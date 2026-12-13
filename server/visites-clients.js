@@ -19,6 +19,14 @@ const TAILLE_MAX_VISITE = 40 * 1024 * 1024;
 const TAILLE_MAX_MORCEAU = 8 * 1024 * 1024;
 const ECART_MAX_S = 30;
 const PRESENT_MS = 45000;
+const RETOUR_MS = 30 * 60000;
+
+function prevenirLEquipe(user) {
+  const nom = String(user.full_name || '').trim() || user.email;
+  import('./portable.js')
+    .then((P) => P.notifierEquipe({ titre: `${nom} est sur Klocka`, corps: 'Un client vient de se connecter · touchez pour voir sa visite', url: '/SuiviSimulateur' }))
+    .catch((e) => console.warn('[visites] notification', e?.message || e));
+}
 
 const maintenant = () => new Date().toISOString();
 const cleVisite = (v) => (v ? String(v).replace(/[^a-zA-Z0-9-]/g, '').slice(0, 80) : null);
@@ -48,7 +56,12 @@ function ouvrir(user, visite) {
   const deja = trouver(v);
   if (deja) return deja.par === String(user.email).toLowerCase() ? deja : null;
   const le = maintenant();
-  return Records.create(ENTITE, { visite: v, par: String(user.email).toLowerCase(), nom: user.full_name || user.email, debut: le, vu_le: le, actif_s: 0, pages: [], segments: 0, taille: 0, evenements: 0 });
+  const par = String(user.email).toLowerCase();
+  // Le client arrive (11 déc. 2026, Jules : « une notification sur le téléphone ») : seulement s'il n'était pas là depuis
+  // une demi-heure, pour ne pas sonner à chaque onglet ou rechargement.
+  const derniere = Records.filter(ENTITE, { par }).reduce((m, x) => Math.max(m, Date.parse(x.vu_le || 0) || 0), 0);
+  if (Date.now() - derniere > RETOUR_MS) prevenirLEquipe(user);
+  return Records.create(ENTITE, { visite: v, par, nom: user.full_name || user.email, debut: le, vu_le: le, actif_s: 0, pages: [], segments: 0, taille: 0, evenements: 0 });
 }
 
 /** Le client arrive sur une page. */

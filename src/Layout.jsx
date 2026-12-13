@@ -6,6 +6,7 @@ import LogoKP from "@/components/mandataire/LogoKP";
 import React, { Suspense, lazy, useState, useEffect, useRef } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useSuiviVisite } from "@/lib/suivi-visite";
+import { useReponsesFeedback } from "@/lib/reponses-feedback";
 import { PRESENTATION } from "@/lib/presentation";
 import { ENTREES_DOSSIER, NOUVELLE_BARRE } from "@/lib/barre-dossier";
 import { useEtatBarre } from "@/lib/barre-dossier-etat";
@@ -17,6 +18,7 @@ import {
   BookUser,
   Contact,
   LayoutDashboard,
+  Gauge,
   Wrench,
   Workflow,
   LayoutTemplate,
@@ -315,6 +317,7 @@ function LayoutContent({ children, currentPageName }) {
   // La visite d'un client (10 déc. 2026, Jules : Suivi > Clients) : pages, temps et écran, sans rien lui montrer. Jamais
   // l'équipe, un mandataire ou le mode présentation (le serveur les écarte aussi).
   useSuiviVisite(!!user && !isAdmin && user.role !== "mandataire" && !PRESENTATION);
+  useReponsesFeedback(!!user && !PRESENTATION);
   // Le bon domaine pour la vue (12 nov. 2026, Jules) : un mandataire, ou un admin en vue mandataire, sur
   // app.kpartners.immo ; le reste sur app.klocka.immo. Le passage garde la connexion et la page (server/domaines.js).
   // Tant que le domaine K Partners n'est pas branché, `domaines.kpartners` est vide et rien ne bouge.
@@ -478,10 +481,12 @@ function LayoutContent({ children, currentPageName }) {
   const DETAILS = {
     // « Dashboard » ouvre le Dashboard pour tous (16 oct. 2026, Jules : il ne renvoie plus aux Projets, qui ont leur entrée).
     Dashboard: { to: createPageUrl("Dashboard"), icon: LayoutDashboard, actif: isActivePage("Dashboard"), badge: enRetard || null, badgeColor: "bg-alerte text-white" },
+    // Le Dashboard de l'équipe (12 déc. 2026) : quoi faire maintenant, les derniers clients.
+    DashboardEquipe: { to: createPageUrl("DashboardEquipe"), icon: Gauge, actif: isActivePage("DashboardEquipe") },
     Semaine: { to: createPageUrl("Semaine"), icon: CalendarDays, actif: isActivePage("Semaine") },
     AdminProjets: { to: createPageUrl("AdminProjets"), icon: Building2, actif: isActivePage("AdminProjets") },
     AValider: { to: createPageUrl("AValider"), icon: ClipboardCheck, actif: isActivePage("AValider"), badge: hakaAValider || null, badgeColor: "bg-menthe text-sur-menthe" },
-    Analyse: { to: "/Dossiers", icon: Folder, actif: isActivePage("Analyse") || isActivePage("AdminProjets") || isActivePage("SuiviTransactions") || isActivePage("ConversationsMandataires") || isActivePage("MandatsMandataires") || isActivePage("MemoireKlocka"), badge: nonLusKlocka || null, badgeColor: "bg-menthe text-sur-menthe" },
+    Analyse: { to: "/Dossiers", icon: Folder, actif: isActivePage("Analyse") || isActivePage("AdminProjets") || isActivePage("ConversationsMandataires") || isActivePage("MandatsMandataires") || isActivePage("MemoireKlocka"), badge: nonLusKlocka || null, badgeColor: "bg-menthe text-sur-menthe" },
     // « Agents » reste allumé sur les Relances et le Tableau de bord (11 déc. 2026, Jules).
     // « Agents » ouvre le tableau de bord, la maison (11 déc. 2026, Jules : « lorsqu'on clique sur Agents, on arrive sur le
     // tableau de vue d'ensemble ») ; Prospection et Relances sont à côté, dans les titres.
@@ -500,7 +505,7 @@ function LayoutContent({ children, currentPageName }) {
     // Productivité (28 nov. 2026) : dans le menu de Jules seul (RACCOURCIS_PAR_PERSONNE de src/lib/menu.js).
     Productivite: { to: createPageUrl("Productivite"), icon: Timer, actif: isActivePage("Productivite") },
     MandataireTableauDeBord: { to: createPageUrl("MandataireTableauDeBord"), icon: ChartColumn, actif: isActivePage("MandataireTableauDeBord") },
-    Monitoring: { to: "/Suivi", icon: Activity, actif: isActivePage("Monitoring") || isActivePage("Statistiques") || isActivePage("SuiviHaka") || isActivePage("CoutsIA") || isActivePage("SuiviAppels") || isActivePage("SuiviExtension") || isActivePage("SuiviMandataires") || isActivePage("SuiviTesteur") || isActivePage("SuiviChat") || isActivePage("SuiviReunion") || isActivePage("SuiviCorrections") || isActivePage("SuiviSimulateur") || isActivePage("SuiviAeo") },
+    Monitoring: { to: "/Statistiques", icon: Activity, actif: isActivePage("Monitoring") || isActivePage("Statistiques") || isActivePage("SuiviHaka") || isActivePage("CoutsIA") || isActivePage("SuiviAppels") || isActivePage("SuiviExtension") || isActivePage("SuiviMandataires") || isActivePage("SuiviTesteur") || isActivePage("SuiviChat") || isActivePage("SuiviReunion") || isActivePage("SuiviCorrections") || isActivePage("SuiviSimulateur") || isActivePage("SuiviAeo") },
     AdminSuggestions: { to: createPageUrl("AdminSuggestions"), icon: Lightbulb, actif: isActivePage("AdminSuggestions") },
     Feedback: { to: createPageUrl("Feedback"), icon: Lightbulb, actif: isActivePage("Feedback") },
     SimulateurRentabilite: { to: createPageUrl("SimulateurRentabilite"), icon: Calculator, actif: isActivePage("SimulateurRentabilite") },

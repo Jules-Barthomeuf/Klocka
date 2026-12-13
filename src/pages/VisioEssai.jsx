@@ -10,7 +10,25 @@ import Chargement from "@/components/ui/Chargement";
 // le questionnaire, la fiche et les actions suivent le vrai chemin ; au OK, rien ne part (un client de test, ni Twenty,
 // ni mail, ni relance). La page et le panneau se parlent par window.postMessage (extensions/klocka/visio.js).
 
-const TYPES = [["decouverte", "Découverte · un prospect"], ["presentation", "Présentation · un client"]];
+const TYPES = [["decouverte", "Appel de stratégie · un client signé"], ["presentation", "Présentation · un client"]];
+// L'essai joué (12 déc. 2026, Jules : « je ne veux pas tester comme si j'avais vraiment un appel ; je tape sur le mode
+// appel, ça met la transcription, ça remplit le questionnaire, et je teste le post-call ») : /VisioEssai?joue=strategie.
+// Le panneau de l'extension joue tout l'appel, Paul et le client, sans micro ni voix ; la page lui laisse la place.
+const JOUE = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("joue") : null;
+
+function EssaiJoue() {
+  return (
+    <div className="rounded-[20px] bg-relief px-6 py-5 text-[15px] leading-[1.6] text-craie">
+      <p className="m-0">{JOUE === "presentation" ? "Une présentation de projets" : "Un appel de stratégie"} entre Paul et un client inventé se joue dans le panneau à droite, tout seul, sans micro.</p>
+      <ol className="m-0 mt-3 list-decimal pl-5 text-[14px] text-ardoise">
+        <li>La transcription défile et les questions se cochent au fil de l'appel.</li>
+        <li>À la fin, « Terminer » : tu dictes ou tapes ton ressenti, la fiche, le mail et la relance se préparent.</li>
+        <li>Tu corriges, coches ou décoches, puis tu valides. Rien ne part : la fiche va sur un client de test.</li>
+      </ol>
+      <p className="m-0 mt-4 text-[13px] text-brume">Le panneau ne s'ouvre pas ? L'extension Klocka doit être installée ; ⌘ K l'ouvre aussi.</p>
+    </div>
+  );
+}
 const CARACTERES = [["ouvert", "Ouvert"], ["mefiant", "Méfiant"], ["presse", "Pressé"], ["bavard", "Bavard"]];
 const MOT_CARACTERE = Object.fromEntries(CARACTERES);
 const etiquette = "m-0 mb-2 text-[11px] uppercase tracking-[.14em] text-brume";
@@ -243,10 +261,13 @@ export default function VisioEssai() {
   return (
     <div className="min-h-screen text-encre">
       {/* Pendant l'appel, le panneau du mode visio occupe la droite (420 px) : la page lui laisse la place. */}
-      <div className={`mx-auto max-w-[880px] px-5 py-[22px] md:px-8 ${essai ? "lg:ml-auto lg:mr-[440px]" : ""}`}>
+      <div className={`mx-auto max-w-[880px] px-5 py-[22px] md:px-8 ${essai || JOUE ? "lg:ml-auto lg:mr-[440px]" : ""}`}>
         <TitrePage titre="Essai de visio" className="mb-2" />
-        <p className="m-0 mb-6 text-[13.5px] text-ardoise">Un faux appel pour roder le mode visio : un prospect ou un client simulé te répond à voix haute. Au OK, rien ne part.</p>
-        {!pret ? <Chargement /> : essai ? <Appel essai={essai} onRecommencer={() => { window.speechSynthesis?.cancel(); setEssai(null); }} /> : <Choix onCommencer={setEssai} />}
+        <p className="m-0 mb-6 text-[13.5px] text-ardoise">
+          {JOUE ? "L'appel se joue tout seul. Au OK, rien ne part." : "Un faux appel pour roder le mode visio : un client simulé te répond à voix haute. Au OK, rien ne part."}
+          {!JOUE && !essai && <> <a href="/VisioEssai?joue=strategie" className="text-encre underline underline-offset-4">Sans micro : regarder un appel de stratégie joué</a></>}
+        </p>
+        {JOUE ? <EssaiJoue /> : !pret ? <Chargement /> : essai ? <Appel essai={essai} onRecommencer={() => { window.speechSynthesis?.cancel(); setEssai(null); }} /> : <Choix onCommencer={setEssai} />}
       </div>
     </div>
   );

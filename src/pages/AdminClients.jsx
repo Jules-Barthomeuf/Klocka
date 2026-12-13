@@ -145,7 +145,7 @@ function Decouverte({ dec }) {
   return (
     <div className="flex flex-col px-7 pb-5 max-md:px-5">
       <div className="flex items-baseline justify-between gap-3">
-        <Titre>DÉCOUVERTE{dec.le ? ` · ${quand(dec.le, "long")}` : ""}</Titre>
+        <Titre>{dec.titre || "DÉCOUVERTE"}{dec.le ? ` · ${quand(dec.le, "long")}` : ""}</Titre>
         {dec.lignes.some((l) => !l.indispensable) && <button type="button" onClick={() => setTout(!tout)} className="p-0 text-[13px] text-ardoise hover:text-encre" style={{ background: "transparent" }}>{tout ? "Indispensables seules" : `Toutes les réponses (${dec.lignes.length})`}</button>}
       </div>
       {lignes.map((l) => (
@@ -411,7 +411,8 @@ export default function AdminClients() {
   const changerVue = (v) => { setVue(v); try { localStorage.setItem("k-clients-equipe-vue", v); } catch { /* sans stockage */ } };
   const [recherche, setRecherche] = useState("");
   const [tous, setTous] = useState(false);
-  const [ouvert, setOuvert] = useState(null);
+  // Ouverte depuis le Dashboard (12 déc. 2026) : /Clients?client=<id> ouvre sa fiche.
+  const [ouvert, setOuvert] = useState(() => { try { return new URLSearchParams(window.location.search).get("client"); } catch { return null; } });
   const [appel, setAppel] = useState(null); // { client, mode }
   const [nouveau, setNouveau] = useState(false);
 

@@ -29,7 +29,7 @@ test('essai : la consigne joue le rôle, oralement, et ne dit pas les honoraires
   assert.match(c, /Pressé/);
   assert.match(c, /jamais que tu es une IA/);
   assert.doesNotMatch(c, /\d+ à \d+ %/);
-  assert.match(E.consigneDuPersonnage({ type: 'decouverte', nom: 'X', profil: 'Y', caractere: 'ouvert' }), /premier appel de découverte/);
+  assert.match(E.consigneDuPersonnage({ type: 'decouverte', nom: 'X', profil: 'Y', caractere: 'ouvert' }), /appel de stratégie/);
 });
 
 test('essai : un client de la plateforme est joué d\'après sa recherche', () => {
@@ -72,13 +72,13 @@ test('essai : au OK, la fiche va sur un client de test, sans Twenty, ni mail, ni
   assert.equal(Records.list('ActionDossier').length, 0);
 });
 
-test('appel joué : Paul et le client écrits par morceaux, le questionnaire dans la consigne d\'une découverte', async () => {
+test('appel joué : Paul et le client écrits par morceaux, le questionnaire dans la consigne d\'un appel de stratégie', async () => {
   const e = E.lireEssai((await E.creerEssaiJoue(JULES, { type: 'decouverte' }, { hasard: () => 0.1 })).id, JULES);
   assert.equal(e.joue, true);
   const debut = E.consigneDialogue(e, { questionnaire: 'P2 ★ : SCI ?' });
-  assert.match(debut, /DÉCOUVERTE/);
+  assert.match(debut, /APPEL DE STRATÉGIE/);
   assert.match(debut, /P2 ★ : SCI \?/);
-  assert.match(debut, /les 12 premières répliques/);
+  assert.match(debut, /les 6 premières répliques/);
   let vu = '';
   const r = await E.dialogueEssai(e, { deja: [{ qui: 'paul', texte: 'Bonjour.' }, { qui: 'client', texte: 'Bonjour !' }] }, { lire: async () => { vu = 'oui'; return { repliques: [{ qui: 'paul', texte: 'Vous investiriez comment ?' }, { qui: 'client', texte: 'Via une SCI — à l\'IS.' }, { qui: 'x', texte: '' }], fin: false }; } });
   assert.equal(vu, 'oui');

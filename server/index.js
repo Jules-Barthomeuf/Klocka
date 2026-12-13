@@ -66,13 +66,14 @@ import { monterModeles } from './routes/modeles.js';
 import { monterPresentations } from './routes/presentations.js';
 import { monterEmailing } from './routes/emailing.js';
 import { monterWhatsApp } from './routes/whatsapp.js';
-import { apiFermee, pagesFermees, estSuperAdmin, admins as adminsAcces, poserAcces, mandataires as mandatairesAcces, poserAccesMandataire, PAGES_MANDATAIRE, TOUJOURS_OUVERTES, migrerPiliers } from './acces-pages.js';
+import { apiFermee, pagesFermees, estSuperAdmin, admins as adminsAcces, poserAcces, mandataires as mandatairesAcces, poserAccesMandataire, PAGES_MANDATAIRE, TOUJOURS_OUVERTES, migrerPiliers, migrerDashboardEquipe } from './acces-pages.js';
 import { monterProspection } from './routes/prospection.js';
 import { monterMandataire } from './routes/mandataire.js';
 import { monterVisites } from './routes/visites.js';
 import { monterClientsEquipe } from './routes/clients-equipe.js';
 import { monterFicheDossier } from './routes/fiche-dossier.js';
 import { monterPortable } from './routes/portable.js';
+import { monterFeedback } from './routes/feedback.js';
 import { monterMandataires } from './routes/mandataires.js';
 import { monterVisio } from './routes/visio.js';
 import { monterMessagesAK } from './routes/messages-ak.js';
@@ -88,6 +89,7 @@ import { monterVisibiliteIa } from './routes/visibilite-ia.js';
 import { monterLayer } from './routes/layer.js';
 import { monterSemaine } from './routes/semaine.js';
 import { monterSuiviTransactions } from './routes/suivi-transactions.js';
+import { monterPlancheVisio } from './routes/planche-visio.js';
 import { monterObjectifs } from './routes/objectifs.js';
 import { monterQuestionsAppels } from './routes/questions-appels.js';
 import { monterAudience } from './routes/audience.js';
@@ -223,6 +225,7 @@ if (AUTH_DESACTIVEE && EN_PRODUCTION) {
 const app = express();
 // Les piliers devenus réglables (14 nov. 2026) : ouverts une fois à chaque admin, au démarrage.
 try { migrerPiliers(); } catch (e) { console.warn(`[acces] ${e?.message || e}`); }
+try { migrerDashboardEquipe(); } catch (e) { console.warn(`[acces] ${e?.message || e}`); }
 app.set('trust proxy', 1);
 // En production, seule l'origine de l'application est admise ; les cookies de
 // session restant SameSite, le CORS ouvert du dev ne doit pas suivre en prod.
@@ -1421,6 +1424,7 @@ monterVisites(app);
 monterClientsEquipe(app);
 monterFicheDossier(app);
 monterPortable(app);
+monterFeedback(app);
 monterMandataires(app);
 monterVisio(app);
 monterMessagesAK(app);
@@ -1439,6 +1443,7 @@ monterLayer(app);
 // La page Semaine (16 oct. 2026) : présences, passation, résumé de retour ; le tour du matin sur Render.
 monterSemaine(app);
 monterSuiviTransactions(app);
+monterPlancheVisio(app);
 monterObjectifs(app);
 // AK surveille le journal des appels et pose des questions (16 oct. 2026) ; un tour toutes les cinq minutes sur Render.
 monterQuestionsAppels(app);

@@ -22,6 +22,14 @@ export function monterSuiviTransactions(app) {
     if (!user) return;
     ok(res, (await S()).saisirHonoraires({ nom: req.body?.nom, detail: req.body?.detail, par: user.email }));
   }));
+  // Ce que Klocka retient d'un deal (server/suivi-deals.js), pas écrit dans Twenty : { valeurs: { raison_arret,
+  // raison_note, financement, pieces_copro, echeances, replace } }.
+  app.patch('/api/suivi-transactions/deal/:objet/:id', wrap(async (req, res) => {
+    const user = equipe(req, res);
+    if (!user) return;
+    const { modifierSuiviDeal } = await import('../suivi-deals.js');
+    ok(res, modifierSuiviDeal({ objet: req.params.objet, id: req.params.id, valeurs: req.body?.valeurs, par: user.email }));
+  }));
   // La fiche entière d'une transaction : elle, ses fiches liées et son dossier.
   app.get('/api/suivi-transactions/:objet/:id', wrap(async (req, res) => {
     if (!equipe(req, res)) return;

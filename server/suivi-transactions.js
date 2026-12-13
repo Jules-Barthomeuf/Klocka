@@ -17,6 +17,7 @@
 
 import fs from 'node:fs';
 import { Records } from './db.js';
+import { PRIMES } from './primes.js';
 
 export const OBJETS = [
   { pluriel: 'transactions2026Liste', singulier: 'transactions2026', annee: 2026 },
@@ -228,7 +229,8 @@ export function totaux(cartes) {
 // nommé dans « Personne » (Suivi par), le co-leader le second ; un troisième nom ne touche rien. Les projets se comptent
 // par personne, depuis le début, dans l'ordre de leur création, en cours compris ; un deal arrêté ne compte pas et ne
 // rapporte rien (« quand il y en a un qui casse, ça enlève de l'argent »).
-export const PRIMES = { seul: [500, 700], leader: [350, 450], coleader: [150, 250], palier: 6 };
+// Le barème vit dans server/primes.js (pur, lu aussi par l'écran de l'objectif) ; repris ici tel quel.
+export { PRIMES };
 
 /** Pure : la prime de chacun sur chaque deal. `cartes` : toutes, des deux années. Rend Map(clé de carte → [{ nom, role, montant }]). */
 export function primesDesDeals(cartes) {
@@ -305,12 +307,18 @@ export async function suiviTransactions({ annee = null, email = null } = {}) {
   }
   const primes = primesDesDeals(toutes);
   for (const c of toutes) c.primes = primes.get(`${c.objet}:${c.id}`) || [];
+  // Le tableau de bord (12 déc. 2026, server/suivi-deals.js) : ce qui menace chaque deal, la cause des arrêts.
+  const D = await import('./suivi-deals.js');
+  const suivis = D.suivisParCle();
+  const lettres = await D.lettresAvecEcheances();
+  for (const c of toutes) c.deal = D.infoDeal(c, suivis.get(`${c.objet}:${c.id}`), lettres, aujourdhui);
   const cartes = toutes.filter((c) => !annee || c.annee === Number(annee));
   cartes.sort((a, b) => String(a.depuis).localeCompare(String(b.depuis)));
   const equipe = equipeDuSuivi();
+  const tableau = D.tableauDeBord({ cartes, toutes, fait: await D.faitSurDouzeMois(aujourdhui), aujourdhui });
   return {
-    configure: true, etapes: ETAPES, arrets: ARRETS, cartes, totaux: totaux(cartes), equipe, annees: OBJETS.map((o) => o.annee),
-    honoraires: { moi: equipe.find((p) => p.email === String(email || '').toLowerCase())?.valeur || null, chacun: Object.values(honorairesDeChacun(cartes)), saisis: saisiesHonoraires() },
+    configure: true, etapes: ETAPES, arrets: ARRETS, cartes, totaux: totaux(cartes), equipe, annees: OBJETS.map((o) => o.annee), tableau,
+    honoraires: { moi: equipe.find((p) => p.email === String(email || '').toLowerCase())?.valeur || null, chacun: Object.values(honorairesDeChacun(cartes)), saisis: saisiesHonoraires(), bareme: PRIMES },
   };
 }
 
@@ -326,8 +334,12 @@ const retenirDepuis = (cle, statut) => {
 
 /** Une carte écrite dans Twenty, relue pour l'écran. */
 async function carteFraiche(o, t) {
-  const depuis = depuisRetenu(t, o, new Date().toISOString().slice(0, 10));
-  return { ...carte(t, o, depuis), dossier: dossierDe(t.proprietes, await dossiersDeLaPlateforme()) };
+  const aujourdhui = new Date().toISOString().slice(0, 10);
+  const depuis = depuisRetenu(t, o, aujourdhui);
+  const c = { ...carte(t, o, depuis), dossier: dossierDe(t.proprietes, await dossiersDeLaPlateforme()) };
+  const D = await import('./suivi-deals.js');
+  c.deal = D.infoDeal(c, D.suivisParCle().get(`${o.singulier}:${t.id}`), await D.lettresAvecEcheances(), aujourdhui);
+  return c;
 }
 
 /** Une nouvelle transaction, créée dans Twenty depuis le Suivi (« + » sous une colonne). */

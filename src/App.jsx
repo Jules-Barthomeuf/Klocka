@@ -80,7 +80,6 @@ const SuiviCorrections = lazy(() => import('@/pages/SuiviCorrections'));
 const SuiviSimulateur = lazy(() => import('@/pages/SuiviSimulateur'));
 const SuiviAeo = lazy(() => import('@/pages/SuiviAeo'));
 const Statistiques = lazy(() => import('@/pages/Statistiques'));
-const SuiviTransactions = lazy(() => import('@/pages/SuiviTransactions'));
 // La planche de la carte des transactions (24 nov. 2026), pour l'équipe, hors menu.
 const PlancheCarte = lazy(() => import('@/pages/PlancheCarte'));
 const PlancheVacance = lazy(() => import('@/pages/PlancheVacance'));
@@ -88,6 +87,7 @@ const PlancheRichesse = lazy(() => import('@/pages/PlancheRichesse'));
 const PlancheCashFlow = lazy(() => import('@/pages/PlancheCashFlow'));
 const PlancheTableau = lazy(() => import('@/pages/PlancheTableau'));
 const PlancheCartes = lazy(() => import('@/pages/PlancheCartes'));
+const PlancheVisio = lazy(() => import('@/pages/PlancheVisio'));
 const PlancheSuiviPieces = lazy(() => import('@/pages/PlancheSuiviPieces'));
 const PlancheDataRoom = lazy(() => import('@/pages/PlancheDataRoom'));
 const PlancheAutres = lazy(() => import('@/pages/PlancheAutres'));
@@ -104,6 +104,7 @@ const Formation = lazy(() => import('@/pages/Formation'));
 const Semaine = lazy(() => import('@/pages/Semaine'));
 // Productivité (28 nov. 2026, Jules) : sa journée, ses pauses et le temps qui reste avant la prochaine.
 const Productivite = lazy(() => import('@/pages/Productivite'));
+const DashboardEquipe = lazy(() => import('@/pages/DashboardEquipe'));
 const AdminModeleZone = lazy(() => import('@/pages/AdminModeleZone'));
 const AdminPresentations = lazy(() => import('@/pages/AdminPresentations'));
 import { useCurrentUser } from '@/components/hooks/useCurrentUser';
@@ -162,7 +163,7 @@ const PageDOuverture = () => {
   return <MainPage />;
 };
 
-// Une ancienne adresse (/Dashboard, /Preanalyse…) renvoie à la nouvelle, en
+// Une ancienne adresse (/Preanalyse, /Aujourdhui…) renvoie à la nouvelle, en
 // gardant la suite (?deal_id=, #session=) : les liens déjà envoyés marchent.
 const VersAdresse = ({ page }) => {
   const location = useLocation();
@@ -173,7 +174,9 @@ const VersAdresse = ({ page }) => {
 // renvoie quand les deux diffèrent (voir src/lib/adresses.js).
 const routesDe = (page, element) => {
   const routes = [<Route key={page} path={`/${adresseDe(page)}`} element={element} />];
-  if (page.toLowerCase() !== adresseDe(page).toLowerCase()) routes.push(<Route key={`${page}-ancienne`} path={`/${page}`} element={<VersAdresse page={page} />} />);
+  // L'ancien nom ne renvoie que s'il n'est pas devenu l'adresse d'une autre page : /Dashboard est celle du Dashboard de
+  // l'équipe depuis le 13 déc. 2026, plus l'ancienne de l'Assistant.
+  if (page.toLowerCase() !== adresseDe(page).toLowerCase() && pageDeChemin(`/${page}`) === page) routes.push(<Route key={`${page}-ancienne`} path={`/${page}`} element={<VersAdresse page={page} />} />);
   return routes;
 };
 
@@ -206,7 +209,7 @@ const PAGES_PUBLIQUES = {
 };
 
 // Les pages déclarées à la main, hors de pages.config.
-const PAGES_MANUELLES = { Automatismes, AdminModeles, AdminAccesCrm, SauvegardeMonday, AdminPortail, AdminBrouillons, AdminBanque, Banque, Analyse, Monitoring, CoutsIA, SuiviAppels, SuiviExtension, VisioEssai, SuiviMandataires, SuiviActivite, MandataireTableauDeBord, SuiviTesteur, SuiviChat, AValider, SuiviHaka, SuiviReunion, SuiviCorrections, SuiviSimulateur, SuiviAeo, Statistiques, SuiviTransactions, PlancheCarte, PlancheVacance, PlancheRichesse, PlancheCashFlow, PlancheTableau, PlancheCartes, PlancheSuiviPieces, PlancheDataRoom, PlancheAutres, PlancheFiche, PlancheCalendrier, PlancheDossier, PlancheProjet, AppelFenetre, Appeler, ProspectionMandataires, Jeux, Formation, Semaine, Productivite, Alexis, AdminPresentations, AdminModeleZone };
+const PAGES_MANUELLES = { DashboardEquipe, Automatismes, AdminModeles, AdminAccesCrm, SauvegardeMonday, AdminPortail, AdminBrouillons, AdminBanque, Banque, Analyse, Monitoring, CoutsIA, SuiviAppels, SuiviExtension, VisioEssai, SuiviMandataires, SuiviActivite, MandataireTableauDeBord, SuiviTesteur, SuiviChat, AValider, SuiviHaka, SuiviReunion, SuiviCorrections, SuiviSimulateur, SuiviAeo, Statistiques, PlancheCarte, PlancheVacance, PlancheRichesse, PlancheCashFlow, PlancheTableau, PlancheCartes, PlancheVisio, PlancheSuiviPieces, PlancheDataRoom, PlancheAutres, PlancheFiche, PlancheCalendrier, PlancheDossier, PlancheProjet, AppelFenetre, Appeler, ProspectionMandataires, Jeux, Formation, Semaine, Productivite, Alexis, AdminPresentations, AdminModeleZone };
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, isAuthenticated, navigateToLogin, checkAppState } = useAuth();
@@ -294,6 +297,9 @@ const AuthenticatedApp = () => {
       {Object.entries(PAGES_PUBLIQUES).flatMap(([page, element]) => routesDe(page, element))}
       {/* Préanalyse est devenue Dossiers. */}
       <Route path="/Preanalyse" element={<VersAdresse page="Analyse" />} />
+      <Route path="/Aujourdhui" element={<VersAdresse page="DashboardEquipe" />} />
+      {/* Le Suivi des transactions, supprimé le 13 déc. 2026 (Jules) : son kanban et ses fiches sont sur le Dashboard. */}
+      <Route path="/SuiviTransactions" element={<VersAdresse page="DashboardEquipe" />} />
       {/* Tapée à la main, avec ou sans accent, au singulier : la page des présentations. */}
       {["/presentation", "/présentation", "/présentations"].map((p) => <Route key={p} path={p} element={<VersAdresse page="AdminPresentations" />} />)}
 

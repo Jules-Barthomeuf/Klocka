@@ -34,6 +34,7 @@ import RechercheAgence from "@/components/prospection/RechercheAgence";
 import MaSession from "@/components/prospection/MaSession";
 import { BlocsResume, blocsDuResume, ColonneDroite, Ensuite, HistoriqueRelance, RelancesRestantes, TitreDeCarte } from "@/components/prospection/JourneeAppel";
 import { useMesRelances } from "@/components/dashboard/RelancesDuJour";
+import { useActivite } from "@/lib/activite";
 
 // Ma session cachée du mode appel (27 nov. 2026, Jules : « pour l'instant on cache, juste la carte d'appel normale ;
 // je vais revoir ça ») : le composant et le serveur restent, il suffit de repasser à true.
@@ -1626,6 +1627,13 @@ export default function ModeAppel({ relances = false, relance = null, onSuivante
   const contactChoisi = contacts.find((x) => x.id === choisi) || contacts.find((x) => !x.standard) || contacts[0] || null;
   // Le nom de l'autre voix dans la transcription : la personne choisie, sinon « Interlocuteur ».
   const nomAutre = (contactChoisi && !contactChoisi.standard && nomLisible(contactChoisi.nom)) || "Interlocuteur";
+  // Le plateau du Dashboard (13 déc. 2026, Jules : « Coralie est en train de passer un appel avec machin à Nancy »).
+  const villeAppel = String(a?.lieu || "").split(" · ")[0].trim();
+  const avecQui = a ? `${nomAutre !== "Interlocuteur" ? `${nomAutre} (${a.nom})` : a.nom}${villeAppel ? ` à ${villeAppel}` : ""}` : "";
+  useActivite(simule || !a ? null
+    : ecran === "appel" ? `est en train de passer un appel avec ${avecQui}`
+    : ["issue", "analyse", "actions", "recu"].includes(ecran) ? `est en train de noter la suite de son appel avec ${avecQui}`
+    : null);
   const standard = contacts.find((x) => x.standard)?.telephone || a?.telephone || null;
   const numeroAppel = contactChoisi?.telephone || standard;
 

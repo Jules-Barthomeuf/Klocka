@@ -146,6 +146,13 @@ export default function Feedback() {
                   <div className="relative min-w-0 flex-1">
                     <p className="m-0 whitespace-pre-wrap break-words text-[15px] leading-[22px] text-encre">{r.contenu}</p>
                     {r.created_date && <p className="m-0 mt-1.5 text-[13.5px] text-ardoise">{quand(r.created_date)}</p>}
+                    {/* La réponse de l'équipe (12 déc. 2026), sous la remarque. */}
+                    {r.reponse?.texte && (
+                      <div className="mt-2.5 rounded-[12px] bg-ctl px-3 py-2">
+                        <p className="m-0 text-[13.5px] text-ardoise">Réponse de {r.reponse.nom}{r.reponse.le ? ` · ${quand(r.reponse.le)}` : ""}</p>
+                        <p className="m-0 mt-0.5 whitespace-pre-wrap break-words text-[15px] leading-[22px] text-encre">{r.reponse.texte}</p>
+                      </div>
+                    )}
                   </div>
                   <span className={`relative inline-flex h-[30px] flex-none items-center self-start rounded-full bg-ctl px-3 text-[14px] font-medium ${statut.classe}`}>{statut.label}</span>
                 </div>

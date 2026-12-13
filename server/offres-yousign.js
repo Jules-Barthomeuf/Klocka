@@ -3,8 +3,8 @@
 // modification de la première LOI »). Twenty datait les offres au jour où la transaction y était saisie : beaucoup de LOI
 // anciennes y sont entrées fin novembre, après Monday, et l'entonnoir affichait 52 % au lieu d'environ 17 %.
 //
-// Klocka n'a pas de compte Yousign : l'export CSV se dépose depuis les Statistiques ; on n'en garde que les offres (le client,
-// le bien, le premier envoi, signée ou non), pas les mails.
+// Klocka n'a pas de compte Yousign : l'export CSV se dépose depuis les Statistiques ; on n'en garde que la date du premier
+// envoi de chaque offre, si elle est signée et son nombre de versions : ni nom, ni mail, ni adresse.
 //
 // Une offre : une demande Yousign dont le nom dit LOI, lettre d'intention, offre ou proposition d'achat, avec au moins un
 // signataire hors Klocka, ni brouillon ni MDI. Ses versions (V2, (1), (2)…) : même client et même bien (les mots du nom du
@@ -12,7 +12,12 @@
 // client faite dans les 60 jours. Une offre
 // compte si une de ses versions est signée ; elle date de son premier envoi.
 
+import fs from 'fs';
 import { Records } from './db.js';
+
+// Le premier export (13 déc. 2026, Jules : « dépose le bon export ») : livré avec le code, réduit à la date et à « signée »
+// de chaque offre, sans nom ni mail ni adresse. Il sert tant qu'aucun export n'a été déposé depuis l'écran.
+const DEPART = new URL('./offres-yousign-depart.json', import.meta.url);
 
 const ENTITE = 'ImportYousign';
 const JOUR = 864e5;
@@ -99,7 +104,8 @@ export function offresDeLExport(lignes) {
 export function importerExportYousign(texte, par = null) {
   const lignes = lireCsv(texte);
   if (!lignes.length || !('Signature Request Name' in lignes[0])) throw Object.assign(new Error("Ce fichier n'est pas l'export des demandes de Yousign."), { status: 400 });
-  const offres = offresDeLExport(lignes);
+  // On ne garde que ce que les comptes lisent : ni client, ni document.
+  const offres = offresDeLExport(lignes).map((o) => ({ envoi: o.envoi, signee: o.signee, versions: o.versions }));
   const jusqua = lignes.reduce((m, l) => ((l['Created At'] || '') > m ? l['Created At'].slice(0, 10) : m), '');
   const donnees = { offres, jusqua, par, importe_le: new Date().toISOString() };
   const vu = Records.list(ENTITE)[0];
@@ -109,7 +115,10 @@ export function importerExportYousign(texte, par = null) {
 
 /** Les offres signées gardées du dernier export, ou null s'il n'y en a pas. */
 export function offresYousign() {
-  const vu = Records.list(ENTITE)[0];
+  let vu = Records.list(ENTITE)[0];
+  if (!vu?.offres) {
+    try { vu = JSON.parse(fs.readFileSync(DEPART, 'utf8')); } catch { return null; }
+  }
   if (!vu?.offres) return null;
-  return { offres: vu.offres.filter((o) => o.signee), jusqua: vu.jusqua, importe_le: vu.importe_le };
+  return { offres: vu.offres.filter((o) => o.signee), jusqua: vu.jusqua, importe_le: vu.importe_le || null };
 }

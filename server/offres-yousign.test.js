@@ -42,3 +42,12 @@ test('le CSV : guillemets doublés et virgules dans les guillemets', () => {
   const [r] = lireCsv('a,b\n"x, ""y""",z');
   assert.equal(r.a, 'x, "y"'); assert.equal(r.b, 'z');
 });
+
+test("sans export déposé, le premier export livré avec le code : des dates et « signée », rien d'autre", async () => {
+  const fs = await import('fs');
+  const depart = JSON.parse(fs.readFileSync(new URL('./offres-yousign-depart.json', import.meta.url), 'utf8'));
+  assert.ok(depart.offres.length > 0);
+  for (const o of depart.offres) assert.deepEqual(Object.keys(o).sort(), ['envoi', 'signee', 'versions']);
+  // Du 13 nov. au 13 déc. 2026 : les 5 LOI comptées avec Jules.
+  assert.equal(depart.offres.filter((o) => o.signee && o.envoi >= '2026-11-13' && o.envoi <= '2026-12-13').length, 5);
+});

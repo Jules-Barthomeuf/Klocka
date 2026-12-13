@@ -82,7 +82,7 @@ export function nosClientsDe(lignes = [], strategies = new Map(), cleNom = (n) =
         lieu: l.addressCity || String(l.addressStreet1 || '').replace(/,\s*France$/, '') || c.lieuDeRecherche || null,
         statut: lisible(c.statutClient), suivi_par: String(c.personnes || '').split(',').map((x) => x.trim().split(/\s+/)[0]).filter(Boolean),
         information: String(c.information || c.remarque || '').trim().slice(0, 220) || null,
-        strategie: st, maj: c.updatedAt || null,
+        strategie: st, maj: c.updatedAt || null, photo: c.photo_klocka || null,
       };
     })
     .sort((a, b) => (!!b.strategie - !!a.strategie) || String(b.strategie?.le || '').localeCompare(String(a.strategie?.le || '')) || String(b.maj || '').localeCompare(String(a.maj || '')))
@@ -95,7 +95,13 @@ export async function clientsDuDashboard({ maintenant = Date.now() } = {}) {
   if (!twentyConfigure()) return { ok: true, twenty: false, clients: [] };
   if (!gardes || maintenant - gardes.t > 120000) gardes = { t: maintenant, lignes: await lister('clientsListe', { limite: 2000 }) };
   const { strategiesParClient, cleNom } = await import('./visio/strategie-client.js');
-  return { ok: true, twenty: true, clients: nosClientsDe(gardes.lignes, strategiesParClient(), cleNom) };
+  // Leur tête (13 déc. 2026, Jules : « qu'il y ait leur tête à chaque fois ») : celle que Klocka a déjà en base, comme dans
+  // le CRM (crm/photos-lignes.js, rien cherché dehors) ; sinon les initiales.
+  const { avecPhotos } = await import('./crm/photos-lignes.js');
+  const clients = nosClientsDe(gardes.lignes, strategiesParClient(), cleNom);
+  const ids = new Set(clients.map((c) => c.id));
+  const photos = new Map(avecPhotos('clients', gardes.lignes.filter((l) => ids.has(l.id))).map((l) => [l.id, l.photo_klocka || null]));
+  return { ok: true, twenty: true, clients: clients.map((c) => ({ ...c, photo: photos.get(c.id) || null })) };
 }
 
 // Le plateau (qui travaille sur quoi, en direct) vit dans server/plateau.js depuis le 13 déc. 2026.

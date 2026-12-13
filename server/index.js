@@ -1459,6 +1459,9 @@ import('./mandataire-matin.js').then((m) => m.planifier()).catch((e) => console.
 import('./preparation-rdv.js').then((m) => m.planifier()).catch((e) => console.error('[preparation] :', e.message));
 import('./visites-acquereur.js').then((m) => m.planifier()).catch((e) => console.error('[visites] :', e.message));
 import('./dossier-vente.js').then((m) => m.planifier()).catch((e) => console.error('[dossier de vente] :', e.message));
+// La facture Anthropic lue d'avance (13 déc. 2026, Jules : « améliore les performances ») : la page Coûts IA s'ouvre sans
+// l'attendre. L'API de la facture est gratuite ; une minute après le démarrage, pour ne pas peser sur lui.
+if (!process.env.NODE_TEST_CONTEXT) setTimeout(() => import('./couts-anthropic.js').then((m) => m.prechaufferFacture()).catch(() => {}), 60_000).unref?.();
 // Les gels du serveur et leur coupable, au journal (« [gel] »), sur Render (22 nov. 2026).
 import('./gel.js').then((m) => m.demarrerGels()).catch((e) => console.error('[gel] :', e.message));
 // La Mémoire Klocka (30 oct. 2026) : le lecteur des boîtes autorisées reprend au démarrage ce qu'il n'a pas fini.
@@ -1907,7 +1910,9 @@ import('./prospection/index.js').then(({ demarrerProspection }) => {
 }).catch((e) => console.warn(`[démarrage] prospection : ${e?.message || e}`));
 
 // L'agent IA de la prospection : une ville coupée par un redémarrage se dit interrompue.
-import('./prospection/agent-ia.js').then(({ reprendre }) => reprendre()).catch((e) => console.warn(`[démarrage] agent IA prospection : ${e?.message || e}`));
+// Les réparations une minute après le démarrage, et par petits morceaux (13 déc. 2026) : le serveur répond d'abord à ceux
+// qui attendent.
+import('./prospection/agent-ia.js').then(({ reprendre }) => reprendre({ attendre: process.env.NODE_TEST_CONTEXT ? 0 : 60_000 })).catch((e) => console.warn(`[démarrage] agent IA prospection : ${e?.message || e}`));
 // La panne de l'accès Google (12-16 nov. 2026) : les mails restés prêts sont écartés, une fois, au démarrage.
 if (!process.env.NODE_TEST_CONTEXT) import('./prospection/mails.js').then(({ ecarterMailsDeLaPanne }) => { const n = ecarterMailsDeLaPanne(); if (n) console.log(`[mails] ${n} mail(s) de la panne Google écarté(s)`); }).catch((e) => console.warn('[mails] panne Google :', e?.message || e));
 // Le mode appel : une écriture Monday ratée reste orange sur le reçu et se

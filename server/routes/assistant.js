@@ -70,8 +70,12 @@ export function monterAssistant(app) {
     const forcer = req.query.forcer === '1';
     // Ce que la dépense du mois a produit (8 déc. 2026) ; sans lui, la facture s'affiche quand même.
     const { produitDuMoisEnCours } = await import('../produit-du-mois.js');
-    const produit = await produitDuMoisEnCours({ forcer }).catch((e) => { console.warn('[couts] produit du mois :', e?.message || e); return null; });
-    ok(res, { facture: await coutsAnthropic({ jours: Number(req.query.jours) || 7, forcer }), budget: etatBudget(), produit });
+    // Les deux en même temps (13 déc. 2026) : la facture n'attend plus le décompte, ni l'inverse.
+    const [produit, facture] = await Promise.all([
+      produitDuMoisEnCours({ forcer }).catch((e) => { console.warn('[couts] produit du mois :', e?.message || e); return null; }),
+      coutsAnthropic({ jours: Number(req.query.jours) || 7, forcer }),
+    ]);
+    ok(res, { facture, budget: etatBudget(), produit });
   }));
 
   // Les cinq plus gros postes d'un jour, lus dans le journal de ce serveur (le détail de « Jour par jour »).

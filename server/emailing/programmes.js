@@ -90,7 +90,7 @@ export function poserSignature(email, { telephone = '', nom = '' } = {}) {
   const champs = { telephone: String(telephone || '').trim(), nom: String(nom || '').trim() };
   return { ok: true, signature: s ? Records.update(SIGNATURE, s.id, champs) : Records.create(SIGNATURE, { email: e, ...champs }) };
 }
-function signatureDe(email) {
+export function signatureDe(email) {
   const e = J.norm(email);
   const s = Records.list(SIGNATURE).find((x) => x.email === e) || {};
   const u = Records.list('User').find((x) => J.norm(x.email) === e);

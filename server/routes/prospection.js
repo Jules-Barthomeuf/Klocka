@@ -374,6 +374,22 @@ export function monterProspection(app) {
     if (!admin(req, res)) return;
     ok(res, { ok: true, mails: (await import('../prospection/relances.js')).mailsAValider() });
   }));
+  // Les canevas de mail des relances, à chacun (13 déc. 2026, Jules : « customiser mes relances »), server/prospection/canevas-relance.js.
+  app.get('/api/prospection/relances/canevas', wrap(async (req, res) => {
+    const user = admin(req, res);
+    if (!user) return;
+    ok(res, { ok: true, canevas: (await import('../prospection/canevas-relance.js')).canevasDe(user.email) });
+  }));
+  app.post('/api/prospection/relances/canevas', wrap(async (req, res) => {
+    const user = admin(req, res);
+    if (!user) return;
+    try { ok(res, (await import('../prospection/canevas-relance.js')).enregistrerCanevas(user, req.body || {})); } catch (e) { if (!e.status) throw e; res.status(e.status).json({ error: e.message }); }
+  }));
+  app.post('/api/prospection/relances/canevas/:id/supprimer', wrap(async (req, res) => {
+    const user = admin(req, res);
+    if (!user) return;
+    try { ok(res, (await import('../prospection/canevas-relance.js')).supprimerCanevas(user, req.params.id)); } catch (e) { if (!e.status) throw e; res.status(e.status).json({ error: e.message }); }
+  }));
   app.post('/api/prospection/mes-relances/plus', wrap(async (req, res) => {
     const user = admin(req, res);
     if (!user) return;
@@ -428,7 +444,7 @@ export function monterProspection(app) {
   // Pour reprendre : le dernier échange résumé, le mail parti ou non, la façon d'ouvrir l'appel.
   app.get('/api/prospection/mes-relances/reprise', wrap(async (req, res) => {
     if (!admin(req, res)) return;
-    const r = await (await MR()).reprise(String(req.query.agence || ''), { motif: req.query.motif ? String(req.query.motif) : null, raison: req.query.raison ? String(req.query.raison).slice(0, 400) : null });
+    const r = await (await MR()).reprise(String(req.query.agence || ''), { agentId: req.query.agent ? String(req.query.agent) : null, motif: req.query.motif ? String(req.query.motif) : null, raison: req.query.raison ? String(req.query.raison).slice(0, 400) : null });
     if (!r.ok) return res.status(404).json({ error: r.error });
     ok(res, r);
   }));

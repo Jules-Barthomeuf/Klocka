@@ -377,27 +377,33 @@ export function consigneReprise(faits, { agent = null, agence = null, raison = n
  * dernier mail, ce qui était convenu, motif) ; le texte se garde sur l'agence. `motif` : le libellé de la relance ;
  * `lire` : l'appel au modèle (tests).
  */
-export async function reprise(agenceId, { motif = null, raison = null, lire = null } = {}) {
-  const ag = Records.get(AGENCE, agenceId);
-  if (!ag) return { ok: false, error: 'Agence introuvable.' };
-  const fiche = ag.carnet_id ? Records.get('AgentImmo', ag.carnet_id) : null;
-  const appels = Records.list(APPEL).filter((x) => !x.essai && !x.essai_archive && x.etat === 'valide' && ((fiche && x.agent_id === fiche.id) || x.agence_id === ag.id));
+export async function reprise(agenceId, { motif = null, raison = null, lire = null, agentId = null } = {}) {
+  // Depuis l'agent aussi (13 déc. 2026, page Relances en boîte de réception) : beaucoup d'agents du carnet n'ont pas
+  // d'agence de prospection ; on prend la sienne s'il en a une, sinon la fiche seule, sans rien créer.
+  let ag = agenceId ? Records.get(AGENCE, agenceId) : null;
+  if (!ag && agentId) ag = Records.list(AGENCE).find((a) => a.carnet_id === agentId) || null;
+  const fiche = ag?.carnet_id ? Records.get('AgentImmo', ag.carnet_id) : agentId ? Records.get('AgentImmo', agentId) : null;
+  if (!ag && !fiche) return { ok: false, error: 'Agence introuvable.' };
+  const appels = Records.list(APPEL).filter((x) => !x.essai && !x.essai_archive && x.etat === 'valide' && ((fiche && x.agent_id === fiche.id) || (ag && x.agence_id === ag.id)));
   // Tous les mails de l'agence (7 déc. 2026), pour que « où on en est » et les échanges montrés dessous disent la même chose.
-  const echanges = (await import('./mails-agence.js')).mailsDeLAgence(ag);
+  const echanges = ag ? (await import('./mails-agence.js')).mailsDeLAgence(ag) : null;
   const mails = echanges?.dernier_envoi ? [{ envoye_le: echanges.dernier_envoi.le, objet: echanges.dernier_envoi.objet }] : [];
-  const faits = faitsDeReprise({ appels, mails, fiche, motif: motif ? String(motif).slice(0, 60) : null, crm: ag.monday_connu || null, recuLe: echanges?.dernier_recu || null });
+  const faits = faitsDeReprise({ appels, mails, fiche, motif: motif ? String(motif).slice(0, 60) : null, crm: ag?.monday_connu || null, recuLe: echanges?.dernier_recu || null });
+  // La reprise se garde sur l'agence, ou sur la fiche de l'agent quand il n'en a pas.
+  const [ENT, idCache] = ag ? [AGENCE, ag.id] : ['AgentImmo', fiche.id];
+  const cache = (ag || fiche).reprise_relance;
   const sig = ['v3', faits.crm?.le || '', faits.motif || '', String(raison || '').slice(0, 200), faits.appels[0]?.le || '', faits.mail?.le || '', faits.mail?.sans_reponse ? 1 : 0, faits.convenu?.quoi || '', faits.convenu?.le || ''].join('|');
   const mail = faits.mail ? { le: faits.mail.le, objet: faits.mail.objet, sans_reponse: faits.mail.sans_reponse } : null;
-  if (ag.reprise_relance?.sig === sig) return { ok: true, ...ag.reprise_relance.texte, mail };
+  if (cache?.sig === sig) return { ok: true, ...cache.texte, mail };
   let texte;
   if (!faits.appels.some((x) => x.resume || x.notes) && !faits.convenu) {
     texte = { resume: null, angle: angleSimple(faits), situation: situationSimple(faits, raison) };
   } else {
-    const prompt = consigneReprise(faits, { agent: fiche?.nom || null, agence: ag.nom || null, raison });
+    const prompt = consigneReprise(faits, { agent: fiche?.nom || null, agence: ag?.nom || fiche?.agence || null, raison });
     const appeler = lire || (async (p) => {
       const { invokeLLM } = await import('../llm.js');
       const { mesurer } = await import('../llm-couts.js');
-      return (await mesurer({ operation: 'reprise de relance', sur: `agence:${ag.id}` }, () => invokeLLM({ prompt: p, response_json_schema: SCHEMA, modele: MODELE_RAPIDE, max_tokens: 600 }))).resultat;
+      return (await mesurer({ operation: 'reprise de relance', sur: ag ? `agence:${ag.id}` : `agent:${fiche.id}` }, () => invokeLLM({ prompt: p, response_json_schema: SCHEMA, modele: MODELE_RAPIDE, max_tokens: 600 }))).resultat;
     });
     let r = null;
     try { r = await appeler(prompt); } catch { r = null; }
@@ -405,7 +411,7 @@ export async function reprise(agenceId, { motif = null, raison = null, lire = nu
     texte = { resume: propre(r?.resume), angle: propre(r?.angle) || angleSimple(faits), situation: propre(r?.situation) || situationSimple(faits, raison) };
     if (!r) return { ok: true, ...texte, mail };
   }
-  Records.update(AGENCE, ag.id, { reprise_relance: { sig, texte, le: new Date().toISOString() } });
+  Records.update(ENT, idCache, { reprise_relance: { sig, texte, le: new Date().toISOString() } });
   return { ok: true, ...texte, mail };
 }
 

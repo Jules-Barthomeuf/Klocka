@@ -126,7 +126,7 @@ test('05/10 · Maps fait foi pour le téléphone et le site ; Equimmox n\'invent
   const l = Records.create('ListeAgences', { ville: 'Antibes', etat: 'fini', journal: [] });
   // Avant : une agence née d'Equimmox avec le domaine du mail d'un agent CBRE.
   const vieille = Records.create('AgenceProspect', { liste_id: l.id, nom: 'Bergé Immobilier', site: 'https://cbre.fr', sources: ['Equimmox'], agents: [], gerants: [] });
-  IA.reprendre();
+  await IA.reprendre();
   assert.equal(Records.get('AgenceProspect', vieille.id).site, null, 'un site déduit d\'un mail ne vaut rien');
   assert.equal(Records.get('AgenceProspect', vieille.id).site_mail, 'https://cbre.fr', 'gardé à part, pas perdu');
   const d = IA.ranger(l.id, { nom: 'Orpi Antibes', telephone: '04 00 00 00 09', site: 'https://ancien.fr', sources: ['Data-B'] });

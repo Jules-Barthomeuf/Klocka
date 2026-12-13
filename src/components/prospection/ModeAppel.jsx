@@ -1355,7 +1355,7 @@ function FenetreSupprimer({ nom, onFermer, onConfirmer }) {
   );
 }
 
-export default function ModeAppel({ relances = false, relance = null, onSuivante = null, onRetour = null, onSupprimerRelance = null, essaiSeul = false, entete = null, listeInitiale = null, relancesDues = null, onApresAppel = null, aRelancer = null, pageRelances = false, onEcran = null }) {
+export default function ModeAppel({ relances = false, relance = null, onSuivante = null, onRetour = null, onSupprimerRelance = null, essaiSeul = false, entete = null, listeInitiale = null, relancesDues = null, onApresAppel = null, aRelancer = null, pageRelances = false, onEcran = null, demarrer = false }) {
   // `essaiSeul` (page Relances, 8 oct. 2026) : seulement le mode Essai, sans les villes, les relances d'abord.
   const [scenario, setScenario] = useState(null);
   // En essai, écrire pour de vrai dans Monday (8 oct. 2026) : oui par défaut, retenu dans le navigateur.
@@ -1817,6 +1817,14 @@ export default function ModeAppel({ relances = false, relance = null, onSuivante
     // Le numéro part sur le portable (9 déc. 2026, Jules : « on n'a plus besoin de taper le numéro soi-même ; le reste ne change rien »).
     numeroAuPortable(numeroAppel, contactChoisi && !contactChoisi.standard ? contactChoisi.nom || a.nom : a.nom);
   };
+  // L'appel lancé d'office (13 déc. 2026, Jules : la page Relances montre d'abord le résumé et ce qu'il faut dire ; son
+  // « Appeler » ouvre le mode appel déjà en appel, sans redemander « Appeler »). Une seule fois, dès que la fiche est là.
+  const demarre = useRef(false);
+  useEffect(() => {
+    if (!demarrer || demarre.current || ecran !== "fiche" || !a?.id || !numeroAppel) return;
+    demarre.current = true;
+    micro();
+  }, [demarrer, ecran, a?.id, numeroAppel]);
   // Les cartes de réponse pendant l'appel (15 nov. 2026) : l'écoute en direct du navigateur (quelques centaines de
   // millisecondes) et les morceaux transcrits ; la tournure repérée montre sa carte, une à la fois, qui s'efface seule.
   // Le temps réel (15 nov. 2026) : ses phrases finies s'affichent comme la transcription, la phrase en cours en gris.

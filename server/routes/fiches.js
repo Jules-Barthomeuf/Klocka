@@ -113,6 +113,33 @@ export function monterFiches(app) {
     ok(res, await statistiquesAvancees({ jours: Math.min(365, Math.max(1, Number(req.query.jours) || 30)) }));
   }));
 
+  // Garder le contact (13 déc. 2026, Jules) : cinq relances par mail par jour pour les admins hors Paul, en tête du Dashboard
+  // (server/prospection/garder-contact.js). Rien ne part sans « Envoyer ».
+  app.get('/api/garder-contact', wrap(async (req, res) => {
+    const user = admin(req, res);
+    if (!user) return;
+    const { mesRelancesMail } = await import('../prospection/garder-contact.js');
+    ok(res, await mesRelancesMail(user));
+  }));
+  app.post('/api/garder-contact/envoyer', wrap(async (req, res) => {
+    const user = admin(req, res);
+    if (!user) return;
+    const { envoyerRelanceMail } = await import('../prospection/garder-contact.js');
+    ok(res, await envoyerRelanceMail(user, req.body || {}));
+  }));
+  app.post('/api/garder-contact/modele', wrap(async (req, res) => {
+    const user = admin(req, res);
+    if (!user) return;
+    const { enregistrerModele } = await import('../prospection/garder-contact.js');
+    ok(res, enregistrerModele(user, req.body || {}));
+  }));
+  app.post('/api/garder-contact/passer', wrap(async (req, res) => {
+    const user = admin(req, res);
+    if (!user) return;
+    const { passerRelanceMail } = await import('../prospection/garder-contact.js');
+    ok(res, passerRelanceMail(user, req.body || {}));
+  }));
+
   // L'export des demandes de Yousign (13 déc. 2026, Jules) : les offres de l'entonnoir et du calcul de l'objectif
   // (server/offres-yousign.js). Le fichier remplace le précédent ; on n'en garde que les offres, pas les mails.
   app.post('/api/statistiques/offres-yousign', wrap(async (req, res) => {

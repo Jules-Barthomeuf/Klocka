@@ -64,6 +64,7 @@ import Signature from "@/components/offres/Signature";
 import AssistantFlottant from "@/components/AssistantFlottant";
 import FeedbackSurvol from "@/components/FeedbackSurvol";
 import RecordEquipe from "@/components/RecordEquipe";
+import GarderContact from "@/components/dashboard/GarderContact";
 import CarteRecevoirAppels from "@/components/RecevoirAppels";
 import RecapsRecus from "@/components/dashboard/RecapsRecus";
 import PopupTransfert from "@/components/haka/PopupTransfert";
@@ -893,6 +894,9 @@ function LayoutContent({ children, currentPageName }) {
           <PopupTransfert />
           {/* Le record de l'équipe (22 nov. 2026, Jules) : aux admins, une fois par semaine à la première ouverture. */}
           <RecordEquipe />
+          {/* Garder le contact (13 déc. 2026, Jules : « une pop-up dès qu'on arrive sur la plateforme », qu'on ferme d'une croix) :
+              les 5 relances par mail du jour, aux admins hors Paul, une fois par visite. */}
+          <GarderContact />
           {/* La fenêtre « présentations de la semaine » (6 / 8) RETIRÉE le 11 déc. 2026 (Jules : « enlève le truc 6/8 présentations ») ;
               composant gardé dans components/objectifs/Presentations.jsx. */}
           {/* Les récaps de la semaine reçus (27 nov. 2026, Jules) : à l'ouverture, à partir du lundi qui suit leur envoi. */}

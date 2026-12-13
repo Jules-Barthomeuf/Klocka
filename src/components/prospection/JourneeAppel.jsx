@@ -291,7 +291,8 @@ const FONDU_BAS = "linear-gradient(#000 calc(100% - 36px), transparent)";
 
 const DEFILE = "overflow-y-auto overscroll-contain pb-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
 const videColonne = (texte) => <p className="m-0 border-t border-divider px-3 py-2.5 text-[14px] leading-[22px] text-ardoise">{texte}</p>;
-const adresseRelance = (cle) => `${createPageUrl("Prospection")}?relances=1&cle=${encodeURIComponent(cle)}`;
+// Une relance s'ouvre dans la page Relances, mode Appels (13 déc. 2026, Jules : les appels de relance y ont leur mode).
+const adresseRelance = (cle) => `${createPageUrl("Relances")}?cle=${encodeURIComponent(cle)}`;
 
 /**
  * Les relances en tableau, les mêmes sur Prospection et sur Relances : celles du jour qui restent, puis celles d'après,

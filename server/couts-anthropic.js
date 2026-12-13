@@ -20,7 +20,7 @@ const EN_TETES = (cle) => ({
   'anthropic-beta': 'analytics-usage-cost-2026-08-24',
 });
 const GARDE_MS = 30 * 60 * 1000;
-// Une lecture gardée par longueur de période : passer de 7 à 30 jours et revenir ne relit pas la facture.
+// Une lecture gardée par plage lue (13 déc. 2026) : 7, 14 et 30 jours lisent la même, depuis le 1er du mois dernier.
 const garde = new Map();
 
 /** Pure : « claude-sonnet-5-5 » → « Claude Sonnet 5.5 » ; un identifiant inconnu reste tel quel. */
@@ -120,8 +120,46 @@ export function previsionDeLaFacture(lignes, { aujourdhui, lue_a }) {
 }
 
 /**
- * La facture des `jours` derniers jours, plus la journée en cours, et la prévision du soir. Gardée 30 minutes : la
- * donnée ne bouge qu'une fois toutes les quelques heures.
+ * Les deux lectures de la facture (par jour depuis `debut`, par heure sur 14 jours), faites en même temps (13 déc. 2026,
+ * Jules : « améliore les performances » ; la page Coûts IA mettait 7,9 s à s'ouvrir).
+ */
+async function lireLesDeux(cle, { debut, fin, maintenant }) {
+  const [parJour, parHeure] = await Promise.all([
+    lireFacture(cle, { debut, fin, groupes: ['model', 'cost_type'] }),
+    lireFacture(cle, { debut: minuitUTC(new Date(maintenant.getTime() - JOURS_DE_FORME * 86400000)), fin, largeur: '1h' })
+      .catch((e) => { console.warn('[couts] prévision de la facture :', e?.message || e); return { erreur: String(e?.message || e) }; }),
+  ]);
+  return { parJour, parHeure };
+}
+
+/**
+ * La lecture gardée pour une plage. Fraîche (moins de 30 minutes) : rendue telle quelle. Plus vieille : rendue tout de
+ * suite, et relue en fond pour la fois suivante (la donnée n'avance que de quelques heures en quelques heures). Une seule
+ * lecture à la fois par plage.
+ */
+const enCours = new Map();
+function lectureGardee(cle, cleGarde, plage, forcer) {
+  const relire = () => {
+    if (enCours.has(cleGarde)) return enCours.get(cleGarde);
+    const p = lireLesDeux(cle, plage).then((v) => {
+      if (!v.parJour.erreur) {
+        if (garde.size > 20) garde.clear();
+        garde.set(cleGarde, { le: Date.now(), valeur: v });
+      }
+      return v;
+    }).finally(() => enCours.delete(cleGarde));
+    enCours.set(cleGarde, p);
+    return p;
+  };
+  const g = garde.get(cleGarde);
+  if (forcer || !g) return relire();
+  if (Date.now() - g.le >= GARDE_MS) relire().catch((e) => console.warn('[couts] relecture de la facture :', e?.message || e));
+  return Promise.resolve(g.valeur);
+}
+
+/**
+ * La facture des `jours` derniers jours, plus la journée en cours, et la prévision du soir. La facture lue est la même
+ * pour toutes les périodes jusqu'au 1er du mois dernier : passer de 7 à 14 ou 30 jours ne la relit pas.
  */
 export async function coutsAnthropic({ jours = 7, maintenant = new Date(), forcer = false } = {}) {
   const cle = (process.env.ANTHROPIC_ADMIN_KEY || '').trim();
@@ -129,26 +167,23 @@ export async function coutsAnthropic({ jours = 7, maintenant = new Date(), force
   // Une période et la précédente, pour dire si la dépense monte ou baisse ; jusqu'à un an, pour une période choisie au
   // calendrier (8 déc. 2026).
   const n = Math.min(Math.max(Math.round(Number(jours)) || 7, 1), 366);
-  if (forcer) garde.clear();
-  const g = garde.get(n);
-  if (g && Date.now() - g.le < GARDE_MS) return g.valeur;
 
   const fin = new Date(minuitUTC(maintenant).getTime() + 86400000);
   // Depuis le 1er du mois dernier au moins (8 déc. 2026) : les prévisions comparent le mois en cours au précédent.
   const debut = minuitUTC(new Date(maintenant.getTime() - n * 86400000));
   const debutMoisDernier = new Date(Date.UTC(maintenant.getUTCFullYear(), maintenant.getUTCMonth() - 1, 1));
-  const parJour = await lireFacture(cle, { debut: new Date(Math.min(debut.getTime(), debutMoisDernier.getTime())), fin, groupes: ['model', 'cost_type'] });
+  const debutLu = new Date(Math.min(debut.getTime(), debutMoisDernier.getTime()));
+  const { parJour, parHeure } = await lectureGardee(cle, `${debutLu.toISOString()}|${fin.toISOString()}`, { debut: debutLu, fin, maintenant }, forcer);
   if (parJour.erreur) return { configure: true, erreur: parJour.erreur };
   const aujourdhui = maintenant.toISOString().slice(0, 10);
   // La prévision ne doit pas faire tomber la page : sans elle, la facture s'affiche quand même.
   let prevision = null;
   try {
-    const parHeure = await lireFacture(cle, { debut: minuitUTC(new Date(maintenant.getTime() - JOURS_DE_FORME * 86400000)), fin, largeur: '1h' });
     if (!parHeure.erreur) prevision = previsionDeLaFacture(parHeure.lignes, { aujourdhui, lue_a: parHeure.rafraichi || parJour.rafraichi });
   } catch (e) {
     console.warn('[couts] prévision de la facture :', e?.message || e);
   }
-  const valeur = {
+  return {
     configure: true,
     a_jour_au: parJour.rafraichi,
     prevision,
@@ -157,8 +192,10 @@ export async function coutsAnthropic({ jours = 7, maintenant = new Date(), force
     ...tableauParJour(parJour.lignes.filter((l) => String(l.starting_at || '') >= debut.toISOString().slice(0, 10)), { aujourdhui }),
     historique: tableauParJour(parJour.lignes, { aujourdhui }).jours.map((j) => ({ jour: j.jour, total: j.total })),
   };
-  if (garde.size > 20) garde.clear();
-  garde.set(n, { le: Date.now(), valeur });
-  return valeur;
 }
 
+/** Au démarrage du serveur : la facture lue d'avance, pour que la page s'ouvre sans l'attendre (gratuit). */
+export function prechaufferFacture() {
+  if (!(process.env.ANTHROPIC_ADMIN_KEY || '').trim()) return;
+  coutsAnthropic({ jours: 7 }).catch((e) => console.warn('[couts] lecture d\'avance :', e?.message || e));
+}

@@ -127,11 +127,15 @@ function PastillesOnglets({ items, choisi, onChoisir }) {
   );
 }
 
-function Action({ icone: I, mot, href = null, accent = false, onClick = null, pressed = undefined }) {
-  const rond = <span className={`grid h-12 w-12 place-items-center rounded-full transition-colors ${accent ? "bg-menthe text-sur-menthe group-hover:bg-menthe-survol" : "bg-relief text-encre group-hover:bg-encre/[0.12]"}`}><I className="h-[18px] w-[18px]" strokeWidth={1.8} /></span>;
-  const dedans = <>{rond}<span className="text-[13.5px] text-craie">{mot}</span></>;
-  const cls = "group flex w-[72px] flex-col items-center gap-2";
-  return href ? <a href={href} target={/^https?:/.test(href) ? "_blank" : undefined} rel="noreferrer" className={cls}>{dedans}</a> : <button type="button" onClick={onClick || undefined} aria-pressed={pressed} className={cls} style={{ background: "transparent" }}>{dedans}</button>;
+// Les deux icônes de l'en-tête, sans fond ni mot (13 déc. 2026, Jules : « trois petits points et la croix à droite ; pas de
+// fond derrière, pas de Plus ni de Fermer »).
+function IconeEntete({ icone: I, mot, onClick, pressed = undefined }) {
+  return (
+    <button type="button" onClick={onClick} aria-label={mot} title={mot} aria-pressed={pressed}
+      className="grid h-9 w-9 place-items-center rounded-full text-craie transition-colors hover:text-encre aria-pressed:text-encre" style={{ background: "transparent" }}>
+      <I className="h-5 w-5" strokeWidth={1.8} />
+    </button>
+  );
 }
 
 // Sans icône à gauche (1er déc. 2026, Jules : « enlève l'icône à gauche de l'adresse »).
@@ -490,7 +494,7 @@ function OngletNotes({ v, liens = {}, onOuvrir }) {
  * la lier à un dossier ou à un client, changer la photo, copier le téléphone et le mail. Rien qui supprime : les croix
  * des onglets le font.
  */
-function MenuPlus({ v, d }) {
+function MenuPlus({ v, d, tel = null, wa = null }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [ouvert, setOuvert] = useState(false);
@@ -511,7 +515,11 @@ function MenuPlus({ v, d }) {
       toast.success("Photo posée.");
     } catch (e) { toast.error(e?.message || "La photo n'a pas été posée."); }
   };
+  // Appeler, Mail et Message passent dans les trois points (13 déc. 2026, Jules : « juste trois petits points et la croix »).
   const choix = [
+    tel ? ["Appeler", () => { window.location.href = tel; }] : null,
+    d.email ? ["Envoyer un mail", () => { window.location.href = `mailto:${d.email}`; }] : null,
+    wa ? ["Message WhatsApp", () => window.open(wa, "_blank", "noopener")] : null,
     lien ? [motLien, () => navigate(lien)] : null,
     ["Lier à un dossier ou à un client", () => setLier(true)],
     photoPossible ? ["Changer la photo", () => fichier.current?.click()] : null,
@@ -519,10 +527,10 @@ function MenuPlus({ v, d }) {
   ].filter(Boolean);
   return (
     <div className="relative">
-      <Action icone={MoreHorizontal} mot="Plus" onClick={() => setOuvert((o) => !o)} pressed={ouvert} />
+      <IconeEntete icone={MoreHorizontal} mot="Plus" onClick={() => setOuvert((o) => !o)} pressed={ouvert} />
       <input ref={fichier} type="file" accept="image/*" className="hidden" onChange={(e) => { poserPhoto(e.target.files?.[0]); e.target.value = ""; }} />
       {ouvert && (
-        <div role="menu" className="absolute left-1/2 top-[76px] z-20 flex min-w-[250px] -translate-x-1/2 flex-col rounded-[14px] bg-barre p-1.5 text-left shadow-[0_18px_40px_rgb(0_0_0/0.28)]">
+        <div role="menu" className="absolute right-0 top-10 z-20 flex min-w-[250px] flex-col rounded-[14px] bg-barre p-1.5 text-left shadow-[0_18px_40px_rgb(0_0_0/0.28)]">
           {choix.map(([mot, faire]) => (
             <button key={mot} type="button" role="menuitem" onClick={() => { setOuvert(false); faire(); }}
               className="rounded-[10px] px-3 py-2 text-left text-[15px] text-encre transition-colors hover:bg-relief" style={{ background: "transparent" }}>{mot}</button>
@@ -630,14 +638,29 @@ export function NouvelleFiche({ d, onOuvrir, onFermer = null, noteId = null, ong
   const points = useQuery({ queryKey: ["planche-fiche-points", v.cle], queryFn: () => base44.request("GET", `/api/fiche-dossier/planche/points?cle=${encodeURIComponent(v.cle)}`), enabled: !!v.resume, staleTime: 10 * 60_000, retry: false });
   return (
     <div className="flex min-h-full flex-col gap-4">
-      {/* La pilule des genres retirée de la fiche d'un client (10 déc. 2026, Jules : « enlève ») : ses dossiers sont dans
-          l'onglet Dossiers ; sa croix passe à droite des gestes (même jour, Jules). */}
-      {!dessinCrm && (
-      <div className="flex items-center justify-between gap-3">
-        <Onglets items={genres} choisi={liste || v.genre} onChoisir={(g) => setListe(g === v.genre ? null : g)} />
-        {onFermer && <button type="button" onClick={onFermer} aria-label="Fermer la fiche" className="grid h-10 w-10 flex-none place-items-center rounded-full bg-relief text-craie hover:text-encre"><X className="h-4 w-4" strokeWidth={1.8} /></button>}
+      {/* Un seul en-tête pour client, agent et bien (13 déc. 2026, Jules : « la tête et le nom centrés, à chaque fois ;
+          à droite, juste les trois petits points et la croix, sans fond ») : Appeler, Mail et Message sont dans les
+          trois points. */}
+      <div className="relative flex flex-col items-center gap-2 px-20 pt-1 text-center max-md:px-12">
+        <div className="absolute right-0 top-0 flex items-center gap-0.5">
+          <MenuPlus v={v} d={d} tel={tel} wa={wa} />
+          {onFermer && <IconeEntete icone={X} mot="Fermer la fiche" onClick={onFermer} />}
+        </div>
+        <span className="grid h-16 w-16 flex-none place-items-center overflow-hidden rounded-full font-[family-name:var(--k-police-titre)] text-[21px] text-encre ring-1 ring-encre/15 shadow-[0_8px_24px_rgb(0_0_0/0.25)]"
+          style={{ background: "linear-gradient(145deg, rgb(var(--k-halo-rgb) / 1), rgb(var(--k-halo-rgb) / 0.35))" }}>
+          {v.photo ? <img src={v.photo} alt="" className="h-full w-full object-cover object-[50%_25%]" /> : initiales(v.nom)}
+        </span>
+        {/* Mettre l'agent en favori (1er déc. 2026, Jules) : l'étoile à droite du nom. */}
+        <div className="flex min-w-0 max-w-full items-center justify-center gap-1.5">
+          <h2 className="m-0 line-clamp-2 font-[family-name:var(--k-police-titre)] text-[28px] font-normal leading-tight text-encre">{v.nom}</h2>
+          {v.genre === "agent" && /^(agent:|twenty:agentImmobilier:)/.test(v.cle) && <EtoileAgent cle={v.cle} />}
+        </div>
+        <span className="max-w-full truncate text-[15px] text-ardoise">{[SOUS[v.genre], v.detail, d.telephone].filter(Boolean).join(" · ")}</span>
       </div>
-      )}
+
+      {/* La pilule des genres retirée de la fiche d'un client (10 déc. 2026, Jules : « enlève ») : ses dossiers sont dans
+          l'onglet Dossiers. Pour un bien, elle reste sous l'en-tête, et seulement s'il a des fiches liées à montrer. */}
+      {!dessinCrm && genres.length > 1 && <div className="flex justify-center"><Onglets items={genres} choisi={liste || v.genre} onChoisir={(g) => setListe(g === v.genre ? null : g)} /></div>}
 
       {liste ? (
         <section className={`${CARTE} flex flex-col gap-1 p-3`}>
@@ -645,46 +668,6 @@ export function NouvelleFiche({ d, onOuvrir, onFermer = null, noteId = null, ong
         </section>
       ) : (
         <>
-          {dessinCrm ? (
-            <div className="flex items-start gap-4 pt-1 max-md:flex-col">
-              <span className="grid h-14 w-14 flex-none place-items-center overflow-hidden rounded-full font-[family-name:var(--k-police-titre)] text-[19px] text-encre ring-1 ring-encre/15 shadow-[0_8px_24px_rgb(0_0_0/0.25)]"
-                style={{ background: "linear-gradient(145deg, rgb(var(--k-halo-rgb) / 1), rgb(var(--k-halo-rgb) / 0.35))" }}>
-                {v.photo ? <img src={v.photo} alt="" className="h-full w-full object-cover object-[50%_25%]" /> : initiales(v.nom)}
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="flex min-w-0 items-center gap-1.5">
-                  <h2 className="m-0 truncate font-[family-name:var(--k-police-titre)] text-[28px] font-normal leading-tight text-encre">{v.nom}</h2>
-                  {v.genre === "agent" && /^(agent:|twenty:agentImmobilier:)/.test(v.cle) && <EtoileAgent cle={v.cle} />}
-                </div>
-                <span className="mt-0.5 block truncate text-[15px] text-ardoise">{[SOUS[v.genre], v.detail, d.telephone].filter(Boolean).join(" · ")}</span>
-              </div>
-              <div className="flex flex-none gap-1">
-                <Action icone={Phone} mot="Appeler" href={tel} accent />
-                <Action icone={Mail} mot="Mail" href={d.email ? `mailto:${d.email}` : null} />
-                <Action icone={MessageCircle} mot="Message" href={wa} />
-                <MenuPlus v={v} d={d} />
-                {onFermer && <Action icone={X} mot="Fermer" onClick={onFermer} />}
-              </div>
-            </div>
-          ) : (
-          <div className="flex flex-col items-center gap-3 pt-2 text-center">
-            {v.photo ? <img src={v.photo} alt="" className="h-24 w-24 rounded-full bg-relief object-cover object-[50%_25%]" />
-              : <span className="grid h-24 w-24 place-items-center rounded-full bg-relief text-[28px] font-normal text-encre">{initiales(v.nom)}</span>}
-            {/* Mettre l'agent en favori (1er déc. 2026, Jules) : l'étoile de la fiche actuelle, à droite du nom. */}
-            <div className="flex items-center justify-center gap-1.5">
-              <h2 className="m-0 text-[30px] font-normal leading-[1.15] tracking-[-0.02em] text-encre">{v.nom}</h2>
-              {v.genre === "agent" && /^(agent:|twenty:agentImmobilier:)/.test(v.cle) && <EtoileAgent cle={v.cle} />}
-            </div>
-            <span className="text-[15px] text-ardoise">{[SOUS[v.genre], v.detail, d.telephone].filter(Boolean).join(" · ")}</span>
-            <div className="flex gap-4 pt-2">
-              <Action icone={Phone} mot="Appeler" href={tel} accent />
-              <Action icone={Mail} mot="Mail" href={d.email ? `mailto:${d.email}` : null} />
-              <Action icone={MessageCircle} mot="Message" href={wa} />
-              <MenuPlus v={v} d={d} />
-            </div>
-          </div>
-          )}
-
           {/* Les onglets et leur contenu sont ceux de la fiche actuelle (1er déc. 2026, Jules : « le contenu de Prochaine
               action, Dossiers, Historique, Notes, tu le mets dans la nouvelle ; ne change rien au contenu, juste le
               style ») : FicheVue en mode planche rend le contenu de l'onglet choisi, dans une carte pleine, et garde

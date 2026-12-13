@@ -8,8 +8,8 @@ import { TABLEAU, TITRE_SECTION } from "@/components/monitoring/DessinSuivi";
 // L'entonnoir des Statistiques (13 déc. 2026, Jules : « les pourcentages de fiches qu'on reçoit, combien vont en projets ;
 // où se focus d'abord »). Les comptes viennent du serveur (server/statistiques-avancees.js) : rien n'est recalculé ici.
 // Même jour (Jules : « vraiment un entonnoir, qu'on voit l'entonnoir ; les cibles, enlève ; pas le bon style de carte ») :
-// l'entonnoir est dessiné, une tranche par étape dont la largeur suit le nombre ; plus de cibles à l'écran ; la seule carte,
-// « Où se concentrer d'abord », au dessin des cartes de deal du Dashboard (`relief`, rayon 18, sans bord).
+// l'entonnoir est dessiné, une tranche par étape dont la largeur suit le nombre ; plus de cibles à l'écran. La carte « Où se
+// concentrer d'abord » retirée le même jour (Jules : « enlève »).
 
 const pct = (x) => (x == null ? "–" : `${Math.round(x * 100)} %`);
 const jourLisible = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
@@ -37,11 +37,11 @@ function Tranche({ e, haut, bas, rang, total }) {
 }
 
 // Le passage d'une étape à la suivante, à droite de sa tranche : la part gardée de l'étape d'avant.
-function Passage({ e, focus }) {
+function Passage({ e }) {
   if (!e.de) return <span className="text-[13px] text-ardoise">le départ</span>;
   return (
     <span className="flex flex-col text-[15px] leading-5 tabular-nums sm:flex-row sm:items-baseline sm:gap-1.5">
-      <span className={focus ? "text-neg" : "text-encre"}>{pct(e.taux)}</span><span className="whitespace-nowrap text-[13px] text-ardoise">{PRECEDENTE[e.cle]}</span>
+      <span className="text-encre">{pct(e.taux)}</span><span className="whitespace-nowrap text-[13px] text-ardoise">{PRECEDENTE[e.cle]}</span>
     </span>
   );
 }
@@ -56,7 +56,7 @@ function SourceOffres({ offres }) {
     if (!fichier) return;
     setEnvoi(true);
     try {
-      const r = await base44.request("POST", "/api/statistiques/offres-yousign", { csv: await fichier.text() });
+      const r = await base44.request("POST", "/api/statistiques/offres-yousign", { body: { csv: await fichier.text() } });
       toast.success(`${r.signees} offres signées lues dans l'export.`);
       queryClient.invalidateQueries({ queryKey: ["statistiques-avancees"] });
       queryClient.invalidateQueries({ queryKey: ["mon-objectif"] });
@@ -88,11 +88,10 @@ export default function Entonnoir({ jours }) {
   const etapes = equipe.etapes;
   const max = Math.max(1, ...etapes.map((e) => e.nombre));
   const largeur = (n) => MIN + (1 - MIN) * (n / max);
-  const focus = equipe.focus;
   const parCle = (p, cle) => p.etapes.find((x) => x.cle === cle);
 
   return (
-    <div className="grid grid-cols-1 items-start gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1fr)_380px]">
+    <div className="grid grid-cols-1 items-start gap-y-10">
       <section className="flex min-w-0 flex-col gap-5" aria-label="L'entonnoir">
         <p className="m-0 text-[13.5px] leading-[1.55] text-ardoise">
           Du {jourLisible(data.depuis)} à aujourd'hui, {data.jours} jour{data.jours > 1 ? "s" : ""}{data.borne ? " (les statistiques partent du 16 novembre)" : ""}.
@@ -102,7 +101,7 @@ export default function Entonnoir({ jours }) {
           {etapes.map((e, i) => (
             <li key={e.cle} className="contents">
               <Tranche e={e} haut={largeur(e.nombre)} bas={largeur(etapes[i + 1]?.nombre ?? e.nombre * 0.8)} rang={i} total={etapes.length} />
-              <div className="flex items-center pl-5 max-sm:pl-3" style={{ height: HAUT }}><Passage e={e} focus={focus?.cle === e.cle} /></div>
+              <div className="flex items-center pl-5 max-sm:pl-3" style={{ height: HAUT }}><Passage e={e} /></div>
             </li>
           ))}
         </ol>
@@ -110,22 +109,9 @@ export default function Entonnoir({ jours }) {
         <SourceOffres offres={data.offres} />
       </section>
 
-      <aside className="max-lg:order-first">
-        <section className="flex flex-col gap-2 rounded-[18px] bg-relief px-5 py-4" aria-label="Où se concentrer d'abord">
-          <h3 className={TITRE_SECTION}>Où se concentrer d'abord</h3>
-          {focus ? (
-            <>
-              <p className="m-0 text-[15px] leading-[22px] text-encre">{focus.taux != null && PRECEDENTE[focus.cle] ? `${focus.mot} : ${pct(focus.taux)} ${PRECEDENTE[focus.cle]}.` : focus.mot}</p>
-              <p className="m-0 text-[14px] leading-[21px] text-ardoise">{focus.phrase}</p>
-            </>
-          ) : (
-            <p className="m-0 text-[14px] leading-[21px] text-ardoise">Aucune étape ne coince sur la période.</p>
-          )}
-        </section>
-      </aside>
 
       {personnes.length > 0 && (
-        <section className="flex min-w-0 flex-col gap-3 lg:col-span-2" aria-label="Par personne">
+        <section className="flex min-w-0 flex-col gap-3" aria-label="Par personne">
           <h3 className={TITRE_SECTION}>Par personne</h3>
           <div className="overflow-x-auto">
             <table className={TABLEAU.table}>
@@ -136,7 +122,6 @@ export default function Entonnoir({ jours }) {
                   <th className={`${TABLEAU.th} whitespace-nowrap text-right`}>Dossiers</th>
                   <th className={`${TABLEAU.th} whitespace-nowrap text-right`}>Projets</th>
                   <th className={`${TABLEAU.th} whitespace-nowrap text-right`}>De la fiche au projet</th>
-                  <th className={`${TABLEAU.th} whitespace-nowrap`}>Où se concentrer</th>
                 </tr>
               </thead>
               <tbody>
@@ -149,7 +134,6 @@ export default function Entonnoir({ jours }) {
                       <td className={`${TABLEAU.td} whitespace-nowrap text-right`}>{d.nombre} <span className="text-[13px] text-ardoise">{pct(d.taux)}</span></td>
                       <td className={`${TABLEAU.td} whitespace-nowrap text-right`}>{pr.nombre} <span className="text-[13px] text-ardoise">{pct(pr.taux)}</span></td>
                       <td className={`${TABLEAU.td} whitespace-nowrap text-right`}>{pct(p.global)}</td>
-                      <td className={`${TABLEAU.td} text-ardoise`}>{p.focus ? p.focus.mot : "–"}</td>
                     </tr>
                   );
                 })}

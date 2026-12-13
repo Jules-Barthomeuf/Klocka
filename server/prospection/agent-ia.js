@@ -1028,12 +1028,20 @@ export function supprimerListe(id) {
   return { ok: true, ville: l.ville, agences: lignes.length };
 }
 
-/** Au démarrage du serveur : une liste restée « en cours » ne l'est plus. */
-export function reprendre() {
+/**
+ * Au démarrage du serveur : une liste restée « en cours » ne l'est plus. Les réparations, après `attendre` ms, une liste à la fois, en rendant
+ * la main entre deux (13 déc. 2026, Jules : « améliore les performances ») : d'un bloc, elles figeaient le serveur en ligne
+ * six secondes et demie après chaque déploiement.
+ */
+export async function reprendre({ attendre = 0 } = {}) {
   for (const l of Records.list(LISTE).filter((x) => x.etat === 'en_cours')) Records.update(LISTE, l.id, { etat: 'interrompue', etape: null });
+  if (attendre) await new Promise((r) => { const t = setTimeout(r, attendre); t.unref?.(); });
   // Les agents rangés sous le mauvais nom d'une annonce (avant le 6 oct.
   // 2026) et les doublons : chaque liste se répare, et le journal le dit.
-  for (const l of Records.list(LISTE)) {
+  for (const { id } of Records.list(LISTE)) {
+    await new Promise((r) => setImmediate(r));
+    const l = Records.get(LISTE, id);
+    if (!l) continue;
     try {
       const auto = appliquerRegles(l.id);
       if (auto) noter(l, `${auto} ligne${auto > 1 ? 's' : ''} retirée${auto > 1 ? 's' : ''} d'après les motifs de suppression appris.`, 'succes');

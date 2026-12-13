@@ -22,7 +22,7 @@ import { enrichir } from './enrich.js';
 import { evaluer, profilsConfigures, grilleCriteres } from './rules.js';
 import { parametresSimulateur } from './aem.js';
 import { redigerSynthese, redigerMailAgent } from './redact.js';
-import { statutDe, aRelancer } from './lifecycle.js';
+import { statutDe } from './lifecycle.js';
 import { etapeMax } from './etapes.js';
 import { contexteMarcheLocal } from './contexte-marche.js';
 import { trouverVille } from '../../src/data/villes.js';
@@ -535,7 +535,11 @@ const fichierPresent = (url) => {
   try { return fs.existsSync(path.join(CHEMIN_UPLOADS, decodeURIComponent(url.replace(/^\/uploads\//, '').split('?')[0]))); } catch { return false; }
 };
 
+// Gardées tant qu'aucun projet ne change (13 déc. 2026) : la liste des Dossiers les relisait à chaque reconstruction.
+let photosGardees = null;
 function photosDesProjets() {
+  const signature = Records.signature('Project');
+  if (photosGardees?.signature === signature) return photosGardees.parVille;
   const parVille = new Map();
   for (const p of Records.list('Project')) {
     // Une photo gardée chez nous (/uploads) : celles du Drive ou de l'ancien hébergement ne se chargent plus toujours.
@@ -546,6 +550,7 @@ function photosDesProjets() {
     if (!parVille.has(cle)) parVille.set(cle, []);
     if (!parVille.get(cle).includes(photo)) parVille.get(cle).push(photo);
   }
+  photosGardees = { signature, parVille };
   return parVille;
 }
 
@@ -555,8 +560,10 @@ function chercherPhotosVille(lignes) {
   // les photos de ville d'avant sont cherchées de nouveau. Une même ville reprend la photo déjà trouvée.
   // Pour tous les dossiers sans projet : la photo de ville sert aussi de recours quand les photos de nos projets de la
   // ville sont déjà prises par les cartes voisines.
-  const sans = lignes.filter((x) => x && !x.projet_id).map((x) => Records.findBy('Deal', 'deal_id', x.deal_id))
-    .filter((d) => d && d.photo_ville_v !== VERSION_PHOTO_VILLE).slice(0, 6);
+  // Trié sur la ligne gardée de chaque dossier, sans le relire (13 déc. 2026) : seuls les six retenus sont relus.
+  const sans = lignes.filter((x) => x && !x.projet_id && dossiersLus.get(x.id)?.leger.photo_ville_v !== VERSION_PHOTO_VILLE)
+    .slice(0, 6).map((x) => Records.findBy('Deal', 'deal_id', x.deal_id))
+    .filter((d) => d && d.photo_ville_v !== VERSION_PHOTO_VILLE);
   if (!sans.length) return;
   photosEnCours = true;
   (async () => {
@@ -586,6 +593,41 @@ function chercherPhotosVille(lignes) {
   })().catch(() => {}).finally(() => { photosEnCours = false; });
 }
 
+// Chaque dossier lu une fois tant qu'il ne bouge pas (13 déc. 2026, Jules : « améliore les performances ») : un seul
+// dossier modifié faisait redécoder tous les autres (jusqu'à 300 Ko chacun), 1,3 s de serveur figé en ligne à chaque
+// fois. On garde, par dossier et sa date d'écriture, sa ligne de liste et ce qu'il faut pour choisir sa photo ; seuls les
+// dossiers écrits depuis sont relus. Les écritures qui ne changent pas la date (dernière vue, notes de l'équipe, analyse
+// suivie) ne touchent rien de la ligne.
+const dossiersLus = new Map(); // id → { maj, leger }
+function dossierLeger(d) {
+  return {
+    id: d.id,
+    created_date: d.created_date || null,
+    cache: !!d.cache_equipe,
+    photo_choisie: d.photo_choisie || null,
+    projet_id: d.projet_id || null,
+    photo_ville: d.photo_ville || null,
+    photo_ville_v: d.photo_ville_v ?? null,
+    ville: villeDe(d).nom,
+    deal_id: d.deal_id,
+    statut: statutDe(d),
+    relance_prevue_le: d.relance_prevue_le || null,
+    ligne: d.cache_equipe ? null : ligneDuDossier(d),
+  };
+}
+function dossiersLegers() {
+  const vus = new Set();
+  for (const { id, updated_date: maj } of Records.dates('Deal')) {
+    vus.add(id);
+    if (dossiersLus.get(id)?.maj === maj) continue;
+    const d = Records.get('Deal', id);
+    if (d) dossiersLus.set(id, { maj, leger: dossierLeger(d) });
+  }
+  for (const id of [...dossiersLus.keys()]) if (!vus.has(id)) dossiersLus.delete(id);
+  // Le plus récent d'abord, comme Records.list.
+  return [...dossiersLus.values()].map((x) => x.leger).sort((x, y) => (x.created_date == null ? (y.created_date == null ? 0 : 1) : y.created_date == null ? -1 : x.created_date < y.created_date ? 1 : x.created_date > y.created_date ? -1 : 0));
+}
+
 function lireListeDossiers() {
   // La photo de chaque carte (26 nov. 2026, Jules : « deux dossiers de Lyon collés ne doivent pas avoir la même photo ») :
   // un dossier qui a son projet, la photo du projet ; sinon la couverture la moins prise de nos projets de sa ville, sinon
@@ -593,14 +635,15 @@ function lireListeDossiers() {
   // Les photos des projets d'abord, à leur place ; puis chaque autre carte évite celles des quatre cartes d'avant et
   // d'après.
   const nosVilles = photosDesProjets();
-  const ordre = Records.list('Deal', { sort: '-created_date' }).filter((d) => !d.cache_equipe);
+  const tous = dossiersLegers();
+  const ordre = tous.filter((d) => !d.cache);
   // Une photo choisie à la main (26 nov. 2026, Jules) passe devant tout et ne cède jamais sa place à une voisine.
   const choisies = ordre.map((d) => d.photo_choisie || photoDuProjet(d));
   const prises = new Map();
   for (const p of choisies) if (p) prises.set(p, (prises.get(p) || 0) + 1);
   ordre.forEach((d, i) => {
     if (choisies[i]) return;
-    const candidates = [...new Set([...(nosVilles.get(cleVille(villeDe(d).nom)) || []), d.photo_ville].filter(Boolean))];
+    const candidates = [...new Set([...(nosVilles.get(cleVille(d.ville)) || []), d.photo_ville].filter(Boolean))];
     const voisines = new Set(choisies.slice(Math.max(0, i - 4), i + 5).filter(Boolean));
     const libres = candidates.filter((c) => !voisines.has(c));
     const photo = (libres.length ? libres : candidates).sort((x, y) => (prises.get(x) || 0) - (prises.get(y) || 0))[0] || null;
@@ -611,8 +654,20 @@ function lireListeDossiers() {
   // Les lettres d'intention par dossier : l'étape « Offre » de la frise (17 oct. 2026).
   const offresParDeal = {};
   for (const l of Records.list('LettreIntention')) if (l.deal_id) offresParDeal[l.deal_id] = (offresParDeal[l.deal_id] || 0) + 1;
-  return Records.list('Deal', { sort: '-created_date' }).map((d) => ({ cache: !!d.cache_equipe, d: d.cache_equipe ? null : {
-    nb_offres: offresParDeal[d.deal_id] || 0,
+  const maintenant = new Date();
+  return tous.map((x) => ({ cache: x.cache, d: x.cache ? null : {
+    nb_offres: offresParDeal[x.deal_id] || 0,
+    ...x.ligne,
+    // « À relancer » suit l'heure (lifecycle.js, aRelancer).
+    a_relancer: x.statut === 'documents_demandes' && !!x.relance_prevue_le && new Date(x.relance_prevue_le) <= maintenant,
+    // L'image de la carte : celle du projet né du dossier, sinon une photo du mandataire.
+    photo: photos.get(x.id) || null,
+  } }));
+}
+
+/** La partie de la ligne de liste qui ne dépend que du dossier. */
+function ligneDuDossier(d) {
+  return {
     id: d.id,
     deal_id: d.deal_id,
     cree_le: d.cree_le || d.created_date || null,
@@ -624,7 +679,6 @@ function lireListeDossiers() {
     archived: !!d.archived,
     test: !!d.test,
     relance_prevue_le: d.relance_prevue_le || null,
-    a_relancer: aRelancer(d),
     contact_agent_email: d.contact_agent_email || null,
     projet_id: d.projet_id || null,
     // Pour les cartes de la liste : qui s'en occupe, quand a-t-il bougé, où en est-il.
@@ -640,8 +694,6 @@ function lireListeDossiers() {
     mandataire_email: d.mandataire_email || null,
     dossier_mandataire_id: d.dossier_mandataire_id || null,
     dernier_suivi: (d.suivi || [])[d.suivi?.length - 1] || null,
-    // L'image de la carte : celle du projet né du dossier, sinon une photo du mandataire.
-    photo: photos.get(d.id) || null,
     // La photo de ville, en recours quand la liste se range autrement (par ouverture) et qu'une voisine a la même.
     photo_secours: d.projet_id || d.photo_choisie ? null : d.photo_ville || null,
     photo_choisie: !!d.photo_choisie,
@@ -661,7 +713,7 @@ function lireListeDossiers() {
       loyer_annuel: l.lot?.loyer_annuel_ht_hc?.absent === false ? l.lot.loyer_annuel_ht_hc.valeur : null,
       surface_m2: l.lot?.surface_m2?.absent === false ? l.lot.surface_m2.valeur : null,
     })),
-  } }));
+  };
 }
 
 const LISIBLE = /\.(pdf|png|jpe?g|webp|gif)$/i;

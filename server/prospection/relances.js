@@ -482,8 +482,36 @@ export function pilotage({ agents = [], appels = [], fiches = [], retard = 0, jo
 // La page
 // ---------------------------------------------------------------------------
 
+// Les relances calculées gardées 30 secondes (13 déc. 2026, Jules : « améliore les performances ») : la liste de l'équipe
+// est la même pour tous, et la Prospection, les Relances et Ma journée la redemandaient chacune toutes les 20 à 60 s ;
+// sur Render, une à trois secondes de calcul à chaque fois. Elle se refait dès qu'une des tables qu'elle lit change
+// (un appel validé, un mail, une fiche), ou au changement de jour. Un calcul à une autre date (tests, contrôles) n'est
+// jamais gardé.
+const SOURCES_RELANCES = [AGENCE, LISTE, 'AgentImmo', APPEL, MAIL, SESSION, 'DemandeClient', 'Deal', 'EmailLog', 'MailRecu', 'BienMemoire'];
+const GARDE_RELANCES_MS = 30_000;
+let relancesGardees = null;
+let relancesEnCours = null;
+const copieDesRelances = (r) => ({ ...r, lignes: (r.lignes || []).map((x) => ({ ...x })), a_venir: (r.a_venir || []).map((x) => ({ ...x })) });
+
 /** Les relances de toute l'équipe : les lignes, le tableau de bord, les mails à valider. */
 export async function relances({ maintenantD = new Date() } = {}) {
+  if (Math.abs(maintenantD.getTime() - Date.now()) > 5000) return calculerRelances({ maintenantD });
+  const cle = `${R.jourDe(maintenantD)}#${SOURCES_RELANCES.map((e) => Records.signature(e)).join('#')}`;
+  if (relancesGardees?.cle === cle && Date.now() - relancesGardees.le < GARDE_RELANCES_MS) return copieDesRelances(relancesGardees.valeur);
+  if (relancesEnCours?.cle === cle) return copieDesRelances(await relancesEnCours.p);
+  const p = calculerRelances({ maintenantD });
+  relancesEnCours = { cle, p };
+  try {
+    const valeur = await p;
+    // S'il a lui-même écrit (un mail préparé), la clé change et la lecture suivante le refait.
+    relancesGardees = { cle, le: Date.now(), valeur };
+    return copieDesRelances(valeur);
+  } finally {
+    if (relancesEnCours?.p === p) relancesEnCours = null;
+  }
+}
+
+async function calculerRelances({ maintenantD = new Date() } = {}) {
   const jour = R.jourDe(maintenantD);
   const demain = R.plusJours(jour, 1);
   const listes = new Map(Records.list(LISTE).filter((l) => !l.essai).map((l) => [l.id, l]));

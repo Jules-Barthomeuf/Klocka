@@ -147,7 +147,10 @@ export function FileRelances({ onOuvrir, integre = false }) {
  * arrivant (depuis la carte Relances de « À faire »), `cleDepart` sur celle qu'on a cliquée. L'onglet partagé
  * « À relancer » et la liste « Relances dues » sont retirés ; tout voir, c'est le CRM (Prospection, vue À relancer).
  */
-export function ModeAppelUnique({ courante, setCourante, entete = null, listeInitiale = null, onApresAppel = null, mesRelances = false, cleDepart = null }) {
+// `seulRelances` (page Relances, mode Appels, 13 déc. 2026, Jules : « deux modes, appels ou mails ; le mode des appels comme
+// l'onglet Relances de la Prospection ») : jamais la file des villes ; sans relance ouverte, « Reprendre les appels ».
+export function ModeAppelUnique({ courante, setCourante, entete = null, listeInitiale = null, onApresAppel = null, mesRelances = false, cleDepart = null, seulRelances = false }) {
+  const [cherche, setCherche] = useState(!!mesRelances);
   const queryClient = useQueryClient();
   const rafraichir = () => { for (const k of [["relances"], ["relances-prises"], ["mes-relances"]]) queryClient.invalidateQueries({ queryKey: k }); };
   // En quittant le Mode appel avec une ligne prise, elle se libère.
@@ -164,10 +167,10 @@ export function ModeAppelUnique({ courante, setCourante, entete = null, listeIni
     const ordre = i >= 0 ? [...ls.slice(i + 1), ...ls.slice(0, i)] : ls;
     const candidates = [...ordre.filter((x) => x.cle === depart), ...ordre.filter((x) => x.cle !== depart)].filter((x) => x.cle !== c?.cle);
     for (const x of candidates) {
-      try { if (c) await lacher(c.cle); setCourante(await prendre(x)); return; } catch { /* ouverte ailleurs : la suivante */ }
+      try { if (c) await lacher(c.cle); setCourante(await prendre(x)); setCherche(false); return; } catch { /* ouverte ailleurs : la suivante */ }
     }
     if (c) await lacher(c.cle);
-    setCourante(null); rafraichir();
+    setCourante(null); setCherche(false); rafraichir();
   };
   const lance = useRef(false);
   useEffect(() => { if (mesRelances && !lance.current) { lance.current = true; suivante({ depart: cleDepart }); } }, [mesRelances]);
@@ -188,5 +191,14 @@ export function ModeAppelUnique({ courante, setCourante, entete = null, listeIni
     }
   };
   if (courante) return <ModeAppel key={courante.cle} relances relance={courante} onSuivante={() => suivante()} onRetour={retour} onSupprimerRelance={supprimerCourante} onApresAppel={onApresAppel} />;
+  if (seulRelances) {
+    if (cherche) return <p className="m-0 py-10 text-center text-[14px] text-ardoise">Ouverture de la relance…</p>;
+    return (
+      <div className="flex flex-col items-center gap-4 py-10 text-center">
+        <p className="m-0 text-[14px] text-ardoise">Aucune relance ouverte. S'il en reste à appeler aujourd'hui, la suivante s'ouvre ici.</p>
+        <button type="button" onClick={() => { setCherche(true); suivante(); }} className="k-btn k-btn--secondaire inline-flex h-10 items-center px-5">Reprendre les appels</button>
+      </div>
+    );
+  }
   return <ModeAppel entete={entete} listeInitiale={listeInitiale} onApresAppel={onApresAppel} />;
 }

@@ -141,6 +141,22 @@ test('pour reprendre : le mail resté sans réponse, ce qui était convenu, écr
     "Dernier appel le 20 octobre (Maxime) : pas de bien pour l'instant. Aucun mail envoyé. Aujourd'hui : nouveau client qui cherche des murs commerciaux.");
 });
 
+test('pour reprendre depuis l\'agent seul (page Relances) : sans agence, la fiche suffit, rien n\'est créé, gardé sur la fiche', async () => {
+  const f = Records.create('AgentImmo', { nom: 'Paul Sansagence', agence: 'Solo Immo', telephones: ['0493007777'] });
+  Records.create('AppelAgent', { agent_id: f.id, etat: 'valide', le: '2026-10-02T10:00:00Z', par: MAXIME.email, issue: 'a_rappeler', resume: 'Il cherche un acquéreur pour des murs loués à Grasse.' });
+  const avant = Records.list('AgenceProspect').length;
+  let appels = 0;
+  const lire = async (prompt) => { appels++; assert.match(prompt, /Grasse/); return { resume: 'Le 2 octobre : des murs loués à Grasse.', angle: 'Les murs de Grasse, où en est-il ?', situation: 'Maxime l’a eu le 2 octobre.' }; };
+  const r = await M.reprise('', { agentId: f.id, motif: 'Point de suivi', lire });
+  assert.equal(r.ok, true);
+  assert.equal(r.angle, 'Les murs de Grasse, où en est-il ?');
+  assert.equal(Records.list('AgenceProspect').length, avant, 'aucune agence créée');
+  assert.ok(Records.get('AgentImmo', f.id).reprise_relance?.sig, 'gardée sur la fiche');
+  await M.reprise('', { agentId: f.id, motif: 'Point de suivi', lire });
+  assert.equal(appels, 1, 'gardé tant que rien ne change');
+  assert.equal((await M.reprise('', { agentId: 'inconnu' })).ok, false);
+});
+
 test('supprimer une relance de la carte : elle sort, rien ne la remplace ; Annuler la remet', async () => {
   const liste = Records.create('ListeAgences', { ville: 'Lyon' });
   const JULES = { email: 'jules.b@klocka.immo', role: 'admin' };

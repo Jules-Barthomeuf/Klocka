@@ -2,18 +2,20 @@ import React, { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowRight, ChartNoAxesColumnIncreasing, Check, Hexagon, LayoutDashboard, Phone, Users, X } from "lucide-react";
+import { ArrowRight, ChartNoAxesColumnIncreasing, Check, LayoutDashboard, Orbit, Phone, Users, X } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { createPageUrl } from "@/utils";
 import { ouvrirFiche } from "@/lib/fiche-dossier";
 import { FicheDossierHote } from "@/components/fiche-dossier/FicheDossier";
-import SuiviSimulateur, { DetailClient } from "@/pages/SuiviSimulateur";
+import SuiviSimulateur from "@/pages/SuiviSimulateur";
+import Ruche from "@/components/dashboard/Ruche";
 import Statistiques from "@/pages/Statistiques";
 import SuiviAppels from "@/pages/SuiviAppels";
 import { useUser } from "@/components/providers/UserProvider";
 import TableauTransactions from "@/components/suivi/TableauTransactions";
 import FicheTransaction from "@/components/suivi/FicheTransaction";
 import { kEuros } from "@/lib/clients-commerces";
+import { initialesDe } from "@/components/preanalyse/CarteDossier";
 import { montant } from "../../server/montants.js";
 import { toast } from "@/components/ui/avis";
 import { TABLEAU } from "@/components/monitoring/DessinSuivi";
@@ -297,347 +299,65 @@ function Deals({ transactions, onDeal }) {
   );
 }
 
-// La ruche (ex-« plateau ») : ses cercles, ses cartes et son exemple (la fenêtre elle-même, Plateau, plus bas).
-const ECART_EQUIPE = 360; // la place d'une carte de l'équipe sur son cercle
-const ECART_CLIENTS = 260; // celle d'une carte de client
-// Les mails liés à une personne : leurs propres cartes, en colonne au-delà de la sienne, reliées à elle par un trait
-// (13 déc. 2026, Jules : « pas juste en dessous du résumé : d'autres cartes liées à la personne »).
-const ECART_LIENS = 330; // de la carte de la personne au centre de la colonne de ses mails
-const HAUTEUR_LIEN = 92; // la place d'une carte de mail dans sa colonne
-
-// Les traits s'arrêtent au bord des cartes (13 déc. 2026, Jules : les cartes laissent voir la lumière derrière, comme les
-// deals ; un trait mené jusqu'au centre se verrait au travers). `taille` : celle mesurée de la carte, sinon une estimation.
-function bord(de, vers, taille, defaut) {
-  const dx = vers.x - de.x, dy = vers.y - de.y;
-  const hw = (taille?.w ?? defaut.w) / 2 + 6, hh = (taille?.h ?? defaut.h) / 2 + 6;
-  const f = Math.min(dx ? hw / Math.abs(dx) : Infinity, dy ? hh / Math.abs(dy) : Infinity, 1);
-  return { x: vers.x - dx * f, y: vers.y - dy * f };
-}
-const DU_CENTRE = (vers) => { const d = Math.hypot(vers.x, vers.y) || 1; return { x: (vers.x / d) * 66, y: (vers.y / d) * 66 }; };
-const CARTE_EQUIPE = { w: 300, h: 96 }, CARTE_MAIL = { w: 250, h: 74 }, CARTE_CLIENT = { w: 300, h: 110 };
-
-function cartesLiees(centre, n) {
-  const d = Math.hypot(centre.x, centre.y) || 1;
-  const ux = centre.x / d, uy = centre.y / d;
-  const cx = centre.x + ux * ECART_LIENS, cy = centre.y + uy * ECART_LIENS;
-  return Array.from({ length: n }, (_, k) => ({ x: cx, y: cy + (k - (n - 1) / 2) * HAUTEUR_LIEN }));
-}
-
-function positions(n, rayon, decalage = 0) {
-  return Array.from({ length: n }, (_, i) => {
-    const a = -Math.PI / 2 + decalage + (2 * Math.PI * i) / Math.max(1, n);
-    return { x: Math.cos(a) * rayon, y: Math.sin(a) * rayon };
-  });
-}
-
-function Point({ vif = true }) {
-  return <span className={`dash-pouls h-2 w-2 flex-none rounded-full ${vif ? "bg-menthe" : "bg-brume"}`} />;
-}
-
-// « 14 h 32 », « hier 16 h 40 », « jeudi 9 h 05 » : l'heure d'une activité récente.
-function quand(v) {
-  if (!v) return "";
-  const d = new Date(v);
-  const heure = d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" }).replace(":", " h ");
-  const jour = (x) => x.toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
-  const ecart = Math.round((Date.parse(jour(new Date())) - Date.parse(jour(d))) / 86400000);
-  return ecart <= 0 ? heure : ecart === 1 ? `hier ${heure}` : `${d.toLocaleDateString("fr-FR", { weekday: "long", timeZone: "Europe/Paris" })} ${heure}`;
-}
-
-// Un exemple, en local seulement (13 déc. 2026, Jules : « en local, un exemple de comment ça ferait s'il y a plusieurs
-// personnes qui travaillent, juste pour voir ») : sept personnes, leurs mails du jour et quatre clients, inventés.
-const il = (min) => new Date(Date.now() - min * 60000).toISOString();
-const EXEMPLE = {
-  equipe: [
-    { email: "e1", prenom: "Coralie", en_ligne: true, en_appel: true, phrase: "est en train de passer un appel avec Sophie Martin (Agence du Centre) à Nancy", depuis: "6 min",
-      liens: [{ le: il(40), qui: "Nicolas Lardeux", texte: "a envoyé un mail à Coralie", sujet: "Murs loués à Nancy, rue Saint-Jean" }, { le: il(190), qui: "Julie Perrin", texte: "a envoyé un mail à Coralie", sujet: "Fiche pharmacie Metz" }] },
-    { email: "e2", prenom: "Maxime", en_ligne: true, phrase: "est en train d'analyser la data room de Lorient", depuis: "22 min",
-      liens: [{ le: il(15), qui: "Christophe Lepas", texte: "a envoyé un mail à Maxime", sujet: "Bail signé, version définitive" }] },
-    { email: "e3", prenom: "Paul", en_ligne: true, phrase: "est en train de gérer la relation client avec Bruno Thiriet", depuis: "12 min", liens: [] },
-    { email: "e4", prenom: "Nora", en_ligne: true, phrase: "est en train de rentrer un dossier", depuis: "3 min",
-      liens: [{ le: il(70), qui: "Léa Martin", texte: "a envoyé un mail à Nora", sujet: "Murs loués à Nice" }, { le: il(130), qui: "Marc Olivier", texte: "a envoyé un mail à Nora", sujet: "Basic-Fit Grenoble : les loyers" }, { le: il(300), qui: "Agence Bertrand", texte: "a envoyé un mail à Nora", sujet: "Nouveau mandat à Annecy" }] },
-    { email: "e5", prenom: "Jules", en_ligne: true, phrase: "est en train de suivre les transactions", depuis: "8 min", liens: [] },
-    { email: "e6", prenom: "Hugo", en_ligne: false, phrase: "a appelé 4 agents, prospecté des agents et fait ses relances", derniere: { le: il(190), duree: "1 h 10" }, liens: [] },
-    { email: "e7", prenom: "Ruti", en_ligne: false, phrase: "a analysé le dossier « KFC - Lyon » et mis ses agents à jour dans le CRM", derniere: { le: il(2900), duree: "45 min" },
-      liens: [{ le: il(500), qui: "Sandra Roux", texte: "a envoyé un mail à Ruti", sujet: "Visite des murs à Dijon" }] },
-  ],
-  clients: [
-    { email: "c1", fiche: "c1", nom: "Bruno Thiriet", en_ce_moment: true, derniere: il(2), resume: "2 connexions, 38 min en tout · surtout le projet « Pharmacie Dijon » (21 min), le simulateur (12 min) · 3 questions posées à l'IA" },
-    { email: "c2", fiche: "c2", nom: "Thomas Garnier", en_ce_moment: false, derniere: il(300), resume: "1 connexion, 14 min en tout · surtout le comparateur (9 min)" },
-    { email: "c3", fiche: "c3", nom: "Adrien Mina", en_ce_moment: false, derniere: il(1500), resume: "3 connexions, 52 min en tout · surtout le projet « Murs Monoprix Lyon » (30 min) · 1 question posée à l'IA" },
-    { email: "c4", fiche: "c4", nom: "Louis Vidal", en_ce_moment: false, derniere: il(4000), resume: "1 connexion, 6 min en tout · surtout ses projets (4 min)" },
-  ],
-};
-
-/** Un client à la fois, présenté exactement comme dans Suivi > Clients (Jules, 13 déc. 2026). */
-// Les fiches des clients inventés de l'exemple (13 déc. 2026, Jules : « je dois pouvoir cliquer sur un client et voir comme
-// dans Suivi > Clients ») : le même contenu que le Suivi, résumé, inquiétudes et intérêt, la phrase pour ouvrir l'appel, ses
-// questions, ses visites, le simulateur. Inventées, jamais lues ni envoyées à l'IA.
-const visite = (id, min, actif_s, pages) => ({ id, debut: il(min), actif_s, pages: pages.map(([page, s]) => ({ page, actif_s: s })) });
-const FICHES_EXEMPLE = {
-  c1: {
-    resume: { le: il(30), a_jour: true, interet: "chaud",
-      resume: "Bruno Thiriet est revenu deux fois cette semaine, surtout sur le projet « Pharmacie Dijon » (21 min) : il a refait le financement à 15 ans avec 350 000 € d'emprunt, testé une vacance de six mois, puis comparé avec les murs de Beaune. Ses trois questions à l'IA portent sur la solidité du locataire et la revente.",
-      inquietudes: ["La solidité du pharmacien, questionnée deux fois", "La revente à dix ans, regardée dans l'onglet Revente", "Une vacance après le départ du locataire, testée à six mois"],
-      pourquoi_interet: "Deux visites longues, des réglages précis et des questions de fond : il prépare une offre.",
-      accroche: "Bonjour Monsieur Thiriet, j'ai vu que vous regardiez la pharmacie de Dijon : je peux vous dire ce qu'on sait du pharmacien et de son bail, si vous voulez qu'on en parle." },
-    echanges: [
-      { le: il(40), ou: "Pharmacie Dijon", question: "Le pharmacien est-il installé depuis longtemps ?", reponse: "Depuis 2009, avec un bail renouvelé en 2021 pour neuf ans." },
-      { le: il(35), ou: "Pharmacie Dijon", question: "Que se passe-t-il si le locataire part ?", reponse: "Le simulateur compte six mois de vacance et une relocation au même loyer : le rendement passe de 6,4 % à 5,9 % sur dix ans." },
-      { le: il(25), ou: "Simulateur", question: "À quel prix pourrais-je revendre dans dix ans ?", reponse: "Au même taux de 6,5 %, autour de 520 000 € avec l'indexation du loyer." },
-    ],
-    visites: [visite("x1", 45, 1320, [["Dashboard", 40], ["ProjetDetail", 760], ["SimulateurRentabilite", 520]]), visite("x2", 2900, 960, [["Dashboard", 30], ["ProjetDetail", 500], ["Comparateur", 430]])],
-    sessions: [{ id: "s1", ouverte_le: il(44), lieu: "simulateur", projet: "Pharmacie Dijon", actif_s: 720, temps_vues: { graphiques: 300, revente: 240, scenarios: 180 } }],
-  },
-  c2: {
-    resume: { le: il(320), a_jour: true, interet: "tiède",
-      resume: "Thomas Garnier s'est connecté une fois, quatorze minutes, presque tout sur le comparateur : il a mis côte à côte deux murs de commerce à Lyon sans en ouvrir le détail. Aucune question à l'IA.",
-      inquietudes: ["Le prix au m², comparé d'un projet à l'autre", "L'emplacement, sans rien qui le confirme"],
-      pourquoi_interet: "Une seule visite, centrée sur la comparaison : il cherche encore ce qui lui convient.",
-      accroche: "Bonjour Monsieur Garnier, je vous appelle pour savoir ce qui comptait le plus pour vous entre les deux murs de Lyon que vous avez comparés." },
-    echanges: [],
-    visites: [visite("x3", 300, 840, [["Dashboard", 60], ["Comparateur", 560], ["ProjetDetail", 220]])],
-    sessions: [{ id: "s2", ouverte_le: il(298), lieu: "comparaison", projet: "Lyon 2e et Lyon 6e", actif_s: 540 }],
-  },
-  c3: {
-    resume: { le: il(1490), a_jour: true, interet: "chaud",
-      resume: "Adrien Mina est venu trois fois, 52 minutes en tout, surtout sur les murs du Monoprix à Lyon : il a lu le bail en entier et posé une question sur la clause de destination.",
-      inquietudes: ["La clause de destination du bail", "Le prix, proche de son budget de 500 000 €"],
-      pourquoi_interet: "Trois visites, le bail lu en entier et une question précise : le projet l'intéresse vraiment.",
-      accroche: "Bonjour Monsieur Mina, vous avez lu le bail du Monoprix de Lyon : je vous appelle pour répondre à votre question sur la clause de destination." },
-    echanges: [{ le: il(1500), ou: "Murs Monoprix Lyon", question: "La clause de destination permet-elle un autre commerce ?", reponse: "Elle est « tous commerces sauf nuisances » : un autre locataire pourrait s'installer sans avenant." }],
-    visites: [visite("x4", 1500, 1800, [["ProjetDetail", 1500], ["SimulateurRentabilite", 300]]), visite("x5", 4200, 780, [["Dashboard", 80], ["ProjetDetail", 700]]), visite("x6", 7000, 540, [["ProjetDetail", 540]])],
-    sessions: [{ id: "s3", ouverte_le: il(1495), lieu: "projet", projet: "Murs Monoprix Lyon", actif_s: 1500, temps_vues: { bail: 900, marche: 360, locataire: 240 } }],
-  },
-  c4: {
-    resume: { le: il(3990), a_jour: true, interet: "froid",
-      resume: "Louis Vidal s'est connecté une fois, six minutes, pour regarder la liste de ses projets sans en ouvrir aucun.",
-      inquietudes: [],
-      pourquoi_interet: "Une visite courte, rien d'ouvert : rien ne dit encore ce qu'il cherche.",
-      accroche: "Bonjour Monsieur Vidal, je vous appelle pour savoir si les projets que nous vous avons proposés correspondent à ce que vous cherchez." },
-    echanges: [],
-    visites: [visite("x7", 4000, 360, [["Dashboard", 120], ["MesProjets", 240]])],
-    sessions: [],
-  },
-};
-
-function FicheClientSuivi({ c, onFermer }) {
-  const exemple = c.fiche ? FICHES_EXEMPLE[c.fiche] : null;
-  const { data } = useQuery({ queryKey: ["sessions-simulateur"], queryFn: () => base44.request("GET", "/api/simulateur/sessions"), staleTime: 30_000, enabled: !exemple });
-  const sessions = exemple ? exemple.sessions : (data?.sessions || []).filter((s) => String(s.par || "").toLowerCase() === c.email);
-  return (
-    <Fenetre titre={c.nom} sous={`${c.en_ce_moment ? "Sur la plateforme en ce moment" : `Vu ${quand(c.derniere)}`}${exemple ? " · exemple inventé" : ""}`} onFermer={onFermer}>
-      <DetailClient email={c.email} sessions={sessions} exemple={exemple ? { nom: c.nom, ...exemple } : null} />
-    </Fenetre>
-  );
-}
-
-/**
- * La ruche, d'abord appelée « le plateau » (renommée le 13 déc. 2026, Jules : « un autre nom sympa ») (13 déc. 2026, Jules : « qui travaille sur quoi, en une phrase, avec un petit point qui clignote lentement ; au
- * centre Klocka, des lignes vers chacun ; pareil pour les clients connectés cette semaine, avec un petit résumé ; une grosse
- * map qu'on peut zoomer, on peut se balader dedans »). Puis : « pas ces deux jours » ; hors ligne, ce qu'il a fait à sa
- * dernière connexion ; trois activités liées au plus ; les clients au même dessin, un clic ouvre son suivi.
- * Server/plateau.js, sans IA. L'équipe sur un premier cercle, les clients sur un second ; glisser pour se déplacer,
- * molette ou pincement pour zoomer.
- */
-function Plateau({ titre }) {
-  const { data, isLoading } = useQuery({ queryKey: ["dashboard-equipe-plateau"], queryFn: () => base44.request("GET", "/api/dashboard-equipe/plateau"), refetchInterval: 20_000 });
-  const [exemple, setExemple] = useState(false);
-  const [client, setClient] = useState(null);
-  const DEPART = { x: 0, y: 0, k: 0.9 };
-  const [vue, setVue] = useState(DEPART);
-  // La taille réelle de chaque carte, pour arrêter les traits à leur bord.
-  const [tailles, setTailles] = useState({});
-  const mesure = (cle) => (el) => {
-    if (!el) return;
-    const w = el.offsetWidth, h = el.offsetHeight;
-    setTailles((t) => (t[cle]?.w === w && t[cle]?.h === h ? t : { ...t, [cle]: { w, h } }));
-  };
-  const glisse = React.useRef(null);
-  const cadre = React.useRef(null);
-  // La molette : pincement du pavé (ctrl) ou molette seule = zoom autour du pointeur ; deux doigts = déplacement.
-  useEffect(() => {
-    const el = cadre.current;
-    if (!el) return undefined;
-    const f = (e) => {
-      e.preventDefault();
-      const zoom = e.ctrlKey || (e.deltaMode === 1) || (Math.abs(e.deltaX) < 1 && Math.abs(e.deltaY) >= 50);
-      if (!zoom) { setVue((v) => ({ ...v, x: v.x - e.deltaX, y: v.y - e.deltaY })); return; }
-      const r = el.getBoundingClientRect();
-      const px = e.clientX - r.left - r.width / 2, py = e.clientY - r.top - r.height / 2;
-      setVue((v) => {
-        const k = Math.min(2.2, Math.max(0.25, v.k * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.002))));
-        return { k, x: px - ((px - v.x) * k) / v.k, y: py - ((py - v.y) * k) / v.k };
-      });
-    };
-    el.addEventListener("wheel", f, { passive: false });
-    return () => el.removeEventListener("wheel", f);
-  }, []);
-  const zoomer = (f) => setVue((v) => { const k = Math.min(2.2, Math.max(0.25, v.k * f)); return { k, x: (v.x * k) / v.k, y: (v.y * k) / v.k }; });
-
-  const source = exemple ? EXEMPLE : data;
-  const equipe = source?.equipe || [];
-  const clients = source?.clients || [];
-  const enLigne = equipe.filter((p) => p.en_ligne).length;
-  const rayonEquipe = Math.max(320, (equipe.length * ECART_EQUIPE) / (2 * Math.PI));
-  const pe = positions(equipe.length, rayonEquipe);
-  const pl = equipe.map((p, i) => cartesLiees(pe[i], p.liens?.length || 0));
-  const avecLiens = equipe.some((p) => p.liens?.length);
-  const rayonClients = Math.max(rayonEquipe + (avecLiens ? 720 : 360), (clients.length * ECART_CLIENTS) / (2 * Math.PI));
-  const pc = positions(clients.length, rayonClients, Math.PI / Math.max(1, clients.length));
-  const etendue = rayonClients + 260;
-
-  // Dans la page (13 déc. 2026, Jules : « le même fond exactement que Dashboard ; un menu à droite : Dashboard, et à droite
-  // en gris, Ruche ») : la carte prend toute la hauteur de l'écran, sans bord qui coupe les cartes ; par-dessus, une seule
-  // ligne : à gauche qui est là, au centre les deux mots, à droite les commandes, au dessin des cartes de deals.
-  // Puis (13 déc. 2026, Jules : « toute la barre du haut, derrière on doit rien voir ») : l'en-tête n'est plus posé sur la
-  // carte, il a sa place au-dessus ; la carte commence dessous et rien ne passe derrière le titre ni les pastilles.
-  return (
-    <section className="relative -mx-6 -my-6 flex h-[100dvh] flex-col overflow-hidden max-md:-mx-4 max-md:h-[calc(100dvh-var(--k-haut-mobile)-var(--k-bas-mobile))]" aria-label="La ruche">
-      <style>{`@keyframes dash-pouls { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .25; transform: scale(.7); } } .dash-pouls { animation: dash-pouls 2.6s ease-in-out infinite; } @media (prefers-reduced-motion: reduce) { .dash-flux { display: none; } }`}</style>
-      <div className="pointer-events-none relative z-10 grid flex-none grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-4 px-6 pb-4 pt-6 md:pr-[88px] max-md:grid-cols-1 max-md:px-4">
-        <div className="pointer-events-auto flex min-w-0 items-center gap-2 max-md:order-2 max-md:justify-center">
-          {exemple && <span className="rounded-full bg-alerte/15 px-2.5 py-0.5 text-[12.5px] text-alerte">Exemple inventé</span>}
-          <span className="truncate text-[14px] text-ardoise">
-            {isLoading && !exemple ? "Chargement…" : `${enLigne ? `${enLigne} en ligne` : "Personne en ligne"} · ${clients.length} client${clients.length > 1 ? "s" : ""} venu${clients.length > 1 ? "s" : ""} ces sept jours`}
-          </span>
-        </div>
-        <div className="pointer-events-auto max-md:order-1">{titre}</div>
-        <div className="pointer-events-auto flex items-center justify-end gap-2 max-md:order-3 max-md:justify-center">
-          {import.meta.env.DEV && (
-            <button type="button" onClick={() => setExemple((x) => !x)} className="h-10 rounded-[14px] bg-relief text-[14px] text-encre transition-colors hover:bg-encre/[0.07] px-4">{exemple ? "Revenir au vrai" : "Voir un exemple"}</button>
-          )}
-          <button type="button" onClick={() => zoomer(1 / 1.25)} className="h-10 rounded-[14px] bg-relief text-[14px] text-encre transition-colors hover:bg-encre/[0.07] grid w-10 place-items-center text-[18px]" aria-label="Dézoomer">−</button>
-          <button type="button" onClick={() => zoomer(1.25)} className="h-10 rounded-[14px] bg-relief text-[14px] text-encre transition-colors hover:bg-encre/[0.07] grid w-10 place-items-center text-[18px]" aria-label="Zoomer">+</button>
-          <button type="button" onClick={() => setVue(DEPART)} className="h-10 rounded-[14px] bg-relief text-[14px] text-encre transition-colors hover:bg-encre/[0.07] px-4 max-md:hidden">Recentrer</button>
-        </div>
-      </div>
-      <div ref={cadre} className="relative min-h-0 flex-1 cursor-grab touch-none select-none overflow-hidden active:cursor-grabbing"
-        onPointerDown={(e) => { if (e.button !== 0 || e.target.closest("button")) return; glisse.current = { x: e.clientX, y: e.clientY, v: vue }; e.currentTarget.setPointerCapture(e.pointerId); }}
-        onPointerMove={(e) => { const g = glisse.current; if (g) setVue({ ...g.v, x: g.v.x + e.clientX - g.x, y: g.v.y + e.clientY - g.y }); }}
-        onPointerUp={() => { glisse.current = null; }} onPointerCancel={() => { glisse.current = null; }}>
-        <div className="absolute left-1/2 top-1/2" style={{ transform: `translate(${vue.x}px, ${vue.y}px) scale(${vue.k})`, transformOrigin: "0 0" }}>
-          <svg className="pointer-events-none absolute overflow-visible" style={{ left: -etendue, top: -etendue, width: etendue * 2, height: etendue * 2 }} viewBox={`${-etendue} ${-etendue} ${etendue * 2} ${etendue * 2}`}>
-            <circle r={rayonEquipe} fill="none" className="stroke-trait" strokeWidth="1" strokeDasharray="2 8" />
-            {clients.length > 0 && <circle r={rayonClients} fill="none" className="stroke-trait" strokeWidth="1" strokeDasharray="2 8" />}
-            {pc.map((p, i) => { const a = DU_CENTRE(p), b = bord({ x: 0, y: 0 }, p, tailles[`c:${clients[i].email}`], CARTE_CLIENT); return <line key={`c${i}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} className="stroke-trait" strokeWidth="1" strokeDasharray={clients[i].en_ce_moment ? undefined : "4 6"} />; })}
-            {pl.map((l, i) => l.map((q, k) => {
-              const a = bord(q, pe[i], tailles[`e:${equipe[i].email}`], CARTE_EQUIPE), b = bord(pe[i], q, tailles[`l:${equipe[i].email}:${k}`], CARTE_MAIL);
-              return <line key={`l${i}-${k}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} className="stroke-trait" strokeWidth="1" />;
-            }))}
-            {pe.map((p, i) => { const a = DU_CENTRE(p), b = bord({ x: 0, y: 0 }, p, tailles[`e:${equipe[i].email}`], CARTE_EQUIPE); return <line key={`e${i}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} className={equipe[i].en_ligne ? "stroke-menthe/50" : "stroke-trait"} strokeWidth={equipe[i].en_ligne ? 1.5 : 1} strokeDasharray={equipe[i].en_ligne ? undefined : "4 6"} />; })}
-            {/* Une lumière traverse le trait de chaque personne en ligne, du centre vers elle (13 déc. 2026, Jules : « des
-                pulses qui traversent le trait vers la personne connectée, un truc léger » ; puis « plutôt une lumière qui
-                traverse le trait ») : un point clair dans un halo doux, suivi d'une courte traîne qui s'éteint, une fois
-                toutes les 3,2 s, décalée d'une personne à l'autre ; elle s'allume au départ et s'efface en arrivant. */}
-            <defs>
-              <radialGradient id="ruche-lueur">
-                <stop offset="0%" stopColor="currentColor" stopOpacity="0.55" />
-                <stop offset="45%" stopColor="currentColor" stopOpacity="0.18" />
-                <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
-              </radialGradient>
-            </defs>
-            {pe.map((p, i) => {
-              if (!equipe[i].en_ligne) return null;
-              const a = DU_CENTRE(p), b = bord({ x: 0, y: 0 }, p, tailles[`e:${equipe[i].email}`], CARTE_EQUIPE);
-              const chemin = `M${a.x},${a.y} L${b.x},${b.y}`;
-              const debut = (i * 0.8) % 3.2;
-              // La tête (halo et cœur) puis la traîne : des points plus petits et plus pâles, un peu en retard.
-              const points = [[16, "url(#ruche-lueur)", 1, 0], [2.6, "currentColor", 0.95, 0], [2.1, "currentColor", 0.45, 0.05], [1.7, "currentColor", 0.28, 0.1], [1.3, "currentColor", 0.15, 0.15]];
-              return (
-                <g key={`f${i}`} className="dash-flux text-menthe">
-                  {points.map(([r, fill, force, retard], k) => (
-                    <circle key={k} r={r} fill={fill} opacity="0">
-                      <animateMotion path={chemin} dur="3.2s" begin={`${debut + retard}s`} repeatCount="indefinite" calcMode="spline" keyTimes="0;1" keySplines="0.45 0 0.55 1" />
-                      <animate attributeName="opacity" values={`0;${force};${force};0`} keyTimes="0;0.15;0.8;1" dur="3.2s" begin={`${debut + retard}s`} repeatCount="indefinite" />
-                    </circle>
-                  ))}
-                </g>
-              );
-            })}
-          </svg>
-          {/* Klocka au centre, le mot seul (Jules : « enlève le petit logo, mets juste Klocka au milieu »). */}
-          <div className="absolute grid h-[120px] w-[120px] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-relief">
-            <span className="font-titre text-[24px] tracking-[-0.01em] text-encre">Klocka</span>
-          </div>
-          {!isLoading && !equipe.length && (
-            <span className="absolute w-[280px] -translate-x-1/2 pt-[84px] text-center text-[14px] text-ardoise">Personne de l'équipe ce mois-ci.</span>
-          )}
-          {equipe.map((p, i) => (
-            <div key={p.email} ref={mesure(`e:${p.email}`)} className={`absolute flex w-[300px] -translate-x-1/2 -translate-y-1/2 flex-col gap-3 rounded-[18px] bg-relief p-4 ${p.en_ligne ? "" : "opacity-80"}`} style={{ left: pe[i].x, top: pe[i].y }}>
-              <div className="flex items-start gap-3">
-                <span className={`grid h-11 w-11 flex-none place-items-center overflow-hidden rounded-full bg-relief text-[15px] text-craie ${p.en_ligne ? "" : "grayscale"}`}>
-                  {p.photo ? <img src={p.photo} alt="" className="h-full w-full object-cover" referrerPolicy="no-referrer" draggable={false} /> : (p.prenom || "?")[0]}
-                </span>
-                <span className="flex min-w-0 flex-col gap-1.5">
-                  <span className="text-[15px] leading-[21px] text-ardoise"><span className="text-encre">{p.prenom}</span> {p.phrase}</span>
-                  <span className="flex items-center gap-2 text-[12px] text-brume">
-                    {p.en_ligne ? <><Point />depuis {p.depuis}</> : <><span className="h-2 w-2 flex-none rounded-full bg-brume/50" />Dernière connexion {quand(p.derniere?.le)}{p.derniere?.duree ? ` · ${p.derniere.duree}` : ""}</>}
-                  </span>
-                </span>
-              </div>
-            </div>
-          ))}
-          {/* Ce qui est lié à chacun aujourd'hui, trois au plus (Jules : « pas tous ses mails ») : une carte par mail. */}
-          {equipe.flatMap((p, i) => (p.liens || []).map((x, k) => (
-            <div key={`${p.email}-${k}`} ref={mesure(`l:${p.email}:${k}`)} className="absolute flex w-[250px] -translate-x-1/2 -translate-y-1/2 flex-col gap-0.5 rounded-[18px] bg-relief px-3.5 py-2.5" style={{ left: pl[i][k].x, top: pl[i][k].y }}>
-              <span className="flex items-baseline justify-between gap-2 text-[13.5px] leading-[19px]">
-                <span className="min-w-0 truncate text-encre">{x.qui}</span>
-                <span className="flex-none whitespace-nowrap text-[12px] tabular-nums text-brume">{quand(x.le)}</span>
-              </span>
-              <span className="text-[12.5px] leading-[17px] text-ardoise">{x.texte}</span>
-              {x.sujet && <span className="truncate text-[12.5px] leading-[17px] text-craie">« {x.sujet} »</span>}
-            </div>
-          )))}
-          {/* Les clients, au même dessin que l'équipe (Jules) ; un clic ouvre sa fiche du Suivi. */}
-          {clients.map((c, i) => (
-            <button key={c.email} ref={mesure(`c:${c.email}`)} type="button" onClick={() => setClient(c)} title={exemple ? "Un client inventé : voir sa fiche inventée" : "Voir son suivi"}
-              className={`absolute flex w-[300px] -translate-x-1/2 -translate-y-1/2 cursor-pointer items-start gap-3 rounded-[18px] bg-relief p-4 text-left transition-colors hover:bg-encre/[0.07] ${c.en_ce_moment ? "" : "opacity-80"}`} style={{ left: pc[i].x, top: pc[i].y }}>
-              <span className="grid h-11 w-11 flex-none place-items-center rounded-full bg-relief text-[15px] text-craie">{String(c.nom || "?").split(/\s+/).slice(0, 2).map((x) => x[0]).join("").toUpperCase()}</span>
-              <span className="flex min-w-0 flex-col gap-1.5">
-                <span className="text-[15px] leading-[21px] text-encre">{c.nom}</span>
-                <span className="text-[12.5px] leading-[18px] text-ardoise">{c.resume}</span>
-                <span className="flex items-center gap-2 text-[12px] text-brume">
-                  {c.en_ce_moment ? <><Point />Sur la plateforme en ce moment</> : <><span className="h-2 w-2 flex-none rounded-full bg-brume/50" />Vu {quand(c.derniere)}</>}
-                </span>
-              </span>
-            </button>
-          ))}
-        </div>
-      </div>
-      {client && <FicheClientSuivi c={client} onFermer={() => setClient(null)} />}
-    </section>
-  );
-}
-
 /**
  * Nos clients (13 déc. 2026, Jules : « pas Clients à servir : Nos clients ; des sortes de documents, des cartes plus en
  * hauteur qu'en largeur, cinq par ligne ; un clic, et on est dans sa fiche, directement sur Stratégie »). Les clients en
  * cours de Twenty ; la carte montre, comme la première page d'un document, le résumé de son appel de stratégie.
  */
+// « Bruno THIRIET » → « Bruno Thiriet » : Twenty garde souvent le nom en capitales.
+const nomPropre = (nom) => String(nom || "").split(/(\s+|-)/).map((m) => (m.length > 1 && m === m.toUpperCase() && /[A-ZÀ-Ý]/.test(m) ? m[0] + m.slice(1).toLowerCase() : m)).join("");
+
+// Leur tête (13 déc. 2026, Jules : « qu'il y ait leur tête à chaque fois ») : la photo que Klocka a en base, sinon les
+// initiales sur le halo, comme la tête des cartes du CRM.
+function TeteClient({ photo, nom, taille = "h-12 w-12 text-[16px]" }) {
+  const [ratee, setRatee] = useState(null);
+  return (
+    <span className={`grid flex-none place-items-center overflow-hidden rounded-full font-[family-name:var(--k-police-titre)] text-encre ring-1 ring-encre/10 ${taille}`}
+      style={{ background: "linear-gradient(145deg, rgb(var(--k-halo-rgb) / 1), rgb(var(--k-halo-rgb) / 0.35))" }}>
+      {photo && ratee !== photo ? <img src={photo} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setRatee(photo)} className="h-full w-full object-cover" /> : initialesDe(nom)}
+    </span>
+  );
+}
+
 function CarteClient({ c, onOuvrir }) {
-  const cherche = [c.budget ? kEuros(c.budget) : null, c.lieu].filter(Boolean).join(" · ");
   const st = c.strategie;
+  const nom = nomPropre(c.nom);
   return (
     <button type="button" onClick={onOuvrir} title={st ? "Ouvrir sa stratégie" : "Ouvrir sa fiche"}
-      className="group flex aspect-[3/4] min-w-0 flex-col gap-2 overflow-hidden rounded-[14px] bg-ctl p-4 text-left transition-[background-color,transform] duration-200 hover:-translate-y-0.5 hover:bg-seg-on max-md:aspect-auto max-md:min-h-[220px]">
-      <span className="flex items-center justify-between gap-2 text-[12px] text-brume">
-        <span className="truncate">{st ? `Stratégie · ${jourCourt(st.le)}` : "Stratégie à définir"}</span>
-        {st?.exemple && <span className="flex-none text-alerte">Exemple</span>}
+      className="group flex aspect-[3/4] min-w-0 flex-col overflow-hidden rounded-[18px] bg-ctl p-4 text-left transition-[background-color,transform] duration-200 hover:-translate-y-0.5 hover:bg-seg-on max-md:aspect-auto max-md:min-h-[240px]">
+      <span className="flex items-start justify-between gap-2">
+        <TeteClient photo={c.photo} nom={nom} />
+        {c.statut && <span className="mt-1 max-w-[60%] truncate rounded-full bg-encre/[0.06] px-2.5 py-1 text-[11.5px] text-craie">{c.statut}</span>}
       </span>
-      <span className="line-clamp-2 text-[16px] leading-[1.3] text-encre">{c.nom}</span>
-      {cherche && <span className="truncate text-[13px] text-craie">{cherche}</span>}
-      <span className="my-1 h-px w-full flex-none bg-trait" />
-      {st?.resume ? (
-        <span className="line-clamp-[8] text-[12.5px] leading-[1.5] text-ardoise">{st.resume}</span>
-      ) : (
-        // Une page encore blanche : quelques lignes grisées, et ce qu'on sait du CRM s'il y a quelque chose.
-        <span className="flex flex-col gap-2 pt-1">
-          {c.information ? <span className="line-clamp-4 text-[12.5px] leading-[1.5] text-brume">{c.information}</span>
-            : [92, 78, 85, 60].map((w) => <span key={w} className="h-[7px] rounded-full bg-encre/[0.06]" style={{ width: `${w}%` }} />)}
+      <span className="mt-3 line-clamp-2 text-[16px] font-medium leading-[1.25] text-encre">{nom}</span>
+      {(c.budget || c.lieu) && (
+        <span className="mt-1 flex min-w-0 items-baseline gap-1.5">
+          {c.budget ? <span className="flex-none font-[family-name:var(--k-police-titre)] text-[15px] text-encre">{kEuros(c.budget)}</span> : null}
+          {c.lieu && <span className="truncate text-[12.5px] text-brume">{c.budget ? "· " : ""}{c.lieu}</span>}
         </span>
       )}
-      <span className="mt-auto truncate pt-2 text-[12.5px] text-ardoise">{[c.statut, c.suivi_par.length ? c.suivi_par.join(", ") : null].filter(Boolean).join(" · ")}</span>
+      <span className="mt-3 flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
+        {st?.resume ? (
+          <span className="line-clamp-5 text-[12.5px] leading-[1.5] text-ardoise">{st.resume}</span>
+        ) : c.information ? (
+          <span className="line-clamp-4 text-[12.5px] leading-[1.5] text-brume">{c.information}</span>
+        ) : (
+          // Une page encore blanche : quelques lignes grisées.
+          [88, 72, 80].map((w) => <span key={w} className="h-[7px] flex-none rounded-full bg-encre/[0.06]" style={{ width: `${w}%` }} />)
+        )}
+      </span>
+      <span className="mt-3 flex items-center justify-between gap-2 border-t border-trait pt-3">
+        <span className={`truncate text-[12px] ${st ? "text-ardoise" : "text-brume"}`}>
+          {st ? `Stratégie · ${jourCourt(st.le)}` : "Stratégie à définir"}{st?.exemple && <span className="text-alerte"> · Exemple</span>}
+        </span>
+        {c.suivi_par.length > 0 && (
+          <span className="flex flex-none -space-x-1.5" title={`Suivi par ${c.suivi_par.join(", ")}`}>
+            {c.suivi_par.slice(0, 3).map((q) => (
+              <span key={q} className="grid h-6 w-6 place-items-center rounded-full bg-relief text-[9.5px] font-semibold text-craie ring-2 ring-ctl transition-[box-shadow] group-hover:ring-seg-on">{initialesDe(q)}</span>
+            ))}
+          </span>
+        )}
+      </span>
     </button>
   );
 }
@@ -943,7 +663,7 @@ export default function DashboardEquipe() {
   // Puis (13 déc. 2026, Jules : « juste le titre Dashboard, et en dessous un menu comme dans le simulateur : IA, Graphiques,
   // Revente, Négociation, Paramètres avancés ») : les vues passent en pastilles rondes à icône (`k-pastille-ronde`, celles de
   // SimulateurCadre), sous le titre seul.
-  const VUES = [["", "Vue d'ensemble", LayoutDashboard], ["ruche", "Ruche", Hexagon],
+  const VUES = [["", "Vue d'ensemble", LayoutDashboard], ["ruche", "Ruche", Orbit],
     ...(fermees.includes("Statistiques") ? [] : [["statistiques", "Statistiques", ChartNoAxesColumnIncreasing]]),
     ...(fermees.includes("Monitoring") ? [] : [["clients", "Clients", Users], ["appels", "Appels", Phone]])];
   const vue = VUES.some(([k]) => k === params.get("vue")) ? params.get("vue") : "";
@@ -961,7 +681,7 @@ export default function DashboardEquipe() {
   const fermerQuestion = () => { setQuestion(false); setPlusTard(true); try { sessionStorage.setItem(PLUS_TARD, "1"); } catch { /* rien */ } };
   const titre = (
     <div className="flex min-w-0 flex-col items-center gap-4">
-      <h1 className="k-titre-page k-titre-degrade m-0">Dashboard</h1>
+      <h1 className="k-titre-page m-0">Dashboard</h1>
       <div role="tablist" aria-label="Les vues du Dashboard" className="flex max-w-full items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {VUES.map(([k, mot, Icone]) => (
           <button key={k} type="button" role="tab" aria-selected={k === vue} onClick={() => aller(k)} className="k-pastille-ronde flex-none">
@@ -978,7 +698,7 @@ export default function DashboardEquipe() {
       {vue === "statistiques" && <Statistiques integre />}
       {vue === "clients" && <SuiviSimulateur integre />}
       {vue === "appels" && <SuiviAppels integre />}
-      {ruche ? <Plateau titre={titre} /> : vue ? null : <>
+      {ruche ? <Ruche titre={titre} /> : vue ? null : <>
         <Chiffres transactions={transactions} onDeal={setDeal} objectif={mien.data?.ok ? mien.data : null} onObjectif={() => (mien.data?.moi?.palier ? setVoirPaliers(true) : setQuestion(true))} />
         <Deals transactions={transactions} onDeal={setDeal} />
         <NosClients />

@@ -60,7 +60,8 @@ export function entretenir({ dossier = DATA_DIR, maintenant = Date.now() } = {})
 
   // 2. Les recherches DVF que le cache ne relit plus.
   try {
-    const ids = rechercheDvfJetables(Records.list('DvfRecherche'), maintenant);
+    // La clé et la date seulement (13 déc. 2026) : décoder les recherches entières figeait le serveur en ligne.
+    const ids = rechercheDvfJetables(Records.champs('DvfRecherche', ['cle', 'le']), maintenant);
     for (const id of ids) Records.delete('DvfRecherche', id);
     if (ids.length) bilan.lignes.push(`${ids.length} recherche(s) DVF périmée(s)`);
   } catch { /* table absente */ }

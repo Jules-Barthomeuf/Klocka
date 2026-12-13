@@ -13,6 +13,7 @@
 import db, { Records } from './db.js';
 import { decouperSessions } from './usage-sessions.js';
 import { pageLisible, duree } from './fiche-dossier/activite-client.js';
+import { chaleurDe, aTraiter, jourCle } from './ruche-calcul.js';
 
 const bas = (e) => String(e || '').trim().toLowerCase();
 const POULS_MS = 150000; // trois pouls manqués : parti
@@ -99,6 +100,20 @@ export function recitDe(choses) {
   return `a ${l.length === 1 ? l[0] : `${l.slice(0, -1).join(', ')} et ${l.at(-1)}`}`;
 }
 
+// Ce sur quoi l'équipe travaille, pour la relier aux projets que regardent les clients : un projet (même clé que
+// pageLisible) ou un dossier analysé.
+function sujetDe({ page, url }, noms) {
+  if (page === 'ProjetDetail' || page === 'AdminProjets') {
+    const id = parametre(url, 'id');
+    return id ? { genre: 'dossier', cle: id, nom: noms.projet(id) || 'un projet', lien: `/Projets?id=${id}` } : null;
+  }
+  if (page === 'Analyse') {
+    const id = parametre(url, 'deal_id');
+    return id ? { genre: 'analyse', cle: `deal:${id}`, nom: noms.dossier(id) || 'un dossier', lien: `/Dossiers?deal_id=${id}` } : null;
+  }
+  return null;
+}
+
 const nomDeLExpediteur = (de) => String(de || '').replace(/<[^>]*>/, '').replace(/"/g, '').trim() || String(de || '').replace(/[<>]/g, '').trim() || "Quelqu'un";
 
 /**
@@ -140,6 +155,19 @@ export function equipeDuPlateau({ personnes, pages = [], appels = [], mails = []
       if (sesAppels.length) choses.unshift(sesAppels.length === 1 ? `appeler ${sesAppels[0].agent || 'un agent'}` : `appeler ${sesAppels.length} agents`);
       derniere = { le: s.debut, duree: duree(s.duree_ms), recit: recitDe(choses.slice(0, RECIT_MAX)) };
     }
+    // Pour la Ruche (13 déc. 2026) : les jours où il est venu cette semaine, et les projets ou dossiers sur lesquels il a
+    // passé du temps (une ligne vers chacun dans la vue « Sur quoi »).
+    const semaine = ses.filter((v) => t - Date.parse(v.le) < SEMAINE_MS);
+    const jours = [...new Set([...semaine.map((v) => jourCle(v.le)), ...(x ? [jourCle(t)] : [])])].sort();
+    const parSujet = new Map();
+    for (const s of decouperSessions(semaine)) for (const v of s.pages) {
+      const sujet = sujetDe(v, noms);
+      if (!sujet) continue;
+      const y = parSujet.get(sujet.cle) || { ...sujet, temps_ms: 0 };
+      y.temps_ms += v.duree_ms || 0;
+      parSujet.set(sujet.cle, y);
+    }
+    const sur = [...parSujet.values()].filter((y) => y.temps_ms >= 30000).sort((a, b) => b.temps_ms - a.temps_ms).slice(0, 3);
     const liens = mails
       .filter((m) => bas(m.compte) === p.email && !m.interne && t - Date.parse(m.date) < LIENS_MS)
       .sort((a, b) => String(b.date).localeCompare(String(a.date)))
@@ -149,6 +177,7 @@ export function equipeDuPlateau({ personnes, pages = [], appels = [], mails = []
       email: p.email, prenom: p.prenom, photo: p.photo || null, en_ligne: !!x,
       phrase: x ? phraseDe(x, noms) : derniere.recit, en_appel: !!x?.activite && /appel/.test(x.activite),
       depuis: x ? duree(Math.max(0, t - x.depuis_ms)) : null, derniere, liens,
+      vu_le: x ? new Date(x.vu_ms).toISOString() : derniere.le, jours, sur,
     });
   }
   return l.sort((a, b) => (b.en_ligne - a.en_ligne) || (a.en_ligne ? a.prenom.localeCompare(b.prenom, 'fr') : String(b.derniere.le).localeCompare(String(a.derniere.le))));
@@ -177,20 +206,42 @@ export function clientsDeLaSemaine({ pages = [], questions = new Map(), noms = n
       x.temps += p.duree_ms || 0;
       parQuoi.set(q.cle, x);
     }
-    const vus = [...parQuoi.values()].filter((x) => x.temps >= 10000).sort((a, b) => b.temps - a.temps).slice(0, 3)
+    const tries = [...parQuoi.values()].filter((x) => x.temps >= 10000).sort((a, b) => b.temps - a.temps);
+    const vus = tries.slice(0, 3)
       .map((x) => `${x.genre === 'dossier' ? `le projet « ${x.nom} »` : x.nom} (${duree(x.temps)})`);
     const nq = questions.get(email) || 0;
     const derniere = sessions.at(-1).fin;
     const enCeMoment = presents.has(email) || t - Date.parse(derniere) < 3 * 60000;
     const n = sessions.length;
     const resume = [`${n} connexion${n > 1 ? 's' : ''}, ${duree(temps)} en tout`, vus.length ? `surtout ${vus.join(', ')}` : null, nq ? `${nq} question${nq > 1 ? 's' : ''} posée${nq > 1 ? 's' : ''} à l'IA` : null].filter(Boolean).join(' · ');
-    l.push({ email, nom: noms.get(email) || email, en_ce_moment: enCeMoment, derniere, resume });
+    // Pour la Ruche (13 déc. 2026) : les mêmes chiffres en champs, sa chaleur, pourquoi il ressort et quoi faire.
+    const x = {
+      email, nom: noms.get(email) || email, en_ce_moment: enCeMoment, derniere, resume,
+      connexions: n, temps_ms: temps, questions: nq, jours: [...new Set(sessions.map((s) => jourCle(s.debut)))].sort(),
+      vus: tries.slice(0, 6).map((v) => ({ genre: v.genre, cle: v.cle, nom: v.nom, lien: v.lien || null, temps_ms: v.temps })),
+    };
+    x.chaleur = chaleurDe(x);
+    l.push({ ...x, ...aTraiter(x) });
   }
   return l.sort((a, b) => (b.en_ce_moment - a.en_ce_moment) || String(b.derniere).localeCompare(String(a.derniere)));
 }
 
 /** Le plateau en direct, pour le Dashboard. */
+// Le plateau gardé 15 secondes (13 déc. 2026, Jules : « améliore les performances ») : chaque Dashboard ouvert le relit
+// toutes les 20 s, et il relit un mois de pages vues, les projets, les appels et les conversations des clients ; une
+// seule lecture sert toute l'équipe. Un plateau demandé à une autre heure (tests) n'est jamais gardé.
+const GARDE_PLATEAU_MS = 15_000;
+let plateauGarde = null;
 export async function plateauEnDirect({ maintenant = Date.now() } = {}) {
+  if (Math.abs(maintenant - Date.now()) > 5000) return calculerPlateau({ maintenant });
+  if (plateauGarde && Date.now() - plateauGarde.le < GARDE_PLATEAU_MS) return plateauGarde.p;
+  const p = calculerPlateau({ maintenant });
+  plateauGarde = { le: Date.now(), p };
+  p.catch(() => { if (plateauGarde?.p === p) plateauGarde = null; });
+  return p;
+}
+
+async function calculerPlateau({ maintenant = Date.now() } = {}) {
   let photoDe = () => null;
   try { photoDe = (await import('./prospection/agent-ia.js')).photoDe; } catch { /* l'initiale */ }
   const users = Records.list('User');
@@ -233,5 +284,10 @@ export async function plateauEnDirect({ maintenant = Date.now() } = {}) {
   try { for (const v of (await import('./visites-clients.js')).visites({ limite: 200 })) if (v.en_ce_moment) presents.add(bas(v.par)); } catch { /* sans visites */ }
   const nomsClients = new Map(users.map((u) => [bas(u.email), String(u.full_name || '').trim() || bas(u.email)]));
   const clients = clientsDeLaSemaine({ pages: pagesClients, questions, noms: nomsClients, projets: projetsTitres, presents, t: maintenant });
+  // Sa fiche du CRM et son téléphone, quand une demande porte son adresse (« Fiche », « Préparer le WhatsApp »).
+  if (clients.length) {
+    const demandes = new Map(Records.list('DemandeClient').filter((d) => d.client_email).map((d) => [bas(d.client_email), d]));
+    for (const c of clients) { const d = demandes.get(c.email); if (d) { c.fiche_cle = `client:${d.id}`; c.telephone = d.telephone || null; } }
+  }
   return { ok: true, maintenant: new Date(maintenant).toISOString(), equipe, clients };
 }

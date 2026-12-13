@@ -6,38 +6,39 @@ Ce fichier existe pour qu'une session de travail connaisse l'usage réel avant d
 
 ## Qui travaille
 
-6 personnes, 6 307 pages ouvertes, 0 demandes à l'assistant, 28 actions exécutées.
+7 personnes, 6 368 pages ouvertes, 0 demandes à l'assistant, 25 actions exécutées.
 
 | Personne | Pages | IA | Actions | Vu le |
 | --- | ---: | ---: | ---: | --- |
-| jules.b@klocka.immo (équipe) | 4 782 | 0 | 23 | 13/12/2026 |
+| jules.b@klocka.immo (équipe) | 4 835 | 0 | 20 | 13/12/2026 |
 | admin.stress@test.local (équipe) | 1 012 | 0 | 2 | 13/12/2026 |
 | admin@klocka.local (équipe) | 377 | 0 | 2 | 10/12/2026 |
 | test.mandataire@kpartners.fr | 93 | 0 | 0 | 03/12/2026 |
 | client.stress@test.local | 43 | 0 | 0 | 10/12/2026 |
+| jules@test.local (équipe) | 8 | 0 | 0 | 13/12/2026 |
 | nora.l@klocka.immo | 0 | 0 | 1 | — |
 
 ## Les pages qui comptent
 
 L'ordre est celui de l'usage, pas celui du menu. Une page en tête mérite le soin qu'on donne à ce qui sert tous les jours ; une page absente de cette liste n'est pas ouverte.
 
-- **Analyse** — 1 949 (31 %)
+- **Analyse** — 1 944 (31 %)
 - **Dashboard** — 872 (14 %)
-- **AdminProjets** — 714 (11 %)
-- **Prospection** — 556 (9 %)
-- **CrmTwenty** — 432 (7 %)
-- **ProjetDetail** — 190 (3 %)
-- **Productivite** — 175 (3 %)
-- **DashboardEquipe** — 154 (2 %)
-- **SimulateurRentabilite** — 151 (2 %)
+- **AdminProjets** — 707 (11 %)
+- **Prospection** — 555 (9 %)
+- **CrmTwenty** — 437 (7 %)
+- **DashboardEquipe** — 202 (3 %)
+- **Productivite** — 180 (3 %)
+- **ProjetDetail** — 179 (3 %)
+- **SimulateurRentabilite** — 150 (2 %)
 - **Home** — 113 (2 %)
 - **Personnalisation** — 108 (2 %)
 - **Statistiques** — 89 (1 %)
-- Le reste, sous 1 % : CoutsIA, Monitoring, Relances, PlancheCrm, SuiviTransactions, Formation, AdminSuggestions, Outils, SuiviAppels, PlancheCashFlow, KPatrimoine, Jeux, PlancheDossiers, MandataireBiens, AdminPresentations, Emailing, Offres, MandataireProspection, PlancheProjet, SuiviSimulateur, MesProjets, MandataireClients, PlancheJeux, Tokimo, KData, MemoireKlocka, AdminModeles, PlancheFiche, PlancheAppel, PlancheVacance, SuiviExtension, PlancheDossier, PlancheChronologie, Ressources, AdminBanque, Objectifs, AppelFenetre, PlancheRichesse, MesPresentations, MandataireTableauDeBord, AccesPages, PlancheVisio, Appeler, Semaine, MonCompte, Productivit%C3%A9, PlancheDataRoom, VisioEssai, Nouveautes, PlancheAttente, MandataireDossier, MandataireDocuments, Comparateur, AdminClients, PlancheCartesDeal, SuiviAeo, MandatsMandataires, Suggestions, Feedback, Producitivt%C3%A9, MandataireMarche, MandataireEstimation, ProspectionMandataires, PlancheKanban, Appels, PlancheTableau, PlancheApresAppel, MandataireProjets, MandataireMandat, PlancheProjets, planchevisio, planche-visio, PlancheCalendrier, AdminMandataires, PlancheImport, Parametres, OffMarket, TokimoAdmin, PlancheAutres, PlancheSuiviPieces, PlancheCartes, Users, Assistant, ALX, SuiviReunion, PlancheCarte, KFoncier, KTransactions, KExpertise, MandataireOffMarket, SuiviCorrections
+- Le reste, sous 1 % : Relances, CoutsIA, Monitoring, PlancheCrm, SuiviTransactions, Formation, AdminSuggestions, SuiviAppels, PlancheCashFlow, KPatrimoine, Jeux, PlancheDossiers, Outils, MandataireBiens, AdminPresentations, Emailing, Offres, MandataireProspection, PlancheProjet, PlancheRelances, SuiviSimulateur, MesProjets, MandataireClients, PlancheJeux, Tokimo, KData, MemoireKlocka, AdminModeles, PlancheFiche, PlancheAppel, PlancheVacance, SuiviExtension, PlancheDossier, PlancheChronologie, Ressources, AdminBanque, Objectifs, AppelFenetre, PlancheRichesse, MesPresentations, MandataireTableauDeBord, AccesPages, PlancheVisio, Appeler, Semaine, MonCompte, Productivit%C3%A9, PlancheDataRoom, VisioEssai, Nouveautes, PlancheAttente, MandataireDossier, MandataireDocuments, Comparateur, AdminClients, PlancheCartesDeal, SuiviAeo, MandatsMandataires, Suggestions, Feedback, Producitivt%C3%A9, MandataireMarche, MandataireEstimation, ProspectionMandataires, PlancheKanban, Appels, PlancheTableau, PlancheApresAppel, MandataireProjets, MandataireMandat, PlancheProjets, planchevisio, planche-visio, PlancheCalendrier, AdminMandataires, PlancheImport, Parametres, OffMarket, TokimoAdmin, PlancheAutres, PlancheSuiviPieces, PlancheCartes, Users, Assistant, ALX, SuiviReunion, PlancheCarte, KFoncier, KTransactions, KExpertise, MandataireOffMarket, SuiviCorrections
 
 ## Ce que l'IA coûte
 
-457,47 € sur la période, 5 308 appels, 231 230 k jetons. 94 % part en tâche de fond, sans que personne clique. 3 % des jetons d'entrée sont servis par le cache, à un dixième du prix.
+457,10 € sur la période, 5 305 appels, 231 236 k jetons. 94 % part en tâche de fond, sans que personne clique. 3 % des jetons d'entrée sont servis par le cache, à un dixième du prix.
 
 | Geste | Prix courant | Volume | Total | Durée |
 | --- | ---: | ---: | ---: | ---: |
@@ -46,12 +47,12 @@ L'ordre est celui de l'usage, pas celui du menu. Une page en tête mérite le so
 | Chercher la page web de la personne appelée | 0,08 € par personne | 50 | 4,37 € | 23 s |
 | Ranger une note sur les fiches | 0,02 € par note | 170 | 3,65 € | 5 s |
 | Demander quelque chose à l'assistant de l'extension | 0,03 € par demande | 42 | 3,46 € | 11 s |
-| Demander quelque chose à l'Assistant Klocka | 0,12 € par message | 27 | 2,31 € | 8 s |
+| Demander quelque chose à l'Assistant Klocka | 0,12 € par message | 24 | 1,93 € | 8 s |
 | Lire un appel et proposer la suite | 0,0011 € par appel | 235 | 1,68 € | 4 s |
 | Lire la page équipe d'une agence | 0,0032 € par agence | 435 | 1,66 € | 2 s |
 | Chercher la presse sur un dossier | 0,20 € par dossier | 5 | 1,14 € | 1 min |
 | Trouver les liens du locataire | 0,09 € par dossier | 5 | 0,33 € | 22 s |
-| Résumer une agence avant l'appel | 0,0012 € par agence | 285 | 0,32 € | 4 s |
+| Résumer une agence avant l'appel | 0,0012 € par agence | 286 | 0,32 € | 4 s |
 | Suivre le questionnaire pendant une visio | 0,0026 € par relecture | 125 | 0,32 € | 2 s |
 
 Le prix courant est la médiane : un dossier hors norme ne doit pas fausser ce qu'on paie d'habitude.
@@ -69,14 +70,14 @@ Déjà en place, à ne pas défaire : le cache des pièces · le texte du pdf pl
 
 ## AK, l'assistant dans le chat
 
-27 demandes, 2.51 € en tout soit 0.093 € la demande.
+24 demandes, 2.1 € en tout soit 0.088 € la demande.
 
-28 actions : 21 réussies, 0 questions posées (il manquait une information), 0 doublons évités, 7 vraiment ratées.
-Les ratées, à corriger : noter_appel ×5 · mail_agent ×1 · chercher_photos_projet ×1.
-Repris par l'équipe : 2 corrections (« non, pas ça »), 0 compliment, soit 7.4 % des demandes corrigées. C'est le chiffre à faire baisser.
+25 actions : 19 réussies, 0 questions posées (il manquait une information), 0 doublons évités, 6 vraiment ratées.
+Les ratées, à corriger : noter_appel ×5 · mail_agent ×1.
+Repris par l'équipe : 1 correction (« non, pas ça »), 0 compliment, soit 4.2 % des demandes corrigées. C'est le chiffre à faire baisser.
 
-Ce qu'il a fait : noter_appel ×9 · rediger_loi ×4 · corriger_transfert ×3 · chercher_photos_projet ×3 · preparer_passation ×2 · noter_bien ×2 · mail_agent ×1 · prix_pour_rendement ×1.
-Pour qui : Jules 23 · Admin 4 · Nora 1.
+Ce qu'il a fait : noter_appel ×9 · rediger_loi ×4 · corriger_transfert ×3 · preparer_passation ×2 · noter_bien ×2 · mail_agent ×1 · prix_pour_rendement ×1 · ajouter_prospect ×1.
+Pour qui : Jules 20 · Admin 4 · Nora 1.
 
 ## Ce qu'il faut en retenir
 

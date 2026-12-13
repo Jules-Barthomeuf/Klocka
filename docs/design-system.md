@@ -2934,6 +2934,32 @@ les Accès. Objectifs quitte la barre : le chiffre Présentations y mène.
   un clic sur un client inventé ouvre sa fiche inventée, au dessin exact de Suivi > Clients (13 déc. 2026, Jules : « je
   dois pouvoir cliquer sur un client »), sans rien lire ni demander à l'IA (`DetailClient exemple`). Dans Suivi > Clients,
   « Pour ouvrir l'appel » (l'accroche du résumé) revient sous le tableau inquiétudes / intérêt (Jules, sur sa capture).
+- **La Ruche refaite : la position et la couleur portent l'information** (13 déc. 2026, maquette de Jules : « la place des
+  cartes ne veut rien dire ; chaque carte est un pavé de texte ; rien ne dit quoi faire ») : remplace les cartes à phrase
+  et les cartes de mails décrites plus haut (`src/components/dashboard/Ruche.jsx`, calcul pur `server/ruche-calcul.js`,
+  sans IA). Sous le titre, une ligne de chiffres (en ligne, clients venus en 7 jours, leur temps, questions à l'IA,
+  clients chauds), puis les commandes en `k-pastille-ronde` : Qui / Sur quoi, Équipe, Clients (filtres), −, +, Recentrer.
+  Vue « Qui » : la distance au centre = le jour de la dernière visite (anneaux pointillés Aujourd'hui, Hier, deux-trois
+  jours, quatre-six jours, Plus tôt pour l'équipe, nommés en haut) ; chacun en avatar et nom seul, le nom vers
+  l'extérieur ; en ligne = halo `vert` et la lumière qui file vers lui ; client chaud = point et contour miel, nom miel ;
+  tiède = point miel pâle ; l'équipe = avatar `pervenche` à l'initiale (ou sa photo). Le miel est le sable `lu-ia` et la
+  lavande la `pervenche` : hors du CRM les couleurs de statut sont ramenées au rouge, vert, gris, `statut-ambre` y sort
+  rouge. Klocka au centre dans un rond (`surface-pleine`, filet `encre/0.16`), « n en ligne » dedans (même jour, Jules : « à la place de l'hexagone, je veux que ce soit rond »). Vue « Sur quoi » : un rond par projet (même jour, Jules : « enlève tous les hexagones » ; l'icône de la vue Ruche
+  devient `Orbit`) (huit au plus), taille et miel selon le temps des clients dessus, pervenche pâle pour un dossier que seule l'équipe a
+  travaillé ; les noms glissent (transition CSS de 0,75 s) près du projet où ils ont passé le plus de temps, les autres
+  s'effacent ; un trait par projet regardé, de 1 à 5 px selon le temps, pervenche pour l'équipe, miel pour un client
+  chaud. Un clic sur un nom ou une alvéole estompe le reste. Sous la carte, « Rejouer la semaine » : les sept derniers
+  jours, une barre = combien sont venus ce jour-là ; lecture (un jour par seconde) ou clic sur un jour, ceux qui ne sont
+  pas venus ce jour-là s'effacent. À droite (440 px), à hauteur des chiffres et des commandes, séparé de la carte par un filet `divider` (même jour, Jules : « que ça remonte jusqu'en haut, avec une petite ligne de démarcation »), le panneau : rien de choisi, « À traiter cette semaine » (clients
+  chauds puis tièdes, badge, pourquoi il ressort, « → » la prochaine action) et « Projets qui chauffent » (cinq, en barres,
+  un clic ouvre « Sur quoi » sur ce projet) ; un client : visites, temps, chaleur, ce qu'il a regardé en barres, ses
+  la prochaine action et pourquoi, « Voir son écran » s'il est sur le simulateur en ce moment, « Préparer le WhatsApp » (wa.me
+  avec le message, son numéro s'il est sur sa demande), « Fiche » (sa demande au CRM), ce qu'il a regardé, puis sa fiche de
+  Suivi > Clients telle quelle (`DetailClient` : résumé de l'IA, inquiétudes et intérêt, questions, visites et « Revoir »)
+  dans le panneau même (même jour, Jules : « comme dans la partie client, un résumé et voir son écran, c'est important ») ; l'équipe : sa phrase, cette
+  semaine (projets et dossiers), ses mails du jour ; un projet : la phrase de synthèse, qui l'a regardé, « Ouvrir le
+  dossier ». Chaleur (à revoir avec l'équipe) : minutes + 3 par visite + 8 par question, chaud à 30, tiède à 12. La
+  raison et la prochaine action sont écrites par règles (`aTraiter`), pas par l'IA.
 - **Nos clients** (13 déc. 2026, Jules : « pas Clients à servir : Nos clients ; des sortes de documents, plus en hauteur
   qu'en largeur ; cinq par ligne ; un clic, on est dans sa fiche, directement sur Stratégie ») : les clients en cours de
   Twenty (dix au plus), ceux qui ont un appel de stratégie d'abord. La carte au format 3:4, comme la première page d'un
@@ -3059,3 +3085,65 @@ les Accès. Objectifs quitte la barre : le chiffre Présentations y mène.
 - 13 déc. 2026 (Jules : « dès qu'on clique, on doit voir clairement les paliers ; beaucoup trop compliqué actuellement ») : la case Objectif ouvre « Mon objectif », une liste de paliers de 1 000 € (numéro rond, montant, « Avant le 27 déc. 2026 », « +N projets en transaction » comptés depuis aujourd'hui) ; le palier en cours en relief avec sa jauge et son pourcentage, les paliers passés cochés en menthe. Le calcul détaillé (montant, échéance, parts, projet par projet) passe derrière « Changer mon objectif ». Sur téléphone, les projets passent sous la date.
 
 - 13 déc. 2026 (Jules, export Yousign) : sous l'entonnoir, une ligne dit d'où viennent les offres (« les LOI signées sur Yousign… » ou « les transactions de Twenty… ») et un lien texte « Déposer l'export Yousign » ouvre le choix du fichier ; pas de bouton plein, c'est un geste rare.
+
+- 13 déc. 2026 (Jules : « en haut, 5 relances à faire, le mail dessous ; passer, même message que le précédent, envoyer ») : « Garder le contact » en tête de la Vue d'ensemble du Dashboard, pour les admins hors Paul. Les agents du jour en pastilles rondes (une sélectionnée), dessous une carte `relief` rayon 18 : l'agent sur une ligne, l'objet et le mail dans des champs `encre/0.05` sans bord, puis « Même message que le précédent » et « Passer » en boutons secondaires à gauche, « Envoyer » en principal à droite. « 2 / 5 envoyés » à droite du titre ; le bloc disparaît une fois les 5 envoyés.
+
+- 13 déc. 2026 (Jules : « le premier jour, 4 modèles proposés ; on modifie, Enregistrer comme modèle ; après, juste celui-ci ») : tant que la personne n'a pas enregistré son modèle, « Garder le contact » s'ouvre sur le choix : les modèles en pastilles, l'objet et le texte à gauche (mots entre accolades), l'aperçu rempli pour le premier agent à droite (dessous sur téléphone), « Enregistrer comme modèle » en principal. Ensuite, un lien « Changer mon modèle » à côté du compteur.
+
+- 13 déc. 2026 (Jules : « enlève ») : la carte « Où se concentrer d'abord » quitte l'entonnoir des Statistiques, avec la colonne « Où se concentrer » du tableau par personne et le rouge du taux visé ; l'entonnoir prend toute la largeur. Le titre « Dashboard » perd son dégradé (`k-titre-degrade`) : encre pleine.
+
+- 13 déc. 2026 (Jules : « la partie les clients un peu plus design ; leur tête à chaque fois ») : la carte de Nos clients
+  ouvre sur la tête du client (photo que Klocka a en base, sinon initiales sur le halo, comme le CRM), le statut en
+  pastille à droite, le nom remis en casse normale, le budget en police de titre avec le lieu, le résumé de stratégie, et
+  en pied la date de stratégie et les initiales de ceux qui le suivent. Fond bg-ctl, survol bg-seg-on, rayon 18 px.
+
+- 13 déc. 2026 (Jules : « une pop-up dès qu'on arrive sur la plateforme ; juste fermer avec la croix ; ça n'a pas de
+  rapport avec le Dashboard ») : Garder le contact quitte le Dashboard et devient une fenêtre (même verre que les fenêtres
+  du Dashboard, 860 px, plein écran sur téléphone) montée par Layout sur toutes les pages admin, 1,5 s après l'arrivée.
+  Croix, Échap ou clic à côté la ferment pour la visite (sessionStorage) ; elle revient à la prochaine ouverture de Klocka.
+  Même jour (Jules : « mets le fond en noir ») : la fenêtre prend le jeton `fond` (noir en thème sombre) au lieu du verre.
+
+- 13 déc. 2026 (Jules : « la tête et le nom centrés, à chaque fois ; à droite juste trois petits points et la croix,
+  sans fond, sans Plus ni Fermer ; idem pour les agents et les biens ») : un seul en-tête pour toutes les fiches
+  (FicheNouvelle) : tête de 64 px sur le halo (ou photo), nom en police de titre 28 px, ligne grise dessous, le tout
+  centré. En haut à droite, deux icônes nues (`IconeEntete`, 36 px, `text-craie`, survol `text-encre`) : les trois points
+  (Appeler, Envoyer un mail, Message WhatsApp, puis le reste du menu) et la croix. Plus de ronds Appeler / Mail / Message.
+  Pour un bien, la pastille Dossier / Client / Agent passe sous l'en-tête, centrée, et seulement s'il a des fiches liées.
+  Même jour (Jules : « il faut qu'elle ait un petit bord ») : la fenêtre a un trait de 1 px à l'encre à 14 %, et ne montre
+  que des mails (les appels restent dans Relances).
+
+- 13 déc. 2026 (Jules : version G de /PlancheRelances, « construis-le en vrai » ; « enlève la barre de progression 0/8 ») :
+  Relances > Aujourd'hui devient une boîte de réception en trois colonnes, dans un cadre à trait fin, rayon 18 px :
+  à gauche les relances du jour en lignes (appels d'abord, icône menthe ; mails en gris ; faites cochées, barrées, en
+  fin), au centre la relance choisie (appel : « Le résumé » et « Ce qu'il faut lui dire » en cartes `bg-relief`, puis
+  Appeler qui ouvre le mode appel déjà lancé ; mail : le brouillon corrigé sur place, « + ta signature », Envoyer), à
+  droite « Avec {prénom} », l'historique. Jamais de barre de progression. Même jour (Jules : « à la place du truc à droite, quand il n'y a
+  pas eu d'échange, le résumé des relances : restant, 7 sur 28, en minutes ») : la colonne de droite s'ouvre sur « Ta
+  journée » (« 7 sur 28 restants », « ≈ 12 min » ; sans échange avec l'agent, aussi appels et mails restants, faits
+  aujourd'hui, fiches promises et reçues, demain), puis « Avec {prénom} » ; plus de ligne au-dessus du cadre. Clavier : ↑ ↓, Entrée, P. Sous 1024 px, la relance s'ouvre sous sa ligne.
+  Même jour (Jules : « plus de blanc autour de l'appel, le petit téléphone : il y a trop ; pas un seul bloc, divisé en
+  différents trucs, la colonne de gauche pas forcément avec des lignes, en gardant le layout ») : plus de cadre commun ni
+  de traits entre les colonnes ; les trois parties séparées de 16 px. À gauche, les lignes à nu, sans icône ronde ni
+  trait entre elles, la ligne choisie sur un fond `seg-on` arrondi 14 px ; au centre la relance et à droite la journée
+  et l'historique, chacune dans sa carte `surface` arrondie 18 px, sans bord.
+  Même jour (Jules : « deux modes, appels ou mails ; le mode des appels comme l'onglet Relances de la Prospection, le même
+  layout avec l'historique ; les mails, ce qu'on a actuellement ») : en tête de Relances, à droite des titres, « Appels ·
+  Mails » dans une pilule `relief` (l'ouvert sur `encre/0.12`) ; puis (même jour, Jules) en `k-pastille-ronde`, à la taille de
+  « Personnaliser mes relances », et « Appels » renommé « Relation ». Appels (par défaut) : le mode appel des relances de la
+  Prospection tel quel (`ModeAppelUnique seulRelances`, zoom 90 %, Relances restantes et Historique à droite), jamais la
+  file des villes ; sans relance ouverte, « Reprendre les appels ». Une relance cliquée dans « Relances restantes » ouvre
+  désormais /Relances?cle=…, plus la Prospection. Mails (`?mode=mails`) : la boîte en trois parties ci-dessus, réduite
+  aux mails (celui préparé pour un agent à appeler compris) ; « Ta journée » compte toujours appels et mails.
+  Même jour (Jules : « un bouton pour sélectionner les différents types de mails, on peut en sélectionner un autre si on
+  n'a pas envie ») : au-dessus du mail, une rangée de `k-pastille-ronde` (13 px) : le mail préparé (son motif, « Fiche
+  non reçue »…) puis les quatre modèles de Garder le contact (Prendre des nouvelles, Nos recherches, Avant la mise en
+  vente, Court), remplis pour l'agent sans IA ; le choix remplace l'objet et le texte, qu'on corrige encore à la main ;
+  revenir au premier rend le mail préparé. La signature reste celle de l'envoi.
+  Même jour (Jules : « à gauche de ma tête, dans Mails et Appels : customiser mes relances ; les canevas existants qu'on
+  peut modifier et enregistrer, en créer d'autres, les renommer ») : « Personnaliser mes relances » en `k-pastille-ronde`
+  au bout de la ligne des titres, à gauche de l'avatar, dans les deux modes. Il ouvre une fenêtre (au dessin des fenêtres
+  du Dashboard) : à gauche la liste des canevas (« Proposé par Klocka », « Modifié par toi », « Créé par toi ») et
+  « + Nouveau canevas », à droite le nom, l'objet et le mail en champs `relief`, la liste des mots qui se remplissent,
+  « Enregistrer » ; « Revenir au canevas d'origine » pour un proposé modifié, « Supprimer ce canevas » pour un créé. Les
+  canevas sont à chacun (`server/prospection/canevas-relance.js`) et remplacent les quatre modèles fixes au-dessus des
+  mails.

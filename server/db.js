@@ -232,7 +232,9 @@ async function lireParLots(entity, chemins, { lot = 2000, ou = null, valeurs = [
 // pour une écriture directe en SQL (restauration d'une sauvegarde). Chaque lecture rend des copies de surface : changer
 // un champ d'une fiche lue ne touche pas la copie gardée. Une liste imbriquée (agents, pour…) reste partagée et ne se
 // modifie pas en place (vérifié dans les modules qui lisent les agences, 27 nov. 2026).
-const GARDEES = new Set(['AgenceProspect']);
+// Le carnet des agents et les appels aussi (13 déc. 2026, Jules : « améliore les performances ») : relus quatre à huit fois
+// par ouverture de la Prospection ou des Relances ; aucun module ne modifie en place leurs listes imbriquées (vérifié).
+const GARDEES = new Set(['AgenceProspect', 'AgentImmo', 'AppelAgent']);
 const gardees = new Map(); // entité → enregistrements décodés, triés par -created_date
 const oublier = (entity) => { if (GARDEES.has(entity)) gardees.delete(entity); };
 // Une fiche modifiée remplace sa copie dans la liste gardée, au lieu de la jeter entière (6 déc. 2026, Jules : « réduis le
@@ -401,6 +403,11 @@ export const Records = {
    * La signature d'une entité : combien d'enregistrements, et la dernière modification (30 oct. 2026). Sans lire le
    * JSON : de quoi savoir si un résultat gardé en cache est encore juste.
    */
+  /** L'identifiant et la date d'écriture de chaque enregistrement, sans rien décoder (lu sur l'index, 13 déc. 2026). */
+  dates(entity) {
+    return db.prepare('SELECT id, updated_date FROM records WHERE entity = ?').all(entity);
+  },
+
   signature(entity) {
     const r = db.prepare('SELECT COUNT(*) AS n, MAX(updated_date) AS m FROM records WHERE entity = ?').get(entity);
     return `${r.n}|${r.m || ''}`;

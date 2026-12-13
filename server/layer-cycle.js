@@ -42,7 +42,9 @@ const maintenant = () => new Date().toISOString();
 const norm = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const mots = (t) => new Set(norm(t).split(' ').filter((m) => m.length > 2));
 const jaccard = (a, b) => { const x = mots(a); const y = mots(b); let c = 0; for (const m of x) if (y.has(m)) c += 1; return x.size + y.size - c ? c / (x.size + y.size - c) : 0; };
-const liensDe = (faitId) => Records.list(LIEN).filter((l) => l.fait_id === faitId);
+// Les liens d'un fait, filtrés dans la base (13 déc. 2026, Jules : « améliore les performances ») : relire et décoder tous
+// les liens pour chaque fait figeait le serveur en ligne jusqu'à 8 s à chaque archivage.
+const liensDe = (faitId) => Records.filter(LIEN, { fait_id: String(faitId) });
 const superAdmins = () => (process.env.SUPER_ADMIN_EMAILS || 'jules.b@klocka.immo,jules.btmf@gmail.com,admin@klocka.local').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
 
 /** Pure : le validateur d'un fait selon sa source. Null : Jules (les super-admins). */
@@ -211,8 +213,11 @@ export function ficheFermee(type, id, { lire = (e, i) => Records.get(e, i) } = {
 /** Archive les faits validés dont toutes les fiches sont fermées (le savoir excepté). Rend leur nombre. */
 export function archiver() {
   let n = 0;
+  // Les liens lus une fois pour tous les faits.
+  const parFait = new Map();
+  for (const l of Records.list(LIEN)) { if (!parFait.has(l.fait_id)) parFait.set(l.fait_id, []); parFait.get(l.fait_id).push(l); }
   for (const f of Records.list(FAIT).filter((x) => x.statut === 'valide' && x.type !== 'savoir')) {
-    const liens = liensDe(f.id);
+    const liens = parFait.get(f.id) || [];
     if (!liens.length || !liens.every((l) => ficheFermee(l.type_entite, l.entite_id))) continue;
     Records.update(FAIT, f.id, { statut: 'archive', archive_le: maintenant() });
     auditer({ par: 'auto', action: 'archiver', fait_id: f.id, avant: { statut: 'valide' }, apres: { statut: 'archive', fiches: liens.map((l) => `${l.type_entite}:${l.entite_id}`) } });

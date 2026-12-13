@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { phraseDe, equipeDuPlateau, recitDe, clientsDeLaSemaine, noterPouls, _viderPouls } from './plateau.js';
+import { chaleurDe, anneauDe, nomsDesAnneaux } from './ruche-calcul.js';
 
 const noms = { dossier: (id) => (id === 'd1' ? 'KFC - Lyon' : null), projet: () => null, client: (id) => (id === 'c1' ? 'Bruno Thierry' : null) };
 
@@ -60,4 +61,49 @@ test('les clients de la semaine : connexions, temps, ce qu\'ils ont regardé, le
   assert.match(c.resume, /^1 connexion, /);
   assert.match(c.resume, /« Pharmacie Nice » \(15 min\)/);
   assert.match(c.resume, /2 questions posées à l'IA/);
+});
+
+test('la Ruche : les champs du client, sa chaleur, pourquoi il ressort et quoi faire', () => {
+  const t = Date.parse('2026-12-13T10:00:00Z');
+  const pages = [
+    { par: 'a@x.fr', page: 'ProjetDetail', url: 'http://x/ProjetDetail?id=p1', le: '2026-12-10T09:00:00Z' },
+    { par: 'a@x.fr', page: 'MesProjets', url: 'http://x/MesProjets', le: '2026-12-10T09:20:00Z' },
+    { par: 'a@x.fr', page: 'ProjetDetail', url: 'http://x/ProjetDetail?id=p1', le: '2026-12-12T18:00:00Z' },
+    { par: 'a@x.fr', page: 'MesProjets', url: 'http://x/MesProjets', le: '2026-12-12T18:10:00Z' },
+  ];
+  const [c] = clientsDeLaSemaine({ pages, questions: new Map([['a@x.fr', 1]]), noms: new Map([['a@x.fr', 'Anne Roy']]), projets: new Map([['p1', 'Pharmacie Nice']]), t });
+  assert.equal(c.connexions, 2);
+  assert.deepEqual(c.jours, ['2026-12-10', '2026-12-12']);
+  assert.equal(c.vus[0].cle, 'p1');
+  assert.equal(c.vus[0].temps_ms, 30 * 60000);
+  assert.equal(c.chaleur.niveau, 'chaud'); // 30 min et plus, 2 visites, 1 question
+  assert.match(c.pourquoi, /^2 visites, .* dont 30 min sur « Pharmacie Nice » ; 1 question posée à l'IA$/);
+  assert.equal(c.action, "L'appeler pour reprendre ses questions sur « Pharmacie Nice »");
+  assert.match(c.message, /^Bonjour Anne, /);
+});
+
+test('la Ruche : chaleur, anneaux et leurs noms', () => {
+  assert.deepEqual(chaleurDe({ temps_ms: 20 * 60000, connexions: 1, questions: 1 }), { score: 31, niveau: 'chaud' });
+  assert.equal(chaleurDe({ temps_ms: 6 * 60000, connexions: 2 }).niveau, 'tiède');
+  assert.equal(chaleurDe({ temps_ms: 60000, connexions: 1 }).niveau, 'froid');
+  const t = Date.parse('2026-12-13T10:00:00Z'); // un dimanche
+  assert.equal(anneauDe('2026-12-13T07:00:00Z', t), 0);
+  assert.equal(anneauDe('2026-12-12T20:00:00Z', t), 1);
+  assert.equal(anneauDe('2026-12-10T20:00:00Z', t), 2);
+  assert.equal(anneauDe('2026-12-08T20:00:00Z', t), 3);
+  assert.equal(anneauDe('2026-11-20T20:00:00Z', t), 4);
+  assert.deepEqual(nomsDesAnneaux(t), ["Aujourd'hui", 'Hier', 'Jeu. – ven.', 'Lun. – mer.', 'Plus tôt']);
+});
+
+test("la Ruche : l'équipe dit ses jours et les projets ou dossiers sur lesquels elle a travaillé", () => {
+  const t = Date.parse('2026-12-13T10:00:00Z');
+  const pages = [
+    { par: 'maxime.p@klocka.immo', page: 'Analyse', url: 'http://x/Dossiers?deal_id=d1', le: '2026-12-12T09:00:00Z' },
+    { par: 'maxime.p@klocka.immo', page: 'AdminProjets', url: 'http://x/Projets?id=p1', le: '2026-12-12T09:20:00Z' },
+    { par: 'maxime.p@klocka.immo', page: 'Prospection', url: null, le: '2026-12-12T09:25:00Z' },
+  ];
+  const [m] = equipeDuPlateau({ personnes: [{ email: 'maxime.p@klocka.immo', prenom: 'Maxime' }], pages, noms: { ...noms, projet: (id) => (id === 'p1' ? 'Pharmacie Nice' : null) }, t });
+  assert.deepEqual(m.jours, ['2026-12-12']);
+  assert.deepEqual(m.sur.map((x) => [x.cle, x.nom]), [['deal:d1', 'KFC - Lyon'], ['p1', 'Pharmacie Nice']]);
+  assert.equal(m.vu_le, m.derniere.le);
 });

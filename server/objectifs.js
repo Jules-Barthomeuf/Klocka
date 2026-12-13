@@ -344,13 +344,18 @@ export async function monObjectif({ user, maintenant = new Date() } = {}) {
     projets: Records.list('Project').filter((x) => !x.test && !x.essai).map((x) => ({ qui: bas(x.created_by), jour: jourDe(x.created_date) })),
   };
   const creee = (c) => String(c.cree_le || '').slice(0, 10);
+  // Les projets mis en transaction sur 12 mois : les offres de Yousign quand un export a été déposé (13 déc. 2026, Jules :
+  // Twenty date une transaction du jour de sa saisie), sinon les transactions créées dans Twenty.
+  const { offresYousign } = await import('./offres-yousign.js');
+  const yousign = offresYousign();
   const estArrete = (c) => ARRETS.some((a) => a.cle === c.statut);
   const taux = {
     ...tauxTransactions({
       finalisees: cartes.filter((c) => c.statut === 'FINALISEE').length,
       arretees: cartes.filter(estArrete).length,
       enCours: cartes.filter((c) => c.statut && c.statut !== 'FINALISEE' && !estArrete(c)).length,
-      creees12: cartes.filter((c) => creee(c) >= debut12).length,
+      creees12: yousign ? yousign.offres.filter((o) => o.envoi >= debut12).length
+        : cartes.filter((c) => c.statut && creee(c) >= debut12).length, // sans statut : essais et doublons
       projets12: donnees.projets.filter((x) => x.jour >= debut12).length,
     }),
     projet_par_dossier: MOYENNES_EQUIPE.projets / MOYENNES_EQUIPE.dossiers,

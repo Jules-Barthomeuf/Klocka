@@ -1,5 +1,6 @@
-import React from "react";
-import { useQuery } from "@tanstack/react-query";
+import React, { useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "@/components/ui/avis";
 import { base44 } from "@/api/base44Client";
 import Chargement from "@/components/ui/Chargement";
 import { TABLEAU, TITRE_SECTION } from "@/components/monitoring/DessinSuivi";
@@ -45,6 +46,35 @@ function Passage({ e, focus }) {
   );
 }
 
+// D'où viennent les offres (13 déc. 2026, Jules : l'export de Yousign) : une ligne sous l'entonnoir, et de quoi déposer
+// l'export suivant. Sans export, Twenty, au jour de la saisie de la transaction.
+function SourceOffres({ offres }) {
+  const queryClient = useQueryClient();
+  const champ = useRef(null);
+  const [envoi, setEnvoi] = useState(false);
+  const deposer = async (fichier) => {
+    if (!fichier) return;
+    setEnvoi(true);
+    try {
+      const r = await base44.request("POST", "/api/statistiques/offres-yousign", { csv: await fichier.text() });
+      toast.success(`${r.signees} offres signées lues dans l'export.`);
+      queryClient.invalidateQueries({ queryKey: ["statistiques-avancees"] });
+      queryClient.invalidateQueries({ queryKey: ["mon-objectif"] });
+    } catch (e) { toast.error(e?.message || "L'export n'a pas été lu."); } finally { setEnvoi(false); if (champ.current) champ.current.value = ""; }
+  };
+  return (
+    <p className="m-0 text-[12.5px] leading-[1.55] text-brume">
+      {offres?.source === "yousign"
+        ? <>Offres : les LOI signées sur Yousign (export jusqu'au {jourLisible(offres.jusqua)}), une par client et par bien, versions comptées une fois, MDI à part. </>
+        : <>Offres : les transactions de Twenty, au jour où elles y ont été saisies. </>}
+      <button type="button" onClick={() => champ.current?.click()} disabled={envoi} className="text-ardoise underline-offset-2 hover:text-encre hover:underline disabled:opacity-50" style={{ background: "transparent" }}>
+        {envoi ? "Lecture…" : offres?.source === "yousign" ? "Déposer un export plus récent" : "Déposer l'export Yousign"}
+      </button>
+      <input ref={champ} type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => deposer(e.target.files?.[0])} />
+    </p>
+  );
+}
+
 export default function Entonnoir({ jours }) {
   const { data, isLoading, error } = useQuery({
     queryKey: ["statistiques-avancees", jours],
@@ -76,7 +106,8 @@ export default function Entonnoir({ jours }) {
             </li>
           ))}
         </ol>
-        {!data.twenty && <p className="m-0 text-[12.5px] text-brume">Twenty ne répond pas : les offres et les actes ne se lisent pas.</p>}
+        {!data.twenty && <p className="m-0 text-[12.5px] text-brume">Twenty ne répond pas : les actes ne se lisent pas.</p>}
+        <SourceOffres offres={data.offres} />
       </section>
 
       <aside className="max-lg:order-first">

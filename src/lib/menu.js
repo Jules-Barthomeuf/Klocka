@@ -75,10 +75,10 @@ export const ENTREES_CLIENT = [
   { cle: "MesPresentations", label: "Présentations" },
   // Toujours dans le menu du client (10 déc. 2026, Jules) : une ancienne préférence qui le masquait ne le cache plus.
   { cle: "SimulateurRentabilite", label: "Simulateur", fixe: true },
-  { cle: "Vision", label: "Vision" },
+  // Vision et Se former quittent le menu du client (13 déc. 2026, Jules) : les exercices de Se former sont dans Ressources ;
+  // le plan patrimoine prend la place de Vision.
+  { cle: "PlanPatrimoine", label: "Patrimoine" },
   { cle: "Ressources", label: "Ressources" },
-  // Se former (5 déc. 2026, Jules) : des exercices pour apprendre l'immobilier commercial en jouant.
-  { cle: "Formation", label: "Se former" },
   { cle: "Personnalisation", label: "Personnalisation" },
 ];
 

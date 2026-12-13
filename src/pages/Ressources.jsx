@@ -1,12 +1,12 @@
 import React, { useState, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useUser } from "@/components/providers/UserProvider";
-import { useNavigate } from "react-router-dom";
-import { createPageUrl } from "@/utils";
+import { useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
-import { BookOpen, Play, FileText, Check, Video, ArrowRight } from "lucide-react";
+import { BookOpen, Play, FileText, Check, Video, ArrowLeft } from "lucide-react";
 import LecteurRessource, { estVideo } from "@/components/ressources/LecteurRessource";
+import { EXERCICES, CartesExercices } from "@/pages/Formation";
 
 
 const typeIcons = {
@@ -54,8 +54,13 @@ function ResourceImage({ src, alt }) {
 export default function Ressources() {
   const [lue, setLue] = useState(null);
   const [filtre, setFiltre] = useState("tout");
-  const navigate = useNavigate();
   const user = useUser();
+  // Les exercices de Se former, ici depuis le 13 déc. 2026 (Jules) : un exercice ouvert prend la page (?exercice=rue).
+  const [params, setParams] = useSearchParams();
+  const exercice = EXERCICES.find((x) => x.cle === params.get("exercice")) || null;
+  const ouvrir = (cle) => setParams((p) => { const n = new URLSearchParams(p); if (cle) n.set("exercice", cle); else n.delete("exercice"); return n; });
+  const qc = useQueryClient();
+  const finie = useCallback(() => qc.invalidateQueries({ queryKey: ["formation-moi"] }), [qc]);
 
   const { data: resources = [], isLoading } = useQuery({
     queryKey: ['resources'],
@@ -96,6 +101,20 @@ export default function Ressources() {
   const previewClientMode = localStorage.getItem('previewClientMode') === 'true';
   const showAsClient = !isAdmin || previewClientMode;
 
+
+  if (exercice) {
+    return (
+      <div className="min-h-screen px-5 py-5 text-encre md:p-8">
+        <div className="mx-auto max-w-[1240px]">
+          <div className="mb-6 flex flex-wrap items-center gap-4">
+            <button type="button" onClick={() => ouvrir(null)} aria-label="Retour aux ressources" className="k-btn k-btn--verre k-btn--rond"><ArrowLeft className="h-4 w-4" /></button>
+            <h1 className="k-titre-page m-0 text-encre">{exercice.titre}</h1>
+          </div>
+          <exercice.Jeu key={exercice.cle} onFinie={finie} />
+        </div>
+      </div>
+    );
+  }
 
   const hasResources = resources.length > 0;
   // Les familles du filtre : les vidéos (et webinars), les guides (et articles), les fiches (PDF).
@@ -196,16 +215,13 @@ export default function Ressources() {
               })}
             </div>
           </>
-        ) : (
-          <div className="k-card px-8 py-14 text-center max-md:px-5">
-            <span className="mx-auto mb-5 grid h-14 w-14 place-items-center rounded-[16px] bg-ctl"><BookOpen className="h-6 w-6 text-encre" strokeWidth={1.7} /></span>
-            <h2 className="k-section-titre">Bientôt disponible</h2>
-            <p className="mx-auto mb-7 mt-2 max-w-md text-[14px] text-ardoise">Nous préparons du contenu exclusif pour vous accompagner dans votre parcours d'investissement.</p>
-            <button onClick={() => navigate(createPageUrl("Dashboard"))} className="k-btn k-btn--verre !text-[14px]">
-              Retour au tableau de bord <ArrowRight className="h-4 w-4" />
-            </button>
-          </div>
-        )}
+        ) : null}
+
+        <section className={hasResources ? "mt-12" : ""}>
+          <h2 className="k-section-titre mb-4">S'entraîner</h2>
+          <CartesExercices onOuvrir={ouvrir} />
+        </section>
+
       </div>
       <LecteurRessource ressource={lue} onFermer={() => setLue(null)} />
     </div>

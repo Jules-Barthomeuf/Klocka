@@ -1,7 +1,7 @@
-import React, { useCallback } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useSearchParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import React from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Navigate, useLocation } from "react-router-dom";
+import { ArrowRight } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import LaRue from "@/components/formation/LaRue";
 import DeuxActifs from "@/components/formation/DeuxActifs";
@@ -14,8 +14,10 @@ import { Apercu } from "@/components/formation/Apercus";
 // Le même jour (« mets les autres exercices dont on a parlé ») : Le rendement, Deux actifs (des biens inventés) et Le bail
 // piégé. La progression en tête est retirée le même jour (Jules : « enlève ça ») : le meilleur score reste sur chaque
 // carte, et le pseudo se change sous le classement, en fin de partie.
+// Le 13 déc. 2026 (Jules : « enlève le menu Se former ; mets les jeux de Se former dans Ressources ») : les exercices
+// s'affichent dans Ressources, sous « S'entraîner » ; l'ancienne adresse /SeFormer y mène.
 
-const EXERCICES = [
+export const EXERCICES = [
   {
     cle: "rue", titre: "La rue", competence: "Lire un emplacement", detail: "6 manches · 5 min",
     phrase: "Une rue, un local : devinez son loyer ou le prix de ses murs.",
@@ -38,11 +40,11 @@ const EXERCICES = [
   },
 ];
 
-function Accueil({ onOuvrir }) {
+/** Les cartes des exercices, avec le meilleur score de la personne. */
+export function CartesExercices({ onOuvrir }) {
   const { data } = useQuery({ queryKey: ["formation-moi"], queryFn: () => base44.request("GET", "/api/formation/moi") });
   return (
     <>
-      <h2 className="k-section-titre mb-4">Exercices</h2>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {EXERCICES.map((x) => {
           const s = data?.progression?.[x.cle];
@@ -71,30 +73,6 @@ function Accueil({ onOuvrir }) {
 }
 
 export default function Formation() {
-  const [params, setParams] = useSearchParams();
-  const ouvert = EXERCICES.find((x) => x.cle === params.get("exercice")) || null;
-  const qc = useQueryClient();
-  const ouvrir = (cle) => setParams((p) => { const n = new URLSearchParams(p); if (cle) n.set("exercice", cle); else n.delete("exercice"); return n; });
-  const finie = useCallback(() => qc.invalidateQueries({ queryKey: ["formation-moi"] }), [qc]);
-
-  return (
-    <div className="min-h-screen px-5 py-5 text-encre md:p-8">
-      <div className="mx-auto max-w-[1240px]">
-        {ouvert ? (
-          <>
-            <div className="mb-6 flex flex-wrap items-center gap-4">
-              <button type="button" onClick={() => ouvrir(null)} aria-label="Retour à Se former" className="k-btn k-btn--verre k-btn--rond"><ArrowLeft className="h-4 w-4" /></button>
-              <h1 className="k-titre-page m-0 text-encre">{ouvert.titre}</h1>
-            </div>
-            <ouvert.Jeu key={ouvert.cle} onFinie={finie} />
-          </>
-        ) : (
-          <>
-            <h1 className="k-titre-page m-0 mb-8 text-encre md:mb-10">Se former</h1>
-            <Accueil onOuvrir={ouvrir} />
-          </>
-        )}
-      </div>
-    </div>
-  );
+  const { search } = useLocation();
+  return <Navigate to={`/Ressources${search}`} replace />;
 }

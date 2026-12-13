@@ -78,18 +78,30 @@ export async function statistiquesAvancees({ jours = 30, maintenant = new Date()
   };
 
   let lois = null;
+  let source = null;
   let actes = null;
   let actes12 = 0;
   try {
     const s = await suiviTransactions({});
     if (s.configure !== false) {
       const cartes = s.cartes || [];
-      lois = cartes.filter((c) => String(c.cree_le || '').slice(0, 10) >= depuis).length;
+      // Une transaction sans statut ne compte pas comme offre (13 déc. 2026, Jules : « comment tu sais ça ? ») : ce sont
+      // des essais et des doublons (« Essai Claude (à supprimer) », deux « MACSF - LEPAS » le 30 nov.).
+      lois = cartes.filter((c) => c.statut && String(c.cree_le || '').slice(0, 10) >= depuis).length;
+      source = 'twenty';
       actes = cartes.filter((c) => c.statut === 'FINALISEE' && String(c.date_acte || c.depuis || '').slice(0, 10) >= depuis).length;
       const debut12 = new Date(Date.parse(`${aujourdhui}T12:00:00Z`) - 365 * 86400000).toISOString().slice(0, 10);
       actes12 = cartes.filter((c) => c.statut === 'FINALISEE' && String(c.date_acte || c.depuis || '').slice(0, 10) >= debut12).length;
     }
   } catch { /* Twenty muet : l'entonnoir s'arrête aux projets. */ }
+  // Les offres sur Yousign, dès qu'un export y a été déposé (13 déc. 2026, Jules) : une par client et par bien, signée,
+  // datée de son premier envoi (server/offres-yousign.js). Twenty datait les offres du jour de leur saisie.
+  const { offresYousign } = await import('./offres-yousign.js');
+  const yousign = offresYousign();
+  if (yousign) {
+    lois = yousign.offres.filter((o) => o.envoi >= depuis && o.envoi <= aujourdhui).length;
+    source = 'yousign';
+  }
 
   const taux = tauxEquipe({ actes12 });
   const equipe = entonnoirDeLaPeriode({ donnees, lois, actes, depuis, jours: joursReels, taux });
@@ -100,7 +112,8 @@ export async function statistiquesAvancees({ jours = 30, maintenant = new Date()
     .sort((a, b) => b.etapes[0].nombre - a.etapes[0].nombre || a.prenom.localeCompare(b.prenom));
 
   return {
-    ok: true, depuis, jours: joursReels, borne: depuis !== debutDemande, twenty: lois != null,
+    ok: true, depuis, jours: joursReels, borne: depuis !== debutDemande, twenty: actes != null,
+    offres: { source, jusqua: yousign?.jusqua || null },
     cibles: { moyennes: MOYENNES_EQUIPE, ...taux },
     equipe, personnes,
   };

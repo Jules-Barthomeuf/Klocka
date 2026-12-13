@@ -34,7 +34,7 @@ const Alexis = lazy(() => import('@/pages/Alexis'));
 const PAGES_CLIENT = new Set([
   'Home', 'Dashboard', 'Questionnaire', 'MesProjets', 'ProjetDetail',
   'SimulateurRentabilite', 'TableauProjection', 'Ressources', 'Vision', 'Comparateur',
-  'MonCompte', 'Feedback', 'Famille', 'Familles', 'Personnalisation', 'MesPresentations', 'Formation',
+  'MonCompte', 'Feedback', 'Famille', 'Familles', 'Personnalisation', 'MesPresentations', 'Formation', 'PlanPatrimoine',
 ]);
 // Les pages d'un mandataire dont le nom ne commence pas par « Mandataire » : le CRM, dans Klocka depuis le 5 nov. 2026
 // (3 déc. 2026, Jules : « il clique sur Twenty et ça le laisse sur l'assistant ») ; le serveur lui donne les droits de K Partners.
@@ -101,6 +101,8 @@ const ProspectionMandataires = lazy(() => import('@/pages/ProspectionMandataires
 const Jeux = lazy(() => import('@/pages/Jeux'));
 // Se former, l'espace de formation des clients (5 déc. 2026, Jules).
 const Formation = lazy(() => import('@/pages/Formation'));
+// Le plan patrimoine du client (13 déc. 2026, Jules) : ses projets à venir, année par année, sur 20 à 30 ans.
+const PlanPatrimoine = lazy(() => import('@/pages/PlanPatrimoine'));
 const Semaine = lazy(() => import('@/pages/Semaine'));
 // Productivité (28 nov. 2026, Jules) : sa journée, ses pauses et le temps qui reste avant la prochaine.
 const Productivite = lazy(() => import('@/pages/Productivite'));
@@ -209,7 +211,7 @@ const PAGES_PUBLIQUES = {
 };
 
 // Les pages déclarées à la main, hors de pages.config.
-const PAGES_MANUELLES = { DashboardEquipe, Automatismes, AdminModeles, AdminAccesCrm, SauvegardeMonday, AdminPortail, AdminBrouillons, AdminBanque, Banque, Analyse, Monitoring, CoutsIA, SuiviAppels, SuiviExtension, VisioEssai, SuiviMandataires, SuiviActivite, MandataireTableauDeBord, SuiviTesteur, SuiviChat, AValider, SuiviHaka, SuiviReunion, SuiviCorrections, SuiviSimulateur, SuiviAeo, Statistiques, PlancheCarte, PlancheVacance, PlancheRichesse, PlancheCashFlow, PlancheTableau, PlancheCartes, PlancheVisio, PlancheSuiviPieces, PlancheDataRoom, PlancheAutres, PlancheFiche, PlancheCalendrier, PlancheDossier, PlancheProjet, AppelFenetre, Appeler, ProspectionMandataires, Jeux, Formation, Semaine, Productivite, Alexis, AdminPresentations, AdminModeleZone };
+const PAGES_MANUELLES = { DashboardEquipe, Automatismes, AdminModeles, AdminAccesCrm, SauvegardeMonday, AdminPortail, AdminBrouillons, AdminBanque, Banque, Analyse, Monitoring, CoutsIA, SuiviAppels, SuiviExtension, VisioEssai, SuiviMandataires, SuiviActivite, MandataireTableauDeBord, SuiviTesteur, SuiviChat, AValider, SuiviHaka, SuiviReunion, SuiviCorrections, SuiviSimulateur, SuiviAeo, Statistiques, PlancheCarte, PlancheVacance, PlancheRichesse, PlancheCashFlow, PlancheTableau, PlancheCartes, PlancheVisio, PlancheSuiviPieces, PlancheDataRoom, PlancheAutres, PlancheFiche, PlancheCalendrier, PlancheDossier, PlancheProjet, AppelFenetre, Appeler, ProspectionMandataires, Jeux, Formation, PlanPatrimoine, Semaine, Productivite, Alexis, AdminPresentations, AdminModeleZone };
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, isAuthenticated, navigateToLogin, checkAppState } = useAuth();

@@ -43,7 +43,7 @@ import {
   ChevronLeft,
   ChevronDown,
   Globe,
-  Mic, Compass, Smartphone, Lock, PhoneCall, Palette, Settings, Handshake, ShieldCheck, Folder, Phone, PanelLeft, MapPin, FileSignature, CircleUser, MessagesSquare, Mail, Radar, CalendarDays, Landmark, LibraryBig, ChartColumn, FileSpreadsheet, Archive, Gamepad2, Timer, GraduationCap, ListChecks, Target } from "lucide-react";
+  Mic, Compass, Smartphone, Lock, PhoneCall, Palette, Settings, Handshake, ShieldCheck, Folder, Phone, PanelLeft, MapPin, FileSignature, CircleUser, MessagesSquare, Mail, Radar, CalendarDays, Landmark, LibraryBig, ChartColumn, FileSpreadsheet, Archive, Gamepad2, Timer, GraduationCap, ListChecks, Target, TrendingUp } from "lucide-react";
 import RechercheRapide from "@/components/RechercheRapide";
 import ApercuTelephone, { estApercuTelephone } from "@/components/ApercuTelephone";
 import { PAGES_KDATA } from "@/lib/kdata-modules";
@@ -551,6 +551,7 @@ function LayoutContent({ children, currentPageName }) {
     Vision: { to: createPageUrl("Vision"), icon: Eye, actif: isActivePage("Vision") },
     Ressources: { to: createPageUrl("Ressources"), icon: BookOpen, actif: isActivePage("Ressources") },
     Formation: { to: createPageUrl("Formation"), icon: GraduationCap, actif: isActivePage("Formation") },
+    PlanPatrimoine: { to: createPageUrl("PlanPatrimoine"), icon: TrendingUp, actif: isActivePage("PlanPatrimoine") },
   };
 
   // La barre latérale (maquette du 28 septembre 2026) : la marque et le

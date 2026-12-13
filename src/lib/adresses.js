@@ -74,6 +74,8 @@ export const ADRESSES = {
   AdminLeadMagnets: "LeadMagnets",
   AdminRessources: "GestionRessources",
   Ressources: "Ressources",
+  // Le plan patrimoine du client (13 déc. 2026, Jules).
+  PlanPatrimoine: "Patrimoine",
   // Se former (5 déc. 2026, Jules) : les exercices des clients.
   Formation: "SeFormer",
   AdminPortail: "Portails",

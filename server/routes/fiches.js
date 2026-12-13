@@ -113,6 +113,15 @@ export function monterFiches(app) {
     ok(res, await statistiquesAvancees({ jours: Math.min(365, Math.max(1, Number(req.query.jours) || 30)) }));
   }));
 
+  // L'export des demandes de Yousign (13 déc. 2026, Jules) : les offres de l'entonnoir et du calcul de l'objectif
+  // (server/offres-yousign.js). Le fichier remplace le précédent ; on n'en garde que les offres, pas les mails.
+  app.post('/api/statistiques/offres-yousign', wrap(async (req, res) => {
+    const user = admin(req, res);
+    if (!user) return;
+    const { importerExportYousign } = await import('../offres-yousign.js');
+    ok(res, importerExportYousign(String(req.body?.csv || ''), user.email || null));
+  }));
+
   // « Mes statistiques » (22 nov. 2026, maquette de Jules) : une personne, par jour sur 30 jours, et les 30 d'avant.
   app.get('/api/statistiques/personne', wrap(async (req, res) => {
     const user = admin(req, res);

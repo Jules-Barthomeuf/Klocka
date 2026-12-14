@@ -595,6 +595,11 @@ export async function aujourdhui(user, { maintenantD = new Date() } = {}) {
   const carteMail = (x) => { const f = fiches.get(x.agent_id); return { cle: `mail:${x.id}`, agent_id: x.agent_id || null, agence_id: null, nom: x.nom || f?.nom || null, agence: x.agence || f?.agence || null, ville: f?.ville || null, photo: f?.photo || null, niveau: x.niveau || null, motif: { cle: x.sous_genre, libelle: x.motif }, raison: null, email: x.a, appel: false, fait: false, mail: x }; };
   const cartes = [];
   const vus = new Set();
+  // Le dernier appel où on l'a eu (14 déc. 2026) : il remplit {mois} des canevas, et son résumé aide à écrire {détail de l'appel}.
+  const { dernierAppelJoint } = await import('./modele-relance.js');
+  const appelsDe = new Map();
+  for (const x of Records.list(APPEL)) if (x.agent_id) appelsDe.set(x.agent_id, [...(appelsDe.get(x.agent_id) || []), x]);
+  const avecAppel = (c) => ({ ...c, dernier_appel: c.agent_id ? dernierAppelJoint(appelsDe.get(c.agent_id) || []) : null });
   for (const x of m.lot || []) {
     const f = fiches.get(x.agent_id);
     cartes.push({ ...x, email: (f?.emails || [])[0] || null, photo: f?.photo || null, appel: true, mail: (x.agent_id && mailDe.get(x.agent_id)) || null });
@@ -606,7 +611,7 @@ export async function aujourdhui(user, { maintenantD = new Date() } = {}) {
     if (x.agent_id) vus.add(x.agent_id);
   }
   const sansAnalyste = orphelins.filter((x) => !x.agent_id || !vus.has(x.agent_id)).map(carteMail);
-  return { ok: true, jour: m.jour, par_jour: m.par_jour, faites: m.faites, restantes: m.restantes, terminees: m.terminees, cartes, sans_analyste: sansAnalyste, recap: recapDuJour(moi, m, fiches, maintenantD) };
+  return { ok: true, jour: m.jour, par_jour: m.par_jour, faites: m.faites, restantes: m.restantes, terminees: m.terminees, cartes: cartes.map(avecAppel), sans_analyste: sansAnalyste.map(avecAppel), recap: recapDuJour(moi, m, fiches, maintenantD) };
 }
 
 const objetNu = (o) => { let t = String(o || '').trim().toLowerCase(); for (;;) { const u = t.replace(/^(re|tr|fwd?|fw)\s*:\s*/i, ''); if (u === t) return t; t = u; } };

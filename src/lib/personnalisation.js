@@ -318,12 +318,20 @@ export function appliquerTheme(theme) {
 const PAGES_NEUTRES = new Set(["", "Home", "Bienvenue"]);
 export const pageNeutre = () => typeof window !== "undefined" && PAGES_NEUTRES.has(pageDeChemin(window.location.pathname));
 
-// L'espace montré (client, mandataire, admin) : côté mandataire, l'accent est celui de K Partners (pervenche), quel que
-// soit le choix gardé dans le compte (31 oct. 2026, Jules : « il faut que ça soit la couleur de K Partners, pas le vert
-// de Klocka, toutes les actions »). Le Layout le dit ; les réglages en cours sont réappliqués aussitôt.
+// L'espace montré (client, mandataire, admin). Côté mandataire, le style de l'admin (14 déc. 2026, Jules : « mets le
+// style de la partie admin de Klocka pour K Partners, la vue mandataire ») : les réglages du compte comme en admin, plus de
+// pervenche, de halo ni de verre imposés. Seule règle gardée du 31 oct. 2026 (« pas le vert de Klocka ») : un accent vert
+// y devient le blanc, l'accent d'origine de l'admin. Le Layout le dit ; les réglages en cours sont réappliqués aussitôt.
 let espaceCourant = null;
 let dernieresPrefs = null;
-export const ACCENT_MANDATAIRE = "pervenche";
+export const ACCENT_MANDATAIRE = "blanc";
+/** Un accent vert (la menthe de Klocka, la sauge, ou une teinte choisie entre le jaune-vert et le turquoise). */
+export function accentVert(cle) {
+  if (cle === "menthe" || cle === "sauge") return true;
+  if (!/^#[0-9a-f]{6}$/i.test(String(cle || ""))) return false;
+  const [h, s] = hexVersHsv(cle);
+  return s > 0.15 && h >= 75 && h <= 175;
+}
 export function definirEspace(espace) {
   if (espace === espaceCourant) return;
   espaceCourant = espace;
@@ -354,9 +362,8 @@ export function appliquerPrefs(brut) {
   if (typeof document === "undefined") return;
   dernieresPrefs = brut;
   const p = normaliser(pageNeutre() ? DEFAUT : cadreCrm ? { mode: normaliser(brut).mode, accent: normaliser(brut).accent } : brut);
-  // Tout l'espace mandataire en verre (14 nov. 2026, Jules : « mets tout l'espace mandataire en glass ») : le halo
-  // derrière les pages et les surfaces en verre, quel que soit le réglage du compte, comme l'accent.
-  if (espaceCourant === "mandataire" && !pageNeutre() && !cadreCrm) Object.assign(p, { accent: ACCENT_MANDATAIRE, halo: true, surfaces: "verre" });
+  // Côté mandataire, jamais le vert de Klocka (voir definirEspace) ; le reste suit le compte, comme en admin.
+  if (espaceCourant === "mandataire" && !pageNeutre() && accentVert(p.accent)) p.accent = ACCENT_MANDATAIRE;
   if (cadreDossier) p.halo = false;
   const theme = themeEffectif(p);
   const clair = theme === CLAIR;

@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, Pencil, Send, SkipForward, X } from "lucide-react";
+import { Copy, Pencil, Send, SkipForward, Trash2, X } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/avis";
-import { remplirModele } from "../../../server/prospection/modele-relance.js";
+import { accoladesRestantes, remplirModele } from "../../../server/prospection/modele-relance.js";
+import AccoladesAFinir from "@/components/prospection/AccoladesAFinir";
+import SesDerniersMails from "@/components/prospection/SesDerniersMails";
 
 // Garder le contact (13 déc. 2026, Jules : « quand on arrive, en haut, 5 relances à faire, le mail dessous qu'on peut
 // modifier ; on peut passer une relance, une autre la remplace ; un bouton pour écrire le même message que le précédent ;
@@ -42,6 +44,20 @@ function ChoixModele({ data, agent, onFini }) {
   const [texte, setTexte] = useState(choix[0].texte);
   const [envoi, setEnvoi] = useState(false);
   const prendre = (m) => { setCle(m.cle); setObjet(m.objet); setTexte(m.texte); };
+  // Supprimer un modèle (14 déc. 2026, Jules : « on doit pouvoir supprimer un modèle qu'on veut ») : le sien est effacé, un
+  // modèle proposé disparaît de sa liste seulement ; le dernier qui reste ne se supprime pas.
+  const nomDe = choix.find((m) => m.cle === cle)?.nom;
+  const supprimer = async () => {
+    if (!window.confirm(`Supprimer le modèle « ${nomDe} » de ta liste ?`)) return;
+    setEnvoi(true);
+    try {
+      await base44.request("POST", "/api/garder-contact/modele/supprimer", { body: { cle } });
+      const reste = choix.filter((m) => m.cle !== cle);
+      if (reste[0]) prendre(reste[0]);
+      toast.success("Modèle supprimé.");
+      await queryClient.invalidateQueries({ queryKey: ["garder-contact"] });
+    } catch (e) { toast.error(e?.message || "Le modèle n'a pas été supprimé."); } finally { setEnvoi(false); }
+  };
   const apercu = agent ? remplirModele({ objet, texte }, agent.vars) : null;
   const enregistrer = async () => {
     setEnvoi(true);
@@ -56,7 +72,7 @@ function ChoixModele({ data, agent, onFini }) {
     <div className="flex flex-col gap-3 rounded-[18px] bg-relief px-5 py-4">
       <p className="m-0 text-[14px] leading-[21px] text-ardoise">
         Choisis ton mail de relance, change ce que tu veux, puis enregistre-le : il servira pour chaque agent.
-        Les mots entre accolades se remplissent seuls : {"{prénom}"}, {"{à ville}"}, {"{recherches}"}, {"{liste des recherches}"}, {"{signature}"}.
+        Les mots entre accolades se remplissent seuls : {"{prénom}"}, {"{à ville}"}, {"{recherches}"}, {"{liste des recherches}"}, {"{ville}"}, {"{mois}"}, {"{analyste}"}, {"{signature}"}. Une autre accolade reste à écrire avant l'envoi.
       </p>
       <div className="flex max-w-full items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label="Les modèles">
         {choix.map((m) => (
@@ -77,6 +93,11 @@ function ChoixModele({ data, agent, onFini }) {
         )}
       </div>
       <div className="flex flex-wrap items-center justify-end gap-2">
+        {choix.length > 1 && choix.some((m) => m.cle === cle) && (
+          <button type="button" onClick={supprimer} disabled={envoi} className="k-btn k-btn--secondaire mr-auto inline-flex h-10 items-center gap-1.5 px-4 disabled:opacity-40">
+            <Trash2 className="h-4 w-4" />Supprimer ce modèle
+          </button>
+        )}
         {data.modele && <button type="button" onClick={onFini} className="k-btn k-btn--secondaire h-10 px-4">Annuler</button>}
         <button type="button" onClick={enregistrer} disabled={envoi || !objet.trim() || !texte.trim()} className="k-btn k-btn--principal h-10 px-5 disabled:opacity-40">
           {envoi ? "Enregistrement…" : "Enregistrer comme modèle"}
@@ -103,6 +124,8 @@ export default function GarderContact() {
   const [precedent, setPrecedent] = useState(null);
   const dernier = precedent || data?.precedent || null;
   const [changer, setChanger] = useState(false);
+  // À droite, ses derniers mails et leur date (14 déc. 2026, Jules) : le fil de l'agent, comme dans Relances.
+  const fil = useQuery({ queryKey: ["relances-fil", courante?.id], queryFn: () => base44.request("GET", `/api/prospection/relances/fil?agent=${encodeURIComponent(courante.id)}`), enabled: !!courante?.id && !fermee, staleTime: 5 * 60_000, retry: false });
 
   useEffect(() => {
     if (!courante) return;
@@ -142,6 +165,8 @@ export default function GarderContact() {
       await suivante();
     } catch (e) { toast.error(e?.message || "La relance n'a pas été passée."); } finally { setEnvoi(false); }
   };
+  const restantes = accoladesRestantes(objet, texte);
+  const prenomAgent = courante.prenom || String(courante.nom || "").split(/\s+/)[0] || "lui";
   const reprendre = () => {
     if (!dernier) return;
     setObjet(dernier.objet);
@@ -152,7 +177,7 @@ export default function GarderContact() {
     <div className="fixed inset-0 z-[80] grid place-items-center p-4 max-md:p-0" role="presentation">
       <div className="absolute inset-0 bg-fond/50 backdrop-blur-[6px]" onClick={fermer} aria-hidden />
       <div role="dialog" aria-modal="true" aria-label="Garder le contact" style={{ background: "rgb(var(--k-fond-rgb))", border: "1px solid rgb(var(--k-encre-rgb) / 0.14)" }}
-        className="k-verre k-entree relative flex max-h-[88vh] w-full max-w-[860px] flex-col overflow-hidden shadow-[0_30px_80px_rgb(0_0_0/0.45)] max-md:h-full max-md:max-h-none max-md:rounded-none">
+        className="k-verre k-entree relative flex max-h-[88vh] w-full max-w-[1120px] flex-col overflow-hidden shadow-[0_30px_80px_rgb(0_0_0/0.45)] max-md:h-full max-md:max-h-none max-md:rounded-none">
         <div className="flex items-start gap-3 px-8 pb-3 pt-7 max-md:px-5">
           <div className="min-w-0 flex-1">
             <h2 className="m-0 font-titre text-[26px] font-medium leading-tight text-encre">Garder le contact</h2>
@@ -174,7 +199,8 @@ export default function GarderContact() {
           </button>
         ))}
       </div>
-      <div className="flex flex-col gap-3 rounded-[18px] bg-relief px-5 py-4">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="flex min-w-0 flex-col gap-3 rounded-[18px] bg-relief px-5 py-4">
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[13.5px] text-ardoise">
           <span className="text-[15px] text-encre">{courante.nom}</span>
           {[courante.agence, courante.ville, courante.dernier_contact ? `dernier contact ${depuis(courante.dernier_contact)}` : null].filter(Boolean).map((x) => <span key={x}>· {x}</span>)}
@@ -184,6 +210,7 @@ export default function GarderContact() {
           className="h-10 rounded-[12px] border-0 bg-encre/[0.05] px-3 text-[14.5px] text-encre outline-none focus:bg-encre/[0.08]" />
         <textarea value={texte} onChange={(e) => setTexte(e.target.value)} rows={10} aria-label="Le mail"
           className="resize-y rounded-[12px] border-0 bg-encre/[0.05] px-3 py-2.5 text-[14.5px] leading-[1.55] text-encre outline-none focus:bg-encre/[0.08]" />
+        <AccoladesAFinir restantes={restantes} appel={courante.appel} />
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" onClick={reprendre} disabled={!dernier || envoi} className="k-btn k-btn--secondaire inline-flex h-10 items-center gap-1.5 px-4 disabled:opacity-40">
@@ -193,10 +220,14 @@ export default function GarderContact() {
               <SkipForward className="h-4 w-4" />Passer
             </button>
           </div>
-          <button type="button" onClick={envoyer} disabled={envoi || !objet.trim() || !texte.trim()} className="k-btn k-btn--principal inline-flex h-10 items-center gap-1.5 px-5 disabled:opacity-40">
+          <button type="button" onClick={envoyer} disabled={envoi || !objet.trim() || !texte.trim() || restantes.length > 0} className="k-btn k-btn--principal inline-flex h-10 items-center gap-1.5 px-5 disabled:opacity-40">
             <Send className="h-4 w-4" />{envoi ? "Envoi…" : "Envoyer"}
           </button>
         </div>
+      </div>
+      <aside className="min-w-0 lg:max-h-[60vh] lg:overflow-y-auto [scrollbar-width:none]">
+        <SesDerniersMails fil={fil.data?.fil || []} chargement={fil.isLoading} prenom={prenomAgent} />
+      </aside>
       </div>
       </>}
         </section>

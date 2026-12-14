@@ -41,3 +41,23 @@ test('les quatre modèles proposés se remplissent sans laisser d\'accolade', as
   // Sans prénom : « Bonjour, » ; un mot inconnu entre accolades reste tel quel.
   assert.match(remplirModele({ objet: 'x', texte: 'Bonjour {prénom},\n{autre}' }, variablesRelance({})).texte, /^Bonjour,\n\{autre\}$/);
 });
+
+test('le canevas de Jules du 14 déc. : {mois}, {ville} et {analyste} se remplissent, {détail de l\'appel : …} reste à écrire', async () => {
+  const { variablesRelance, remplirModele, accoladesRestantes, dernierAppelJoint, moisDe } = await import('./modele-relance.js');
+  const appel = dernierAppelJoint([
+    { le: '2026-11-20T10:00:00Z', issue: 'repondeur' },
+    { le: '2026-10-08T10:00:00Z', issue: 'interesse', resume: 'L\'agent a parfois des murs loués en centre-ville.' },
+    { le: '2026-12-01T10:00:00Z', issue: 'interesse', essai: true },
+  ]);
+  assert.equal(appel.le, '2026-10-08T10:00:00Z');
+  const vars = variablesRelance({ prenom: 'Axel', ville: 'Lorient', analyste: 'Jules Barthomeuf', appel, maintenant: new Date('2026-12-14T09:00:00Z') });
+  const r = remplirModele({ objet: 'Vos murs {à ville}', texte: 'Bonjour {prénom},\n\nNous nous étions parlé en {mois} : je suis {analyste}, de Klocka. Vous m\'aviez dit {détail de l\'appel : ex. « avoir parfois des murs loués »}.\n\nDeux investisseurs cherchent à {Ville}.\n\n{signature}' }, vars);
+  assert.match(r.texte, /parlé en octobre : je suis Jules, de Klocka/);
+  assert.match(r.texte, /cherchent à Lorient\./);
+  assert.deepEqual(accoladesRestantes(r.objet, r.texte), ['{détail de l\'appel : ex. « avoir parfois des murs loués »}']);
+  assert.deepEqual(accoladesRestantes('Bonjour,\n{signature}'), []);
+  assert.equal(moisDe('2025-10-08T10:00:00Z', new Date('2026-12-14')), 'octobre 2025');
+  // Sans ville ni appel : les accolades restent, l'écran et le serveur bloquent l'envoi.
+  const v = remplirModele({ texte: 'En {mois}, à {ville}.' }, variablesRelance({ prenom: 'Axel' }));
+  assert.deepEqual(accoladesRestantes(v.texte), ['{mois}', '{ville}']);
+});

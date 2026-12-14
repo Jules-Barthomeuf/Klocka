@@ -9,21 +9,30 @@ import { useEffect, useRef, useState } from "react";
 // l'apport en euros n'a pas encore été posé, on le tire de la part.
 export const PART_APPORT_PAR_DEFAUT = 0.15;
 
+// Les derniers montants posés par le suivi (`nos`) ne comptent pas comme une saisie (14 déc. 2026, Jules : « quand on
+// change le prix négocié FAI, ça ne change pas le montant de l'apport ») : un curseur tiré vite rend parfois l'écran
+// avec le nouveau prix et un apport d'un cran plus tôt ; pris pour une retouche, il refixait la part à chaque cran et
+// l'apport ne bougeait presque plus (63 € pour 10 000 € de prix). Tant que le curseur bouge, l'écran peut garder
+// l'apport de départ : il reste donc connu (le premier de `nos`) jusqu'à la prochaine vraie retouche.
+const NOS_MAX = 200;
+
 export function apportSuivant(memo, prixRevient, apport) {
   if (!(prixRevient > 0)) return { memo, apport, suit: false };
   if (memo && memo.prixRevient === prixRevient && memo.apport === apport) return { memo, apport, suit: false };
+  const nos = memo?.nos || [];
+  const garder = (euros) => (nos.includes(euros) ? nos : [nos[0], ...nos.slice(1).slice(-(NOS_MAX - 2)), euros].filter((x) => x != null));
   // Part imposée : l'apport en euros en découle, ce n'est pas un suivi (rien à enregistrer).
   if (memo && memo.prixRevient == null) {
     const euros = Math.round(memo.part * prixRevient);
-    return { memo: { part: memo.part, prixRevient, apport: euros }, apport: euros, suit: false };
+    return { memo: { part: memo.part, prixRevient, apport: euros, nos: garder(euros) }, apport: euros, suit: false };
   }
   // Premier passage, ou l'apport a été changé (à la main, ou par un chargement) : il donne la nouvelle part.
-  if (!memo || memo.apport !== apport) {
-    return { memo: { part: apport / prixRevient, prixRevient, apport }, apport, suit: false };
+  if (!memo || (memo.apport !== apport && !nos.includes(apport))) {
+    return { memo: { part: apport / prixRevient, prixRevient, apport, nos: [apport] }, apport, suit: false };
   }
-  // Seul le prix de revient a bougé : l'apport garde sa part.
+  // Le prix de revient a bougé (ou l'apport affiché est un des nôtres, en retard) : l'apport garde sa part.
   const euros = Math.round(memo.part * prixRevient);
-  return { memo: { part: memo.part, prixRevient, apport: euros }, apport: euros, suit: euros !== apport };
+  return { memo: { part: memo.part, prixRevient, apport: euros, nos: garder(euros) }, apport: euros, suit: euros !== apport };
 }
 
 /**

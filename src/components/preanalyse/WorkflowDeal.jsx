@@ -81,7 +81,6 @@ const GRILLES_ANALYSE = [
   { id: "simulateur", titre: "Simulateur", grilles: null },
 ];
 import { Tiroir } from "@/components/preanalyse/MatriceDossier";
-import { BoutonEtapes } from "@/components/preanalyse/BarreEtapesDossier";
 import RechercheDossiers from "@/components/socle/RechercheDossiers";
 import { BoutonMicro, BoutonNotes } from "@/components/socle/BoutonsEnTete";
 import { Onglets } from "@/components/ui/kit";
@@ -703,7 +702,6 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
         </Badge>
       )}
     </span>
-    <span className="-ml-1.5"><BoutonEtapes /></span>
     </span>
   );
   // Les gestes de la Pré-analyse, en haut à droite (même maquette) : la fiche et la calculatrice s'ouvrent dans la carte

@@ -101,12 +101,12 @@ function ChampFeedback({ user, texte, setTexte, onEnvoye }) {
  * La petite carte posée à gauche d'une entrée (Feedback, Notes), hors de la carte du profil (3 déc. 2026, Jules) ; au
  * téléphone, la carte du profil occupe déjà la largeur : elle reste dessous, dans la carte.
  */
-function CarteDeCote({ titre, children }) {
+function CarteDeCote({ titre, children, large = false }) {
   return (
     // Au dessin de la colonne « Note » de l'assistant (14 déc. 2026, Jules : « du même style que le champ notes ; là il y a
     // l'effet et le champ de texte est opaque ») : le fond de la page, flouté, sans ombre, un liseré doux pour la détacher ;
     // le champ en voile à 3 % (k-voile-carte), comme celui de la Note.
-    <div className="rounded-[20px] bg-fond/85 px-2.5 pb-2.5 pt-1 shadow-[inset_0_0_0_1px_var(--k-bord-doux)] backdrop-blur-[24px] duration-150 animate-in fade-in sm:absolute sm:right-[calc(100%+20px)] sm:top-[-8px] sm:w-[320px] sm:p-3 sm:slide-in-from-right-1">
+    <div className={`rounded-[20px] bg-fond/85 px-2.5 pb-2.5 pt-1 shadow-[inset_0_0_0_1px_var(--k-bord-doux)] backdrop-blur-[24px] duration-150 animate-in fade-in sm:absolute sm:right-[calc(100%+20px)] sm:top-[-8px] ${large ? "sm:w-[min(560px,calc(100vw-420px))]" : "sm:w-[320px]"} sm:p-3 sm:slide-in-from-right-1`}>
       <p className="m-0 mb-2.5 px-1 text-[15px] leading-[1.2] tracking-[-0.01em] text-encre">{titre}</p>
       {children}
     </div>
@@ -142,10 +142,12 @@ function ChampNote() {
     return () => clearTimeout(t);
   }, [texte]);
   return (
-    <CarteDeCote titre="Ma note">
+    // Plus grande (14 déc. 2026, Jules : « l'onglet notes plus grand, la fenêtre est trop petite ») : 560 px de large et
+    // le champ sur près des deux tiers de la hauteur de l'écran.
+    <CarteDeCote titre="Ma note" large>
       <div className="k-voile-carte rounded-[16px]">
-        <textarea autoFocus value={texte ?? ""} onChange={(e) => setTexte(e.target.value)} disabled={texte === null} rows={8} placeholder="À vous maintenant" aria-label="La note"
-          className="block w-full resize-none rounded-[16px] border-0 bg-transparent px-5 pb-1 pt-4 text-[14.5px] leading-[1.6] text-encre outline-none placeholder:text-brume disabled:opacity-50 max-sm:text-[16px]" style={{ background: "transparent" }} />
+        <textarea autoFocus value={texte ?? ""} onChange={(e) => setTexte(e.target.value)} disabled={texte === null} placeholder="À vous maintenant" aria-label="La note"
+          className="block h-[min(62vh,620px)] w-full resize-none max-sm:h-[40vh] rounded-[16px] border-0 bg-transparent px-5 pb-1 pt-4 text-[14.5px] leading-[1.6] text-encre outline-none placeholder:text-brume disabled:opacity-50 max-sm:text-[16px]" style={{ background: "transparent" }} />
         <p className="m-0 h-7 px-5 pb-2 text-right text-[12px] leading-5 text-brume">{etat || "La même que dans l'assistant"}</p>
       </div>
     </CarteDeCote>

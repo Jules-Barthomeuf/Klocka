@@ -68,9 +68,8 @@ function Repere({ faite, enCours }) {
 
 function lireReplie() { try { return localStorage.getItem(CLE_REPLIE) === "1"; } catch { return false; } }
 
-// Le bouton qui replie les étapes est à droite du titre de la page (5 déc. 2026, Jules : « le bouton qui ferme ou ouvre la
-// barre du dossier, au-dessus de Pré-analyse, mets-le à droite de Bail ») : l'état se partage ici entre la barre et lui ;
-// il ne se montre que si la barre est posée dans la page (pas sur le projet, pas dans l'Offre).
+// Le bouton qui replie les étapes posées dans la page est au pied de la barre depuis le 14 déc. 2026 (avant : à droite
+// du titre, 5 déc.) ; BoutonEtapes reste exporté, plus monté. L'état se partage ici.
 // Sur le Simulateur, les étapes se replient d'office (5 déc. 2026, Jules : « le simulateur ne prend pas toute la place ; un
 // séparateur, une fine ligne verticale à droite de la barre de navigation, qui court tout le long, et juste à droite le
 // simulateur ») ; le bouton du titre les rouvre le temps de la visite (`ouvertesSimu`), sans toucher au choix gardé.
@@ -213,9 +212,16 @@ export default function BarreEtapesDossier({ vueParDefaut = null, dansLaPage = f
           Jamais retirées de la page (7 déc. 2026, Jules : « dans le simulateur, quand on ouvre la navigation, c'est
           brusque ») : la colonne s'ouvre, son contenu arrive et la page se décale, dans le même mouvement. */}
       {/* Plus de filet vertical sur le Simulateur (6 déc. 2026, Jules : « enlève la ligne » ; il passait sur les cartes). */}
-      <motion.aside initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={DOUX} style={{ transition: glisse("margin-right") }}
-        className={`sticky top-0 z-20 hidden max-h-[calc(100dvh-110px)] flex-none self-start motion-reduce:!transition-none md:flex ${replie ? "pointer-events-none -mr-8" : ""}`}>
-        {carte}
+      {/* Le bouton qui ferme ou ouvre les étapes est dans la barre, en bas (14 déc. 2026, Jules : « intégré dans cette
+          barre ; là c'est dans la partie du haut de la page, je veux que ce soit en bas ») : la barre court sur la hauteur
+          de l'écran, les étapes en haut, le bouton au pied ; fermée, seul le bouton reste. */}
+      <motion.aside initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={DOUX}
+        className="sticky top-0 z-20 hidden h-[calc(100dvh-110px)] flex-none flex-col self-start pb-2 md:flex">
+        <div className="flex min-h-0 flex-1 flex-col">{carte}</div>
+        <button type="button" onClick={basculer} aria-label={replie ? "Ouvrir les étapes" : "Fermer les étapes"} title={replie ? "Ouvrir les étapes" : "Fermer les étapes"}
+          className="mt-2 grid h-8 w-8 flex-none place-items-center rounded-[10px] text-ardoise transition-colors hover:bg-ctl hover:text-encre" style={{ background: "transparent" }}>
+          <PanelLeft className="h-4 w-4" strokeWidth={1.7} />
+        </button>
       </motion.aside>
       </>
     );

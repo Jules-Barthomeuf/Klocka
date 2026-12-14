@@ -114,7 +114,7 @@ function Courbe({ points, places = points.length }) {
 
 function Bande({ cases }) {
   return (
-    <div className="grid grid-cols-4 border-y border-divider max-lg:grid-cols-2 [&>button]:border-divider lg:[&>button:not(:first-child)]:border-l max-lg:[&>button:nth-child(odd)]:border-r max-lg:[&>button:nth-child(-n+2)]:border-b">
+    <div className={`grid ${cases.length === 3 ? "grid-cols-3" : "grid-cols-4"} border-y border-divider max-lg:grid-cols-2 [&>button]:border-divider lg:[&>button:not(:first-child)]:border-l max-lg:[&>button:nth-child(odd)]:border-r max-lg:[&>button:nth-child(-n+2)]:border-b`}>
       {cases.map((c, i) => (
         <button key={c.label} type="button" onClick={c.ouvrir} title={c.aide}
           className={`group flex min-w-0 flex-col justify-start px-5 pb-5 pt-4 text-left transition-colors hover:bg-encre/[0.05] max-md:px-4 ${i % 2 ? "bg-encre/[0.03]" : ""}`} style={i % 2 ? undefined : TRANSPARENT}>
@@ -228,40 +228,97 @@ function courbeHonoraires(data, moi) {
   return Array.from({ length: 8 }, (_, k) => primes.filter((x) => x.le && x.le <= jour(7 - k)).reduce((t, x) => t + x.montant, 0));
 }
 
-function Chiffres({ transactions, onDeal, objectif, onObjectif }) {
+/**
+ * Le tableau des projets en cours (14 déc. 2026, Jules : « une ligne par admin : son nom, puis leader, co-leader, avec le
+ * nombre de dossiers où il est leader, co-leader, etc. ») : sur les deals ni finalisés ni arrêtés, le leader est le premier
+ * nommé dans « Suivi par », le co-leader le second, « Seul » quand il est seul nommé (comme le barème des honoraires).
+ * Une ligne se déplie sur ses deals ; un clic sur un deal ouvre sa fiche.
+ */
+function TableauProjets({ cartes, etapes, onOuvrir }) {
+  const [ouvert, setOuvert] = useState(null);
+  const rang = Object.fromEntries(etapes.map((e, i) => [e.cle, i]));
+  const enCours = cartes.filter((c) => c.statut !== "FINALISEE" && (c.statut == null || c.statut in rang))
+    .sort((a, b) => (rang[a.statut] ?? 99) - (rang[b.statut] ?? 99) || String(a.nom).localeCompare(String(b.nom), "fr"));
+  const par = {};
+  let sansSuivi = 0;
+  for (const c of enCours) {
+    const qui = (c.suivi_par || []).slice(0, 2);
+    if (!qui.length) sansSuivi += 1;
+    qui.forEach((nom, i) => {
+      const role = qui.length === 1 ? "seul" : i === 0 ? "leader" : "coleader";
+      const x = par[nom] || (par[nom] = { nom, leader: 0, coleader: 0, seul: 0, deals: [] });
+      x[role] += 1;
+      x.deals.push({ c, role });
+    });
+  }
+  const lignes = Object.values(par).sort((a, b) => b.deals.length - a.deals.length || a.nom.localeCompare(b.nom, "fr"));
+  if (!lignes.length) return <p className="m-0 py-6 text-[14px] text-ardoise">Aucun projet en cours.</p>;
+  const chiffre = (n) => (n ? n : <span className="text-brume">0</span>);
+  const ROLE = { leader: "Leader", coleader: "Co-leader", seul: "Seul" };
+  return (
+    <>
+      <table className="w-full border-collapse border-y border-trait text-left text-[14px]">
+        <thead>
+          <tr className="text-[13.5px] text-ardoise">
+            <th className="py-2.5 pr-4 font-normal">Nom</th>
+            <th className="w-[110px] py-2.5 pr-4 text-right font-normal">Leader</th>
+            <th className="w-[110px] py-2.5 pr-4 text-right font-normal">Co-leader</th>
+            <th className="w-[110px] py-2.5 pr-4 text-right font-normal">Seul</th>
+            <th className="w-[110px] py-2.5 text-right font-normal">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          {lignes.map((p) => (
+            <React.Fragment key={p.nom}>
+              <tr onClick={() => setOuvert(ouvert === p.nom ? null : p.nom)} aria-expanded={ouvert === p.nom}
+                className="cursor-pointer border-t border-trait transition-colors hover:bg-encre/[0.04]">
+                <td className="py-3 pr-4 text-encre">{nomPropre(p.nom)}</td>
+                <td className="py-3 pr-4 text-right tabular-nums text-encre">{chiffre(p.leader)}</td>
+                <td className="py-3 pr-4 text-right tabular-nums text-encre">{chiffre(p.coleader)}</td>
+                <td className="py-3 pr-4 text-right tabular-nums text-encre">{chiffre(p.seul)}</td>
+                <td className="py-3 text-right tabular-nums text-encre">{p.deals.length}</td>
+              </tr>
+              {ouvert === p.nom && p.deals.map(({ c, role }) => (
+                <tr key={`${c.objet}:${c.id}`} onClick={() => onOuvrir(c)} className="cursor-pointer text-[13.5px] transition-colors hover:bg-encre/[0.04]">
+                  <td colSpan={4} className="py-1.5 pl-5 pr-4 text-ardoise">{c.nom}</td>
+                  <td className="py-1.5 text-right text-brume">{ROLE[role]}</td>
+                </tr>
+              ))}
+            </React.Fragment>
+          ))}
+        </tbody>
+      </table>
+      <p className="m-0 mt-3 text-[13px] text-ardoise">
+        Un clic sur une ligne montre ses deals.{sansSuivi ? ` ${sansSuivi} ${sansSuivi > 1 ? "projets n'ont" : "projet n'a"} personne dans « Suivi par ».` : ""}
+      </p>
+    </>
+  );
+}
+
+function Chiffres({ transactions, onDeal }) {
   const navigate = useNavigate();
-  const [detail, setDetail] = useState(false);
-  const [kanban, setKanban] = useState(false);
+  const [projets, setProjets] = useState(false);
   const { data: c } = useQuery({ queryKey: ["dashboard-equipe-chiffres"], queryFn: () => base44.request("GET", "/api/dashboard-equipe/chiffres"), staleTime: 60_000 });
   const { data: tr, isLoading, isError } = transactions;
   const t = tr?.configure !== false ? tr?.totaux : null;
-  const moi = tr?.honoraires?.moi;
-  const mesHonoraires = moi ? honorairesDe(tr, moi)
-    : { equipe: true, total: (tr?.equipe || []).reduce((x, p) => x + honorairesDe(tr, p.valeur).total, 0), acquis: (tr?.equipe || []).reduce((x, p) => x + honorairesDe(tr, p.valeur).acquis, 0) };
   const p = c?.presentations;
   const f = c?.fiches;
   const attente = isLoading ? "…" : "—";
-  // L'ordre de Jules (12 déc. 2026) : Honoraires, Deals en cours, Fiches reçues, Présentations ; plus de « / 8 » ni de Relances.
+  // L'ordre de Jules (12 déc. 2026) : Deals en cours (ou l'objectif), Fiches reçues, Présentations ; plus de « / 8 » ni de Relances.
   const cases = [
-    // Nos honoraires, ceux de la personne (13 déc. 2026, Jules) : sa prime sur chaque deal, pas les honoraires de Klocka. Qui
-    // n'est pas dans l'équipe du Suivi voit ceux de toute l'équipe.
-    { label: "Honoraires", valeur: t ? eurosPleins(mesHonoraires.total) : attente,
-      sous: t ? `${mesHonoraires.equipe ? "l'équipe, " : ""}si tout va au bout${mesHonoraires.acquis ? ` · ${eurosPleins(mesHonoraires.acquis)} acquis` : ""}` : isError || tr?.configure === false ? "Twenty ne répond pas" : "lecture de Twenty",
-      courbe: t ? courbeHonoraires(tr, moi) : null,
-      aide: "Voir le calcul", ouvrir: () => t && setDetail(true) },
+    // Plus d'Honoraires (14 déc. 2026, Jules : « dans le dashboard enlève honoraires ») ; leur calcul et leur détail
+    // (courbeHonoraires, DetailHonoraires) restent dans ce fichier, plus montés.
     // L'objectif à la place des deals en cours (13 déc. 2026, Jules : « tu mets juste le pourcentage de l'objectif, et dès
     // qu'on clique dessus on voit le détail ») : le pourcentage touché, et au clic la question avec son calcul projet par
     // projet. Qui n'a pas d'objectif (hors équipe des primes) garde les deals en cours.
     // Puis par paliers de 1 000 € (même jour, Jules : « 0 % d'un truc énorme, c'est déprimant ; un pourcentage sur le premier
     // milestone, avec une date » ; « les honoraires qu'on toucherait si tous les projets allaient au bout, comme s'ils
     // l'avaient ») : objectif-calcul.js, palierObjectif.
-    objectif?.moi?.palier ? { label: objectif.moi.palier.atteint ? "Objectif" : `Objectif · palier ${objectif.moi.palier.numero}`,
-      valeur: `${Math.round(objectif.moi.palier.pct * 100)} %`,
-      sous: objectif.moi.palier.atteint ? `${eurosPleins(objectif.moi.palier.cible)} atteints, si tout va au bout`
-        : `${eurosPleins(objectif.moi.palier.en_route)} / ${eurosPleins(objectif.moi.palier.cible)}${objectif.moi.palier.date ? ` avant le ${jourCourt(objectif.moi.palier.date)}` : ""}`,
-      aide: "Tes primes, comme si tes projets en transaction allaient au bout : voir le détail ou changer", ouvrir: onObjectif } :
-    { label: "Deals en cours", valeur: t ? t.en_cours.nombre : attente, sous: t ? (tr.tableau?.chiffres?.reussite?.taux != null ? `${Math.round(tr.tableau.chiffres.reussite.taux * 100)} % vont à l'acte après la LOI` : "en cours") : "en cours",
-      aide: "Voir tous les deals", ouvrir: () => t && setKanban(true) },
+    // Projets en cours à la place de l'objectif et des deals (14 déc. 2026, Jules : « plutôt projets en cours, on a le compte, et
+    // un tableau avec une colonne nom, une leader, une co-leader, et à droite deal, le nom du truc ») : le compte des deals ni
+    // finalisés ni arrêtés, et au clic leur tableau. L'objectif reste dans sa fenêtre (question à confirmer) et sur Objectifs.
+    { label: "Projets en cours", valeur: t ? t.en_cours.nombre : attente, sous: t ? (tr.tableau?.chiffres?.reussite?.taux != null ? `${Math.round(tr.tableau.chiffres.reussite.taux * 100)} % vont à l'acte après la LOI` : "en cours") : "en cours",
+      aide: "Voir les projets en cours : leader, co-leader et deal", ouvrir: () => t && setProjets(true) },
     // La Mémoire plutôt que Statistiques (13 déc. 2026, Jules : « on va faire un truc de statistiques avancées de toute façon »).
     // « Cette semaine » seul, la courbe des jours à droite (13 déc. 2026, Jules : « plus de "0 la précédente" »).
     { label: "Fiches reçues", valeur: f ? f.cette_semaine : "…", sous: "cette semaine", courbe: f?.par_jour, places: 7,
@@ -273,13 +330,11 @@ function Chiffres({ transactions, onDeal, objectif, onObjectif }) {
   return (
     <>
       <Bande cases={cases} />
-      {kanban && t && (
-        <Fenetre large titre="Les deals en cours" sous={`${t.en_cours.nombre} deals en cours · toutes les étapes, chaque colonne en entier`} onFermer={() => setKanban(false)}>
-          <TableauTransactions compact entier colonnes={tr.etapes || []} cartes={tr.cartes || []} parColonne={tr.totaux?.par_colonne || {}} survol={null} zone={() => ({})} onGlisser={() => {}}
-            onOuvrir={(x) => onDeal(`${x.objet}:${x.id}`)} onNouvelle={() => {}} />
+      {projets && t && (
+        <Fenetre titre="Les projets en cours" sous={`${t.en_cours.nombre} projets · qui les suit, en leader, en co-leader ou seul`} onFermer={() => setProjets(false)}>
+          <TableauProjets cartes={tr.cartes || []} etapes={tr.etapes || []} onOuvrir={(x) => { setProjets(false); onDeal(`${x.objet}:${x.id}`); }} />
         </Fenetre>
       )}
-      {detail && t && <DetailHonoraires data={tr} onFermer={() => setDetail(false)} onOuvrir={(x) => onDeal(`${x.objet}:${x.id}`)} />}
     </>
   );
 }
@@ -717,7 +772,7 @@ export default function DashboardEquipe() {
       {vue === "clients" && <SuiviSimulateur integre />}
       {vue === "appels" && <SuiviAppels integre />}
       {ruche ? <Ruche titre={titre} /> : vue ? null : <>
-        <Chiffres transactions={transactions} onDeal={setDeal} objectif={mien.data?.ok ? mien.data : null} onObjectif={() => (mien.data?.moi?.palier ? setVoirPaliers(true) : setQuestion(true))} />
+        <Chiffres transactions={transactions} onDeal={setDeal} />
         <Deals transactions={transactions} onDeal={setDeal} />
         <NosClients />
       </>}

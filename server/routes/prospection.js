@@ -548,6 +548,11 @@ export function monterProspection(app) {
     const user = admin(req, res);
     if (!user) return;
     if (!(await mailDeRelance(req.params.id))) return res.status(404).json({ error: 'Mail introuvable ou déjà parti.' });
+    // Un canevas pas fini ne part pas (14 déc. 2026, Jules : un vrai essai est parti avec « {mois} » et « {ville} »).
+    const { accoladesRestantes } = await import('../prospection/modele-relance.js');
+    const aEnvoyer = Records.get('ProspectionMail', req.params.id) || {};
+    const reste = accoladesRestantes(aEnvoyer.objet, aEnvoyer.corps);
+    if (reste.length) return res.status(400).json({ error: `À compléter avant l'envoi : ${reste.join(', ')}` });
     const r = await (await import('../prospection/mails.js')).envoyerMails([req.params.id], user);
     const x = r.resultats?.[0];
     if (!x?.ok) return res.status(400).json({ error: x?.error || "Le mail n'est pas parti." });
@@ -566,6 +571,14 @@ export function monterProspection(app) {
     if (!(await mailDeRelance(req.params.id))) return res.status(404).json({ error: 'Mail introuvable ou déjà parti.' });
     const r = (await import('../prospection/mails.js')).ecarterMail(req.params.id, user.email);
     if (!r.ok) return refus(res, r);
+    ok(res, r);
+  }));
+  // « Ne plus le contacter » depuis un mail de relance (14 déc. 2026, Jules).
+  app.post('/api/prospection/relances/ne-plus-contacter', wrap(async (req, res) => {
+    const user = admin(req, res);
+    if (!user) return;
+    const r = await (await RL()).nePlusContacter({ agent_id: req.body?.agent_id, mail_id: req.body?.mail_id }, user);
+    if (!r.ok) return res.status(400).json({ error: r.error });
     ok(res, r);
   }));
   // La liste des relances, lignes cochées (8 oct. 2026) : supprimer, ou renvoyer en prospection.

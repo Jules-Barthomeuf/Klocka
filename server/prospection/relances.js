@@ -746,6 +746,24 @@ export function retirerDesRelances(cles, user, { maintenantD = new Date() } = {}
 }
 
 /**
+ * « Ne plus le contacter » (14 déc. 2026, Jules : « ajoute un moyen de mettre ne plus contacter ») : depuis un mail de
+ * relance, l'agent passe en « Ne plus appeler » (ni relance, ni mail, ni programme d'emailing), sort des relances, et le
+ * mail préparé est écarté. Se lève comme avant, quand il revient de lui-même (rappels.js, lever).
+ */
+export async function nePlusContacter({ agent_id, mail_id } = {}, user, { maintenantD = new Date() } = {}) {
+  const fiche = agent_id ? Records.get('AgentImmo', String(agent_id)) : null;
+  if (!fiche) return { ok: false, error: 'Agent introuvable.' };
+  const le = maintenantD.toISOString();
+  const par = String(user?.email || '').toLowerCase() || null;
+  majAgent(fiche.id, { ne_plus_appeler: true, ne_plus_appeler_le: le });
+  for (const g of Records.list(AGENCE).filter((x) => x.carnet_id === fiche.id)) Records.update(AGENCE, g.id, { ne_plus_appeler: true });
+  journal(fiche.id, { type: 'note', texte: 'Ne plus contacter (depuis les relances par mail)', par, le });
+  retirerDesRelances([fiche.id], user, { maintenantD });
+  if (mail_id) { try { (await import('./mails.js')).ecarterMail(String(mail_id), par); } catch { /* le mail reste, il ne partira plus */ } }
+  return { ok: true };
+}
+
+/**
  * Renvoyer en prospection (8 oct. 2026) : on ne l'a jamais vraiment démarché ;
  * l'agence revient dans la file du mode appel comme une jamais contactée, et
  * sort des relances. Un agent sans ligne d'agence ne peut pas y retourner.

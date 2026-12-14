@@ -75,7 +75,6 @@ const RappelEntrant = lazy(() => import("@/components/RappelEntrant"));
 // L'appel du micro de l'assistant (2 déc. 2026) : la carte et la suite du mode appel, chargées après le premier affichage.
 const AppelMicro = lazy(() => import("@/components/AppelMicro"));
 import { BoutonTesteur } from "@/components/AgentTesteur";
-import FondHalo from "@/components/projet/FondHalo";
 import LogoKlocka from "@/components/marque/LogoKlocka";
 import MenuProfil from "@/components/MenuProfil";
 import NotificationsSimulateur from "@/components/NotificationsSimulateur";
@@ -400,16 +399,10 @@ function LayoutContent({ children, currentPageName }) {
   // barre latérale et dans la barre du haut de K-Data ; elle écrit la
   // préférence, qui suit le compte.
   const clair = themeEffectif(prefs) === CLAIR;
-  // Côté mandataire, toujours (14 nov. 2026, Jules : « tout l'espace mandataire en glass »), comme dans personnalisation.js.
   // Un dossier ouvert (la Data Room, l'Analyse, toutes ses étapes) : jamais de halo (2 déc. 2026, Jules).
   const dossierOuvert = currentPageName === "Analyse" && !!new URLSearchParams(location.search).get("deal_id");
-  const fondHalo = !hideNavbar
-    && !dossierOuvert
-    && !clair
-    // Depuis la refonte du 4 déc. 2026, le halo de l'équipe est celui du design system (.k-halo-haut) : l'ancien ne reste
-    // que côté mandataire, sinon les deux se superposaient.
-    && vue === "mandataire"
-    && !(currentPageName === "ALXAtelier" && !["carte", "ville"].some((c) => new URLSearchParams(location.search).has(c)));
+  // L'ancien halo (FondHalo) n'est plus posé nulle part : depuis le 14 déc. 2026 le mandataire a, comme l'équipe, celui du
+  // design system (.k-halo-haut, refonte du 4 déc.).
   // Les cartes du dossier en pleines, pas en verre : le réglage du halo est coupé tant que le dossier est ouvert.
   // Dans l'aperçu de la page Dossiers, le halo et les couleurs choisis restent (6 déc. 2026, Jules : « dans l'aperçu, le
   // même thème, le halo bleu que j'ai mis ») : pas de cadre de dossier sans halo.
@@ -584,7 +577,8 @@ function LayoutContent({ children, currentPageName }) {
     })();
     // Au téléphone, 40 px : la taille d'un doigt.
     const bouton = "grid h-8 w-8 place-items-center rounded-[8px] text-ardoise transition-colors hover:bg-rail-actif hover:text-encre max-md:h-10 max-md:w-10";
-    const sansBande = !isMobile && vue !== "mandataire" && currentPageName !== "Emailing" && !cadreOutils;
+    // Le mandataire aussi, sans bande (14 déc. 2026, Jules : le style de l'admin) : son logo K Partners prend la place de l'étoile.
+    const sansBande = !isMobile && currentPageName !== "Emailing" && !cadreOutils;
     return (
       <div className="flex h-full flex-col">
         {/* La marque, et le repli. Côté équipe, sur ordinateur, plus de logo ni de bande : les icônes remontent (25 nov. 2026,
@@ -622,6 +616,12 @@ function LayoutContent({ children, currentPageName }) {
             <svg viewBox="226 226 572 572" className="h-7 w-7 select-none text-encre" role="img" aria-label="Klocka">
               <polygon points="512.0,228.0 530.0,468.6 618.1,405.9 555.4,494.0 796.0,512.0 555.4,530.0 618.1,618.1 530.0,555.4 512.0,796.0 494.0,555.4 405.9,618.1 468.6,530.0 228.0,512.0 468.6,494.0 405.9,405.9 494.0,468.6" fill="currentColor" />
             </svg>
+          </Link>
+        )}
+        {sansBande && vue === "mandataire" && !(surCrm && replie) && (
+          <Link to={createPageUrl("Dashboard")} onClick={isMobile ? closeMobile : undefined} title="K Partners"
+            className={`mt-4 flex flex-none ${empile || replie ? "justify-center" : "pl-4"}`}>
+            <LogoKP fond="theme" className={replie || empile ? "text-[22px]" : "text-[26px]"} />
           </Link>
         )}
 
@@ -752,7 +752,6 @@ function LayoutContent({ children, currentPageName }) {
       <style>{globalTooltipStyles}</style>
       {/* Le halo doux en haut de l'écran (4 déc. 2026, refonte « tableau de bord ») : index.css, .k-halo-haut. */}
       {(!hideNavbar || EN_APERCU) && <div aria-hidden="true" className="k-halo-haut" />}
-      {fondHalo && <FondHalo />}
       {/* Le réglage du halo, à l'essai sur la vraie page (5 déc. 2026, Jules) : ?reglage-halo dans l'adresse, admins seuls. */}
       {isAdmin && !hideNavbar && reglageHalo && <ReglageHalo onFermer={() => setReglageHalo(false)} />}
       {/* L'onglet « Se connecter en tant que » (3 déc. 2026, Jules) : qui on regarde, et le retour à son compte. */}

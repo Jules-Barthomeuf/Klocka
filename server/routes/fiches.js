@@ -133,6 +133,12 @@ export function monterFiches(app) {
     const { enregistrerModele } = await import('../prospection/garder-contact.js');
     ok(res, enregistrerModele(user, req.body || {}));
   }));
+  app.post('/api/garder-contact/modele/supprimer', wrap(async (req, res) => {
+    const user = admin(req, res);
+    if (!user) return;
+    const { supprimerModele } = await import('../prospection/garder-contact.js');
+    ok(res, supprimerModele(user, req.body || {}));
+  }));
   app.post('/api/garder-contact/passer', wrap(async (req, res) => {
     const user = admin(req, res);
     if (!user) return;

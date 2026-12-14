@@ -44,3 +44,32 @@ test("sans prix de revient (essai de négociation), rien ne bouge", () => {
   assert.equal(r.memo, avant);
   assert.equal(r.apport, 60000);
 });
+
+// 14 déc. 2026, Jules : le curseur tiré vite rendait l'écran avec le nouveau prix et l'apport d'un cran plus tôt ; la
+// part se refixait à chaque cran et l'apport ne suivait presque plus.
+test("un apport en retard d'un cran ne refixe pas la part", () => {
+  let r = apportSuivant(null, 400000, 60000);
+  r = apportSuivant(r.memo, 390000, 60000); // le suivi pose 58 500
+  assert.equal(r.apport, 58500);
+  // L'écran suivant arrive avec le prix d'après et encore l'ancien apport (60 000) : la part reste 15 %.
+  r = apportSuivant(r.memo, 380000, 60000);
+  assert.equal(r.apport, 57000);
+  // Puis l'apport intermédiaire (58 500) arrive en retard : toujours 15 %.
+  r = apportSuivant(r.memo, 380000, 58500);
+  assert.equal(r.apport, 57000);
+  assert.equal(r.memo.part, 0.15);
+  // Une vraie retouche reste une retouche.
+  r = apportSuivant(r.memo, 380000, 76000);
+  assert.equal(r.apport, 76000);
+  assert.equal(r.memo.part, 0.2);
+});
+
+test("tout un glissement avec l'apport de départ à l'écran : l'apport suit jusqu'au bout", () => {
+  let r = apportSuivant(null, 400000, 60000);
+  for (let pr = 395000; pr >= 300000; pr -= 5000) r = apportSuivant(r.memo, pr, 60000);
+  assert.equal(r.apport, 45000);
+  assert.equal(r.memo.part, 0.15);
+  // Les montants posés en route arrivent en retard : la part ne bouge pas.
+  r = apportSuivant(r.memo, 300000, 59250);
+  assert.equal(r.apport, 45000);
+});

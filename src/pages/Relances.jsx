@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useState } from "react";
-import GarderContact from "@/components/dashboard/GarderContact";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronLeft, ChevronRight, Loader2, Mail, MoreHorizontal, Phone, Search } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -11,7 +10,10 @@ import { FicheDossierHote } from "@/components/fiche-dossier/FicheDossier";
 import { ouvrirFiche } from "@/lib/fiche-dossier";
 import ModeAppel from "@/components/prospection/ModeAppel";
 import { ModeAppelUnique } from "@/components/prospection/FileRelances";
-import { remplirModele, variablesRelance } from "../../server/prospection/modele-relance.js";
+import { accoladesRestantes, remplirModele, variablesRelance } from "../../server/prospection/modele-relance.js";
+import AccoladesAFinir from "@/components/prospection/AccoladesAFinir";
+import SesDerniersMails from "@/components/prospection/SesDerniersMails";
+import { useAuth } from "@/lib/AuthContext";
 import BoutonPersonnaliserRelances, { useCanevas } from "@/components/prospection/PersonnaliserRelances";
 
 // L'onglet Relances (10 déc. 2026, refait le 11 déc., Jules ; Aujourd'hui en boîte de réception le 13 déc., voir plus bas) :
@@ -416,7 +418,8 @@ function LigneJour({ x, ici, onChoisir, onRetiree }) {
   );
 }
 
-/** L'en-tête de la relance : la tête, le nom (sa fiche au clic), le niveau, l'agence et la ville, le motif. */
+/** L'en-tête de la relance : la tête, le nom (sa fiche au clic), le niveau, l'agence et la ville. Plus l'étiquette « Mail ·
+ * Client dans sa zone » (14 déc. 2026, Jules : « enlève »). */
 function EnteteRelance({ carte }) {
   return (
     <div className="flex items-start gap-3">
@@ -429,7 +432,6 @@ function EnteteRelance({ carte }) {
           <Niveau n={carte.niveau} />
         </div>
         <span className="block truncate text-[13.5px] text-ardoise">{[carte.agence && carte.agence !== carte.nom ? carte.agence : null, carte.ville].filter(Boolean).join(" · ")}</span>
-        {carte.motif?.libelle && <span className="mt-1 inline-block rounded-full bg-encre/[0.07] px-2.5 py-0.5 text-[12px] text-craie">{carte.appel ? "Appel" : "Mail"} · {carte.motif.libelle}</span>}
       </div>
     </div>
   );
@@ -489,9 +491,9 @@ function BriefAppel({ carte, onAppeler, onPasser }) {
 // modèles de Garder le contact au départ, puis ceux qu'il a modifiés ou créés : « Personnaliser mes relances »,
 // server/prospection/canevas-relance.js), rempli pour l'agent sans IA. Les recherches de sa zone sont
 // reprises du mail préparé quand il les liste ; sinon la phrase générale du modèle. La signature reste celle de l'envoi.
-function mailDuModele(m, carte, brouillon) {
+function mailDuModele(m, carte, brouillon, analyste = "") {
   const recherches = [...String(brouillon.corps || "").matchAll(/^- (.+)$/gm)].map((x) => x[1].trim());
-  const vars = { ...variablesRelance({ prenom: String(carte.nom || "").trim().split(/\s+/)[0] || "", ville: carte.ville || "", recherches }), signature: "{signature}" };
+  const vars = { ...variablesRelance({ prenom: String(carte.nom || "").trim().split(/\s+/)[0] || "", ville: carte.ville || "", recherches, analyste, appel: carte.dernier_appel }), signature: "{signature}" };
   const r = remplirModele({ objet: m.objet, texte: m.texte }, vars);
   return { ...brouillon, objet: r.objet, corps: r.texte };
 }
@@ -502,14 +504,16 @@ function MailDuJour({ carte, brouillon, onFini, onPasser, raccourcis = true }) {
   const [change, setChange] = useState(false);
   const [type, setType] = useState("prepare");
   const canevas = useCanevas();
+  const { user } = useAuth();
   const cleCanevas = (m) => m.id || `p:${m.cle}`;
+  const restantes = accoladesRestantes(t.objet, t.corps);
   useEffect(() => { setT(brouillon); setChange(false); setType("prepare"); }, [brouillon.id]);
   const choisirType = (k) => {
     setType(k);
     if (k === "prepare") { setT(brouillon); setChange(false); return; }
     const m = canevas.find((x) => cleCanevas(x) === k);
     if (!m) return;
-    setT({ ...mailDuModele(m, carte, brouillon), a: t.a });
+    setT({ ...mailDuModele(m, carte, brouillon, user?.full_name || ""), a: t.a });
     setChange(true);
   };
   const types = [["prepare", carte.motif?.libelle || "Mail préparé"], ...canevas.map((m) => [cleCanevas(m), m.nom])];
@@ -527,17 +531,24 @@ function MailDuJour({ carte, brouillon, onFini, onPasser, raccourcis = true }) {
     onSuccess: () => finir("Mail écarté"),
     onError: (e) => toast.error(e?.message || "Le mail n'a pas été écarté."),
   });
-  const occupe = envoyer.isPending || ecarter.isPending;
+  // « Ne plus le contacter » (14 déc. 2026, Jules) : confirmé d'un second clic ; ni relance, ni mail, ni programme ensuite.
+  const [confirmerStop, setConfirmerStop] = useState(false);
+  const stop = useMutation({
+    mutationFn: () => base44.request("POST", "/api/prospection/relances/ne-plus-contacter", { body: { agent_id: carte.agent_id, mail_id: t.id } }),
+    onSuccess: () => { setConfirmerStop(false); finir(`${carte.nom || "L'agent"} ne sera plus contacté`); },
+    onError: (e) => toast.error(e?.message || "Ce n'est pas enregistré."),
+  });
+  const occupe = envoyer.isPending || ecarter.isPending || stop.isPending;
   useEffect(() => {
     if (!raccourcis) return undefined;
     const clavier = (e) => {
       if (dansUnChamp(e) || e.metaKey || e.ctrlKey || e.altKey || occupe) return;
-      if (e.key === "Enter") { e.preventDefault(); envoyer.mutate(); }
+      if (e.key === "Enter") { e.preventDefault(); if (!restantes.length) envoyer.mutate(); }
       if (e.key.toLowerCase() === "p") { e.preventDefault(); onPasser(); }
     };
     window.addEventListener("keydown", clavier);
     return () => window.removeEventListener("keydown", clavier);
-  }, [raccourcis, occupe, onPasser, t, change]);
+  }, [raccourcis, occupe, onPasser, t, change, restantes.length]);
   // {signature} devient le nom de l'analyste à l'envoi (prospection/mails.js) : caché du texte, rappelé dessous.
   const signe = /\{signature\}/.test(String(t.corps || ""));
   const visible = String(t.corps || "").replace(/\s*\{signature\}\s*$/, "");
@@ -554,11 +565,20 @@ function MailDuJour({ carte, brouillon, onFini, onPasser, raccourcis = true }) {
           className="w-full resize-y border-0 bg-transparent p-0 pt-1 text-[14.5px] leading-[1.6] text-craie outline-none max-md:text-[16px]" />
         {signe && <span className="text-[12.5px] text-brume">+ ta signature</span>}
       </div>
+      <AccoladesAFinir restantes={restantes} appel={carte.dernier_appel} />
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <button type="button" onClick={() => ecarter.mutate()} disabled={occupe} className="inline-flex h-10 items-center rounded-full px-3 text-[13.5px] text-ardoise hover:text-encre disabled:opacity-40" style={TRANSPARENT}>Écarter ce mail</button>
+        <div className="flex flex-wrap items-center gap-1">
+          <button type="button" onClick={() => ecarter.mutate()} disabled={occupe} className="inline-flex h-10 items-center rounded-full px-3 text-[13.5px] text-ardoise hover:text-encre disabled:opacity-40" style={TRANSPARENT}>Écarter ce mail</button>
+          {carte.agent_id && (confirmerStop
+            ? <span className="inline-flex items-center gap-1">
+                <button type="button" onClick={() => stop.mutate()} disabled={occupe} className="inline-flex h-10 items-center rounded-full px-3 text-[13.5px] text-alerte disabled:opacity-40" style={TRANSPARENT}>{stop.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}Oui, ne plus le contacter</button>
+                <button type="button" onClick={() => setConfirmerStop(false)} disabled={occupe} className="inline-flex h-10 items-center rounded-full px-3 text-[13.5px] text-ardoise hover:text-encre" style={TRANSPARENT}>Non</button>
+              </span>
+            : <button type="button" onClick={() => setConfirmerStop(true)} disabled={occupe} className="inline-flex h-10 items-center rounded-full px-3 text-[13.5px] text-ardoise hover:text-alerte disabled:opacity-40" style={TRANSPARENT}>Ne plus le contacter</button>)}
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           {onPasser && <button type="button" onClick={onPasser} disabled={occupe} className="k-btn k-btn--secondaire inline-flex h-10 items-center gap-1.5 px-4 disabled:opacity-40"><ChevronRight className="h-4 w-4" />Passer{raccourcis && <Touche>P</Touche>}</button>}
-          <button type="button" onClick={() => envoyer.mutate()} disabled={occupe || !t.a || !t.objet} className="k-btn k-btn--principal inline-flex h-10 items-center gap-1.5 px-5 disabled:opacity-40">
+          <button type="button" onClick={() => envoyer.mutate()} disabled={occupe || !t.a || !t.objet || restantes.length > 0} className="k-btn k-btn--principal inline-flex h-10 items-center gap-1.5 px-5 disabled:opacity-40">
             {envoyer.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />}Envoyer{raccourcis && <Touche>Entrée</Touche>}
           </button>
         </div>
@@ -578,6 +598,7 @@ function AvecLui({ carte, cartes, recap }) {
   return (
     <aside className="flex min-h-0 min-w-0 flex-col gap-5 p-5" aria-label="Ta journée et l'historique">
       <TaJournee cartes={cartes} recap={recap} complet={sansEchange} />
+      {carte.agent_id && <div className="border-t border-trait pt-4"><SesDerniersMails fil={fil} chargement={isLoading} prenom={prenom} /></div>}
       <div className="flex min-h-0 flex-col gap-3 border-t border-trait pt-4">
         <div className="flex items-baseline justify-between gap-2">
           <span className="text-[12.5px] text-brume">Avec {prenom}</span>
@@ -745,9 +766,8 @@ export default function Relances() {
         </div>
       )}
       {vue === "relances" && mode === "mails" && <Aujourdhui />}
-      {/* Garder le contact (13 déc. 2026, Jules : « uniquement lorsqu'on va dans le mode Relation ; sinon trop de pop-up à
-          l'arrivée », mode renommé Appels le 14 déc.) : les 5 relances par mail du jour, aux admins hors Paul, une fois par visite. */}
-      {vue === "relances" && mode === "appels" && <GarderContact />}
+      {/* Garder le contact RETIRÉ (14 déc. 2026, Jules : « je ne veux plus de cette pop-up ») : plus rien ne
+          l'ouvre ; le composant et le serveur sont gardés (src/components/dashboard/GarderContact.jsx). */}
       {/* La fiche (agent, client, bien), au centre, comme dans le CRM. */}
       <FicheDossierHote cote="centre" />
     </div>

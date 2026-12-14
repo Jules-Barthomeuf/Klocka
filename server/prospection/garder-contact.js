@@ -13,7 +13,7 @@ import { Records } from '../db.js';
 import * as J from '../emailing/journal.js';
 import { destinataireGarde, adresseDeTest, jourParis } from '../emailing/envoi.js';
 import { ligneRecherche, signatureDe } from '../emailing/programmes.js';
-import { MODELES_PROPOSES, variablesRelance, remplirModele } from './modele-relance.js';
+import { MODELES_PROPOSES, variablesRelance, remplirModele, dernierAppelJoint, accoladesRestantes } from './modele-relance.js';
 import { SANS_RELANCES, dernierContactDe } from './niveaux.js';
 import { prenomEtNom } from '../offres-signature.js';
 
@@ -22,19 +22,22 @@ export const SANS_CONTACT_JOURS = 30;
 export const PASSE_JOURS = 60;
 const ENTITE = 'GarderContact';
 const MODELE = 'ModeleRelanceMail';
+// Les modèles proposés qu'une personne a supprimés de sa liste (14 déc. 2026, Jules : « on doit pouvoir supprimer un modèle
+// qu'on veut ») : une ligne par personne, la liste des clés retirées. Les propositions restent pour les autres.
+const RETIRES = 'ModeleRelanceRetire';
 const JOUR = 864e5;
 const RESIDENTIEL = /r[ée]sidenti/i;
 
 /** Les variables d'un agent pour le modèle : son prénom (sinon celui du nom complet, « Geoffrey DUHAYON »), sa ville, nos
  *  recherches dans sa ville, la signature de l'analyste. */
-export function variablesAgent(f, { clients = [], signature = {} } = {}) {
+export function variablesAgent(f, { clients = [], signature = {}, appel = null } = {}) {
   const prenom = String(f?.prenom || '').trim() || prenomEtNom(f?.nom || '').prenom;
-  return variablesRelance({ prenom, ville: f?.ville, recherches: clients.map(ligneRecherche), analyste: signature.analyste, telephone: signature.telephone });
+  return variablesRelance({ prenom, ville: f?.ville, recherches: clients.map(ligneRecherche), analyste: signature.analyste, telephone: signature.telephone, appel });
 }
 
 /** Le mail d'un agent : son modèle rempli (le premier proposé tant que la personne n'a pas enregistré le sien). */
-export function mailGarderContact(f, { clients = [], signature = {}, modele = MODELES_PROPOSES[0] } = {}) {
-  return remplirModele(modele, variablesAgent(f, { clients, signature }));
+export function mailGarderContact(f, { clients = [], signature = {}, modele = MODELES_PROPOSES[0], appel = null } = {}) {
+  return remplirModele(modele, variablesAgent(f, { clients, signature, appel }));
 }
 
 /** Le modèle enregistré d'une personne, ou null. */
@@ -53,6 +56,34 @@ export function enregistrerModele(user, { objet, texte }) {
   const champs = { email, objet: o, texte: t, le: new Date().toISOString() };
   if (vu) Records.update(MODELE, vu.id, champs); else Records.create(MODELE, champs);
   return { ok: true, modele: { objet: o, texte: t } };
+}
+
+/** Les modèles proposés que la personne n'a pas supprimés. */
+export function propositionsDe(email) {
+  const retires = Records.list(RETIRES).find((x) => x.email === J.norm(email))?.cles || [];
+  return MODELES_PROPOSES.filter((m) => !retires.includes(m.cle));
+}
+
+/** « Supprimer » un modèle de sa liste : le sien (« mien ») est effacé, un modèle proposé est retiré pour elle seule. Le
+ *  dernier qui reste ne se supprime pas : il en faut un pour écrire les relances. */
+export function supprimerModele(user, { cle }) {
+  if (!concerne(user)) throw Object.assign(new Error('Réservé aux analystes.'), { status: 403 });
+  const email = J.norm(user.email);
+  const mien = Records.list(MODELE).find((x) => x.email === email);
+  const restants = propositionsDe(email);
+  const total = restants.length + (mien ? 1 : 0);
+  if (cle === 'mien') {
+    if (!mien) return { ok: true };
+    if (total <= 1) throw Object.assign(new Error('Garde au moins un modèle.'), { status: 400 });
+    Records.delete(MODELE, mien.id);
+    return { ok: true };
+  }
+  if (!restants.some((m) => m.cle === cle)) throw Object.assign(new Error('Ce modèle n\'existe pas.'), { status: 404 });
+  if (total <= 1) throw Object.assign(new Error('Garde au moins un modèle.'), { status: 400 });
+  const vu = Records.list(RETIRES).find((x) => x.email === email);
+  const cles = [...new Set([...(vu?.cles || []), cle])];
+  if (vu) Records.update(RETIRES, vu.id, { cles, le: new Date().toISOString() }); else Records.create(RETIRES, { email, cles, le: new Date().toISOString() });
+  return { ok: true };
 }
 
 /** Pure : le message précédent repris pour un autre agent, la salutation à son prénom. */
@@ -96,17 +127,23 @@ export async function mesRelancesMail(user, { maintenant = new Date() } = {}) {
   const demandes = Records.list('DemandeClient').filter((d) => d.active && d.visible !== false && !d.test);
   const signature = signatureDe(moi);
   const modele = modeleDe(moi);
-  const relances = candidats(moi, { maintenant }).slice(0, reste).map(({ f, mail, contact }) => {
+  const propositions = propositionsDe(moi);
+  const lot = candidats(moi, { maintenant }).slice(0, reste);
+  const ids = new Set(lot.map(({ f }) => f.id));
+  const appelsDe = new Map();
+  for (const x of Records.list('AppelAgent')) if (ids.has(x.agent_id)) appelsDe.set(x.agent_id, [...(appelsDe.get(x.agent_id) || []), x]);
+  const relances = lot.map(({ f, mail, contact }) => {
     const clients = f.ville ? clientsDeLaZone(demandes, f.ville, { limite: 20 }).filter((c) => !c.ailleurs) : [];
+    const appel = dernierAppelJoint(appelsDe.get(f.id) || []);
     return {
       id: f.id, nom: f.nom || [f.prenom, f.nom_famille].filter(Boolean).join(' ') || mail, prenom: f.prenom || prenomEtNom(f.nom || '').prenom,
       agence: String(f.agence || '').replace(/\s*\([^)]*\)\s*$/, '') || null, ville: f.ville || null, photo: f.photo || null,
-      email: mail, dernier_contact: contact, vars: variablesAgent(f, { clients, signature }),
-      ...mailGarderContact(f, { clients, signature, modele: modele || MODELES_PROPOSES[0] }),
+      email: mail, dernier_contact: contact, vars: variablesAgent(f, { clients, signature, appel }), appel,
+      ...mailGarderContact(f, { clients, signature, appel, modele: modele || propositions[0] || MODELES_PROPOSES[0] }),
     };
   });
   const precedent = Records.list(ENTITE).filter((x) => x.par === moi && x.action === 'envoye' && x.texte).sort((a, b) => String(b.le).localeCompare(String(a.le)))[0];
-  return { ok: true, concerne: true, par_jour: PAR_JOUR, faits, reste, relances, modele, propositions: MODELES_PROPOSES, precedent: precedent ? { objet: precedent.objet, texte: precedent.texte } : null };
+  return { ok: true, concerne: true, par_jour: PAR_JOUR, faits, reste, relances, modele, propositions, precedent: precedent ? { objet: precedent.objet, texte: precedent.texte } : null };
 }
 
 /** Envoie la relance par la boîte Gmail de la personne, puis la note sur la fiche de l'agent. */
@@ -118,6 +155,8 @@ export async function envoyerRelanceMail(user, { agent_id, objet, texte }, { env
   const mail = J.norm((f.emails || [])[0] || f.email);
   const o = String(objet || '').trim(), t = String(texte || '').trim();
   if (!o || !t) throw Object.assign(new Error('Il manque l\'objet ou le texte.'), { status: 400 });
+  const reste = accoladesRestantes(o, t);
+  if (reste.length) throw Object.assign(new Error(`À compléter avant l'envoi : ${reste.join(', ')}`), { status: 400 });
   if (!J.peutEcrire(mail, { nature: 'prospection' }).ok) throw Object.assign(new Error('Cet agent ne veut plus recevoir de mails.'), { status: 400 });
   // Hors de Render, le mail ne part jamais chez l'agent : il revient à la personne, l'objet préfixé (envoi.js).
   const garde = destinataireGarde(mail, adresseDeTest(moi));

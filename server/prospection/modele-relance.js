@@ -4,7 +4,10 @@
 // Pur, sans base : lu aussi par l'écran pour remplir le modèle pendant qu'on l'écrit.
 //
 // Les mots entre accolades se remplissent pour chaque agent : {prénom}, {à ville}, {recherches} (une phrase),
-// {liste des recherches} (une ligne par recherche) et {signature}.
+// {liste des recherches} (une ligne par recherche) et {signature}. Depuis le 14 déc. 2026 (Jules, sur un vrai essai : « ça
+// devrait remplir les champs ») : {ville}, {mois} (le mois du dernier appel où on l'a eu), {analyste} (le prénom de qui
+// envoie). Ce qu'on ne sait pas reste entre accolades, et l'écran bloque l'envoi tant qu'il en reste : {détail de l'appel}
+// s'écrit à la main, le résumé de l'appel affiché à côté. Le nom se lit avant un « : » ({détail de l'appel : ex. …}).
 
 const SIGNE = '\n\nBien à vous,\n{signature}';
 
@@ -28,10 +31,15 @@ export const MODELES_PROPOSES = [
 ];
 
 /** Pure : ce qui remplit les accolades pour un agent. `clients` : les lignes des recherches de sa zone. */
-export function variablesRelance({ prenom = '', ville = '', recherches = [], analyste = '', telephone = '' } = {}) {
+export function variablesRelance({ prenom = '', ville = '', recherches = [], analyste = '', telephone = '', appel = null, maintenant = new Date() } = {}) {
   const v = String(ville || '').trim();
   const n = recherches.length;
+  const mois = moisDe(appel?.le, maintenant);
+  const prenomAnalyste = String(analyste || '').trim().split(/\s+/)[0] || '';
   return {
+    ...(v ? { ville: v } : {}),
+    ...(mois ? { mois } : {}),
+    ...(prenomAnalyste ? { analyste: prenomAnalyste } : {}),
     'prénom': String(prenom || '').trim(),
     'à ville': v ? `à ${v}` : 'dans votre secteur',
     recherches: n
@@ -42,10 +50,36 @@ export function variablesRelance({ prenom = '', ville = '', recherches = [], ana
   };
 }
 
+const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+
+/** Pure : « octobre », ou « octobre 2025 » si ce n'est pas l'année en cours ; null sans date. */
+export function moisDe(iso, maintenant = new Date()) {
+  const d = iso ? new Date(iso) : null;
+  if (!d || Number.isNaN(d.getTime())) return null;
+  return d.getFullYear() === maintenant.getFullYear() ? MOIS[d.getMonth()] : `${MOIS[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+/** Pure : le dernier appel où on a eu l'agent (ni répondeur, ni sans réponse, ni numéro faux), { le, resume }, ou null. */
+export function dernierAppelJoint(appels = []) {
+  const joint = appels.filter((x) => x?.le && !x.essai && (!x.etat || x.etat === 'valide') && !['pas_de_reponse', 'repondeur', 'invalide'].includes(x.issue))
+    .sort((a, b) => String(b.le).localeCompare(String(a.le)))[0];
+  return joint ? { le: joint.le, resume: String(joint.resume || '').trim() || null } : null;
+}
+
+/** Le nom d'une accolade : ce qui précède un « : », sans majuscule ({Ville}, {détail de l'appel : ex. …}). */
+const nomDeCle = (k) => String(k).split(':')[0].trim().toLowerCase();
+
+/** Pure : les accolades qui restent dans un texte (sauf {signature}, posée à l'envoi), sans doublon. */
+export function accoladesRestantes(...textes) {
+  const vus = new Set();
+  for (const t of textes) for (const m of String(t || '').matchAll(/\{([^{}]+)\}/g)) if (nomDeCle(m[1]) !== 'signature') vus.add(`{${m[1]}}`);
+  return [...vus];
+}
+
 /** Pure : le modèle rempli. Sans prénom, « Bonjour {prénom}, » devient « Bonjour, ». */
 export function remplirModele({ objet = '', texte = '' }, vars) {
   const r = (s) => String(s || '')
     .replace(/Bonjour \{prénom\}/g, vars['prénom'] ? `Bonjour ${vars['prénom']}` : 'Bonjour')
-    .replace(/\{([^{}]+)\}/g, (tout, k) => (k in vars ? vars[k] : tout));
+    .replace(/\{([^{}]+)\}/g, (tout, k) => (k in vars ? vars[k] : nomDeCle(k) in vars ? vars[nomDeCle(k)] : tout));
   return { objet: r(objet).replace(/\s+/g, ' ').trim(), texte: r(texte).replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim() };
 }

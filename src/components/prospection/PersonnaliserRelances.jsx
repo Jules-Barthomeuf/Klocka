@@ -22,7 +22,8 @@ export function useCanevas() {
   return q.data?.canevas || PROPOSES;
 }
 
-const VARIABLES = [["{prénom}", "son prénom"], ["{à ville}", "« à Nancy », ou « dans votre secteur »"], ["{recherches}", "nos recherches en une phrase"], ["{liste des recherches}", "une ligne par recherche"], ["{signature}", "ta signature"]];
+const VARIABLES = [["{prénom}", "son prénom"], ["{à ville}", "« à Nancy », ou « dans votre secteur »"], ["{recherches}", "nos recherches en une phrase"], ["{liste des recherches}", "une ligne par recherche"], ["{ville}", "« Nancy »"], ["{mois}", "le mois du dernier appel où tu l'as eu"], ["{analyste}", "ton prénom"], ["{signature}", "ta signature"]];
+// Toute autre accolade ({détail de l'appel}…) reste à écrire à la main : l'envoi est bloqué tant qu'il en reste (14 déc. 2026).
 const cleDe = (c) => c.id || `p:${c.cle}`;
 const CHAMP = "w-full rounded-[12px] border-0 bg-relief px-3.5 py-2.5 text-encre outline-none placeholder:text-brume focus:bg-encre/[0.1]";
 

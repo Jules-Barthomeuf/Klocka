@@ -89,3 +89,14 @@ test('au-delà de 90 jours, la visite et son écran s\'effacent', () => {
   assert.ok(V.purger({ maintenant: loin }) >= 1);
   assert.equal(V.lireEcran(v.id), null);
 });
+
+test("Arrivée d'un client : le titre dit ce qu'il regarde, le lien ouvre son écran dans la Ruche (13 déc. 2026)", () => {
+  const titre = (id) => (id === 'p1' ? 'Macsf - Lorient' : null);
+  assert.equal(V.titreArrivee('Loïc Grange', '/Projet?id=p1', titre), 'Loïc Grange regarde « Macsf - Lorient »');
+  assert.equal(V.titreArrivee('Loïc Grange', '/Projet?id=inconnu', titre), 'Loïc Grange regarde un projet');
+  assert.equal(V.titreArrivee('Loïc Grange', '/SimulateurRentabilite?projet=p1', titre), 'Loïc Grange est sur le simulateur');
+  assert.equal(V.titreArrivee('Loïc Grange', '/Comparateur', titre), 'Loïc Grange compare ses projets');
+  assert.equal(V.titreArrivee('Loïc Grange', '', titre), 'Loïc Grange est sur Klocka');
+  assert.ok(!V.titreArrivee('Loïc Grange', '/Projet', titre).includes('undefined'));
+  assert.equal(V.lienArrivee('Loic@Exemple.fr'), '/Dashboard?vue=ruche&client=loic%40exemple.fr&ecran=1');
+});

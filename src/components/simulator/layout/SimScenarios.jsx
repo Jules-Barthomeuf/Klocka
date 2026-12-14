@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from "react";
+import { calculerTableauAnnuel } from "@/components/simulator/CalculFinancier";
 
 // Négociation en % de baisse sur le prix négocié FAI.
 // On recalcule un jeu d'indicateurs clés pour chaque niveau afin de comparer l'impact.
@@ -12,6 +13,8 @@ function PMT(rate, nper, pv) {
 
 // Recalcul allégé des indicateurs clés en fonction d'un prix négocié donné.
 // Reprend la même logique de coûts que la page principale (droits, fees, frais, crédit, revente).
+const pourcent = (v) => (v == null ? "–" : `${String(v).replace(".", ",")} %`);
+
 function computeScenario(params, prixNegocie) {
   const {
     prixBienFAI, apport: apportBase, prixBienNegocieRef,
@@ -51,7 +54,14 @@ function computeScenario(params, prixNegocie) {
   }
 
   const margeBrute = prixVenteNet - prixRevient;
-  const rendementBrut = prixRevient > 0 ? loyerInitialHTHC / prixRevient * 100 : 0;
+  // Le rendement moyen (14 déc. 2026, Jules : « dans Négociation, afficher le rendement moyen, pas le rendement brut à
+  // l'année 1 ») : le même que la case « Rendement net » du simulateur (moyenne des rendements nets annuels jusqu'à la
+  // revente), recalculé au prix négocié avec le même apport proportionnel.
+  let rendementMoyen = null;
+  try {
+    const r = Number(calculerTableauAnnuel({ ...params, prixBienNegocie: prixNegocie, apport }).indicateurs.rendementLocatifGlobalNet);
+    rendementMoyen = Number.isFinite(r) ? r : null;
+  } catch { rendementMoyen = null; }
   const patrimoineNet = prixVenteNet - capitalRestant;
   const creationRichesse = prixVenteNet - capitalRestant - apport;
 
@@ -61,7 +71,7 @@ function computeScenario(params, prixNegocie) {
     apport,
     montantEmprunt: Math.round(montantEmprunt),
     echeanceMensuelle: Math.round(echeanceMensuelle),
-    rendementBrut: rendementBrut.toFixed(2),
+    rendementMoyen: rendementMoyen == null ? null : rendementMoyen.toFixed(1),
     prixVenteNet: Math.round(prixVenteNet),
     margeBrute: Math.round(margeBrute),
     patrimoineNet: Math.round(patrimoineNet),
@@ -142,7 +152,7 @@ export default function SimScenarios({ params, formatCurrency, selectedNiveau, o
             <StatCell label="Apport estimé" value={formatCurrency(selected.data.apport)} />
             <StatCell label="Montant emprunté" value={formatCurrency(selected.data.montantEmprunt)} />
             <StatCell label="Échéance par mois" value={formatCurrency(selected.data.echeanceMensuelle)} />
-            <StatCell label="Rendement brut" value={`${String(selected.data.rendementBrut).replace(".", ",")} %`} highlight />
+            <StatCell label={`Rendement moyen sur ${params.anneeRevente} ans`} value={pourcent(selected.data.rendementMoyen)} highlight />
             <StatCell label="Prix de vente net" value={formatCurrency(selected.data.prixVenteNet)} />
             <StatCell label="Marge brute à la revente" value={formatCurrency(selected.data.margeBrute)} highlight />
           </div>
@@ -158,7 +168,7 @@ export default function SimScenarios({ params, formatCurrency, selectedNiveau, o
                 <th className="px-[22px] pb-2.5 pt-4 text-left font-normal">Négociation</th>
                 <th className="px-[22px] pb-2.5 pt-4 text-right font-normal">Prix négocié</th>
                 <th className="px-[22px] pb-2.5 pt-4 text-right font-normal">Prix de revient</th>
-                <th className="px-[22px] pb-2.5 pt-4 text-right font-normal">Rendement brut</th>
+                <th className="px-[22px] pb-2.5 pt-4 text-right font-normal">Rendement moyen</th>
                 <th className="px-[22px] pb-2.5 pt-4 text-right font-normal">Marge brute</th>
               </tr>
             </thead>
@@ -171,7 +181,7 @@ export default function SimScenarios({ params, formatCurrency, selectedNiveau, o
                     <td className="px-[22px] py-3 text-encre">{s.niveau ? `−${s.niveau} %` : "0 %"}</td>
                     <td className="px-[22px] py-3 text-right font-titre tabular-nums text-encre">{formatCurrency(s.data.prixNegocie)}</td>
                     <td className="px-[22px] py-3 text-right font-titre tabular-nums text-encre">{formatCurrency(s.data.prixRevient)}</td>
-                    <td className="px-[22px] py-3 text-right font-titre tabular-nums text-encre">{String(s.data.rendementBrut).replace(".", ",")} %</td>
+                    <td className="px-[22px] py-3 text-right font-titre tabular-nums text-encre">{pourcent(s.data.rendementMoyen)}</td>
                     <td className="px-[22px] py-3 text-right font-titre tabular-nums text-encre">{formatCurrency(s.data.margeBrute)}</td>
                   </tr>
                 );

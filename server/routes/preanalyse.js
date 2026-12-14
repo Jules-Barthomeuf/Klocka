@@ -361,6 +361,28 @@ export function monterPreanalyse(app) {
     ok(res, { photo: null });
   }));
 
+  // Des images ajoutées à la source (14 déc. 2026, Jules : « dans la fiche du bien, dans Source, on peut rajouter des images
+  // si on veut ; ça ne relance pas la pré-analyse ») : gardées à côté de la fiche d'origine, sans rien lire ni analyser.
+  app.post('/api/preanalyse/dossiers/:dealId/source-images', upload.array('fichiers', 20), wrap((req, res) => {
+    const brut = Records.findBy('Deal', 'deal_id', req.params.dealId);
+    if (!brut) return res.status(404).json({ error: 'Dossier introuvable' });
+    const images = (req.files || []).filter((f) => /^image\/(jpeg|png|webp|gif|heic|heif)$/.test(f.mimetype || ''));
+    if (!images.length) return res.status(400).json({ error: 'Des images : JPEG, PNG ou WebP.' });
+    const qui = currentUser(req)?.email || null;
+    const le = new Date().toISOString();
+    const source_images = [...(brut.source_images || []), ...images.map((f) => ({ url: `/uploads/${f.filename}`, nom: String(f.originalname || 'Image').slice(0, 120), par: qui, le }))].slice(-60);
+    Records.update('Deal', brut.id, { source_images });
+    ajouterSuiviDeal(Records.get('Deal', brut.id), { type: 'source_images', detail: `${images.length} image${images.length > 1 ? 's' : ''} ajoutée${images.length > 1 ? 's' : ''} à la source` }, currentUser(req));
+    ok(res, { source_images });
+  }));
+  app.post('/api/preanalyse/dossiers/:dealId/source-images/retirer', wrap((req, res) => {
+    const brut = Records.findBy('Deal', 'deal_id', req.params.dealId);
+    if (!brut) return res.status(404).json({ error: 'Dossier introuvable' });
+    const source_images = (brut.source_images || []).filter((x) => x.url !== String(req.body?.url || ''));
+    Records.update('Deal', brut.id, { source_images });
+    ok(res, { source_images });
+  }));
+
   // Les étapes du dossier validées à la main (21 oct. 2026, Jules) : valider l'étape n valide aussi celles d'avant.
   app.post('/api/preanalyse/dossiers/:dealId/frise', wrap((req, res) => {
     const brut = Records.findBy('Deal', 'deal_id', req.params.dealId);

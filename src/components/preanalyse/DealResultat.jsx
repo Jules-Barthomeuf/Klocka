@@ -772,8 +772,61 @@ function AvisEtSource({ dossier, apercu = false, onOuvrirSource }) {
             <span className="max-w-[160px] truncate text-[12.5px] text-ardoise group-hover:text-encre">{nom}</span>
           </button>
         ) : <span className="text-[12.5px] text-brume">Aucune source gardée</span>}
+        {dossier?.deal_id && <ImagesSource dossier={dossier} apercu={apercu} />}
       </div>
     </section>
+  );
+}
+
+// Des images ajoutées à la source (14 déc. 2026, Jules : « on peut rajouter des images si on veut ; ça ne relance pas
+// la pré-analyse ») : des vignettes sous la fiche, un clic l'ouvre en grand, la croix au survol la retire.
+function ImagesSource({ dossier, apercu }) {
+  const queryClient = useQueryClient();
+  const champ = React.useRef(null);
+  const [images, setImages] = useState(dossier.source_images || []);
+  const [envoi, setEnvoi] = useState(false);
+  useEffect(() => { setImages(dossier.source_images || []); }, [dossier.source_images]);
+  const rafraichir = () => queryClient.invalidateQueries({ predicate: (q) => String(q.queryKey?.[0] || "").startsWith("preanalyse") });
+  const ajouter = async (fichiers) => {
+    if (!fichiers?.length) return;
+    setEnvoi(true);
+    try {
+      const corps = new FormData();
+      for (const f of fichiers) corps.append("fichiers", f);
+      const r = await fetch(`/api/preanalyse/dossiers/${dossier.deal_id}/source-images`, { method: "POST", body: corps, credentials: "include" });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || "Images non ajoutées");
+      setImages(j.source_images || []);
+      rafraichir();
+    } catch (e) { toast.error(e?.message || "Images non ajoutées"); } finally { setEnvoi(false); if (champ.current) champ.current.value = ""; }
+  };
+  const retirer = (url) => {
+    const avant = images;
+    setImages(images.filter((x) => x.url !== url));
+    base44.request("POST", `/api/preanalyse/dossiers/${dossier.deal_id}/source-images/retirer`, { body: { url } }).then(rafraichir)
+      .catch((e) => { setImages(avant); toast.error(e?.message || "Image non retirée"); });
+  };
+  return (
+    <div className="flex w-full flex-col gap-2">
+      {images.length > 0 && (
+        <div className="grid grid-cols-3 gap-1.5">
+          {images.map((x) => (
+            <span key={x.url} className="group relative block aspect-square overflow-hidden rounded-[6px] bg-relief">
+              <a href={x.url} target="_blank" rel="noreferrer" title={x.nom}><img src={x.url} alt={x.nom} loading="lazy" className="h-full w-full object-cover" /></a>
+              {!apercu && <button type="button" onClick={() => retirer(x.url)} aria-label={`Retirer ${x.nom}`} title="Retirer" className="absolute right-0.5 top-0.5 hidden h-5 w-5 place-items-center rounded-full bg-fond/80 text-encre group-hover:grid"><X className="h-3 w-3" /></button>}
+            </span>
+          ))}
+        </div>
+      )}
+      {!apercu && (
+        <>
+          <button type="button" disabled={envoi} onClick={() => champ.current?.click()} className="self-center text-[12.5px] text-ardoise underline-offset-2 hover:text-encre hover:underline disabled:opacity-50" style={{ background: "transparent" }}>
+            {envoi ? "Ajout…" : "+ Ajouter des images"}
+          </button>
+          <input ref={champ} type="file" accept="image/*" multiple className="hidden" onChange={(e) => ajouter([...(e.target.files || [])])} />
+        </>
+      )}
+    </div>
   );
 }
 
@@ -1570,7 +1623,9 @@ export function CarteLot({ lot, dossier, onSaisie, onRefresh, enCours, apercu = 
                 // « mets Voir la fiche et tout dans la même carte que les trucs Maps ; Calculatrice écrit, pas juste l'icône »),
                 // à la place de l'interrupteur Fiche / Tableau ; la pilule Projet à leur droite (11 nov. 2026).
                 <>
-                  {boutonFicheSource(dossier) && (
+                  {/* Plus de « Voir la fiche » quand la carte Source est en haut (14 déc. 2026, Jules : « enlever le truc source
+                      sous le tableau, elle y est déjà en haut ») : on l'ouvre par sa vignette. */}
+                  {boutonFicheSource(dossier) && !dossier?.deal_id && (
                     // Les boutons en verre de l'en-tête de la Pré-analyse (5 déc. 2026, Jules : « dans Bien et contexte, Voir la
                     // fiche et Calculatrice doivent avoir le bon style ») : `k-btn--verre`, l'icône devant le mot.
                     <button type="button" onClick={() => setFicheOuverte(true)} aria-expanded={ficheOuverte}

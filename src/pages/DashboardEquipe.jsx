@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { useTourOuvert } from "@/components/TourDuJour";
 import { createPortal } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowRight, ChartNoAxesColumnIncreasing, Check, LayoutDashboard, Orbit, Phone, Users, X } from "lucide-react";
+import { ArrowRight, ChartNoAxesColumnIncreasing, Check, LayoutDashboard, Maximize2, Orbit, Phone, Users, X } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { createPageUrl } from "@/utils";
 import { ouvrirFiche } from "@/lib/fiche-dossier";
@@ -62,7 +63,7 @@ function FicheDeal({ cle, data, onFermer }) {
 const useTransactions = () => useQuery({ queryKey: ["suivi-transactions", ""], queryFn: () => base44.request("GET", "/api/suivi-transactions"), staleTime: 60_000, retry: false });
 
 /** Une fenêtre par-dessus la page, au dessin de la fiche d'une transaction ; Échap ou un clic à côté la ferme. */
-function Fenetre({ titre, sous = null, onFermer, large = false, children }) {
+function Fenetre({ titre, sous = null, onFermer, large = false, plein = false, children }) {
   useEffect(() => {
     const echap = (e) => { if (e.key === "Escape") onFermer(); };
     window.addEventListener("keydown", echap);
@@ -72,7 +73,7 @@ function Fenetre({ titre, sous = null, onFermer, large = false, children }) {
     <div className="fixed inset-0 z-[70] grid place-items-center p-4 max-md:p-0" role="presentation">
       <div className="absolute inset-0 bg-fond/50 backdrop-blur-[6px]" onClick={onFermer} aria-hidden />
       <div role="dialog" aria-modal="true" aria-label={titre} style={{ background: "var(--k-verre-epais)" }}
-        className={`k-verre k-entree relative flex max-h-[88vh] w-full flex-col overflow-hidden shadow-[0_30px_80px_rgb(0_0_0/0.45)] max-md:h-full max-md:max-h-none max-md:rounded-none ${large ? "max-w-[1280px]" : "max-w-[860px]"}`}>
+        className={`k-verre k-entree relative flex w-full flex-col overflow-hidden shadow-[0_30px_80px_rgb(0_0_0/0.45)] max-md:h-full max-md:max-h-none max-md:rounded-none ${plein ? "h-[94vh] max-h-[94vh] max-w-[98vw]" : `max-h-[88vh] ${large ? "max-w-[1280px]" : "max-w-[860px]"}`}`}>
         <div className="flex items-start gap-3 px-8 pb-3 pt-7 max-md:px-5">
           <div className="min-w-0 flex-1">
             <h2 className="m-0 font-titre text-[26px] font-medium leading-tight text-encre">{titre}</h2>
@@ -284,17 +285,32 @@ function Chiffres({ transactions, onDeal, objectif, onObjectif }) {
 }
 
 /** Le kanban des deals (12 déc. 2026, Jules : « à la place de Maintenant, le kanban ») : celui du Suivi, en compact. */
+// Le grand écran (13 déc. 2026, Jules : « un bouton grand écran en haut à droite du kanban, pour l'ouvrir en grand
+// directement ») : la même fenêtre que « Voir tous les deals », chaque colonne en entier.
 function Deals({ transactions, onDeal }) {
   const { data, isLoading } = transactions;
+  const [grand, setGrand] = useState(false);
+  const pret = data && data.configure !== false;
   const cartes = data?.cartes || [];
   // Les cinq étapes seulement : « Sans statut » reste dans le Suivi, où se range un deal mal saisi.
   const colonnes = data?.etapes || [];
   return (
     <section className="flex flex-col" aria-label="Les deals">
+      {pret && (
+        <div className="mb-2 flex justify-end">
+          <button type="button" onClick={() => setGrand(true)} className="k-pastille-ronde inline-flex items-center gap-1.5" title="Ouvrir le kanban en grand"><Maximize2 className="h-3.5 w-3.5" />Grand écran</button>
+        </div>
+      )}
       {isLoading && !data ? <p className="m-0 py-6 text-[14px] text-ardoise">Lecture des transactions dans Twenty…</p>
         : !data || data.configure === false ? <p className="m-0 py-6 text-[14px] text-ardoise">Twenty ne répond pas : les deals ne se lisent pas.</p>
         : <TableauTransactions compact colonnes={colonnes} cartes={cartes} parColonne={data.totaux?.par_colonne || {}} survol={null} zone={() => ({})} onGlisser={() => {}}
             onOuvrir={(c) => onDeal(`${c.objet}:${c.id}`)} onNouvelle={() => {}} />}
+      {grand && pret && (
+        <Fenetre plein titre="Les deals en cours" sous={`${data.totaux?.en_cours?.nombre ?? cartes.length} deals en cours · toutes les étapes, chaque colonne en entier`} onFermer={() => setGrand(false)}>
+          <TableauTransactions compact entier colonnes={colonnes} cartes={cartes} parColonne={data.totaux?.par_colonne || {}} survol={null} zone={() => ({})} onGlisser={() => {}}
+            onOuvrir={(c) => { setGrand(false); onDeal(`${c.objet}:${c.id}`); }} onNouvelle={() => {}} />
+        </Fenetre>
+      )}
     </section>
   );
 }
@@ -677,7 +693,9 @@ export default function DashboardEquipe() {
   const [question, setQuestion] = useState(false);
   const [voirPaliers, setVoirPaliers] = useState(false);
   const [plusTard, setPlusTard] = useState(() => { try { return sessionStorage.getItem(PLUS_TARD) === "1"; } catch { return false; } });
-  const aConfirmer = !!mien.data?.moi && !mien.data.moi.confirme && !plusTard;
+  // Le tour du jour d'abord (13 déc. 2026) : la question attend qu'il soit fermé, pour ne pas empiler deux fenêtres.
+  const tourOuvert = useTourOuvert();
+  const aConfirmer = !!mien.data?.moi && !mien.data.moi.confirme && !plusTard && !tourOuvert;
   const fermerQuestion = () => { setQuestion(false); setPlusTard(true); try { sessionStorage.setItem(PLUS_TARD, "1"); } catch { /* rien */ } };
   const titre = (
     <div className="flex min-w-0 flex-col items-center gap-4">

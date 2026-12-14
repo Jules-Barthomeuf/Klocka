@@ -685,6 +685,9 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
   const filDossier = dossier && nomEtape && (
     // Le nom de l'étape seul (5 déc. 2026, Jules : « j'aime pas KFC · Lyon 2e › Pré-analyse ; juste comme Tableau de bord en
     // haut à gauche ») : plus de pilule « Dossiers » ni de fil ; le dossier se quitte par Dossiers dans la barre.
+    // Le bouton qui ferme la barre des étapes passe sous le titre, à gauche (14 déc. 2026, Jules : « sous le titre, pas à
+    // droite, dans l'analyse, la préanalyse et partout ») : la même place à toutes les étapes du dossier.
+    <span className="flex min-w-0 flex-col items-start gap-1.5">
     <span className="flex min-w-0 items-center gap-2.5">
       {/* Le nom du dossier en tête, atténué, puis un chevron et la page (5 déc. 2026, Jules : « le titre du dossier en gris, un
           peu plus atténué, un petit triangle, puis le nom de la page ») ; même place, même taille. */}
@@ -694,12 +697,13 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
         <ChevronRight aria-hidden className="h-5 w-5 flex-none text-brume" strokeWidth={1.8} />
         <span className="min-w-0 truncate bg-clip-text pb-[0.08em] text-transparent" style={{ backgroundImage: "linear-gradient(180deg, rgb(var(--k-encre-rgb)) 28%, rgb(var(--k-encre-rgb) / var(--k-titre-fondu-etape, 0.3)) 88%)" }}>{nomEtape}</span>
       </h1>
-      <BoutonEtapes />
       {aRelancer && (
         <Badge className="bg-red-500/15 text-red-300 border-red-500/30 flex flex-none items-center gap-1">
           <Clock className="w-3 h-3" /> À relancer
         </Badge>
       )}
+    </span>
+    <span className="-ml-1.5"><BoutonEtapes /></span>
     </span>
   );
   // Les gestes de la Pré-analyse, en haut à droite (même maquette) : la fiche et la calculatrice s'ouvrent dans la carte

@@ -31,7 +31,12 @@ export default function BoiteSaisie({
   // sobre : sans halo, filet ni ombre, au fond et aux coins des cartes (k-verre-plein), comme le contexte de la vente
   // (27 nov. 2026, Jules : « le chat de feedback comme le contexte ; enlève aussi l'effet »).
   sobre = false,
+  // voile : au dessin de la colonne « Note » de l'assistant (14 déc. 2026, Jules, sur la page Feedback : « du même style
+  // que le champ notes ; il y a l'effet et le champ de texte est opaque ») : ni halo, ni ombre, ni bord, ni filet ; le fond
+  // en voile à 3 % (k-voile-carte) qui laisse voir la page.
+  voile = false,
 }) {
+  if (voile) sobre = true;
   const { className: classeConteneur = "", ...propsConteneur } = conteneur;
   // Même cadre que la connexion : la couche du dessous peint un filet constant
   // tout autour, et un dégradé conique qui tourne lentement fait courir une
@@ -52,7 +57,7 @@ export default function BoiteSaisie({
         />
       )}
     <div
-      className={`${lumiere || sobre ? "" : "k-aura-filet "}relative transition-colors ${lumiere ? "bg-fond rounded-[19px]" : sobre ? "k-saisie-chat k-verre-plein rounded-[16px]" : "bg-barre border border-trait rounded-[20px] focus-within:border-bord-vif [.glisse_&]:border-menthe"} ${className}`}
+      className={`${lumiere || sobre ? "" : "k-aura-filet "}relative transition-colors ${lumiere ? "bg-fond rounded-[19px]" : voile ? "k-voile-carte rounded-[16px]" : sobre ? "k-saisie-chat k-verre-plein rounded-[16px]" : "bg-barre border border-trait rounded-[20px] focus-within:border-bord-vif [.glisse_&]:border-menthe"} ${className}`}
     >
       <div className={compact ? "px-5 pt-3" : "px-7 max-md:px-5 pt-6"}>
         <textarea
@@ -67,7 +72,7 @@ export default function BoiteSaisie({
         />
         {sous}
       </div>
-      <div className={`flex items-center justify-between gap-4 border-t border-trait ${compact ? "px-4 py-2" : "px-7 max-md:px-5 py-4"}`}>
+      <div className={`flex items-center justify-between gap-4 ${voile ? "" : "border-t border-trait "}${compact ? "px-4 py-2" : "px-7 max-md:px-5 py-4"}`}>
         <div className="flex flex-wrap items-center gap-2 min-w-0 text-ardoise">{gauche}</div>
         {/* Le bouton d'envoi ne dit plus « Envoyer » : une flèche ronde, comme
             dans les chats qu'on connaît. Le libellé reste l'intitulé accessible. */}

@@ -34,11 +34,19 @@ export default function EcranDirect({ session, nom = "Le client", onFermer }) {
   const [present, setPresent] = useState(null);
 
   // L'écran du client tient dans la fenêtre : mis à l'échelle, jamais agrandi.
+  // Le 14 déc. 2026 (Jules : « en live, ça marche moyen », capture : la page décalée en bas à droite) : la feuille du
+  // lecteur « Revoir » (rrweb-player), chargée pour toute l'app dès qu'on a revu une visite, pousse `.replayer-wrapper`
+  // à left 50 % / top 50 % (son lecteur le recentre par sa propre transformation). Ici on le remet au coin, en dur, et
+  // la taille se relit aussi sur l'iframe quand l'événement de taille est passé avant nous.
   const ajuster = () => {
-    const d = dims.current;
     const b = boite.current;
     const enveloppe = scene.current?.querySelector(".replayer-wrapper");
-    if (!d || !b || !enveloppe) return;
+    if (!b || !enveloppe) return;
+    const cadre = enveloppe.querySelector("iframe");
+    if (!dims.current && cadre && Number(cadre.getAttribute("width")) > 0) dims.current = { width: Number(cadre.getAttribute("width")), height: Number(cadre.getAttribute("height")) };
+    const d = dims.current;
+    if (!d) return;
+    Object.assign(enveloppe.style, { position: "absolute", left: "0", top: "0", float: "none", margin: "0" });
     const k = Math.min(b.clientWidth / d.width, b.clientHeight / d.height, 1);
     enveloppe.style.transform = `scale(${k})`;
     enveloppe.style.transformOrigin = "top left";
@@ -71,8 +79,12 @@ export default function EcranDirect({ session, nom = "Le client", onFermer }) {
           setStatut("direct");
         }
         if (lecteur.current && r.segment === curseur.current.segment) {
-          for (const e of r.evenements || []) lecteur.current.addEvent(e);
+          for (const e of r.evenements || []) {
+            if (e.type === 4 && e.data?.width) dims.current = { width: e.data.width, height: e.data.height };
+            lecteur.current.addEvent(e);
+          }
           curseur.current.apres = r.dernier || curseur.current.apres;
+          requestAnimationFrame(ajuster);
         }
       } catch { /* le serveur redémarre : on relira */ }
     };

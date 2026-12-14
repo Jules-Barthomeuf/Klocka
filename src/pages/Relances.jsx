@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import GarderContact from "@/components/dashboard/GarderContact";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronLeft, ChevronRight, Loader2, Mail, MoreHorizontal, Phone, Search } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -724,8 +725,9 @@ export default function Relances() {
         {vue === "relances" && (
           // Les mêmes pastilles que « Personnaliser mes relances » (13 déc. 2026, Jules : « la même taille, pile pareil »).
           <span className="ml-2 flex gap-1.5" role="tablist" aria-label="Mode des relances">
-            {/* « Appels » renommé « Relation » (13 déc. 2026, Jules). */}
-            {[["appels", "Relation"], ["mails", "Mails"]].map(([m, mot]) => (
+            {/* La page s'appelle « Relation » dans le menu ; dedans, on fait soit des appels, soit des mails (14 déc. 2026,
+                Jules : « renomme relation en appels »). */}
+            {[["appels", "Appels"], ["mails", "Mails"]].map(([m, mot]) => (
               <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => changerMode(m)}
                 className={`k-pastille-ronde ${mode === m ? "" : "!text-ardoise hover:!text-encre"}`}>{mot}</button>
             ))}
@@ -743,6 +745,9 @@ export default function Relances() {
         </div>
       )}
       {vue === "relances" && mode === "mails" && <Aujourdhui />}
+      {/* Garder le contact (13 déc. 2026, Jules : « uniquement lorsqu'on va dans le mode Relation ; sinon trop de pop-up à
+          l'arrivée », mode renommé Appels le 14 déc.) : les 5 relances par mail du jour, aux admins hors Paul, une fois par visite. */}
+      {vue === "relances" && mode === "appels" && <GarderContact />}
       {/* La fiche (agent, client, bien), au centre, comme dans le CRM. */}
       <FicheDossierHote cote="centre" />
     </div>

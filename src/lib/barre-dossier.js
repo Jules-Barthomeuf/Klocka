@@ -28,7 +28,7 @@ export const MARGE_BARRE_DOSSIER = 24;
 export const ENTREES_DOSSIER = [
   { cle: "Dashboard", label: "Assistant" },
   { cle: "Analyse", label: "Dossiers" },
-  { cle: "Prospection", label: "Appels" },
+  { cle: "Prospection", label: "Relation" },
   { cle: "SimulateurRentabilite", label: "Simulateur" },
   { cle: "CRM", label: "Twenty CRM" },
 ];

@@ -1,11 +1,11 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUp, Loader2 } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/avis";
 import { useLocation, useNavigate } from "react-router-dom";
-import { ChartColumn, ChevronDown, CircleUser, Coins, Ellipsis, Lightbulb, LogOut, Mail, MapPin, Settings, ShieldCheck, UserRoundSearch } from "lucide-react";
+import { ChartColumn, ChevronDown, CircleUser, Coins, Ellipsis, Lightbulb, LogOut, Mail, MapPin, NotebookPen, Settings, ShieldCheck, UserRoundSearch } from "lucide-react";
 import { FenetreEnTantQue } from "@/components/auth/EnTantQue";
 import { usePersonnalisation } from "@/components/providers/PersonnalisationProvider";
 import { OPTIONS } from "@/lib/personnalisation";
@@ -18,7 +18,7 @@ import { GROUPE_PARAMETRES, masquesDe } from "@/lib/menu";
 // #apparence…) ; depuis le même jour, une rangée des seules entrées du Compte, et « Voir plus » vers les Paramètres. Les
 // sections suivent celles de la page, telles que la session des Paramètres les a posées le même jour.
 
-const ICONES = { profil: CircleUser, mails: Mail, agent: MapPin, habilitations: ShieldCheck, suivi: ChartColumn, feedback: Lightbulb };
+const ICONES = { profil: CircleUser, mails: Mail, agent: MapPin, habilitations: ShieldCheck, suivi: ChartColumn, feedback: Lightbulb, notes: NotebookPen };
 
 const initiales = (nom) => String(nom || "").trim().split(/[\s.@_-]+/).filter(Boolean).slice(0, 2).map((m) => m[0].toUpperCase()).join("") || "?";
 
@@ -44,6 +44,9 @@ export function entreesDuMenu({ user, vue }) {
     // Le Feedback (25 nov. 2026, Jules : « mets feedback dans la carte compte »). Statistiques est passée dans les onglets du
     // Suivi le 3 déc. 2026 (Jules : « Statistiques mets dans Suivi »).
     equipe && !fermees.includes("Monitoring") && ["suivi", "Suivi", "Monitoring", null],
+    // La Note dans la carte (14 déc. 2026, Jules : « truc notes dans la carte profil ») : la même note que la colonne
+    // épinglée de l'assistant (/api/fiche-dossier/brouillon), réservée à l'équipe comme elle.
+    equipe && ["notes", "Notes", null, null],
     // Toujours là : le champ s'ouvre dans la carte et envoie la remarque, sans passer par la page des remarques.
     ["feedback", "Feedback", equipe ? "AdminSuggestions" : "Feedback", null],
   ].filter(Boolean);
@@ -75,22 +78,77 @@ function ChampFeedback({ user, texte, setTexte, onEnvoye }) {
   });
   const pret = texte.trim().length > 0 && !envoyer.isPending;
   return (
-    // Hors de la carte, à gauche de l'entrée Feedback (3 déc. 2026, Jules : « la fenêtre de feedback qui s'ouvre, mets-la
-    // à gauche de Feedback en dehors de la card ») : une petite carte du même gris, à sa hauteur. Au téléphone, la carte
-    // du profil occupe déjà la largeur : le champ reste dessous, dans la carte.
-    <div className="k-verre-menu rounded-[16px] px-2.5 pb-2 pt-1 duration-150 animate-in fade-in sm:absolute sm:right-[calc(100%+20px)] sm:top-[-8px] sm:w-[300px] sm:p-2.5 sm:slide-in-from-right-1 max-sm:!shadow-none">
-      <div className="rounded-[12px] border border-trait px-3 pb-1.5 pt-2 transition-colors focus-within:border-bord-vif">
-        <textarea autoFocus value={texte} onChange={(e) => setTexte(e.target.value)} rows={3} placeholder="Une remarque, un bug, une idée…" aria-label="Votre remarque"
+    <CarteDeCote titre="Une remarque pour l'équipe">
+      {/* Le champ refait (14 déc. 2026, Jules : « pas le bon design pour le champ de texte ») : plus de cadre tracé, le fond
+          gris de la Note (k-voile-carte), le texte en 14,5 px ; l'envoi en rond plein (bg-encre) dès qu'il y a un mot. */}
+      <div className="k-voile-carte rounded-[16px]">
+        <textarea autoFocus value={texte} onChange={(e) => setTexte(e.target.value)} rows={4} placeholder="Une remarque, un bug, une idée…" aria-label="Votre remarque"
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (pret) envoyer.mutate(); } }}
-          className="block w-full resize-none border-0 bg-transparent p-0 text-[14px] leading-[1.45] text-encre outline-none placeholder:text-brume" style={{ background: "transparent" }} />
-        <div className="flex justify-end">
+          className="block w-full resize-none rounded-[16px] border-0 bg-transparent px-5 pb-1 pt-4 text-[14.5px] leading-[1.6] text-encre outline-none placeholder:text-brume max-sm:text-[16px]" style={{ background: "transparent" }} />
+        <div className="flex items-center justify-between gap-2 pb-2 pl-5 pr-2">
+          <span className="text-[12px] text-brume">Entrée pour envoyer</span>
           <button type="button" onClick={() => envoyer.mutate()} disabled={!pret} aria-label="Envoyer la remarque" title="Envoyer"
-            className="grid h-7 w-7 place-items-center rounded-full text-encre transition-colors hover:text-menthe disabled:opacity-30" style={{ background: "transparent" }}>
+            className="grid h-8 w-8 place-items-center rounded-full text-ardoise transition-colors enabled:bg-encre enabled:text-fond disabled:opacity-50" style={{ background: pret ? undefined : "transparent" }}>
             {envoyer.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ArrowUp className="h-4 w-4" strokeWidth={2} />}
           </button>
         </div>
       </div>
+    </CarteDeCote>
+  );
+}
+
+/**
+ * La petite carte posée à gauche d'une entrée (Feedback, Notes), hors de la carte du profil (3 déc. 2026, Jules) ; au
+ * téléphone, la carte du profil occupe déjà la largeur : elle reste dessous, dans la carte.
+ */
+function CarteDeCote({ titre, children }) {
+  return (
+    // Au dessin de la colonne « Note » de l'assistant (14 déc. 2026, Jules : « du même style que le champ notes ; là il y a
+    // l'effet et le champ de texte est opaque ») : le fond de la page, flouté, sans ombre, un liseré doux pour la détacher ;
+    // le champ en voile à 3 % (k-voile-carte), comme celui de la Note.
+    <div className="rounded-[20px] bg-fond/85 px-2.5 pb-2.5 pt-1 shadow-[inset_0_0_0_1px_var(--k-bord-doux)] backdrop-blur-[24px] duration-150 animate-in fade-in sm:absolute sm:right-[calc(100%+20px)] sm:top-[-8px] sm:w-[320px] sm:p-3 sm:slide-in-from-right-1">
+      <p className="m-0 mb-2.5 px-1 text-[15px] leading-[1.2] tracking-[-0.01em] text-encre">{titre}</p>
+      {children}
     </div>
+  );
+}
+
+/** La Note (14 déc. 2026) : le même texte que la colonne « Note » de l'assistant, enregistré une seconde après la frappe. */
+function ChampNote() {
+  const qc = useQueryClient();
+  const { data, isFetched } = useQuery({ queryKey: ["brouillon"], queryFn: () => base44.request("GET", "/api/fiche-dossier/brouillon"), staleTime: 30_000, retry: false });
+  const [texte, setTexte] = useState(null);
+  const garde = useRef("");
+  const [etat, setEtat] = useState("");
+  useEffect(() => {
+    if (!isFetched || texte !== null) return;
+    setTexte(data?.texte || "");
+    garde.current = data?.texte || "";
+  }, [isFetched]);
+  useEffect(() => {
+    if (texte === null || texte === garde.current) return undefined;
+    setEtat("…");
+    const t = setTimeout(async () => {
+      try {
+        const r = await base44.request("PUT", "/api/fiche-dossier/brouillon", { body: { texte } });
+        garde.current = r.texte;
+        qc.setQueryData(["brouillon"], (d) => ({ ...(d || {}), ...r }));
+        setEtat("Enregistrée");
+      } catch (e) {
+        setEtat("");
+        toast.error(e?.message || "La note n'a pas été enregistrée.");
+      }
+    }, 1000);
+    return () => clearTimeout(t);
+  }, [texte]);
+  return (
+    <CarteDeCote titre="Ma note">
+      <div className="k-voile-carte rounded-[16px]">
+        <textarea autoFocus value={texte ?? ""} onChange={(e) => setTexte(e.target.value)} disabled={texte === null} rows={8} placeholder="À vous maintenant" aria-label="La note"
+          className="block w-full resize-none rounded-[16px] border-0 bg-transparent px-5 pb-1 pt-4 text-[14.5px] leading-[1.6] text-encre outline-none placeholder:text-brume disabled:opacity-50 max-sm:text-[16px]" style={{ background: "transparent" }} />
+        <p className="m-0 h-7 px-5 pb-2 text-right text-[12px] leading-5 text-brume">{etat || "La même que dans l'assistant"}</p>
+      </div>
+    </CarteDeCote>
   );
 }
 
@@ -100,14 +158,14 @@ function ChampFeedback({ user, texte, setTexte, onEnvoye }) {
 export default function MenuProfil({ user, vue = "admin", onDeconnexion = null }) {
   const { prefs, changer } = usePersonnalisation();
   const [ouvert, setOuvert] = useState(false);
-  const [feedback, setFeedback] = useState(false);
+  const [cote, setCote] = useState(null); // « feedback » ou « notes » : la petite carte ouverte à gauche
   const [enTantQue, setEnTantQue] = useState(false);
   // « Autre » (3 déc. 2026, Jules : « un truc Autre avec dedans Mails, Se connecter en tant que et Paramètres ») : replié
   // par défaut, il s'ouvre d'un clic, sous lui (plus au survol depuis le 4 déc. 2026).
   const [autre, setAutre] = useState(false);
   // Le brouillon reste si la carte se ferme (un clic ailleurs) : on le retrouve en revenant sur Feedback.
   const [brouillon, setBrouillon] = useState("");
-  useEffect(() => { if (!ouvert) { setFeedback(false); setAutre(false); } }, [ouvert]);
+  useEffect(() => { if (!ouvert) { setCote(null); setAutre(false); } }, [ouvert]);
   // Le champ suit la souris (25 nov. 2026, Jules : « on passe la souris ça ouvre le feedback, on bouge la souris autre
   // part ça ferme le champ de texte ») : il se replie dès qu'elle quitte l'entrée Feedback et son champ.
   const replier = useRef(null);
@@ -196,16 +254,18 @@ export default function MenuProfil({ user, vue = "admin", onDeconnexion = null }
               // Feedback : le survol ouvre le champ à sa gauche, hors de la carte (3 déc. 2026) ; il se replie dès que la
               // souris s'en va, sauf vers la gauche (le temps d'y arriver) ou quand une remarque est en cours. Le clic mène
               // à la page Feedback (25 nov. 2026, Jules).
-              if (k === "feedback") return (
-                <div key={k} className="sm:relative" onMouseEnter={() => { clearTimeout(replier.current); setFeedback(true); }}
+              if (k === "feedback" || k === "notes") return (
+                <div key={k} className="sm:relative" onMouseEnter={() => { clearTimeout(replier.current); setCote(k); }}
                   onMouseLeave={(e) => {
                     clearTimeout(replier.current);
-                    if (brouillon.trim()) return;
+                    if (k === "feedback" && brouillon.trim()) return;
                     const versLeChamp = e.clientX <= e.currentTarget.getBoundingClientRect().left + 1;
-                    replier.current = setTimeout(() => setFeedback(false), versLeChamp ? 400 : 120);
+                    replier.current = setTimeout(() => setCote((c) => (c === k ? null : c)), versLeChamp ? 400 : 120);
                   }}>
-                  <button type="button" role="menuitem" onClick={() => aller(page, section)} aria-expanded={feedback} className="k-carte-profil-ligne">{rond(Icone)}{mot}</button>
-                  {feedback && <ChampFeedback user={user} texte={brouillon} setTexte={setBrouillon} onEnvoye={() => setOuvert(false)} />}
+                  <button type="button" role="menuitem" onClick={() => (page ? aller(page, section) : setCote((c) => (c === k ? null : k)))} aria-expanded={cote === k} className="k-carte-profil-ligne">{rond(Icone)}{mot}</button>
+                  {cote === k && (k === "feedback"
+                    ? <ChampFeedback user={user} texte={brouillon} setTexte={setBrouillon} onEnvoye={() => setOuvert(false)} />
+                    : <ChampNote />)}
                 </div>
               );
               return (

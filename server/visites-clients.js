@@ -21,11 +21,42 @@ const ECART_MAX_S = 30;
 const PRESENT_MS = 45000;
 const RETOUR_MS = 30 * 60000;
 
-function prevenirLEquipe(user) {
+// L'arrivée d'un client, sur le portable de l'équipe (11 déc. 2026). Le 13 déc. 2026 (Jules : « ça me met "Appeler
+// undefined" ; je veux le nom du client, "Loïc Grange regarde un projet, regarde son écran", on clique et on voit ») :
+// la notification attend 20 secondes pour dire ce qu'il regarde, et un tap ouvre la Ruche sur lui, son écran ouvert.
+const ATTENTE_NOTIF_MS = 20000;
+const adresses = new Map(); // visite → dernière adresse complète (pour le projet ouvert)
+
+const parametre = (chemin, cle) => { try { return new URL(String(chemin || ''), 'http://x').searchParams.get(cle); } catch { return null; } };
+
+/** Pure : le titre de la notification, selon la page où il est. `nomProjet(id)` : le titre d'un projet, ou null. */
+export function titreArrivee(nom, chemin, nomProjet = () => null) {
+  const page = nomDePage(chemin);
+  if (page === 'ProjetDetail' || page === 'AdminProjets' || page === 'Projet') {
+    const id = parametre(chemin, 'id');
+    const titre = id ? nomProjet(id) : null;
+    return titre ? `${nom} regarde « ${titre} »` : `${nom} regarde un projet`;
+  }
+  if (page === 'SimulateurRentabilite') return `${nom} est sur le simulateur`;
+  if (page === 'Comparateur') return `${nom} compare ses projets`;
+  if (page === 'MesProjets') return `${nom} regarde ses projets`;
+  return `${nom} est sur Klocka`;
+}
+
+/** Pure : où mène un tap sur la notification : la Ruche, le client choisi, son écran ouvert. */
+export const lienArrivee = (email) => `/Dashboard?vue=ruche&client=${encodeURIComponent(String(email || '').toLowerCase())}&ecran=1`;
+
+function prevenirLEquipe(user, visiteId) {
   const nom = String(user.full_name || '').trim() || user.email;
-  import('./portable.js')
-    .then((P) => P.notifierEquipe({ titre: `${nom} est sur Klocka`, corps: 'Un client vient de se connecter · touchez pour voir sa visite', url: '/SuiviSimulateur' }))
-    .catch((e) => console.warn('[visites] notification', e?.message || e));
+  const t = setTimeout(() => {
+    const v = Records.get(ENTITE, visiteId);
+    const chemin = adresses.get(visiteId) || (v?.pages?.length ? v.pages[v.pages.length - 1].page : '');
+    const nomProjet = (id) => { const x = Records.get('Project', id); return x?.titre || x?.adresse_complete || null; };
+    import('./portable.js')
+      .then((P) => P.notifierEquipe({ titre: titreArrivee(nom, chemin, nomProjet), corps: 'Regardez son écran · touchez pour le voir', url: lienArrivee(user.email) }))
+      .catch((e) => console.warn('[visites] notification', e?.message || e));
+  }, ATTENTE_NOTIF_MS);
+  t.unref?.();
 }
 
 const maintenant = () => new Date().toISOString();
@@ -60,14 +91,16 @@ function ouvrir(user, visite) {
   // Le client arrive (11 déc. 2026, Jules : « une notification sur le téléphone ») : seulement s'il n'était pas là depuis
   // une demi-heure, pour ne pas sonner à chaque onglet ou rechargement.
   const derniere = Records.filter(ENTITE, { par }).reduce((m, x) => Math.max(m, Date.parse(x.vu_le || 0) || 0), 0);
-  if (Date.now() - derniere > RETOUR_MS) prevenirLEquipe(user);
-  return Records.create(ENTITE, { visite: v, par, nom: user.full_name || user.email, debut: le, vu_le: le, actif_s: 0, pages: [], segments: 0, taille: 0, evenements: 0 });
+  const cree = Records.create(ENTITE, { visite: v, par, nom: user.full_name || user.email, debut: le, vu_le: le, actif_s: 0, pages: [], segments: 0, taille: 0, evenements: 0 });
+  if (Date.now() - derniere > RETOUR_MS) prevenirLEquipe(user, cree.id);
+  return cree;
 }
 
 /** Le client arrive sur une page. */
 export function noterPage(user, { visite, page } = {}) {
   const v = ouvrir(user, visite);
   if (!v) return null;
+  if (page) { adresses.set(v.id, String(page).slice(0, 300)); if (adresses.size > 500) adresses.delete(adresses.keys().next().value); }
   const nom = nomDePage(page);
   const pages = v.pages || [];
   if (pages.length && pages[pages.length - 1].page === nom) return v;

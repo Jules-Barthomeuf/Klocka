@@ -39,7 +39,9 @@ function ToggleRow({ label, checked, onChange }) {
   );
 }
 
-export default function SimControlRail({ projects = [], selectedProjectId, onSelectProject, values, onChange, calculs, formatCurrency, advanced, activeTab, afficherScenario = true, sansEntete = false, titre = "Simulateur", fermeParDefaut = false, ouvertes = [], alertes = {} }) {
+// Les sections repliées d'office (14 déc. 2026, Jules : « mets les panneaux de gauche fermés, sinon on ne voit pas qu'il y en
+// a plusieurs ») : `fermeParDefaut` vaut vrai sauf si la page demande le contraire ; `ouvertes` reste ouvert.
+export default function SimControlRail({ projects = [], selectedProjectId, onSelectProject, values, onChange, calculs, formatCurrency, advanced, activeTab, afficherScenario = true, sansEntete = false, titre = "Simulateur", fermeParDefaut = true, ouvertes = [], alertes = {} }) {
   const [openSections, setOpenSections] = useState({});
   // `ouvertes` : les sections dépliées d'office même quand tout est replié.
   const parDefaut = (title) => !fermeParDefaut || ouvertes.includes(title);
@@ -48,12 +50,21 @@ export default function SimControlRail({ projects = [], selectedProjectId, onSel
 
   const projectLocked = selectedProjectId && selectedProjectId !== "default";
 
+  // Des curseurs plus fins (14 déc. 2026, Jules : « on n'arrive pas à ajuster précisément ; pour le prix négocié, plus de
+  // détails ») : le prix négocié court de 60 % à 105 % du prix FAI (et non plus de 50 000 € à 2 M€), au pas de 1 000 €
+  // (500 € sous 300 000 €) ; le loyer au pas de 100 €, l'apport de 1 000 €.
+  const fai = Number(values?.prixBienFAI) || 0;
+  const nego = Number(values?.prixBienNegocie) || 0;
+  const pasPrix = fai > 0 && fai < 300000 ? 500 : 1000;
+  const bornePrix = fai > 0
+    ? { min: Math.min(Math.floor((fai * 0.6) / pasPrix) * pasPrix, nego || Infinity), max: Math.max(Math.ceil((fai * 1.05) / pasPrix) * pasPrix, nego) }
+    : { min: 50000, max: 2000000 };
   const acquisitionMainItems = [
-    { key: "prixBienNegocie", label: "Prix négocié FAI", min: 50000, max: 2000000, step: 10000, unit: " €" },
-    { key: "loyerInitialHTHC", label: "Loyer initial HC HT", min: 0, max: 100000, step: 1000, unit: " €", disabled: projectLocked },
-    { key: "apport", label: "Apport", min: 0, max: 500000, step: 5000, unit: " €" },
+    { key: "prixBienNegocie", label: "Prix négocié FAI", min: bornePrix.min, max: bornePrix.max, step: pasPrix, unit: " €" },
+    { key: "loyerInitialHTHC", label: "Loyer initial HC HT", min: 0, max: 100000, step: 100, unit: " €", disabled: projectLocked },
+    { key: "apport", label: "Apport", min: 0, max: 500000, step: 1000, unit: " €" },
     { key: "dureeCredit", label: "Durée crédit", min: 5, max: 30, step: 1, unit: " ans" },
-    { key: "tauxInteret", label: "Taux intérêt", min: 0, max: 10, step: 0.1, unit: "%" },
+    { key: "tauxInteret", label: "Taux intérêt", min: 0, max: 10, step: 0.05, unit: "%" },
     { key: "anneeRevente", label: "Année de revente", min: 1, max: 25, step: 1, unit: " ans" },
   ];
 
@@ -62,7 +73,7 @@ export default function SimControlRail({ projects = [], selectedProjectId, onSel
     { key: "rendementBrutAcheteur", label: "Rendement brut acquéreur", min: 3, max: 12, step: 0.1, unit: "%" },
     { key: "tauxCommissionAgentRevente", label: "Honoraire agent revente TTC", min: 0, max: 10, step: 0.5, unit: "%" },
     { key: "indexation", label: "Indexation loyers", min: 0, max: 10, step: 0.1, unit: "%" },
-    { key: "loyerInitialHTHC", label: "Loyer initial HC HT", min: 0, max: 100000, step: 1000, unit: " €", disabled: projectLocked },
+    { key: "loyerInitialHTHC", label: "Loyer initial HC HT", min: 0, max: 100000, step: 100, unit: " €", disabled: projectLocked },
   ];
 
   const isRevente = activeTab === "revente";
@@ -78,7 +89,7 @@ export default function SimControlRail({ projects = [], selectedProjectId, onSel
     {
       title: "ACQUISITION",
       items: [
-        { key: "prixBienFAI", label: "Prix FAI", min: 50000, max: 2000000, step: 10000, unit: " €", disabled: projectLocked },
+        { key: "prixBienFAI", label: "Prix FAI", min: 50000, max: 2000000, step: 1000, unit: " €", disabled: projectLocked },
         { key: "surface", label: "Surface pondérée", min: 10, max: 500, step: 1, unit: " m²", disabled: projectLocked },
         // Plus de « Prix négocié FAI » ici (5 déc. 2026) : il est déjà dans les champs principaux, juste au-dessus.
       ],
@@ -86,7 +97,7 @@ export default function SimControlRail({ projects = [], selectedProjectId, onSel
     {
       title: "LOCATION",
       items: [
-        { key: "loyerInitialHTHC", label: "Loyer initial HC HT", min: 0, max: 100000, step: 1000, unit: " €", disabled: projectLocked },
+        { key: "loyerInitialHTHC", label: "Loyer initial HC HT", min: 0, max: 100000, step: 100, unit: " €", disabled: projectLocked },
         { key: "indexation", label: "Indexation loyers", min: 0, max: 10, step: 0.1, unit: "%" },
         { key: "chargesCopropriete", label: "Charges copro", min: 0, max: 10000, step: 100, unit: " €" },
         { key: "taxeFonciere", label: "Taxe foncière", min: 0, max: 10000, step: 100, unit: " €" },
@@ -95,9 +106,9 @@ export default function SimControlRail({ projects = [], selectedProjectId, onSel
     {
       title: "FINANCEMENT",
       items: [
-        { key: "apport", label: "Apport", min: 0, max: 500000, step: 5000, unit: " €" },
+        { key: "apport", label: "Apport", min: 0, max: 500000, step: 1000, unit: " €" },
         { key: "dureeCredit", label: "Durée crédit", min: 5, max: 30, step: 1, unit: " ans" },
-        { key: "tauxInteret", label: "Taux intérêt", min: 0, max: 10, step: 0.1, unit: "%" },
+        { key: "tauxInteret", label: "Taux intérêt", min: 0, max: 10, step: 0.05, unit: "%" },
         { key: "tauxAssuranceCredit", label: "Taux assurance", min: 0, max: 2, step: 0.05, unit: "%" },
       ],
     },

@@ -102,6 +102,8 @@ self.addEventListener('push', (event) => {
       });
       return;
     }
+    // Jamais « Appeler undefined » (13 déc. 2026, Jules) : sans numéro ni nom, ce n'est pas un appel.
+    if (appel && !appel.telephone && !appel.qui && !appel.affiche) appel = null;
     // Les coordonnées par SMS après un appel (9 déc. 2026) : la même notification, un SMS déjà écrit au lieu d'un appel.
     const sms = !!appel?.sms;
     await self.registration.showNotification(sms ? (appel.titre || `Envoyer vos coordonnées à ${appel.qui || appel.affiche} ?`) : appel ? `Appeler ${appel.qui || appel.affiche}` : 'Klocka', {

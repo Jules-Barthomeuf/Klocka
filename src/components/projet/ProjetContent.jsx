@@ -496,8 +496,10 @@ export default function ProjetContent({ project, isAdmin = false, showAsClient =
         </div>
 
         {/* Habillage masqué en Street View pour laisser le panorama réactif :
-            le titre à gauche, les deux chiffres à droite, à même la photo. */}
-        <div className={`k-sur-photo pointer-events-none relative mt-auto flex flex-wrap items-end justify-between gap-x-10 gap-y-5 pb-2 pr-4 max-md:pr-0 [&_button]:pointer-events-auto [&_input]:pointer-events-auto ${vue ? "hidden" : ""}`} style={{ color: "white" }}>
+            le titre à gauche, les deux chiffres à droite, à même la photo. Le champ du titre (une zone de texte) reçoit
+            les clics lui aussi (14 déc. 2026, Jules : « modifier le titre en cliquant dessus, ça ne marche pas ») : sans
+            lui, le clic passait à la photo et le champ se refermait aussitôt. */}
+        <div className={`k-sur-photo pointer-events-none relative mt-auto flex flex-wrap items-end justify-between gap-x-10 gap-y-5 pb-2 pr-4 max-md:pr-0 [&_button]:pointer-events-auto [&_input]:pointer-events-auto [&_textarea]:pointer-events-auto ${vue ? "hidden" : ""}`} style={{ color: "white" }}>
           <div className="flex-[1_1_360px] min-w-0 max-w-[760px]">
             <h1 className="m-0 text-[40px] max-md:text-[28px] font-medium leading-[1.1] tracking-[-0.02em]" style={{ textWrap: "pretty", color: "white" }}>
               <ValeurEditable champ="titre" type="text">{titreSansAdresse(project.titre, project.adresse_complete)}</ValeurEditable>

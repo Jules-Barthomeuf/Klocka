@@ -48,7 +48,7 @@ export const ENTREES_ADMIN = [
  */
 export const PILIERS_ACCES = [
   { cle: "DashboardEquipe", label: "Dashboard" }, { cle: "Dashboard", label: "Assistant" }, { cle: "AdminProjets", label: "Projets" }, { cle: "Analyse", label: "Dossiers" },
-  { cle: "Prospection", label: "Appels" }, { cle: "Objectifs", label: "Objectifs" }, { cle: "Statistiques", label: "Statistiques" }, { cle: "SimulateurRentabilite", label: "Simulateur" }, { cle: "KData", label: "Outils" },
+  { cle: "Prospection", label: "Relation" }, { cle: "Objectifs", label: "Objectifs" }, { cle: "Statistiques", label: "Statistiques" }, { cle: "SimulateurRentabilite", label: "Simulateur" }, { cle: "KData", label: "Outils" },
   { cle: "CRM", label: "CRM" }, { cle: "AdminSuggestions", label: "Feedback" }, { cle: "AdminPresentations", label: "Présentations" },
   { cle: "Offres", label: "Offres" }, { cle: "AdminBanque", label: "Dossier bancaire" },
   // Tokimo et Emailing, à la suite (même jour, Jules).
@@ -125,7 +125,9 @@ export const MENU_ADMIN = [
   // Relances quitte la barre ; sa page reste (/Relances).
   // Le nom « Appels » revient (11 déc. 2026, Jules : « remets le nom comme avant ») ; l'entrée garde la maison, la
   // Prospection et les Relances.
-  { cle: "Prospection", label: "Appels" },
+  // « Relation » (13 déc. 2026, Jules : « ce n'est pas de la prospection, c'est de la création de relations ; c'est mieux
+  // pour eux, et c'est important sur les mots »).
+  { cle: "Prospection", label: "Relation" },
   // Objectifs, une page à part dans la barre (11 déc. 2026, Jules : « objectif, tu mets une autre page séparée ») ; elle
   // quitte la barre le 12 déc. 2026 (Jules, Dashboard refait) : le chiffre Présentations du Dashboard y mène, l'adresse reste.
   // Statistiques quitte la barre (25 nov. 2026, Jules : « je veux que ce soit visible, mais c'est en trop dans la barre de

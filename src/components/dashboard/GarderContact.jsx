@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, Send, SkipForward, X } from "lucide-react";
+import { Copy, Pencil, Send, SkipForward, X } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/avis";
 import { remplirModele } from "../../../server/prospection/modele-relance.js";
@@ -12,7 +12,7 @@ import { remplirModele } from "../../../server/prospection/modele-relance.js";
 // mail (server/prospection/garder-contact.js), rien ne part sans « Envoyer ». Une fois les 5 envoyées, le bloc disparaît.
 // Le premier jour (même jour, Jules : « 4 modèles proposés, on modifie, Enregistrer comme modèle ; après, on a juste
 // celui-ci ») : tant que la personne n'a pas enregistré le sien, le bloc s'ouvre sur le choix du modèle.
-// En pop-up à l'arrivée (13 déc. 2026, Jules : « une pop-up dès qu'on arrive sur la plateforme ; on peut juste fermer avec
+// Plus à l'arrivée depuis le soir du 13 déc. : seulement dans le mode Relation des Relances (Relances.jsx). En pop-up à l'arrivée (13 déc. 2026, Jules : « une pop-up dès qu'on arrive sur la plateforme ; on peut juste fermer avec
 // la croix, des fois on est pressé ; ça n'a pas de rapport avec le Dashboard ») : montée par Layout sur toutes les pages,
 // une fois par visite ; fermée (croix, Échap, clic à côté), elle ne revient pas avant la prochaine ouverture de Klocka.
 
@@ -158,9 +158,11 @@ export default function GarderContact() {
             <h2 className="m-0 font-titre text-[26px] font-medium leading-tight text-encre">Garder le contact</h2>
             <p className="m-0 mt-1 flex flex-wrap items-baseline gap-x-3 text-[14px] tabular-nums text-ardoise">
               <span>{data.faits} / {data.par_jour} mails envoyés aujourd'hui</span>
-              {data.modele && !changer && <button type="button" onClick={() => setChanger(true)} className="text-ardoise underline-offset-2 hover:text-encre hover:underline" style={{ background: "transparent" }}>Changer mon modèle</button>}
             </p>
           </div>
+          {/* « Modifier mon email type » (14 déc. 2026, Jules), en vue à côté de la croix ; il remplace le lien discret
+              « Changer mon modèle ». */}
+          {data.modele && !changer && <button type="button" onClick={() => setChanger(true)} className="k-pastille-ronde inline-flex flex-none items-center gap-1.5"><Pencil className="h-3.5 w-3.5" />Modifier mon email type</button>}
           <button type="button" onClick={fermer} aria-label="Fermer" className="k-btn k-btn--rond h-9 w-9 flex-none"><X className="h-4 w-4" /></button>
         </div>
         <section className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-8 pb-8 max-md:px-5" aria-label="Les relances du jour">

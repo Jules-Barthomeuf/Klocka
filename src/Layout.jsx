@@ -64,8 +64,8 @@ import Signature from "@/components/offres/Signature";
 import AssistantFlottant from "@/components/AssistantFlottant";
 import FeedbackSurvol from "@/components/FeedbackSurvol";
 import RecordEquipe from "@/components/RecordEquipe";
-import GarderContact from "@/components/dashboard/GarderContact";
 import CarteRecevoirAppels from "@/components/RecevoirAppels";
+import TourDuJour from "@/components/TourDuJour";
 import RecapsRecus from "@/components/dashboard/RecapsRecus";
 import PopupTransfert from "@/components/haka/PopupTransfert";
 import { BoutonRappel } from "@/components/BoutonRappel";
@@ -894,9 +894,11 @@ function LayoutContent({ children, currentPageName }) {
           <PopupTransfert />
           {/* Le record de l'équipe (22 nov. 2026, Jules) : aux admins, une fois par semaine à la première ouverture. */}
           <RecordEquipe />
-          {/* Garder le contact (13 déc. 2026, Jules : « une pop-up dès qu'on arrive sur la plateforme », qu'on ferme d'une croix) :
-              les 5 relances par mail du jour, aux admins hors Paul, une fois par visite. */}
-          <GarderContact />
+          {/* Le tour du jour (13 déc. 2026, Jules) : ce qui est nouveau dans la plateforme, en slides, une fois par jour de
+              nouveautés, aux admins (src/lib/tour-du-jour.js). */}
+          <TourDuJour />
+          {/* Garder le contact quitte l'arrivée (13 déc. 2026, Jules : « trop de pop-up ; uniquement dans le mode Relation ») :
+              montée par la page Relances, mode Relation. */}
           {/* La fenêtre « présentations de la semaine » (6 / 8) RETIRÉE le 11 déc. 2026 (Jules : « enlève le truc 6/8 présentations ») ;
               composant gardé dans components/objectifs/Presentations.jsx. */}
           {/* Les récaps de la semaine reçus (27 nov. 2026, Jules) : à l'ouverture, à partir du lundi qui suit leur envoi. */}

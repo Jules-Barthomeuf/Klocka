@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
-import { MessageCircle, MonitorPlay, Pause, Play, X } from "lucide-react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { MonitorPlay, Pause, Play, X } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { ouvrirFiche } from "@/lib/fiche-dossier";
 import { DetailClient } from "@/pages/SuiviSimulateur";
 import EcranDirect from "@/components/suivi/EcranDirect";
+import LecteurEcran from "@/components/monitoring/LecteurEcran";
 import { anneauDe, aTraiter, chaleurDe, dureeCourte, jourCle, nomsDesAnneaux } from "../../../server/ruche-calcul.js";
 
 /*
@@ -292,37 +293,82 @@ function Accueil({ clients, projets, onPersonne, onProjet }) {
 // Un client : la partie action en tête, puis exactement sa fiche de Suivi > Clients (13 déc. 2026, Jules : « quand on clique
 // sur un client, on doit voir comme dans la partie client : le résumé, et voir son écran ; c'est important »). Le résumé est
 // celui du Suivi : s'il manque ou n'est plus à jour, le Suivi le fait refaire par l'IA (un appel court, comme sur sa page).
-function PanneauClient({ p, maintenant, exemple, onProjet }) {
+// « d'aujourd'hui », « d'hier », « de jeudi », « du 9 décembre » : le jour d'un écran enregistré.
+function duJour(v, maintenant = Date.now()) {
+  const d = new Date(v);
+  const ecart = Math.round((Date.parse(jourCle(maintenant)) - Date.parse(jourCle(d))) / 86400000);
+  if (ecart <= 0) return "d'aujourd'hui";
+  if (ecart === 1) return "d'hier";
+  if (ecart < 7) return `de ${d.toLocaleDateString("fr-FR", { weekday: "long", timeZone: "Europe/Paris" })}`;
+  return `du ${d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "Europe/Paris" })}`;
+}
+
+// « Aujourd'hui », « Hier », « Jeudi », « Le 9 décembre » : le même jour, en bouton.
+const jourCourt = (v, maintenant) => {
+  const j = duJour(v, maintenant);
+  const court = j.startsWith("d'") ? j.slice(2) : j.startsWith("de ") ? j.slice(3) : `le ${j.slice(3)}`;
+  return court.charAt(0).toUpperCase() + court.slice(1);
+};
+
+// Son écran, tout de suite (13 déc. 2026, Jules : « beaucoup plus direct : à la place de prochaine action ou de préparer le
+// WhatsApp, voir son écran d'aujourd'hui, ou d'hier ») : en direct s'il est là, sinon sa dernière visite enregistrée en
+// grand, et un bouton par jour d'avant (le dernier écran de chaque jour, trois au plus). Les visites viennent de la même
+// fiche que Suivi > Clients.
+function SesEcrans({ c, la, visites, exemple, maintenant, onDirect, onRevoir }) {
+  const parJour = [];
+  for (const v of [...visites].filter((x) => x.ecran || exemple).sort((a, b) => Date.parse(b.debut) - Date.parse(a.debut))) {
+    if (la && v.en_ce_moment) continue;
+    if (!parJour.some((x) => jourCle(x.debut) === jourCle(v.debut))) parJour.push(v);
+  }
+  const [premiere, ...autres] = parJour;
+  const GRAND = "k-btn k-btn--principal h-11 w-full justify-center text-[15px] disabled:opacity-50";
+  const titre = exemple ? "Exemple inventé : pas d'écran enregistré" : undefined;
+  if (!la && !premiere) return <p className="m-0 text-[13px] text-brume">Aucun écran enregistré pour l'instant.{c.fiche_cle && <> <button type="button" onClick={() => ouvrirFiche(c.fiche_cle, { nom: c.nom })} className="text-ardoise underline-offset-2 hover:text-encre hover:underline" style={{ background: "transparent" }}>Sa fiche</button></>}</p>;
+  return (
+    <div className="flex flex-col gap-2">
+      {la
+        ? <button type="button" onClick={onDirect} className={GRAND}><MonitorPlay className="h-4 w-4" />Voir son écran en direct</button>
+        : <button type="button" disabled={exemple} title={titre} onClick={() => onRevoir(premiere)} className={GRAND}><Play className="h-4 w-4" />Voir son écran {duJour(premiere.debut, maintenant)}</button>}
+      <div className="flex flex-wrap gap-2">
+        {(la ? parJour : autres).slice(0, 3).map((v) => (
+          <button key={v.id} type="button" disabled={exemple} title={titre} onClick={() => onRevoir(v)} className={`${BOUTON} disabled:opacity-60`}><Play className="h-3.5 w-3.5" />{jourCourt(v.debut, maintenant)}</button>
+        ))}
+        {c.fiche_cle && <button type="button" onClick={() => ouvrirFiche(c.fiche_cle, { nom: c.nom })} className={BOUTON}>Fiche</button>}
+      </div>
+    </div>
+  );
+}
+
+function PanneauClient({ p, maintenant, exemple, onProjet, ouvrirEcran = false }) {
   const c = p.brut;
   const [ecran, setEcran] = useState(null);
+  const [revoir, setRevoir] = useState(null);
+  const suivi = useQuery({ queryKey: ["suivi-client", c.email], queryFn: () => base44.request("GET", `/api/suivi/clients/${encodeURIComponent(c.email)}`), enabled: !!c.email && !exemple, refetchInterval: 30000 });
   const lues = useQuery({ queryKey: ["sessions-simulateur"], queryFn: () => base44.request("GET", "/api/simulateur/sessions"), staleTime: 30_000, refetchInterval: 30_000, enabled: !exemple });
   const fiche = exemple ? { nom: c.nom, resume: null, echanges: [], visites: [], sessions: [], ...(c.fiche ? FICHES_EXEMPLE[c.fiche] : {}) } : null;
   const sessions = fiche ? fiche.sessions : (lues.data?.sessions || []).filter((s) => String(s.par || "").toLowerCase() === c.email);
   const la = exemple ? null : sessions.find((s) => s.en_ce_moment) || null;
   const max = Math.max(1, ...(c.vus || []).map((v) => v.temps_ms));
-  const tel = String(c.telephone || "").replace(/\D/g, "").replace(/^0/, "33");
+  // Son écran ouvert d'office (la notification) : en direct s'il est là, sinon sa dernière visite enregistrée.
+  const ouvert = useRef(false);
+  useEffect(() => {
+    if (!ouvrirEcran || exemple || ouvert.current || !lues.data || !suivi.data) return;
+    ouvert.current = true;
+    if (la) { setEcran(la); return; }
+    const v = [...(suivi.data.visites || [])].filter((x) => x.ecran).sort((a, b) => Date.parse(b.debut) - Date.parse(a.debut))[0];
+    if (v) setRevoir(v);
+  }, [ouvrirEcran, exemple, lues.data, suivi.data, la]);
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1.5">
         <span className="flex items-center gap-2"><Avatar p={p} taille={30} /><span className="text-[19px] text-encre">{c.nom}</span><Badge niveau={p.chaleur} /></span>
         <span className="text-[13px] text-brume">{c.en_ce_moment ? "Sur la plateforme en ce moment" : `Vu ${quand(c.derniere, maintenant)}`}</span>
       </div>
+      <SesEcrans c={c} la={la} visites={(fiche || suivi.data)?.visites || []} exemple={!!exemple} maintenant={maintenant} onDirect={() => setEcran(la)} onRevoir={setRevoir} />
       <div className="grid grid-cols-3 gap-2">
         {[[c.connexions || 0, c.connexions > 1 ? "visites" : "visite"], [dureeCourte(c.temps_ms), "en tout"], [c.chaleur?.score ?? 0, "de chaleur"]].map(([v, l]) => (
           <span key={l} className="flex flex-col rounded-[14px] bg-relief px-3 py-2.5"><span className="text-[17px] tabular-nums text-encre">{v}</span><span className="text-[12px] text-brume">{l}</span></span>
         ))}
-      </div>
-      <section className="flex flex-col gap-1.5">
-        <h3 className={TITRE_PANNEAU}>Prochaine action</h3>
-        <p className="m-0 text-[14px] leading-[20px] text-encre">{c.action}</p>
-        <p className="m-0 text-[13px] leading-[18px] text-ardoise">{c.pourquoi}</p>
-      </section>
-      <div className="flex flex-wrap gap-2">
-        {la && <button type="button" onClick={() => setEcran(la)} className={BOUTON}><MonitorPlay className="h-4 w-4" />Voir son écran</button>}
-        <a href={`https://wa.me/${tel}?text=${encodeURIComponent(c.message || "")}`} target="_blank" rel="noreferrer" className={BOUTON} title={tel ? "Ouvrir WhatsApp avec ce message" : "Ouvrir WhatsApp avec ce message, à envoyer au client (numéro inconnu)"}>
-          <MessageCircle className="h-4 w-4" />Préparer le WhatsApp
-        </a>
-        {c.fiche_cle && <button type="button" onClick={() => ouvrirFiche(c.fiche_cle, { nom: c.nom })} className={BOUTON}>Fiche</button>}
       </div>
       {(c.vus || []).length > 0 && (
         <section className="flex flex-col gap-2">
@@ -341,6 +387,7 @@ function PanneauClient({ p, maintenant, exemple, onProjet }) {
         <DetailClient key={c.email} email={c.email} sessions={sessions} exemple={fiche} />
       </div>
       {ecran && <EcranDirect session={ecran.session} nom={c.nom} onFermer={() => setEcran(null)} />}
+      {revoir && <LecteurEcran titre={`${c.nom} · son écran ${duJour(revoir.debut, maintenant)}`} url={`/api/suivi/visites/${revoir.id}/ecran`} onFermer={() => setRevoir(null)} />}
     </div>
   );
 }
@@ -419,7 +466,12 @@ export default function Ruche({ titre }) {
   const exempleDonnees = useMemo(() => (exemple ? exempleRuche() : null), [exemple]);
   const [mode, setMode] = useState("qui"); // « qui » ou « quoi »
   const [montrer, setMontrer] = useState({ equipe: true, clients: true });
-  const [sel, setSel] = useState(null); // { personne: id } ou { projet: cle }
+  // Ouverte depuis la notification d'arrivée d'un client (13 déc. 2026, Jules : « on clique et là on voit ») :
+  // `?client=<email>&ecran=1` choisit le client et ouvre son écran.
+  const [params] = useSearchParams();
+  const clientDemande = (params.get("client") || "").toLowerCase();
+  const ecranDemande = params.get("ecran") === "1";
+  const [sel, setSel] = useState(() => (clientDemande ? { personne: `c:${clientDemande}` } : null)); // { personne: id } ou { projet: cle }
   const [jour, setJour] = useState(null);
   const [lecture, setLecture] = useState(false);
   const [vue, setVue] = useState(DEPART);
@@ -666,7 +718,7 @@ export default function Ruche({ titre }) {
               <X className="h-3.5 w-3.5" />À traiter cette semaine
             </button>
           )}
-          {choisi?.genre === "client" ? <PanneauClient p={choisi} maintenant={maintenant} exemple={exemple} onProjet={ouvrirProjet} />
+          {choisi?.genre === "client" ? <PanneauClient key={choisi.id} p={choisi} maintenant={maintenant} exemple={exemple} onProjet={ouvrirProjet} ouvrirEcran={ecranDemande && choisi.id === `c:${clientDemande}`} />
             : choisi ? <PanneauEquipe p={choisi} maintenant={maintenant} onProjet={ouvrirProjet} />
             : projetChoisi ? <PanneauProjet x={projetChoisi} parId={parId} onPersonne={(id) => setSel({ personne: id })} />
             : <Accueil clients={clients} projets={projets} onPersonne={(id) => setSel({ personne: id })} onProjet={ouvrirProjet} />}

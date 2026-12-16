@@ -602,3 +602,61 @@ export function choixDuChamp(texte, champs = []) {
   if (exact) return exact;
   return resoudreChoix(texte, liste);
 }
+
+// --- Les nombres dits (16 déc. 2026, Jules : « le nombre écrit doit avoir été dit dans la phrase, en chiffres ou en
+// lettres ; sinon, n'écris rien ») : vérifié par le serveur (server/voix-comprendre.js) et par l'exécuteur.
+const UNITES_LETTRES = { zero: 0, un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, treize: 13, quatorze: 14, quinze: 15, seize: 16, vingt: 20, vingts: 20, trente: 30, quarante: 40, cinquante: 50, soixante: 60 };
+
+/** Pure : les nombres dits en lettres (« douze mille cinq cents » → 12500, « trois virgule huit » → 3.8). */
+function nombresEnLettres(texte) {
+  const mots = normaliser(texte).replace(/-/g, " ").split(" ").filter(Boolean);
+  const trouves = [];
+  let total = 0; let courant = 0; let dedans = false; let decimales = null; let precedent = "";
+  const finir = () => {
+    if (dedans) {
+      const entier = total + courant;
+      trouves.push(decimales ? Number(`${entier}.${decimales}`) : entier);
+    }
+    total = 0; courant = 0; dedans = false; decimales = null;
+  };
+  for (const m of mots) {
+    if (decimales !== null && m in UNITES_LETTRES) { decimales += String(UNITES_LETTRES[m]); precedent = m; continue; }
+    if (m in UNITES_LETTRES) {
+      // « quatre vingt » : 80 ; sinon les mots s'ajoutent (« soixante dix » = 70, « vingt cinq » = 25).
+      if ((m === "vingt" || m === "vingts") && precedent === "quatre") courant += 76;
+      else courant += UNITES_LETTRES[m];
+      dedans = true;
+    } else if (m === "cent" || m === "cents") {
+      // « deux pour cent » : « cent » derrière « pour » est l'unité, pas un nombre.
+      if (precedent === "pour") { precedent = m; continue; }
+      courant = (courant || 1) * 100; dedans = true;
+    } else if (m === "mille") { total += (courant || 1) * 1000; courant = 0; dedans = true;
+    } else if (m === "million" || m === "millions") { total += (courant || 1) * 1e6; courant = 0; dedans = true;
+    } else if (m === "virgule" && dedans) { decimales = "";
+    } else if (m === "et" && dedans) { /* « vingt et un » */
+    } else finir();
+    precedent = m;
+  }
+  finir();
+  return trouves;
+}
+
+/** Pure : tous les nombres dits dans la phrase, en chiffres (« 12 500 », « 3,8 », « 50 k ») ou en lettres. */
+export function nombresDits(texte) {
+  const t = String(texte || "");
+  const trouves = [];
+  for (const m of t.matchAll(/-?\d[\d\s\u00a0\u202f.,]*\s*(k€|k|mille|millions?|m€)?/gi)) {
+    const brut = m[0].replace(/(k€|k|mille|millions?|m€)$/i, "").trim().replace(/[.,]$/, "");
+    const n = nombreDit(brut, m[1] || "");
+    if (n !== null) trouves.push(n);
+    // Chaque groupe seul aussi (« 13 000, non, 14 000 », « le 3 12 500 ») : on ne refuse pas un nombre bien dit.
+    for (const g of brut.split(/[\s\u00a0\u202f]+/)) { const x = nombreDit(g, ""); if (x !== null) trouves.push(x); }
+  }
+  return [...new Set([...trouves, ...nombresEnLettres(t)])];
+}
+
+/** Pure : ce nombre a bien été dit dans la phrase. */
+export function nombreBienDit(valeur, phrase) {
+  if (typeof valeur !== "number" || !Number.isFinite(valeur)) return false;
+  return nombresDits(phrase).some((n) => Math.abs(n - valeur) < 1e-6);
+}

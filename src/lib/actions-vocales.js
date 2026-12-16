@@ -2,9 +2,9 @@
 // exécuteur ; modifier_champ garde l'ancienne valeur et vérifie les bornes ; après une écriture, « Loyer : 12 000 € →
 // 12 500 € · Annuler » »). Le code et Haiku rendent les mêmes actions ; ici seulement elles touchent l'écran.
 //   ouvrir_dossier { id }   ouvrir_projet { id }   ouvrir_page { page, params? }
-//   modifier_champ { id, valeur }   rechercher { site, requete }   confier_a_l_assistant { texte }   annuler {}
+//   modifier_champ { id, valeur, dit }   rechercher { site, requete }   confier_a_l_assistant { texte }   annuler {}
 // env : cibles(), compte(), champs(), ouvrir(aller), ecrire(champ, valeur), confier(texte)
-import { PAGES_VOCALES, adresseSite } from "./commande-vocale.js";
+import { PAGES_VOCALES, adresseSite, nombreBienDit } from "./commande-vocale.js";
 
 export const CATALOGUE = ["ouvrir_dossier", "ouvrir_projet", "ouvrir_page", "modifier_champ", "rechercher", "confier_a_l_assistant", "annuler"];
 // Les pages qu'une action peut ouvrir : celles du menu, plus la création d'un dossier (Analyse avec ?creer=).
@@ -26,16 +26,31 @@ export function montrerValeur(v, unite = "") {
   return `${n.toLocaleString("fr-FR")}${u ? (u === "€" || u === "%" ? ` ${u}` : ` ${u}`) : ""}`;
 }
 
+// L'unité du champ : celle que le pilote a lue, sinon celle de la valeur affichée.
+const uniteDuChamp = (champ) => champ?.unite || (String(champ?.valeur || "").match(/(€|%|ans?|mois)/) || [])[1] || "";
+
 /** Pure : la valeur refusée pour ce champ, avec la raison, ou null si elle passe (vérifiée ici et dans server/voix-comprendre.js). */
 export function horsBornes(champ, valeur) {
   if (typeof valeur !== "number") return null; // un texte (une note) passe tel quel
   if (!Number.isFinite(valeur)) return "ce n'est pas un nombre";
-  const unite = champ?.unite || (String(champ?.valeur || "").match(/(€|%|ans?|mois)/) || [])[1] || "";
+  const unite = uniteDuChamp(champ);
   if (unite === "%" && Math.abs(valeur) > 100) return `${valeur} % n'est pas un pourcentage possible`;
   if (/^ans?$/.test(unite) && (valeur < 0 || valeur > 99)) return `${valeur} ans n'est pas une durée possible`;
   if (unite === "mois" && (valeur < 0 || valeur > 1200)) return `${valeur} mois n'est pas une durée possible`;
   if (unite === "€" && valeur < 0) return "un montant ne peut pas être négatif";
   return null;
+}
+
+/**
+ * Pure : la valeur refusée pour ce champ, ou null (16 déc. 2026, Jules : « dans le code, pas dans les consignes »).
+ * Un champ en €, %, ans ou mois n'accepte qu'un nombre ; un nombre écrit doit avoir été dit dans la phrase `dit`, en
+ * chiffres ou en lettres ; puis les bornes. Le même contrôle au serveur (server/voix-comprendre.js) et ici.
+ */
+export function valeurRefusee(champ, valeur, dit) {
+  const numerique = /^(?:€|%|ans?|mois)$/.test(uniteDuChamp(champ));
+  if (numerique && typeof valeur !== "number") return "ce champ n'accepte qu'un nombre";
+  if (typeof valeur === "number" && !nombreBienDit(valeur, dit)) return `${valeur} n'a pas été dit`;
+  return horsBornes(champ, valeur);
 }
 
 /**
@@ -82,7 +97,7 @@ export function creerExecuteur(env) {
       const champ = env.champs().find((c) => c.id === action.id);
       if (!champ) return { ok: false, texte: "Ce champ n'est plus à l'écran." };
       if (champ.verrouille) return { ok: false, texte: `« ${champ.libelle} » est verrouillé ici : il vient du projet, modifiez-le dans le projet.` };
-      const refus = horsBornes(champ, action.valeur);
+      const refus = valeurRefusee(champ, action.valeur, action.dit);
       if (refus) return { ok: false, texte: `Je n'écris pas : ${refus}.` };
       const avant = champ.valeur ?? "";
       await env.ecrire(champ, action.valeur);

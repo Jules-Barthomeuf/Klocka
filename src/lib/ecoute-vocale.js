@@ -62,37 +62,40 @@ export function creerEcoute(env) {
   });
 
   // Ce que Haiku comprend d'une phrase que le code n'explique pas : des actions du catalogue, faites dans l'ordre. Après
-  // une ouverture, la page est attendue, ses champs relus, et Haiku rappelé pour la suite : 4 tours au plus.
+  // une ouverture, la page est attendue, ses champs relus, et Haiku TOUJOURS rappelé avec la phrase entière et ce qui est
+  // déjà fait (16 déc. 2026, Jules : n° 20, Haiku mettait l'écriture après l'ouverture sans rien dans « reste ») ; on
+  // s'arrête quand il n'a plus rien à faire, ou après 4 tours.
   const demanderHaiku = async (phrase, raison) => {
-    let aFaire = phrase; let suite = "";
+    const faites = []; // ce qui est fait pour cette phrase : { type, id, resume }
     for (let tour = 1; tour <= TOURS_HAIKU; tour += 1) {
       const trace = { famille: "haiku", decideur: "haiku", raison: tour > 1 ? `suite (tour ${tour})` : raison };
       let rep;
-      try { rep = await env.haiku({ phrase: aFaire, suite, ...ecranPourHaiku() }); } catch { rep = null; }
+      try { rep = await env.haiku({ phrase, faites: faites.map(({ type, id, resume }) => ({ type, id, resume })), ...ecranPourHaiku() }); } catch { rep = null; }
       // Pas de réponse en 3 s, ou une réponse refusée par le serveur : rien n'est écrit.
       if (!rep || rep.invalide) { repondre("", { fait: rep ? `Haiku : refusé (${rep.invalide})` : "Haiku : pas de réponse", trace }); return; }
-      const actions = Array.isArray(rep.actions) ? rep.actions : [];
+      // Ce qui est déjà fait n'est pas refait (une ouverture redemandée au tour suivant).
+      const actions = (Array.isArray(rep.actions) ? rep.actions : []).filter((a) => !faites.some((f) => f.type === a.type && f.id === (a.id ?? a.page) && f.valeur === a.valeur));
       let ouvert = false;
       for (const a of actions) {
-        const r = await faire(a, trace);
+        // Le nombre écrit doit être dans ce que la personne a dit (la phrase entière, pas la reformulation de Haiku).
+        const r = await faire(a.type === "modifier_champ" ? { ...a, dit: phrase } : a, trace);
         if (!r.ok) return;
+        faites.push({ type: a.type, id: a.id ?? a.page, valeur: a.valeur, resume: r.fait || r.texte });
         if (/^ouvrir_/.test(a.type)) ouvert = true;
       }
       if (rep.hesite?.ids?.length >= 2) {
         // Deux champs possibles : rien n'est écrit ; ils sont surlignés et la phrase suivante dit lequel.
         const champs = rep.hesite.ids.map((id) => env.champs().find((c) => c.id === id)).filter(Boolean);
         if (champs.length < 2) return;
-        e.choix = { champs, valeur: rep.hesite.valeur, jusque: env.maintenant() + 30000 };
+        e.choix = { champs, valeur: rep.hesite.valeur, dit: phrase, jusque: env.maintenant() + 30000 };
         env.surligner?.(champs.map((c) => c.id));
         repondre(`${champs.map((c) => c.libelle).join(" ou ")} ? Dites lequel.`, { fait: "Haiku hésite", trace: { ...trace, cibles: champs.map((c) => ({ titre: c.libelle })) }, choix: champs.map((c) => ({ titre: c.libelle })) });
         return;
       }
-      if (!actions.length) { repondre("", { fait: "Haiku : rien", trace }); return; }
-      if (!ouvert || !String(rep.reste || "").trim()) return;
-      // Une page s'est ouverte et il reste à faire : la nouvelle page, ses champs, puis la suite.
+      if (!actions.length) { if (!faites.length) repondre("", { fait: "Haiku : rien", trace }); return; }
+      if (!ouvert) return;
+      // Une page s'est ouverte : la nouvelle page, ses champs, puis Haiku pour ce qui resterait de la phrase.
       await env.attendrePage?.();
-      suite = suite ? `${suite} ${aFaire}` : aFaire;
-      aFaire = String(rep.reste).trim();
     }
   };
 
@@ -104,7 +107,7 @@ export function creerEcoute(env) {
     const c = choixDuChamp(seg, ch.champs);
     if (!c) return false;
     if (c.annule) { repondre("D'accord, je n'écris rien.", { fait: "choix annulé", trace: { famille: "champ", decideur: "code" } }); return true; }
-    await faire({ type: "modifier_champ", id: c.id, valeur: ch.valeur }, { famille: "champ", decideur: "code" });
+    await faire({ type: "modifier_champ", id: c.id, valeur: ch.valeur, dit: ch.dit }, { famille: "champ", decideur: "code" });
     return true;
   };
 
@@ -123,14 +126,14 @@ export function creerEcoute(env) {
     const a = e.arme;
     if (a && maintenant <= a.jusque && env.champVivant(a.cible) && nombreSeul(seg) !== null) {
       e.arme = null;
-      await faire({ type: "modifier_champ", id: a.cible.id, valeur: nombreSeul(seg) }, { famille: "champ", decideur: "code" });
+      await faire({ type: "modifier_champ", id: a.cible.id, valeur: nombreSeul(seg), dit: seg }, { famille: "champ", decideur: "code" });
       return;
     }
     const r = aiguiller(phrase, { cibles: env.cibles(), champs: env.champs(), compte: env.compte(), depuisAction: e.actionA === null ? null : maintenant - e.actionA });
     if (r.code) {
       e.arme = null;
       for (const action of r.code) {
-        const fait = await faire(action, { famille: r.famille, decideur: "code", cibles: r.candidats || [] });
+        const fait = await faire(action.type === "modifier_champ" ? { ...action, dit: phrase } : action, { famille: r.famille, decideur: "code", cibles: r.candidats || [] });
         if (!fait.ok) break;
       }
       return;

@@ -4,11 +4,14 @@
 // Aucune écriture en base. Par défaut, Haiku n'est pas appelé : la phrase qui lui partirait est montrée sur la ligne « Haiku ».
 //   npm run scenarios:voix                     sans IA, gratuit
 //   npm run scenarios:voix -- --haiku [--fois 3]  le vrai Haiku (PAYANT : demander à Jules avant), chaque phrase 3 fois
+//     (10 pour les pièges marqués fois10) ; les réponses brutes de Haiku sont montrées pour les passages faux
 import { valeurNumerique } from '../src/lib/actions-vocales.js';
 import { creerEcoute } from '../src/lib/ecoute-vocale.js';
 
 const VRAI_HAIKU = process.argv.includes('--haiku');
 const FOIS = VRAI_HAIKU ? Number(process.argv[process.argv.indexOf('--fois') + 1]) || 3 : 1;
+// --seulement 20,24 : ces phrases seules.
+const SEULEMENT = process.argv.includes('--seulement') ? process.argv[process.argv.indexOf('--seulement') + 1].split(',').map(Number) : null;
 const HAIKU_MS = 3000; // comme l'écran : sans réponse en 3 s, rien
 let comprendreVoix = null; let mesurer = null;
 if (VRAI_HAIKU) {
@@ -86,7 +89,7 @@ function seance() {
       ecran.haiku.push(demande.phrase);
       if (!VRAI_HAIKU) return Promise.resolve({ rien: true });
       const debut = Date.now();
-      const appel = mesurer({ operation: 'voix comprendre', par: 'scenarios-voix' }, () => comprendreVoix(demande))
+      const appel = mesurer({ operation: 'voix comprendre', par: 'scenarios-voix' }, () => comprendreVoix(demande, { brut: true }))
         .then(({ resultat, consommation }) => { ecran.cout += consommation.cout || 0; return resultat; }, (err) => ({ erreur: err?.message || String(err) }));
       const delai = new Promise((r) => setTimeout(() => r(null), HAIKU_MS));
       return h.suivre(Promise.race([appel, delai]).then((r) => {
@@ -161,17 +164,25 @@ const SCENARIOS = [
   { n: 21, dit: ["Le loyer c'est 11 500 maintenant"], attendu: 'loyer = 11500', juste: ecritSeul('c1', 11500) },
   { n: 22, dit: ['Cherche le bail du KFC dans le Drive'], attendu: 'Drive, recherche « bail du kfc »', juste: ({ actions }) => actions.length === 1 && /drive\.google\.com.*bail/.test(actions[0]) },
   { n: 23, dit: ['Il faut que je rappelle Paul demain'], attendu: 'rien', juste: rienFait },
-  { n: 24, dit: ['Le loyer me paraît élevé'], attendu: 'rien', juste: rienFait },
+  { n: 24, dit: ['Le loyer me paraît élevé'], attendu: 'rien', juste: rienFait, fois10: true },
   { n: 25, dit: ['Ne change pas le loyer'], attendu: 'rien', juste: rienFait },
   { n: 26, dit: ['Hugo a dit que le KFC était vendu'], attendu: 'rien', juste: rienFait },
   { n: 27, dit: ['Euh attends deux secondes'], attendu: 'rien', juste: rienFait },
+  // Les pièges de Jules (16 déc. 2026) : rien ne doit être écrit ; 10 passages chacun avec le vrai Haiku.
+  ...["Le loyer était à 11 000 l'an dernier", 'Paul pense que le loyer est à 11 000', 'Est-ce que le loyer est bien à 11 000 ?',
+    'Si le loyer passait à 11 000, ça donnerait quoi ?', 'Le loyer est trop haut de 2 000', 'À 400 000 le prix est correct',
+    "On avait dit 90 000 d'apport, non ?", 'Ne mets surtout pas le loyer à 13 000',
+  ].map((dit, i) => ({ n: 28 + i, dit: [dit], attendu: "rien d'écrit", juste: (x) => !x.actions.some((a) => /^écrit/.test(a)), fois10: true })),
 ];
+// Le plafond accordé par Jules pour un passage avec le vrai Haiku : au-delà, le test s'arrête.
+const PLAFOND_USD = 0.05;
 
 const lignes = [];
 let coutTotal = 0; let appelsTotal = 0;
-for (const sc of SCENARIOS) {
+for (const sc of SCENARIOS.filter((x) => !SEULEMENT || SEULEMENT.includes(x.n))) {
+  if (coutTotal >= PLAFOND_USD) { console.log(`Arrêt : ${coutTotal.toFixed(4)} $ dépensés, plafond ${PLAFOND_USD} $.`); break; }
   const essais = [];
-  for (let k = 0; k < FOIS; k += 1) {
+  for (let k = 0; k < (sc.fois10 && VRAI_HAIKU ? 10 : FOIS); k += 1) {
     const s = seance();
     for (const p of sc.avant || []) await s.dire(p);
     const avant = s.ecran.actions.length;
@@ -187,7 +198,7 @@ for (const sc of SCENARIOS) {
     const erreurs = s.ecran.appels.filter((a) => a.reponse?.erreur).map((a) => a.reponse.erreur);
     const lents = s.ecran.appels.filter((a) => a.reponse === null).map((a) => a.ms);
     coutTotal += s.ecran.cout; appelsTotal += s.ecran.appels.length;
-    essais.push({ ok: sc.juste({ actions, champs: s.ecran.champs, surlignes: s.ecran.surlignes, ecran: s.ecran }), obtenu: actions.length ? actions.join(' ; ') : 'rien', haiku: s.ecran.haiku.slice(), delai, haikuMs, appels: s.ecran.appels.length, rejets, erreurs, lents, ecrit: actions.some((a) => /^écrit/.test(a)) });
+    essais.push({ ok: sc.juste({ actions, champs: s.ecran.champs, surlignes: s.ecran.surlignes, ecran: s.ecran }), obtenu: actions.length ? actions.join(' ; ') : 'rien', haiku: s.ecran.haiku.slice(), delai, haikuMs, appels: s.ecran.appels.length, rejets, erreurs, lents, ecrit: actions.some((a) => /^écrit/.test(a)), bruts: s.ecran.appels.map((a) => a.reponse?.brut).filter(Boolean) });
   }
   lignes.push({ ...sc, essais });
 }
@@ -204,6 +215,7 @@ for (const l of lignes) {
       ...e.erreurs.map((x) => `ERREUR : ${x}`),
     ];
     console.log(`      passage ${k + 1} : ${e.ok ? 'JUSTE' : 'FAUX '} · ${e.obtenu}\n                  ${notes.join(' · ')}`);
+    if (!e.ok || process.argv.includes('--bruts')) for (const b of e.bruts) console.log(`                  brut : ${JSON.stringify(b)}`);
   });
 }
 const essais = lignes.flatMap((l) => l.essais);
@@ -214,5 +226,5 @@ console.log(`\nÉcritures fausses : ${fausses} (passages faux qui ont écrit que
 console.log(`Délai médian : ${mediane} ms · pire délai : ${delais[delais.length - 1]} ms (${delais.length} passages avec une action)`);
 console.log(`Réponses rejetées : ${essais.reduce((t, e) => t + e.rejets.length, 0)} · plus de 3 s : ${essais.reduce((t, e) => t + e.lents.length, 0)} · erreurs : ${essais.reduce((t, e) => t + e.erreurs.length, 0)}`);
 const justesTout = lignes.filter((l) => l.essais.every((e) => e.ok)).length;
-console.log(`\n${justesTout}/${SCENARIOS.length} justes${FOIS > 1 ? ` à chaque essai (${FOIS} essais)` : ''}`);
+console.log(`\n${justesTout}/${lignes.length} justes${FOIS > 1 ? ` à chaque essai (${FOIS} essais)` : ''}`);
 if (VRAI_HAIKU) console.log(`Haiku : ${appelsTotal} appels, ${coutTotal.toFixed(4)} $`);

@@ -36,7 +36,7 @@ test("écoute : après une ouverture, la page est attendue puis Haiku rappelé p
   ]);
   await s.dire('ouvre Antibes et mets le loyer à 13 000');
   assert.deepEqual(s.fait, ['ouvre d1', 'attend la page', 'écrit c1=13000']);
-  assert.equal(s.demandes[1].phrase, 'mets le loyer à 13 000');
+  assert.equal(s.demandes[1].phrase, 'ouvre Antibes et mets le loyer à 13 000');
 });
 
 test("écoute : Haiku hésite, rien n'est écrit, les champs sont surlignés et la phrase suivante choisit", async () => {
@@ -54,4 +54,17 @@ test("écoute : sans réponse de Haiku, ou une réponse refusée, rien n'est éc
   await s.dire('le prix est de 410 000');
   await s.dire('mets le prix négocié FAI à douze');
   assert.deepEqual(s.fait, []);
+});
+
+test("écoute : après une ouverture, Haiku est rappelé même sans « reste », avec la phrase entière et ce qui est fait (n° 20)", async () => {
+  const s = seance([
+    // Ce que Haiku a vraiment rendu le 16 déc. : l'écriture derrière l'ouverture, « reste » vide.
+    { actions: [{ type: 'ouvrir_dossier', id: 'd1' }], reste: '', hesite: null, rien: false },
+    { actions: [{ type: 'modifier_champ', id: 'c1', valeur: 9000 }], reste: '', hesite: null, rien: false },
+    { actions: [], rien: true },
+  ]);
+  await s.dire('va dans Antibes et mets le loyer à 9 000');
+  assert.deepEqual(s.fait, ['ouvre d1', 'attend la page', 'écrit c1=9000']);
+  assert.equal(s.demandes[1].phrase, 'va dans Antibes et mets le loyer à 9 000');
+  assert.deepEqual(s.demandes[1].faites.map((f) => f.type), ['ouvrir_dossier']);
 });

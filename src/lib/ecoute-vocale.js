@@ -14,11 +14,12 @@
 //     pas (le délai de 3 s est tenu par env : passé, il rend null) ; page(), dossier() : où l'on est, pour Haiku
 //   attendrePage() : après une ouverture, la nouvelle page prête ; surligner(ids) : les champs entre lesquels Haiku hésite
 //   effacer() : la carte retirée (une proposition que la phrase suivante n'accepte pas)
+//   dossierOuvert() : l'id du dossier ou du projet ouvert à l'écran, ou null
 //   montrer({ texte, choix, annulable, duree }) : la carte ; noter(fait, trace) : le journal ; entendu(seg) : la bulle
 //   arreter(message) : couper le micro ; reveiller() : la coupure après trois minutes repart
 // }
 import { creerExecuteur, texteEcriture, valeurNumerique, valeurRefusee } from "./actions-vocales.js";
-import { accordDit, aiguiller, choixDuChamp, demandeArret, ecritureDirecte, finitParNombreEnLettres, nombreSeul, normaliser } from "./commande-vocale.js";
+import { accordDit, aiguiller, choixDuChamp, demandeArret, dossierNomme, ecritureDirecte, finitParNombreEnLettres, nombreSeul, normaliser, ordreNie } from "./commande-vocale.js";
 
 // La phrase est finie après ce silence : elle est aiguillée une fois, entière (16 déc. 2026, Jules : « il va dans un
 // dossier au pif au milieu de la phrase »).
@@ -68,19 +69,35 @@ export function creerEcoute(env) {
   // une ouverture, la page est attendue, ses champs relus, et Haiku TOUJOURS rappelé avec la phrase entière et ce qui est
   // déjà fait (16 déc. 2026, Jules : n° 20, Haiku mettait l'écriture après l'ouverture sans rien dans « reste ») ; on
   // s'arrête quand il n'a plus rien à faire, ou après 4 tours.
+  const ouvertIci = () => env.dossierOuvert?.() ?? null;
   const demanderHaiku = async (phrase, raison) => {
     const faites = []; // ce qui est fait pour cette phrase : { type, id, resume }
+    // Négation (16 déc. 2026, Jules) : le verbe de l'ordre est nié, aucune action de Haiku ne passe.
+    const nie = ordreNie(phrase);
+    // Bon dossier (même jour) : la phrase nomme-t-elle un autre dossier que celui qui est ouvert ? Le dossier visé est
+    // retenu ; juste avant chaque écriture, le dossier ouvert doit être celui-là.
+    const nomme = dossierNomme(phrase, { cibles: env.cibles(), ouvert: ouvertIci(), champs: env.champs() });
+    const vise = nomme?.autre ? nomme.autre.id : ouvertIci();
+    const ecritureBloquee = () => !!(nomme?.inconnu || nomme?.ambigu) || ouvertIci() !== vise;
     for (let tour = 1; tour <= TOURS_HAIKU; tour += 1) {
       const trace = { famille: "haiku", decideur: "haiku", raison: tour > 1 ? `suite (tour ${tour})` : raison };
       let rep;
       try { rep = await env.haiku({ phrase, faites: faites.map(({ type, id, resume }) => ({ type, id, resume })), ...ecranPourHaiku() }); } catch { rep = null; }
       // Pas de réponse en 3 s, ou une réponse refusée par le serveur : rien n'est écrit.
       if (!rep || rep.invalide) { repondre("", { fait: rep ? `Haiku : refusé (${rep.invalide})` : "Haiku : pas de réponse", trace }); return; }
+      if (nie) { repondre("", { fait: (rep.actions?.length || rep.hesite) ? "Haiku : ordre nié, rien fait" : "Haiku : rien", trace }); return; }
       // Ce qui est déjà fait n'est pas refait (une ouverture redemandée au tour suivant).
       const actions = (Array.isArray(rep.actions) ? rep.actions : []).filter((a) => !faites.some((f) => f.type === a.type && f.id === (a.id ?? a.page) && f.valeur === a.valeur));
       let ouvert = false;
       const proposees = [];
-      for (const a of actions) {
+      for (let a of actions) {
+        if (a.type === "modifier_champ" && ecritureBloquee()) {
+          // Un autre dossier, connu, dans un ordre clair : il est ouvert d'abord, l'écriture se fera dedans au tour suivant.
+          // Une remarque, un nom inconnu ou ambigu : rien n'est écrit ni proposé dans le dossier ouvert.
+          if (!nomme?.autre || ouvertIci() === vise || !ecritureDirecte(phrase, env.champs()) || ouvert) continue;
+          a = { type: nomme.autre.genre === "projet" ? "ouvrir_projet" : "ouvrir_dossier", id: nomme.autre.id };
+          if (faites.some((f) => f.type === a.type && f.id === a.id)) continue;
+        }
         // Double verrou (16 déc. 2026, Jules) : Haiku voit un ordre ET la phrase a la forme d'un ordre d'écriture
         // (« mets… », « le loyer est de 12 500 ») ; sinon l'écriture est proposée, pas faite.
         if (a.type === "modifier_champ" && !ecritureDirecte(phrase, env.champs())) {
@@ -92,25 +109,24 @@ export function creerEcoute(env) {
         const r = await faire(a.type === "modifier_champ" ? { ...a, dit: phrase } : a, trace);
         if (!r.ok) return;
         faites.push({ type: a.type, id: a.id ?? a.page, valeur: a.valeur, resume: r.fait || r.texte });
-        if (/^ouvrir_/.test(a.type)) ouvert = true;
+        if (/^ouvrir_/.test(a.type)) { ouvert = true; break; }
       }
-      if (rep.hesite?.ids?.length >= 2) {
+      if (rep.hesite?.ids?.length >= 2 && !ecritureBloquee()) {
         // Deux champs possibles : rien n'est écrit ; ils sont surlignés et la phrase suivante dit lequel.
         const champs = rep.hesite.ids.map((id) => env.champs().find((c) => c.id === id)).filter(Boolean);
         if (champs.length < 2) return;
-        e.choix = { champs, valeur: rep.hesite.valeur, dit: phrase, jusque: env.maintenant() + 30000 };
+        e.choix = { champs, valeur: rep.hesite.valeur, dit: phrase, vise, jusque: env.maintenant() + 30000 };
         env.surligner?.(champs.map((c) => c.id));
         repondre(`${champs.map((c) => c.libelle).join(" ou ")} ? Dites lequel.`, { fait: "Haiku hésite", trace: { ...trace, cibles: champs.map((c) => ({ titre: c.libelle })) }, choix: champs.map((c) => ({ titre: c.libelle })) });
         return;
       }
       if (proposees.length) {
-        e.proposition = { actions: proposees, jusque: env.maintenant() + PROPOSITION_MS };
+        e.proposition = { actions: proposees, vise, jusque: env.maintenant() + PROPOSITION_MS };
         const texte = `${proposees.map((p) => p.texte).join(" ; ")} ?`;
         repondre(texte, { fait: `proposé : ${texte}`, trace, duree: PROPOSITION_MS, proposition: true });
         return;
       }
-      if (!actions.length) { if (!faites.length) repondre("", { fait: "Haiku : rien", trace }); return; }
-      if (!ouvert) return;
+      if (!ouvert) { if (!faites.length) repondre("", { fait: "Haiku : rien", trace }); return; }
       // Une page s'est ouverte : la nouvelle page, ses champs, puis Haiku pour ce qui resterait de la phrase.
       await env.attendrePage?.();
     }
@@ -121,6 +137,8 @@ export function creerEcoute(env) {
     const p = e.proposition;
     e.proposition = null;
     if (!p || env.maintenant() > p.jusque) return false;
+    // Le dossier a changé depuis la proposition : rien n'est écrit.
+    if (ouvertIci() !== p.vise) { repondre("Le dossier a changé : je n'écris rien.", { trace: { famille: "champ", decideur: "code" } }); return true; }
     for (const a of p.actions) {
       const r = await faire({ type: "modifier_champ", id: a.id, valeur: a.valeur, dit: a.dit }, { famille: "champ", decideur: "haiku", raison: "proposition acceptée" });
       if (!r.ok) break;
@@ -136,6 +154,7 @@ export function creerEcoute(env) {
     const c = choixDuChamp(seg, ch.champs);
     if (!c) return false;
     if (c.annule) { repondre("D'accord, je n'écris rien.", { fait: "choix annulé", trace: { famille: "champ", decideur: "code" } }); return true; }
+    if (ouvertIci() !== ch.vise) { repondre("Le dossier a changé : je n'écris rien.", { trace: { famille: "champ", decideur: "code" } }); return true; }
     await faire({ type: "modifier_champ", id: c.id, valeur: ch.valeur, dit: ch.dit }, { famille: "champ", decideur: "code" });
     return true;
   };

@@ -280,3 +280,19 @@ test("double verrou : forme d'un ordre d'écriture, accord, champs que le mot di
   assert.equal(champsAmbigus('baisse le prix négocié à 370 000', champs[3], champs), null);
   assert.equal(champsAmbigus('mais la porte à 85 000', champs[5], champs), null);
 });
+
+test("négation de l'ordre et dossier nommé (16 déc. 2026, Jules)", async () => {
+  const { ordreNie, dossierNomme } = await import('../src/lib/commande-vocale.js');
+  for (const t of ["N'ouvre pas Antibes", 'Ne cherche pas le bail dans le Drive', 'Ne prépare pas la LOI', 'Ne mets surtout pas le loyer à 13 000', 'Ouvre pas Antibes']) assert.equal(ordreNie(t), true, t);
+  for (const t of ['Ouvre Antibes', 'Mets le loyer à 12 500', "Ouvre Antibes, je n'ai plus le temps"]) assert.equal(ordreNie(t), false, t);
+  const cibles = [
+    { genre: 'dossier', id: 'a', titre: 'Murs Antibes Juan-les-Pins' }, { genre: 'dossier', id: 'k', titre: 'KFC Lyon' },
+    { genre: 'dossier', id: 'q', titre: 'Boulangerie Quimper' }, { genre: 'projet', id: 'l', titre: 'Pharmacie Lorient' },
+  ];
+  const ctx = { cibles, ouvert: 'k', champs: [{ libelle: 'Loyer annuel HT HC' }] };
+  assert.equal(dossierNomme('Mets le loyer de Quimper à 9 000', ctx).autre.id, 'q');
+  assert.equal(dossierNomme('Mets le loyer de Toulouse à 9 000', ctx).inconnu, 'Toulouse');
+  assert.equal(dossierNomme('Pour Lorient, le loyer serait plutôt 8 000', ctx).autre.id, 'l');
+  assert.equal(dossierNomme('Mets le loyer du KFC à 9 000', ctx), null);
+  assert.equal(dossierNomme('Paul pense que le loyer est à 11 000', ctx), null);
+});

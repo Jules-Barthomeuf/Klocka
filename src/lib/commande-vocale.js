@@ -722,3 +722,45 @@ export function champsAmbigus(phrase, champ, champs = []) {
   const liste = devant.length ? devant : tels;
   return liste.length > 1 && liste.some((c) => c.id === champ.id) ? liste : null;
 }
+
+// --- Négation et bon dossier (16 déc. 2026, Jules : « N'ouvre pas Antibes » ouvrait Antibes une fois sur trois) ---------
+const VERBE_ORDRE_MOT = new RegExp(`^(?:${VERBES_ACTION.source.replace(/^\\b\(\?:/, "").replace(/\)\\b$/, "")})$`);
+/** Pure : le verbe de l'ordre est nié (« n'ouvre pas », « ne mets surtout pas », « ouvre pas »). */
+export function ordreNie(phrase) {
+  const mots = normaliser(phrase).split(" ").filter(Boolean);
+  const i = mots.findIndex((m) => VERBE_ORDRE_MOT.test(m));
+  if (i < 0) return false;
+  return mots.slice(Math.max(0, i - 3), i).some((m) => m === "ne" || m === "n") || ["pas", "jamais", "surtout"].includes(mots[i + 1]);
+}
+
+// Les mots en capitale qui ne sont pas des noms de dossier : sigles et outils.
+const NOMS_OUTILS = new Set(["klocka", "gmail", "drive", "google", "maps", "whatsapp", "yousign", "mynotary", "chat", "agenda", "fai", "ht", "hc", "aem", "loi", "tva", "dpe", "ok", "oui", "non"]);
+/**
+ * Pure : le dossier ou projet que la phrase nomme, s'il n'est pas celui qui est ouvert. Rend null (aucun autre nom, ou le
+ * dossier ouvert), { autre: cible } (un seul autre, connu), { ambigu: [cibles] } ou { inconnu: mot } (un nom propre dit
+ * que ne porte aucun dossier ni projet : « le loyer de Toulouse »).
+ */
+export function dossierNomme(phrase, { cibles = [], ouvert = null, champs = [] } = {}) {
+  const brut = String(phrase || "").trim();
+  const mots = new Set(normaliser(brut).split(" ").filter((m) => m.length > 2 && !MOTS_VIDES.has(m)));
+  const nommes = cibles.filter((c) => motsUtiles(c.titre).some((m) => m.length > 2 && mots.has(m)));
+  const autres = nommes.filter((c) => c.id !== ouvert);
+  // Un mot qui désigne aussi le dossier ouvert ne vise pas ailleurs (« le loyer du KFC » depuis KFC Lyon).
+  const titreOuvert = new Set(motsUtiles(cibles.find((c) => c.id === ouvert)?.titre || ""));
+  const vraisAutres = autres.filter((c) => motsUtiles(c.titre).some((m) => m.length > 2 && mots.has(m) && !titreOuvert.has(m)));
+  if (vraisAutres.length === 1) return { autre: vraisAutres[0] };
+  if (vraisAutres.length > 1) return { ambigu: vraisAutres };
+  // Un nom propre (capitale hors début de phrase) que ne porte aucun dossier, ni un libellé, ni un outil : inconnu.
+  const libelles = new Set(champs.flatMap((c) => normaliser(c.libelle).split(" ")));
+  const titres = new Set(cibles.flatMap((c) => motsUtiles(c.titre)));
+  const jetons = brut.split(/[\s,;:.!?]+/).filter(Boolean);
+  for (let i = 1; i < jetons.length; i += 1) {
+    if (!/^\p{Lu}/u.test(jetons[i])) continue;
+    const n = normaliser(jetons[i]).replace(/^(?:l|d) /, "");
+    if (!n || n.length < 3 || NOMS_OUTILS.has(n) || libelles.has(n) || titres.has(n)) continue;
+    // Un prénom suivi d'un verbe (« Paul pense ») n'est pas un lieu : seuls comptent les noms derrière de, du, pour, à, chez, dans.
+    if (!/^(?:de|du|des|pour|a|à|chez|dans|sur|d)$/i.test(jetons[i - 1].replace(/^d'$/i, "d"))) continue;
+    return { inconnu: jetons[i] };
+  }
+  return null;
+}

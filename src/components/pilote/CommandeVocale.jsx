@@ -155,6 +155,11 @@ function Ecoute() {
       const id = new URLSearchParams(window.location.search).get("deal_id") || new URLSearchParams(window.location.search).get("id");
       return id ? listes.current.cibles.find((c) => c.id === id)?.titre || "" : "";
     },
+    // Le dossier (Analyse ?deal_id=) ou le projet (AdminProjets ?id=) ouvert : la voix n'écrit que dans celui qui est visé.
+    dossierOuvert: () => {
+      const q = new URLSearchParams(window.location.search);
+      return q.get("deal_id") || (/AdminProjets/i.test(window.location.pathname) ? q.get("id") : null) || null;
+    },
     // Après une ouverture : la page a changé d'adresse et ses champs ne bougent plus (2,5 s au plus).
     attendrePage: () => attendrePage(),
     surligner: (ids) => surligner(ids),

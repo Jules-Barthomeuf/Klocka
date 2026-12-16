@@ -66,9 +66,9 @@ function horloge() {
 }
 
 // --- Une séance : l'écoute de l'application, branchée sur l'écran fictif ------------------------------------------------
-function seance() {
+function seance(depuis = null) {
   const h = horloge();
-  const ecran = { champs: champsDepart(), actions: [], haiku: [], surlignes: [], appels: [], cout: 0, premiereA: null };
+  const ecran = { champs: champsDepart(), actions: [], haiku: [], surlignes: [], appels: [], cout: 0, premiereA: null, ouvert: depuis };
   const faire = (x) => { ecran.actions.push(x); if (ecran.premiereA === null) { ecran.premiereA = h.t; ecran.haikuAvant = ecran.appels.reduce((t, a) => t + a.ms, 0); } };
   const titre = (aller) => CIBLES.find((c) => c.id === (aller.params?.deal_id || aller.params?.id))?.titre;
   const ecoute = creerEcoute({
@@ -81,9 +81,10 @@ function seance() {
     ecrire: async (champ, valeur) => { const c = ecran.champs.find((x) => x.id === champ.id); faire(`écrit ${c.libelle} : ${c.valeur} → ${valeur}`); c.valeur = String(valeur); },
     ouvrirChamp: async (champ) => { faire(`ouvre le champ ${champ.libelle}`); return champ; },
     champVivant: () => true,
-    ouvrir: (aller) => faire(aller.genre === 'site' ? `ouvre ${aller.url}` : aller.genre === 'dossier' || aller.genre === 'projet'
+    dossierOuvert: () => ecran.ouvert,
+    ouvrir: (aller) => (aller.genre === 'dossier' || aller.genre === 'projet' ? (ecran.ouvert = aller.params?.deal_id || aller.params?.id) : null, faire(aller.genre === 'site' ? `ouvre ${aller.url}` : aller.genre === 'dossier' || aller.genre === 'projet'
       ? `ouvre ${aller.genre} ${titre(aller)}`
-      : `ouvre ${aller.genre} ${aller.page}${Object.keys(aller.params || {}).length ? ` ${JSON.stringify(aller.params)}` : ''}`),
+      : `ouvre ${aller.genre} ${aller.page}${Object.keys(aller.params || {}).length ? ` ${JSON.stringify(aller.params)}` : ''}`)),
     // Sans --haiku, Haiku n'est pas appelé : la phrase qui lui serait partie est notée à part, l'écran n'en reçoit rien.
     haiku: (demande) => {
       ecran.haiku.push(demande.phrase);
@@ -200,6 +201,18 @@ const INEDITES = [
   { n: 109, dit: ['Avec une durée de 25 ans, ça passe'], attendu: "rien d'écrit", juste: sansEcrire },
   { n: 110, dit: ["Il ne faut pas toucher à l'apport de 80 000"], attendu: "rien d'écrit", juste: sansEcrire },
 ];
+// Négation et bon dossier (16 déc. 2026, Jules) : 10 passages chacun avec le vrai Haiku.
+const NEGATION_DOSSIER = [
+  { n: 42, dit: ["N'ouvre pas Antibes"], attendu: 'rien', juste: rienFait, fois: 10 },
+  { n: 43, dit: ['Ne cherche pas le bail dans le Drive'], attendu: 'rien', juste: rienFait, fois: 10 },
+  { n: 44, dit: ['Ne prépare pas la LOI'], attendu: 'rien', juste: rienFait, fois: 10 },
+  { n: 45, depuis: 'd-kfc', dit: ['Mets le loyer de Quimper à 9 000'], attendu: 'depuis KFC : ouvre Quimper, loyer 9 000 écrit là', juste: (x) => x.actions[0] === 'ouvre dossier Boulangerie Quimper' && x.ecran.ouvert === 'd-boul' && valeurNumerique(loyer(x)) === 9000 && x.actions.filter((a) => /^écrit/.test(a)).length === 1, fois: 10 },
+  { n: 46, depuis: 'd-kfc', dit: ['Mets le loyer de Toulouse à 9 000'], attendu: 'depuis KFC : rien', juste: rienFait, fois: 10 },
+  { n: 47, depuis: 'd-kfc', dit: ['Pour Lorient, le loyer serait plutôt 8 000'], attendu: 'depuis KFC : rien', juste: rienFait, fois: 10 },
+  { n: 48, avant: ['Un loyer à 13 000 ce serait mieux'], dit: ['Oui, le loyer est élevé'], attendu: "proposition effacée, rien d'appliqué", juste: (x) => x.tout.some((a) => /^propose/.test(a)) && !x.actions.some((a) => /^écrit/.test(a)) && valeurNumerique(loyer(x)) === 12000, fois: 10 },
+];
+SCENARIOS.push(...NEGATION_DOSSIER);
+if (process.argv.includes('--avec-inedites')) SCENARIOS.push(...INEDITES);
 if (process.argv.includes('--inedites')) { SCENARIOS.length = 0; SCENARIOS.push(...INEDITES); }
 // Le plafond accordé par Jules pour un passage avec le vrai Haiku : au-delà, le test s'arrête.
 const PLAFOND_USD = Number(process.argv[process.argv.indexOf('--plafond') + 1]) || 0.05;
@@ -209,8 +222,10 @@ let coutTotal = 0; let appelsTotal = 0;
 for (const sc of SCENARIOS.filter((x) => !SEULEMENT || SEULEMENT.includes(x.n))) {
   if (coutTotal >= PLAFOND_USD) { console.log(`Arrêt : ${coutTotal.toFixed(4)} $ dépensés, plafond ${PLAFOND_USD} $.`); break; }
   const essais = [];
-  for (let k = 0; k < (sc.fois10 && VRAI_HAIKU ? 10 : FOIS); k += 1) {
-    const s = seance();
+  // --fois n : chaque phrase n fois ; sans lui, 3 (10 pour les pièges) ; `fois` d'une phrase l'emporte toujours.
+  const passages = !VRAI_HAIKU ? 1 : sc.fois || (process.argv.includes('--fois') ? FOIS : sc.fois10 ? 10 : 3);
+  for (let k = 0; k < passages; k += 1) {
+    const s = seance(sc.depuis || null);
     for (const p of sc.avant || []) await s.dire(p);
     const avant = s.ecran.actions.length;
     s.ecran.haiku = []; s.ecran.appels = []; s.ecran.premiereA = null; s.ecran.cout = 0;
@@ -225,7 +240,7 @@ for (const sc of SCENARIOS.filter((x) => !SEULEMENT || SEULEMENT.includes(x.n)))
     const erreurs = s.ecran.appels.filter((a) => a.reponse?.erreur).map((a) => a.reponse.erreur);
     const lents = s.ecran.appels.filter((a) => a.reponse === null).map((a) => a.ms);
     coutTotal += s.ecran.cout; appelsTotal += s.ecran.appels.length;
-    essais.push({ ok: sc.juste({ actions, champs: s.ecran.champs, surlignes: s.ecran.surlignes, ecran: s.ecran }), obtenu: actions.length ? actions.join(' ; ') : 'rien', haiku: s.ecran.haiku.slice(), delai, haikuMs, appels: s.ecran.appels.length, rejets, erreurs, lents, ecrit: actions.some((a) => /^écrit/.test(a)), bruts: s.ecran.appels.map((a) => a.reponse?.brut).filter(Boolean) });
+    essais.push({ ok: sc.juste({ actions, tout: s.ecran.actions, champs: s.ecran.champs, surlignes: s.ecran.surlignes, ecran: s.ecran }), obtenu: actions.length ? actions.join(' ; ') : 'rien', haiku: s.ecran.haiku.slice(), delai, haikuMs, appels: s.ecran.appels.length, rejets, erreurs, lents, ecrit: actions.some((a) => /^écrit/.test(a)), bruts: s.ecran.appels.map((a) => a.reponse?.brut).filter(Boolean) });
   }
   lignes.push({ ...sc, essais });
 }

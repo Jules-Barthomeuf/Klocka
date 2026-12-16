@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { creerEcoute } from '../src/lib/ecoute-vocale.js';
 
 // L'écoute avec un Haiku fictif (aucun appel) : minuteries à 0 ms, la phrase entière d'un coup.
-function seance(reponses) {
+function seance(reponses, { ouvert = null } = {}) {
   const fait = []; const champs = [
     { id: 'c1', libelle: 'Loyer annuel HT HC', valeur: '12 000 €', unite: '€' },
     { id: 'c3', libelle: 'Prix FAI', valeur: '400 000 €', unite: '€' },
@@ -12,11 +12,12 @@ function seance(reponses) {
   const demandes = []; let surlignes = [];
   const ecoute = creerEcoute({
     poser: (fn) => setTimeout(fn, 0), oter: (id) => clearTimeout(id), maintenant: () => Date.now(),
-    cibles: () => [{ genre: 'dossier', id: 'd1', titre: 'Murs Antibes Juan-les-Pins' }], compte: () => ({}),
+    cibles: () => [{ genre: 'dossier', id: 'd1', titre: 'Murs Antibes Juan-les-Pins' }, { genre: 'dossier', id: 'd2', titre: 'KFC Lyon' }, { genre: 'dossier', id: 'd3', titre: 'Boulangerie Quimper' }], compte: () => ({}),
+    dossierOuvert: () => ouvert,
     champs: () => champs,
     ecrire: async (c, v) => { fait.push(`écrit ${c.id}=${v}`); champs.find((x) => x.id === c.id).valeur = String(v); },
     ouvrirChamp: async (c) => c, champVivant: () => true,
-    ouvrir: (aller) => fait.push(`ouvre ${aller.params?.deal_id || aller.page}`),
+    ouvrir: (aller) => { if (aller.params?.deal_id) ouvert = aller.params.deal_id; fait.push(`ouvre ${aller.params?.deal_id || aller.page}`); },
     confier: async () => ({ ok: false, texte: 'non' }),
     haiku: async (d) => { demandes.push(d); return reponses.shift() ?? null; },
     attendrePage: async () => { fait.push('attend la page'); },
@@ -81,4 +82,23 @@ test("écoute : une écriture de Haiku sans forme d'ordre est proposée ; « oui
   await t.dire('il fait beau');
   await t.dire('oui');
   assert.deepEqual(t.fait, []);
+});
+
+test("écoute : un ordre nié ne fait rien, même si Haiku propose d'agir", async () => {
+  const s = seance([{ genre: 'ordre', actions: [{ type: 'ouvrir_dossier', id: 'd1' }], rien: false }]);
+  await s.dire("n'ouvre pas Antibes");
+  assert.deepEqual(s.fait, []);
+});
+
+test("écoute : un autre dossier nommé ; ordre clair = ouvert puis écrit dedans ; inconnu ou remarque = rien", async () => {
+  const ecrire = (v) => ({ genre: 'ordre', actions: [{ type: 'modifier_champ', id: 'c1', valeur: v }], rien: false });
+  const s = seance([ecrire(9000), ecrire(9000)], { ouvert: 'd2' });
+  await s.dire('mets le loyer de Quimper à 9 000');
+  assert.deepEqual(s.fait, ['ouvre d3', 'attend la page', 'écrit c1=9000']);
+  const t = seance([ecrire(9000)], { ouvert: 'd2' });
+  await t.dire('mets le loyer de Toulouse à 9 000');
+  assert.deepEqual(t.fait, []);
+  const u = seance([ecrire(8000)], { ouvert: 'd2' });
+  await u.dire('pour Quimper, le loyer serait plutôt 8 000');
+  assert.deepEqual(u.fait, []);
 });

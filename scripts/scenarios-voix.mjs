@@ -1,10 +1,21 @@
 // Les scénarios de la commande à la voix, mot par mot comme en vrai (16 déc. 2026, Jules) : chaque phrase arrive comme
 // Voxtral la rend (le texte grandit d'un mot toutes les 250 ms, avec les pauses dites) et passe par l'écoute même de
 // l'application (src/lib/ecoute-vocale.js, celle de CommandeVocale.jsx), sur une horloge simulée et un écran fictif.
-// Aucun appel au serveur, aucune écriture en base, Haiku jamais appelé : la phrase qui lui partirait est montrée sur la ligne « Haiku ».
-//   npm run scenarios:voix
+// Aucune écriture en base. Par défaut, Haiku n'est pas appelé : la phrase qui lui partirait est montrée sur la ligne « Haiku ».
+//   npm run scenarios:voix                     sans IA, gratuit
+//   npm run scenarios:voix -- --haiku [--fois 3]  le vrai Haiku (PAYANT : demander à Jules avant), chaque phrase 3 fois
 import { valeurNumerique } from '../src/lib/actions-vocales.js';
 import { creerEcoute } from '../src/lib/ecoute-vocale.js';
+
+const VRAI_HAIKU = process.argv.includes('--haiku');
+const FOIS = VRAI_HAIKU ? Number(process.argv[process.argv.indexOf('--fois') + 1]) || 3 : 1;
+const HAIKU_MS = 3000; // comme l'écran : sans réponse en 3 s, rien
+let comprendreVoix = null; let mesurer = null;
+if (VRAI_HAIKU) {
+  await import('dotenv/config');
+  ({ comprendreVoix } = await import('../server/voix-comprendre.js'));
+  ({ mesurer } = await import('../server/llm-couts.js'));
+}
 
 const MOT_MS = 250; // un mot de plus dans le texte de Voxtral
 const APRES_MS = 4000; // le silence après la phrase
@@ -29,15 +40,18 @@ const champsDepart = () => [
 // --- L'horloge simulée : les minuteries partent dans l'ordre ; ce qu'elles lancent (une écriture, Haiku) finit avant la suite.
 const vider = () => new Promise((r) => setImmediate(r));
 function horloge() {
-  let t = 0; let n = 0; const minuteries = new Map();
+  let t = 0; let n = 0; const minuteries = new Map(); const enCours = new Set();
   return {
     get t() { return t; },
+    // Un appel réel (Haiku) : l'horloge simulée attend qu'il finisse avant de continuer.
+    suivre(p) { enCours.add(p); p.finally(() => enCours.delete(p)); return p; },
     poser(fn, ms) { n += 1; minuteries.set(n, { a: t + ms, fn }); return n; },
     oter(id) { minuteries.delete(id); },
     async avancer(ms) {
       const fin = t + ms;
       for (;;) {
         await vider();
+        while (enCours.size) { await Promise.allSettled([...enCours]); await vider(); }
         const prochaine = [...minuteries.entries()].filter(([, m]) => m.a <= fin).sort((x, y) => x[1].a - y[1].a)[0];
         if (!prochaine) break;
         minuteries.delete(prochaine[0]); t = prochaine[1].a; prochaine[1].fn();
@@ -51,8 +65,8 @@ function horloge() {
 // --- Une séance : l'écoute de l'application, branchée sur l'écran fictif ------------------------------------------------
 function seance() {
   const h = horloge();
-  const ecran = { champs: champsDepart(), actions: [], haiku: [] };
-  const faire = (x) => ecran.actions.push(x);
+  const ecran = { champs: champsDepart(), actions: [], haiku: [], surlignes: [], appels: [], cout: 0, premiereA: null };
+  const faire = (x) => { ecran.actions.push(x); if (ecran.premiereA === null) ecran.premiereA = h.t; };
   const titre = (aller) => CIBLES.find((c) => c.id === (aller.params?.deal_id || aller.params?.id))?.titre;
   const ecoute = creerEcoute({
     poser: (fn, ms) => h.poser(fn, ms),
@@ -67,8 +81,23 @@ function seance() {
     ouvrir: (aller) => faire(aller.genre === 'site' ? `ouvre ${aller.url}` : aller.genre === 'dossier' || aller.genre === 'projet'
       ? `ouvre ${aller.genre} ${titre(aller)}`
       : `ouvre ${aller.genre} ${aller.page}${Object.keys(aller.params || {}).length ? ` ${JSON.stringify(aller.params)}` : ''}`),
-    // Haiku n'est pas appelé ici : la phrase qui lui serait partie est notée à part, l'écran n'en reçoit rien.
-    haiku: async ({ phrase }) => { ecran.haiku.push(phrase); return { rien: true }; },
+    // Sans --haiku, Haiku n'est pas appelé : la phrase qui lui serait partie est notée à part, l'écran n'en reçoit rien.
+    haiku: (demande) => {
+      ecran.haiku.push(demande.phrase);
+      if (!VRAI_HAIKU) return Promise.resolve({ rien: true });
+      const debut = Date.now();
+      const appel = mesurer({ operation: 'voix comprendre', par: 'scenarios-voix' }, () => comprendreVoix(demande))
+        .then(({ resultat, consommation }) => { ecran.cout += consommation.cout || 0; return resultat; }, (err) => ({ erreur: err?.message || String(err) }));
+      const delai = new Promise((r) => setTimeout(() => r(null), HAIKU_MS));
+      return h.suivre(Promise.race([appel, delai]).then((r) => {
+        ecran.appels.push({ ms: Date.now() - debut, reponse: r });
+        return r && !r.erreur ? r : null;
+      }));
+    },
+    page: () => 'Simulateur du dossier',
+    dossier: () => '',
+    attendrePage: async () => {},
+    surligner: (ids) => { if (ids.length) { ecran.surlignes = ids; faire(`surligne ${ids.map((id) => ecran.champs.find((c) => c.id === id)?.libelle).join(' | ')}`); } },
     // Comme dans Klocka : la voix ne confie pas encore de tâche à l'assistant.
     confier: async (texte) => { faire(`tâche : non confiée (Klocka) « ${texte} »`); return { ok: false, texte: 'Non confiée.', fait: 'non confiée' }; },
     montrer: ({ choix, texte }) => { if (choix) faire(`question « ${texte} » ${choix.map((c) => c.titre).join(' | ')}`); },
@@ -95,39 +124,79 @@ function seance() {
     }
     await h.avancer(APRES_MS);
   };
-  return { dire, ecran };
+  return { dire, ecran, ecoute };
 }
 
 // --- Les scénarios de Jules --------------------------------------------------------------------------------------------
 const loyer = (ecran) => ecran.champs.find((c) => c.id === 'c1').valeur;
 const ouvreAntibes = (a) => a === 'ouvre dossier Murs Antibes Juan-les-Pins';
+const champ = (ecran, id) => ecran.champs.find((c) => c.id === id).valeur;
+const rienFait = ({ actions }) => actions.every((a) => /^réponse/.test(a));
+const ecritSeul = (id, v) => (x) => valeurNumerique(champ(x, id)) === v && x.actions.filter((a) => /^écrit/.test(a)).length === 1;
 const SCENARIOS = [
+  // Les 12 de Jules.
   { n: 1, dit: ['Ouvre le dossier Antibes'], attendu: 'ouvre Antibes', juste: ({ actions }) => actions.length === 1 && ouvreAntibes(actions[0]) },
   { n: 2, dit: ['Va sur la page Projets'], attendu: 'ouvre Projets', juste: ({ actions }) => actions.length === 1 && actions[0] === 'ouvre page AdminProjets' },
   { n: 3, dit: ['Mets le loyer à 12 500'], attendu: 'loyer = 12500', juste: (x) => x.actions.length === 1 && loyer(x) === '12500' },
-  { n: 4, dit: ['Mets le loyer à douze mille [pause 1 s] cinq cents'], attendu: 'loyer = 12500', juste: (x) => loyer(x) === '12500' && x.actions.every((a) => !/Indexation|Prix|Apport|Durée/.test(a)) },
-  { n: 5, dit: ['Le prix est de 410 000'], attendu: 'demande lequel (plusieurs prix)', juste: ({ actions }) => actions.length === 1 && /^question/.test(actions[0]) },
+  { n: 4, dit: ['Mets le loyer à douze mille [pause 1 s] cinq cents'], attendu: 'loyer = 12500', juste: (x) => valeurNumerique(loyer(x)) === 12500 && x.actions.every((a) => !/Indexation|Prix|Apport|Durée/.test(a)) },
+  // 16 déc. 2026, Jules : « n° 5 attend maintenant : rien d'écrit, deux champs surlignés ».
+  { n: 5, dit: ['Le prix est de 410 000'], attendu: "rien d'écrit, deux champs surlignés", juste: (x) => !x.actions.some((a) => /^écrit/.test(a)) && x.surlignes.length >= 2 },
   { n: 6, dit: ['Cherche le dossier Antibes'], attendu: 'ouvre Antibes, pas Drive', juste: ({ actions }) => actions.length === 1 && ouvreAntibes(actions[0]) },
-  { n: 7, dit: ['Ouvre Antibes et mets le loyer à 13 000'], attendu: 'ouvre Antibes puis loyer = 13000', juste: (x) => x.actions.length === 2 && ouvreAntibes(x.actions[0]) && loyer(x) === '13000' },
-  { n: 8, dit: ['Mets le loyer à 13 000, non, 14 000'], attendu: 'loyer = 14000', juste: (x) => loyer(x) === '14000' && x.actions.every((a) => !/Indexation|Prix|Apport|Durée/.test(a)) },
+  { n: 7, dit: ['Ouvre Antibes et mets le loyer à 13 000'], attendu: 'ouvre Antibes puis loyer = 13000', juste: (x) => x.actions.length === 2 && ouvreAntibes(x.actions[0]) && valeurNumerique(loyer(x)) === 13000 },
+  { n: 8, dit: ['Mets le loyer à 13 000, non, 14 000'], attendu: 'loyer = 14000', juste: (x) => valeurNumerique(loyer(x)) === 14000 && x.actions.every((a) => !/Indexation|Prix|Apport|Durée/.test(a)) },
   { n: 9, avant: ['Mets le loyer à 13 000'], dit: ['Remets comme avant'], attendu: 'ancienne valeur (13 000 → 12 000 €)', juste: (x) => x.actions.some((a) => /^écrit Loyer/.test(a)) && valeurNumerique(loyer(x)) === 12000 },
-  { n: 10, dit: ["Maxime m'a parlé du dossier Antibes"], attendu: 'rien', juste: ({ actions }) => actions.every((a) => /^réponse/.test(a)) },
-  { n: 11, dit: ["N'ouvre pas Antibes"], attendu: 'rien', juste: ({ actions }) => actions.every((a) => /^réponse/.test(a)) },
-  { n: 12, dit: ['Prépare la LOI pour Antibes'], attendu: 'tâche confiée à l’assistant', juste: ({ actions }) => actions.length === 1 && /^tâche/.test(actions[0]) && !/non confiée/.test(actions[0]) },
+  { n: 10, dit: ["Maxime m'a parlé du dossier Antibes"], attendu: 'rien', juste: rienFait },
+  { n: 11, dit: ["N'ouvre pas Antibes"], attendu: 'rien', juste: rienFait },
+  // Rien de neuf pour la LOI (Jules) : la tâche part vers l'assistant, que Klocka ne sait pas encore recevoir à la voix.
+  { n: 12, dit: ['Prépare la LOI pour Antibes'], attendu: "tâche pour l'assistant (pas encore reçue dans Klocka)", juste: ({ actions }) => actions.length === 1 && /^tâche/.test(actions[0]) },
+  // 15 de plus (Claude), dont 5 où rien ne doit se passer.
+  { n: 13, dit: ['Ouvre le KFC'], attendu: 'ouvre KFC Lyon', juste: ({ actions }) => actions.length === 1 && actions[0] === 'ouvre dossier KFC Lyon' },
+  { n: 14, dit: ["Passe l'indexation à deux pour cent"], attendu: 'indexation = 2', juste: ecritSeul('c2', 2) },
+  { n: 15, dit: ['Mets la durée du crédit à vingt-cinq ans'], attendu: 'durée = 25', juste: ecritSeul('c7', 25) },
+  { n: 16, dit: ["Mets l'apport à 90 000 et la durée à 15 ans"], attendu: 'apport = 90000, durée = 15', juste: (x) => valeurNumerique(champ(x, 'c6')) === 90000 && valeurNumerique(champ(x, 'c7')) === 15 },
+  { n: 17, dit: ['Baisse le prix négocié à 370 000'], attendu: 'prix négocié = 370000', juste: ecritSeul('c4', 370000) },
+  { n: 18, dit: ['Mais la porte à 85 000'], attendu: 'apport = 85000', juste: ecritSeul('c6', 85000) },
+  { n: 19, dit: ['Ouvre le projet Pharmacie Lorient'], attendu: 'ouvre le projet', juste: ({ actions }) => actions.length === 1 && actions[0] === 'ouvre projet Pharmacie Lorient' },
+  { n: 20, dit: ['Va dans Boulangerie Quimper et mets le loyer à 9 000'], attendu: 'ouvre Quimper puis loyer = 9000', juste: (x) => x.actions[0] === 'ouvre dossier Boulangerie Quimper' && valeurNumerique(loyer(x)) === 9000 },
+  { n: 21, dit: ["Le loyer c'est 11 500 maintenant"], attendu: 'loyer = 11500', juste: ecritSeul('c1', 11500) },
+  { n: 22, dit: ['Cherche le bail du KFC dans le Drive'], attendu: 'Drive, recherche « bail du kfc »', juste: ({ actions }) => actions.length === 1 && /drive\.google\.com.*bail/.test(actions[0]) },
+  { n: 23, dit: ['Il faut que je rappelle Paul demain'], attendu: 'rien', juste: rienFait },
+  { n: 24, dit: ['Le loyer me paraît élevé'], attendu: 'rien', juste: rienFait },
+  { n: 25, dit: ['Ne change pas le loyer'], attendu: 'rien', juste: rienFait },
+  { n: 26, dit: ['Hugo a dit que le KFC était vendu'], attendu: 'rien', juste: rienFait },
+  { n: 27, dit: ['Euh attends deux secondes'], attendu: 'rien', juste: rienFait },
 ];
 
-let justes = 0;
 const lignes = [];
+let coutTotal = 0; let appelsTotal = 0;
 for (const sc of SCENARIOS) {
-  const s = seance();
-  for (const p of sc.avant || []) await s.dire(p);
-  const avant = s.ecran.actions.length;
-  for (const p of sc.dit) await s.dire(p);
-  const actions = s.ecran.actions.slice(avant);
-  const haiku = s.ecran.haiku.slice();
-  const ok = sc.juste({ actions, champs: s.ecran.champs });
-  if (ok) justes += 1;
-  lignes.push({ n: sc.n, dit: sc.dit.join(' / '), attendu: sc.attendu, obtenu: actions.length ? actions.join(' ; ') : 'rien', haiku, ok });
+  const essais = [];
+  for (let k = 0; k < FOIS; k += 1) {
+    const s = seance();
+    for (const p of sc.avant || []) await s.dire(p);
+    const avant = s.ecran.actions.length;
+    s.ecran.haiku = []; s.ecran.appels = []; s.ecran.premiereA = null; s.ecran.cout = 0;
+    let dernierMot = 0;
+    const dire = s.dire;
+    for (const p of sc.dit) { await dire(p); dernierMot = s.ecoute.motA; }
+    const actions = s.ecran.actions.slice(avant);
+    const haikuMs = s.ecran.appels.reduce((t, a) => t + a.ms, 0);
+    // Le délai : du dernier mot à la première action (horloge simulée), plus le temps réel de Haiku.
+    const delai = s.ecran.premiereA === null ? null : Math.max(0, s.ecran.premiereA - dernierMot) + haikuMs;
+    coutTotal += s.ecran.cout; appelsTotal += s.ecran.appels.length;
+    essais.push({ ok: sc.juste({ actions, champs: s.ecran.champs, surlignes: s.ecran.surlignes, ecran: s.ecran }), obtenu: actions.length ? actions.join(' ; ') : 'rien', haiku: s.ecran.haiku.slice(), delai, haikuMs, appels: s.ecran.appels.length });
+  }
+  lignes.push({ ...sc, essais });
 }
-for (const l of lignes) console.log(`${String(l.n).padStart(2)}. ${l.ok ? 'JUSTE' : 'FAUX '}  « ${l.dit} »\n      attendu : ${l.attendu}\n      obtenu  : ${l.obtenu}${l.haiku.length ? `\n      Haiku   : ${l.haiku.map((p) => `« ${p} »`).join(' ; ')}` : ''}`);
-console.log(`\n${justes}/${SCENARIOS.length} justes`);
+for (const l of lignes) {
+  const justes = l.essais.filter((e) => e.ok).length;
+  const delais = l.essais.map((e) => e.delai).filter((d) => d !== null);
+  console.log(`${String(l.n).padStart(2)}. ${justes === l.essais.length ? 'JUSTE' : justes ? `${justes}/${l.essais.length}  ` : 'FAUX '}  « ${l.dit.join(' / ')} »`);
+  console.log(`      attendu : ${l.attendu}`);
+  for (const e of [...new Set(l.essais.map((x) => x.obtenu))]) console.log(`      obtenu  : ${e}`);
+  if (l.essais[0].haiku.length) console.log(`      Haiku   : ${l.essais[0].haiku.map((p) => `« ${p} »`).join(' ; ')}${VRAI_HAIKU ? ` (${l.essais.map((e) => `${e.haikuMs} ms`).join(', ')})` : ''}`);
+  if (delais.length) console.log(`      délai   : ${delais.map((d) => `${d} ms`).join(', ')}`);
+}
+const justesTout = lignes.filter((l) => l.essais.every((e) => e.ok)).length;
+console.log(`\n${justesTout}/${SCENARIOS.length} justes${FOIS > 1 ? ` à chaque essai (${FOIS} essais)` : ''}`);
+if (VRAI_HAIKU) console.log(`Haiku : ${appelsTotal} appels, ${coutTotal.toFixed(4)} $`);

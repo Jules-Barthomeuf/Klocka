@@ -1,5 +1,5 @@
-// La voix (16 déc. 2026) : un champ à modifier, compris par Haiku (server/voix-champ.js). Réservée à l'équipe ; chaque
-// appel est compté sous « voix champ ».
+// La voix (16 déc. 2026) : une phrase que le code n'explique pas, comprise par Haiku (server/voix-comprendre.js).
+// Réservée à l'équipe ; chaque appel est compté sous « voix comprendre ».
 import fs from 'node:fs';
 import path from 'node:path';
 import { currentUser, ok, wrap } from '../contexte.js';
@@ -35,15 +35,15 @@ export function ligneJournalVoix(b = {}, par = null, le = new Date().toISOString
 }
 
 export function monterVoix(app) {
-  app.post('/api/voix/champ', wrap(async (req, res) => {
+  app.post('/api/voix/comprendre', wrap(async (req, res) => {
     const user = currentUser(req);
     if (!user) { res.status(401).json({ error: 'Connexion requise.' }); return; }
     if (user.role !== 'admin') { res.status(403).json({ error: "Réservé à l'équipe." }); return; }
-    const { phrase, champs } = req.body || {};
-    if (!String(phrase || '').trim()) { res.status(400).json({ error: 'Phrase vide.' }); return; }
-    const { comprendreVoixChamp } = await import('../voix-champ.js');
+    const demande = req.body || {};
+    if (!String(demande.phrase || '').trim()) { res.status(400).json({ error: 'Phrase vide.' }); return; }
+    const { comprendreVoix } = await import('../voix-comprendre.js');
     const { mesurer } = await import('../llm-couts.js');
-    const { resultat } = await mesurer({ operation: 'voix champ', par: user.email || null }, () => comprendreVoixChamp({ phrase, champs }));
+    const { resultat } = await mesurer({ operation: 'voix comprendre', par: user.email || null }, () => comprendreVoix(demande));
     ok(res, resultat);
   }));
 

@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { creerEcoute } from '../src/lib/ecoute-vocale.js';
+
+// L'écoute avec un Haiku fictif (aucun appel) : minuteries à 0 ms, la phrase entière d'un coup.
+function seance(reponses) {
+  const fait = []; const champs = [
+    { id: 'c1', libelle: 'Loyer annuel HT HC', valeur: '12 000 €', unite: '€' },
+    { id: 'c3', libelle: 'Prix FAI', valeur: '400 000 €', unite: '€' },
+    { id: 'c4', libelle: 'Prix négocié FAI', valeur: '380 000 €', unite: '€' },
+  ];
+  const demandes = []; let surlignes = [];
+  const ecoute = creerEcoute({
+    poser: (fn) => setTimeout(fn, 0), oter: (id) => clearTimeout(id), maintenant: () => Date.now(),
+    cibles: () => [{ genre: 'dossier', id: 'd1', titre: 'Murs Antibes Juan-les-Pins' }], compte: () => ({}),
+    champs: () => champs,
+    ecrire: async (c, v) => { fait.push(`écrit ${c.id}=${v}`); champs.find((x) => x.id === c.id).valeur = String(v); },
+    ouvrirChamp: async (c) => c, champVivant: () => true,
+    ouvrir: (aller) => fait.push(`ouvre ${aller.params?.deal_id || aller.page}`),
+    confier: async () => ({ ok: false, texte: 'non' }),
+    haiku: async (d) => { demandes.push(d); return reponses.shift() ?? null; },
+    attendrePage: async () => { fait.push('attend la page'); },
+    surligner: (ids) => { surlignes = ids; },
+    montrer: () => {}, noter: () => {}, entendu: () => {}, arreter: () => {}, reveiller: () => {},
+  });
+  ecoute.allumer();
+  let texte = '';
+  const dire = async (p) => { texte = texte ? `${texte} ${p}` : p; ecoute.entendre(texte); await new Promise((r) => setTimeout(r, 20)); };
+  return { dire, fait, demandes, get surlignes() { return surlignes; } };
+}
+
+test("écoute : après une ouverture, la page est attendue puis Haiku rappelé pour la suite", async () => {
+  const s = seance([
+    { actions: [{ type: 'ouvrir_dossier', id: 'd1' }], reste: 'mets le loyer à 13 000', hesite: null, rien: false },
+    { actions: [{ type: 'modifier_champ', id: 'c1', valeur: 13000 }], reste: '', hesite: null, rien: false },
+  ]);
+  await s.dire('ouvre Antibes et mets le loyer à 13 000');
+  assert.deepEqual(s.fait, ['ouvre d1', 'attend la page', 'écrit c1=13000']);
+  assert.equal(s.demandes[1].phrase, 'mets le loyer à 13 000');
+});
+
+test("écoute : Haiku hésite, rien n'est écrit, les champs sont surlignés et la phrase suivante choisit", async () => {
+  const s = seance([{ actions: [], reste: '', hesite: { ids: ['c3', 'c4'], valeur: 410000 }, rien: false }]);
+  await s.dire('le prix est de 410 000');
+  assert.deepEqual(s.fait, []);
+  assert.deepEqual(s.surlignes, ['c3', 'c4']);
+  await s.dire('le deuxième');
+  assert.deepEqual(s.fait, ['écrit c4=410000']);
+  assert.deepEqual(s.surlignes, []);
+});
+
+test("écoute : sans réponse de Haiku, ou une réponse refusée, rien n'est écrit", async () => {
+  const s = seance([null, { actions: [], rien: true, invalide: 'champ verrouillé' }]);
+  await s.dire('le prix est de 410 000');
+  await s.dire('mets le prix négocié FAI à douze');
+  assert.deepEqual(s.fait, []);
+});

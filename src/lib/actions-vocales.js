@@ -26,7 +26,7 @@ export function montrerValeur(v, unite = "") {
   return `${n.toLocaleString("fr-FR")}${u ? (u === "€" || u === "%" ? ` ${u}` : ` ${u}`) : ""}`;
 }
 
-/** Pure : la valeur refusée pour ce champ, avec la raison, ou null si elle passe (les bornes de server/voix-champ.js). */
+/** Pure : la valeur refusée pour ce champ, avec la raison, ou null si elle passe (vérifiée ici et dans server/voix-comprendre.js). */
 export function horsBornes(champ, valeur) {
   if (typeof valeur !== "number") return null; // un texte (une note) passe tel quel
   if (!Number.isFinite(valeur)) return "ce n'est pas un nombre";

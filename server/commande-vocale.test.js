@@ -247,3 +247,15 @@ test("aiguiller : le code agit seul sur une phrase entièrement expliquée, sino
   assert.equal(a('quatorze mille plutôt', { depuisAction: 30000 }).ignorer, true);
   assert.equal(a("il fait beau aujourd'hui").ignorer, true);
 });
+
+test("un nombre en lettres en fin de phrase attend la suite ; la réponse à une hésitation choisit le champ", async () => {
+  const { finitParNombreEnLettres, choixDuChamp } = await import('../src/lib/commande-vocale.js');
+  assert.equal(finitParNombreEnLettres('mets le loyer à douze mille'), true);
+  assert.equal(finitParNombreEnLettres('vingt et un'), true);
+  assert.equal(finitParNombreEnLettres('mets le loyer à 12 000'), false);
+  assert.equal(finitParNombreEnLettres('ouvre le dossier un'), false);
+  const ch = [{ id: 'c3', libelle: 'Prix FAI' }, { id: 'c4', libelle: 'Prix négocié FAI' }];
+  assert.equal(choixDuChamp('le premier', ch).id, 'c3');
+  assert.equal(choixDuChamp('prix négocié', ch).id, 'c4');
+  assert.deepEqual(choixDuChamp('aucun', ch), { annule: true });
+});

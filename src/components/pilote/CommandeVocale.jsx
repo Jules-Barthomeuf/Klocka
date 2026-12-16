@@ -16,13 +16,36 @@ import { createPageUrl } from "@/utils";
 // Option en bascule (même jour, Jules : « j'appuie sur Option une fois pour lancer le micro, qui va toujours m'écouter,
 // peu importe si je change de page ; je réappuie pour l'enlever ») : un appui bref sur Option seule allume, un autre
 // éteint. Monté par le Layout, le micro reste ouvert d'une page à l'autre.
-// Chaque mot entendu est comparé aux pages, dossiers et projets (src/lib/commande-vocale.js, sans IA ni serveur) : un
-// dossier ou un projet trouvé seul s'ouvre aussitôt, une page après un court silence ; après un silence plus long, la
-// phrase reçoit sa réponse : la question « Quel dossier ? » quand il y en a plusieurs (la réponse suivante choisit), ou
-// « je n'ai pas compris ». La bulle en haut de l'écran, le texte dessous (même jour, Jules).
+// La phrase finie est aiguillée (src/lib/ecoute-vocale.js) : le code fait seul les ordres évidents, Haiku comprend le
+// reste, le bruit est ignoré sans carte. La bulle en haut de l'écran, la carte dessous (même jour, Jules).
 
 const APPUI_BREF_MS = 700; // Option lâchée avant : c'est un appui, pas Option tenue pour une autre touche
 const COUPURE_MS = 3 * 60 * 1000; // micro coupé après trois minutes sans un mot (la dictée est facturée à la minute)
+const HAIKU_MS = 3000; // Haiku répond en 3 s, sinon rien n'est écrit (16 déc. 2026, Jules)
+const SURLIGNE = ["ring-2", "ring-menthe", "rounded-md"]; // les champs entre lesquels Haiku hésite
+
+// La page ouverte prête : ses champs, relus toutes les 150 ms, n'ont pas changé deux fois de suite (2,5 s au plus).
+async function attendrePage() {
+  const signature = () => listerChamps().map((c) => `${c.libelle}=${c.valeur}`).join("|");
+  let avant = null;
+  for (let i = 0; i < 17; i += 1) {
+    await new Promise((r) => setTimeout(r, 150));
+    const s = signature();
+    if (s && s === avant) return;
+    avant = s;
+  }
+}
+// Les champs surlignés : ceux dont les ids sont donnés ; une liste vide les éteint tous.
+function surligner(ids = []) {
+  document.querySelectorAll("[data-voix-surligne]").forEach((el) => { el.classList.remove(...SURLIGNE); el.removeAttribute("data-voix-surligne"); });
+  if (!ids.length) return;
+  for (const c of listerChamps().filter((x) => ids.includes(x.id))) {
+    const el = c.bloc || c.el;
+    if (!el) continue;
+    el.classList.add(...SURLIGNE);
+    el.setAttribute("data-voix-surligne", "1");
+  }
+}
 
 export default function CommandeVocale() {
   const user = useUser();
@@ -91,6 +114,7 @@ function Ecoute() {
   const eteindre = (message = null) => {
     if (!ecoute.current.allume) return;
     ecoute.current.eteindre();
+    surligner([]);
     clearTimeout(s.current.coupure);
     setAllume(false); setEntendu("");
     d.current.arreter({ rapide: true });
@@ -120,8 +144,20 @@ function Ecoute() {
     // L'assistant de Klocka sait rédiger une LOI (rediger_loi), mais la voix ne lui confie rien encore (16 déc. 2026,
     // Jules : « ne construis rien de nouveau pour ça ») ; dans Gmail, l'extension, elle, confie la tâche.
     confier: async () => ({ ok: false, texte: "Depuis la voix, je ne confie pas encore de tâche à l'assistant de Klocka : écrivez-la-lui, ou dites-la dans Gmail.", fait: "non confiée (Klocka)" }),
-    // Partie 4 : Haiku comprend la phrase que le code n'explique pas ; d'ici là, rien n'est écrit.
-    haiku: async () => ({ rien: true }),
+    // Haiku comprend la phrase que le code n'explique pas (server/voix-comprendre.js) : sans réponse en 3 s, rien.
+    haiku: (demande) => new Promise((resolve) => {
+      const t = setTimeout(() => resolve(null), HAIKU_MS);
+      base44.request("POST", "/api/voix/comprendre", { body: demande })
+        .then((r) => { clearTimeout(t); resolve(r); }, () => { clearTimeout(t); resolve(null); });
+    }),
+    page: () => `${document.title || ""} (${window.location.pathname})`,
+    dossier: () => {
+      const id = new URLSearchParams(window.location.search).get("deal_id") || new URLSearchParams(window.location.search).get("id");
+      return id ? listes.current.cibles.find((c) => c.id === id)?.titre || "" : "";
+    },
+    // Après une ouverture : la page a changé d'adresse et ses champs ne bougent plus (2,5 s au plus).
+    attendrePage: () => attendrePage(),
+    surligner: (ids) => surligner(ids),
     montrer: (o) => montrer(o),
     noter: (fait, trace) => noter(fait, trace),
     entendu: (seg) => setEntendu(seg),
@@ -236,7 +272,7 @@ function Ecoute() {
           {reponse.choix && (
             <ol className="m-0 mt-2 list-none space-y-1 p-0">
               {reponse.choix.map((c, i) => (
-                <li key={`${c.genre}-${c.id}`} className="flex gap-2">
+                <li key={`${i}-${c.titre}`} className="flex gap-2">
                   <span className="w-4 flex-none text-right text-ardoise" style={{ fontVariantNumeric: "tabular-nums" }}>{i + 1}</span>
                   <span className="min-w-0 truncate">{c.titre}</span>
                 </li>

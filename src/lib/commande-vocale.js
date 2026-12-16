@@ -580,3 +580,25 @@ export function aiguiller(phrase, { cibles = [], champs = [], compte = {}, depui
   if (depuisAction !== null && depuisAction < 10000) return { haiku: "suit une action" };
   return { ignorer: true };
 }
+
+// Les mots d'un nombre dit en lettres : une phrase qui finit par l'un d'eux continue peut-être (« douze mille… cinq cents »).
+const MOTS_NOMBRE = new Set(["zero", "un", "une", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze", "douze", "treize", "quatorze", "quinze", "seize", "vingt", "vingts", "trente", "quarante", "cinquante", "soixante", "cent", "cents", "mille", "million", "millions", "virgule", "et"]);
+/** Pure : la phrase finit par un nombre en lettres (« mets le loyer à douze mille »). */
+export function finitParNombreEnLettres(texte) {
+  const mots = normaliser(texte).split(" ").filter(Boolean);
+  if (mots.length < 2) return false;
+  const dernier = mots[mots.length - 1];
+  // « un », « une », « et » seuls sont des articles : ils ne comptent qu'après un autre mot de nombre.
+  const avant = mots[mots.length - 2];
+  if (dernier === "un" || dernier === "une") return MOTS_NOMBRE.has(avant) && avant !== "un" && avant !== "une";
+  if (dernier === "et") return MOTS_NOMBRE.has(avant) && !["un", "une", "et"].includes(avant);
+  return MOTS_NOMBRE.has(dernier);
+}
+
+/** Pure : le champ choisi parmi ceux surlignés (« le loyer », « le deuxième »), { annule: true }, ou null. */
+export function choixDuChamp(texte, champs = []) {
+  const liste = champs.map((c) => ({ ...c, titre: c.libelle }));
+  const exact = champExact(texte.replace(/^\s*(?:dans |sur )?/i, ""), champs);
+  if (exact) return exact;
+  return resoudreChoix(texte, liste);
+}

@@ -10,25 +10,32 @@
 //   champs() : les champs visibles (objets du pilote : id, libelle, valeur, unite, verrouille…)
 //   ecrire(champ, valeur), ouvrirChamp(champ) → champ ouvert ou null, champVivant(champ) : le pilote
 //   ouvrir(aller) : une page, un dossier, un projet, un site ; confier(texte) → { ok, texte, fait } : l'assistant
-//   haiku(demande) → { actions, reste, hesite, rien } : ce que Haiku comprend d'une phrase que le code n'explique pas
+//   haiku(demande) → { actions, reste, hesite, rien } ou null : ce que Haiku comprend d'une phrase que le code n'explique
+//     pas (le délai de 3 s est tenu par env : passé, il rend null) ; page(), dossier() : où l'on est, pour Haiku
+//   attendrePage() : après une ouverture, la nouvelle page prête ; surligner(ids) : les champs entre lesquels Haiku hésite
 //   montrer({ texte, choix, annulable, duree }) : la carte ; noter(fait, trace) : le journal ; entendu(seg) : la bulle
 //   arreter(message) : couper le micro ; reveiller() : la coupure après trois minutes repart
 // }
 import { creerExecuteur } from "./actions-vocales.js";
-import { aiguiller, demandeArret, nombreSeul, normaliser } from "./commande-vocale.js";
+import { aiguiller, choixDuChamp, demandeArret, finitParNombreEnLettres, nombreSeul, normaliser } from "./commande-vocale.js";
 
 // La phrase est finie après ce silence : elle est aiguillée une fois, entière (16 déc. 2026, Jules : « il va dans un
 // dossier au pif au milieu de la phrase »).
 export const SILENCE_FIN_MS = 1200;
+// Une phrase qui finit par un nombre en lettres (« douze mille… ») attend un peu plus : la suite du nombre vient peut-être.
+export const SILENCE_NOMBRE_MS = 1600;
+// Haiku : au plus 4 tours pour une phrase (une ouverture, la page relue, la suite), puis on s'arrête.
+export const TOURS_HAIKU = 4;
 // Un bout de phrase ignoré se recolle au suivant s'il arrive dans ce délai (une hésitation coupe une phrase en deux).
 export const RECOLLER_MS = 5000;
 // Une phrase qui suit une action de moins de 10 s part à Haiku même sans verbe (« non, 14 000 »).
 export const SUITE_MS = 10000;
 
 export function creerEcoute(env) {
+  // choix : les champs surlignés entre lesquels Haiku hésitait, et la valeur qui attend ;
   // vu : les mots déjà traités de la dictée en cours ; arme : le champ ouvert qui attend son nombre ; reste : le bout de
   // phrase ignoré juste avant ; silence : la minuterie ; dernier, motA : la phrase en cours et l'heure de son dernier mot.
-  const e = { allume: false, arme: null, vu: [], courant: [], silence: null, reste: null, dernier: "", motA: 0, actionA: null };
+  const e = { allume: false, arme: null, choix: null, vu: [], courant: [], silence: null, reste: null, dernier: "", motA: 0, actionA: null };
   const executeur = creerExecuteur(env);
 
   // La carte et le journal : texte montré ; fait (ce qui est noté, par défaut le texte) ; trace (famille, décideur…).
@@ -45,17 +52,60 @@ export function creerEcoute(env) {
     return r;
   };
 
-  // Ce que Haiku comprend d'une phrase que le code n'explique pas : des actions du catalogue, faites dans l'ordre.
+  // Ce que Haiku voit de l'écran : les champs (sans l'élément de la page), les dossiers, les dernières actions.
+  const ecranPourHaiku = () => ({
+    page: env.page?.() || "",
+    dossier: env.dossier?.() || "",
+    champs: env.champs().map((c) => ({ id: c.id, libelle: c.libelle, valeur: c.valeur ?? "", ...(c.verrouille ? { verrouille: true } : {}) })),
+    cibles: env.cibles().map((c) => ({ genre: c.genre, id: c.id, titre: c.titre })),
+    dernieres: executeur.dernieres(5),
+  });
+
+  // Ce que Haiku comprend d'une phrase que le code n'explique pas : des actions du catalogue, faites dans l'ordre. Après
+  // une ouverture, la page est attendue, ses champs relus, et Haiku rappelé pour la suite : 4 tours au plus.
   const demanderHaiku = async (phrase, raison) => {
-    const trace = { famille: "haiku", decideur: "haiku", raison };
-    let rep;
-    try { rep = await env.haiku({ phrase, champs: env.champs(), cibles: env.cibles(), dernieres: executeur.dernieres(5) }); } catch { rep = null; }
-    const actions = Array.isArray(rep?.actions) ? rep.actions : [];
-    if (!actions.length) { repondre("", { fait: rep ? "Haiku : rien" : "Haiku : pas de réponse", trace }); return; }
-    for (const a of actions) {
-      const r = await faire(a, trace);
-      if (!r.ok) break;
+    let aFaire = phrase; let suite = "";
+    for (let tour = 1; tour <= TOURS_HAIKU; tour += 1) {
+      const trace = { famille: "haiku", decideur: "haiku", raison: tour > 1 ? `suite (tour ${tour})` : raison };
+      let rep;
+      try { rep = await env.haiku({ phrase: aFaire, suite, ...ecranPourHaiku() }); } catch { rep = null; }
+      // Pas de réponse en 3 s, ou une réponse refusée par le serveur : rien n'est écrit.
+      if (!rep || rep.invalide) { repondre("", { fait: rep ? `Haiku : refusé (${rep.invalide})` : "Haiku : pas de réponse", trace }); return; }
+      const actions = Array.isArray(rep.actions) ? rep.actions : [];
+      let ouvert = false;
+      for (const a of actions) {
+        const r = await faire(a, trace);
+        if (!r.ok) return;
+        if (/^ouvrir_/.test(a.type)) ouvert = true;
+      }
+      if (rep.hesite?.ids?.length >= 2) {
+        // Deux champs possibles : rien n'est écrit ; ils sont surlignés et la phrase suivante dit lequel.
+        const champs = rep.hesite.ids.map((id) => env.champs().find((c) => c.id === id)).filter(Boolean);
+        if (champs.length < 2) return;
+        e.choix = { champs, valeur: rep.hesite.valeur, jusque: env.maintenant() + 30000 };
+        env.surligner?.(champs.map((c) => c.id));
+        repondre(`${champs.map((c) => c.libelle).join(" ou ")} ? Dites lequel.`, { fait: "Haiku hésite", trace: { ...trace, cibles: champs.map((c) => ({ titre: c.libelle })) }, choix: champs.map((c) => ({ titre: c.libelle })) });
+        return;
+      }
+      if (!actions.length) { repondre("", { fait: "Haiku : rien", trace }); return; }
+      if (!ouvert || !String(rep.reste || "").trim()) return;
+      // Une page s'est ouverte et il reste à faire : la nouvelle page, ses champs, puis la suite.
+      await env.attendrePage?.();
+      suite = suite ? `${suite} ${aFaire}` : aFaire;
+      aFaire = String(rep.reste).trim();
     }
+  };
+
+  // La réponse à « Loyer ou Indexation ? » : le champ choisi reçoit la valeur qui attendait.
+  const repondreAuChoix = async (seg) => {
+    const ch = e.choix;
+    e.choix = null;
+    env.surligner?.([]);
+    const c = choixDuChamp(seg, ch.champs);
+    if (!c) return false;
+    if (c.annule) { repondre("D'accord, je n'écris rien.", { fait: "choix annulé", trace: { famille: "champ", decideur: "code" } }); return true; }
+    await faire({ type: "modifier_champ", id: c.id, valeur: ch.valeur }, { famille: "champ", decideur: "code" });
+    return true;
   };
 
   // La phrase finie : le code, Haiku, ou rien.
@@ -66,6 +116,9 @@ export function creerEcoute(env) {
     const maintenant = env.maintenant();
     const phrase = e.reste && maintenant - e.reste.a < RECOLLER_MS + SILENCE_FIN_MS ? `${e.reste.texte} ${seg}` : seg;
     e.reste = null;
+    // La réponse à une hésitation de Haiku (« le loyer », « le deuxième ») ; sinon la phrase est traitée comme une autre.
+    if (e.choix && maintenant <= e.choix.jusque && await repondreAuChoix(seg)) return;
+    if (e.choix) { e.choix = null; env.surligner?.([]); }
     // Un nombre dit seul juste après « modifie le loyer » : il va dans le champ ouvert.
     const a = e.arme;
     if (a && maintenant <= a.jusque && env.champVivant(a.cible) && nombreSeul(seg) !== null) {
@@ -116,7 +169,7 @@ export function creerEcoute(env) {
     e.motA = env.maintenant(); // le dernier mot reçu : le journal mesure le délai jusqu'à l'action
     // « Stop » : le micro se coupe tout de suite, par le code.
     if (demandeArret(seg)) { e.vu = e.courant; env.arreter("Micro coupé."); return; }
-    e.silence = env.poser(() => { finir(seg); }, SILENCE_FIN_MS);
+    e.silence = env.poser(() => { finir(seg); }, finitParNombreEnLettres(seg) ? SILENCE_NOMBRE_MS : SILENCE_FIN_MS);
   };
 
   return {
@@ -126,7 +179,7 @@ export function creerEcoute(env) {
     /** Les dernières actions faites. */
     dernieres: (n) => executeur.dernieres(n),
     /** Le micro s'allume : une dictée neuve. */
-    allumer() { e.allume = true; e.vu = []; e.courant = []; e.reste = null; },
+    allumer() { e.allume = true; e.vu = []; e.courant = []; e.reste = null; e.choix = null; },
     /** Le micro se coupe : plus de minuterie en cours. */
     eteindre() { e.allume = false; env.oter(e.silence); },
     /** La dictée repart de zéro (connexion relancée). */

@@ -7,8 +7,8 @@ import { base44 } from "@/api/base44Client";
 import { useUser } from "@/components/providers/UserProvider";
 import { EN_APERCU } from "@/lib/apercu";
 import { prechaufferDictee, useDictee } from "@/lib/dictee";
-import { comprendreCommande, demandeArret, normaliser, resoudreChoix } from "@/lib/commande-vocale";
-import { trouverChamp } from "@/lib/pilote-champ";
+import { candidatsChamp, comprendreCommande, demandeArret, familleDe, meilleurChamp, nombreSeul, normaliser, resoudreChoix } from "@/lib/commande-vocale";
+import { ecrireDirect, listerChamps, ouvrirDirect } from "@/lib/pilote-champ";
 import { createPageUrl } from "@/utils";
 
 // La commande à la voix (16 déc. 2026, Jules : « naviguer dans l'application juste en parlant » ; la touche Fn n'arrive
@@ -27,6 +27,7 @@ const SILENCE_PAGE_MS = 450; // une page s'ouvre si la phrase n'a pas bougé pen
 // Jules : « peu importe ce que je dis, je n'ai pas compris » : à 1,4 s, « ouvre le dossier… de Quimper » se coupait en deux).
 const SILENCE_PHRASE_MS = 2300;
 const SILENCE_CHAMP_MS = 900; // un nombre dit peut encore grandir (« 30 » puis « 30 000 »)
+const SILENCE_FIN_MS = 1200; // un dossier, un projet : la phrase finie (« le dossier de… » ne s'ouvre pas au milieu)
 const COUPURE_MS = 3 * 60 * 1000; // micro coupé après trois minutes sans un mot (la dictée est facturée à la minute)
 
 export default function CommandeVocale() {
@@ -36,6 +37,7 @@ export default function CommandeVocale() {
 }
 
 function Ecoute() {
+  const user = useUser();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const ici = useRef(pathname);
@@ -58,16 +60,27 @@ function Ecoute() {
   const [reponse, setReponse] = useState(null); // { texte, choix? }
   // s : l'état qui vit hors du rendu. mots : les mots déjà traités de la dictée en cours ; attente : les cibles de la
   // question posée ; silence, phrase : les minuteries ; dernierMot : pour la coupure.
-  const s = useRef({ allume: false, vu: [], courant: [], attente: null, silence: null, phrase: null, coupure: null, appui: null });
+  const s = useRef({ allume: false, arme: null, vu: [], courant: [], attente: null, silence: null, phrase: null, coupure: null, appui: null });
   const effacer = useRef(null);
 
-  const repondre = (texte, choix = null, duree = 6000) => {
+  // Le journal (16 déc. 2026) : la phrase entendue et ce que l'écran en a fait, pour rejouer les ratés dans le banc.
+  // plus : la famille, les autres cibles (avec leur score), qui a décidé (code ou Haiku), le champ avant → après.
+  const noter = (fait, plus = {}) => {
+    const dit = s.current.dernier;
+    if (!dit || !fait) return;
+    const delai = s.current.motA ? Date.now() - s.current.motA : null;
+    base44.request("POST", "/api/voix/journal", { body: { source: "app", ou: window.location.pathname + window.location.search, dit, fait, delai_ms: delai, ...plus } }).catch(() => {});
+  };
+  const repondre = (texte, choix = null, duree = 6000, fait = texte, plus = {}) => {
+    if (fait) noter(choix ? `${fait} [${choix.map((c) => c.titre).join(" | ")}]` : fait, plus);
     setReponse({ texte, choix });
     clearTimeout(effacer.current);
     if (!choix) effacer.current = setTimeout(() => setReponse(null), duree);
   };
 
   const ouvrir = (aller) => {
+    // Un site hors de Klocka (MyNotary) : dans le même onglet ; un nouvel onglet ouvert sans clic serait bloqué.
+    if (aller.genre === "site") { window.location.assign(aller.url); return; }
     const qs = new URLSearchParams(aller.params || {}).toString();
     const chemin = createPageUrl(aller.page);
     // La page des projets lit son « ?id= » à l'arrivée : déjà dessus, on la recharge sur le projet (le micro se rallume
@@ -81,16 +94,64 @@ function Ecoute() {
     ? { genre: "dossier", page: "Analyse", params: { deal_id: c.id } }
     : { genre: "projet", page: "AdminProjets", params: { id: c.id } });
 
-  // Ce que la phrase demande : ouvrir, ou modifier un champ affiché (le pilote clique et écrit, src/lib/pilote-champ.js).
-  const agir = (r) => {
-    if (r.aller) { ouvrir(r.aller); repondre(r.dire); return; }
-    if (r.modifier) {
-      const t = trouverChamp(r.modifier.champ, r.modifier.brut);
-      if (!t) { repondre(`Je ne vois pas de champ « ${r.modifier.champ} » sur cet écran. Ouvrez la page où il se trouve, puis redites-le.`); return; }
-      if (t.verrouille) { repondre(`« ${t.libelle} » est verrouillé sur cet écran : il vient du projet. Modifiez-le dans le projet.`); return; }
-      window.dispatchEvent(new CustomEvent("klocka:piloter", { detail: { tache: "champ", champ: r.modifier.champ, brut: r.modifier.brut, valeur: r.modifier.valeur, sans_annonce: true } }));
-      repondre(`Je mets « ${t.libelle} » à ${r.modifier.valeur.toLocaleString("fr-FR")}.`);
+  // Ce que la phrase demande : ouvrir, ou modifier un champ affiché. Le champ, Haiku le choisit parmi ceux de l'écran
+  // (16 déc. 2026, Jules : « modifie le loyer à 50 000 € » avait modifié l'indexation) ; le code vérifie, le pilote écrit.
+  const agir = async (r, phrase) => {
+    const trace = { famille: familleDe(r), decideur: "code", cibles: r.candidats || [] };
+    if (r.aller) {
+      const ou = r.aller.url || `${r.aller.page}${r.aller.params && Object.keys(r.aller.params).length ? `?${new URLSearchParams(r.aller.params)}` : ""}`;
+      repondre(r.dire, null, 6000, `${r.dire} → ${ou}`, trace);
+      ouvrir(r.aller);
+      return;
     }
+    if (!r.modifier) return;
+    const champs = listerChamps();
+    const libres = champs.filter((c) => !c.verrouille);
+    if (!libres.length) { repondre(champs.length ? "Les champs de cet écran sont verrouillés." : "Je ne vois aucun champ à modifier sur cet écran.", null, 6000, undefined, trace); return; }
+    if (r.modifier.champ) trace.cibles = candidatsChamp(r.modifier.champ, r.modifier.brut, libres).slice(0, 6).map((n) => ({ libelle: n.c.libelle, score: Math.round(n.note * 100) / 100 }));
+    // D'abord sans IA, tout de suite ; Haiku seulement si aucun libellé ne ressemble, et il choisit toujours.
+    let cible = r.modifier.champ ? meilleurChamp(r.modifier.champ, r.modifier.brut, libres) : null;
+    let valeur = r.modifier.valeur ?? null;
+    // Le seul champ qui ressemble est verrouillé (le loyer qui vient du projet) : on le dit, plutôt que d'en écrire un autre.
+    if (!cible && r.modifier.champ) {
+      const proche = meilleurChamp(r.modifier.champ, r.modifier.brut, champs.map((c) => ({ ...c, verrouille: false })));
+      const tous = proche && champs.find((c) => c.id === proche.id);
+      if (tous?.verrouille) { const t = `« ${tous.libelle} » est verrouillé ici : il vient du projet, modifiez-le dans le projet.`; repondre(t, null, 6000, t, trace); return; }
+    }
+    if (!cible) {
+      trace.decideur = "haiku";
+      try {
+        const res = await base44.request("POST", "/api/voix/champ", { body: { phrase, champs: libres.map(({ id, libelle, valeur: v, unite }) => ({ id, libelle, valeur: v, unite })) } });
+        cible = res?.id && libres.find((c) => c.id === res.id);
+        if (res?.valeur !== undefined && res?.valeur !== null && valeur === null) valeur = res.valeur;
+        if (!cible) { const t = res?.dire || "Je n'ai pas trouvé le champ."; repondre(t, null, 6000, t, trace); return; }
+      } catch (err) { const t = err?.message || "Le serveur n'a pas répondu."; repondre(t, null, 6000, `Erreur : ${t}`, trace); return; }
+    }
+    try {
+      if (valeur === null) {
+        // Le chiffre cliqué devient un champ texte : c'est lui qui attend le nombre.
+        const ouvert = await ouvrirDirect(cible);
+        s.current.arme = { cible: ouvert ? { ...cible, el: ouvert, genre: "input" } : cible, jusque: Date.now() + 30000 };
+        const t = `${cible.libelle} : dites la valeur.`;
+        repondre(t, null, 6000, t, { ...trace, champ: { libelle: cible.libelle, avant: cible.valeur ?? null, apres: null } });
+      } else {
+        await ecrireDirect(cible, valeur);
+        s.current.arme = null;
+        const t = `${cible.libelle} : ${typeof valeur === "number" ? valeur.toLocaleString("fr-FR") : valeur}.`;
+        repondre(t, null, 6000, t, { ...trace, champ: { libelle: cible.libelle, avant: cible.valeur ?? null, apres: valeur } });
+      }
+    } catch (err) { const t = err?.message || "Je n'ai pas pu écrire."; repondre(t, null, 6000, `Erreur : ${t}`, { ...trace, champ: { libelle: cible.libelle, avant: cible.valeur ?? null, apres: null } }); }
+  };
+  // Un nombre dit seul juste après « modifie le loyer » : il va dans le champ ouvert.
+  const remplirArme = (seg) => {
+    const a = s.current.arme;
+    if (!a || Date.now() > a.jusque || !a.cible.el.isConnected) return false;
+    const n = nombreSeul(seg);
+    if (n === null) return false;
+    s.current.arme = null;
+    const trace = { famille: "champ", decideur: "code", champ: { libelle: a.cible.libelle, avant: a.cible.valeur ?? null, apres: n } };
+    ecrireDirect(a.cible, n).then(() => { const t = `${a.cible.libelle} : ${n.toLocaleString("fr-FR")}.`; repondre(t, null, 6000, t, trace); }).catch((err) => { const t = err?.message || "Je n'ai pas pu écrire."; repondre(t, null, 6000, `Erreur : ${t}`, { ...trace, champ: { ...trace.champ, apres: null } }); });
+    return true;
   };
 
   // La phrase est traitée : les mots suivants commencent la prochaine.
@@ -109,7 +170,9 @@ function Ecoute() {
     clearTimeout(e.silence); clearTimeout(e.phrase); clearTimeout(e.coupure);
     setAllume(false); setEntendu("");
     d.current.arreter({ rapide: true });
-    if (message) repondre(message); else setReponse(null);
+    // « Micro coupé » : la bulle le dit déjà, sans carte en dessous (16 déc. 2026, Jules) ; elle s'efface vite.
+    if (message === "Micro coupé.") repondre("", null, 1500);
+    else if (message) repondre(message); else setReponse(null);
   };
   const reveiller = () => {
     const e = s.current;
@@ -123,14 +186,17 @@ function Ecoute() {
     if (!e.allume) return;
     if (e.attente) {
       const c = resoudreChoix(seg, e.attente);
-      if (c?.annule) { e.attente = null; repondre("D'accord, je laisse."); consommer(); return; }
-      if (c) { e.attente = null; ouvrirCible(c); repondre(`J'ouvre ${c.genre === "dossier" ? "le dossier" : "le projet"} ${c.titre}.`); consommer(); return; }
+      if (c?.annule) { e.attente = null; repondre("D'accord, je laisse.", null, 6000, undefined, { famille: "choix", decideur: "code" }); consommer(); return; }
+      if (c) { e.attente = null; ouvrirCible(c); const t = `J'ouvre ${c.genre === "dossier" ? "le dossier" : "le projet"} ${c.titre}.`; repondre(t, null, 6000, t, { famille: "choix", decideur: "code" }); consommer(); return; }
     }
-    const r = comprendreCommande(seg, { cibles: listes.current.cibles, final: true });
-    if (r.aller || r.modifier) { e.attente = null; agir(r); }
-    else if (r.choix) { e.attente = r.choix; repondre(r.dire, r.choix); }
-    else if (!e.attente) repondre(r.dire);
-    else repondre("Je n'ai pas compris lequel. Dites le numéro ou un mot de plus.", e.attente);
+    const r = comprendreCommande(seg, { cibles: listes.current.cibles, final: true, compte: { email: user?.email || null } });
+    const trace = { famille: familleDe(r), decideur: "code", cibles: r.candidats || [] };
+    if (r.aller || r.modifier) { e.attente = null; agir(r, seg); }
+    // « Mets les documents dans le Drive » : c'est l'extension qui lit le mail ouvert.
+    else if (r.mission) repondre("Cela se fait depuis le mail : dites-le dans Gmail, l'extension Klocka s'en occupe.", null, 6000, undefined, trace);
+    else if (r.choix) { e.attente = r.choix; repondre(r.dire, r.choix, 6000, r.dire, trace); }
+    else if (!e.attente) repondre(r.dire, null, 6000, r.dire, trace);
+    else repondre("Je n'ai pas compris lequel. Dites le numéro ou un mot de plus.", e.attente, 6000, undefined, { famille: "choix", decideur: "code" });
     consommer();
   };
 
@@ -148,15 +214,22 @@ function Ecoute() {
     reveiller();
     setEntendu(seg);
     clearTimeout(e.silence); clearTimeout(e.phrase);
+    e.dernier = seg;
+    e.motA = Date.now(); // le dernier mot reçu : le journal mesure le délai jusqu'à l'action
     if (demandeArret(seg)) { eteindre("Micro coupé."); return; }
+    if (s.current.arme && nombreSeul(seg) !== null) {
+      e.silence = setTimeout(() => { if (remplirArme(seg)) consommer(); }, SILENCE_CHAMP_MS);
+      e.phrase = setTimeout(() => finirPhraseRef.current(seg), SILENCE_PHRASE_MS);
+      return;
+    }
     if (e.attente) {
       const c = resoudreChoix(seg, e.attente);
-      if (c && !c.annule) { e.attente = null; ouvrirCible(c); repondre(`J'ouvre ${c.genre === "dossier" ? "le dossier" : "le projet"} ${c.titre}.`); consommer(); return; }
+      if (c && !c.annule) e.silence = setTimeout(() => { e.attente = null; ouvrirCible(c); const t = `J'ouvre ${c.genre === "dossier" ? "le dossier" : "le projet"} ${c.titre}.`; repondre(t, null, 6000, t, { famille: "choix", decideur: "code" }); consommer(); }, SILENCE_FIN_MS);
     } else {
-      const r = comprendreCommande(seg, { cibles: listes.current.cibles });
+      const r = comprendreCommande(seg, { cibles: listes.current.cibles, compte: { email: user?.email || null } });
       if (import.meta.env.DEV) console.info("[voix]", JSON.stringify(seg), listes.current.cibles.length, "cibles", r);
-      if (r.aller && r.sur) { agir(r); consommer(); return; }
-      if (r.aller || r.modifier) e.silence = setTimeout(() => { agir(r); consommer(); }, r.modifier ? SILENCE_CHAMP_MS : SILENCE_PAGE_MS);
+      if (r.aller && r.sur) { agir(r, seg); consommer(); return; }
+      if (r.aller || r.modifier) e.silence = setTimeout(() => { agir(r, seg); consommer(); }, r.fin ? SILENCE_FIN_MS : r.modifier || r.long ? SILENCE_CHAMP_MS : SILENCE_PAGE_MS);
     }
     e.phrase = setTimeout(() => finirPhraseRef.current(seg), SILENCE_PHRASE_MS);
   };
@@ -171,7 +244,8 @@ function Ecoute() {
   useEffect(() => {
     if (!import.meta.env.DEV) return undefined;
     window.__voix = (t) => entendreRef.current(t);
-    return () => { delete window.__voix; };
+    window.__voixChamps = () => listerChamps().map(({ id, libelle, valeur, unite, verrouille }) => ({ id, libelle, valeur, unite, verrouille }));
+    return () => { delete window.__voix; delete window.__voixChamps; };
   }, []);
 
   const allumer = () => {
@@ -198,6 +272,14 @@ function Ecoute() {
     const e = s.current;
     // Rallumé après le rechargement voulu (un projet ouvert depuis la page des projets).
     try { if (sessionStorage.getItem("klocka.voix") === "1") { sessionStorage.removeItem("klocka.voix"); setTimeout(() => allumerRef.current(), 400); } } catch { /* rien */ }
+    // Ouvert par la voix de l'extension (« ?voix=1 », extensions/klocka/voix.js) : le micro continue ici.
+    const p = new URLSearchParams(window.location.search);
+    if (p.get("voix") === "1") {
+      p.delete("voix");
+      const reste = p.toString();
+      window.history.replaceState(window.history.state, "", `${window.location.pathname}${reste ? `?${reste}` : ""}${window.location.hash}`);
+      setTimeout(() => allumerRef.current(), 400);
+    }
     const bas = (ev) => {
       if (ev.key === "Alt" && !ev.repeat && !ev.metaKey && !ev.ctrlKey && !ev.shiftKey) {
         e.appui = Date.now();
@@ -244,7 +326,7 @@ function Ecoute() {
         </span>
         {allume && !entendu && <span className="flex-none text-[12px] text-ardoise">Option pour couper</span>}
       </div>
-      {reponse && (
+      {(reponse?.texte || reponse?.choix) && (
         <div className="k-verre w-full max-w-[440px] rounded-[16px] border border-bord-doux bg-panel px-4 py-3 text-[14px] leading-5 text-encre shadow-lg duration-300 animate-in fade-in slide-in-from-top-1">
           <p className="m-0">{reponse.texte}</p>
           {reponse.choix && (

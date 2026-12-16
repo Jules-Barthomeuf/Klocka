@@ -39,10 +39,12 @@ test('commande vocale : tous les mots dits doivent se trouver', () => {
   assert.deepEqual(ciblesProches('nice', cibles), []);
 });
 
-test('commande vocale : un dossier trouvé seul s\'ouvre sans attendre la fin', () => {
+test('commande vocale : un dossier trouvé seul attend la fin de la phrase, jamais au milieu', () => {
   const r = comprendreCommande('ouvre le dossier du KFC', { cibles });
   assert.deepEqual(r.aller, { genre: 'dossier', page: 'Analyse', params: { deal_id: 'd1' } });
-  assert.equal(r.sur, true);
+  // 16 déc. 2026, Jules : « il va dans un dossier au pif au milieu de la phrase ».
+  assert.equal(r.sur, false);
+  assert.equal(r.fin, true);
   assert.deepEqual(comprendreCommande('Ouvre le projet de Lorient', { cibles }).aller.params, { id: 'p1' });
 });
 
@@ -51,7 +53,9 @@ test('commande vocale : en cours de phrase, on attend ; Option lâchée, on rép
   assert.equal(comprendreCommande('ouvre le projet Antibes', { cibles }).attendre, true);
   assert.equal(comprendreCommande('ouvre le projet Antibes', { cibles, final: true }).choix.length, 2);
   assert.equal(comprendreCommande('va sur les dossiers', { cibles }).sur, false);
-  assert.equal(comprendreCommande('écris une offre pour Paul', { cibles, final: true }).inconnu, true);
+  assert.equal(comprendreCommande('quelle heure est-il', { cibles, final: true }).inconnu, true);
+  assert.equal(comprendreCommande('mets dans la note que le loyer est assujetti', { cibles, final: true }).modifier.libre, true);
+  assert.equal(comprendreCommande('mais non pas celui-là', { cibles, final: true }).inconnu, true);
   assert.equal(comprendreCommande('  ', { cibles, final: true }).inconnu, true);
 });
 
@@ -120,4 +124,93 @@ test('commande vocale : un verbe inconnu devant l\'article est sauté', async ()
   const { commandeChamp } = await import('../src/lib/commande-vocale.js');
   assert.equal(commandeChamp('Mé la durée du crédit à 20 ans').champ, 'duree du credit');
   assert.equal(commandeChamp('ouvre le projet 12'), null);
+});
+
+test('commande vocale : le champ modifiable le plus probable, sans IA ni question', async () => {
+  const { meilleurChamp, commandeSansValeur, nombreSeul } = await import('../src/lib/commande-vocale.js');
+  const champs = [
+    { id: 'a', libelle: 'Indexation annuelle du loyer' },
+    { id: 'b', libelle: 'Loyer initial HC HT' },
+    { id: 'c', libelle: 'Apport' },
+    { id: 'd', libelle: 'Loyer net moyen', verrouille: true },
+  ];
+  assert.equal(meilleurChamp('loyer', 'le loyer', champs).id, 'b');
+  assert.equal(meilleurChamp('porte', 'la porte', champs).id, 'c');
+  assert.equal(meilleurChamp('indexation', 'l indexation', champs).id, 'a');
+  assert.equal(meilleurChamp('loyer', 'le loyer', [{ id: 'x', libelle: 'Loyer', verrouille: true }, { id: 'y', libelle: 'Loyer annuel' }]).id, 'y');
+  assert.equal(meilleurChamp('taxe fonciere', 'la taxe fonciere', champs), null);
+  assert.deepEqual(commandeSansValeur('Modifie le loyer.'), { champ: 'loyer', brut: 'le loyer' });
+  assert.equal(commandeSansValeur('modifie le loyer à 50 000'), null);
+  assert.equal(commandeSansValeur('ouvre le dossier du KFC'), null);
+  assert.equal(nombreSeul('50 000 €'), 50000);
+  assert.equal(nombreSeul('à 4,5 %'), 4.5);
+  assert.equal(nombreSeul('le dossier de Quimper'), null);
+});
+
+test('commande vocale : à égalité, le champ qui montre un chiffre', async () => {
+  const { meilleurChamp } = await import('../src/lib/commande-vocale.js');
+  const champs = [{ id: 'vide', libelle: 'Loyer annuel HT HC', valeur: '' }, { id: 'plein', libelle: 'Loyer initial HC HT', valeur: '90 000€' }];
+  assert.equal(meilleurChamp('loyer', 'le loyer', champs).id, 'plein');
+});
+
+test('commande vocale : l\'extension a la copie exacte du fichier de l\'application', async () => {
+  const fs = await import('node:fs');
+  const app = fs.readFileSync(new URL('../src/lib/commande-vocale.js', import.meta.url), 'utf8');
+  const ext = fs.readFileSync(new URL('../extensions/klocka/commande-vocale.js', import.meta.url), 'utf8');
+  assert.equal(ext, app, 'copier src/lib/commande-vocale.js dans extensions/klocka/ après chaque changement');
+});
+
+test('commande vocale : ouvrir MyNotary, comme la dictée l\'écrit', async () => {
+  const { siteNomme } = await import('../src/lib/commande-vocale.js');
+  for (const t of ['Ouvre un mandat sur MyNotary', 'va sur My Notary', 'ouvre mynotari', 'un mandat sur mi notary']) {
+    const r = comprendreCommande(t, { cibles });
+    assert.equal(r.aller?.genre, 'site', t);
+    assert.equal(r.long, true); // un court silence d'abord : « ouvre Maps » peut devenir « ouvre Maps à Nice »
+    assert.match(r.aller.url, /^https:\/\/app\.mynotary\.fr\//);
+  }
+  assert.equal(siteNomme('My Notary a appelé ce matin'), null);
+});
+
+test('commande vocale : les sites (Gmail, Drive, Maps), les recherches, sur le compte de la personne', async () => {
+  const { comprendreCommande } = await import('../src/lib/commande-vocale.js');
+  const moi = { email: 'jules@klocka.immo' };
+  const aller = (t, compte = moi) => comprendreCommande(t, { final: true, compte }).aller;
+  // Son compte Google, pas la première boîte du navigateur (Jules : « avec notre compte, pas sourcing »).
+  assert.equal(aller('trouve le mail de Paul Durand').url, 'https://mail.google.com/mail/u/?authuser=jules%40klocka.immo#search/paul%20durand');
+  assert.equal(aller('ouvre Gmail').url, 'https://mail.google.com/mail/u/?authuser=jules%40klocka.immo#inbox');
+  assert.equal(aller('cherche le bail du KFC dans le Drive').url, 'https://drive.google.com/drive/search?q=bail%20du%20kfc&authuser=jules%40klocka.immo');
+  assert.equal(aller('ouvre le drive').url, 'https://drive.google.com/drive/my-drive?authuser=jules%40klocka.immo');
+  // Une boîte nommée par son rang l'emporte.
+  assert.equal(aller('ouvre ma deuxième boîte gmail').url, 'https://mail.google.com/mail/u/1/#inbox');
+  assert.equal(aller('ouvre l\'autre gmail', { ...moi, rang: 1 }).url, 'https://mail.google.com/mail/u/0/#inbox');
+  // Sans adresse connue : la première boîte.
+  assert.equal(aller('ouvre Gmail', {}).url, 'https://mail.google.com/mail/u/0/#inbox');
+  assert.equal(aller('ouvre Maps à Nice').url, 'https://www.google.com/maps/search/nice');
+  assert.equal(aller('ouvre google drive').cle, 'drive');
+  assert.equal(aller('itinéraire vers Antibes').url, 'https://www.google.com/maps/dir/?api=1&destination=antibes');
+  assert.equal(aller('ouvre l\'agenda').page, 'Semaine'); // l'agenda de Klocka, pas Google
+  // Un site attend un court silence : « ouvre Maps » peut devenir « ouvre Maps à Nice ».
+  assert.equal(comprendreCommande('ouvre Maps').sur, false);
+});
+
+test('commande vocale : une tâche pour l\'assistant, seulement la phrase finie (elle coûte un appel)', async () => {
+  const { comprendreCommande, missionDite } = await import('../src/lib/commande-vocale.js');
+  assert.ok(missionDite('mets les documents dans le drive'));
+  assert.ok(missionDite('range les pièces jointes dans la data room'));
+  assert.ok(missionDite('réponds à ce mail que c\'est bon'));
+  assert.ok(!missionDite('mets le loyer à 12 000'));
+  assert.ok(!missionDite('ouvre le drive'));
+  assert.deepEqual(comprendreCommande('mets les documents dans le drive'), { attendre: true });
+  assert.ok(comprendreCommande('mets les documents dans le drive', { final: true }).mission);
+});
+
+test('commande vocale : créer un dossier, le nom tel qu\'il a été dit, la phrase finie', async () => {
+  const { comprendreCommande, creationDite } = await import('../src/lib/commande-vocale.js');
+  assert.equal(creationDite('Crée un dossier pour la Boulangerie de Quimper, s’il te plaît').nom, 'Boulangerie de Quimper');
+  assert.equal(creationDite('ouvre un nouveau dossier pour l’Hôtel des Arts').nom, 'Hôtel des Arts');
+  assert.equal(creationDite('nouveau dossier KFC Lyon').nom, 'KFC Lyon');
+  assert.equal(creationDite('crée un nouveau dossier').nom, '');
+  assert.equal(creationDite('ouvre le dossier KFC'), null);
+  assert.deepEqual(comprendreCommande('crée un dossier pour KFC'), { attendre: true });
+  assert.deepEqual(comprendreCommande('crée un dossier pour KFC', { final: true }).aller, { genre: 'creation', page: 'Analyse', params: { creer: 'KFC' } });
 });

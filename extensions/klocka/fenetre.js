@@ -1152,6 +1152,23 @@ async function majCalculMails() {
   for (const b of $("calcul-mails").querySelectorAll("button")) b.setAttribute("aria-selected", String((b.dataset.oui === "1") === (oui !== false)));
 }
 for (const b of $("calcul-mails").querySelectorAll("button")) b.addEventListener("click", async () => { await api.storage.local.set({ calcul_mails: b.dataset.oui === "1" }); majCalculMails(); });
+
+// Option sur tous les sites (16 déc. 2026, Jules : « dans une autre page que l'app, on doit pouvoir accéder à Klocka en
+// appuyant sur Option ») : l'accès aux sites, demandé une fois (le même que pour lire une page), puis la voix partout
+// (fond.js, voixPartout). « Non » la retire des autres sites sans reprendre l'accès.
+async function majVoixPartout() {
+  const { voix_partout: veut } = await api.storage.local.get("voix_partout");
+  await relireAcces();
+  const oui = accesSites && veut !== false;
+  for (const b of $("voix-partout").querySelectorAll("button")) b.setAttribute("aria-selected", String((b.dataset.oui === "1") === oui));
+}
+for (const b of $("voix-partout").querySelectorAll("button")) b.addEventListener("click", async () => {
+  const oui = b.dataset.oui === "1";
+  if (oui && !(await demanderSites())) { majVoixPartout(); return; }
+  await api.storage.local.set({ voix_partout: oui });
+  majVoixPartout();
+});
+majVoixPartout();
 majCalculMails();
 // Le choix ne se montre que sur une extension chargée en développement (celle de Jules) : installée normalement, elle
 // parle toujours à Klocka en ligne.

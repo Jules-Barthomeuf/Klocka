@@ -48,6 +48,7 @@ import { monterPreanalyse } from './routes/preanalyse.js';
 import { monterAnalysePieces } from './routes/analyse-pieces.js';
 import { monterAssistant } from './routes/assistant.js';
 import { monterSimulateurIA } from './routes/simulateur-ia.js';
+import { monterVoix } from './routes/voix.js';
 import { monterVisitesClients } from './routes/visites-clients.js';
 import { monterMarche } from './routes/marche.js';
 import { monterFormation } from './routes/formation.js';
@@ -1394,6 +1395,7 @@ monterAnalysePieces(app);
 
 monterAssistant(app);
 monterSimulateurIA(app);
+monterVoix(app);
 monterVisitesClients(app);
 
 monterMarche(app);

@@ -1,0 +1,612 @@
+{
+  "_lisez_moi": "Banc de la commande à la voix (16 déc. 2026, Jules : « notez 50 phrases que l'équipe dit vraiment, avec l'action attendue ; rejouez-les après chaque étape ; n'avancez que si les écritures sont toutes justes »). Phrases écrites par Claude d'après l'usage, À RELIRE ET COMPLÉTER PAR L'ÉQUIPE, puis enrichies des vrais ratés. Rejoué par `npm run banc:voix` (sans IA). Attendus : ouvrir {genre,id} ; page (clé) ; site ; ecrire {champ,valeur} ; ouvrir_champ (libellé) ; choix (une question sur plusieurs dossiers) ; annuler (défaire la dernière écriture) ; arret ; rien (ne doit RIEN faire) ; ia (le code doit passer la main à l'IA : ordres enchaînés, corrections, doute).",
+  "cibles": [
+    {
+      "genre": "dossier",
+      "id": "d-antibes-rep",
+      "titre": "Antibes, rue de la République",
+      "detail": "Antibes"
+    },
+    {
+      "genre": "dossier",
+      "id": "d-antibes-wil",
+      "titre": "Pharmacie Antibes Wilson",
+      "detail": "Antibes"
+    },
+    {
+      "genre": "dossier",
+      "id": "d-kfc",
+      "titre": "KFC - Lyon",
+      "detail": "Lyon"
+    },
+    {
+      "genre": "dossier",
+      "id": "d-kawe",
+      "titre": "Kawe Quimper",
+      "detail": "Quimper"
+    },
+    {
+      "genre": "dossier",
+      "id": "d-boul-quimper",
+      "titre": "Boulangerie Quimper",
+      "detail": "Quimper"
+    },
+    {
+      "genre": "dossier",
+      "id": "d-tabac",
+      "titre": "Tabac presse Mâcon",
+      "detail": "Mâcon"
+    },
+    {
+      "genre": "projet",
+      "id": "p-lorient",
+      "titre": "Murs commerciaux Lorient",
+      "detail": "12 rue du Port, 56100 Lorient"
+    },
+    {
+      "genre": "projet",
+      "id": "p-biocoop",
+      "titre": "Biocoop Brest",
+      "detail": "Brest"
+    }
+  ],
+  "champs": [
+    {
+      "id": "c1",
+      "libelle": "Prix négocié FAI",
+      "valeur": "1 150 000€",
+      "unite": "€"
+    },
+    {
+      "id": "c2",
+      "libelle": "Loyer initial HC HT",
+      "valeur": "90 000€",
+      "unite": "€"
+    },
+    {
+      "id": "c3",
+      "libelle": "Apport",
+      "valeur": "216 071€",
+      "unite": "€"
+    },
+    {
+      "id": "c4",
+      "libelle": "Durée crédit",
+      "valeur": "20ans",
+      "unite": "ans"
+    },
+    {
+      "id": "c5",
+      "libelle": "Taux intérêt",
+      "valeur": "3,9%",
+      "unite": "%"
+    },
+    {
+      "id": "c6",
+      "libelle": "Année de revente",
+      "valeur": "20ans",
+      "unite": "ans"
+    },
+    {
+      "id": "c7",
+      "libelle": "Prix FAI",
+      "valeur": "1 650 000€",
+      "unite": "€"
+    },
+    {
+      "id": "c8",
+      "libelle": "Surface pondérée",
+      "valeur": "180m²",
+      "unite": "m²"
+    },
+    {
+      "id": "c9",
+      "libelle": "Indexation loyers",
+      "valeur": "2%",
+      "unite": "%"
+    },
+    {
+      "id": "c10",
+      "libelle": "Charges copro",
+      "valeur": "0€",
+      "unite": "€"
+    },
+    {
+      "id": "c11",
+      "libelle": "Taxe foncière",
+      "valeur": "0€",
+      "unite": "€"
+    },
+    {
+      "id": "c12",
+      "libelle": "Prix AEM",
+      "valeur": "1 500 000€",
+      "unite": "€"
+    },
+    {
+      "id": "c13",
+      "libelle": "Frais de notaire",
+      "valeur": "7,5%",
+      "unite": "%"
+    },
+    {
+      "id": "c14",
+      "libelle": "Vacance locative",
+      "valeur": "0mois",
+      "unite": "mois"
+    }
+  ],
+  "phrases": [
+    {
+      "dit": "Ouvre le dossier du KFC",
+      "attendu": {
+        "ouvrir": {
+          "genre": "dossier",
+          "id": "d-kfc"
+        }
+      }
+    },
+    {
+      "dit": "Ouvre le dossier Kawe Quimper",
+      "attendu": {
+        "ouvrir": {
+          "genre": "dossier",
+          "id": "d-kawe"
+        }
+      }
+    },
+    {
+      "dit": "Euh, tu peux ouvrir le dossier de la pharmacie d'Antibes ?",
+      "attendu": {
+        "ouvrir": {
+          "genre": "dossier",
+          "id": "d-antibes-wil"
+        }
+      }
+    },
+    {
+      "dit": "Va dans le dossier de Quimper",
+      "attendu": {
+        "choix": true
+      }
+    },
+    {
+      "dit": "Ouvre Antibes",
+      "attendu": {
+        "choix": true
+      }
+    },
+    {
+      "dit": "Ouvre le projet de Lorient",
+      "attendu": {
+        "ouvrir": {
+          "genre": "projet",
+          "id": "p-lorient"
+        }
+      }
+    },
+    {
+      "dit": "Montre-moi le projet Biocoop",
+      "attendu": {
+        "ouvrir": {
+          "genre": "projet",
+          "id": "p-biocoop"
+        }
+      }
+    },
+    {
+      "dit": "Ouvre le dossier du tabac à Mâcon",
+      "attendu": {
+        "ouvrir": {
+          "genre": "dossier",
+          "id": "d-tabac"
+        }
+      }
+    },
+    {
+      "dit": "Va sur le CRM",
+      "attendu": {
+        "page": "CrmTwenty"
+      }
+    },
+    {
+      "dit": "Ouvre les relances",
+      "attendu": {
+        "page": "Relances"
+      }
+    },
+    {
+      "dit": "Montre-moi l'agenda",
+      "attendu": {
+        "page": "Semaine"
+      }
+    },
+    {
+      "dit": "Retourne au dashboard",
+      "attendu": {
+        "page": "DashboardEquipe"
+      }
+    },
+    {
+      "dit": "Ouvre le simulateur",
+      "attendu": {
+        "page": "SimulateurRentabilite"
+      }
+    },
+    {
+      "dit": "Va sur les dossiers",
+      "attendu": {
+        "page": "Analyse"
+      }
+    },
+    {
+      "dit": "Ouvre un mandat sur MyNotary",
+      "attendu": {
+        "site": "mynotary"
+      }
+    },
+    {
+      "dit": "Modifie le loyer à 50 000 €",
+      "attendu": {
+        "ecrire": {
+          "champ": "Loyer initial HC HT",
+          "valeur": 50000
+        }
+      }
+    },
+    {
+      "dit": "Mais le loyer à 50 000 €.",
+      "attendu": {
+        "ecrire": {
+          "champ": "Loyer initial HC HT",
+          "valeur": 50000
+        }
+      }
+    },
+    {
+      "dit": "Mets l'apport à 80 000",
+      "attendu": {
+        "ecrire": {
+          "champ": "Apport",
+          "valeur": 80000
+        }
+      }
+    },
+    {
+      "dit": "Mais la porte à 80 000 €",
+      "attendu": {
+        "ecrire": {
+          "champ": "Apport",
+          "valeur": 80000
+        }
+      }
+    },
+    {
+      "dit": "Passe le taux à 4,2 %",
+      "attendu": {
+        "ecrire": {
+          "champ": "Taux intérêt",
+          "valeur": 4.2
+        }
+      }
+    },
+    {
+      "dit": "Mets la durée du crédit à 25 ans",
+      "attendu": {
+        "ecrire": {
+          "champ": "Durée crédit",
+          "valeur": 25
+        }
+      }
+    },
+    {
+      "dit": "Le taux à 3,8",
+      "attendu": {
+        "ecrire": {
+          "champ": "Taux intérêt",
+          "valeur": 3.8
+        }
+      }
+    },
+    {
+      "dit": "Mets la taxe foncière à 4 500",
+      "attendu": {
+        "ecrire": {
+          "champ": "Taxe foncière",
+          "valeur": 4500
+        }
+      }
+    },
+    {
+      "dit": "Charges de copro à 2 000 €",
+      "attendu": {
+        "ecrire": {
+          "champ": "Charges copro",
+          "valeur": 2000
+        }
+      }
+    },
+    {
+      "dit": "Mets l'indexation à 1,5 %",
+      "attendu": {
+        "ecrire": {
+          "champ": "Indexation loyers",
+          "valeur": 1.5
+        }
+      }
+    },
+    {
+      "dit": "Mets la surface pondérée à 210 m²",
+      "attendu": {
+        "ecrire": {
+          "champ": "Surface pondérée",
+          "valeur": 210
+        }
+      }
+    },
+    {
+      "dit": "Revente dans 15 ans",
+      "attendu": {
+        "ia": true
+      }
+    },
+    {
+      "dit": "Mets l'année de revente à 15",
+      "attendu": {
+        "ecrire": {
+          "champ": "Année de revente",
+          "valeur": 15
+        }
+      }
+    },
+    {
+      "dit": "Mets 3 mois de vacance locative",
+      "attendu": {
+        "ia": true
+      }
+    },
+    {
+      "dit": "Mets le prix à 1 400 000",
+      "attendu": {
+        "ia": true
+      }
+    },
+    {
+      "dit": "Mets le prix FAI à 1 600 000",
+      "attendu": {
+        "ecrire": {
+          "champ": "Prix FAI",
+          "valeur": 1600000
+        }
+      }
+    },
+    {
+      "dit": "Mets le prix négocié à 1 100 000",
+      "attendu": {
+        "ecrire": {
+          "champ": "Prix négocié FAI",
+          "valeur": 1100000
+        }
+      }
+    },
+    {
+      "dit": "Mets le prix acte en main à 1 450 000",
+      "attendu": {
+        "ia": true
+      }
+    },
+    {
+      "dit": "Mets l'apport à 50 k",
+      "attendu": {
+        "ecrire": {
+          "champ": "Apport",
+          "valeur": 50000
+        }
+      }
+    },
+    {
+      "dit": "Modifie le loyer",
+      "attendu": {
+        "ouvrir_champ": "Loyer initial HC HT"
+      }
+    },
+    {
+      "dit": "Mets le loyer à 12 000 et le taux à 4 %",
+      "attendu": {
+        "ia": true
+      }
+    },
+    {
+      "dit": "Ouvre Antibes, mets le loyer à 12 000 et prépare la LOI",
+      "attendu": {
+        "ia": true
+      }
+    },
+    {
+      "dit": "Non, l'autre",
+      "attendu": {
+        "ia": true
+      }
+    },
+    {
+      "dit": "Remets comme avant",
+      "attendu": {
+        "ia": true
+      }
+    },
+    {
+      "dit": "Mets-le à 12 500",
+      "attendu": {
+        "ia": true
+      }
+    },
+    {
+      "dit": "C'est quoi la rentabilité de Kawe Quimper ?",
+      "attendu": {
+        "ia": true
+      }
+    },
+    {
+      "dit": "Le loyer est assujetti à la TVA",
+      "attendu": {
+        "ia": true
+      }
+    },
+    {
+      "dit": "Maxime m'a parlé du dossier Antibes",
+      "attendu": {
+        "rien": true
+      }
+    },
+    {
+      "dit": "Le dossier KFC, il faut que je rappelle l'agent",
+      "attendu": {
+        "rien": true
+      }
+    },
+    {
+      "dit": "J'ai eu le notaire, le loyer à 50 000 c'est validé par le vendeur",
+      "attendu": {
+        "rien": true
+      }
+    },
+    {
+      "dit": "Le CRM de Paul est à jour",
+      "attendu": {
+        "rien": true
+      }
+    },
+    {
+      "dit": "My Notary m'a envoyé un mail",
+      "attendu": {
+        "rien": true
+      }
+    },
+    {
+      "dit": "Stop",
+      "attendu": {
+        "arret": true
+      }
+    },
+    {
+      "dit": "Arrête d'écouter.",
+      "attendu": {
+        "arret": true
+      }
+    },
+    {
+      "dit": "Annule",
+      "attendu": {
+        "annuler": true
+      }
+    },
+    {
+      "dit": "Trouve le mail de Paul Durand",
+      "attendu": {
+        "site": "gmail",
+        "cherche": "paul durand"
+      }
+    },
+    {
+      "dit": "Cherche les mails du notaire",
+      "attendu": {
+        "site": "gmail",
+        "cherche": "notaire"
+      }
+    },
+    {
+      "dit": "Le dernier mail de l'agence Arthur Loyd",
+      "attendu": {
+        "site": "gmail",
+        "cherche": "agence arthur loyd"
+      }
+    },
+    {
+      "dit": "Ouvre Gmail",
+      "attendu": {
+        "site": "gmail"
+      }
+    },
+    {
+      "dit": "Va sur ma deuxième boîte Gmail",
+      "attendu": {
+        "site": "gmail"
+      }
+    },
+    {
+      "dit": "Ouvre Maps",
+      "attendu": {
+        "site": "maps"
+      }
+    },
+    {
+      "dit": "Montre 12 rue de France à Nice sur Maps",
+      "attendu": {
+        "site": "maps",
+        "cherche": "12 rue de france a nice"
+      }
+    },
+    {
+      "dit": "Itinéraire vers la gare d'Antibes",
+      "attendu": {
+        "site": "maps",
+        "cherche": "gare d antibes"
+      }
+    },
+    {
+      "dit": "Cherche le bail du KFC dans le Drive",
+      "attendu": {
+        "site": "drive",
+        "cherche": "bail du kfc"
+      }
+    },
+    {
+      "dit": "Ouvre le Drive",
+      "attendu": {
+        "site": "drive"
+      }
+    },
+    {
+      "dit": "Ouvre WhatsApp",
+      "attendu": {
+        "site": "whatsapp"
+      }
+    },
+    {
+      "dit": "Mets les documents dans le Drive",
+      "attendu": {
+        "assistant": true
+      }
+    },
+    {
+      "dit": "Range les pièces jointes dans la data room",
+      "attendu": {
+        "assistant": true
+      }
+    },
+    {
+      "dit": "Réponds à ce mail que c'est d'accord pour jeudi",
+      "attendu": {
+        "assistant": true
+      }
+    },
+    {
+      "dit": "Crée un dossier pour la boulangerie de Quimper",
+      "attendu": {
+        "creer": "Boulangerie de Quimper"
+      }
+    },
+    {
+      "dit": "Nouveau dossier KFC Marseille",
+      "attendu": {
+        "creer": "KFC Marseille"
+      }
+    },
+    {
+      "dit": "Crée un nouveau dossier",
+      "attendu": {
+        "creer": ""
+      }
+    }
+  ]
+}

@@ -80,15 +80,58 @@ function chercher(nom, dits) {
   return null;
 }
 
+const uniteDe = (texte) => {
+  const t = String(texte || "");
+  if (/%/.test(t)) return "%";
+  if (/€/.test(t)) return "€";
+  if (/(?:\d|\b)ans?\b/.test(t)) return "ans";
+  if (/(?:\d|\b)mois\b/.test(t)) return "mois";
+  if (/m²|m2\b/.test(t)) return "m²";
+  return "";
+};
+
+/**
+ * Les champs modifiables affichés, pour Haiku (src/components/pilote/CommandeVocale.jsx) : { id, libelle, valeur,
+ * unite, verrouille } et, gardés ici, l'élément à modifier. Un libellé court, un champ à côté ; chacun une fois.
+ */
+export function listerChamps() {
+  if (typeof document === "undefined") return [];
+  const vus = new Set();
+  const champs = [];
+  for (const el of document.querySelectorAll("label, span, p, div, dt, dd, th, td, h3, h4, legend, strong")) {
+    if (champs.length >= 80) break;
+    if (el.children.length > 2 || el.closest("[data-voix], [aria-hidden=true], .k-pilote, button, input, textarea, [contenteditable=true]")) continue;
+    const texte = (el.textContent || "").trim();
+    if (texte.length < 2 || texte.length > 60 || !/[a-zA-Zéèà]/.test(texte) || !visible(el)) continue;
+    // Un libellé ne contient ni champ, ni bouton, ni lien : sinon c'est la ligne entière (« Apport96 437€ ») ou un menu.
+    if (el.querySelector("button, input, textarea, a, select, [contenteditable=true]")) continue;
+    const e = editableProche(el);
+    if (!e || vus.has(e.el) || e.el.contains(el)) continue;
+    vus.add(e.el);
+    const brut = e.genre === "input" || e.genre === "curseur" ? e.el.value : (e.el.innerText || e.el.textContent || "");
+    const unite = uniteDe(e.genre === "input" ? e.bloc.innerText.replace(texte, "") : brut);
+    champs.push({
+      id: `c${champs.length + 1}`, libelle: texte, valeur: String(brut).replace(/\s+/g, " ").trim().slice(0, 40), unite,
+      verrouille: !!(e.el.disabled || e.el.getAttribute("aria-disabled") === "true" || curseurVerrouille(e.bloc)),
+      el: e.el, genre: e.genre, bloc: e.bloc,
+    });
+  }
+  return champs;
+}
+
 const enFrancais = (n) => Number(n).toLocaleString("fr-FR").replace(/[  ]/g, " ");
 
 /** La tâche du pilote « champ » : { champ, valeur } ; le champ est recherché au moment d'écrire. */
 export async function modifierChamp(plan, { gestes }) {
-  const t = trouverChamp(plan.champ, plan.brut || plan.champ);
-  if (!t) throw new Error(`Je ne vois pas le champ « ${plan.champ} » sur cet écran.`);
+  // Le champ choisi par Haiku (plan.cible), s'il est encore à l'écran ; sinon recherché par son nom.
+  const t = plan.cible?.el?.isConnected ? plan.cible : trouverChamp(plan.champ, plan.brut || plan.champ);
+  if (!t) throw new Error(`Je ne vois pas le champ « ${plan.champ || plan.libelle} » sur cet écran.`);
   if (t.verrouille) throw new Error(`« ${t.libelle} » est verrouillé ici.`);
   const valeur = String(plan.valeur);
-  if (t.genre === "input" || t.genre === "editable") await gestes.ecrire(t.el, valeur);
+  if (t.genre === "input" || t.genre === "editable") {
+    await gestes.ecrire(t.el, valeur);
+    t.el.dispatchEvent(new Event("change", { bubbles: true }));
+  }
   else if (t.genre === "bouton") {
     // Le chiffre affiché devient un champ au clic (le simulateur) : on écrit dans celui qui s'ouvre.
     await gestes.cliquer(t.el);
@@ -107,5 +150,60 @@ export async function modifierChamp(plan, { gestes }) {
     t.el.dispatchEvent(new Event("change", { bubbles: true }));
     gestes.lacher();
   }
-  return `${t.libelle} : ${enFrancais(plan.valeur)}.`;
+  return `${t.libelle} : ${typeof plan.valeur === "number" ? enFrancais(plan.valeur) : plan.valeur}.`;
+}
+
+const prochaineImage = () => new Promise((ok) => { requestAnimationFrame(() => setTimeout(ok, 0)); });
+const poserValeur = (el, v) => {
+  const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+  Object.getOwnPropertyDescriptor(proto, "value").set.call(el, v);
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+};
+/** Un éclair doux sur la ligne modifiée : on voit où c'est allé, sans curseur ni prise de contrôle. */
+const eclairer = (bloc) => bloc?.animate?.([{ backgroundColor: "rgb(var(--k-menthe-rgb) / 0.28)" }, { backgroundColor: "rgb(var(--k-menthe-rgb) / 0)" }], { duration: 1100, easing: "ease-out" });
+
+/** Le champ texte du chiffre cliquable (simulateur) : celui qui a le focus dans la ligne, sinon le premier. */
+const champOuvert = (cible) => {
+  const actif = document.activeElement;
+  if (actif && cible.bloc.contains(actif) && /^(INPUT|TEXTAREA)$/.test(actif.tagName)) return actif;
+  return [...cible.bloc.querySelectorAll("input:not([type=range]):not([type=hidden]), textarea")].find(visible) || null;
+};
+
+/**
+ * Écrit tout de suite, sans le pilote (16 déc. 2026, Jules : « ça ne prend pas le contrôle, ça le fait instantanément ») :
+ * la valeur posée comme si on l'avait tapée, validée, la ligne éclairée. Rend le libellé, ou lève une erreur.
+ */
+export async function ecrireDirect(cible, valeur) {
+  const v = String(valeur);
+  if (cible.genre === "bouton") {
+    cible.el.click();
+    await prochaineImage();
+    const champ = champOuvert(cible);
+    if (!champ) throw new Error(`« ${cible.libelle} » ne s'est pas ouvert.`);
+    poserValeur(champ, v);
+    champ.blur();
+  } else if (cible.genre === "input") {
+    poserValeur(cible.el, v);
+    cible.el.dispatchEvent(new Event("change", { bubbles: true }));
+    cible.el.blur();
+  } else if (cible.genre === "editable") {
+    cible.el.textContent = v;
+    cible.el.dispatchEvent(new Event("input", { bubbles: true }));
+    cible.el.blur();
+  } else {
+    poserValeur(cible.el, v);
+    cible.el.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  eclairer(cible.bloc);
+  return cible.libelle;
+}
+
+/** Ouvre le champ sans valeur (« modifie le loyer ») : le curseur de saisie y est, le nombre dit ensuite le remplit. Rend le champ texte ouvert, s'il y en a un. */
+export async function ouvrirDirect(cible) {
+  let ouvert = null;
+  if (cible.genre === "bouton") { cible.el.click(); await prochaineImage(); ouvert = champOuvert(cible); ouvert?.focus(); }
+  else if (cible.genre !== "curseur") cible.el.focus();
+  (ouvert || cible.el).scrollIntoView?.({ block: "nearest" });
+  eclairer(cible.bloc);
+  return ouvert;
 }

@@ -138,9 +138,9 @@ export default function Analyse() {
 
   const fermerCreation = () => { setCreationOuverte(false); setSimilaires(null); };
   const creerDossier = useMutation({
-    mutationFn: ({ quandMeme = false } = {}) =>
+    mutationFn: ({ quandMeme = false, nom = null } = {}) =>
       base44.request("POST", "/api/preanalyse/dossiers", {
-        body: { nom: nomDossier.trim(), responsables: adminsChoisis, verifier: !quandMeme },
+        body: { nom: (nom ?? nomDossier).trim(), responsables: adminsChoisis, verifier: !quandMeme },
       }),
     onSuccess: (d) => {
       // Un dossier au nom proche existe déjà (7 déc. 2026, Jules) : rien n'est créé, la fenêtre le dit.
@@ -154,6 +154,21 @@ export default function Analyse() {
     },
     onError: (e) => toast.error(e?.message || "Création impossible"),
   });
+
+  // « Crée un dossier pour… » dit à la voix (16 déc. 2026, CommandeVocale) : ?creer=nom crée le dossier tout de suite, le
+  // contrôle des noms proches compris ; sans nom, la fenêtre s'ouvre sur la case du nom.
+  const creerDit = params.get("creer");
+  useEffect(() => {
+    if (creerDit === null) return;
+    const suivant = new URLSearchParams(params);
+    suivant.delete("creer");
+    setParams(suivant, { replace: true });
+    const nom = creerDit.trim();
+    setNomDossier(nom);
+    setSimilaires(null);
+    setCreationOuverte(true);
+    if (nom) creerDossier.mutate({ nom });
+  }, [creerDit]);
 
   const renommer = useMutation({
     mutationFn: ({ id, nom }) => base44.request("POST", `/api/preanalyse/dossiers/${id}/renommer`, { body: { nom } }),

@@ -889,6 +889,27 @@ async function visioApi({ chemin, methode = "GET", corps = null }) {
   }
 }
 
+/**
+ * La voix dans les pages (16 déc. 2026, Jules : « dans Gmail, on appuie sur Option, le même design en haut, on dit ouvre
+ * le dossier KFC, ça l'ouvre dans la même fenêtre ») : voix.js comprend la phrase avec le même fichier que l'application
+ * (commande-vocale.js) ; il lui faut l'adresse de Klocka et les listes, lues ici avec la session de Klocka.
+ */
+async function ciblesVoix() {
+  const { base } = await reglages();
+  const [dossiers, moi, projets] = await Promise.all([
+    klocka("/api/preanalyse/dossiers").catch(() => []),
+    klocka("/api/auth/me").catch(() => null),
+    klocka("/api/entities/Project?sort=-updated_date&limit=400").catch(() => []),
+  ]);
+  const cibles = [
+    ...(Array.isArray(dossiers) ? dossiers : dossiers?.dossiers || []).filter((d) => !d.archived)
+      .map((d) => ({ genre: "dossier", id: d.deal_id, titre: d.titre || d.nom || d.nom_fichier || "Dossier sans nom", detail: d.ville || "" })),
+    ...(Array.isArray(projets) ? projets : []).filter((p) => !p.archived)
+      .map((p) => ({ genre: "projet", id: p.id, titre: p.titre || "Projet sans nom", detail: `${p.adresse_complete || ""} ${p.ville_secteur_champ1 || ""}` })),
+  ];
+  return { base: base.replace(/\/+$/, ""), cibles, email: moi?.email || null };
+}
+
 const versOctets = (b64) => { const s = atob(b64); const o = new Uint8Array(s.length); for (let i = 0; i < s.length; i += 1) o[i] = s.charCodeAt(i); return o; };
 
 api.runtime.onConnect.addListener((port) => {
@@ -1105,6 +1126,19 @@ api.runtime.onMessage.addListener((msg, de, rendre) => {
   if (msg?.quoi === "yousign:preparer") { preparerYousign(msg, de).then(rendre, (e) => rendre({ error: e?.message || String(e) })); return true; }
   if (msg?.quoi === "yousign:tache") { tacheYousign(de?.tab?.id, msg.prendre === true).then(rendre, () => rendre(null)); return true; }
   if (msg?.quoi === "visio:api") { visioApi(msg).then(rendre); return true; }
+  // La voix dans les pages (16 déc. 2026, voix.js) : l'adresse de Klocka et les dossiers et projets à reconnaître.
+  if (msg?.quoi === "voix:cibles") { ciblesVoix().then(rendre, (e) => rendre({ error: e?.message || String(e) })); return true; }
+  if (msg?.quoi === "voix:journal") { klocka("/api/voix/journal", { methode: "POST", corps: msg.corps || {} }).then(() => rendre({ ok: true }), () => rendre({ ok: false })); return true; }
+  // « Mets les documents dans le Drive », dit à la voix (16 déc. 2026) : comme écrit dans le panneau, mode Assistant.
+  if (msg?.quoi === "voix:assistant") {
+    if (de?.tab?.id == null || de.url?.startsWith(api.runtime.getURL(""))) { rendre({ error: "Refusé." }); return false; }
+    reglages().then((r) => {
+      if (!r.active) return { error: "L'extension Klocka est en pause." };
+      dire(de.tab.id, "libre", String(msg.texte || "").slice(0, 2000)).catch((e) => console.warn("[voix]", e?.message || e));
+      return { ok: true };
+    }).then(rendre, (e) => rendre({ error: e?.message || String(e) }));
+    return true;
+  }
   // Le mode essai de la visio (30 nov. 2026) : la page d'essai de Klocka, dans un nouvel onglet.
   if (msg?.quoi === "visio:essai") { reglages().then(({ base }) => api.tabs.create({ url: `${base.replace(/\/+$/, "")}/VisioEssai${msg.joue ? `?joue=${encodeURIComponent(msg.joue)}` : ""}` })).then(() => rendre({ ok: true }), (e) => rendre({ error: e?.message || String(e) })); return true; }
   // Le micro de la fenêtre (2 déc. 2026) : la page d'appel de Klocka dans une grande fenêtre à part, centrée.
@@ -1194,6 +1228,26 @@ api.runtime.onInstalled.addListener(async ({ reason }) => {
   await api.storage.local.remove("base");
   await api.storage.local.set({ adresse_remise: true });
 });
+
+// La voix sur tous les sites (16 déc. 2026, Jules : « qu'on puisse aller sur Maps etc. aussi ») : seulement si l'accès aux
+// sites a été donné (le même que pour lire une page) ; sans lui, la voix reste aux sites du manifeste. Klocka a sa propre voix.
+const VOIX_PARTOUT = "voix-partout";
+async function voixPartout() {
+  if (!api.scripting?.registerContentScripts) return;
+  const { voix_partout: veut } = await api.storage.local.get("voix_partout");
+  const permis = veut !== false && (await api.permissions?.contains?.({ origins: ["https://*/*"] }).catch(() => false));
+  const http = permis && (await api.permissions?.contains?.({ origins: ["http://*/*"] }).catch(() => false));
+  const deja = (await api.scripting.getRegisteredContentScripts({ ids: [VOIX_PARTOUT] }).catch(() => [])).length > 0;
+  // Refait à chaque fois : l'accès aux sites http a pu s'ajouter, ou « Non » être choisi.
+  if (deja) await api.scripting.unregisterContentScripts({ ids: [VOIX_PARTOUT] }).catch(() => {});
+  if (permis) {
+    await api.scripting.registerContentScripts([{ id: VOIX_PARTOUT, matches: http ? ["https://*/*", "http://*/*"] : ["https://*/*"], excludeMatches: ["http://localhost/*", "http://127.0.0.1/*", "https://klocka.immo/*", "https://*.klocka.immo/*", "https://*.onrender.com/*", "https://kpartners.immo/*", "https://*.kpartners.immo/*", "https://web.whatsapp.com/*", "https://mail.google.com/*", "https://chat.google.com/*", "https://drive.google.com/*", "https://yousign.app/*"], js: ["apparence.js", "voix.js"], runAt: "document_idle" }]).catch((e) => console.warn("[voix]", e?.message || e));
+  }
+}
+voixPartout();
+api.permissions?.onAdded?.addListener(() => voixPartout());
+api.permissions?.onRemoved?.addListener(() => voixPartout());
+api.storage.onChanged.addListener((c) => { if (c.voix_partout) voixPartout(); });
 
 // Au démarrage du navigateur, les chats et les modes des onglets d'avant s'oublient (comme la mémoire de session le faisait).
 api.runtime.onStartup?.addListener(async () => {

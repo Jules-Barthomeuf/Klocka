@@ -34,6 +34,117 @@ export const PAGES_VOCALES = [
   { cle: "Personnalisation", nom: "les paramètres", mots: ["parametres", "reglages"] },
 ];
 
+// Les sites hors de Klocka qu'on ouvre à la voix (16 déc. 2026, Jules : « il faut aussi qu'on puisse ouvrir un mandat sur
+// MyNotary », puis « aller sur Maps, sur les Gmail ; ouvre ça, trouve le mail de… ») : l'adresse d'accueil, celle d'une
+// recherche, et les façons dont la dictée écrit le nom. Gmail, le Drive et l'Agenda s'ouvrent sur le compte Google de la
+// personne, son adresse de connexion à Klocka (Jules : « avec notre compte, pas sourcing »), sauf une boîte nommée par
+// son rang (« ma deuxième boîte » : /u/1).
+const q = encodeURIComponent;
+// Le compte : son rang s'il a été dit, sinon l'adresse de la personne (authuser), sinon le premier.
+const chemin = (c) => (c?.rang != null ? `u/${c.rang}/` : c?.email ? "u/" : "u/0/");
+const qui = (c, sep = "?") => (c?.rang == null && c?.email ? `${sep}authuser=${q(c.email)}` : "");
+export const SITES_VOCAUX = [
+  { cle: "mynotary", nom: "MyNotary", url: () => "https://app.mynotary.fr/application/operations", mots: ["mynotary", "my notary", "mi notary", "my notari", "mynotari", "my notaire", "mais notary", "mail notary", "my nautary", "mini notary"] },
+  { cle: "gmail", nom: "Gmail", url: (r, c) => `https://mail.google.com/mail/${chemin(c)}${qui(c)}${r ? `#search/${q(r)}` : "#inbox"}`, mots: ["gmail", "g mail", "gmails", "gee mail", "mes mails", "ma boite mail", "ma boite", "boite mail", "la boite mail", "mes e mails", "boite de reception"] },
+  { cle: "drive", nom: "le Drive", url: (r, c) => (r ? `https://drive.google.com/drive/${c?.rang != null ? `u/${c.rang}/` : ""}search?q=${q(r)}${qui(c, "&")}` : `https://drive.google.com/drive/${c?.rang != null ? `u/${c.rang}/` : ""}my-drive${qui(c)}`), mots: ["drive", "google drive", "draille", "draive", "le drive"] },
+  { cle: "maps", nom: "Maps", url: (r) => (r ? `https://www.google.com/maps/search/${q(r)}` : "https://www.google.com/maps"), mots: ["maps", "google maps", "map", "mappe", "maps google", "google map"] },
+  { cle: "agenda", nom: "Google Agenda", url: (r, c) => `https://calendar.google.com/calendar/${chemin(c)}r${qui(c)}`, mots: ["google agenda", "agenda google", "calendar", "google calendar", "calendrier google", "mon calendrier"] },
+  { cle: "whatsapp", nom: "WhatsApp", url: () => "https://web.whatsapp.com/", mots: ["whatsapp", "whats app", "watsap", "watsapp", "wattsapp", "what s app", "ouatsap"] },
+  { cle: "chat", nom: "Google Chat", url: (r, c) => `https://mail.google.com/chat/${chemin(c)}${qui(c)}`, mots: ["google chat", "chat google", "gchat"] },
+  { cle: "yousign", nom: "Yousign", url: () => "https://yousign.app/", mots: ["yousign", "you sign", "yu sign", "you signe", "yousigne"] },
+  { cle: "google", nom: "Google", url: (r) => (r ? `https://www.google.com/search?q=${q(r)}` : "https://www.google.com/"), mots: ["google", "gougle"] },
+];
+const SITE = (cle) => SITES_VOCAUX.find((x) => x.cle === cle);
+const enSite = (site, requete = "", compte = null) => ({ genre: "site", cle: site.cle, url: site.url(requete, compte), ...(requete ? { requete } : {}) });
+
+/** Pure : le site nommé dans la phrase, avec un verbe d'ordre ou le mot « mandat » (« ouvre un mandat sur MyNotary »), ou null. */
+export function siteNomme(texte) {
+  const t = ` ${normaliser(texte)} `;
+  // Le nom le plus long d'abord : « google drive » est le Drive, pas Google.
+  const site = SITES_VOCAUX.flatMap((x) => x.mots.map((m) => ({ x, m }))).sort((a, b) => b.m.length - a.m.length).find(({ m }) => t.includes(` ${m} `))?.x;
+  if (!site) return null;
+  return new RegExp(`\\b${VERBE}\\b|\\bmandats?\\b`).test(t) ? site : null;
+}
+
+// La boîte Gmail nommée (« ma deuxième boîte », « l'autre Gmail ») : { rang } (0 pour la première) ; sinon le compte de la
+// personne { email }. `compte` : { rang: la boîte où l'on est, email: l'adresse de connexion à Klocka }.
+function compteDit(t, compte = {}) {
+  const rang = rangDit(t, compte.rang ?? 0);
+  if (rang != null) return { rang };
+  // Sans adresse (déjà dans sa propre boîte) : la boîte où l'on est.
+  return compte.email ? { email: compte.email } : { rang: compte.rang ?? null };
+}
+function rangDit(t, ici) {
+  const m = t.match(/\b(premiere|deuxieme|seconde|troisieme|quatrieme|autre|1ere|2e|2eme|3e|3eme) (?:boite|gmail|adresse|compte)\b|\b(?:boite|gmail|compte) (?:numero )?(1|2|3|4|un|deux|trois)\b/);
+  if (!m) return null;
+  const mot = m[1] || m[2];
+  if (mot === "autre") return ici === 0 ? 1 : 0;
+  const rang = { premiere: 0, "1ere": 0, "1": 0, un: 0, deuxieme: 1, seconde: 1, "2e": 1, "2eme": 1, "2": 1, deux: 1, troisieme: 2, "3e": 2, "3eme": 2, "3": 2, trois: 2, quatrieme: 3, "4": 3 }[mot];
+  return rang ?? null;
+}
+
+/**
+ * Pure : une recherche dans un site (« trouve le mail de Paul », « cherche le bail du KFC dans le Drive », « montre 12 rue
+ * de France à Nice sur Maps », « itinéraire vers Antibes »). Rend l'adresse à ouvrir { genre: "site", cle, url, requete },
+ * ou null. `compte` : { rang: la boîte Gmail où l'on est, email: l'adresse de la personne }.
+ */
+export function rechercheDite(texte, compte = {}) {
+  const t = normaliser(texte).replace(/^(?:(?:euh|heu|alors|bon|ok|dis|donc|tu peux|vous pouvez|peux tu|je veux|je voudrais|j aimerais) )+/, "");
+  const CHERCHE = "(?:cherche|cherches|chercher|cherchez|recherche|trouve|trouves|trouver|trouvez|retrouve|retrouver|retrouvez|montre|montrer|montrez|affiche|afficher|ouvre|ouvrir|ouvrez)(?: moi| nous)?";
+  const c = compteDit(t, compte);
+  const nettoyer = (r) => r.replace(/^(?:le |la |les |l |du |de la |des )/, "").replace(/ (?:s il te plait|s il vous plait|stp|svp|merci)$/, "").replace(/ (?:dans|sur) (?:ma |la |mon |le )?(?:deuxieme|premiere|troisieme|autre|seconde) (?:boite|gmail|compte)$/, "").trim();
+  // Les mails : « trouve le mail de Paul », « cherche les mails sur le KFC », « le dernier mail du notaire ».
+  let m = t.match(new RegExp(`^(?:${CHERCHE} (?:le |les |la |un |des |mes |l )?|(?:le |les |mes )(?=dernier))(?:dernier |derniers |derniere )?(?:mails?|e mails?|emails?|courriels?|messages?|echanges?) (?:recus? |envoyes? )?(?:de la part de |de |du |d |des |avec |sur |a propos de |a propos du |concernant |pour |au sujet de |au sujet du |par )(.+)$`));
+  if (m && nettoyer(m[1])) return enSite(SITE("gmail"), nettoyer(m[1]), c);
+  // « cherche X dans Gmail / dans mes mails », « cherche X dans le Drive », « cherche X sur Maps / Google ».
+  m = t.match(new RegExp(`^${CHERCHE} (.+?) (?:dans|sur|avec|en) (?:le |la |les |mes |ma |mon |l )?(gmail|mails|boite mail|boite|drive|google drive|maps|google maps|map|la carte|carte|google)$`));
+  if (m) {
+    const ou = m[2];
+    const cle = /drive/.test(ou) ? "drive" : /map|carte/.test(ou) ? "maps" : ou === "google" ? "google" : "gmail";
+    const r = nettoyer(m[1].replace(/^(?:le |la |les |l |un |une |des )?(?:document |documents |fichier |fichiers |adresse |l adresse )?/, ""));
+    if (r) return enSite(SITE(cle), r, c);
+  }
+  // « ouvre Maps à Nice », « Maps 12 rue de France », « ouvre le Drive du KFC ».
+  m = t.match(new RegExp(`^(?:${CHERCHE} )?(?:le |la )?(maps|google maps|map|drive|google drive) (?:a |au |sur |pour |de |du |d )?(.+)$`));
+  if (m && nettoyer(m[2]) && !/^(?:s il|stp|svp|merci)/.test(m[2])) return enSite(SITE(/drive/.test(m[1]) ? "drive" : "maps"), nettoyer(m[2]), c);
+  // L'itinéraire : Maps, chemin vers l'adresse.
+  m = t.match(/^(?:(?:donne|montre|calcule|lance|ouvre|fais)(?: moi)? )?(?:l |un )?itineraire (?:vers |pour |jusqu a |a |au |pour aller a )(.+)$/) || t.match(/^(?:comment|emmene moi|amene moi) (?:aller |je vais )?(?:a |au |vers |chez )(.+)$/);
+  if (m && nettoyer(m[1])) return { genre: "site", cle: "maps", url: `https://www.google.com/maps/dir/?api=1&destination=${q(nettoyer(m[1]))}`, requete: nettoyer(m[1]) };
+  return null;
+}
+
+/**
+ * Pure : la création d'un dossier (16 déc. 2026, Jules : « on doit pouvoir créer un dossier aussi ») : « crée un dossier pour
+ * la boulangerie de Quimper », « nouveau dossier KFC Lyon ». Rend { nom } (vide : la fenêtre s'ouvre, le nom à écrire), ou null.
+ */
+export function creationDite(texte) {
+  const t = normaliser(texte).replace(/^(?:(?:euh|heu|alors|bon|ok|dis|donc|tu peux|vous pouvez|peux tu|je veux|je voudrais|j aimerais|il faut) )+/, "").replace(/ (?:s il te plait|s il vous plait|stp|svp|merci)$/, "");
+  const m = t.match(/^(?:(?:cree|crees|creer|creez|fais|faites|lance|lancez|demarre|demarrez|monte|montez|ajoute|ajoutez|commence|commencez)(?: moi| nous)? (?:un |une )?(?:nouveau |nouvelle )?(?:dossier|fiche dossier)|(?:ouvre|ouvrez|ouvrir)(?: moi)? (?:un )?nouveau dossier|(?:un )?nouveau dossier)(?: (?:pour|sur|de|du|d|des|a|au|nomme|appele|qui s appelle|intitule)(?: la| le| les| l)?)?(?: (.+))?$/);
+  if (!m) return null;
+  const nom = (m[1] || "").trim();
+  // Le nom tel qu'il a été dit, majuscules et accents compris (« Boulangerie de Quimper », pas « boulangerie de quimper »).
+  const mots = String(texte || "").trim().replace(/[\s.,;!?]+$/, "").replace(/[\s,]*(?:s['’ ]il (?:te|vous) pla[iî]t|stp|svp|merci)$/i, "").split(/\s+/);
+  for (let i = 0; nom && i < mots.length; i += 1) {
+    const fin = mots.slice(i).join(" ").replace(/^[«"'’(]+|[»"')]+$/g, "").replace(/^[ldLD]['’]/, "");
+    if (normaliser(fin) === nom) return { nom: fin.charAt(0).toUpperCase() + fin.slice(1) };
+  }
+  return { nom: nom && nom.charAt(0).toUpperCase() + nom.slice(1) };
+}
+
+/**
+ * Pure : une tâche à confier à l'assistant de l'extension, qui lit le mail ouvert (« mets les documents dans le Drive »,
+ * « range les pièces dans la data room », « réponds à ce mail », « fais la pré-analyse »). Rend vrai ou faux. Rien ne part
+ * sans un « Oui » : l'assistant le demande lui-même.
+ */
+export function missionDite(texte) {
+  const t = normaliser(texte);
+  const RANGER = "(?:mets|met|mettez|mettre|range|ranges|rangez|ranger|ajoute|ajoutez|enregistre|enregistrez|verse|versez|depose|deposez|sauvegarde|sauvegardez|classe|classez|telecharge|telechargez|importe|importez|glisse)";
+  if (new RegExp(`\\b${RANGER}\\b.*\\b(?:dans|sur|vers|a) (?:le |la |mon |notre )?(?:google drive|drive|data room|dataroom|data rooms|klocka|plateforme)\\b`).test(t)) return true;
+  if (/\b(?:reponds|repondez|repondre|redige|redigez|prepare|preparez|ecris|ecrivez)\b.*\b(?:reponse|mail|message|lui|leur|a ce|au mail)\b/.test(t) && /^(?:(?:euh|alors|bon|ok|tu peux|vous pouvez|peux tu) )*(?:reponds|repondez|redige|redigez|prepare|preparez|ecris|ecrivez)\b/.test(t)) return true;
+  if (/\b(?:fais|faites|lance|lancez)\b.*\bpre ?analyse\b|^pre ?analyse (?:ce|le|ca)\b/.test(t)) return true;
+  return false;
+}
+
 const VERBE = "(?:ouvre|ouvres|ouvrir|ouvrez|va|vas|allez|aller|montre|montrer|montrez|affiche|afficher|affichez|emmene|amene|passe|retourne|reviens|cherche|trouve|lance)";
 const DEBUT = new RegExp(`^(?:${VERBE}(?: moi| nous)?(?: sur| dans| a| au| aux| vers| voir)?(?: la page)? )`);
 const ARTICLE = /^(?:le |la |les |l |mon |ma |mes |notre |nos |un |une )/;
@@ -64,7 +175,9 @@ export function pageNommee(texte) {
 export function cibleDite(texte) {
   const { verbe, t } = lire(texte);
   const m = t.match(/^(?:fiche )?(projet|dossier)s? (?:de |du |d |des |a |au |sur |rue )?(.+)$/);
-  if (m) return { genre: m[1], nom: m[2].trim() };
+  // Sans verbe (« le dossier KFC »), seulement un nom court : « le dossier KFC, il faut que je rappelle l'agent » est une remarque.
+  if (m && (verbe || m[2].trim().split(" ").length <= 3)) return { genre: m[1], nom: m[2].trim() };
+  if (m) return null;
   if (verbe && t && !PAGES_VOCALES.some((p) => p.mots.includes(t))) return { genre: null, nom: t };
   return null;
 }
@@ -102,15 +215,35 @@ export function ciblesProches(nom, cibles = [], genre = null) {
 
 /**
  * Pure : ce que fait la phrase. `cibles` : les dossiers et projets visibles ; `final` : Option lâchée.
- * Rend { aller: { genre, page, params }, dire, sur } (sur : s'ouvre sans attendre) ; { choix, dire } ; { attendre } ;
+ * Rend { aller: { genre, page, params }, dire, sur, long, fin } (sur : s'ouvre sans attendre ; long : silence plus long ;
+ * fin : la phrase finie) ; { choix, dire } ; { mission } ; { attendre } ;
  * ou { inconnu, dire }.
  */
-export function comprendreCommande(texte, { cibles = [], final = false } = {}) {
+export function comprendreCommande(texte, { cibles = [], final = false, compte = {} } = {}) {
   const brut = String(texte || "").trim();
   if (!normaliser(brut)) return final ? { inconnu: true, dire: "Je n'ai rien entendu." } : { attendre: true };
+  // Une tâche pour l'assistant de l'extension (le Drive, une réponse) : seulement la phrase finie, elle coûte un appel.
+  if (missionDite(brut)) return final ? { mission: { texte: brut }, dire: "Je m'en occupe." } : { attendre: true };
+  // Créer un dossier : une écriture, donc la phrase finie (« crée un dossier pour la boulangerie » puis « de Quimper »).
+  const creation = creationDite(brut);
+  if (creation) {
+    if (!final) return { attendre: true };
+    return { aller: { genre: "creation", page: "Analyse", params: { creer: creation.nom || " " } }, dire: creation.nom ? `Je crée le dossier « ${creation.nom} ».` : "Dites le nom du dossier.", sur: true };
+  }
+  // Une recherche dans un site (Gmail, Drive, Maps, Google) : on attend la fin du nom (« Paul » puis « Paul Durand »).
+  const recherche = rechercheDite(brut, compte);
+  if (recherche) return { aller: recherche, dire: `Je cherche « ${recherche.requete} ».`, sur: false, long: true };
+  // Un site hors de Klocka (MyNotary, Gmail, Maps…) : dans le même onglet, après un court silence (« ouvre Maps » puis « à Nice »).
+  const site = siteNomme(brut);
+  if (site) return { aller: enSite(site, "", compteDit(normaliser(brut), compte)), dire: `J'ouvre ${site.nom}.`, sur: false, long: true };
   // Un champ à modifier : on attend la fin du nombre (« 30 » puis « 30 000 »), comme pour une page.
   const champ = commandeChamp(brut);
   if (champ) return { modifier: champ, dire: `Je mets ${champ.champ} à ${champ.valeur.toLocaleString("fr-FR")}.`, sur: false };
+  // « Modifie le loyer », sans valeur : le champ s'ouvre ; le nombre dit ensuite le remplit.
+  const ouvrirChamp = commandeSansValeur(brut);
+  if (ouvrirChamp) return { modifier: { ...ouvrirChamp, valeur: null }, dire: "", sur: false };
+  // Sans nombre (« mets dans la note que le loyer est assujetti »), une fois la phrase finie : Haiku choisit le champ.
+  if (final && demandeModification(brut)) return { modifier: { libre: true }, dire: "Je regarde l'écran.", sur: false };
   const page = pageNommee(brut);
   if (page) return { aller: { genre: "page", page: page.cle, params: {} }, dire: `J'ouvre ${page.nom}.`, sur: false };
   const cible = cibleDite(brut);
@@ -118,22 +251,24 @@ export function comprendreCommande(texte, { cibles = [], final = false } = {}) {
     // « le projet KFC » alors que KFC n'est qu'un dossier : on prend ce qui existe.
     let trouves = ciblesProches(cible.nom, cibles, cible.genre);
     if (!trouves.length && cible.genre) trouves = ciblesProches(cible.nom, cibles, null);
+    const candidats = trouves.slice(0, 6).map((c) => ({ genre: c.genre, titre: c.titre }));
     if (trouves.length === 1) {
       const c = trouves[0];
       const aller = c.genre === "dossier"
         ? { genre: "dossier", page: "Analyse", params: { deal_id: c.id } }
         : { genre: "projet", page: "AdminProjets", params: { id: c.id } };
-      return { aller, dire: `J'ouvre ${c.genre === "dossier" ? "le dossier" : "le projet"} ${c.titre}.`, sur: true };
+      // Plus d'ouverture au milieu de la phrase (16 déc. 2026, Jules : « il va dans un dossier au pif ») : la phrase finie d'abord.
+      return { aller, dire: `J'ouvre ${c.genre === "dossier" ? "le dossier" : "le projet"} ${c.titre}.`, sur: false, fin: true, candidats };
     }
     // Plusieurs : la question, et la réponse suivante choisit (resoudreChoix).
     if (trouves.length > 1 && final) {
       const genres = new Set(trouves.map((c) => c.genre));
       const quoi = genres.size === 1 ? (genres.has("dossier") ? "Quel dossier" : "Quel projet") : "Lequel";
-      return { choix: trouves.slice(0, 6), dire: `${quoi} ? Dites le numéro ou un mot de plus.` };
+      return { choix: trouves.slice(0, 6), dire: `${quoi} ? Dites le numéro ou un mot de plus.`, candidats };
     }
   }
   if (!final) return { attendre: true };
-  return { inconnu: true, dire: `Je n'ai pas compris « ${brut} ». Je sais ouvrir une page, un dossier ou un projet, et modifier un champ visible (« modifie le loyer à 30 000 »).` };
+  return { inconnu: true, dire: `Je n'ai pas compris « ${brut} ». Je sais ouvrir une page, un dossier, un projet ou un site (Gmail, Drive, Maps), chercher un mail, et modifier un champ visible (« modifie le loyer à 30 000 »).` };
 }
 
 const RANGS = [
@@ -249,3 +384,89 @@ export function sonneComme(libelle, dits) {
   return false;
 }
 
+
+// Les verbes d'une modification sans nombre : pas « mais » ici, qui ouvre aussi bien une phrase ordinaire.
+const VERBE_MODIF = /^(?:modifie|modifier|modifiez|change|changer|changez|mets|mettez|remplis|remplissez|ecris|ecrivez|corrige|corrigez|indique|indiquez|note|notez|ajoute|ajoutez|coche|cochez|decoche|passe|passez) /;
+
+/** Pure : une phrase qui commence par un verbe de modification (après « euh », « tu peux »…). */
+export function demandeModification(texte) {
+  return VERBE_MODIF.test(`${normaliser(texte).replace(AVANT, "")} `);
+}
+
+/**
+ * Pure : le champ le plus probable parmi ceux de l'écran ({ libelle, verrouille }), sans IA (16 déc. 2026, Jules : « je
+ * ne veux pas qu'il me pose de questions, je veux qu'il le fasse, le plus vite possible ; pas grave s'il se trompe au
+ * départ »). Les champs modifiables seuls ; le libellé qui COMMENCE par le mot dit passe devant (« Loyer initial HC HT »
+ * avant « Indexation annuelle du loyer ») ; puis celui qui porte tous les mots, puis celui qui sonne pareil ; à égalité,
+ * le plus court. null si rien ne ressemble : Haiku prend le relais.
+ */
+export function meilleurChamp(nom, brut, champs = []) {
+  const notes = candidatsChamp(nom, brut, champs);
+  if (!notes.length) return null;
+  const exacts = notes.filter((n) => n.exact);
+  if (new Set(exacts.map((n) => n.cle)).size === 1) return exacts[0].c;
+  // Plusieurs libellés différents aussi proches (« le prix » : Prix FAI, Prix AEM…) : on n'écrit pas au hasard, l'IA tranche.
+  const tete = notes.filter((n) => n.classe === notes[0].classe);
+  if (new Set(tete.map((n) => n.cle)).size > 1) {
+    // Seul de ceux-là à montrer un chiffre : c'est celui qu'on règle (le simulateur à côté d'une case vide).
+    const pleins = tete.filter((n) => /\d/.test(String(n.c.valeur || "")));
+    return pleins.length === 1 ? pleins[0].c : null;
+  }
+  return notes[0].c;
+}
+
+/** Pure : les champs libres qui ressemblent au nom dit, notés, du meilleur au moins bon ({ c, note, classe, exact, cle }). */
+export function candidatsChamp(nom, brut, champs = []) {
+  const vides = new Set(["le", "la", "les", "l", "de", "du", "des", "d", "a", "au", "en", "et", "un", "une"]);
+  const motsDe = (t) => normaliser(t).split(" ").filter((m) => m && !vides.has(m));
+  const proche = (m, d) => d === m || (m.length > 2 && d.startsWith(m)) || (d.length > 3 && m.startsWith(d));
+  const mots = motsDe(nom);
+  if (!mots.length) return [];
+  const libres = champs.filter((c) => !c.verrouille);
+  const notes = [];
+  for (const c of libres) {
+    const dans = motsDe(c.libelle);
+    if (!dans.length) continue;
+    const tous = mots.every((m) => dans.some((d) => proche(m, d)));
+    const debut = proche(mots[0], dans[0]);
+    const son = !tous && sonneComme(c.libelle, [nom, brut || nom]);
+    if (!tous && !son) continue;
+    // Tous les mots du libellé ont été dits : c'est ce champ-là, pas un voisin plus long.
+    const exact = tous && dans.every((d) => mots.some((m) => proche(m, d)));
+    // Un champ qui montre déjà un chiffre est celui qu'on règle (le simulateur), plutôt qu'une case vide du même nom.
+    const note = (debut ? 4 : 0) + (tous ? 2 : 1) - dans.length * 0.05 + (/\d/.test(String(c.valeur || "")) ? 0.3 : 0);
+    notes.push({ c, note, classe: (debut ? 2 : 0) + (tous ? 1 : 0), exact, cle: dans.join(" ") });
+  }
+  return notes.sort((a, b) => b.note - a.note);
+}
+
+/** Pure : la famille d'une réponse de comprendreCommande, pour le journal. */
+export function familleDe(r) {
+  if (!r) return "rien";
+  if (r.mission) return "tache";
+  if (r.choix) return "choix";
+  if (r.modifier) return "champ";
+  if (r.aller) return { creation: "creation", site: r.aller.requete ? "recherche" : "site", page: "page", dossier: "dossier", projet: "projet" }[r.aller.genre] || r.aller.genre;
+  if (r.attendre) return "attente";
+  return "inconnu";
+}
+
+// Un verbe franc puis le champ, sans valeur (« modifie le loyer ») : le champ s'ouvre, le nombre dit ensuite le remplit.
+const VERBE_OUVRIR_CHAMP = /^(?:modifie|modifier|modifiez|change|changer|changez|mets|met|mettez|corrige|corrigez|remplis|remplissez|indique|indiquez|regle|reglez) (?:moi )?/;
+
+/** Pure : { champ, brut } d'après « modifie le loyer », ou null (une valeur dite passe par commandeChamp). */
+export function commandeSansValeur(texte) {
+  const t = normaliser(texte).replace(AVANT, "").replace(POLITESSE, "").trim();
+  if (!VERBE_OUVRIR_CHAMP.test(`${t} `) || /\d/.test(t)) return null;
+  const brut = t.replace(VERBE_OUVRIR_CHAMP, "").trim();
+  if (!ARTICLE_CHAMP.test(`${brut} `)) return null;
+  const champ = brut.replace(ARTICLE_CHAMP, "").trim();
+  if (!champ || champ.split(" ").length > 5) return null;
+  return { champ, brut };
+}
+
+/** Pure : un nombre dit seul (« 50 000 € », « à 4,5 % »), pour le champ qu'on vient d'ouvrir ; null sinon. */
+export function nombreSeul(texte) {
+  const m = String(texte || "").trim().replace(/[.!?…]+$/, "").match(/^(?:(?:à|a|euh|alors|mets|met|mais)\s+)?(-?\d[\d\s  .,]*)\s*(k€|k|mille|millions?|m€|€|euros?|%|pour\s?cents?|ans?|mois)?$/i);
+  return m ? nombreDit(m[1], m[2]) : null;
+}

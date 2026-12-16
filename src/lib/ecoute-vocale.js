@@ -1,8 +1,8 @@
 // L'écoute de la commande à la voix (16 déc. 2026, Jules : « une seule logique ; le test ne doit plus la recopier ») :
-// le texte de la dictée arrive au fil des mots, l'écoute en retire ce qui est déjà traité, attend les silences, comprend
-// (src/lib/commande-vocale.js) et agit. Sans React ni DOM : tout ce qui touche l'écran, les minuteries, le serveur passe
-// par `env`. Utilisée par src/components/pilote/CommandeVocale.jsx (le vrai écran) et scripts/scenarios-voix.mjs (un
-// écran fictif sur une horloge simulée).
+// le texte de la dictée arrive au fil des mots, l'écoute en retire ce qui est déjà traité, attend la fin de la phrase,
+// l'aiguille (src/lib/commande-vocale.js, aiguiller) et fait faire les actions par l'exécuteur (src/lib/actions-vocales.js).
+// Sans React ni DOM : l'écran, les minuteries et le serveur passent par `env`. Utilisée par
+// src/components/pilote/CommandeVocale.jsx (le vrai écran) et scripts/scenarios-voix.mjs (un écran fictif, horloge simulée).
 //
 // env : {
 //   poser(fn, ms) → id, oter(id), maintenant() : les minuteries et l'heure
@@ -10,127 +10,92 @@
 //   champs() : les champs visibles (objets du pilote : id, libelle, valeur, unite, verrouille…)
 //   ecrire(champ, valeur), ouvrirChamp(champ) → champ ouvert ou null, champVivant(champ) : le pilote
 //   ouvrir(aller) : une page, un dossier, un projet, un site ; confier(texte) → { ok, texte, fait } : l'assistant
-//   haikuChamp({ phrase, champs }) → { id, valeur, dire } : le champ choisi par Haiku
+//   haiku(demande) → { actions, reste, hesite, rien } : ce que Haiku comprend d'une phrase que le code n'explique pas
 //   montrer({ texte, choix, annulable, duree }) : la carte ; noter(fait, trace) : le journal ; entendu(seg) : la bulle
 //   arreter(message) : couper le micro ; reveiller() : la coupure après trois minutes repart
 // }
-// Toute action passe par l'exécuteur (src/lib/actions-vocales.js) : il vérifie, fait, garde l'ancienne valeur.
 import { creerExecuteur } from "./actions-vocales.js";
-import { candidatsChamp, comprendreCommande, demandeAnnulation, demandeArret, familleDe, meilleurChamp, nombreSeul, normaliser, resoudreChoix } from "./commande-vocale.js";
+import { aiguiller, demandeArret, nombreSeul, normaliser } from "./commande-vocale.js";
 
-export const SILENCE_PAGE_MS = 450; // une page s'ouvre si la phrase n'a pas bougé pendant ce temps
-// Puis la phrase est finie : elle reçoit sa réponse. Assez long pour une hésitation au milieu de la phrase (16 déc. 2026,
-// Jules : « peu importe ce que je dis, je n'ai pas compris » : à 1,4 s, « ouvre le dossier… de Quimper » se coupait en deux).
-export const SILENCE_PHRASE_MS = 2300;
-export const SILENCE_CHAMP_MS = 900; // un nombre dit peut encore grandir (« 30 » puis « 30 000 »)
-export const SILENCE_FIN_MS = 1200; // un dossier, un projet : la phrase finie (« le dossier de… » ne s'ouvre pas au milieu)
+// La phrase est finie après ce silence : elle est aiguillée une fois, entière (16 déc. 2026, Jules : « il va dans un
+// dossier au pif au milieu de la phrase »).
+export const SILENCE_FIN_MS = 1200;
+// Un bout de phrase ignoré se recolle au suivant s'il arrive dans ce délai (une hésitation coupe une phrase en deux).
+export const RECOLLER_MS = 5000;
+// Une phrase qui suit une action de moins de 10 s part à Haiku même sans verbe (« non, 14 000 »).
+export const SUITE_MS = 10000;
 
 export function creerEcoute(env) {
-  // vu : les mots déjà traités de la dictée en cours ; attente : les cibles de la question posée ; arme : le champ ouvert
-  // qui attend son nombre ; silence, phrase : les minuteries ; dernier, motA : la phrase en cours et l'heure de son dernier mot.
-  const e = { allume: false, arme: null, vu: [], courant: [], attente: null, silence: null, phrase: null, dernier: "", motA: 0 };
-
+  // vu : les mots déjà traités de la dictée en cours ; arme : le champ ouvert qui attend son nombre ; reste : le bout de
+  // phrase ignoré juste avant ; silence : la minuterie ; dernier, motA : la phrase en cours et l'heure de son dernier mot.
+  const e = { allume: false, arme: null, vu: [], courant: [], silence: null, reste: null, dernier: "", motA: 0, actionA: null };
   const executeur = creerExecuteur(env);
+
   // La carte et le journal : texte montré ; fait (ce qui est noté, par défaut le texte) ; trace (famille, décideur…).
-  const repondre = (texte, choix = null, duree = 6000, fait = texte, trace = {}, annulable = false) => {
-    if (fait) env.noter(choix ? `${fait} [${choix.map((c) => c.titre).join(" | ")}]` : fait, trace);
-    env.montrer({ texte, choix, duree, annulable });
+  const repondre = (texte, { fait = texte, trace = {}, annulable = false, choix = null, duree } = {}) => {
+    if (fait) env.noter(fait, trace);
+    if (texte) env.montrer({ texte, choix, duree: duree ?? (annulable ? 9000 : 6000), annulable });
   };
   // Une action du catalogue : faite par l'exécuteur, sa réponse montrée et notée.
   const faire = async (action, trace = {}) => {
     let r;
     try { r = await executeur.executer(action); } catch (err) { r = { ok: false, texte: err?.message || "Je n'ai pas pu le faire.", erreur: true }; }
-    repondre(r.texte, null, r.annulable ? 9000 : 6000, r.fait ? `${r.texte} → ${r.fait}` : (r.erreur ? `Erreur : ${r.texte}` : r.texte), { ...trace, ...(r.champ ? { champ: r.champ } : {}) }, !!r.annulable);
+    if (r.ok) e.actionA = env.maintenant();
+    repondre(r.texte, { fait: r.fait ? `${r.texte} → ${r.fait}` : (r.erreur ? `Erreur : ${r.texte}` : r.texte), trace: { ...trace, ...(r.champ ? { champ: r.champ } : {}) }, annulable: !!r.annulable });
     return r;
   };
-  const ouvrirCible = (c, trace = {}) => faire({ type: c.genre === "dossier" ? "ouvrir_dossier" : "ouvrir_projet", id: c.id }, trace);
-  /** Ce que comprendreCommande a compris, en action du catalogue (sauf le champ, choisi ensuite). */
-  const actionDe = (aller) => {
-    if (aller.genre === "dossier") return { type: "ouvrir_dossier", id: aller.params.deal_id };
-    if (aller.genre === "projet") return { type: "ouvrir_projet", id: aller.params.id };
-    if (aller.genre === "site") return { type: "rechercher", site: aller.cle, requete: aller.requete || "" };
-    return { type: "ouvrir_page", page: aller.page, params: aller.params || {} };
+
+  // Ce que Haiku comprend d'une phrase que le code n'explique pas : des actions du catalogue, faites dans l'ordre.
+  const demanderHaiku = async (phrase, raison) => {
+    const trace = { famille: "haiku", decideur: "haiku", raison };
+    let rep;
+    try { rep = await env.haiku({ phrase, champs: env.champs(), cibles: env.cibles(), dernieres: executeur.dernieres(5) }); } catch { rep = null; }
+    const actions = Array.isArray(rep?.actions) ? rep.actions : [];
+    if (!actions.length) { repondre("", { fait: rep ? "Haiku : rien" : "Haiku : pas de réponse", trace }); return; }
+    for (const a of actions) {
+      const r = await faire(a, trace);
+      if (!r.ok) break;
+    }
   };
 
-  // Ce que la phrase demande : ouvrir, ou modifier un champ affiché. Le champ, Haiku le choisit parmi ceux de l'écran
-  // (16 déc. 2026, Jules : « modifie le loyer à 50 000 € » avait modifié l'indexation) ; le code vérifie, le pilote écrit.
-  const agir = async (r, phrase) => {
-    const trace = { famille: familleDe(r), decideur: "code", cibles: r.candidats || [] };
-    if (r.aller) { await faire(actionDe(r.aller), trace); return; }
-    if (!r.modifier) return;
-    const champs = env.champs();
-    const libres = champs.filter((c) => !c.verrouille);
-    if (!libres.length) { repondre(champs.length ? "Les champs de cet écran sont verrouillés." : "Je ne vois aucun champ à modifier sur cet écran.", null, 6000, undefined, trace); return; }
-    if (r.modifier.champ) trace.cibles = candidatsChamp(r.modifier.champ, r.modifier.brut, libres).slice(0, 6).map((n) => ({ libelle: n.c.libelle, score: Math.round(n.note * 100) / 100 }));
-    // D'abord sans IA, tout de suite ; Haiku seulement si aucun libellé ne ressemble, et il choisit toujours.
-    let cible = r.modifier.champ ? meilleurChamp(r.modifier.champ, r.modifier.brut, libres) : null;
-    let valeur = r.modifier.valeur ?? null;
-    // Le seul champ qui ressemble est verrouillé (le loyer qui vient du projet) : on le dit, plutôt que d'en écrire un autre.
-    if (!cible && r.modifier.champ) {
-      const proche = meilleurChamp(r.modifier.champ, r.modifier.brut, champs.map((c) => ({ ...c, verrouille: false })));
-      const tous = proche && champs.find((c) => c.id === proche.id);
-      if (tous?.verrouille) { await faire({ type: "modifier_champ", id: tous.id, valeur: r.modifier.valeur ?? 0 }, trace); return; }
-    }
-    if (!cible) {
-      trace.decideur = "haiku";
-      try {
-        const res = await env.haikuChamp({ phrase, champs: libres.map(({ id, libelle, valeur: v, unite }) => ({ id, libelle, valeur: v, unite })) });
-        cible = res?.id && libres.find((c) => c.id === res.id);
-        if (res?.valeur !== undefined && res?.valeur !== null && valeur === null) valeur = res.valeur;
-        if (!cible) { const t = res?.dire || "Je n'ai pas trouvé le champ."; repondre(t, null, 6000, t, trace); return; }
-      } catch (err) { const t = err?.message || "Le serveur n'a pas répondu."; repondre(t, null, 6000, `Erreur : ${t}`, trace); return; }
-    }
-    if (valeur === null) {
-      // Le chiffre cliqué devient un champ texte : c'est lui qui attend le nombre (ce n'est pas encore une écriture).
-      try {
-        const ouvert = await env.ouvrirChamp(cible);
-        e.arme = { cible: ouvert || cible, jusque: env.maintenant() + 30000 };
-        const t = `${cible.libelle} : dites la valeur.`;
-        repondre(t, null, 6000, t, { ...trace, champ: { libelle: cible.libelle, avant: cible.valeur ?? null, apres: null } });
-      } catch (err) { const t = err?.message || "Je n'ai pas pu ouvrir le champ."; repondre(t, null, 6000, `Erreur : ${t}`, trace); }
+  // La phrase finie : le code, Haiku, ou rien.
+  const finir = async (seg) => {
+    if (!e.allume) return;
+    e.vu = e.courant;
+    env.entendu("");
+    const maintenant = env.maintenant();
+    const phrase = e.reste && maintenant - e.reste.a < RECOLLER_MS + SILENCE_FIN_MS ? `${e.reste.texte} ${seg}` : seg;
+    e.reste = null;
+    // Un nombre dit seul juste après « modifie le loyer » : il va dans le champ ouvert.
+    const a = e.arme;
+    if (a && maintenant <= a.jusque && env.champVivant(a.cible) && nombreSeul(seg) !== null) {
+      e.arme = null;
+      await faire({ type: "modifier_champ", id: a.cible.id, valeur: nombreSeul(seg) }, { famille: "champ", decideur: "code" });
       return;
     }
-    e.arme = null;
-    await faire({ type: "modifier_champ", id: cible.id, valeur }, trace);
-  };
-
-  // Un nombre dit seul juste après « modifie le loyer » : il va dans le champ ouvert.
-  const remplirArme = (seg) => {
-    const a = e.arme;
-    if (!a || env.maintenant() > a.jusque || !env.champVivant(a.cible)) return false;
-    const n = nombreSeul(seg);
-    if (n === null) return false;
-    e.arme = null;
-    faire({ type: "modifier_champ", id: a.cible.id, valeur: n }, { famille: "champ", decideur: "code" });
-    return true;
-  };
-
-  // La phrase est traitée : les mots suivants commencent la prochaine.
-  const consommer = () => {
-    e.vu = e.courant;
-    env.oter(e.silence); env.oter(e.phrase);
-    env.entendu("");
-  };
-
-  // La phrase finie (silence) : la réponse, ou la question.
-  const finirPhrase = (seg) => {
-    if (!e.allume) return;
-    if (e.attente) {
-      const c = resoudreChoix(seg, e.attente);
-      if (c?.annule) { e.attente = null; repondre("D'accord, je laisse.", null, 6000, undefined, { famille: "choix", decideur: "code" }); consommer(); return; }
-      if (c) { e.attente = null; ouvrirCible(c, { famille: "choix", decideur: "code" }); consommer(); return; }
+    const r = aiguiller(phrase, { cibles: env.cibles(), champs: env.champs(), compte: env.compte(), depuisAction: e.actionA === null ? null : maintenant - e.actionA });
+    if (r.code) {
+      e.arme = null;
+      for (const action of r.code) {
+        const fait = await faire(action, { famille: r.famille, decideur: "code", cibles: r.candidats || [] });
+        if (!fait.ok) break;
+      }
+      return;
     }
-    // « Annule », « remets comme avant » : la dernière écriture défaite, par le code.
-    if (demandeAnnulation(seg)) { faire({ type: "annuler" }, { famille: "annuler", decideur: "code" }); consommer(); return; }
-    const r = comprendreCommande(seg, { cibles: env.cibles(), final: true, compte: env.compte() });
-    const trace = { famille: familleDe(r), decideur: "code", cibles: r.candidats || [] };
-    if (r.aller || r.modifier) { e.attente = null; agir(r, seg); }
-    // « Mets les documents dans le Drive » : c'est l'extension qui lit le mail ouvert.
-    else if (r.mission) faire({ type: "confier_a_l_assistant", texte: seg }, trace);
-    else if (r.choix) { e.attente = r.choix; repondre(r.dire, r.choix, 6000, r.dire, trace); }
-    else if (!e.attente) repondre(r.dire, null, 6000, r.dire, trace);
-    else repondre("Je n'ai pas compris lequel. Dites le numéro ou un mot de plus.", e.attente, 6000, undefined, { famille: "choix", decideur: "code" });
-    consommer();
+    if (r.ouvrirChamp) {
+      // Le chiffre cliqué devient un champ texte : c'est lui qui attend le nombre (ce n'est pas encore une écriture).
+      const c = r.ouvrirChamp;
+      try {
+        const ouvert = await env.ouvrirChamp(c);
+        e.arme = { cible: ouvert || c, jusque: env.maintenant() + 30000 };
+        repondre(`${c.libelle} : dites la valeur.`, { trace: { famille: "champ", decideur: "code", champ: { libelle: c.libelle, avant: c.valeur ?? null, apres: null } } });
+      } catch (err) { repondre(err?.message || "Je n'ai pas pu ouvrir le champ.", { trace: { famille: "champ", decideur: "code" } }); }
+      return;
+    }
+    if (r.haiku) { await demanderHaiku(phrase, r.haiku); return; }
+    // Rien d'une commande : ni carte ni réponse ; le bout est gardé quelques secondes, au cas où la phrase continue.
+    e.reste = { texte: phrase, a: maintenant };
+    repondre("", { fait: "ignorée", trace: { famille: "ignoree", decideur: "code" } });
   };
 
   /** Le texte de la dictée depuis qu'elle écoute (il grandit d'un mot à la fois). */
@@ -146,26 +111,12 @@ export function creerEcoute(env) {
     if (!seg) return;
     env.reveiller();
     env.entendu(seg);
-    env.oter(e.silence); env.oter(e.phrase);
+    env.oter(e.silence);
     e.dernier = seg;
     e.motA = env.maintenant(); // le dernier mot reçu : le journal mesure le délai jusqu'à l'action
-    if (demandeArret(seg)) { env.arreter("Micro coupé."); return; }
-    if (e.arme && nombreSeul(seg) !== null) {
-      e.silence = env.poser(() => { if (remplirArme(seg)) consommer(); }, SILENCE_CHAMP_MS);
-      e.phrase = env.poser(() => finirPhrase(seg), SILENCE_PHRASE_MS);
-      return;
-    }
-    if (e.attente) {
-      const c = resoudreChoix(seg, e.attente);
-      if (c && !c.annule) e.silence = env.poser(() => { e.attente = null; ouvrirCible(c, { famille: "choix", decideur: "code" }); consommer(); }, SILENCE_FIN_MS);
-    } else if (demandeAnnulation(seg)) {
-      e.silence = env.poser(() => { faire({ type: "annuler" }, { famille: "annuler", decideur: "code" }); consommer(); }, SILENCE_PAGE_MS);
-    } else {
-      const r = comprendreCommande(seg, { cibles: env.cibles(), compte: env.compte() });
-      if (r.aller && r.sur) { agir(r, seg); consommer(); return; }
-      if (r.aller || r.modifier) e.silence = env.poser(() => { agir(r, seg); consommer(); }, r.fin ? SILENCE_FIN_MS : r.modifier || r.long ? SILENCE_CHAMP_MS : SILENCE_PAGE_MS);
-    }
-    e.phrase = env.poser(() => finirPhrase(seg), SILENCE_PHRASE_MS);
+    // « Stop » : le micro se coupe tout de suite, par le code.
+    if (demandeArret(seg)) { e.vu = e.courant; env.arreter("Micro coupé."); return; }
+    e.silence = env.poser(() => { finir(seg); }, SILENCE_FIN_MS);
   };
 
   return {
@@ -175,9 +126,9 @@ export function creerEcoute(env) {
     /** Les dernières actions faites. */
     dernieres: (n) => executeur.dernieres(n),
     /** Le micro s'allume : une dictée neuve. */
-    allumer() { e.allume = true; e.vu = []; e.courant = []; e.attente = null; },
-    /** Le micro se coupe : plus de minuterie ni de question en cours. */
-    eteindre() { e.allume = false; e.attente = null; env.oter(e.silence); env.oter(e.phrase); },
+    allumer() { e.allume = true; e.vu = []; e.courant = []; e.reste = null; },
+    /** Le micro se coupe : plus de minuterie en cours. */
+    eteindre() { e.allume = false; env.oter(e.silence); },
     /** La dictée repart de zéro (connexion relancée). */
     repartir() { e.vu = []; e.courant = []; },
     get allume() { return e.allume; },

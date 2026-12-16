@@ -482,3 +482,101 @@ export function nombreSeul(texte) {
   const m = String(texte || "").trim().replace(/[.!?…]+$/, "").match(/^(?:(?:à|a|euh|alors|mets|met|mais)\s+)?(-?\d[\d\s  .,]*)\s*(k€|k|mille|millions?|m€|€|euros?|%|pour\s?cents?|ans?|mois)?$/i);
   return m ? nombreDit(m[1], m[2]) : null;
 }
+
+// --- L'aiguillage (16 déc. 2026, Jules : « le code garde les ordres évidents, Haiku comprend le reste ») -----------------
+// Le code agit seul uniquement si TOUTE la phrase est expliquée : un verbe d'ordre en tête, une cible au nom exact et
+// unique, une valeur en chiffres si besoin. Aucune ressemblance au son pour écrire. Sinon, Haiku, si la phrase contient
+// un verbe d'action, le nom d'un champ, d'une page ou d'un dossier, ou si elle suit une action de moins de 10 s ; le reste
+// est ignoré, sans réponse à l'écran.
+
+const ORDRE_EN_TETE = new RegExp(`^(?:${VERBE}|modifie|modifier|modifiez|change|changer|changez|mets|met|mettez|mettre|corrige|corrigez|remplis|remplissez|indique|indiquez|regle|reglez|cree|crees|creer|creez|fais|faites|range|rangez|reponds|repondez|redige|redigez|prepare|preparez|ecris|ecrivez|nouveau dossier|itineraire)\\b`);
+const VERBES_ACTION = /\b(?:ouvre|ouvres|ouvrir|ouvrez|va|vas|aller|allez|montre|montrez|affiche|affichez|cherche|cherchez|chercher|trouve|trouvez|retrouve|lance|lancez|mets|met|mettez|mettre|modifie|modifier|modifiez|change|changer|changez|corrige|corrigez|remplis|indique|regle|reglez|passe|passez|remets|remettez|annule|annuler|annulez|enleve|enlevez|supprime|ajoute|ajoutez|baisse|baissez|augmente|augmentez|monte|descends|calcule|calculez|prepare|preparez|redige|redigez|cree|creez|creer|fais|faites|ecris|ecrivez|note|notez|range|rangez|envoie|reponds|repondez|remplace|remplacez|double|divise)\b/;
+const VIDES_NOMS = new Set([...MOTS_VIDES, "pour", "avec", "dans", "chez", "est", "sont", "the"]);
+const motsExacts = (t) => normaliser(t).split(" ").filter((m) => m.length > 1 && !VIDES_NOMS.has(m)).map((m) => m.replace(/s$/, ""));
+
+/** Pure : la phrase commence par un ordre (après « euh », « tu peux »…), pas par un récit (« Maxime m'a dit d'ouvrir… »). */
+export function commenceParOrdre(texte) {
+  return ORDRE_EN_TETE.test(normaliser(texte).replace(AVANT, ""));
+}
+
+/** Pure : les cibles dont le titre contient exactement chacun des mots dits (sans ressemblance ni début de mot). */
+export function ciblesExactes(nom, cibles = [], genre = null) {
+  const mots = motsExacts(nom);
+  if (!mots.length) return [];
+  return cibles.filter((c) => (!genre || c.genre === genre) && mots.every((m) => motsExacts(c.titre).includes(m)));
+}
+
+/**
+ * Pure : le champ dont le libellé commence par le premier mot dit et contient tous les autres, exactement, s'il est seul
+ * (« le loyer » → « Loyer annuel HT HC » ; « le prix » devant trois prix → aucun). Verrouillés compris : l'exécuteur dira
+ * pourquoi il n'écrit pas.
+ */
+export function champExact(nom, champs = []) {
+  const mots = motsExacts(nom);
+  if (!mots.length) return null;
+  const tels = champs.filter((c) => { const l = motsExacts(c.libelle); return l[0] === mots[0] && mots.every((m) => l.includes(m)); });
+  const pareils = tels.filter((c) => motsExacts(c.libelle).length === mots.length);
+  if (pareils.length === 1) return pareils[0];
+  return tels.length === 1 ? tels[0] : null;
+}
+
+/** Pure : un site seul après le verbe (« ouvre Gmail », « va sur Maps », « ouvre un mandat sur MyNotary »). */
+function siteSeul(texte) {
+  const { verbe, t } = lire(texte);
+  if (!verbe) return null;
+  const nom = t.replace(/^(?:un |le )?mandats? (?:sur |dans )?/, "").replace(/^(?:le |la |les |l |mon |ma |mes )/, "");
+  return SITES_VOCAUX.find((x) => x.mots.includes(nom) || x.mots.includes(t)) || null;
+}
+
+/**
+ * Pure : qui traite la phrase finie. Rend { code: [actions], famille, candidats? } (le code agit seul), { ouvrirChamp: champ }
+ * (« modifie le loyer » : le champ s'ouvre et attend son nombre), { haiku: raison } ou { ignorer: true }.
+ * ctx : { cibles, champs, compte, depuisAction (ms depuis la dernière action, ou null) }.
+ */
+export function aiguiller(phrase, { cibles = [], champs = [], compte = {}, depuisAction = null } = {}) {
+  const brut = String(phrase || "").trim();
+  const t = normaliser(brut);
+  if (!t) return { ignorer: true };
+  if (demandeAnnulation(brut)) return { code: [{ type: "annuler" }], famille: "annuler" };
+  if (commenceParOrdre(brut)) {
+    // Une tâche pour l'assistant (le Drive, une réponse) et la création d'un dossier : leurs phrases ont une forme fixe.
+    if (missionDite(brut)) return { code: [{ type: "confier_a_l_assistant", texte: brut }], famille: "tache" };
+    const creation = creationDite(brut);
+    if (creation) return { code: [{ type: "ouvrir_page", page: "Analyse", params: { creer: creation.nom || " " } }], famille: "creation" };
+    const recherche = rechercheDite(brut, compte);
+    if (recherche) return { code: [{ type: "rechercher", site: recherche.cle, requete: recherche.requete || "" }], famille: "recherche" };
+    const site = siteSeul(brut);
+    if (site) return { code: [{ type: "rechercher", site: site.cle, requete: "" }], famille: "site" };
+    const page = pageNommee(brut);
+    if (page) return { code: [{ type: "ouvrir_page", page: page.cle, params: {} }], famille: "page" };
+    // Un champ, un verbe franc et une valeur en chiffres ; le nom du champ, exact et seul, sans reste (« 13 000, non »).
+    const champ = commandeChamp(brut);
+    if (champ?.verbe) {
+      const c = champExact(champ.champ, champs);
+      if (c) return { code: [{ type: "modifier_champ", id: c.id, valeur: champ.valeur }], famille: "champ" };
+    }
+    const sansValeur = commandeSansValeur(brut);
+    if (sansValeur) {
+      const c = champExact(sansValeur.champ, champs);
+      if (c && !c.verrouille) return { ouvrirChamp: c, famille: "champ" };
+    }
+    // Un dossier ou un projet au nom exact et seul : tous les mots dits sont dans son titre, et lui seul les a.
+    const cible = cibleDite(brut);
+    if (cible) {
+      let tels = ciblesExactes(cible.nom, cibles, cible.genre);
+      if (!tels.length && cible.genre) tels = ciblesExactes(cible.nom, cibles, null);
+      if (tels.length === 1) return { code: [{ type: tels[0].genre === "dossier" ? "ouvrir_dossier" : "ouvrir_projet", id: tels[0].id }], famille: tels[0].genre, candidats: tels.map((c) => ({ genre: c.genre, titre: c.titre })) };
+    }
+  }
+  // Pas expliquée en entier : Haiku, si elle parle d'agir ou de ce qui est à l'écran.
+  if (VERBES_ACTION.test(t)) return { haiku: "verbe d'action" };
+  // La forme d'un réglage (« mais la porte à 80 000 » : « mets l'apport » mal entendu) : un champ et une valeur.
+  if (commandeChamp(brut)) return { haiku: "une valeur pour un champ" };
+  const mots = new Set(t.split(" "));
+  const dit = (m) => m.length > 3 && mots.has(m);
+  if (champs.some((c) => normaliser(c.libelle).split(" ").some(dit))) return { haiku: "nom d'un champ" };
+  if (PAGES_VOCALES.some((p) => p.mots.some((m) => (m.includes(" ") ? ` ${t} `.includes(` ${m} `) : mots.has(m))))) return { haiku: "nom d'une page" };
+  if (cibles.some((c) => motsUtiles(c.titre).some((m) => m.length > 2 && mots.has(m)))) return { haiku: "nom d'un dossier" };
+  if (depuisAction !== null && depuisAction < 10000) return { haiku: "suit une action" };
+  return { ignorer: true };
+}

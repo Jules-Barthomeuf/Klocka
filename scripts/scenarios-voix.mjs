@@ -1,7 +1,7 @@
 // Les scénarios de la commande à la voix, mot par mot comme en vrai (16 déc. 2026, Jules) : chaque phrase arrive comme
 // Voxtral la rend (le texte grandit d'un mot toutes les 250 ms, avec les pauses dites) et passe par l'écoute même de
 // l'application (src/lib/ecoute-vocale.js, celle de CommandeVocale.jsx), sur une horloge simulée et un écran fictif.
-// Aucun appel au serveur, aucune écriture en base, Haiku jamais appelé (noté « Haiku »).
+// Aucun appel au serveur, aucune écriture en base, Haiku jamais appelé : la phrase qui lui partirait est montrée sur la ligne « Haiku ».
 //   npm run scenarios:voix
 import { valeurNumerique } from '../src/lib/actions-vocales.js';
 import { creerEcoute } from '../src/lib/ecoute-vocale.js';
@@ -51,7 +51,7 @@ function horloge() {
 // --- Une séance : l'écoute de l'application, branchée sur l'écran fictif ------------------------------------------------
 function seance() {
   const h = horloge();
-  const ecran = { champs: champsDepart(), actions: [] };
+  const ecran = { champs: champsDepart(), actions: [], haiku: [] };
   const faire = (x) => ecran.actions.push(x);
   const titre = (aller) => CIBLES.find((c) => c.id === (aller.params?.deal_id || aller.params?.id))?.titre;
   const ecoute = creerEcoute({
@@ -67,12 +67,14 @@ function seance() {
     ouvrir: (aller) => faire(aller.genre === 'site' ? `ouvre ${aller.url}` : aller.genre === 'dossier' || aller.genre === 'projet'
       ? `ouvre ${aller.genre} ${titre(aller)}`
       : `ouvre ${aller.genre} ${aller.page}${Object.keys(aller.params || {}).length ? ` ${JSON.stringify(aller.params)}` : ''}`),
-    haikuChamp: async ({ phrase }) => { faire(`Haiku (non appelé) pour « ${phrase} »`); return { dire: 'Haiku non appelé.' }; },
+    // Haiku n'est pas appelé ici : la phrase qui lui serait partie est notée à part, l'écran n'en reçoit rien.
+    haiku: async ({ phrase }) => { ecran.haiku.push(phrase); return { rien: true }; },
     // Comme dans Klocka : la voix ne confie pas encore de tâche à l'assistant.
     confier: async (texte) => { faire(`tâche : non confiée (Klocka) « ${texte} »`); return { ok: false, texte: 'Non confiée.', fait: 'non confiée' }; },
     montrer: ({ choix, texte }) => { if (choix) faire(`question « ${texte} » ${choix.map((c) => c.titre).join(' | ')}`); },
     // Ce qui est noté sans action faite (pas compris, verrouillé, refusé) : une réponse.
-    noter: (fait) => { if (!/ → |\]$/.test(fait) && !/^(Haiku non appelé|Non confiée)/.test(fait)) faire(`réponse « ${fait} »`); },
+    // Ce qui est noté sans action faite (verrouillé, refusé) : une réponse ; une phrase ignorée ou laissée à Haiku n'en est pas une.
+    noter: (fait) => { if (!/ → |\]$/.test(fait) && !/^(Haiku|ignorée|Non confiée)/.test(fait)) faire(`réponse « ${fait} »`); },
     entendu: () => {},
     arreter: () => { faire('micro coupé'); ecoute.eteindre(); },
     reveiller: () => {},
@@ -122,9 +124,10 @@ for (const sc of SCENARIOS) {
   const avant = s.ecran.actions.length;
   for (const p of sc.dit) await s.dire(p);
   const actions = s.ecran.actions.slice(avant);
+  const haiku = s.ecran.haiku.slice();
   const ok = sc.juste({ actions, champs: s.ecran.champs });
   if (ok) justes += 1;
-  lignes.push({ n: sc.n, dit: sc.dit.join(' / '), attendu: sc.attendu, obtenu: actions.length ? actions.join(' ; ') : 'rien', ok });
+  lignes.push({ n: sc.n, dit: sc.dit.join(' / '), attendu: sc.attendu, obtenu: actions.length ? actions.join(' ; ') : 'rien', haiku, ok });
 }
-for (const l of lignes) console.log(`${String(l.n).padStart(2)}. ${l.ok ? 'JUSTE' : 'FAUX '}  « ${l.dit} »\n      attendu : ${l.attendu}\n      obtenu  : ${l.obtenu}`);
+for (const l of lignes) console.log(`${String(l.n).padStart(2)}. ${l.ok ? 'JUSTE' : 'FAUX '}  « ${l.dit} »\n      attendu : ${l.attendu}\n      obtenu  : ${l.obtenu}${l.haiku.length ? `\n      Haiku   : ${l.haiku.map((p) => `« ${p} »`).join(' ; ')}` : ''}`);
 console.log(`\n${justes}/${SCENARIOS.length} justes`);

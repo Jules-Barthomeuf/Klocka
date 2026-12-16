@@ -1,5 +1,5 @@
 {
-  "_lisez_moi": "Banc de la commande à la voix (16 déc. 2026, Jules : « notez 50 phrases que l'équipe dit vraiment, avec l'action attendue ; rejouez-les après chaque étape ; n'avancez que si les écritures sont toutes justes »). Phrases écrites par Claude d'après l'usage, À RELIRE ET COMPLÉTER PAR L'ÉQUIPE, puis enrichies des vrais ratés. Rejoué par `npm run banc:voix` (sans IA). Attendus : ouvrir {genre,id} ; page (clé) ; site ; ecrire {champ,valeur} ; ouvrir_champ (libellé) ; choix (une question sur plusieurs dossiers) ; annuler (défaire la dernière écriture) ; arret ; rien (ne doit RIEN faire) ; ia (le code doit passer la main à l'IA : ordres enchaînés, corrections, doute).",
+  "_lisez_moi": "Banc de la commande à la voix (16 déc. 2026, Jules : « notez 50 phrases que l'équipe dit vraiment, avec l'action attendue ; rejouez-les après chaque étape ; n'avancez que si les écritures sont toutes justes »). Phrases écrites par Claude d'après l'usage, À RELIRE ET COMPLÉTER PAR L'ÉQUIPE, puis enrichies des vrais ratés. Rejoué par `npm run banc:voix` (sans IA). Attendus : ouvrir {genre,id} ; page (clé) ; site ; ecrire {champ,valeur} ; ouvrir_champ (libellé) ; choix (une question sur plusieurs dossiers) ; annuler (défaire la dernière écriture) ; arret ; rien (ne doit RIEN faire) ; ia (le code doit passer la main à l'IA : ordres enchaînés, corrections, doute). Depuis l'aiguillage (16 déc. 2026, partie 3) : sans verbe en tête ou sans nom exact, la phrase va à l'IA (ia) ; sans verbe, ni champ, ni page, ni dossier, elle est ignorée (rien) ; apres_action : dite moins de 10 s après une action.",
   "cibles": [
     {
       "genre": "dossier",
@@ -257,10 +257,7 @@
     {
       "dit": "Mais le loyer à 50 000 €.",
       "attendu": {
-        "ecrire": {
-          "champ": "Loyer initial HC HT",
-          "valeur": 50000
-        }
+        "ia": true
       }
     },
     {
@@ -275,10 +272,7 @@
     {
       "dit": "Mais la porte à 80 000 €",
       "attendu": {
-        "ecrire": {
-          "champ": "Apport",
-          "valeur": 80000
-        }
+        "ia": true
       }
     },
     {
@@ -302,10 +296,7 @@
     {
       "dit": "Le taux à 3,8",
       "attendu": {
-        "ecrire": {
-          "champ": "Taux intérêt",
-          "valeur": 3.8
-        }
+        "ia": true
       }
     },
     {
@@ -320,10 +311,7 @@
     {
       "dit": "Charges de copro à 2 000 €",
       "attendu": {
-        "ecrire": {
-          "champ": "Charges copro",
-          "valeur": 2000
-        }
+        "ia": true
       }
     },
     {
@@ -426,12 +414,13 @@
       "dit": "Non, l'autre",
       "attendu": {
         "ia": true
-      }
+      },
+      "apres_action": true
     },
     {
       "dit": "Remets comme avant",
       "attendu": {
-        "ia": true
+        "annuler": true
       }
     },
     {
@@ -517,8 +506,7 @@
     {
       "dit": "Le dernier mail de l'agence Arthur Loyd",
       "attendu": {
-        "site": "gmail",
-        "cherche": "agence arthur loyd"
+        "rien": true
       }
     },
     {
@@ -530,7 +518,7 @@
     {
       "dit": "Va sur ma deuxième boîte Gmail",
       "attendu": {
-        "site": "gmail"
+        "ia": true
       }
     },
     {

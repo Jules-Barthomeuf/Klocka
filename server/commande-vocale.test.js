@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ciblesProches, cibleDite, comprendreCommande, normaliser, pageNommee } from '../src/lib/commande-vocale.js';
+import { aiguiller, ciblesProches, cibleDite, comprendreCommande, normaliser, pageNommee } from '../src/lib/commande-vocale.js';
 
 const cibles = [
   { genre: 'dossier', id: 'd1', titre: 'KFC Brest', detail: 'Brest' },
@@ -217,4 +217,33 @@ test('commande vocale : créer un dossier, le nom tel qu\'il a été dit, la phr
   assert.equal(creationDite('ouvre le dossier KFC'), null);
   assert.deepEqual(comprendreCommande('crée un dossier pour KFC'), { attendre: true });
   assert.deepEqual(comprendreCommande('crée un dossier pour KFC', { final: true }).aller, { genre: 'creation', page: 'Analyse', params: { creer: 'KFC' } });
+});
+
+test("aiguiller : le code agit seul sur une phrase entièrement expliquée, sinon Haiku ou rien (16 déc. 2026, Jules)", () => {
+  const cibles = [
+    { genre: 'dossier', id: 'a', titre: 'Murs Antibes Juan-les-Pins' },
+    { genre: 'dossier', id: 'k', titre: 'KFC Lyon' },
+  ];
+  const champs = [
+    { id: 'c1', libelle: 'Loyer annuel HT HC', valeur: '12 000 €' },
+    { id: 'c3', libelle: 'Prix FAI', valeur: '400 000 €' },
+    { id: 'c4', libelle: 'Prix négocié FAI', valeur: '380 000 €' },
+    { id: 'c6', libelle: 'Apport', valeur: '80 000 €' },
+  ];
+  const a = (t, plus = {}) => aiguiller(t, { cibles, champs, ...plus });
+  // Verbe connu, cible au nom exact et unique, valeur en chiffres : le code.
+  assert.deepEqual(a('ouvre le dossier Antibes').code.map((x) => x.type), ['ouvrir_dossier']);
+  assert.deepEqual(a('mets le loyer à 12 500').code, [{ type: 'modifier_champ', id: 'c1', valeur: 12500 }]);
+  assert.equal(a('annule').code[0].type, 'annuler');
+  assert.equal(a('modifie le loyer').ouvrirChamp.id, 'c1');
+  // Valeur en lettres, deux champs possibles, deux ordres, négation, correction : Haiku.
+  for (const t of ['mets le loyer à douze mille', 'le prix est de 410 000', 'ouvre Antibes et mets le loyer à 13 000', "n'ouvre pas Antibes", 'mets le loyer à 13 000, non, 14 000']) {
+    assert.ok(a(t).haiku, t);
+  }
+  // Plus de ressemblance sonore pour écrire : « la porte » n'est pas « l'apport », c'est Haiku qui juge.
+  assert.ok(a('mais la porte à 80 000').haiku);
+  // Juste après une action, une phrase sans verbe part à Haiku ; sinon, rien et pas de carte.
+  assert.ok(a('quatorze mille plutôt', { depuisAction: 4000 }).haiku);
+  assert.equal(a('quatorze mille plutôt', { depuisAction: 30000 }).ignorer, true);
+  assert.equal(a("il fait beau aujourd'hui").ignorer, true);
 });

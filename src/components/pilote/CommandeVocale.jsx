@@ -120,7 +120,8 @@ function Ecoute() {
     // L'assistant de Klocka sait rédiger une LOI (rediger_loi), mais la voix ne lui confie rien encore (16 déc. 2026,
     // Jules : « ne construis rien de nouveau pour ça ») ; dans Gmail, l'extension, elle, confie la tâche.
     confier: async () => ({ ok: false, texte: "Depuis la voix, je ne confie pas encore de tâche à l'assistant de Klocka : écrivez-la-lui, ou dites-la dans Gmail.", fait: "non confiée (Klocka)" }),
-    haikuChamp: (corps) => base44.request("POST", "/api/voix/champ", { body: corps }),
+    // Partie 4 : Haiku comprend la phrase que le code n'explique pas ; d'ici là, rien n'est écrit.
+    haiku: async () => ({ rien: true }),
     montrer: (o) => montrer(o),
     noter: (fait, trace) => noter(fait, trace),
     entendu: (seg) => setEntendu(seg),

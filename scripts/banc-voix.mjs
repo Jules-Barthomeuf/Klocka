@@ -4,26 +4,29 @@
 //   npm run banc:voix            le tableau des ratés et le score
 //   npm run banc:voix -- --tout  chaque phrase
 import fs from 'node:fs';
-import { comprendreCommande, demandeArret, meilleurChamp } from '../src/lib/commande-vocale.js';
+import { aiguiller, demandeArret } from '../src/lib/commande-vocale.js';
 
 const banc = JSON.parse(fs.readFileSync(new URL('../server/voix-banc.json', import.meta.url), 'utf8'));
 const tout = process.argv.includes('--tout');
 
-/** Ce que l'écran fait de la phrase entière (la logique de src/components/pilote/CommandeVocale.jsx, sans le DOM). */
-export function decision(dit, { cibles, champs }) {
+/**
+ * Ce que le code fait de la phrase entière (l'aiguillage de src/lib/ecoute-vocale.js) : une action, l'IA (Haiku décide,
+ * ici sans appel) ou rien. Une phrase qui doit ne rien faire, ou poser une question, peut partir à Haiku : c'est lui qui
+ * juge, le banc ne le compte pas comme un raté.
+ */
+export function decision(dit, { cibles, champs }, { apresAction = false } = {}) {
   if (demandeArret(dit)) return { arret: true };
-  const r = comprendreCommande(dit, { cibles, final: true });
-  if (r.mission) return { assistant: true };
-  if (r.aller?.genre === 'site') return r.aller.requete ? { site: r.aller.cle, cherche: r.aller.requete } : { site: r.aller.cle };
-  if (r.aller?.genre === 'creation') return { creer: r.aller.params.creer.trim() };
-  if (r.aller?.genre === 'page') return { page: r.aller.page };
-  if (r.aller) return { ouvrir: { genre: r.aller.genre, id: r.aller.params.deal_id || r.aller.params.id } };
-  if (r.choix) return { choix: true };
-  if (r.modifier) {
-    const c = r.modifier.champ ? meilleurChamp(r.modifier.champ, r.modifier.brut, champs) : null;
-    if (!c) return { ia: true };
-    return r.modifier.valeur === null ? { ouvrir_champ: c.libelle } : { ecrire: { champ: c.libelle, valeur: r.modifier.valeur } };
-  }
+  const r = aiguiller(dit, { cibles, champs, depuisAction: apresAction ? 3000 : null });
+  if (r.ouvrirChamp) return { ouvrir_champ: r.ouvrirChamp.libelle };
+  if (r.haiku) return { ia: true };
+  if (!r.code) return { rien: true };
+  const a = r.code[0];
+  if (a.type === 'annuler') return { annuler: true };
+  if (a.type === 'confier_a_l_assistant') return { assistant: true };
+  if (a.type === 'rechercher') return a.requete ? { site: a.site, cherche: a.requete } : { site: a.site };
+  if (a.type === 'ouvrir_page') return a.params?.creer ? { creer: a.params.creer.trim() } : { page: a.page };
+  if (a.type === 'ouvrir_dossier' || a.type === 'ouvrir_projet') return { ouvrir: { genre: a.type === 'ouvrir_dossier' ? 'dossier' : 'projet', id: a.id } };
+  if (a.type === 'modifier_champ') return { ecrire: { champ: champs.find((c) => c.id === a.id)?.libelle, valeur: a.valeur } };
   return { rien: true };
 }
 
@@ -31,8 +34,8 @@ const egal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 let justes = 0; let ecrituresFausses = 0;
 const lignes = [];
 for (const p of banc.phrases) {
-  const fait = decision(p.dit, banc);
-  const ok = egal(fait, p.attendu);
+  const fait = decision(p.dit, banc, { apresAction: !!p.apres_action });
+  const ok = egal(fait, p.attendu) || (fait.ia && (p.attendu.rien || p.attendu.choix));
   if (ok) justes += 1;
   const ecritureFausse = !ok && (fait.ecrire || fait.ouvrir_champ);
   if (ecritureFausse) ecrituresFausses += 1;

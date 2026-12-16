@@ -22,9 +22,9 @@ test("les couleurs de l'extension sont celles de la plateforme", () => {
   }
 });
 
-test('un réglage inconnu ou gardé d\'avant retombe sur Basalte, et la couleur choisie teinte le halo', () => {
-  assert.deepEqual(A.propre({ theme: 'clair', accent: 'rose', design: 2 }), { theme: 'clair', teinte: 'sauge' });
-  assert.equal(A.propre({ teinte: 'toString' }).teinte, 'sauge');
+test('un réglage inconnu ou gardé d\'avant retombe sur Prusse, et la couleur choisie teinte le halo', () => {
+  assert.deepEqual(A.propre({ theme: 'clair', accent: 'rose', design: 2 }), { theme: 'clair', teinte: 'pervenche' });
+  assert.equal(A.propre({ teinte: 'toString' }).teinte, 'pervenche');
   assert.match(A.variables({ teinte: 'bleu' })['--halo'], /20 38 74/);
   assert.match(A.variables({ theme: 'clair', teinte: 'bleu' })['--halo'], /168 190 236/);
 });

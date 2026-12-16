@@ -77,7 +77,7 @@ export const ENTREES_CLIENT = [
   { cle: "SimulateurRentabilite", label: "Simulateur", fixe: true },
   // Vision et Se former quittent le menu du client (13 déc. 2026, Jules) : les exercices de Se former sont dans Ressources ;
   // le plan patrimoine prend la place de Vision.
-  { cle: "PlanPatrimoine", label: "Patrimoine" },
+  // Patrimoine caché aux clients pour l'instant (16 déc. 2026, Jules) : la page reste ouverte à l'équipe (/Patrimoine).
   { cle: "Ressources", label: "Ressources" },
   { cle: "Personnalisation", label: "Personnalisation" },
 ];

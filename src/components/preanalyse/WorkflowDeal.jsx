@@ -27,6 +27,7 @@ import PenseeIA from "@/components/PenseeIA";
 import { demanderNotifications, prevenir } from "@/lib/notifications";
 import GrilleCriteres, { prechargerGrilles } from "@/components/preanalyse/GrilleCriteres";
 import { FlechesVersions, GrillesPieces, useAnalysePieces } from "@/components/preanalyse/AnalysePieces";
+import ReglagesAnalyse from "@/components/preanalyse/ReglagesAnalyse";
 import VideoFilmee from "@/components/preanalyse/VideoFilmee";
 import DepotsDossier, { ActionsDataRoom } from "@/components/preanalyse/DepotsDossier";
 import AutresPieces, { useAutres } from "@/components/preanalyse/AutresPieces";
@@ -698,7 +699,8 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
           peu plus atténué, un petit triangle, puis le nom de la page ») ; même place, même taille. */}
       <h1 className="k-titre-page m-0 flex min-w-0 flex-none items-center gap-2 text-encre">
         {/* Un léger dégradé, du haut vers le bas (5 déc. 2026, Jules) : chaque mot s'éclaircit en descendant. */}
-        <span className="min-w-0 max-w-[30vw] truncate bg-clip-text pb-[0.08em] text-transparent" style={{ backgroundImage: "linear-gradient(180deg, rgb(var(--k-brume-rgb)) 28%, rgb(var(--k-brume-rgb) / var(--k-titre-fondu-dossier, 0.22)) 88%)" }}>{nomCourtDossier(dossier)}</span>
+        {/* Le nom du dossier mène à la liste des dossiers (16 déc. 2026, Jules). */}
+        <Link to="/Dossiers" title="Tous les dossiers" className="min-w-0 max-w-[30vw] truncate bg-clip-text pb-[0.08em] text-transparent transition-opacity hover:opacity-70" style={{ backgroundImage: "linear-gradient(180deg, rgb(var(--k-brume-rgb)) 28%, rgb(var(--k-brume-rgb) / var(--k-titre-fondu-dossier, 0.22)) 88%)" }}>{nomCourtDossier(dossier)}</Link>
         <ChevronRight aria-hidden className="h-5 w-5 flex-none text-brume" strokeWidth={1.8} />
         <span className="min-w-0 truncate bg-clip-text pb-[0.08em] text-transparent" style={{ backgroundImage: "linear-gradient(180deg, rgb(var(--k-encre-rgb)) 28%, rgb(var(--k-encre-rgb) / var(--k-titre-fondu-etape, 0.3)) 88%)" }}>{nomEtape}</span>
       </h1>
@@ -717,8 +719,6 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
   // Les parties lues pièce par pièce (Bail, Quittances…) ont les mêmes outils en tête (maquette « Bail », 5 déc. 2026,
   // Jules) ; « Valider le bail » passe à la partie suivante, comme « Valider la pré-analyse » ouvre l'Analyse.
   const partiePiece = vue === "analyse" && GRILLES_ANALYSE.find((g) => g.id === grilleAnalyse)?.parPiece;
-  const VALIDER_PARTIE = { bail: "Valider le bail", quittances: "Valider les quittances", copropriete: "Valider la copropriété", diagnostics: "Valider les diagnostics" };
-  const partieSuivante = partiePiece ? grillesVues[grillesVues.findIndex((g) => g.id === grilleAnalyse) + 1]?.id : null;
   // Dans l'Analyse (Data room, Bail, Quittances, Copropriété, Diagnostics, Marché, Presse, Simulateur ; pas Bien / contexte),
   // la recherche de dossiers, le micro et Notes à la place de Voir la fiche et Calculatrice (5 déc. 2026, Jules : « comme
   // dans le mode appel »). La Pré-analyse garde la fiche et la calculatrice ; Bien / contexte ne change pas.
@@ -726,12 +726,9 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
   const outilsPreanalyse = dossier && rechercheEnTete ? (
     <>
       <RechercheDossiers />
-      {/* Plus de « Valider le bail » (5 déc. 2026, Jules : « enlève le bouton Valider le bail ») ; les autres parties le gardent. */}
-      {!apercu && partiePiece && partieSuivante && grilleAnalyse !== "bail" && (
-        <button type="button" onClick={() => setGrilleAnalyse(partieSuivante)} className="k-btn k-btn--principal !text-[14px] !font-medium">
-          {VALIDER_PARTIE[grilleAnalyse] || "Valider"}
-        </button>
-      )}
+      {/* Réglages des tableaux à la place de « Valider le bail », « Valider les quittances »… (16 déc. 2026, Jules) : l'ordre
+          des colonnes, celles qu'on masque, le style du tableau, la densité. */}
+      {partiePiece && <ReglagesAnalyse />}
       <BoutonMicro />
       <BoutonNotes />
     </>

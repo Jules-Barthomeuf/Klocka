@@ -219,12 +219,13 @@ export default function BarreEtapesDossier({ vueParDefaut = null, dansLaPage = f
       {/* Plus de filet vertical sur le Simulateur (6 déc. 2026, Jules : « enlève la ligne » ; il passait sur les cartes). */}
       {/* Le bouton qui ferme ou ouvre les étapes est dans la barre, en bas (14 déc. 2026, Jules : « intégré dans cette
           barre ; là c'est dans la partie du haut de la page, je veux que ce soit en bas ») : la barre court sur la hauteur
-          de l'écran, les étapes en haut, le bouton au pied ; fermée, seul le bouton reste. */}
+          de l'écran, les étapes en haut, le bouton au pied ; fermée, seul le bouton reste, en haut de la même colonne, à
+          gauche du titre de la page (16 déc. 2026, Jules : « mets l'icône du bas en haut, à gauche de Travaux »). */}
       <motion.aside initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={DOUX}
         className="sticky top-0 z-20 hidden h-[calc(100dvh-110px)] flex-none flex-col self-start pb-2 md:flex">
         <div className="flex min-h-0 flex-1 flex-col">{carte}</div>
         <button type="button" onClick={basculer} aria-label={replie ? "Ouvrir les étapes" : "Fermer les étapes"} title={replie ? "Ouvrir les étapes" : "Fermer les étapes"}
-          className="mt-2 grid h-8 w-8 flex-none place-items-center rounded-[10px] text-ardoise transition-colors hover:bg-ctl hover:text-encre" style={{ background: "transparent" }}>
+          className={`grid h-8 w-8 flex-none place-items-center rounded-[10px] text-ardoise transition-colors hover:bg-ctl hover:text-encre ${replie ? "order-first mb-2" : "mt-2"}`} style={{ background: "transparent" }}>
           <PanelLeft className="h-4 w-4" strokeWidth={1.7} />
         </button>
       </motion.aside>

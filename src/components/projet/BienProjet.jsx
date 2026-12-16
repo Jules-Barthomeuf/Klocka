@@ -114,6 +114,8 @@ const surf = (n) => (Number(n) > 0 ? `${nf.format(Number(n))} m²` : null);
  * La carte Plan : le plan importé s'il y en a un, sinon la parcelle du cadastre sur le plan IGN (25 nov. 2026, Jules :
  * « une capture DVF de la parcelle ou sinon on importe une image du plan ; de base tu mets le truc DVF »). Dans
  * l'éditeur, « Importer un plan » le range dans les documents (partie « Plans ») ; « Retirer » le rend à la parcelle.
+ * Un GIF aussi (16 déc. 2026, Jules : « on doit pouvoir rajouter des GIF à la place de la parcelle »), animé, et plusieurs
+ * fichiers d'un coup.
  */
 function CartePlan({ project, plans, parcelle, erreur = null, enLecture, enEdition, onImporter, onRetirer, envoi }) {
   const fichier = useRef(null);
@@ -125,10 +127,10 @@ function CartePlan({ project, plans, parcelle, erreur = null, enLecture, enEditi
         <TeteCarte label={titre} info={plans.length ? null : "La parcelle du cadastre qui porte l'adresse du bien (Géoplateforme), sur le Plan IGN. Un plan du local importé la remplace."}
           droite={enEdition ? (
             <>
-              <input ref={fichier} type="file" accept="image/*,.pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) onImporter(f); }} />
+              <input ref={fichier} type="file" multiple accept="image/*,.gif,.pdf" className="hidden" onChange={(e) => { const fs = [...(e.target.files || [])]; e.target.value = ""; if (fs.length) onImporter(fs); }} />
               <button type="button" onClick={() => fichier.current?.click()} disabled={envoi}
                 className="inline-flex h-8 items-center gap-1.5 rounded-full border border-trait px-3 text-[13px] text-craie transition-colors hover:border-bord-vif hover:text-encre disabled:opacity-50" style={{ background: "transparent" }}>
-                {envoi ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}Importer un plan
+                {envoi ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}Importer un plan ou un GIF
               </button>
             </>
           ) : null} />
@@ -217,12 +219,16 @@ export default function BienProjet({ project, isPublic = false }) {
   });
   const parcelle = isPublic ? project.parcelle_cadastre || null : qParcelle.data?.plan || null;
   const montrerPlan = plans.length > 0 || !!parcelle?.point || enEdition;
-  const importer = async (f) => {
+  const importer = async (fs) => {
     setEnvoi(true);
     try {
-      const { file_url } = await base44.integrations.Core.UploadFile({ file: f });
-      edition.onChamp("fichiers_projet", [...(project.fichiers_projet || []), { nom: f.name, url: file_url, groupe: "Plans" }], true);
-      toast.success("Plan importé", { description: "Il est aussi dans les documents, partie « Plans »." });
+      const ajouts = [];
+      for (const f of fs) {
+        const { file_url } = await base44.integrations.Core.UploadFile({ file: f });
+        ajouts.push({ nom: f.name, url: file_url, groupe: "Plans" });
+      }
+      edition.onChamp("fichiers_projet", [...(project.fichiers_projet || []), ...ajouts], true);
+      toast.success(ajouts.length > 1 ? `${ajouts.length} fichiers importés` : "Importé", { description: "Aussi dans les documents, partie « Plans »." });
     } catch (e) {
       toast.error(e?.message || "Le plan n'a pas été importé.");
     } finally { setEnvoi(false); }

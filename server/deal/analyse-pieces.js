@@ -663,7 +663,7 @@ function lireGrille(gid, brut, docs, ctx) {
       par: humain?.par || null, le: humain?.le || null,
     });
   }
-  return { id: gid, titre: etat?.titres?.[gid] || grille.titre, titre_defaut: grille.titre, pieces: pieces.map((d) => ({ id: d.id, nom: d.nom, type: d.type, extraction: d.extraction })), lignes };
+  return { id: gid, titre: etat?.titres?.[gid] || grille.titre, titre_defaut: grille.titre, pieces: pieces.map((d) => ({ id: d.id, nom: d.nom, titre: d.titre || null, type: d.type, url: d.url || null, mime: d.mime || null, extraction: d.extraction })), lignes };
 }
 
 // --- Les lignes ajoutées à la main sous un tableau ----------------------------------------------------------

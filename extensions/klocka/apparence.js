@@ -42,7 +42,8 @@
   // Le halo des pages de la plateforme (.k-halo-haut), à l'échelle de la fenêtre : mêmes paliers, plus doux en clair.
   const halo = (rgb, [a, b, c]) =>
     `radial-gradient(ellipse 560px 380px at 50% 0%, rgb(${rgb} / ${a}) 0%, rgb(${rgb} / ${b}) 35%, rgb(${rgb} / ${c}) 65%, rgb(${rgb} / 0) 100%)`;
-  const PAR_DEFAUT = { theme: "sombre", teinte: "sauge" };
+  // Prusse par défaut, comme la plateforme (16 déc. 2026, Jules).
+  const PAR_DEFAUT = { theme: "sombre", teinte: "pervenche" };
   // Un accent gardé d'avant la refonte (`accent`) ne compte plus.
   const propre = (a) => ({ theme: a?.theme === "clair" ? "clair" : "sombre", teinte: Object.hasOwn(TEINTES, a?.teinte ?? "") ? a.teinte : PAR_DEFAUT.teinte });
 

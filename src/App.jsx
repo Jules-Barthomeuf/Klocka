@@ -34,7 +34,8 @@ const Alexis = lazy(() => import('@/pages/Alexis'));
 const PAGES_CLIENT = new Set([
   'Home', 'Dashboard', 'Questionnaire', 'MesProjets', 'ProjetDetail',
   'SimulateurRentabilite', 'TableauProjection', 'Ressources', 'Vision', 'Comparateur',
-  'MonCompte', 'Feedback', 'Famille', 'Familles', 'Personnalisation', 'MesPresentations', 'Formation', 'PlanPatrimoine',
+  'MonCompte', 'Feedback', 'Famille', 'Familles', 'Personnalisation', 'MesPresentations', 'Formation',
+  // 'PlanPatrimoine' : caché aux clients pour l'instant (16 déc. 2026, Jules).
 ]);
 // Les pages d'un mandataire dont le nom ne commence pas par « Mandataire » : le CRM, dans Klocka depuis le 5 nov. 2026
 // (3 déc. 2026, Jules : « il clique sur Twenty et ça le laisse sur l'assistant ») ; le serveur lui donne les droits de K Partners.

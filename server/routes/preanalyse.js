@@ -153,6 +153,18 @@ export function monterPreanalyse(app) {
       Records.update('Deal', brut.id, { avis_analyste });
       return ok(res, { ok: true, avis_analyste });
     }
+    // Les notes de l'analyse, une par partie (16 déc. 2026, Jules : « dans l'analyse, un truc en haut comme dans la
+    // préanalyse, avec les notes de l'analyste ») : { partie: 'bail', texte }, signées et datées ; vide, la note part.
+    if (Object.prototype.hasOwnProperty.call(req.body || {}, 'note_analyse')) {
+      const partie = String(req.body.note_analyse?.partie || '');
+      if (!/^[a-z_]{2,30}$/.test(partie)) return res.status(400).json({ error: 'Partie inconnue' });
+      const t = String(req.body.note_analyse?.texte || '').trim().slice(0, 8000);
+      const notes_analyse = { ...(brut.notes_analyse || {}) };
+      if (t) notes_analyse[partie] = { texte: t, ...signe };
+      else delete notes_analyse[partie];
+      Records.update('Deal', brut.id, { notes_analyse });
+      return ok(res, { ok: true, notes_analyse });
+    }
     const valeur = req.body?.verdict ?? null;
     if (valeur !== null && !['GO', 'GO SOUS RÉSERVE', 'INSUFFISANT', 'NO-GO'].includes(valeur)) return res.status(400).json({ error: 'Verdict inconnu' });
     const verdict_choisi = valeur ? { valeur, ...signe } : null;

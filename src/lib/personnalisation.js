@@ -41,9 +41,10 @@ export const DEFAUT = Object.freeze({
   surfaces: "verre", // verre | plein
   police: "inter", // inter (défaut depuis la refonte du 4 déc. 2026) | instrument | figtree | montserrat | systeme
   // La teinte du halo en haut de l'écran (réglage « Couleur » de la carte profil, refonte du 4 déc. 2026).
-  halo_teinte: "sauge", // sauge (Basalte) | pervenche (Prusse) | bleu (Azur) | klocka (Émeraude) | rose (Framboise) | graphite (Graphite) | petrole (Pétrole)
-  // La version du design : 2 = refonte « tableau de bord ». Un réglage d'avant est remis une fois aux défauts visuels.
-  design: 2,
+  // Prusse par défaut (16 déc. 2026, Jules : « Prusse à la place de Basalte ; ceux qui ont déjà personnalisé, ok »).
+  halo_teinte: "pervenche", // sauge (Basalte) | pervenche (Prusse) | bleu (Azur) | klocka (Émeraude) | rose (Framboise) | graphite (Graphite) | petrole (Pétrole)
+  // La version du design : 2 = refonte « tableau de bord », 3 = Prusse par défaut. Un réglage d'avant est repris une fois.
+  design: 3,
   boutons: "pilule", // pilule | arrondi | carre
   taille: 100, // 90 | 100 | 110 | 120
   animations: "normales", // normales | reduites
@@ -108,7 +109,10 @@ export function normaliser(brut) {
   if (brut && typeof brut === "object" && !(Number(brut.design) >= 2)) {
     Object.assign(p, { accent: "blanc", police: "inter", fond_sombre: "noir", fond_clair: "perle", surfaces: "verre", barre_sombre: "origine", barre_clair: "origine", design: 2 });
   }
-  p.design = 2;
+  // Prusse à la place de Basalte (16 déc. 2026, Jules) : un réglage d'avant resté sur Basalte, la couleur de base, passe
+  // une fois à Prusse ; une autre couleur choisie reste. Basalte choisi ensuite se garde (design 3).
+  if (brut && typeof brut === "object" && !(Number(brut.design) >= 3) && (!brut.halo_teinte || brut.halo_teinte === "sauge")) p.halo_teinte = "pervenche";
+  p.design = 3;
   p.taille = Number(p.taille);
   p.halo = p.halo !== false && p.halo !== "false";
   p.prevenir_observation = p.prevenir_observation === true || p.prevenir_observation === "true";

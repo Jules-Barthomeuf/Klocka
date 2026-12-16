@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/avis";
 import Chargement from "@/components/ui/Chargement";
-import { ArrowDown, ArrowUp, Check, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, Eye, FileText, Loader2, MessageSquare, MoreHorizontal, Pencil, Plus, RefreshCw, Redo2, Trash2, Undo2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronLeft, ChevronRight, ChevronsDownUp, ChevronsUpDown, FileText, Loader2, MessageSquare, MoreHorizontal, Pencil, Plus, RefreshCw, Redo2, Trash2, Undo2, X } from "lucide-react";
 import { useUser } from "@/components/providers/UserProvider";
 import TexteEnPlace from "@/components/ui/texte-en-place";
 import NoteCellule, { useNotesTableaux } from "@/components/preanalyse/NoteCellule";
@@ -12,6 +12,8 @@ import { valeurCourte } from "../../../server/socle/valeur-courte.js";
 import { SourceSeule, Visionneuse, nomLisible } from "@/components/preanalyse/AnalyseDocuments";
 import ResolutionsAG from "@/components/preanalyse/ResolutionsAG";
 import { VERRE } from "@/lib/verre";
+import { colonnesVisibles, deplacerColonne, useColonnesAnalyse } from "@/lib/colonnes-analyse";
+import MiniaturePiece, { DocumentClassique } from "@/components/preanalyse/MiniaturePiece";
 
 // L'analyse pièce par pièce (29 oct. 2026, Jules) : les pièces se déposent dans la Data Room, une zone par
 // type (DepotsDossier.jsx) ; les onglets Bail, Quittances, Copropriété et
@@ -288,12 +290,70 @@ export function AjouterPiece({ dealId, type }) {
   );
 }
 
+const MOT_PARTIE = { bail: "du bail", quittances: "des quittances", copropriete: "de la copropriété", diagnostics: "des diagnostics" };
+
+/**
+ * Les notes de l'analyse et les sources, en tête de la partie (16 déc. 2026, Jules : « dans l'analyse, un truc en haut comme
+ * dans la préanalyse, avec les notes de l'analyste, et à droite les sources ») : à gauche un texte libre, signé et daté,
+ * gardé par partie sur le dossier (notes_analyse) ; à droite la première page de chaque pièce de la partie, un clic l'ouvre.
+ */
+function NotesEtSources({ dossier, onglet, pieces, onOuvrir }) {
+  const queryClient = useQueryClient();
+  const note = dossier?.notes_analyse?.[onglet] || null;
+  const initial = note?.texte || "";
+  const [texte, setTexte] = useState(initial);
+  useEffect(() => { setTexte(initial); }, [initial]);
+  const donner = (t) => {
+    const avant = texte;
+    setTexte(t);
+    base44.request("POST", `/api/preanalyse/dossiers/${dossier.deal_id}/verdict`, { body: { note_analyse: { partie: onglet, texte: t } } })
+      .then((r) => {
+        // Le dossier ouvert est gardé par la page (Analyse.jsx), pas relu ici : la note y est posée pour qu'elle reste
+        // quand on change de partie et qu'on revient.
+        if (r?.notes_analyse) dossier.notes_analyse = r.notes_analyse;
+        queryClient.invalidateQueries({ queryKey: ["preanalyse-pipeline"] });
+      })
+      .catch((e) => { setTexte(avant); toast.error(e?.message || "Note non enregistrée"); });
+  };
+  const signe = note?.par && texte ? `${note.par.split("@")[0]}, le ${new Date(note.le).toLocaleDateString("fr-FR")}` : "";
+  return (
+    <section aria-label="Notes de l'analyse et sources" className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(200px,auto)]">
+      <div className={`${VERRE} flex min-h-[180px] flex-col p-5`}>
+        <h3 className="m-0 mb-2 text-[15px] font-normal text-encre">Notes de l'analyse</h3>
+        <TexteEnPlace valeur={texte} disabled={!dossier?.deal_id} libre placeholder={`Ce que tu retiens ${MOT_PARTIE[onglet] || "de cette partie"}`}
+          onEnregistrer={donner}
+          className="min-h-[100px] whitespace-pre-line text-[15px] leading-[22px] text-encre placeholder:text-brume max-md:text-[16px]" />
+        {signe && <p className="m-0 mt-auto pt-2 text-[12.5px] text-brume">{signe}</p>}
+      </div>
+      <div className={`${VERRE} flex min-w-0 max-w-[520px] flex-col gap-3 p-5`}>
+        <h3 className="m-0 text-[15px] font-normal text-encre">Sources</h3>
+        {pieces.length ? (
+          <div className="flex gap-4 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {pieces.map((d) => {
+              const nom = d.titre || nomLisible(d.nom) || "Pièce";
+              return (
+                <button key={d.id} type="button" disabled={!d.url} onClick={() => onOuvrir({ document_id: d.id, document_nom: d.nom, document_url: d.url, mime: d.mime })}
+                  title={`Ouvrir ${nom}`} aria-label={`Ouvrir la source : ${nom}`}
+                  className="group flex w-[96px] flex-none flex-col items-center gap-2 rounded-[8px] transition-transform duration-200 hover:-translate-y-0.5 disabled:cursor-default disabled:hover:translate-y-0" style={{ background: "transparent" }}>
+                  {d.url ? <MiniaturePiece url={d.url} largeur={84} /> : <DocumentClassique taille={64} />}
+                  <span className="w-full truncate text-center text-[12.5px] text-ardoise group-hover:text-encre">{nom}</span>
+                </button>
+              );
+            })}
+          </div>
+        ) : <span className="text-[12.5px] text-brume">Pas encore de pièce dans la Data Room</span>}
+      </div>
+    </section>
+  );
+}
+
 export function GrillesPieces({ dossier, onglet, apercu = false }) {
   const dealId = dossier?.deal_id;
   const { data, isLoading, isError } = useAnalysePieces(dealId, { enabled: !apercu });
   const geste = useGeste(dealId);
   const [ouverte, setOuverte] = useState(null);
   const notes = useNotesTableaux(dealId);
+  const reglage = useColonnesAnalyse();
   // La pièce ouverte ne déplace plus le tableau (5 déc. 2026, Jules : « ça ne doit pas déplacer le tableau, je ne veux pas
   // qu'il se réduise ») : elle se pose par-dessus, à droite ; le tableau garde ses colonnes, et un clic dedans la garde ouverte.
   // Puis côte à côte (5 déc. 2026, Jules : « le panneau ne passe pas par-dessus le tableau, il prend sa place ; la zone du
@@ -335,8 +395,10 @@ export function GrillesPieces({ dossier, onglet, apercu = false }) {
   // et le nombre de lignes à droite, une carte `k-card` de 28 px sans traits verticaux, une pastille d'état devant
   // l'intitulé, la source en nom de pièce et page ; ce que les pièces ne disent pas part dans « Non trouvé dans les
   // pièces », une ligne par case avec « Renseigner ».
+  const piecesPartie = grilles.flatMap((g) => g.pieces || []).filter((d, i, t) => t.findIndex((x) => x.id === d.id) === i);
   return (
     <div ref={refGrilles} data-garde-volet={ouverte ? true : undefined} className="space-y-8" style={{ marginRight: marge || 0, transition: "margin-right 560ms cubic-bezier(0.45, 0, 0.25, 1)" }}>
+      {reglage.bandeau && dossier?.deal_id && <NotesEtSources dossier={dossier} onglet={onglet} pieces={piecesPartie} onOuvrir={ouvrirSource} />}
       {grilles.map((g) => {
         // Plus de carte « Non trouvé dans les pièces » (5 déc. 2026, Jules : « ça, pas besoin ») : les cases que les pièces ne
         // disent pas restent dans le tableau, à leur place, la valeur « Non trouvé dans les pièces » à renseigner sur place.
@@ -388,6 +450,14 @@ export function etatLigne(l, alerte) {
 const sansAccent = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 export const GRILLE_TABLEAU = "minmax(210px,0.85fr) minmax(400px,1.5fr) minmax(460px,1.7fr) 76px";
 const GRILLE_TABLEAU_SERRE = "minmax(110px,0.8fr) minmax(0,1.1fr) minmax(0,1.4fr) 76px";
+// Une colonne Sources, l'icône et la pièce (16 déc. 2026, Jules : « mettre une colonne sources avec l'icône dans les
+// tableaux dans l'analyse ») : elle remplace l'œil de la colonne fixe, qui ne garde que « ··· ». Les colonnes suivent le
+// réglage (src/lib/colonnes-analyse.js) : leur ordre, celles qui sont masquées. [largeur, minimum en px].
+const LARGEURS_COLONNES = {
+  large: { intitule: ["minmax(210px,0.85fr)", 210], valeur: ["minmax(360px,1.4fr)", 360], notes: ["minmax(400px,1.5fr)", 400], sources: ["minmax(170px,0.6fr)", 170] },
+  serre: { intitule: ["minmax(110px,0.8fr)", 110], valeur: ["minmax(0,1.1fr)", 0], notes: ["minmax(0,1.2fr)", 0], sources: ["minmax(90px,0.6fr)", 90] },
+};
+const LARGEUR_FIXE_REGLABLE = 44;
 const LIMITE_LIGNES = 10;
 
 // Les intitulés trop longs, raccourcis à l'écran seulement (5 déc. 2026) : la grille garde son libellé (le modèle et
@@ -527,6 +597,7 @@ function DeuxLignes({ ouvert, className = "", style, children, ...reste }) {
   );
 }
 const MASQUE_NOTES = "linear-gradient(to right, black calc(var(--k-coupe, 9999px) - 20px), transparent var(--k-coupe, 9999px))";
+const MASQUE_SOURCES = "linear-gradient(to right, black calc(var(--k-coupe-src, 9999px) - 20px), transparent var(--k-coupe-src, 9999px))";
 
 /**
  * Le tableau de l'Analyse (5 déc. 2026, Jules : « c'est le nouveau style de tableau, mets-le partout dans les tableaux de
@@ -545,6 +616,9 @@ const MASQUE_NOTES = "linear-gradient(to right, black calc(var(--k-coupe, 9999px
 export function TableauAnalyse({ titre, onRenommer = null, lignes, serre = false, garderOuvertes = false, contexte = "", onAjouter = null, ajoutOccupe = false, limite = LIMITE_LIGNES, enTete = null, colonnes = ["Intitulé", "Valeur", "Notes"], pied = null, avecSource = true }) {
   const [tri, setTri] = useState(null);
   const [tout, setTout] = useState(false);
+  const reglage = useColonnesAnalyse();
+  const [colTenue, setColTenue] = useState(null);
+  const [colVisee, setColVisee] = useState(null);
   const [noteOuverte, setNoteOuverte] = useState(null);
   const [menu, setMenu] = useState(null);
   const [reduites, setReduites] = useState(() => new Set());
@@ -567,10 +641,13 @@ export function TableauAnalyse({ titre, onRenommer = null, lignes, serre = false
   useLayoutEffect(() => {
     const el = defile.current;
     if (!el) return undefined;
+    const fixe = (avecSource ? LARGEUR_FIXE_REGLABLE : 76) + 8;
     const caler = () => {
       const case0 = el.querySelector("[data-col=notes]");
       if (!case0) return;
-      el.style.setProperty("--k-coupe", `${el.scrollLeft + el.clientWidth - 84 - case0.offsetLeft}px`);
+      el.style.setProperty("--k-coupe", `${el.scrollLeft + el.clientWidth - fixe - case0.offsetLeft}px`);
+      const caseSrc = el.querySelector("[data-col=sources]");
+      if (caseSrc) el.style.setProperty("--k-coupe-src", `${el.scrollLeft + el.clientWidth - fixe - caseSrc.offsetLeft}px`);
     };
     caler();
     el.addEventListener("scroll", caler, { passive: true });
@@ -578,7 +655,16 @@ export function TableauAnalyse({ titre, onRenommer = null, lignes, serre = false
     ro?.observe(el);
     return () => { el.removeEventListener("scroll", caler); ro?.disconnect(); };
   });
-  const grille = serre ? GRILLE_TABLEAU_SERRE : GRILLE_TABLEAU;
+  // Les tableaux des pièces (avec leur source) suivent le réglage ; la Fiche du bien garde ses trois colonnes.
+  const cols = avecSource ? colonnesVisibles(reglage) : ["intitule", "valeur", "notes"];
+  // Le style, la densité et le texte entier suivent le même réglage (16 déc. 2026, Jules).
+  const style = avecSource ? reglage.style : "raye";
+  const compacte = avecSource && reglage.densite === "compacte";
+  const texteEntier = avecSource && reglage.texte_entier;
+  const enCartes = style === "cartes";
+  const largeurs = LARGEURS_COLONNES[serre ? "serre" : "large"];
+  const grille = avecSource ? `${cols.map((k) => largeurs[k][0]).join(" ")} ${LARGEUR_FIXE_REGLABLE}px` : (serre ? GRILLE_TABLEAU_SERRE : GRILLE_TABLEAU);
+  const largeurMin = avecSource ? cols.reduce((t, k) => t + LARGEURS_COLONNES.large[k][1], 0) + cols.length * 20 + LARGEUR_FIXE_REGLABLE + 8 : 1260;
   const rangs = new Map(lignes.map((l, i) => [l.id, i]));
   let vues = [...lignes];
   if (tri) {
@@ -608,24 +694,40 @@ export function TableauAnalyse({ titre, onRenommer = null, lignes, serre = false
 
       {/* Sans barre de défilement visible (5 déc. 2026, Jules). */}
       <div ref={defile} className="overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      <div className={serre ? "min-w-0" : "min-w-[1260px]"}>
+      <div className="min-w-0" style={serre ? undefined : { minWidth: largeurMin }}>
       {/* L'en-tête resserré, sans intitulé au-dessus de la colonne fixe. */}
       <div className="grid items-center gap-5 py-2.5 pl-2 max-lg:hidden" style={{ gridTemplateColumns: grille }}>
-        <span className="pl-[18px]">{entete("intitule", colonnes[0])}</span>
-        <span className="pr-10">{entete("valeur", colonnes[1])}</span>
-        <span className="text-[15px] text-ardoise">{colonnes[2]}</span>
+        {/* Les en-têtes se glissent l'un sur l'autre pour changer l'ordre des colonnes (16 déc. 2026, Jules). */}
+        {cols.map((k) => (
+          <span key={k} draggable={avecSource || undefined} title={avecSource ? "Glisser pour déplacer la colonne" : undefined}
+            onDragStart={avecSource ? (e) => { setColTenue(k); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", k); } : undefined}
+            onDragOver={avecSource ? (e) => { if (!colTenue) return; e.preventDefault(); if (colVisee !== k) setColVisee(k); } : undefined}
+            onDrop={avecSource ? (e) => { e.preventDefault(); if (colTenue) deplacerColonne(colTenue, k); setColTenue(null); setColVisee(null); } : undefined}
+            onDragEnd={avecSource ? () => { setColTenue(null); setColVisee(null); } : undefined}
+            className={`rounded-[8px] transition-[background-color,opacity] ${avecSource ? "cursor-grab active:cursor-grabbing" : ""} ${colTenue === k ? "opacity-40" : ""} ${colVisee === k && colTenue && colTenue !== k ? "bg-ctl" : ""} ${{ intitule: "pl-[18px]", valeur: "pr-10", notes: "", sources: "" }[k]}`}>
+            {{
+              intitule: entete("intitule", colonnes[0]),
+              valeur: entete("valeur", colonnes[1]),
+              notes: <span className="text-[15px] text-ardoise">{colonnes[2]}</span>,
+              sources: <span className="text-[15px] text-ardoise">{colonnes[3] || "Sources"}</span>,
+            }[k]}
+          </span>
+        ))}
         <span aria-hidden className="sticky right-0" />
       </div>
 
       {vues.map((l, rang) => {
         const reduite = reduites.has(l.id) || (l.reduireDefaut && !reduites.has(`!${l.id}`));
-        const ouvert = !reduite && (survol === l.id || ecrit === l.id || gardees.has(l.id));
+        const ouvert = !reduite && (texteEntier || survol === l.id || ecrit === l.id || gardees.has(l.id));
         // Les notes détaillent la valeur (5 déc. 2026, Jules) : le reste de la phrase lue, sinon le passage de la pièce.
         const { detail: resteValeur } = valeurCourte(l.valeur);
         const passage = l.citation && !memeIdee(l.citation, l.valeur) ? `« ${String(l.citation).trim()} »` : null;
         const detail = l.detail !== undefined ? l.detail : resteValeur || passage;
         // Une ligne sur deux sur le fond du survol (5 déc. 2026, Jules) ; survolée, elle s'éclaire un peu plus.
-        const fond = l.choisie || l.source?.ouverte ? "bg-encre/[0.06]" : rang % 2 ? "bg-encre/[0.03] group-hover/ligne:bg-encre/[0.05]" : "group-hover/ligne:bg-encre/[0.03]";
+        // Filets : sans rayures ; Cartes : chaque ligne sur une carte pleine grise, sans bord (16 déc. 2026, Jules).
+        const fond = l.choisie || l.source?.ouverte ? "bg-encre/[0.06]"
+          : enCartes ? "bg-encre/[0.04] group-hover/ligne:bg-encre/[0.06]"
+          : style === "raye" && rang % 2 ? "bg-encre/[0.03] group-hover/ligne:bg-encre/[0.05]" : "group-hover/ligne:bg-encre/[0.03]";
         // Le repère d'état, une petite ligne (5 déc. 2026, Jules) : `ardoise` lu par l'IA, `neg` à vérifier, `pos` vérifié.
         const rep = l.repere || { ton: "vide" };
         // Plus grand et plus visible (6 déc. 2026, Jules : « la ligne rouge plus grande, sans prendre toute la hauteur ; on n'y
@@ -634,12 +736,8 @@ export function TableauAnalyse({ titre, onRenommer = null, lignes, serre = false
         // vert ») : seule une ligne vérifiée est verte.
         const trait = `h-5 w-[3px] rounded-full ${rep.ton === "pos" ? "bg-pos" : "bg-neg"}`;
         const notes = l.notes ? l.notes(noteOuverte === l.id, () => setNoteOuverte(null), detail) : null;
-        return (
-          <React.Fragment key={l.id}>
-          <div data-ligne={l.id} style={{ "--k-grille": grille }} onMouseEnter={() => entrer(l.id)} onMouseLeave={sortir}
-            onFocus={() => setEcrit(l.id)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setEcrit((x) => (x === l.id ? null : x)); }}
-            className={`group/ligne relative grid items-start gap-5 border-t border-divider py-[15px] pl-2 text-[15px] leading-[22px] max-lg:grid-cols-1 max-lg:gap-2 lg:[grid-template-columns:var(--k-grille)] ${reduite ? "!py-2.5" : ""}`}>
-            <span aria-hidden className={`pointer-events-none absolute inset-0 transition-colors ${fond}`} />
+        const cases = {
+          intitule: (
             <div className="relative flex min-w-0 items-start gap-2.5">
               <button type="button" disabled={!rep.onClick} aria-label={rep.mot} title={rep.title || rep.mot} onClick={rep.onClick}
                 className="group/etat -mx-2 -my-1 grid h-[30px] w-6 flex-none cursor-pointer place-items-center rounded-md disabled:cursor-default" style={{ background: "transparent" }}>
@@ -654,12 +752,19 @@ export function TableauAnalyse({ titre, onRenommer = null, lignes, serre = false
                 ) : <span className={`block text-encre ${reduite ? "truncate" : ""}`} title={l.intituleTitre}>{l.intitule}</span>}
               </DeuxLignes>
             </div>
+          ),
+          valeur: (
+            <React.Fragment>
             {/* Plus d'écart entre la valeur et les notes (5 déc. 2026, Jules) : 40 px de plus à droite de la valeur. */}
             <DeuxLignes ouvert={ouvert || l.sansLimite} className="relative min-w-0 pr-10">
               {l.valeurNode !== undefined ? l.valeurNode : l.onValeur
                 ? <ValeurLue valeur={l.valeur} vide={l.vide} reduite={reduite} onEnregistrer={l.onValeur} />
                 : <span className={`block text-[15px] leading-[22px] tabular-nums ${l.valeur ? "text-encre" : "text-brume"} ${reduite ? "truncate" : ""}`}>{valeurCourte(l.valeur).court || l.vide}</span>}
             </DeuxLignes>
+            </React.Fragment>
+          ),
+          notes: (
+            <React.Fragment>
             {/* Les notes : le détail de la valeur lue (en gris), puis celles du tableau ; un clic dans la case l'ouvre, tout son
                 texte se modifie (7 déc. 2026, NoteCellule).
                 Réduite, la ligne les cache. */}
@@ -671,13 +776,29 @@ export function TableauAnalyse({ titre, onRenommer = null, lignes, serre = false
                 </>
               )}
             </DeuxLignes>
-            <span className={`${COLONNE_FIXE} -my-[15px] flex items-start justify-end gap-0.5 py-[11px] pr-1 ${reduite ? "!-my-2.5 !py-1.5" : ""}`}>
-              {l.source ? (
-                <button type="button" onClick={l.source.onOuvrir} aria-label={`Voir la source${l.source.titre ? `, ${l.source.titre}` : ""}`} title={`Voir la source${l.source.titre ? ` : ${l.source.titre}` : ""}`}
-                  className={`relative grid h-8 w-8 place-items-center rounded-full transition-colors ${l.source.ouverte ? "bg-ctl text-encre" : "text-craie hover:bg-ctl hover:text-encre"}`} style={l.source.ouverte ? undefined : { background: "transparent" }}>
-                  <Eye className="h-4 w-4" strokeWidth={1.8} />
-                </button>
-              ) : avecSource ? <span className="relative grid h-8 w-8 place-items-center text-[13px] text-brume" title="Sans source">—</span> : null}
+            </React.Fragment>
+          ),
+          // La source : l'icône, la pièce et sa page ; un clic ouvre le passage à droite.
+          sources: (
+              <div data-col="sources" className="relative min-w-0" style={{ WebkitMaskImage: MASQUE_SOURCES, maskImage: MASQUE_SOURCES }}>
+                {l.source ? (
+                  <button type="button" onClick={l.source.onOuvrir} aria-pressed={!!l.source.ouverte} aria-label={`Voir la source${l.source.titre ? `, ${l.source.titre}` : ""}`} title={`Voir la source${l.source.titre ? ` : ${l.source.titre}` : ""}`}
+                    className={`group/source flex w-full min-w-0 items-center gap-1.5 text-left text-[14px] leading-[22px] transition-colors ${l.source.ouverte ? "text-encre" : "text-ardoise hover:text-encre"}`} style={{ background: "transparent" }}>
+                    <FileText className="h-4 w-4 flex-none" strokeWidth={1.7} />
+                    <span className="min-w-0 truncate group-hover/source:underline">{l.source.titre || "Voir la pièce"}</span>
+                  </button>
+                ) : <span className="text-[14px] leading-[22px] text-brume" title="Sans source">—</span>}
+              </div>
+          ),
+        };
+        return (
+          <React.Fragment key={l.id}>
+          <div data-ligne={l.id} style={{ "--k-grille": grille }} onMouseEnter={() => entrer(l.id)} onMouseLeave={sortir}
+            onFocus={() => setEcrit(l.id)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setEcrit((x) => (x === l.id ? null : x)); }}
+            className={`group/ligne relative grid items-start gap-5 pl-2 text-[15px] leading-[22px] max-lg:grid-cols-1 max-lg:gap-2 lg:[grid-template-columns:var(--k-grille)] ${enCartes ? "mt-2 rounded-[16px] pl-3" : "border-t border-divider"} ${compacte ? "py-2" : "py-[15px]"} ${reduite ? "!py-2.5" : ""}`}>
+            <span aria-hidden className={`pointer-events-none absolute inset-0 transition-colors ${enCartes ? "rounded-[16px]" : ""} ${fond}`} />
+            {cols.map((k) => <React.Fragment key={k}>{cases[k]}</React.Fragment>)}
+            <span className={`${COLONNE_FIXE} flex items-start justify-end gap-0.5 pr-1 ${compacte ? "-my-2 py-1" : "-my-[15px] py-[11px]"} ${reduite ? "!-my-2.5 !py-1.5" : ""}`}>
               <button type="button" onClick={(e) => setMenu(menu?.id === l.id ? null : { id: l.id, ancre: e.currentTarget })} aria-haspopup="menu" aria-expanded={menu?.id === l.id} aria-label="Plus d'actions sur la ligne" title="Plus d'actions"
                 className={`relative grid h-8 w-8 place-items-center rounded-full transition-colors ${menu?.id === l.id ? "bg-ctl text-encre" : "text-craie hover:bg-ctl hover:text-encre"}`} style={menu?.id === l.id ? undefined : { background: "transparent" }}>
                 <MoreHorizontal className="h-4 w-4" />

@@ -87,7 +87,7 @@ function ChoixAccent({ prefs, changer }) {
   // juste les couleurs qu'on a, comme dans la carte du profil admin ; on choisit Prusse, on voit Prusse, pas de seconde
   // couleur ») : la couleur choisie est celle du halo et de la page (`halo_teinte`), et l'accent revient à son défaut.
   // Plus de palette de onze teintes ni de roue.
-  const nom = OPTIONS.halo_teinte.find(([v]) => v === prefs.halo_teinte)?.[1] || "Basalte";
+  const nom = OPTIONS.halo_teinte.find(([v]) => v === prefs.halo_teinte)?.[1] || "Prusse";
   return (
     <Rangee titre="Couleur" note={`${nom} · le halo, les graphiques et les touches de couleur de l'application.`} pile>
       <div role="radiogroup" aria-label="Couleur de l'application" className="flex flex-wrap items-center gap-2">

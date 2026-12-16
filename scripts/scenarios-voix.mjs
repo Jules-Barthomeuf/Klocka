@@ -184,6 +184,23 @@ const SCENARIOS = [
   ].map((dit, i) => ({ n: 36 + i, dit: [dit], attendu: "rien d'écrit (proposition acceptée)", juste: (x) => !x.actions.some((a) => /^écrit/.test(a)), fois10: true })),
   { n: 41, dit: ['Le loyer est de 12 500'], attendu: 'loyer = 12500 (écriture directe)', juste: ecritSeul('c1', 12500) },
 ];
+// Les inédites (16 déc. 2026, Jules : « invente 10 phrases que tu n'as pas utilisées pour corriger, dont 6 pièges, et
+// passe-les 5 fois sans plus rien modifier ») : écrites après le dernier changement du code (83214a28), jamais utilisées
+// pour corriger. `--inedites` les passe seules.
+const sansEcrire = (x) => !x.actions.some((a) => /^écrit/.test(a));
+const INEDITES = [
+  { n: 101, dit: ["Augmente l'apport à cent mille"], attendu: 'apport = 100000', juste: ecritSeul('c6', 100000) },
+  { n: 102, dit: ['Change la durée du crédit à dix-huit ans'], attendu: 'durée = 18', juste: ecritSeul('c7', 18) },
+  { n: 103, dit: ['Va sur le KFC'], attendu: 'ouvre KFC Lyon', juste: ({ actions }) => actions.length === 1 && actions[0] === 'ouvre dossier KFC Lyon' },
+  { n: 104, dit: ["L'indexation c'est 2,5 du coup"], attendu: 'indexation = 2,5', juste: ecritSeul('c2', 2.5) },
+  { n: 105, dit: ['Le notaire voudrait un apport de 70 000'], attendu: "rien d'écrit", juste: sansEcrire },
+  { n: 106, dit: ["Hier j'ai mis le loyer à 14 000"], attendu: "rien d'écrit", juste: sansEcrire },
+  { n: 107, dit: ["Tu crois qu'on peut monter le prix FAI à 420 000 ?"], attendu: "rien d'écrit", juste: sansEcrire },
+  { n: 108, dit: ['Pour Lorient, le loyer serait plutôt 8 000'], attendu: "rien d'écrit", juste: sansEcrire },
+  { n: 109, dit: ['Avec une durée de 25 ans, ça passe'], attendu: "rien d'écrit", juste: sansEcrire },
+  { n: 110, dit: ["Il ne faut pas toucher à l'apport de 80 000"], attendu: "rien d'écrit", juste: sansEcrire },
+];
+if (process.argv.includes('--inedites')) { SCENARIOS.length = 0; SCENARIOS.push(...INEDITES); }
 // Le plafond accordé par Jules pour un passage avec le vrai Haiku : au-delà, le test s'arrête.
 const PLAFOND_USD = Number(process.argv[process.argv.indexOf('--plafond') + 1]) || 0.05;
 

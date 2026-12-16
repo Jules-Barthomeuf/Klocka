@@ -7,7 +7,7 @@ import { base44 } from "@/api/base44Client";
 import { useUser } from "@/components/providers/UserProvider";
 import { EN_APERCU } from "@/lib/apercu";
 import { prechaufferDictee, useDictee } from "@/lib/dictee";
-import { candidatsChamp, comprendreCommande, demandeArret, familleDe, meilleurChamp, nombreSeul, normaliser, resoudreChoix } from "@/lib/commande-vocale";
+import { creerEcoute } from "@/lib/ecoute-vocale";
 import { ecrireDirect, listerChamps, ouvrirDirect } from "@/lib/pilote-champ";
 import { createPageUrl } from "@/utils";
 
@@ -22,12 +22,6 @@ import { createPageUrl } from "@/utils";
 // « je n'ai pas compris ». La bulle en haut de l'écran, le texte dessous (même jour, Jules).
 
 const APPUI_BREF_MS = 700; // Option lâchée avant : c'est un appui, pas Option tenue pour une autre touche
-const SILENCE_PAGE_MS = 450; // une page s'ouvre si la phrase n'a pas bougé pendant ce temps
-// Puis la phrase est finie : elle reçoit sa réponse. Assez long pour une hésitation au milieu de la phrase (16 déc. 2026,
-// Jules : « peu importe ce que je dis, je n'ai pas compris » : à 1,4 s, « ouvre le dossier… de Quimper » se coupait en deux).
-const SILENCE_PHRASE_MS = 2300;
-const SILENCE_CHAMP_MS = 900; // un nombre dit peut encore grandir (« 30 » puis « 30 000 »)
-const SILENCE_FIN_MS = 1200; // un dossier, un projet : la phrase finie (« le dossier de… » ne s'ouvre pas au milieu)
 const COUPURE_MS = 3 * 60 * 1000; // micro coupé après trois minutes sans un mot (la dictée est facturée à la minute)
 
 export default function CommandeVocale() {
@@ -58,17 +52,16 @@ function Ecoute() {
   const [allume, setAllume] = useState(false);
   const [entendu, setEntendu] = useState(""); // la phrase en cours
   const [reponse, setReponse] = useState(null); // { texte, choix? }
-  // s : l'état qui vit hors du rendu. mots : les mots déjà traités de la dictée en cours ; attente : les cibles de la
-  // question posée ; silence, phrase : les minuteries ; dernierMot : pour la coupure.
-  const s = useRef({ allume: false, arme: null, vu: [], courant: [], attente: null, silence: null, phrase: null, coupure: null, appui: null });
+  // s : ce qui vit hors du rendu ici (l'appui sur Option, la coupure) ; la phrase, elle, vit dans l'écoute.
+  const s = useRef({ coupure: null, appui: null });
   const effacer = useRef(null);
 
   // Le journal (16 déc. 2026) : la phrase entendue et ce que l'écran en a fait, pour rejouer les ratés dans le banc.
   // plus : la famille, les autres cibles (avec leur score), qui a décidé (code ou Haiku), le champ avant → après.
   const noter = (fait, plus = {}) => {
-    const dit = s.current.dernier;
+    const dit = ecoute.current?.dernier;
     if (!dit || !fait) return;
-    const delai = s.current.motA ? Date.now() - s.current.motA : null;
+    const delai = ecoute.current.motA ? Date.now() - ecoute.current.motA : null;
     base44.request("POST", "/api/voix/journal", { body: { source: "app", ou: window.location.pathname + window.location.search, dit, fait, delai_ms: delai, ...plus } }).catch(() => {});
   };
   const repondre = (texte, choix = null, duree = 6000, fait = texte, plus = {}) => {
@@ -90,84 +83,11 @@ function Ecoute() {
       window.location.assign(`${chemin}?${qs}`);
     } else navigate(qs ? `${chemin}?${qs}` : chemin);
   };
-  const ouvrirCible = (c) => ouvrir(c.genre === "dossier"
-    ? { genre: "dossier", page: "Analyse", params: { deal_id: c.id } }
-    : { genre: "projet", page: "AdminProjets", params: { id: c.id } });
-
-  // Ce que la phrase demande : ouvrir, ou modifier un champ affiché. Le champ, Haiku le choisit parmi ceux de l'écran
-  // (16 déc. 2026, Jules : « modifie le loyer à 50 000 € » avait modifié l'indexation) ; le code vérifie, le pilote écrit.
-  const agir = async (r, phrase) => {
-    const trace = { famille: familleDe(r), decideur: "code", cibles: r.candidats || [] };
-    if (r.aller) {
-      const ou = r.aller.url || `${r.aller.page}${r.aller.params && Object.keys(r.aller.params).length ? `?${new URLSearchParams(r.aller.params)}` : ""}`;
-      repondre(r.dire, null, 6000, `${r.dire} → ${ou}`, trace);
-      ouvrir(r.aller);
-      return;
-    }
-    if (!r.modifier) return;
-    const champs = listerChamps();
-    const libres = champs.filter((c) => !c.verrouille);
-    if (!libres.length) { repondre(champs.length ? "Les champs de cet écran sont verrouillés." : "Je ne vois aucun champ à modifier sur cet écran.", null, 6000, undefined, trace); return; }
-    if (r.modifier.champ) trace.cibles = candidatsChamp(r.modifier.champ, r.modifier.brut, libres).slice(0, 6).map((n) => ({ libelle: n.c.libelle, score: Math.round(n.note * 100) / 100 }));
-    // D'abord sans IA, tout de suite ; Haiku seulement si aucun libellé ne ressemble, et il choisit toujours.
-    let cible = r.modifier.champ ? meilleurChamp(r.modifier.champ, r.modifier.brut, libres) : null;
-    let valeur = r.modifier.valeur ?? null;
-    // Le seul champ qui ressemble est verrouillé (le loyer qui vient du projet) : on le dit, plutôt que d'en écrire un autre.
-    if (!cible && r.modifier.champ) {
-      const proche = meilleurChamp(r.modifier.champ, r.modifier.brut, champs.map((c) => ({ ...c, verrouille: false })));
-      const tous = proche && champs.find((c) => c.id === proche.id);
-      if (tous?.verrouille) { const t = `« ${tous.libelle} » est verrouillé ici : il vient du projet, modifiez-le dans le projet.`; repondre(t, null, 6000, t, trace); return; }
-    }
-    if (!cible) {
-      trace.decideur = "haiku";
-      try {
-        const res = await base44.request("POST", "/api/voix/champ", { body: { phrase, champs: libres.map(({ id, libelle, valeur: v, unite }) => ({ id, libelle, valeur: v, unite })) } });
-        cible = res?.id && libres.find((c) => c.id === res.id);
-        if (res?.valeur !== undefined && res?.valeur !== null && valeur === null) valeur = res.valeur;
-        if (!cible) { const t = res?.dire || "Je n'ai pas trouvé le champ."; repondre(t, null, 6000, t, trace); return; }
-      } catch (err) { const t = err?.message || "Le serveur n'a pas répondu."; repondre(t, null, 6000, `Erreur : ${t}`, trace); return; }
-    }
-    try {
-      if (valeur === null) {
-        // Le chiffre cliqué devient un champ texte : c'est lui qui attend le nombre.
-        const ouvert = await ouvrirDirect(cible);
-        s.current.arme = { cible: ouvert ? { ...cible, el: ouvert, genre: "input" } : cible, jusque: Date.now() + 30000 };
-        const t = `${cible.libelle} : dites la valeur.`;
-        repondre(t, null, 6000, t, { ...trace, champ: { libelle: cible.libelle, avant: cible.valeur ?? null, apres: null } });
-      } else {
-        await ecrireDirect(cible, valeur);
-        s.current.arme = null;
-        const t = `${cible.libelle} : ${typeof valeur === "number" ? valeur.toLocaleString("fr-FR") : valeur}.`;
-        repondre(t, null, 6000, t, { ...trace, champ: { libelle: cible.libelle, avant: cible.valeur ?? null, apres: valeur } });
-      }
-    } catch (err) { const t = err?.message || "Je n'ai pas pu écrire."; repondre(t, null, 6000, `Erreur : ${t}`, { ...trace, champ: { libelle: cible.libelle, avant: cible.valeur ?? null, apres: null } }); }
-  };
-  // Un nombre dit seul juste après « modifie le loyer » : il va dans le champ ouvert.
-  const remplirArme = (seg) => {
-    const a = s.current.arme;
-    if (!a || Date.now() > a.jusque || !a.cible.el.isConnected) return false;
-    const n = nombreSeul(seg);
-    if (n === null) return false;
-    s.current.arme = null;
-    const trace = { famille: "champ", decideur: "code", champ: { libelle: a.cible.libelle, avant: a.cible.valeur ?? null, apres: n } };
-    ecrireDirect(a.cible, n).then(() => { const t = `${a.cible.libelle} : ${n.toLocaleString("fr-FR")}.`; repondre(t, null, 6000, t, trace); }).catch((err) => { const t = err?.message || "Je n'ai pas pu écrire."; repondre(t, null, 6000, `Erreur : ${t}`, { ...trace, champ: { ...trace.champ, apres: null } }); });
-    return true;
-  };
-
-  // La phrase est traitée : les mots suivants commencent la prochaine.
-  const consommer = () => {
-    const e = s.current;
-    e.vu = e.courant;
-    clearTimeout(e.silence); clearTimeout(e.phrase);
-    setEntendu("");
-  };
 
   const eteindre = (message = null) => {
-    const e = s.current;
-    if (!e.allume) return;
-    e.allume = false;
-    e.attente = null;
-    clearTimeout(e.silence); clearTimeout(e.phrase); clearTimeout(e.coupure);
+    if (!ecoute.current.allume) return;
+    ecoute.current.eteindre();
+    clearTimeout(s.current.coupure);
     setAllume(false); setEntendu("");
     d.current.arreter({ rapide: true });
     // « Micro coupé » : la bulle le dit déjà, sans carte en dessous (16 déc. 2026, Jules) ; elle s'efface vite.
@@ -175,83 +95,50 @@ function Ecoute() {
     else if (message) repondre(message); else setReponse(null);
   };
   const reveiller = () => {
-    const e = s.current;
-    clearTimeout(e.coupure);
-    e.coupure = setTimeout(() => eteindreRef.current("Micro coupé après trois minutes sans un mot. Option pour le rallumer."), COUPURE_MS);
+    clearTimeout(s.current.coupure);
+    s.current.coupure = setTimeout(() => eteindreRef.current("Micro coupé après trois minutes sans un mot. Option pour le rallumer."), COUPURE_MS);
   };
 
-  // La phrase finie (silence) : la réponse, ou la question.
-  const finirPhrase = (seg) => {
-    const e = s.current;
-    if (!e.allume) return;
-    if (e.attente) {
-      const c = resoudreChoix(seg, e.attente);
-      if (c?.annule) { e.attente = null; repondre("D'accord, je laisse.", null, 6000, undefined, { famille: "choix", decideur: "code" }); consommer(); return; }
-      if (c) { e.attente = null; ouvrirCible(c); const t = `J'ouvre ${c.genre === "dossier" ? "le dossier" : "le projet"} ${c.titre}.`; repondre(t, null, 6000, t, { famille: "choix", decideur: "code" }); consommer(); return; }
-    }
-    const r = comprendreCommande(seg, { cibles: listes.current.cibles, final: true, compte: { email: user?.email || null } });
-    const trace = { famille: familleDe(r), decideur: "code", cibles: r.candidats || [] };
-    if (r.aller || r.modifier) { e.attente = null; agir(r, seg); }
-    // « Mets les documents dans le Drive » : c'est l'extension qui lit le mail ouvert.
-    else if (r.mission) repondre("Cela se fait depuis le mail : dites-le dans Gmail, l'extension Klocka s'en occupe.", null, 6000, undefined, trace);
-    else if (r.choix) { e.attente = r.choix; repondre(r.dire, r.choix, 6000, r.dire, trace); }
-    else if (!e.attente) repondre(r.dire, null, 6000, r.dire, trace);
-    else repondre("Je n'ai pas compris lequel. Dites le numéro ou un mot de plus.", e.attente, 6000, undefined, { famille: "choix", decideur: "code" });
-    consommer();
+  // L'écoute (src/lib/ecoute-vocale.js) : la même logique que le test des scénarios ; ici, le vrai écran.
+  const ecoute = useRef(null);
+  const env = useRef(null);
+  env.current = {
+    poser: (fn, ms) => setTimeout(fn, ms),
+    oter: (id) => clearTimeout(id),
+    maintenant: () => Date.now(),
+    cibles: () => listes.current.cibles,
+    compte: () => ({ email: user?.email || null }),
+    champs: () => listerChamps(),
+    ecrire: (champ, valeur) => ecrireDirect(champ, valeur),
+    ouvrirChamp: async (champ) => { const el = await ouvrirDirect(champ); return el ? { ...champ, el, genre: "input" } : null; },
+    champVivant: (champ) => !!champ.el?.isConnected,
+    ouvrir: (aller) => ouvrir(aller),
+    haikuChamp: (corps) => base44.request("POST", "/api/voix/champ", { body: corps }),
+    repondre: (...a) => repondre(...a),
+    entendu: (seg) => setEntendu(seg),
+    arreter: (message) => eteindreRef.current(message),
+    reveiller: () => reveiller(),
   };
+  if (!ecoute.current) {
+    // Chaque appel passe par env.current : l'écoute voit toujours le dernier rendu (listes, navigation, utilisateur).
+    ecoute.current = creerEcoute(Object.fromEntries(Object.keys(env.current).map((k) => [k, (...a) => env.current[k](...a)])));
+  }
 
-  const entendre = (t) => {
-    const e = s.current;
-    if (!e.allume) return;
-    // La dictée rend tout ce qui a été dit depuis qu'elle écoute : on retire le début déjà traité. Si elle a repris de
-    // zéro (connexion relancée) ou réécrit le début, ce n'est plus le même début : tout le texte est nouveau.
-    const mots = String(t || "").trim().split(/\s+/).filter(Boolean);
-    e.courant = mots;
-    const memes = e.vu.length && mots.length > e.vu.length
-      && e.vu.filter((m, i) => normaliser(m) === normaliser(mots[i] || "")).length >= Math.ceil(e.vu.length * 0.8);
-    const seg = (memes ? mots.slice(e.vu.length) : mots === e.vu ? [] : (mots.length <= e.vu.length && mots.every((m, i) => normaliser(m) === normaliser(e.vu[i] || ""))) ? [] : mots).join(" ");
-    if (!seg) return;
-    reveiller();
-    setEntendu(seg);
-    clearTimeout(e.silence); clearTimeout(e.phrase);
-    e.dernier = seg;
-    e.motA = Date.now(); // le dernier mot reçu : le journal mesure le délai jusqu'à l'action
-    if (demandeArret(seg)) { eteindre("Micro coupé."); return; }
-    if (s.current.arme && nombreSeul(seg) !== null) {
-      e.silence = setTimeout(() => { if (remplirArme(seg)) consommer(); }, SILENCE_CHAMP_MS);
-      e.phrase = setTimeout(() => finirPhraseRef.current(seg), SILENCE_PHRASE_MS);
-      return;
-    }
-    if (e.attente) {
-      const c = resoudreChoix(seg, e.attente);
-      if (c && !c.annule) e.silence = setTimeout(() => { e.attente = null; ouvrirCible(c); const t = `J'ouvre ${c.genre === "dossier" ? "le dossier" : "le projet"} ${c.titre}.`; repondre(t, null, 6000, t, { famille: "choix", decideur: "code" }); consommer(); }, SILENCE_FIN_MS);
-    } else {
-      const r = comprendreCommande(seg, { cibles: listes.current.cibles, compte: { email: user?.email || null } });
-      if (import.meta.env.DEV) console.info("[voix]", JSON.stringify(seg), listes.current.cibles.length, "cibles", r);
-      if (r.aller && r.sur) { agir(r, seg); consommer(); return; }
-      if (r.aller || r.modifier) e.silence = setTimeout(() => { agir(r, seg); consommer(); }, r.fin ? SILENCE_FIN_MS : r.modifier || r.long ? SILENCE_CHAMP_MS : SILENCE_PAGE_MS);
-    }
-    e.phrase = setTimeout(() => finirPhraseRef.current(seg), SILENCE_PHRASE_MS);
-  };
-
-  const dictee = useDictee({ onTexte: (t) => entendreRef.current(t) });
+  const dictee = useDictee({ onTexte: (t) => ecoute.current.entendre(t) });
   const d = useRef(dictee);
   d.current = dictee;
-  const entendreRef = useRef(entendre); entendreRef.current = entendre;
-  const finirPhraseRef = useRef(finirPhrase); finirPhraseRef.current = finirPhrase;
   const eteindreRef = useRef(eteindre); eteindreRef.current = eteindre;
   // Essais sans micro (développement seulement) : window.__voix("ouvre le dossier du KFC") fait comme si on l'avait dit.
   useEffect(() => {
     if (!import.meta.env.DEV) return undefined;
-    window.__voix = (t) => entendreRef.current(t);
+    window.__voix = (t) => ecoute.current.entendre(t);
     window.__voixChamps = () => listerChamps().map(({ id, libelle, valeur, unite, verrouille }) => ({ id, libelle, valeur, unite, verrouille }));
     return () => { delete window.__voix; delete window.__voixChamps; };
   }, []);
 
   const allumer = () => {
-    const e = s.current;
-    if (e.allume) return;
-    e.allume = true; e.vu = []; e.courant = []; e.attente = null;
+    if (ecoute.current.allume) return;
+    ecoute.current.allumer();
     setAllume(true); setEntendu(""); setReponse(null);
     const { projets: p, dossiers: dd } = listes.current;
     if (!listes.current.cibles.length || p.isStale) { p.refetch(); dd.refetch(); }
@@ -262,9 +149,9 @@ function Ecoute() {
 
   // La dictée s'arrête d'elle-même (connexion coupée, silence du navigateur) : allumé, on la relance.
   useEffect(() => {
-    if (dictee.ecoute || !s.current.allume) return undefined;
+    if (dictee.ecoute || !ecoute.current.allume) return undefined;
     if (dictee.erreur && /micro/i.test(dictee.erreur)) { eteindreRef.current(dictee.erreur); return undefined; }
-    const relance = setTimeout(() => { if (s.current.allume) { s.current.vu = []; s.current.courant = []; d.current.demarrer(); } }, 300);
+    const relance = setTimeout(() => { if (ecoute.current.allume) { ecoute.current.repartir(); d.current.demarrer(); } }, 300);
     return () => clearTimeout(relance);
   }, [dictee.ecoute, dictee.erreur]);
 
@@ -283,19 +170,19 @@ function Ecoute() {
     const bas = (ev) => {
       if (ev.key === "Alt" && !ev.repeat && !ev.metaKey && !ev.ctrlKey && !ev.shiftKey) {
         e.appui = Date.now();
-        if (!e.allume) prechaufferDictee(); // la connexion s'ouvre pendant l'appui : le premier mot arrive plus vite
+        if (!ecoute.current.allume) prechaufferDictee(); // la connexion s'ouvre pendant l'appui : le premier mot arrive plus vite
         return;
       }
       // Une autre touche avec Option (un caractère, un raccourci) : ce n'était pas un appui pour la voix.
       e.appui = null;
-      if (ev.key === "Escape" && e.allume) eteindreRef.current("Micro coupé.");
+      if (ev.key === "Escape" && ecoute.current.allume) eteindreRef.current("Micro coupé.");
     };
     const haut = (ev) => {
       if (ev.key !== "Alt") return;
       const bref = e.appui && Date.now() - e.appui < APPUI_BREF_MS;
       e.appui = null;
       if (!bref) return;
-      if (e.allume) eteindreRef.current("Micro coupé."); else allumerRef.current();
+      if (ecoute.current.allume) eteindreRef.current("Micro coupé."); else allumerRef.current();
     };
     const annulerAppui = () => { e.appui = null; };
     window.addEventListener("keydown", bas, true);
@@ -307,8 +194,8 @@ function Ecoute() {
       window.removeEventListener("keyup", haut, true);
       window.removeEventListener("pointerdown", annulerAppui, true);
       window.removeEventListener("blur", annulerAppui);
-      clearTimeout(e.silence); clearTimeout(e.phrase); clearTimeout(e.coupure);
-      if (e.allume) { e.allume = false; d.current.arreter({ rapide: true }); }
+      clearTimeout(e.coupure);
+      if (ecoute.current.allume) { ecoute.current.eteindre(); d.current.arreter({ rapide: true }); }
     };
   }, []);
 

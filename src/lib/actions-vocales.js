@@ -57,6 +57,11 @@ export function valeurRefusee(champ, valeur, dit) {
  * L'exécuteur : chaque action, vérifiée, faite, gardée. Rend { ok, texte, annulable?, fait } ou { ok: false, texte }.
  * Les écritures vont sur une pile : « annuler » remet la dernière valeur d'avant.
  */
+/** Pure : le texte d'une écriture, « Loyer annuel HT HC : 12 000 € → 12 500 € ». */
+export function texteEcriture(champ, valeur) {
+  return `${champ.libelle} : ${montrerValeur(champ.valeur ?? "", champ.unite)} → ${montrerValeur(valeur, champ.unite)}`;
+}
+
 export function creerExecuteur(env) {
   const pile = []; // { id, libelle, unite, avant, apres }
   const historique = []; // les dernières actions faites : { type, resume, a }
@@ -100,6 +105,10 @@ export function creerExecuteur(env) {
       const refus = valeurRefusee(champ, action.valeur, action.dit);
       if (refus) return { ok: false, texte: `Je n'écris pas : ${refus}.` };
       const avant = champ.valeur ?? "";
+      // La valeur déjà affichée : rien n'est écrit (16 déc. 2026, Jules, n° 33).
+      if (typeof action.valeur === "number" && valeurNumerique(avant) === action.valeur) {
+        return { ok: true, texte: `${champ.libelle} : déjà ${montrerValeur(avant, champ.unite)}`, fait: `déjà ${champ.libelle} : ${avant}` };
+      }
       await env.ecrire(champ, action.valeur);
       pile.push({ id: champ.id, libelle: champ.libelle, unite: champ.unite || "", avant, apres: action.valeur });
       garder(type, `${champ.libelle} : ${montrerValeur(avant, champ.unite)} → ${montrerValeur(action.valeur, champ.unite)}`);

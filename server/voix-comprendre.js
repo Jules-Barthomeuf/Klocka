@@ -5,7 +5,7 @@
 // une réponse hors du catalogue, un id inconnu, un champ verrouillé, une valeur hors bornes : rien n'est écrit.
 // Un appel court, effort bas, compté sous « voix comprendre » (llm-couts.js).
 import { CATALOGUE, PAGES_ACTIONS, valeurRefusee } from '../src/lib/actions-vocales.js';
-import { SITES_VOCAUX, normaliser } from '../src/lib/commande-vocale.js';
+import { SITES_VOCAUX, champsAmbigus, normaliser } from '../src/lib/commande-vocale.js';
 
 const SITES = SITES_VOCAUX.map((s) => s.cle);
 const OUVERTURES = ['ouvrir_dossier', 'ouvrir_projet', 'ouvrir_page'];
@@ -131,6 +131,12 @@ export function verifierVoix(brut, { champs = [], cibles = [], phrase = '', fait
       if (faites.some((f) => f.type === derniere.type && f.id === (derniere.id ?? derniere.page))) { actions.pop(); continue; }
       break;
     }
+  }
+  // Le mot dit ne tranche pas entre plusieurs champs (« le prix » devant trois prix) : une hésitation, même si Haiku en a
+  // choisi un (16 déc. 2026, Jules, n° 5).
+  for (const a of actions.filter((x) => x.type === 'modifier_champ')) {
+    const ambigus = champsAmbigus(phrase, champs.find((c) => c.id === a.id), champs);
+    if (ambigus) { brut = { ...brut, hesite: { ids: ambigus.map((c) => c.id), valeur: a.valeur } }; break; }
   }
   const ids = Array.isArray(brut.hesite?.ids) ? [...new Set(brut.hesite.ids)].filter((id) => champs.some((c) => c.id === id && !c.verrouille)) : [];
   // Une hésitation : rien n'est écrit, même si le modèle a aussi proposé une écriture.

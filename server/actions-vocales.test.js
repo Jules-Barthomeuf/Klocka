@@ -77,3 +77,12 @@ test('actions de la voix : ouvrir, chercher, et les valeurs lues et montrées', 
   for (const t of ['annule', 'Remets comme avant.', 'non, remets comme avant', 'reviens en arrière']) assert.ok(demandeAnnulation(t), t);
   assert.ok(!demandeAnnulation('annule le rendez-vous de demain avec Paul'));
 });
+
+test("actions de la voix : la valeur déjà affichée n'est pas réécrite (16 déc. 2026, Jules, n° 33)", async () => {
+  const { env } = ecran();
+  const x = creerExecuteur(env);
+  const r = await x.executer({ type: 'modifier_champ', id: 'c1', valeur: 12000, dit: 'mets le loyer à 12 000' });
+  assert.equal(r.ok, true);
+  assert.match(r.fait, /^déjà/);
+  assert.equal(x.peutAnnuler, false);
+});

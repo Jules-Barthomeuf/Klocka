@@ -13,17 +13,20 @@
 //   haiku(demande) → { actions, reste, hesite, rien } ou null : ce que Haiku comprend d'une phrase que le code n'explique
 //     pas (le délai de 3 s est tenu par env : passé, il rend null) ; page(), dossier() : où l'on est, pour Haiku
 //   attendrePage() : après une ouverture, la nouvelle page prête ; surligner(ids) : les champs entre lesquels Haiku hésite
+//   effacer() : la carte retirée (une proposition que la phrase suivante n'accepte pas)
 //   montrer({ texte, choix, annulable, duree }) : la carte ; noter(fait, trace) : le journal ; entendu(seg) : la bulle
 //   arreter(message) : couper le micro ; reveiller() : la coupure après trois minutes repart
 // }
-import { creerExecuteur } from "./actions-vocales.js";
-import { aiguiller, choixDuChamp, demandeArret, finitParNombreEnLettres, nombreSeul, normaliser } from "./commande-vocale.js";
+import { creerExecuteur, texteEcriture, valeurNumerique, valeurRefusee } from "./actions-vocales.js";
+import { accordDit, aiguiller, choixDuChamp, demandeArret, ecritureDirecte, finitParNombreEnLettres, nombreSeul, normaliser } from "./commande-vocale.js";
 
 // La phrase est finie après ce silence : elle est aiguillée une fois, entière (16 déc. 2026, Jules : « il va dans un
 // dossier au pif au milieu de la phrase »).
 export const SILENCE_FIN_MS = 1200;
 // Une phrase qui finit par un nombre en lettres (« douze mille… ») attend un peu plus : la suite du nombre vient peut-être.
 export const SILENCE_NOMBRE_MS = 1600;
+// Une écriture proposée (« Loyer : 12 000 € → 12 500 € ? ») attend « oui », « ok » ou un clic pendant 6 s.
+export const PROPOSITION_MS = 6000;
 // Haiku : au plus 4 tours pour une phrase (une ouverture, la page relue, la suite), puis on s'arrête.
 export const TOURS_HAIKU = 4;
 // Un bout de phrase ignoré se recolle au suivant s'il arrive dans ce délai (une hésitation coupe une phrase en deux).
@@ -32,16 +35,16 @@ export const RECOLLER_MS = 5000;
 export const SUITE_MS = 10000;
 
 export function creerEcoute(env) {
-  // choix : les champs surlignés entre lesquels Haiku hésitait, et la valeur qui attend ;
+  // proposition : les écritures proposées qui attendent « oui » ; choix : les champs surlignés entre lesquels Haiku hésitait, et la valeur qui attend ;
   // vu : les mots déjà traités de la dictée en cours ; arme : le champ ouvert qui attend son nombre ; reste : le bout de
   // phrase ignoré juste avant ; silence : la minuterie ; dernier, motA : la phrase en cours et l'heure de son dernier mot.
-  const e = { allume: false, arme: null, choix: null, vu: [], courant: [], silence: null, reste: null, dernier: "", motA: 0, actionA: null };
+  const e = { allume: false, arme: null, choix: null, proposition: null, vu: [], courant: [], silence: null, reste: null, dernier: "", motA: 0, actionA: null };
   const executeur = creerExecuteur(env);
 
   // La carte et le journal : texte montré ; fait (ce qui est noté, par défaut le texte) ; trace (famille, décideur…).
-  const repondre = (texte, { fait = texte, trace = {}, annulable = false, choix = null, duree } = {}) => {
+  const repondre = (texte, { fait = texte, trace = {}, annulable = false, choix = null, duree, proposition = false } = {}) => {
     if (fait) env.noter(fait, trace);
-    if (texte) env.montrer({ texte, choix, duree: duree ?? (annulable ? 9000 : 6000), annulable });
+    if (texte) env.montrer({ texte, choix, duree: duree ?? (annulable ? 9000 : 6000), annulable, proposition });
   };
   // Une action du catalogue : faite par l'exécuteur, sa réponse montrée et notée.
   const faire = async (action, trace = {}) => {
@@ -76,7 +79,15 @@ export function creerEcoute(env) {
       // Ce qui est déjà fait n'est pas refait (une ouverture redemandée au tour suivant).
       const actions = (Array.isArray(rep.actions) ? rep.actions : []).filter((a) => !faites.some((f) => f.type === a.type && f.id === (a.id ?? a.page) && f.valeur === a.valeur));
       let ouvert = false;
+      const proposees = [];
       for (const a of actions) {
+        // Double verrou (16 déc. 2026, Jules) : Haiku voit un ordre ET la phrase a la forme d'un ordre d'écriture
+        // (« mets… », « le loyer est de 12 500 ») ; sinon l'écriture est proposée, pas faite.
+        if (a.type === "modifier_champ" && !ecritureDirecte(phrase, env.champs())) {
+          const c = env.champs().find((x) => x.id === a.id);
+          if (c && !c.verrouille && !valeurRefusee(c, a.valeur, phrase) && valeurNumerique(c.valeur) !== a.valeur) proposees.push({ ...a, dit: phrase, texte: texteEcriture(c, a.valeur) });
+          continue;
+        }
         // Le nombre écrit doit être dans ce que la personne a dit (la phrase entière, pas la reformulation de Haiku).
         const r = await faire(a.type === "modifier_champ" ? { ...a, dit: phrase } : a, trace);
         if (!r.ok) return;
@@ -92,11 +103,29 @@ export function creerEcoute(env) {
         repondre(`${champs.map((c) => c.libelle).join(" ou ")} ? Dites lequel.`, { fait: "Haiku hésite", trace: { ...trace, cibles: champs.map((c) => ({ titre: c.libelle })) }, choix: champs.map((c) => ({ titre: c.libelle })) });
         return;
       }
+      if (proposees.length) {
+        e.proposition = { actions: proposees, jusque: env.maintenant() + PROPOSITION_MS };
+        const texte = `${proposees.map((p) => p.texte).join(" ; ")} ?`;
+        repondre(texte, { fait: `proposé : ${texte}`, trace, duree: PROPOSITION_MS, proposition: true });
+        return;
+      }
       if (!actions.length) { if (!faites.length) repondre("", { fait: "Haiku : rien", trace }); return; }
       if (!ouvert) return;
       // Une page s'est ouverte : la nouvelle page, ses champs, puis Haiku pour ce qui resterait de la phrase.
       await env.attendrePage?.();
     }
+  };
+
+  // « Oui », « ok » ou le clic : les écritures proposées sont faites (le double verrou est levé par la personne).
+  const accepter = async () => {
+    const p = e.proposition;
+    e.proposition = null;
+    if (!p || env.maintenant() > p.jusque) return false;
+    for (const a of p.actions) {
+      const r = await faire({ type: "modifier_champ", id: a.id, valeur: a.valeur, dit: a.dit }, { famille: "champ", decideur: "haiku", raison: "proposition acceptée" });
+      if (!r.ok) break;
+    }
+    return true;
   };
 
   // La réponse à « Loyer ou Indexation ? » : le champ choisi reçoit la valeur qui attendait.
@@ -119,6 +148,12 @@ export function creerEcoute(env) {
     const maintenant = env.maintenant();
     const phrase = e.reste && maintenant - e.reste.a < RECOLLER_MS + SILENCE_FIN_MS ? `${e.reste.texte} ${seg}` : seg;
     e.reste = null;
+    // Une proposition affichée : « oui » l'applique ; toute autre phrase l'efface, puis est traitée comme une autre.
+    if (e.proposition) {
+      if (maintenant <= e.proposition.jusque && accordDit(seg)) { await accepter(); return; }
+      e.proposition = null;
+      env.effacer?.();
+    }
     // La réponse à une hésitation de Haiku (« le loyer », « le deuxième ») ; sinon la phrase est traitée comme une autre.
     if (e.choix && maintenant <= e.choix.jusque && await repondreAuChoix(seg)) return;
     if (e.choix) { e.choix = null; env.surligner?.([]); }
@@ -177,12 +212,14 @@ export function creerEcoute(env) {
 
   return {
     entendre,
+    /** Le clic sur une proposition (« Loyer : 12 000 € → 12 500 € ? »). */
+    accepter,
     /** Le bouton « Annuler » de la carte. */
     annuler: () => faire({ type: "annuler" }, { famille: "annuler", decideur: "code" }),
     /** Les dernières actions faites. */
     dernieres: (n) => executeur.dernieres(n),
     /** Le micro s'allume : une dictée neuve. */
-    allumer() { e.allume = true; e.vu = []; e.courant = []; e.reste = null; e.choix = null; },
+    allumer() { e.allume = true; e.vu = []; e.courant = []; e.reste = null; e.choix = null; e.proposition = null; },
     /** Le micro se coupe : plus de minuterie en cours. */
     eteindre() { e.allume = false; env.oter(e.silence); },
     /** La dictée repart de zéro (connexion relancée). */

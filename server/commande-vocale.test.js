@@ -259,3 +259,24 @@ test("un nombre en lettres en fin de phrase attend la suite ; la réponse à une
   assert.equal(choixDuChamp('prix négocié', ch).id, 'c4');
   assert.deepEqual(choixDuChamp('aucun', ch), { annule: true });
 });
+
+test("double verrou : forme d'un ordre d'écriture, accord, champs que le mot dit ne départage pas (16 déc. 2026, Jules)", async () => {
+  const { ecritureDirecte, accordDit, champsAmbigus } = await import('../src/lib/commande-vocale.js');
+  const champs = [
+    { id: 'c1', libelle: 'Loyer annuel HT HC' }, { id: 'c2', libelle: 'Indexation du loyer' },
+    { id: 'c3', libelle: 'Prix FAI' }, { id: 'c4', libelle: 'Prix négocié FAI' }, { id: 'c5', libelle: 'Prix AEM' }, { id: 'c6', libelle: 'Apport' },
+  ];
+  for (const t of ['Mets le loyer à 12 500', 'Ouvre Antibes et mets le loyer à 13 000', "Passe l'indexation à deux pour cent", 'Le loyer est de 12 500', "Le loyer c'est 11 500 maintenant", 'en fait le loyer est à douze mille']) {
+    assert.equal(ecritureDirecte(t, champs), true, t);
+  }
+  for (const t of ['Mais la porte à 85 000', 'À 410 000 le prix est correct', 'Un loyer à 13 000 ce serait mieux', 'Le voisin a un loyer de 9 000', 'Le loyer passera à 13 000 en janvier', 'Ils demandent 390 000 pour le prix négocié', 'Paul pense que le loyer est à 11 000', 'Est-ce que le loyer est bien à 11 000 ?', 'Ne mets surtout pas le loyer à 13 000']) {
+    assert.equal(ecritureDirecte(t, champs), false, t);
+  }
+  assert.equal(accordDit('Oui.'), true);
+  assert.equal(accordDit('ok'), true);
+  assert.equal(accordDit('oui mets le loyer'), false);
+  assert.deepEqual(champsAmbigus('le prix est de 410 000', champs[2], champs).map((c) => c.id), ['c3', 'c4', 'c5']);
+  assert.equal(champsAmbigus('mets le loyer à 12 500', champs[0], champs), null);
+  assert.equal(champsAmbigus('baisse le prix négocié à 370 000', champs[3], champs), null);
+  assert.equal(champsAmbigus('mais la porte à 85 000', champs[5], champs), null);
+});

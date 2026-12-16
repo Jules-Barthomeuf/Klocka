@@ -660,3 +660,65 @@ export function nombreBienDit(valeur, phrase) {
   if (typeof valeur !== "number" || !Number.isFinite(valeur)) return false;
   return nombresDits(phrase).some((n) => Math.abs(n - valeur) < 1e-6);
 }
+
+// --- Le double verrou des écritures de Haiku (16 déc. 2026, Jules : « À 400 000 le prix est correct » écrivait le prix).
+// Haiku doit voir un ordre ET la phrase doit avoir la forme d'un ordre d'écriture ; sinon l'écran propose sans écrire.
+const VERBE_CHANGEMENT = /^(?:mets|mettez|met|remets|remettez|passe|passez|change|changez|baisse|baissez|monte|montez|augmente|augmentez|diminue|diminuez|reduis|reduisez|corrige|corrigez|remplace|remplacez|modifie|modifiez|fixe|fixez|ajuste|ajustez|remplis|remplissez|indique|indiquez|ecris|ecrivez)\b/;
+const LIANTS = new Set(["maintenant", "en fait", "du coup"]);
+const UNITE_FIN = /\s*(?:€|euros?|k€|k|%|pour cent|ans?|mois)$/;
+
+/** Pure : le reste n'est qu'un nombre (en chiffres ou en lettres), avec son unité éventuelle. */
+function nombreSeulDit(reste) {
+  const r = reste.replace(UNITE_FIN, "").trim();
+  if (!r) return false;
+  if (/^-?\d[\d\s.,]*$/.test(r)) return true;
+  return r.split(" ").every((m) => m in UNITES_LETTRES || ["cent", "cents", "mille", "million", "millions", "et", "virgule"].includes(m));
+}
+
+/**
+ * Pure : la phrase a la forme d'un ordre d'écriture : un verbe de changement à l'impératif en tête d'une proposition
+ * (« mets… », « ouvre Antibes et mets… »), ou « [champ] est de / est à / c'est [nombre] », avec seulement « maintenant »,
+ * « en fait » ou « du coup » autour ; [champ] : les mots d'un libellé visible, rien d'autre.
+ */
+export function ecritureDirecte(phrase, champs = []) {
+  const t = normaliser(phrase);
+  if (!t) return false;
+  // Chaque proposition (« ouvre Antibes et mets le loyer à 13 000 ») ; une négation juste avant le verbe l'annule.
+  for (const p of t.split(/\s*(?:,|;|\bet\b|\bpuis\b|\bensuite\b)\s*/)) {
+    const q = p.replace(AVANT, "");
+    if (VERBE_CHANGEMENT.test(q)) return true;
+  }
+  // « le loyer est de 12 500 », « le loyer c'est 11 500 maintenant », « en fait le loyer est à 12 000 ».
+  let s = t;
+  for (let i = 0; i < 3; i += 1) {
+    for (const l of LIANTS) { s = s.replace(new RegExp(`^${l} `), "").replace(new RegExp(` ${l}$`), ""); }
+  }
+  const m = s.match(/^(?:le |la |les |l |mon |ma |notre )?([a-z ]{2,40}?) (?:est de|est a|est a hauteur de|c est|ca fait|fait) (.+)$/);
+  if (!m || /\b(?:si|un|une|pas|plus|trop|ne|n)\b/.test(m[1])) return false;
+  // [champ] : rien que le nom d'un champ visible (« Paul pense que le loyer » n'en est pas un).
+  const mots = motsExacts(m[1]);
+  if (!mots.length || !champs.some((c) => mots.every((x) => motsExacts(c.libelle).includes(x)))) return false;
+  return nombreSeulDit(m[2]);
+}
+
+/** Pure : « oui », « ok », « vas-y » : la proposition affichée est acceptée. */
+export function accordDit(texte) {
+  return /^(?:oui|ok|okay|d accord|vas y|allez y|valide|c est bon|oui vas y|oui oui|parfait|applique)$/.test(normaliser(texte).replace(/^(?:euh |bon |alors )+/, ""));
+}
+
+/**
+ * Pure : les champs entre lesquels le mot dit ne tranche pas (16 déc. 2026, Jules : n° 5, « le prix » devant trois prix,
+ * Haiku en choisissait un). Les mots dits qui sont dans le libellé du champ choisi désignent les champs qui les ont tous ;
+ * ceux dont le libellé commence par un de ces mots passent devant. Plus d'un : rend la liste ; sinon null. Rien de dit du
+ * libellé (« la porte » pour « l'apport ») : null, Haiku a jugé.
+ */
+export function champsAmbigus(phrase, champ, champs = []) {
+  if (!champ) return null;
+  const dits = new Set(motsExacts(phrase));
+  const W = motsExacts(champ.libelle).filter((m) => dits.has(m));
+  if (!W.length) return null;
+  const tels = champs.filter((c) => !c.verrouille && W.every((m) => motsExacts(c.libelle).includes(m)));
+  const devant = tels.filter((c) => W.includes(motsExacts(c.libelle)[0]));
+  const liste = devant.length ? devant : tels;
+  return liste.length > 1 && liste.some((c) => c.id === champ.id) ? liste : null;
+}

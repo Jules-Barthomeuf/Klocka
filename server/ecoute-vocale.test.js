@@ -68,3 +68,17 @@ test("écoute : après une ouverture, Haiku est rappelé même sans « reste »,
   assert.equal(s.demandes[1].phrase, 'va dans Antibes et mets le loyer à 9 000');
   assert.deepEqual(s.demandes[1].faites.map((f) => f.type), ['ouvrir_dossier']);
 });
+
+test("écoute : une écriture de Haiku sans forme d'ordre est proposée ; « oui » l'applique, une autre phrase l'efface", async () => {
+  const ecrire = { genre: 'ordre', actions: [{ type: 'modifier_champ', id: 'c1', valeur: 13000 }], rien: false };
+  const s = seance([ecrire, ecrire]);
+  await s.dire('un loyer à 13 000 ce serait mieux');
+  assert.deepEqual(s.fait, []);
+  await s.dire('oui');
+  assert.deepEqual(s.fait, ['écrit c1=13000']);
+  const t = seance([{ ...ecrire, actions: [{ type: 'modifier_champ', id: 'c1', valeur: 14000 }] }]);
+  await t.dire('un loyer à 14 000 ce serait mieux');
+  await t.dire('il fait beau');
+  await t.dire('oui');
+  assert.deepEqual(t.fait, []);
+});

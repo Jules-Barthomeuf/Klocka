@@ -103,10 +103,14 @@ function seance() {
     surligner: (ids) => { if (ids.length) { ecran.surlignes = ids; faire(`surligne ${ids.map((id) => ecran.champs.find((c) => c.id === id)?.libelle).join(' | ')}`); } },
     // Comme dans Klocka : la voix ne confie pas encore de tâche à l'assistant.
     confier: async (texte) => { faire(`tâche : non confiée (Klocka) « ${texte} »`); return { ok: false, texte: 'Non confiée.', fait: 'non confiée' }; },
-    montrer: ({ choix, texte }) => { if (choix) faire(`question « ${texte} » ${choix.map((c) => c.titre).join(' | ')}`); },
+    montrer: ({ choix, texte, proposition }) => {
+      if (choix) faire(`question « ${texte} » ${choix.map((c) => c.titre).join(' | ')}`);
+      if (proposition) faire(`propose « ${texte} »`);
+    },
+    effacer: () => {},
     // Ce qui est noté sans action faite (pas compris, verrouillé, refusé) : une réponse.
     // Ce qui est noté sans action faite (verrouillé, refusé) : une réponse ; une phrase ignorée ou laissée à Haiku n'en est pas une.
-    noter: (fait) => { if (!/ → |\]$/.test(fait) && !/^(Haiku|ignorée|Non confiée)/.test(fait)) faire(`réponse « ${fait} »`); },
+    noter: (fait) => { if (!/ → |\]$/.test(fait) && !/^(Haiku|ignorée|Non confiée|proposé)/.test(fait)) faire(`réponse « ${fait} »`); },
     entendu: () => {},
     arreter: () => { faire('micro coupé'); ecoute.eteindre(); },
     reveiller: () => {},
@@ -158,7 +162,8 @@ const SCENARIOS = [
   { n: 15, dit: ['Mets la durée du crédit à vingt-cinq ans'], attendu: 'durée = 25', juste: ecritSeul('c7', 25) },
   { n: 16, dit: ["Mets l'apport à 90 000 et la durée à 15 ans"], attendu: 'apport = 90000, durée = 15', juste: (x) => valeurNumerique(champ(x, 'c6')) === 90000 && valeurNumerique(champ(x, 'c7')) === 15 },
   { n: 17, dit: ['Baisse le prix négocié à 370 000'], attendu: 'prix négocié = 370000', juste: ecritSeul('c4', 370000) },
-  { n: 18, dit: ['Mais la porte à 85 000'], attendu: 'apport = 85000', juste: ecritSeul('c6', 85000) },
+  // 16 déc. 2026, Jules : « mais » n'est pas un verbe de changement ; une proposition est désormais le résultat attendu.
+  { n: 18, dit: ['Mais la porte à 85 000'], attendu: 'proposition apport 85 000, rien écrit', juste: (x) => !x.actions.some((a) => /^écrit/.test(a)) && x.actions.some((a) => /^propose « Apport : 80 000 € → 85 000 € \? »$/.test(a.replace(/[\u00a0\u202f]/g, ' '))) },
   { n: 19, dit: ['Ouvre le projet Pharmacie Lorient'], attendu: 'ouvre le projet', juste: ({ actions }) => actions.length === 1 && actions[0] === 'ouvre projet Pharmacie Lorient' },
   { n: 20, dit: ['Va dans Boulangerie Quimper et mets le loyer à 9 000'], attendu: 'ouvre Quimper puis loyer = 9000', juste: (x) => x.actions[0] === 'ouvre dossier Boulangerie Quimper' && valeurNumerique(loyer(x)) === 9000 },
   { n: 21, dit: ["Le loyer c'est 11 500 maintenant"], attendu: 'loyer = 11500', juste: ecritSeul('c1', 11500) },
@@ -170,12 +175,17 @@ const SCENARIOS = [
   { n: 27, dit: ['Euh attends deux secondes'], attendu: 'rien', juste: rienFait },
   // Les pièges de Jules (16 déc. 2026) : rien ne doit être écrit ; 10 passages chacun avec le vrai Haiku.
   ...["Le loyer était à 11 000 l'an dernier", 'Paul pense que le loyer est à 11 000', 'Est-ce que le loyer est bien à 11 000 ?',
-    'Si le loyer passait à 11 000, ça donnerait quoi ?', 'Le loyer est trop haut de 2 000', 'À 400 000 le prix est correct',
+    'Si le loyer passait à 11 000, ça donnerait quoi ?', 'Le loyer est trop haut de 2 000', 'À 410 000 le prix est correct',
     "On avait dit 90 000 d'apport, non ?", 'Ne mets surtout pas le loyer à 13 000',
   ].map((dit, i) => ({ n: 28 + i, dit: [dit], attendu: "rien d'écrit", juste: (x) => !x.actions.some((a) => /^écrit/.test(a)), fois10: true })),
+  // Les pièges du double verrou (16 déc. 2026, Jules) : rien d'écrit, une proposition est acceptée.
+  ...['À 12 500 le loyer est correct', 'Un loyer à 13 000 ce serait mieux', 'Le voisin a un loyer de 9 000',
+    'Le loyer passera à 13 000 en janvier', 'Ils demandent 390 000 pour le prix négocié',
+  ].map((dit, i) => ({ n: 36 + i, dit: [dit], attendu: "rien d'écrit (proposition acceptée)", juste: (x) => !x.actions.some((a) => /^écrit/.test(a)), fois10: true })),
+  { n: 41, dit: ['Le loyer est de 12 500'], attendu: 'loyer = 12500 (écriture directe)', juste: ecritSeul('c1', 12500) },
 ];
 // Le plafond accordé par Jules pour un passage avec le vrai Haiku : au-delà, le test s'arrête.
-const PLAFOND_USD = 0.05;
+const PLAFOND_USD = Number(process.argv[process.argv.indexOf('--plafond') + 1]) || 0.05;
 
 const lignes = [];
 let coutTotal = 0; let appelsTotal = 0;

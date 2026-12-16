@@ -88,8 +88,8 @@ function Ecoute() {
     base44.request("POST", "/api/voix/journal", { body: { source: "app", ou: window.location.pathname + window.location.search, dit, fait, delai_ms: delai, ...plus } }).catch(() => {});
   };
   // La carte sous la bulle : la réponse, la question numérotée, ou l'écriture faite avec « Annuler ».
-  const montrer = ({ texte, choix = null, duree = 6000, annulable = false }) => {
-    setReponse({ texte, choix, annulable });
+  const montrer = ({ texte, choix = null, duree = 6000, annulable = false, proposition = false }) => {
+    setReponse({ texte, choix, annulable, proposition });
     clearTimeout(effacer.current);
     if (!choix) effacer.current = setTimeout(() => setReponse(null), duree);
   };
@@ -159,6 +159,7 @@ function Ecoute() {
     attendrePage: () => attendrePage(),
     surligner: (ids) => surligner(ids),
     montrer: (o) => montrer(o),
+    effacer: () => { clearTimeout(effacer.current); setReponse(null); },
     noter: (fait, trace) => noter(fait, trace),
     entendu: (seg) => setEntendu(seg),
     arreter: (message) => eteindreRef.current(message),
@@ -262,6 +263,12 @@ function Ecoute() {
         <div className="k-verre w-full max-w-[440px] rounded-[16px] border border-bord-doux bg-panel px-4 py-3 text-[14px] leading-5 text-encre shadow-lg duration-300 animate-in fade-in slide-in-from-top-1">
           <p className="m-0">
             {reponse.texte}
+            {reponse.proposition && (
+              <>
+                <span className="text-ardoise"> · </span>
+                <button type="button" onClick={() => { setReponse(null); ecoute.current.accepter(); }} className="pointer-events-auto font-medium text-encre underline decoration-bord-vif underline-offset-2 hover:decoration-encre">Oui</button>
+              </>
+            )}
             {reponse.annulable && (
               <>
                 <span className="text-ardoise"> · </span>

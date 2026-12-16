@@ -66,7 +66,7 @@ function horloge() {
 function seance() {
   const h = horloge();
   const ecran = { champs: champsDepart(), actions: [], haiku: [], surlignes: [], appels: [], cout: 0, premiereA: null };
-  const faire = (x) => { ecran.actions.push(x); if (ecran.premiereA === null) ecran.premiereA = h.t; };
+  const faire = (x) => { ecran.actions.push(x); if (ecran.premiereA === null) { ecran.premiereA = h.t; ecran.haikuAvant = ecran.appels.reduce((t, a) => t + a.ms, 0); } };
   const titre = (aller) => CIBLES.find((c) => c.id === (aller.params?.deal_id || aller.params?.id))?.titre;
   const ecoute = creerEcoute({
     poser: (fn, ms) => h.poser(fn, ms),
@@ -182,21 +182,37 @@ for (const sc of SCENARIOS) {
     const actions = s.ecran.actions.slice(avant);
     const haikuMs = s.ecran.appels.reduce((t, a) => t + a.ms, 0);
     // Le délai : du dernier mot à la première action (horloge simulée), plus le temps réel de Haiku.
-    const delai = s.ecran.premiereA === null ? null : Math.max(0, s.ecran.premiereA - dernierMot) + haikuMs;
+    const delai = s.ecran.premiereA === null ? null : Math.max(0, s.ecran.premiereA - dernierMot) + (s.ecran.haikuAvant || 0);
+    const rejets = s.ecran.appels.filter((a) => a.reponse?.invalide).map((a) => a.reponse.invalide);
+    const erreurs = s.ecran.appels.filter((a) => a.reponse?.erreur).map((a) => a.reponse.erreur);
+    const lents = s.ecran.appels.filter((a) => a.reponse === null).map((a) => a.ms);
     coutTotal += s.ecran.cout; appelsTotal += s.ecran.appels.length;
-    essais.push({ ok: sc.juste({ actions, champs: s.ecran.champs, surlignes: s.ecran.surlignes, ecran: s.ecran }), obtenu: actions.length ? actions.join(' ; ') : 'rien', haiku: s.ecran.haiku.slice(), delai, haikuMs, appels: s.ecran.appels.length });
+    essais.push({ ok: sc.juste({ actions, champs: s.ecran.champs, surlignes: s.ecran.surlignes, ecran: s.ecran }), obtenu: actions.length ? actions.join(' ; ') : 'rien', haiku: s.ecran.haiku.slice(), delai, haikuMs, appels: s.ecran.appels.length, rejets, erreurs, lents, ecrit: actions.some((a) => /^écrit/.test(a)) });
   }
   lignes.push({ ...sc, essais });
 }
 for (const l of lignes) {
   const justes = l.essais.filter((e) => e.ok).length;
-  const delais = l.essais.map((e) => e.delai).filter((d) => d !== null);
-  console.log(`${String(l.n).padStart(2)}. ${justes === l.essais.length ? 'JUSTE' : justes ? `${justes}/${l.essais.length}  ` : 'FAUX '}  « ${l.dit.join(' / ')} »`);
+  console.log(`${String(l.n).padStart(2)}. ${justes}/${l.essais.length}  « ${l.dit.join(' / ')} »`);
   console.log(`      attendu : ${l.attendu}`);
-  for (const e of [...new Set(l.essais.map((x) => x.obtenu))]) console.log(`      obtenu  : ${e}`);
-  if (l.essais[0].haiku.length) console.log(`      Haiku   : ${l.essais[0].haiku.map((p) => `« ${p} »`).join(' ; ')}${VRAI_HAIKU ? ` (${l.essais.map((e) => `${e.haikuMs} ms`).join(', ')})` : ''}`);
-  if (delais.length) console.log(`      délai   : ${delais.map((d) => `${d} ms`).join(', ')}`);
+  l.essais.forEach((e, k) => {
+    const notes = [
+      e.delai === null ? 'délai : aucune action' : `délai : ${e.delai} ms`,
+      e.appels ? `Haiku : ${e.appels} appel(s), ${e.haikuMs} ms` : 'Haiku : non',
+      ...e.rejets.map((r) => `REJETÉ par le code : ${r}`),
+      ...e.lents.map((ms) => `PLUS DE 3 s (${ms} ms)`),
+      ...e.erreurs.map((x) => `ERREUR : ${x}`),
+    ];
+    console.log(`      passage ${k + 1} : ${e.ok ? 'JUSTE' : 'FAUX '} · ${e.obtenu}\n                  ${notes.join(' · ')}`);
+  });
 }
+const essais = lignes.flatMap((l) => l.essais);
+const fausses = essais.filter((e) => !e.ok && e.ecrit).length;
+const delais = essais.map((e) => e.delai).filter((d) => d !== null).sort((x, y) => x - y);
+const mediane = delais.length ? (delais.length % 2 ? delais[(delais.length - 1) / 2] : Math.round((delais[delais.length / 2 - 1] + delais[delais.length / 2]) / 2)) : null;
+console.log(`\nÉcritures fausses : ${fausses} (passages faux qui ont écrit quelque chose)`);
+console.log(`Délai médian : ${mediane} ms · pire délai : ${delais[delais.length - 1]} ms (${delais.length} passages avec une action)`);
+console.log(`Réponses rejetées : ${essais.reduce((t, e) => t + e.rejets.length, 0)} · plus de 3 s : ${essais.reduce((t, e) => t + e.lents.length, 0)} · erreurs : ${essais.reduce((t, e) => t + e.erreurs.length, 0)}`);
 const justesTout = lignes.filter((l) => l.essais.every((e) => e.ok)).length;
 console.log(`\n${justesTout}/${SCENARIOS.length} justes${FOIS > 1 ? ` à chaque essai (${FOIS} essais)` : ''}`);
 if (VRAI_HAIKU) console.log(`Haiku : ${appelsTotal} appels, ${coutTotal.toFixed(4)} $`);

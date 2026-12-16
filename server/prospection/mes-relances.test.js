@@ -34,6 +34,13 @@ test("à qui est l'agent : le référent ; sinon le seul de l'équipe qui l'a ap
   const ancien = M.proprietaireDe({ fiche: { referent: 'alexis@klocka.immo' }, appels: [{ par: 'alexis@klocka.immo' }] });
   assert.equal(ancien.qui, null);
   assert.equal(ancien.candidats.length, 4);
+  // Le cas Sébastien Robic (15 déc. 2026) : un ancien référent, jamais appelé, mais il écrit à Jules seul : il est à Jules.
+  const robic = M.proprietaireDe({ fiche: { referent: 'alexis.p@klocka.immo' }, appels: [], destinataires: ['jules.b@klocka.immo', 'sourcing@klocka.immo'] });
+  assert.equal(robic.qui, 'jules.b@klocka.immo');
+  // Il écrit à deux de l'équipe : on leur demande ; un appel passe devant ses mails ; Jules a dit non : à tout le monde.
+  assert.deepEqual(M.proprietaireDe({ destinataires: ['jules.b@klocka.immo', 'nora.l@klocka.immo'] }).candidats, ['jules.b@klocka.immo', 'nora.l@klocka.immo']);
+  assert.equal(M.proprietaireDe({ appels: [{ par: 'maxime.p@klocka.immo' }], destinataires: ['jules.b@klocka.immo'] }).qui, 'maxime.p@klocka.immo');
+  assert.equal(M.proprietaireDe({ fiche: { pas_a_moi: ['jules.b@klocka.immo'] }, destinataires: ['jules.b@klocka.immo'] }).personne, true);
 });
 
 test("l'ordre du jour : biens jugés, puis engagement, retenter, point mensuel ; le lot se complète sans rien sortir", () => {

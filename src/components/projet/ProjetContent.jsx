@@ -11,7 +11,10 @@ import { createPageUrl } from "@/utils";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { Download, X, ChevronLeft, ChevronRight, FileText, Eye, EyeOff, Sparkles } from "lucide-react";
+import { Download, X, ChevronLeft, ChevronRight, FileText, Eye, EyeOff, Sparkles, MapPin, Building2, Store, Users, FolderOpen, Calculator } from "lucide-react";
+
+// Une icône par onglet, au dessin des vues du simulateur (15 déc. 2026, Jules).
+const ICONES_ONGLETS = { marche: MapPin, bien: Building2, locataire: Store, bail: FileText, copropriete: Users, documents_projet: FolderOpen, simulateur: Calculator };
 import moment from "moment";
 import "moment/locale/fr";
 moment.locale("fr");
@@ -547,47 +550,56 @@ export default function ProjetContent({ project, isAdmin = false, showAsClient =
           // Page publique : pas de barre du haut au téléphone, la barre colle en haut.
           // Au téléphone, une seule rangée : les onglets défilent, le
           // simulateur garde sa place à droite sous un nom court.
-          <div className={`${ongletsCollants ? `sticky top-0 ${isPublic ? "" : "max-md:top-[var(--k-haut-mobile,3.5rem)]"}` : "relative"} z-30 -mx-2 mb-10 max-md:mb-7 flex flex-wrap max-md:flex-nowrap items-center justify-between gap-4 max-md:gap-2 px-2 py-3`}>
+          <div className={`${ongletsCollants ? `sticky top-0 ${isPublic ? "" : "max-md:top-[var(--k-haut-mobile,3.5rem)]"}` : "relative"} z-30 -mx-2 mb-10 max-md:mb-7 flex flex-wrap max-md:flex-nowrap items-center justify-center gap-1.5 px-2 py-3`}>
+          {/* Une barre autour de tous les menus (15 déc. 2026, Jules) : fond `ctl`, bord doux, en verre ; les pastilles
+              dedans sans fond, celle de l'onglet ouvert en `seg-on` (.k-barre-pastilles, index.css). */}
+          <div className="k-barre-pastilles inline-flex max-w-full max-md:min-w-0 items-center gap-1 rounded-full border border-bord-doux bg-ctl p-1 backdrop-blur-xl">
           {/* Au dessin des onglets du simulateur (5 déc. 2026, Jules : « la navigation dans le projet, dans le bon style ») :
               le `k-seg`, fond `ctl`, la pastille `seg-on` de l'onglet ouvert qui glisse d'un onglet à l'autre. */}
-          <TabsList className="h-10 max-w-full max-md:min-w-0 max-md:flex-shrink inline-flex items-center justify-start gap-[3px] overflow-x-auto rounded-full border-0 bg-ctl p-[3px] backdrop-blur-xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ WebkitOverflowScrolling: 'touch' }}>
+          {/* Les pastilles du simulateur (15 déc. 2026, Jules : « les menus du projet comme dans le simulateur, avec IA et
+              tout ») : une pastille ronde par onglet, l'icône puis le nom, IA en tête en étincelles pleines. */}
+          <TabsList className="h-auto max-w-full max-md:min-w-0 max-md:flex-shrink inline-flex items-center justify-start gap-1.5 overflow-x-auto rounded-none border-0 bg-transparent p-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ WebkitOverflowScrolling: 'touch' }}>
+            {/* IA s'ouvre et se referme du même bouton, comme dans le simulateur (16 nov. 2026 : le chat du projet). */}
+            {onIA && (
+              <button type="button" onClick={onIA} aria-pressed={iaOuverte} title={iaOuverte ? "Fermer le chat" : "Ouvrir le chat"} className="k-pastille-ronde flex-none">
+                <Sparkles strokeWidth={1.6} fill="currentColor" />IA
+              </button>
+            )}
             {[
               ...ongletsVisibles,
               // Onglets ajoutés par l'éditeur (simulateur…) : la barre les
               // affiche, leur contenu est rendu par le parent.
               ...ongletsSupplementaires.map((o) => ({ v: o.value, l: o.label })),
-            ].map(({ v, l }) => (
+            ].map(({ v, l }) => {
+              const Icone = ICONES_ONGLETS[v] || Calculator;
+              return (
               // Au survol d'un onglet, en Éditeur, l'œil le masque ou le réaffiche pour le client (16 nov. 2026, Jules).
-              <TabsTrigger key={v} value={v} title={masquesOnglets.has(v) ? "Onglet masqué pour le client" : undefined} className={`group/onglet relative ${masquesOnglets.has(v) ? "[&>.k-nom]:line-through [&>.k-nom]:opacity-50 " : ""}h-[34px] rounded-full border-0 !bg-transparent px-3.5 py-0 text-[14px] normal-case tracking-normal whitespace-nowrap text-ardoise shadow-none transition-colors duration-300 hover:text-encre data-[state=active]:text-encre data-[state=active]:shadow-none after:hidden`}>
-                {ongletActif === v && <motion.span layoutId="projet-onglet-actif" transition={{ type: "spring", stiffness: 420, damping: 40 }} className="absolute inset-0 rounded-full bg-seg-on" aria-hidden="true" />}
-                <span className="k-nom relative">{l}</span>
+              <TabsTrigger key={v} value={v} title={masquesOnglets.has(v) ? "Onglet masqué pour le client" : undefined} className={`k-pastille-ronde group/onglet flex-none ${masquesOnglets.has(v) ? "[&>.k-nom]:line-through [&>.k-nom]:opacity-50 " : ""}h-[30px] gap-1.5 rounded-full !bg-transparent pb-0 pl-2.5 pr-3 pt-0 text-[14px] font-medium normal-case tracking-normal text-encre shadow-none hover:!bg-seg-on data-[state=active]:!bg-seg-on data-[state=active]:shadow-none after:hidden`}>
+                <Icone strokeWidth={2.4} />
+                <span className="k-nom">{l}</span>
                 {enEditionPage && ONGLETS_BASE.some((o) => o.v === v) && (
                   <span role="button" tabIndex={-1} aria-label={masquesOnglets.has(v) ? `Afficher l'onglet ${l}` : `Masquer l'onglet ${l}`} title={masquesOnglets.has(v) ? "Afficher l'onglet pour le client" : "Masquer l'onglet pour le client"}
                     onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
                     onClick={(e) => { e.preventDefault(); e.stopPropagation(); basculerOnglet(v); }}
-                    className={`relative ml-1.5 -mr-1.5 inline-grid h-5 w-5 place-items-center rounded-full transition-opacity hover:bg-encre/15 group-hover/onglet:opacity-100 ${masquesOnglets.has(v) ? "opacity-70" : "opacity-0"}`}>
-                    {masquesOnglets.has(v) ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
+                    className="relative -mr-1.5 inline-grid h-5 w-5 place-items-center rounded-full hover:bg-encre/15">
+                    {/* L'œil toujours visible, barré quand l'onglet est masqué (15 déc. 2026, Jules). */}
+                    {masquesOnglets.has(v) ? <EyeOff className="!h-3 !w-3" /> : <Eye className="!h-3 !w-3" />}
                   </span>
                 )}
               </TabsTrigger>
-            ))}
-            {/* « IA » à droite de Documents, dans l'éditeur (16 nov. 2026, Jules) : un clic ouvre le chat du projet. */}
-            {onIA && (
-              <button type="button" onClick={onIA} aria-pressed={iaOuverte} title={iaOuverte ? "Fermer le chat" : "Ouvrir le chat"}
-                className={`inline-flex h-[34px] flex-none items-center gap-1.5 rounded-full px-3.5 text-[14px] transition-colors duration-300 ${iaOuverte ? "bg-seg-on text-encre" : "text-ardoise hover:text-encre"}`} style={iaOuverte ? undefined : { background: "transparent" }}>
-                <Sparkles className="h-3.5 w-3.5 text-menthe" strokeWidth={1.8} />IA
-              </button>
-            )}
+              );
+            })}
           </TabsList>
           <div className="max-md:flex-shrink-0">
             <button
               onClick={isPublic ? openPublicSimulator : ouvrirSimulateur}
               aria-pressed={simulateurDansLaPage ? ongletActif === "simulateur" : undefined}
-              className="k-btn k-btn--principal !h-10 !text-[14px] !font-medium max-md:!px-3.5 max-md:whitespace-nowrap"
+              className="k-pastille-ronde"
             >
-              <span className="max-md:hidden">Simulateur complet →</span>
-              <span className="md:hidden">Simulateur</span>
+              {/* Le simulateur en pastille, comme les onglets, la rangée centrée (15 déc. 2026, Jules). */}
+              <Calculator strokeWidth={2.4} />Simulateur
             </button>
+          </div>
           </div>
           </div>
           )}

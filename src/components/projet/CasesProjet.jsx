@@ -234,8 +234,8 @@ export function CarteBail({ frise, lignes, onSource, project = null }) {
       )}
 
       <div className="max-md:hidden relative mt-12 mb-[76px] mx-1">
-        <div className="relative h-[3px] rounded-full bg-trait">
-          {part != null && <div className="absolute inset-y-0 left-0 rounded-full bg-menthe" style={{ width: `${part * 100}%` }} />}
+        <div className="k-barre-rail relative h-[3px] rounded-full bg-trait">
+          {part != null && <div className="k-barre absolute inset-y-0 left-0 rounded-full bg-menthe" style={{ width: `${part * 100}%` }} />}
           {marques.map((j, i) => (
             <span key={j.cle}
               className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-3 rounded-full border-[1.5px] border-menthe ${i === 0 || j.passe ? "bg-menthe" : "bg-surface-pleine"}`}

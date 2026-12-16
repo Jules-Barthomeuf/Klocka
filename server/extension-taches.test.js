@@ -355,3 +355,33 @@ test('un mail de plusieurs fiches : un dossier chacune, pré-analysées en fond,
   assert.match(r.dire, /Les 3 fiches partent en pré-analyse/);
   assert.equal(Records.list('Deal').length, avant + 3);
 });
+
+// La LOI vérifiée après le mail type au notaire (15 déc. 2026, Jules) : « Oui, montre-moi » part à l'écran sans l'assistant.
+test('le mail type au notaire : « Oui, montre-moi » ouvre la LOI du dossier, « Non » ne fait rien', () => {
+  const id = '12155510-e358-48a4-b52d-3ed1002a643b';
+  const propose = [{ role: 'user', contenu: 'Mail type' }, { role: 'assistant', contenu: 'Veux-tu que j’aille vérifier ?', memoire: "- à l'écran : verifier_loi proposé après le mail type (apport et taux de la LOI du dossier)." }];
+  const un = { biens: [{ deal_id: id, nom: 'Krys - Lorient' }] };
+  assert.deepEqual(D.demandeDirecte('Oui, montrez-moi', { canal: 'mail', dossier: un, historique: propose }), { name: 'comparer_a_l_offre', input: { deal_id: id, verifier: true } });
+  assert.deepEqual(D.demandeDirecte('Vérifie la LOI', { canal: 'mail', dossier: un }), { name: 'comparer_a_l_offre', input: { deal_id: id, verifier: true } });
+  assert.match(D.demandeDirecte('Non', { canal: 'mail', dossier: un, historique: propose }).dire, /Relisez quand même/);
+  assert.match(D.demandeDirecte('Oui, montre-moi', { canal: 'mail', dossier: null, historique: propose }).dire, /ne retrouve pas le dossier/);
+  assert.match(D.demandeDirecte('Oui, montre-moi', { canal: 'mail', dossier: { biens: [{ deal_id: id, nom: 'A' }, { deal_id: 'b', nom: 'B' }] }, historique: propose }).dire, /dites-moi lequel/);
+  assert.equal(D.demandeDirecte('Oui, montre-moi', { canal: 'mail', dossier: un }), null, 'sans la proposition, un « oui » va à l’assistant');
+});
+
+test('la LOI comparée au brouillon : apport et taux relus par le code', () => {
+  assert.equal(T.nombreLu('50 000'), 50000);
+  assert.equal(T.nombreLu('50.000'), 50000);
+  assert.equal(T.nombreLu('4,2'), 4.2);
+  assert.equal(T.nombreLu(''), null);
+  const mail = "Montant à emprunter via un crédit bancaire : 291 000 €\nApport personnel : 50 000 €\nTaux d'emprunt hors assurance : 4 %";
+  assert.deepEqual(T.financementDuBrouillon(mail), { apport: 50000, taux: 4 });
+  assert.deepEqual(T.financementDuBrouillon('Apport personnel : {apport} €\nTaux : {taux} %'), { apport: null, taux: null });
+  const pareil = T.pointsDeLOffre({ apport: 50000, taux: 4, duree_ans: 20, prix: 295000 }, mail);
+  assert.deepEqual(pareil.map((p) => p.sujet), ['Apport', 'Taux', 'Durée', 'Prix']);
+  assert.match(T.phraseVerification(pareil), /Votre mail dit les mêmes : apport et taux/);
+  const ecart = T.phraseVerification(T.pointsDeLOffre({ apport: 60000, taux: '4' }, mail));
+  assert.match(ecart, /Apport : votre mail dit 50\s000 €, l'offre 60\s000 €/);
+  assert.doesNotMatch(ecart, /Taux : votre mail/);
+  assert.match(T.phraseVerification(T.pointsDeLOffre({ apport: 50000, taux: 4 }, 'Apport personnel : {apport} €')), /À remplir dans votre mail : apport et taux/);
+});

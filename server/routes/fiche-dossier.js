@@ -124,6 +124,9 @@ export function monterFicheDossier(app) {
       contexte.fil_id = id(c.fil_id);
       contexte.messages_ids = Array.isArray(c.messages_ids) ? c.messages_ids.map(id).filter(Boolean).slice(-20) : [];
       contexte.pieces = Array.isArray(c.pieces) ? c.pieces.map((n) => String(n).slice(0, 120)).slice(0, 20) : [];
+      // La boîte ouverte sans « Lire cette boîte » (15 déc. 2026) : on y écrit, sans rien lire.
+      contexte.boite_non_lue = c.boite_non_lue === true;
+      contexte.mail_ouvert = c.mail_ouvert === true;
     }
     // Une page du web ouverte (8 déc. 2026) : son adresse ; son texte seulement quand la personne vient de demander de la lire.
     if (contexte.canal === 'libre' && c.onglet_web) {
@@ -590,7 +593,7 @@ export function monterFicheDossier(app) {
   app.get('/api/fiche-dossier/strategie', wrap(async (req, res) => {
     const user = equipe(req, res); if (!user) return;
     const cle = (await import('../fiche-dossier/une-cle.js')).cleUnique(req.query.cle);
-    ok(res, (await import('../visio/strategie-client.js')).strategieDuClient(cle, { nom: String(req.query.nom || '').trim().slice(0, 120) || null }));
+    ok(res, (await import('../visio/strategie-client.js')).strategieDuClient(cle, { nom: String(req.query.nom || '').trim().slice(0, 120) || null, id: String(req.query.id || '').trim().slice(0, 80) || null }));
   }));
   app.get('/api/fiche-dossier/fiche', wrap(async (req, res) => {
     const user = equipe(req, res); if (!user) return;

@@ -86,6 +86,11 @@ function basculerEtapes() {
 const repliees = () => (etapes.surSimu ? !etapes.ouvertesSimu : etapes.replie);
 const useEtapes = () => React.useSyncExternalStore(sAbonner, () => `${etapes.replie ? 1 : 0}:${etapes.posees}:${etapes.surSimu ? 1 : 0}:${etapes.ouvertesSimu ? 1 : 0}`);
 
+// Les étapes fixes (projet d'un dossier) sont-elles repliées ? Le Layout rend alors leur place à la page (15 déc. 2026,
+// Jules : « quand on ferme la barre de navigation du dossier, ça doit mettre le reste à la place »).
+export function useEtapesRepliees() { useEtapes(); return etapes.replie; }
+export const LARGEUR_BARRE_REPLIEE = 72;
+
 /** Le bouton des étapes, à côté du titre de la page (WorkflowDeal). */
 export function BoutonEtapes() {
   useEtapes();
@@ -229,7 +234,7 @@ export default function BarreEtapesDossier({ vueParDefaut = null, dansLaPage = f
   return (
     <motion.div initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={DOUX}
       className="fixed top-0 z-30 hidden h-[100dvh] pb-3 pt-[22px] md:block"
-      style={{ left: "var(--k-rail-largeur, 56px)", paddingLeft: MARGE_BARRE_DOSSIER, width: MARGE_BARRE_DOSSIER + LARGEUR_BARRE_DOSSIER, transition: "left 500ms cubic-bezier(0.22, 1, 0.36, 1)" }}>
+      style={{ left: "var(--k-rail-largeur, 56px)", paddingLeft: MARGE_BARRE_DOSSIER, width: replie ? LARGEUR_BARRE_REPLIEE : MARGE_BARRE_DOSSIER + LARGEUR_BARRE_DOSSIER, transition: "left 500ms cubic-bezier(0.22, 1, 0.36, 1), width 500ms cubic-bezier(0.22, 1, 0.36, 1)" }}>
       {carte}
     </motion.div>
   );

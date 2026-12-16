@@ -30,6 +30,14 @@ export function monterClientsEquipe(app) {
     if (!user) return;
     ok(res, await (await D()).chiffres(user));
   }));
+  // Les flèches de Projets présentés (15 déc. 2026) : chacun ajuste son propre chiffre de la semaine, de un.
+  app.post('/api/dashboard-equipe/presentations', wrap(async (req, res) => {
+    const user = admin(req, res);
+    if (!user) return;
+    const r = await (await import('../objectifs.js')).ajusterPresentation(user.email, req.body?.sens);
+    if (!r.ok) return refus(res, r);
+    ok(res, r);
+  }));
   // Le plateau : qui travaille sur quoi, toute l'équipe le voit (12 déc. 2026).
   app.get('/api/dashboard-equipe/plateau', wrap(async (req, res) => {
     if (!admin(req, res)) return;

@@ -40,6 +40,27 @@ export const TOURS = [
         lien: "/Relances" },
     ],
   },
+  {
+    // Le tutoriel de mise à jour de l'extension (15 déc. 2026, Jules : « qu'ils aillent dans le Drive, qu'ils téléchargent
+    // en dézippant, qu'ils suppriment leur extension sur chrome://extensions, puis qu'ils chargent le dossier dézippé »).
+    id: "2026-12-15",
+    date: "2026-12-15",
+    titre: "Mettre à jour l'extension",
+    slides: [
+      { icone: "telecharger", titre: "1. Télécharger la nouvelle version",
+        texte: "Dans le Drive, dossier « Outils et documents », puis « Klocka extensions » : téléchargez le fichier .zip. Double-cliquez dessus pour le dézipper (sur PC : clic droit, « Extraire tout »)." },
+      { icone: "dossier", titre: "2. Rangez le dossier dézippé",
+        texte: "Mettez-le dans un endroit où il restera, par exemple Documents. Chrome lit l'extension dans ce dossier : s'il est supprimé ou déplacé, l'extension s'arrête." },
+      { icone: "supprimer", titre: "3. Supprimez l'ancienne extension",
+        texte: "Tapez chrome://extensions dans la barre d'adresse. Sur la carte Klocka, cliquez sur « Supprimer »." },
+      { icone: "developpeur", titre: "4. Activez le mode développeur",
+        texte: "Toujours sur chrome://extensions, en haut à droite, activez « Mode développeur » s'il ne l'est pas déjà." },
+      { icone: "charger", titre: "5. Chargez le dossier",
+        texte: "En haut à gauche, cliquez sur « Charger l'extension non empaquetée », puis choisissez le dossier dézippé (celui qui contient manifest.json)." },
+      { icone: "epingler", titre: "6. Épinglez-la et rechargez vos pages",
+        texte: "Pièce de puzzle en haut à droite de Chrome, puis l'épingle à côté de Klocka. Rechargez Gmail : si l'extension le demande, autorisez à nouveau la lecture de vos boîtes." },
+    ],
+  },
 ];
 
 const jour = (d) => new Date(d).toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }); // AAAA-MM-JJ

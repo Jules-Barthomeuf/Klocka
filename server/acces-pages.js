@@ -157,6 +157,22 @@ export function migrerDashboardEquipe() {
   return n;
 }
 
+/**
+ * Une fois par admin : la Mémoire lui est ouverte (15 déc. 2026, Jules : « mets le truc de la mémoire disponible pour
+ * tout le monde »). Il lit et range les fiches ; autoriser une boîte, mettre le lecteur en pause ou le relancer restent
+ * à Jules (routes/memoire.js). Jules peut ensuite la fermer à quelqu'un dans les Accès, comme toute page.
+ */
+export function migrerMemoire() {
+  let n = 0;
+  for (const u of Records.list('User')) {
+    if (u.role !== 'admin' || estSuperAdmin(u) || u.acces_memoire_le) continue;
+    Records.update('User', u.id, { pages_ouvertes: [...new Set([...(u.pages_ouvertes || []), 'MemoireKlocka'])], acces_memoire_le: new Date().toISOString() });
+    n += 1;
+  }
+  if (n) console.log(`[acces] ${n} admin(s) : Mémoire ouverte une fois`);
+  return n;
+}
+
 /** Une fois par admin : les pages devenues réglables le 14 nov. 2026 lui sont ouvertes, sa barre ne change pas. */
 export function migrerPiliers() {
   let n = 0;

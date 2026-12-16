@@ -300,3 +300,12 @@ export async function prixResidentiel(texteAdresse, { forcer = false, user = nul
   console.log(`[figaro] ${adresse.ville} ${chiffres.prix?.median ?? '—'} €/m²${quartier ? ` · ${quartier.nom} ${quartier.prix?.median ?? '—'} €/m², loyer ${quartier.loyer?.median ?? '—'} €/m²` : ' · sans quartier'}`);
   return { ok: true, resultat };
 }
+
+/**
+ * Les chiffres d'une page du Figaro déjà connue (un quartier de la carte) : la zone du résidentiel choisie à la main sur
+ * un projet (15 déc. 2026, Jules), voir residentiel-zone.js.
+ */
+export async function chiffresDeLaPage(lien, referer = BASE) {
+  if (!/^https:\/\/immobilier\.lefigaro\.fr\//.test(String(lien || ''))) return null;
+  return lireChiffres(await (await page(lien, referer)).text());
+}

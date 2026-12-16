@@ -26,17 +26,18 @@ export function fichesDeLaSemaine(lignes, email, { lundi, lundi_avant }) {
  * Pure : jour par jour, du lundi au dimanche, combien de `jours` (AAAA-MM-JJ) tombent sur chacun ; null pour les jours à
  * venir (13 déc. 2026, Jules : « une petite courbe pour voir sur cette semaine le nombre de présentations »).
  */
+// Un jour vaut un, ou { jour, n } vaut n (les flèches de Projets présentés, 15 déc. 2026).
 export function parJour(jours, { lundi, aujourdhui }) {
   const base = Date.parse(`${lundi}T12:00:00Z`);
   return Array.from({ length: 7 }, (_, i) => {
     const j = new Date(base + i * 86400000).toISOString().slice(0, 10);
-    return j > aujourdhui ? null : jours.filter((x) => x === j).length;
+    return j > aujourdhui ? null : Math.max(0, jours.reduce((t, x) => t + (typeof x === 'string' ? (x === j ? 1 : 0) : (x.jour === j ? x.n : 0)), 0));
   });
 }
 
 /** Les chiffres rapides : présentations et fiches de la semaine, et leur courbe jour par jour. */
 export async function chiffres(user, { maintenant = new Date() } = {}) {
-  const { presentationsDeLaSemaine } = await import('./objectifs.js');
+  const { presentationsDeLaSemaine, presentationsAjoutees } = await import('./objectifs.js');
   const { lignesDeLaMemoire } = await import('./memoire/record-memoire.js');
   const p = await presentationsDeLaSemaine({ maintenant });
   const moi = (p.personnes || []).find((x) => x.email === bas(user?.email)) || null;
@@ -52,10 +53,11 @@ export async function chiffres(user, { maintenant = new Date() } = {}) {
   const { Records } = await import('./db.js');
   const qui = moi ? new Set([moi.email]) : new Set((p.personnes || []).map((x) => x.email));
   const projets = Records.list('Project').filter((x) => !x.test && !x.essai && qui.has(bas(x.created_by)) && x.created_date)
-    .map((x) => jourParis(new Date(x.created_date)));
+    .map((x) => jourParis(new Date(x.created_date)))
+    .concat(presentationsAjoutees().filter((x) => qui.has(x.qui)));
   return {
     ok: true,
-    presentations: { ...(moi ? { fait: moi.cette_semaine, cible: p.cible, equipe: false, semaine_derniere: moi.semaine_derniere }
+    presentations: { ...(moi ? { fait: moi.cette_semaine, cible: p.cible, equipe: false, semaine_derniere: moi.semaine_derniere, ajustable: true }
       : { fait: p.equipe.cette_semaine, cible: p.equipe.cible, equipe: true, semaine_derniere: p.equipe.semaine_derniere }), par_jour: parJour(projets, { lundi: s.lundi, aujourdhui }) },
     fiches,
   };

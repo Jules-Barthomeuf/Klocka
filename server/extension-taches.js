@@ -41,6 +41,7 @@ export const OUTILS_ECRAN = [
         offre: { type: 'string', description: "ce que dit l'offre, « rien » si elle n'en parle pas" }, compromis: { type: 'string', description: 'ce que dit la pièce, « rien » si elle n\'en parle pas' },
         page: { type: 'string' }, pareil: { type: 'boolean' },
       }, required: ['sujet', 'offre', 'compromis', 'pareil'] } },
+      verifier: { type: 'boolean', description: "vrai pour seulement montrer l'apport, le taux, la durée et le prix de l'offre, sans pièce à comparer (« vérifie la LOI », « montre-moi l'apport et le taux ») : l'écran les montre sur l'offre, le brouillon de la case est comparé" },
     }, required: ['deal_id'] },
   },
   {
@@ -237,7 +238,7 @@ async function trouverClient(nom, user, { clients = null } = {}) {
 }
 const plat = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const telephoneDe = (t) => { const n = [t?.primaryPhoneCallingCode, t?.primaryPhoneNumber].filter(Boolean).join(' ').trim(); return n ? n.replace(/^\+33\s*0?/, '0').replace(/\s/g, '').replace(/^(0\d)(\d{2})(\d{2})(\d{2})(\d{2})$/, '$1 $2 $3 $4 $5') : null; };
-const euros = (n) => `${Math.round(n).toLocaleString('fr-FR').replace(/[\u202f\u00a0]/g, ' ')} €`;
+const euros = (n) => `${Math.round(Number(n)).toLocaleString('fr-FR').replace(/[\u202f\u00a0]/g, ' ')} €`;
 
 /** Pure : ce que le CRM sait du client, à sa place dans la présentation. Ce qu'il ne sait pas reste entre crochets. */
 export function champsBancaires(client, banque = '') {
@@ -257,6 +258,7 @@ export function champsBancaires(client, banque = '') {
 
 // --- Le compromis face à l'offre ----------------------------------------------------------------------------------------------
 async function comparer(input, user, contexte) {
+  if (input.verifier) return verifierOffre(input, user, contexte);
   const deal = dealDe(input.deal_id);
   if (!deal) return { ok: false, error: 'Dossier introuvable : trouver_bien pour son identifiant.' };
   const O = await import('./offres.js');
@@ -269,6 +271,66 @@ async function comparer(input, user, contexte) {
     return { ok: true, loi_id: l.id, offre: d.lettre.champs, ...(siennes.length > 1 ? { autres_offres: siennes.filter((x) => x.id !== l.id).slice(0, 6).map((x) => ({ loi_id: x.id, acquereur: x.acquereur, prix: x.prix })) } : {}), texte_de_l_offre: d.blocs.map((b) => b.texte).filter((t) => typeof t === 'string').join('\n').replace(/\*\*/g, '').slice(0, 9000), suite: "Lis maintenant la pièce avec lire_piece_jointe, puis rappelle comparer_a_l_offre avec `points`." };
   }
   return parti(user, { tache: 'comparaison', deal_id: deal.deal_id, loi_id: l.id, titre: titreDe(deal), points, retour: contexte?.canal === 'mail', texte: phraseComparaison(points, propre(input.piece, 100)), memoire: `Comparaison à l'offre ${l.id} du dossier ${deal.deal_id}.`, suites: points.some((p) => !p.pareil) ? ['Écris nos observations'] : [] });
+}
+
+// --- La LOI vérifiée avant de répondre au notaire (15 déc. 2026, Jules) ----------------------------------------------------------
+// « Vérifiez bien dans la LOI le taux du crédit et l'apport » : l'écran montre l'apport, le taux, la durée et le prix sur l'offre, et
+// le brouillon posé dans la case est relu (par le code, sans IA) pour dire s'il dit la même chose.
+async function verifierOffre(input, user, contexte) {
+  const deal = dealDe(input.deal_id);
+  if (!deal) return { ok: false, dire: 'Je ne retrouve plus ce dossier dans Klocka.' };
+  const O = await import('./offres.js');
+  const siennes = O.listerLettres().filter((x) => x.deal_id === deal.deal_id);
+  const l = siennes.find((x) => x.id === input.loi_id) || siennes[0];
+  if (!l) return { ok: false, dire: `Il n'y a pas d'offre sur « ${titreDe(deal)} » dans Klocka : je n'ai pas de LOI à vous montrer.` };
+  const champs = (await O.lireLettre(l.id)).lettre?.champs || {};
+  const points = pointsDeLOffre(champs, contexte?.brouillon || '');
+  return parti(user, { tache: 'comparaison', deal_id: deal.deal_id, loi_id: l.id, titre: titreDe(deal), points, retour: contexte?.canal === 'mail', texte: phraseVerification(points), memoire: `LOI ${l.id} du dossier ${deal.deal_id} montrée (apport, taux).`, suites: [] });
+}
+
+/** Pure : un nombre écrit à la française (« 50 000 », « 4,5 », « 50.000 »), ou null. */
+export function nombreLu(t) {
+  let x = String(t ?? '').replace(/[\s\u00a0\u202f]/g, '');
+  if (/^\d{1,3}(\.\d{3})+$/.test(x)) x = x.replace(/\./g, '');
+  x = x.replace(',', '.');
+  const n = Number(x);
+  return x && Number.isFinite(n) ? n : null;
+}
+/** Pure : ce que le brouillon dit de l'apport et du taux (null : pas écrit, ou encore entre accolades). */
+export function financementDuBrouillon(texte) {
+  const t = String(texte || '');
+  const apport = /apport[^:\n]*:\s*([\d][\d\s\u00a0\u202f.,]*)\s*€/i.exec(t)?.[1];
+  const taux = /taux[^:\n]*:\s*([\d][\d.,]*)\s*%/i.exec(t)?.[1];
+  return { apport: nombreLu(apport), taux: nombreLu(taux) };
+}
+/** Pure : les points montrés sur l'offre, l'apport et le taux d'abord, comparés au brouillon quand il les dit. */
+export function pointsDeLOffre(champs = {}, brouillon = '') {
+  const b = financementDuBrouillon(brouillon);
+  const ecrit = !!String(brouillon || '').trim();
+  const point = (sujet, champ, valeur, lu, lisible) => {
+    if (valeur == null || valeur === '') return { sujet, champ, offre: 'rien', dit: "rien dans l'offre", pareil: false, compare: false };
+    const compare = lu != null;
+    const pareil = compare ? Math.abs((nombreLu(valeur) ?? NaN) - lu) < 0.005 : true;
+    return { sujet, champ, offre: lisible(valeur), mail: compare ? lisible(lu) : null, dit: lisible(valeur), pareil, compare, a_remplir: ecrit && !compare };
+  };
+  return [
+    point('Apport', 'apport', champs.apport, b.apport, euros),
+    point('Taux', 'taux', champs.taux, b.taux, (v) => `${String(v).replace('.', ',')} %`),
+    champs.duree_ans ? { sujet: 'Durée', champ: 'duree_ans', offre: `${champs.duree_ans} ans`, dit: `${champs.duree_ans} ans`, pareil: true, compare: false } : null,
+    champs.prix ? { sujet: 'Prix', champ: 'prix', offre: euros(champs.prix), dit: euros(champs.prix), pareil: true, compare: false } : null,
+  ].filter(Boolean);
+}
+/** Pure : la réponse dans le chat de l'extension. */
+export function phraseVerification(points) {
+  const l = ["Dans notre offre (LOI) :", ...points.map((p) => `- ${p.sujet} : ${p.offre === 'rien' ? "rien d'écrit" : p.offre}`)];
+  const ecarts = points.filter((p) => p.compare && !p.pareil);
+  const bons = points.filter((p) => p.compare && p.pareil);
+  const vides = points.filter((p) => p.a_remplir);
+  if (ecarts.length) l.push('', 'Différent dans votre mail :', ...ecarts.map((p) => `- ${p.sujet} : votre mail dit ${p.mail}, l'offre ${p.offre}`));
+  if (bons.length && !ecarts.length) l.push('', `Votre mail dit ${bons.length > 1 ? 'les mêmes' : 'le même'} : ${bons.map((p) => p.sujet.toLowerCase()).join(' et ')}.`);
+  if (vides.length) l.push('', `À remplir dans votre mail : ${vides.map((p) => p.sujet.toLowerCase()).join(' et ')}.`);
+  l.push('', "N'oubliez pas le mandat de recherche en pièce jointe.");
+  return l.join('\n');
 }
 
 /** Pure : les écarts d'abord, puis ce qui est conforme. */

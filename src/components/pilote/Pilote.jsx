@@ -8,6 +8,7 @@ import { EN_APERCU } from "@/lib/apercu";
 import { Arret, creerGestes } from "@/lib/pilote-gestes";
 import { ecrireOffre, finirSansEcran } from "@/lib/pilote-offre";
 import { laisserEnAttente, verserDataRoom } from "@/lib/pilote-dataroom";
+import { modifierChamp } from "@/lib/pilote-champ";
 import { ajouterAgent, verserPieces, chercherCeQuiManque, comparerOffre, faireBancaire, faireProjet, montrerDossier, regarderAnnonce, rentrerPreanalyse } from "@/lib/pilote-taches";
 import "./pilote.css";
 
@@ -28,6 +29,8 @@ const TACHES = {
   annonce: { faire: regarderAnnonce, reponse: true },
   agent: { faire: ajouterAgent },
   pieces: { faire: verserPieces },
+  // Un champ visible modifié à la voix (16 déc. 2026, src/components/pilote/CommandeVocale.jsx).
+  champ: { faire: modifierChamp },
   dataroom: { faire: verserDataRoom, secours: laisserEnAttente, secouru: "Les pièces sont dans le Drive, pas encore dans la Data Room : « Importer depuis Google Drive »." },
 };
 

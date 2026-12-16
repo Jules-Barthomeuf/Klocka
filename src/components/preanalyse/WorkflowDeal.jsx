@@ -345,7 +345,10 @@ function etapeDebloquee(dossier) {
   if (!dossier) return 2;
   // Un dossier créé nommé commence à l'étape 1 : le mail à l'agent est la
   // première chose à faire, avant même d'avoir une fiche à analyser.
-  return Math.min(ETAPES.length, Math.max(1, Number(dossier.etape_max) || 1));
+  // Un dossier qui a son projet a fait son Analyse (14 déc. 2026, Jules : « je suis dans le projet, je clique sur Marché, ça
+  // change de page puis ça revient sur le projet ») : sans cela, un dossier resté à l'étape 2 refusait l'Analyse demandée
+  // depuis le projet, retombait sur son étape automatique, le Projet, et y renvoyait.
+  return Math.min(ETAPES.length, Math.max(1, Number(dossier.etape_max) || 1, dossier.projet_id ? PORTE.analyse : 1));
 }
 
 /**
@@ -385,7 +388,10 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
     let g = null;
     try { g = cleVue ? JSON.parse(sessionStorage.getItem(cleVue) || "null") : null; } catch { g = null; }
     const equipe = dossier?.derniere_vue || null;
-    const recente = [g, equipe].filter((x) => x?.vue).sort((a, b) => String(b.le || "").localeCompare(String(a.le || "")))[0]?.vue;
+    // Une étape demandée à l'instant par un clic (la barre du projet l'écrit juste avant d'ouvrir le dossier) passe devant la
+    // dernière vue de l'équipe, même si l'horloge du serveur avance un peu sur celle de l'ordinateur.
+    const toutJuste = g?.vue && Date.now() - Date.parse(g.le || 0) < 15000 ? g.vue : null;
+    const recente = toutJuste || [g, equipe].filter((x) => x?.vue).sort((a, b) => String(b.le || "").localeCompare(String(a.le || "")))[0]?.vue;
     for (const id of [recente, dossier ? etapeAuto(dossier) : null]) if (id && PORTE[id] && PORTE[id] <= debloquee) return id;
     return vueDeLaPorte(Math.max(2, Math.min(debloquee, etapeCompletee(dossier))), dossier);
   };

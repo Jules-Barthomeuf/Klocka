@@ -42,6 +42,8 @@ export function monterMonday(app) {
   });
   app.get('/api/crm/klocka/carte', equipe(async (u, req) => (await import('../crm/klocka.js')).carteClients({ frais: req.query.frais === '1' })));
   app.get('/api/crm/klocka/:objet/:id', equipe(async (u, req) => ({ fiche: await (await import('../crm/klocka.js')).ficheKlocka((await ecran()).reel(req.params.objet), req.params.id) })));
+  // Les colonnes masquées pour tout le monde (Paramètres du CRM, 15 déc. 2026) : Jules seul les change.
+  app.post('/api/crm/ecran-colonnes', crm(async (u, req) => (await ecran()).poserColonneMasquee(quiDe(u, req), req.body?.tableau, req.body?.colonne, !!req.body?.masquee)));
   app.put('/api/crm/ecran-ordre', crm(async (u, req) => (await ecran()).poserOrdre(quiDe(u, req), req.body?.espace, req.body?.pages)));
   const filtresDe = (req) => { try { const f = JSON.parse(String(req.query.filtres || '[]')); return Array.isArray(f) ? f.slice(0, 20) : []; } catch { return []; } };
   app.get('/api/crm/ecran-photo/:id', wrap(async (req, res) => {

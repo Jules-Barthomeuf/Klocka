@@ -47,7 +47,7 @@ export function ordonner(lignes) {
  * associée, qui l'ont envoyée en relance, ou que Twenty CRM nomme sûrement), moins ceux qui ont dit non. Un seul : il est à lui. Personne (un ancien
  * de l'équipe, rien de noté) : on le demande à toute l'équipe.
  */
-export function proprietaireDe({ fiche = null, agence = null, appels = [] } = {}) {
+export function proprietaireDe({ fiche = null, agence = null, appels = [], destinataires = [] } = {}) {
   // Les agents de Paul restent à lui, sans relances (10 déc. 2026, Jules : « si c'est à lui, c'est à lui »).
   if ([fiche?.referent, agence?.referent].map(bas).some((e) => SANS_RELANCES.has(e))) return { qui: null, candidats: [], sans_relances: true };
   const non = new Set([...(fiche?.pas_a_moi || []), ...(agence?.pas_a_moi || [])].map(bas));
@@ -61,6 +61,12 @@ export function proprietaireDe({ fiche = null, agence = null, appels = [] } = {}
   if (parmi.length === 1) return { qui: parmi[0], candidats: parmi };
   if (parmi.length > 1) return { qui: null, candidats: parmi };
   if (sur.map(bas).some((e) => SANS_RELANCES.has(e))) return { qui: null, candidats: [], sans_relances: true };
+  // Ceux de l'équipe à qui il écrit (15 déc. 2026, Jules : « on n'a pas les bonnes personnes : Coralie a Sébastien
+  // Robic », un agent A d'un ancien de l'équipe, jamais appelé, qui envoie ses fiches à Jules) : en dernier recours,
+  // avant de le donner à tout le monde. Un seul : il est à lui ; plusieurs : on leur demande.
+  const ecrit = [...new Set(destinataires.map(bas).filter(deLEquipe))].filter((e) => !non.has(e));
+  if (ecrit.length === 1) return { qui: ecrit[0], candidats: ecrit };
+  if (ecrit.length > 1) return { qui: null, candidats: ecrit };
   // Personne de l'équipe ne l'a eu : il est à tout le monde (`personne`), le premier qui l'appelle le prend.
   return { qui: null, candidats: [...DE_L_EQUIPE].filter((e) => !non.has(e)), personne: true };
 }
@@ -77,7 +83,30 @@ function contexte() {
     ajouter(parAgent, x.agent_id, x);
     ajouter(parAgence, x.agence_id, x);
   }
-  return { fiches, agences, parAgent, parAgence };
+  return { fiches, agences, parAgent, parAgence, boites: boitesParExpediteur() };
+}
+
+// Qui, dans l'équipe, reçoit les mails de chaque adresse (MailRecu : la boîte relue `compte`, l'expéditeur `de_email`) et
+// les fiches de chaque agent (le dossier créé par un analyste depuis le mail d'un agent). Relu toutes les dix minutes au
+// plus : la liste des relances revient toutes les deux minutes.
+let boitesGardees = null;
+export const oublierBoites = () => { boitesGardees = null; };
+function boitesParExpediteur() {
+  if (boitesGardees && Date.now() - boitesGardees.le < 600000) return boitesGardees.m;
+  const m = new Map();
+  const ajouter = (de, a) => { const k = bas(de); if (!k || !deLEquipe(a)) return; if (!m.has(k)) m.set(k, new Set()); m.get(k).add(bas(a)); };
+  for (const x of Records.champs('MailRecu', ['compte', 'de_email'])) ajouter(x.de_email, x.compte);
+  for (const x of Records.champs('Deal', ['contact_agent_email', 'cree_par'])) ajouter(x.contact_agent_email, x.cree_par);
+  boitesGardees = { le: Date.now(), m };
+  return m;
+}
+
+/** Ceux de l'équipe qui reçoivent ses mails ou ses fiches, par les adresses de sa fiche (ou de l'agence). */
+function destinatairesDe(l, ctx) {
+  const f = ctx.fiches.get(l.agent_id) || null;
+  const a = ctx.agences.get(l.agence_id) || null;
+  const adresses = [...(f?.emails || []), ...(a?.emails || []), a?.email].filter(Boolean);
+  return [...new Set(adresses.flatMap((e) => [...(ctx.boites.get(bas(e)) || [])]))];
 }
 
 function appelsDeLaLigne(l, ctx) {
@@ -167,8 +196,10 @@ export async function mesRelances(user, { maintenantD = new Date(), plus = false
   const miennes = [];
   const partagees = [];
   const questions = [];
+  const aQui = new Map();
   for (const l of r.lignes) {
-    const p = proprietaireDe({ fiche: ctx.fiches.get(l.agent_id) || null, agence: ctx.agences.get(l.agence_id) || null, appels: appelsDeLaLigne(l, ctx) });
+    const p = proprietaireDe({ fiche: ctx.fiches.get(l.agent_id) || null, agence: ctx.agences.get(l.agence_id) || null, appels: appelsDeLaLigne(l, ctx), destinataires: destinatairesDe(l, ctx) });
+    if (p.qui) aQui.set(l.cle, p.qui);
     if (p.qui === moi) miennes.push(l);
     // Un agent A sans analyste : en tête de la liste de tous (10 déc. 2026, Jules), le premier qui l'appelle le prend.
     else if (!p.qui && p.personne && l.niveau === 'A' && p.candidats.includes(moi)) partagees.push({ ...l, partagee: true });
@@ -181,7 +212,7 @@ export async function mesRelances(user, { maintenantD = new Date(), plus = false
   const dec = decalages(moi, jour);
   const auJour = (l) => { const j = jourDecale(dec, l); return j ? { ...l, le: j, decale_au: j } : l; };
   const ordre0 = [...ordonner(partagees), ...ordonner(miennes)].map(auJour);
-  const aVenir0 = (r.a_venir || []).filter((l) => proprietaireDe({ fiche: ctx.fiches.get(l.agent_id) || null, agence: ctx.agences.get(l.agence_id) || null, appels: appelsDeLaLigne(l, ctx) }).qui === moi).map(auJour);
+  const aVenir0 = (r.a_venir || []).filter((l) => proprietaireDe({ fiche: ctx.fiches.get(l.agent_id) || null, agence: ctx.agences.get(l.agence_id) || null, appels: appelsDeLaLigne(l, ctx), destinataires: destinatairesDe(l, ctx) }).qui === moi).map(auJour);
   // Une relance décalée à plus tard quitte les dues ; décalée à aujourd'hui, elle y entre.
   const ordre = [...ordre0.filter((l) => !l.decale_au || l.decale_au <= jour), ...aVenir0.filter((l) => l.decale_au && l.decale_au <= jour)];
   const aVenir = [...aVenir0.filter((l) => !(l.decale_au && l.decale_au <= jour)), ...ordre0.filter((l) => l.decale_au && l.decale_au > jour)];
@@ -214,7 +245,10 @@ export async function mesRelances(user, { maintenantD = new Date(), plus = false
   // Une relance supprimée reste comptée dans le lot (elle ne se remplace pas), sans se montrer.
   // Un agent partagé appelé par un autre aujourd'hui : il est pris, la ligne compte comme faite.
   // Une relance du lot décalée à un autre jour sort de la liste d'aujourd'hui (sans être remplacée, comme une supprimée).
-  const lignes = items.filter((x) => !x.supprimee && !((jourDecale(dec, x) || jour) > jour)).map((x) => ({ ...x, fait: estFaite(x, { appelsDuJour: x.partagee ? duJour : appelsDuJour, duesCles }) }));
+  // Un agent partagé qui a trouvé son analyste depuis le tirage du lot, sans être appelé aujourd'hui (15 déc. 2026 :
+  // ses mails vont à un seul de l'équipe), quitte le lot des autres ; appelé par un autre, il y reste, fait.
+  const lignes = items.filter((x) => !x.supprimee && !((jourDecale(dec, x) || jour) > jour)).map((x) => ({ ...x, fait: estFaite(x, { appelsDuJour: x.partagee ? duJour : appelsDuJour, duesCles }) }))
+    .filter((x) => !(x.partagee && !x.fait && aQui.get(x.cle) && aQui.get(x.cle) !== moi));
   const faites = lignes.filter((x) => x.fait).length;
   // Les questions : d'abord les plus urgentes, comme les relances.
   const qs = ordonner(questions);
@@ -587,7 +621,15 @@ export async function aujourdhui(user, { maintenantD = new Date() } = {}) {
   const { mailsAValider } = await import('./relances.js');
   const fiches = new Map(Records.list('AgentImmo').map((f) => [f.id, f]));
   const tous = mailsAValider();
-  const refDe = (x) => bas(fiches.get(x.agent_id)?.referent);
+  // L'analyste d'un mail : le référent de l'équipe, sinon le seul de l'équipe à qui l'agent écrit (15 déc. 2026).
+  const ctx = { fiches, agences: new Map(), boites: boitesParExpediteur() };
+  const refDe = (x) => {
+    const r = bas(fiches.get(x.agent_id)?.referent);
+    // Les agents de Paul restent à lui, sans relances.
+    if (deLEquipe(r) || SANS_RELANCES.has(r)) return r;
+    const d = destinatairesDe({ agent_id: x.agent_id }, ctx);
+    return d.length === 1 ? d[0] : '';
+  };
   const mails = tous.filter((x) => refDe(x) === moi);
   const orphelins = deLEquipe(moi) ? tous.filter((x) => !refDe(x)) : [];
   const mailDe = new Map();

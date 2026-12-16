@@ -84,6 +84,21 @@ test('les piliers devenus réglables restent ouverts une fois à chaque admin', 
   assert.ok(A.pagesFermees(Records.get('User', maxime.id)).includes('CRM'));
 });
 
+// 15 déc. 2026, Jules : « mets le truc de la mémoire disponible pour tout le monde ».
+test('la Mémoire ouverte une fois à chaque admin, refermable ensuite', () => {
+  const nora = Records.create('User', { email: 'nora.essai@klocka.immo', role: 'admin', pages_ouvertes: ['AdminProjets'] });
+  assert.ok(A.apiFermee(Records.get('User', nora.id), '/api/memoire'));
+  A.migrerMemoire();
+  const n = Records.get('User', nora.id);
+  assert.ok(!A.pagesFermees(n).includes('MemoireKlocka'));
+  assert.ok(!A.pagesFermees(n).includes('AdminProjets'));
+  assert.equal(A.apiFermee(n, '/api/memoire'), null);
+  const jules = Records.list('User').find((u) => u.email === 'jules.b@klocka.immo');
+  A.poserAcces(jules, n.email, ['AdminProjets']);
+  A.migrerMemoire();
+  assert.ok(A.pagesFermees(Records.get('User', nora.id)).includes('MemoireKlocka'));
+});
+
 test('un mandataire : tout ouvert par défaut, Jules ferme des pages, fermer le CRM ferme son écran (3 déc. 2026)', async () => {
   const { pagesFermees: fermees, apiFermee: api, PAGES_MANDATAIRE } = await import('./acces-pages.js');
   assert.ok(PAGES_MANDATAIRE.some((p) => p.cle === 'CRM'));

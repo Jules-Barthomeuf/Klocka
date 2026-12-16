@@ -4,6 +4,7 @@
 // activée. Rien ne part jamais : un brouillon est posé dans la case de réponse, la personne l'envoie elle-même.
 
 import { reglages } from "./reglages.js";
+import { MODELES_MAILS } from "./modeles-mails.js";
 // Firefox et Safari parlent `browser`, Chrome `chrome` : le même code pour les trois.
 const api = globalThis.browser ?? globalThis.chrome;
 // Les chats, le mode choisi, la fenêtre à part : la mémoire locale (29 nov. 2026 : la fenêtre posée dans une page n'a pas
@@ -64,8 +65,15 @@ async function lirePageOuverte(tabId) {
   const rien = { ou: { site: "libre" }, lu: { fil: "", titre: "" } };
   try {
     const { ou, lu } = await lireSiPermis(tabId, { vide: true });
-    return ["whatsapp", "gchat"].includes(ou?.site) || (ou?.site === "gmail" && lu?.fil) ? { ou, lu } : rien;
-  } catch { return rien; }
+    return ["whatsapp", "gchat"].includes(ou?.site) || ou?.site === "gmail" ? { ou, lu } : rien;
+  } catch {
+    // Dans Gmail, on écrit même sans lire (15 déc. 2026, Jules : « lorsqu'on veut écrire un mail, ça ne le met pas dans la
+    // boîte mail ») : sans mail ouvert ou sans « Lire cette boîte » (coupé après une réinstallation), le mail restait dans
+    // le chat, à copier. Le brouillon va dans Gmail ; rien du mail n'est lu.
+    const { active } = await reglages();
+    const ou = active ? await page(tabId, { quoi: "ou" }).catch(() => null) : null;
+    return ou?.site === "gmail" ? { ou: { ...ou, adresses: [], non_lue: true }, lu: { fil: "", titre: "" } } : rien;
+  }
 }
 
 /** Le brouillon posé dans la case de réponse, et le message du chat qui le montre. */
@@ -80,6 +88,25 @@ const SUITES_BROUILLON = ["Plus court", "Plus chaleureux"];
 // Le canal vu par Klocka : un mail (Gmail), un message WhatsApp, ou un message Google Chat entre collègues.
 // « libre » : le mode message hors d'une messagerie (28 nov. 2026), sans rien lire de la page.
 const canalDe = (site) => (site === "gmail" ? "mail" : site === "gchat" ? "chat" : site === "libre" ? "libre" : "whatsapp");
+
+/**
+ * Un mail type (15 déc. 2026, Jules) : posé tel quel dans la case de réponse, sans IA, puis ce qu'il faut vérifier. « Oui,
+ * montrez-moi » repart au chat : la voie directe de Klocka (server/extension-direct.js) reconnaît la `memoire` et ouvre
+ * l'offre du dossier à l'écran, sans l'assistant complet.
+ */
+async function poserModele(tabId, lieu, cleModele) {
+  const x = MODELES_MAILS.find((y) => y.cle === cleModele);
+  if (!x) return;
+  const cle = cleChat(tabId, lieu);
+  await ajouter(cle, { de: "moi", texte: `Mail type : ${x.nom.toLowerCase()}` });
+  try {
+    await lireSiPermis(tabId, { vide: true });
+    await poserBrouillon(tabId, cle, x.texte, "", []);
+    if (x.conseil) await ajouter(cle, { de: "assistant", texte: x.conseil, ...(x.verifier ? { suites: ["Oui, montrez-moi", "Non"], memoire: "- à l'écran : verifier_loi proposé après le mail type (apport et taux de la LOI du dossier)." } : {}) });
+  } catch (e) {
+    await ajouter(cle, { de: "assistant", texte: e.message, erreur: true });
+  }
+}
 
 /** Une pilule « Répondre à Paul » : le brouillon, sans passer par le choix du geste. */
 async function repondre(tabId, lieu, libelle) {
@@ -400,7 +427,7 @@ async function repondreAssistant(tabId, lieu, cle, avant, texte, lirePage = fals
     }
     await klockaFlux("/api/extension/assistant", {
       texte, historique,
-      contexte: { ...(web ? { onglet_web: web, page_web: pageLue } : {}), pilote: true, canal: canalDe(ou.site), titre: lu.titre || ou.libelle, fil: lu.fil, brouillon: lu.brouillon || "", participants: lu.participants || [], compte: lu.compte || null, fil_id: lu.fil_id || null, messages_ids: lu.messages_ids || [], pieces: lu.pieces || [], conversations: conversationsActivees(lieux, ou.site) },
+      contexte: { ...(web ? { onglet_web: web, page_web: pageLue } : {}), ...(ou.non_lue ? { boite_non_lue: true, mail_ouvert: !!ou.sujet } : {}), pilote: true, canal: canalDe(ou.site), titre: lu.titre || ou.libelle, fil: lu.fil, brouillon: lu.brouillon || "", participants: lu.participants || [], compte: lu.compte || null, fil_id: lu.fil_id || null, messages_ids: lu.messages_ids || [], pieces: lu.pieces || [], conversations: conversationsActivees(lieux, ou.site) },
     }, async (l) => {
       if (l.etape) await etape(cle, l.etape);
       // Une mission (8 déc. 2026) : Klocka s'ouvre dès que l'assistant sait quoi faire, le pilote y travaille.
@@ -1109,6 +1136,7 @@ api.runtime.onMessage.addListener((msg, de, rendre) => {
   // Chaque échange fini, le chat est gardé dans Klocka pour le Suivi (garderDiscussion).
   const puisGarder = (travailFait) => Promise.resolve(travailFait).finally(() => garderDiscussion(cleChat(tabId, lieu), lieu).catch(() => {}));
   if (msg?.quoi === "repondre") puisGarder(repondre(tabId, lieu, msg.libelle));
+  else if (msg?.quoi === "modele") puisGarder(poserModele(tabId, lieu, msg.cle));
   else if (msg?.quoi === "ranger") puisGarder(ranger(tabId, lieu));
   else if (msg?.quoi === "dire") puisGarder(dire(tabId, lieu, String(msg.texte || "").slice(0, 20000), Array.isArray(msg.liens) ? msg.liens.filter((l) => l?.cle).slice(0, 8) : [], msg.lirePage === true));
   // Une nouvelle conversation de l'assistant : l'ancienne reste dans l'Historique de la page Assistant.

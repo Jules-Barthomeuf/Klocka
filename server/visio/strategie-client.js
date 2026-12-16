@@ -27,9 +27,24 @@ export function seancesDe(seances, { twentyId = null, demandes = [], nom = null 
   const ids = new Set(demandes);
   const n = norme(nom);
   return seances
-    .filter((s) => (s.repliques || []).length || s.resume)
+    .filter((s) => ((s.repliques || []).length || s.resume) && s.etat !== 'abandonnee')
     .filter((s) => (twentyId && s.client_twenty_id === twentyId) || (s.client_id && ids.has(s.client_id)) || (n && norme(s.client_nom) === n))
     .sort((a, b) => String(b.debut || '').localeCompare(String(a.debut || '')));
+}
+
+// Le titre d'un appel sur la fiche ; une découverte d'avant le 12 déc. 2026 se lit comme l'appel de stratégie qui l'a remplacée.
+const TITRES = { decouverte: 'Appel de stratégie', presentation: 'Présentation', enregistrement: 'Appel enregistré' };
+
+/** Pure : une ligne de la liste des appels d'un client (14 déc. 2026, onglet Appels) : date, sorte, durée, premiers mots. */
+export function ligneDAppel(s) {
+  const debut = Date.parse(s.debut);
+  const fin = Date.parse(s.fin) || Date.parse((s.repliques || []).at(-1)?.t);
+  const apercu = s.resume || (s.repliques || []).filter((r) => r.qui !== 'paul').map((r) => r.texte).join(' ') || (s.repliques || []).map((r) => r.texte).join(' ');
+  return {
+    id: s.id, type: s.type || 'decouverte', titre: TITRES[s.type || 'decouverte'] || 'Appel', le: s.debut || null, par: prenom(s.par) || 'Klocka',
+    duree_min: Number.isFinite(debut) && Number.isFinite(fin) ? Math.max(1, Math.round((fin - debut) / 60000)) : null,
+    apercu: String(apercu || '').replace(/\s+/g, ' ').trim().slice(0, 240) || null, resume: !!s.resume, exemple: !!s.exemple,
+  };
 }
 
 /** Pure : une séance mise en forme pour l'onglet. */
@@ -45,7 +60,7 @@ export function vueDeLaSeance(s) {
   const fiche = FICHE_SORTIE.map((c) => ({ libelle: c.libelle.replace(/\s*\((€|%|années)\)$/, ''), valeur: valeurLisible(c, s.fiche?.[c.cle]?.valeur ?? s.fiche?.[c.cle]) })).filter((x) => x.valeur);
   const debut = Date.parse(s.debut), fin = Date.parse(s.fin);
   return {
-    id: s.id, exemple: !!s.exemple, le: s.debut || null, duree_min: Number.isFinite(debut) && Number.isFinite(fin) ? Math.max(1, Math.round((fin - debut) / 60000)) : null,
+    id: s.id, type: s.type || 'decouverte', titre: TITRES[s.type || 'decouverte'] || 'Appel', exemple: !!s.exemple, le: s.debut || null, duree_min: Number.isFinite(debut) && Number.isFinite(fin) ? Math.max(1, Math.round((fin - debut) / 60000)) : null,
     par: paul, client: s.client_nom || 'Le client',
     repliques: (s.repliques || []).map((r) => ({ n: r.n, qui: r.qui === 'client' ? 'client' : 'equipe', texte: r.texte, t: r.t || null })),
     resume: s.resume || null, ressenti: s.ressenti || null, raisonnement: s.raisonnement || [], pour_mandataires: s.pour_mandataires || null,
@@ -55,7 +70,7 @@ export function vueDeLaSeance(s) {
 }
 
 /** La stratégie d'un client, par la clé de sa fiche (`twenty:clients:<id>` ou `client:<id>`). */
-export function strategieDuClient(cle, { nom = null } = {}) {
+export function strategieDuClient(cle, { nom = null, id = null } = {}) {
   const c = String(cle || '');
   let twentyId = null;
   let demandes = [];
@@ -67,9 +82,11 @@ export function strategieDuClient(cle, { nom = null } = {}) {
     demandes = [c.slice(7)];
     twentyId = d?.twenty_id || null;
     nom = nom || d?.client_nom || null;
-  } else return { ok: true, seance: null, autres: 0 };
+  } else return { ok: true, seance: null, autres: 0, appels: [] };
   const l = seancesDe(Records.list('SeanceVisio'), { twentyId, demandes, nom });
-  return { ok: true, seance: l[0] ? vueDeLaSeance(l[0]) : null, autres: Math.max(0, l.length - 1) };
+  // Tous ses appels en liste (le plus récent d'abord) ; `id` choisit celui qu'on ouvre, sinon le plus récent.
+  const vu = (id && l.find((x) => x.id === id)) || l[0] || null;
+  return { ok: true, seance: vu ? vueDeLaSeance(vu) : null, autres: Math.max(0, l.length - 1), appels: l.map(ligneDAppel) };
 }
 
 /** Pour les cartes de Nos clients : id de Twenty, ou `nom:<nom normé>`, → sa dernière stratégie (la plus récente gagne). */

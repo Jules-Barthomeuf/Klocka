@@ -80,11 +80,15 @@
   // La sorte de visio (29 nov. 2026, Jules : « pas forcément que le questionnaire de découverte ; ça doit servir aux autres
   // quand ils présentent des projets à un client ») : « decouverte » (le questionnaire suivi en direct) ou « presentation »
   // (la transcription seule ; après, l'avis du client sur chaque projet). Gardée d'une visio à l'autre.
-  let typeVisio = "decouverte";
+  // L'enregistrement simple d'abord (14 déc. 2026, Jules : « il faut que ce soit plus simple ») : un clic, rien pendant
+  // l'appel, la transcription rangée sur la fiche du client à la fin. Stratégie et Présentation restent dans le menu.
+  let typeVisio = "enregistrement";
   // La sorte de visio de départ, réglée dans la roue de l'extension (« Visio de départ ») ; Découverte sinon.
-  let typeDefaut = "decouverte";
+  let typeDefaut = "enregistrement";
   let menuType = false;
   const presentation = () => (seance?.type || typeVisio) === "presentation";
+  const simple = () => (seance?.type || typeVisio) === "enregistrement";
+  const TYPES_VISIO = ["decouverte", "presentation", "enregistrement"];
   const voixDuSon = () => (son === "casque" ? ["paul", "client"] : ["salle"]);
   const etatVoix = { paul: null, client: null, ressenti: null };
   let clientNom = "";
@@ -246,6 +250,7 @@
       if (port && voixOuvertes.includes(String(m.qui)) && typeof m.b64 === "string") port.postMessage({ quoi: "son", qui: String(m.qui), b64: m.b64 });
     } else if (m.quoi === "pistes") {
       pistes.paul = m.paul || 0; pistes.client = m.client || 0; pistes.salle = m.salle || 0;
+      suivreConnexions(m.connexions);
       majVoix();
     } else if (m.quoi === "test") { test.refuse = !m.ok; test.raison = m.raison || null; console.info("[Klocka visio] test du micro refusé :", m.raison || "?"); majTest(); }
     else if (m.quoi === "test-etape") { test.etape = m.etape; if (m.etat) test.etat = m.etat; console.info("[Klocka visio] test du micro :", m.etape, m.etat || "", m.pistes || ""); majTest(); }
@@ -467,6 +472,8 @@
       ordre("demarrer", { voix: voixOuvertes });
       enregistreDepuis = Date.now();
       phase = "enregistre";
+      // L'enregistrement simple : le panneau se range tout de suite en pastille (le point rouge et la durée).
+      if (simple()) { reduit = true; connecteVu = false; }
       await garder();
     } catch (e) { erreur = e.message; if (phase === "prepare") phase = "pret"; }
     dessiner();
@@ -491,6 +498,7 @@
 
   /** « Terminer et valider » : le son se coupe, le chat s'ouvre, l'assistant relit tout et prépare la suite. */
   async function terminer() {
+    if (simple()) return terminerSimple();
     couperSon();
     phase = "apres";
     apres = apresVide();
@@ -501,6 +509,54 @@
     for (let i = 0; envoiEnCours && i < 40; i += 1) await new Promise((ok) => setTimeout(ok, 250));
     await preparer();
   }
+
+  /**
+   * La fin d'un enregistrement simple : les derniers mots partent, la séance est rangée sur la fiche du client (sans IA,
+   * sans validation). La transcription était déjà sur Klocka au fil de l'appel.
+   */
+  let enRangement = false;
+  async function terminerSimple() {
+    if (enRangement || !seance) return;
+    enRangement = true;
+    couperSon();
+    phase = "range";
+    dessiner();
+    try {
+      await new Promise((ok) => setTimeout(ok, 2500));
+      toutDecouper();
+      for (let i = 0; envoiEnCours && i < 40; i += 1) await new Promise((ok) => setTimeout(ok, 250));
+      const r = await appel(`/api/visio/seances/${seance.id}/terminer`, "POST", { repliques: aEnvoyer.map(({ n, qui, texte, t }) => ({ n, qui, texte, t })) });
+      aEnvoyer = [];
+      seance = r.seance;
+      phase = "recu";
+      await api.storage.local.remove(CLE);
+    } catch (e) {
+      // Rien d'entendu : la séance est close côté Klocka ; on repart d'un écran neuf, l'erreur dite.
+      if (/rien n'a été entendu/i.test(e.message)) { await api.storage.local.remove(CLE); nouvelle(); }
+      else phase = "pause";
+      erreur = e.message;
+    } finally { enRangement = false; }
+    reduit = false;
+    dessiner();
+  }
+
+  // Meet quitté : les connexions de la visio se ferment ; après huit secondes sans aucune, l'enregistrement simple se range
+  // seul. Une page fermée ou rechargée en plein appel range aussi (le fond de l'extension fait l'envoi).
+  let connecteVu = false;
+  let sansConnexionDepuis = 0;
+  function suivreConnexions(n) {
+    if (typeof n !== "number" || !simple() || phase !== "enregistre") return;
+    if (n > 0) { connecteVu = true; sansConnexionDepuis = 0; return; }
+    if (!connecteVu) return;
+    if (!sansConnexionDepuis) sansConnexionDepuis = Date.now();
+    else if (Date.now() - sansConnexionDepuis > 8000) { sansConnexionDepuis = 0; terminerSimple(); }
+  }
+  window.addEventListener("pagehide", () => {
+    if (!simple() || !seance || (phase !== "enregistre" && phase !== "pause")) return;
+    toutDecouper();
+    const repliques = aEnvoyer.map(({ n, qui, texte, t }) => ({ n, qui, texte, t }));
+    try { api.runtime.sendMessage({ quoi: "visio:api", chemin: `/api/visio/seances/${seance.id}/terminer`, methode: "POST", corps: { repliques } }); } catch { /* la page s'en va */ }
+  });
 
   async function preparer() {
     apres.echec = null;
@@ -686,7 +742,7 @@
   api.storage.local.get("apparence").then((x) => poserApparence(x.apparence)).catch(() => {});
   api.storage.onChanged.addListener((c) => {
     if (c.apparence) poserApparence(c.apparence.newValue);
-    if (c.visio_type_defaut) { typeDefaut = c.visio_type_defaut.newValue === "presentation" ? "presentation" : "decouverte"; if (phase === "pret" && !seance) { typeVisio = typeDefaut; dessiner(); } }
+    if (c.visio_type_defaut) { typeDefaut = TYPES_VISIO.includes(c.visio_type_defaut.newValue) ? c.visio_type_defaut.newValue : "enregistrement"; if (phase === "pret" && !seance) { typeVisio = typeDefaut; dessiner(); } }
   });
 
   function el(tag, attrs = {}, ...enfants) {
@@ -1178,6 +1234,13 @@
     const bouton = (libelle, faire, { principal = false, desactive = false, avant = null, apres: fin = null } = {}) =>
       el("button", { type: "button", classe: principal ? "principal" : "secondaire", disabled: desactive, onclick: faire }, avant, libelle, fin);
     const suite = icone(CHEVRON, 16, 2);
+    if (simple()) {
+      if (phase === "pret") return [bouton("Annuler", () => { visible = false; dessiner(); }), bouton("Enregistrer", demarrer, { principal: true, avant: el("span", { classe: "point-rec" }) })];
+      if (phase === "enregistre") return [bouton("Terminer", terminer, { principal: true })];
+      if (phase === "pause") return [bouton("Reprendre", demarrer), bouton("Terminer", terminer, { principal: true })];
+      if (phase === "range") return [bouton("Je range sur sa fiche…", () => {}, { principal: true, desactive: true })];
+      return [];
+    }
     if (phase === "pret") return [bouton("Annuler", () => { visible = false; dessiner(); }), bouton(essaiJoue ? "Lancer l'essai" : "Démarrer l'enregistrement", demarrer, { principal: true, desactive: !Q, apres: suite })];
     if (phase === "prepare") return [bouton("Je prépare l'appel d'essai…", () => {}, { principal: true, desactive: true })];
     if (phase === "enregistre") return [bouton("Pause", pause), bouton("Terminer et valider", terminer, { principal: true, apres: suite })];
@@ -1318,7 +1381,7 @@
         : hamburger),
       // « Klocka › Découverte » (ou Présentation) avant l'appel, « Klocka › le client » ensuite ; Klocka ramène à l'accueil.
       el("div", { classe: "centre fil-titre" }, el("button", { type: "button", classe: "fil-a", title: "Revenir à l'accueil de l'extension", onclick: revenirAuxModes }, "Klocka"), icone("m9 18 6-6-6-6", 14, 1.8),
-        el("span", { classe: "fil-b" }, phase === "pret" || phase === "prepare" ? (presentation() ? "Présentation" : "Stratégie") : (clientNom || seance?.client_nom || "Visio"))),
+        el("span", { classe: "fil-b" }, phase === "pret" || phase === "prepare" ? (simple() ? "Enregistrer" : presentation() ? "Présentation" : "Stratégie") : (clientNom || seance?.client_nom || "Visio"))),
       el("div", { classe: "outils" },
         // L'essai, à droite de la barre (30 nov. 2026, Jules : « le mode essai, un truc comme Sorte de visio mais à droite ;
         // on clique dessus et ça lance ») : un clic joue l'appel tout seul, sans micro, dans la sorte de visio choisie.
@@ -1338,7 +1401,28 @@
     // jamais être envoyé sur une adresse locale. En ligne ou local se règle dans la roue de l'extension, chez Jules.
 
     let enfants;
-    if (phase === "pret" || phase === "prepare") {
+    const nomClient = clientNom || seance?.client_nom || "";
+    if (simple() && phase === "pret") {
+      enfants = [tete, el("div", { classe: "corps avant-appel" }, el("div", { classe: "milieu" },
+        ...alertes,
+        champClient(),
+        el("p", { classe: "aide centre" }, "Un clic : j'enregistre l'appel, puis je range la transcription sur la fiche du client. Rien d'autre."))),
+        el("footer", { classe: "pied" }, pied())];
+    } else if (simple() && (phase === "enregistre" || phase === "pause" || phase === "range")) {
+      enfants = [tete,
+        el("div", { classe: "haut" }, ...alertes,
+          el("div", { classe: "ligne-appel" }, el("span", { classe: "nom-appel" }, nomClient || "Client à nommer"),
+            el("span", { classe: "chrono" }, el("span", { classe: `point-rec${phase !== "enregistre" ? " arrete" : ""}` }), el("span", { classe: "temps" }, phase === "pause" ? `En pause · ${mm(duree())}` : mm(duree())))),
+          el("p", { classe: "etat-son" }, phase === "range" ? "Je range la transcription sur sa fiche…" : etatTranscription()),
+          el("p", { classe: "aide" }, "Partage ton écran, ferme ce panneau : l'enregistrement continue. À la fin de Meet, je range tout seul.")),
+        el("div", { classe: "corps pendant plein" }, el("div", { classe: "transcription grande", "aria-live": "polite" })),
+        el("footer", { classe: "pied" }, pied())];
+    } else if (simple() && phase === "recu") {
+      enfants = [tete, el("div", { classe: "corps avant-appel" }, el("div", { classe: "milieu" },
+        el("p", { classe: "rangee" }, icone(COCHE, 18, 2.2), nomClient ? `Rangé sur la fiche de ${nomClient}` : "Rangé dans Klocka"),
+        el("p", { classe: "aide centre" }, nomClient ? "La transcription complète est dans l'onglet Appels de sa fiche." : "Sans client nommé, l'appel n'est rattaché à aucune fiche."))),
+        el("footer", { classe: "pied" }, el("button", { type: "button", classe: "secondaire", onclick: () => { visible = false; dessiner(); } }, "Fermer"), el("button", { type: "button", classe: "principal", onclick: () => { nouvelle(); dessiner(); } }, "Nouvel appel"))];
+    } else if (phase === "pret" || phase === "prepare") {
       enfants = [tete, el("div", { classe: "corps avant-appel" }, el("div", { classe: "milieu" },
         ...alertes,
         // Plus de grand titre (6 déc. 2026, Jules) : le fil « Klocka › Découverte » le dit.
@@ -1382,6 +1466,7 @@
           // dans la barre du haut ») : un clic lance l'appel joué tout seul, dans la sorte de visio choisie.
           el("div", { classe: "titre-menu" }, el("span", {}, "Sorte de visio"),
             ESSAI ? null : el("button", { type: "button", classe: "essai-menu", title: "L'appel se joue tout seul, sans micro ; rien ne part au OK", onclick: () => { essaiJoue = true; menuType = false; demarrer(); } }, icone(ESSAI_ICONE, 14, 1.8), "Essai")),
+          choix("enregistrement", PRESENTATION, "Enregistrer l'appel", "Un clic : la transcription de l'appel, rangée sur la fiche du client ; rien d'autre"),
           choix("decouverte", QUESTIONNAIRE, "Appel de stratégie", "Client signé : ses doutes, ses craintes, les projets qu'il veut ou non ; les questions cochées pendant l'appel"),
           choix("presentation", PRESENTATION, "Présentation client", "L'avis du client sur chaque projet montré")));
     }
@@ -1400,7 +1485,7 @@
     const qui = clientNom || seance?.client_nom || "Visio";
     pastille.replaceChildren(
       phase === "enregistre" ? el("span", { classe: "point-rec" }) : null,
-      phase === "apres" ? ` ${qui} · fiche à valider` : phase === "recu" ? ` ${qui} · rangé` : presentation() ? ` ${qui}${phase === "enregistre" || phase === "pause" ? ` · ${mm(duree())}` : ""}` : ` ${qui} · ${nets()}/${indispensables().length}${phase === "enregistre" || phase === "pause" ? ` · ${mm(duree())}` : ""}`);
+      phase === "apres" ? ` ${qui} · fiche à valider` : phase === "recu" ? ` ${qui} · rangé` : simple() ? ` ${qui === "Visio" ? "Enregistrement" : qui}${phase === "enregistre" || phase === "pause" ? ` · ${mm(duree())}` : ""}` : presentation() ? ` ${qui}${phase === "enregistre" || phase === "pause" ? ` · ${mm(duree())}` : ""}` : ` ${qui} · ${nets()}/${indispensables().length}${phase === "enregistre" || phase === "pause" ? ` · ${mm(duree())}` : ""}`);
   }
   pastille.addEventListener("click", () => { reduit = false; dessiner(); });
   setInterval(() => { if (visible && reduit) majPastille(); }, 1000);
@@ -1472,7 +1557,7 @@
   async function ouvrir(demande = {}) {
     // Depuis l'accueil de l'extension (6 déc. 2026) : la sorte de visio choisie, le client nommé dans la saisie.
     if (!seance && phase === "pret") {
-      if (demande.type === "decouverte" || demande.type === "presentation") typeVisio = demande.type;
+      if (TYPES_VISIO.includes(demande.type)) typeVisio = demande.type;
       if (demande.client) { clientNom = String(demande.client).trim().slice(0, 120); clientId = null; clientEmail = null; }
     }
     const dejaLa = visible && !reduit && !accueilPage;
@@ -1507,7 +1592,7 @@
 
   (async () => {
     const lu = await api.storage.local.get(["visio_place", "visio_son", "visio_type_defaut", CLE]);
-    if (lu.visio_type_defaut === "presentation") { typeDefaut = "presentation"; typeVisio = "presentation"; }
+    if (TYPES_VISIO.includes(lu.visio_type_defaut)) { typeDefaut = lu.visio_type_defaut; typeVisio = lu.visio_type_defaut; }
     place = lu.visio_place || null;
     const garde = lu[CLE];
     const lancerJoue = async () => {
@@ -1526,7 +1611,7 @@
       clientNom = seance.client_nom || "";
       clientId = seance.client_id || null;
       if (seance.type) typeVisio = seance.type;
-      if (seance.etat === "abandonnee") { nouvelle(); return; }
+      if (seance.etat === "abandonnee" || seance.etat === "rangee") { nouvelle(); return; }
       if (seance.etat === "en_cours") phase = "pause";
       else if (seance.etat === "validee") { phase = "recu"; apres.recu = seance.recu || []; }
       else { phase = "apres"; if (seance.etat === "a_valider") preparerActions(); }
@@ -1748,6 +1833,9 @@
     .chrono { flex: none; display: inline-flex; align-items: center; gap: 10px; font-size: 15px; color: var(--encre); }
     .point-rec { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--alerte); transition: box-shadow .15s; animation: clignote 1.6s ease-in-out infinite; }
     .point-rec.arrete { background: var(--brume); animation: none; }
+    .rangee { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 28px 12px 6px; font-size: 17px; color: var(--encre); text-align: center; }
+    .rangee svg { color: var(--vert); flex: none; }
+    .principal .point-rec { background: currentColor; animation: none; }
     @keyframes clignote { 50% { opacity: .45; } }
     .etat-son { min-height: 0; font-size: 12.5px; color: var(--ambre); margin: 6px 2px 0; }
     .etat-son:empty { display: none; }

@@ -342,8 +342,8 @@ export function ResumeAvisGoogle({ avis, url = null }) {
           {avis.repartition.map((r) => (
             <div key={r.etoiles} className="flex items-center gap-3">
               <span className="w-2.5 text-[13.5px] text-ardoise" style={{ fontVariantNumeric: "tabular-nums" }}>{r.etoiles}</span>
-              <span className="h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-encre/10">
-                <span className="block h-full rounded-full bg-or" style={{ width: `${Math.max(r.avis ? 3 : 0, (r.avis / max) * 100)}%` }} />
+              <span className="k-barre-rail h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-encre/10">
+                <span className="k-barre block h-full rounded-full bg-or" style={{ width: `${Math.max(r.avis ? 3 : 0, (r.avis / max) * 100)}%` }} />
               </span>
             </div>
           ))}

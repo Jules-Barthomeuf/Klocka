@@ -246,6 +246,17 @@ export function monterMarche(app) {
     ok(res, { resultat: r.resultat });
   }));
 
+  // La zone du résidentiel choisie dans l'éditeur (15 déc. 2026, Jules) : un quartier de la ville du projet ou une
+  // commune, lue chez Le Figaro. Rien n'est écrit ici : l'éditeur range le résultat sur le projet (residentiel_zone).
+  app.get('/api/projects/:id/residentiel-zone', wrap(async (req, res) => {
+    if (currentUser(req)?.role !== 'admin') return res.status(403).json({ error: 'Réservé à l\'équipe Klocka.' });
+    const projet = Records.get('Project', req.params.id);
+    if (!projet) return res.status(404).json({ error: 'Projet introuvable' });
+    const r = await (await import('../residentiel-zone.js')).residentielDeZone(projet, req.query.zone);
+    if (!r.ok) return res.status(400).json({ error: r.error });
+    ok(res, r.zone);
+  }));
+
   // Les chiffres du secteur d'un projet : agglomération, centre-ville,
   // résidentiel, rue, flux. Lus pour le client comme pour l'équipe ; le calcul
   // tourne en arrière-plan et la page repasse tant que `en_cours` est vrai.

@@ -364,3 +364,8 @@ body.carte-ff .entete { border-bottom-color: transparent; }
 .afaire-textes { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .afaire-titre { font-size: 14px; line-height: 1.4; color: var(--encre); }
 .en-retard { color: var(--alerte); }
+
+/* Le menu des mails types, sous le mail ouvert (15 déc. 2026) : une pilule grise, comme les autres contrôles. */
+.lieu .mails-types { flex: none; height: 30px; max-width: 150px; padding: 0 26px 0 12px; border: 0; border-radius: 999px; background: var(--ctl) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center; color: var(--encre); font: inherit; font-size: 13px; cursor: pointer; appearance: none; -webkit-appearance: none; }
+.lieu .mails-types:hover { background-color: var(--seg-on); }
+.lieu .mails-types option { color: initial; background: initial; }

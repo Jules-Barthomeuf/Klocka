@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { presenter } from "@/lib/presentation";
 import { createPageUrl } from "@/utils";
-import { Eye, Loader2, PencilLine, Presentation, RefreshCw, Sparkles } from "lucide-react";
+import { Eye, Loader2, PencilLine, Presentation } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { useLancerAgentProjet } from "@/components/projet/AgentProjet";
 import ProjetContent from "@/components/projet/ProjetContent";
@@ -17,30 +17,15 @@ const BOUTON = "inline-flex h-9 items-center gap-2 rounded-full border border-bo
 
 
 /**
- * Sans projet : ce qu'est l'étape, et le geste qui le crée. Au style des écrans du dossier (2 déc. 2026, Jules :
- * « redesign la page Le projet n'est pas encore créé ») : centré, une carte pleine, le bouton en pervenche, et les trois
- * temps du projet (créé depuis l'analyse, suit le dossier, vu par le client).
+ * Sans projet : le titre et le geste qui le crée, centrés (2 déc. 2026). Les trois cartes « Créé depuis l'analyse », « Il
+ * suit le dossier », « Le client le voit » retirées le 15 déc. 2026 (Jules : « enlève »).
  */
-const TEMPS = [
-  [Sparkles, "Créé depuis l'analyse", "Photos, chiffres, bail, marché : l'agent remplit la page avec ce que le dossier sait."],
-  [RefreshCw, "Il suit le dossier", "Une pièce lue, une case corrigée : le projet se met à jour seul."],
-  [Eye, "Le client le voit", "C'est la page qu'on lui envoie ; ce que tu changes pour lui reste tel quel."],
-];
 function SansProjet({ dossier, onRefresh, apercu }) {
   const agent = useLancerAgentProjet(dossier, { onFini: onRefresh });
   return (
     <div className="k-entree mx-auto flex w-full max-w-[860px] flex-col items-center gap-8 pt-6 text-center">
       <div className="flex flex-col items-center gap-2">
         <h2 className="m-0 text-[24px] font-normal leading-[1.2] tracking-[-0.01em] text-encre">Le projet n'est pas encore créé</h2>
-      </div>
-      <div className="grid w-full gap-3 text-left md:grid-cols-3">
-        {TEMPS.map(([Icone, titre, texte]) => (
-          <div key={titre} className="k-carte-fond flex flex-col gap-2 rounded-[16px] px-5 py-4">
-            <span className="grid h-9 w-9 place-items-center rounded-full bg-barre text-pervenche"><Icone className="h-4 w-4" strokeWidth={1.8} /></span>
-            <span className="text-[15px] text-encre">{titre}</span>
-            <span className="text-[13.5px] leading-[1.5] text-craie">{texte}</span>
-          </div>
-        ))}
       </div>
       <div className="flex flex-col items-center gap-2">
         <button type="button" data-pilote="creer-projet" onClick={agent.lancer} disabled={apercu || agent.enCours}

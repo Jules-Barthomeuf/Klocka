@@ -3,8 +3,10 @@
 // 16 au 22 novembre inclus » ; « fais un système pour que chaque dimanche ça calcule si le record a été battu »).
 //
 // Une semaine : du lundi au dimanche, à l'heure de Paris, par le jour où la fiche est arrivée (`recu_le`). Une fiche :
-// un bien de la Mémoire venu d'un transfert à sourcing@, de la veille des boîtes, de WhatsApp, ou un dossier né d'une
-// fiche. Ne comptent pas : les biens évoqués au téléphone, les annonces, les copies d'un dossier supprimé ou abandonné.
+// tout bien de la Mémoire qui n'est pas une annonce, ce que la page Mémoire montre en fiches (15 déc. 2026, Jules : « les
+// fiches dans la Mémoire, je veux aussi que tu les mettes dans Fiches, dans Statistiques, dans le Dashboard ») : transfert
+// à sourcing@, veille des boîtes, WhatsApp, Drive, dossier (même supprimé ou abandonné ensuite : sa ligne ne sort plus du
+// compte), bien évoqué au téléphone, ligne ajoutée dans Propriétés Klocka. Ne comptent pas : les annonces Equimmox.
 // La même adresse (ou, sans adresse, la même ville au même prix et à la même surface) revenue par un autre envoi ne
 // compte qu'une fois par semaine ; les lots d'un même envoi comptent chacun.
 // Elle revient à qui l'a envoyée : le collègue qui l'a transférée, le titulaire de la boîte où elle est arrivée, le
@@ -20,7 +22,7 @@ import { commercesLoues } from '../deal/commerces.js';
 const CLE = 'record.memoire';
 const min = (e) => String(e || '').trim().toLowerCase();
 const COMMUNES = () => new Set([(process.env.AK_COMPTE || 'sourcing@klocka.immo').trim().toLowerCase()]);
-const ORIGINES_FICHE = new Set(['transfert', 'scraper', 'veille', 'whatsapp', 'dossier', 'drive']);
+const DOSSIERS = new Set(['dossier', 'suppression', 'abandon']);
 
 /** Pure : le lundi (AAAA-MM-JJ) de la semaine d'un jour AAAA-MM-JJ. */
 export function lundiDe(jour) {
@@ -52,9 +54,11 @@ export function quiDuBien(b, { mails = new Map(), deals = new Map(), estEquipe =
     if (COMMUNES().has(boite)) return deDuMail || min(b.par) || null;
     return boite && estEquipe(boite) ? boite : deDuMail;
   }
-  if (b.origine === 'dossier') {
+  // Un dossier, aussi une fois supprimé ou abandonné : qui l'a transféré, pas qui l'a supprimé (`par` à défaut seulement).
+  if (DOSSIERS.has(b.origine)) {
     const d = b.deal_id ? deals.get(b.deal_id) : null;
-    return min(d?.source_mail?.transfere_par) || deDuMail || min(d?.responsable_email) || (estEquipe(min(d?.created_by)) ? min(d?.created_by) : null) || min(b.par) || null;
+    return min(d?.source_mail?.transfere_par) || deDuMail || min(d?.responsable_email) || (estEquipe(min(d?.created_by)) ? min(d?.created_by) : null)
+      || (boite && estEquipe(boite) && !COMMUNES().has(boite) ? boite : null) || min(b.par) || null;
   }
   return min(b.par) || null;
 }
@@ -71,7 +75,7 @@ export function lignesFiches(biens = [], ctx = {}) {
   const vus = new Map();
   const tries = [...biens].sort((a, b) => String(a.recu_le || a.created_date || '').localeCompare(String(b.recu_le || b.created_date || '')));
   for (const b of tries) {
-    if (b.supprime_le || estAnnonce(b) || !ORIGINES_FICHE.has(b.origine)) continue;
+    if (b.supprime_le || estAnnonce(b)) continue;
     const jour = jourParis(jourIso(b.recu_le) || b.created_date);
     const semaine = jour ? lundiDe(jour) : null;
     if (!semaine) continue;

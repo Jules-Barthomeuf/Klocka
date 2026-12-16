@@ -15,6 +15,9 @@ const BANCAIRE = /^(fais|cree|prepare|lance)( moi)? (le dossier bancaire|la pres
 const DATA_ROOM = /^(mets|range|envoie|ajoute|verse|rentre|depose)( moi)?( ces| les| la| cette| ce)?( documents?| pieces?( jointes?)?| pj| fichiers?| bail| diagnostics?)? (dans|a|sur) (la )?data ?room( du dossier)?$/;
 const QUAND_MEME = /^cree le quand meme$/;
 const AUSSI = { 'aussi dans la liste d appels': 'appels', 'aussi dans le crm': 'crm' };
+// La LOI vérifiée à l'écran (15 déc. 2026, Jules) : proposé après le mail type au notaire (« Oui, montrez-moi »), ou demandé.
+const VERIF_LOI = /^(verifie(z)?|montre(z)?|regarde(z)?)( moi)? (la loi|l offre|l apport et le taux|le taux et l apport)( dans la loi| de la loi| dans l offre| de l offre)?$/;
+const OUI_LOI = /^(oui|oui montre(z)? moi|montre(z)? moi|vas y|allez y|oui vas y|oui allez y|ok|oui stp|oui svp)$/;
 
 /** Pure : ce que la dernière réponse de l'écran a laissé pour la suite (son dossier, son agent). */
 export function derniereMission(historique = []) {
@@ -31,6 +34,13 @@ export function demandeDirecte(texte, { canal = null, dossier = null, historique
     if (PREANALYSE.test(t)) return { name: 'rentrer_preanalyse', input: {} };
     if (DATA_ROOM.test(t)) { const d = (dossier?.biens || []).filter((b) => b.deal_id); return d.length === 1 && !dossier.devines ? { name: 'ranger_piece_jointe', input: { deal_id: d[0].deal_id } } : null; }
     if (QUAND_MEME.test(t) && /quand_meme/.test(apres || '')) return { name: 'rentrer_preanalyse', input: { quand_meme: true } };
+    const proposee = /verifier_loi/.test(apres || '');
+    if (proposee && /^(non|non merci|pas besoin)$/.test(t)) return { dire: "D'accord. Relisez quand même l'apport et le taux dans la LOI avant d'envoyer." };
+    if (VERIF_LOI.test(t) || (proposee && OUI_LOI.test(t))) {
+      const d = (dossier?.biens || []).filter((b) => b.deal_id);
+      return d.length === 1 && !dossier.devines ? { name: 'comparer_a_l_offre', input: { deal_id: d[0].deal_id, verifier: true } }
+        : { dire: d.length ? `Ce fil parle de plusieurs biens (${d.map((b) => b.nom).filter(Boolean).join(', ')}) : dites-moi lequel, par exemple « vérifie la LOI de ${d[0].nom || 'ce dossier'} ».` : "Je ne retrouve pas le dossier de ce mail dans Klocka : ouvrez son offre dans le dossier et relisez l'apport et le taux." };
+    }
   }
   // La suite d'un agent ajouté (9 déc. 2026) : la priorité, et la recherche de son numéro.
   const aPrioriser = /agence_id=([0-9a-f-]{36})/.exec(apres || '')?.[1];

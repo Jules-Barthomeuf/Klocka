@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router-dom";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
+import ParametresCrm from "@/components/crm/ParametresCrm";
 import { ArrowDown, ArrowLeft, ArrowLeftRight, ArrowRight, ArrowUp, Briefcase, Building, CalendarDays, Check, ChevronDown, ChevronRight, ChevronUp, ChevronsLeft, ChevronsRight, CircleUser, Columns3, Copy, Download, ExternalLink, EyeOff, FileText, Handshake, ListFilter, Loader2, Lock, Maximize2, Megaphone, Minimize2, Minus, Moon, MoreHorizontal, PanelLeft, Paperclip, Pencil, Phone, Plus, Rows3, Search, Send, Settings2, Sun, Target, Trash2, UserCheck, Users, X } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/avis";
@@ -1386,6 +1387,7 @@ export default function CrmTwenty() {
   const [espaceChoisi, setEspaceChoisi] = useState(() => lireLocal(`crm-espace-${ESPACE() || "equipe"}`, null));
   const [panneauReplie, setPanneauReplie] = useState(() => lireLocal("crm-panneau-replie", false));
   const [choixEspace, setChoixEspace] = useState(false);
+  const [parametres, setParametres] = useState(false);
   const [glisse, setGlisse] = useState(null);
   // Une ligne glissée (30 nov. 2026, Jules : « déplacer une ligne en drag and drop vers un autre tableau ») : lâchée sur une
   // page de la barre, elle change de tableau (« Déplacer vers ») ; sur un autre groupe, elle change de groupe.
@@ -1509,7 +1511,9 @@ export default function CrmTwenty() {
     return out;
   }, [liste.data]);
   const total = liste.data?.pages[0]?.total;
-  const colonnesVue = (vue?.colonnes || []).filter((n) => !COLONNES_CACHEES[objet.singulier]?.includes(n)).map((n) => objet.champs.find((c) => c.nom === n)).filter(Boolean);
+  // Les colonnes masquées pour tout le monde dans les Paramètres (15 déc. 2026) s'ajoutent à celles du code.
+  const masqueesTableau = new Set(objet ? [...(COLONNES_CACHEES[objet.singulier] || []), ...(barre.data?.colonnes_masquees?.[objet.singulier] || [])].filter((n) => n !== objet.principal) : []);
+  const colonnesVue = (vue?.colonnes || []).filter((n) => !masqueesTableau.has(n)).map((n) => objet.champs.find((c) => c.nom === n)).filter(Boolean);
   const plein = objet?.niveau === "plein";
   const relire = () => queryClient.invalidateQueries({ queryKey: ["crm-page", objet?.singulier] });
   const ajouter = useMutation({
@@ -1517,6 +1521,18 @@ export default function CrmTwenty() {
     mutationFn: () => req("POST", `${API}/${objet.singulier}`, { body: { nom: "", valeurs: (() => { const g = champGroupe || (sansGroupes ? champsGroupe.find((c) => c.nom === "groupe") : null); return g?.options?.[0] ? { [g.nom]: g.options[0].valeur } : {}; })() } }),
     onSuccess: (r) => { relire(); aller({ f: r.fiche.id, ft: null }); },
     onError: (e) => toast.error(e?.message || "Création refusée"),
+  });
+  // Une colonne masquée (ou remontrée) pour tout le monde, depuis les Paramètres : à l'écran tout de suite, puis gardée.
+  const masquer = useMutation({
+    mutationFn: (corps) => base44.request("POST", "/api/crm/ecran-colonnes", { body: corps }),
+    onMutate: ({ tableau, colonne, masquee }) => queryClient.setQueryData(cleBarreCrm(), (d) => {
+      if (!d) return d;
+      const liste = new Set(d.colonnes_masquees?.[tableau] || []);
+      if (masquee) liste.add(colonne); else liste.delete(colonne);
+      return { ...d, colonnes_masquees: { ...(d.colonnes_masquees || {}), [tableau]: [...liste] } };
+    }),
+    onSuccess: (r) => queryClient.setQueryData(cleBarreCrm(), (d) => (d ? { ...d, colonnes_masquees: r.colonnes_masquees } : d)),
+    onError: (e) => { toast.error(e?.message || "Colonne non enregistrée"); queryClient.invalidateQueries({ queryKey: ["crm-barre"] }); },
   });
   // L'ordre et les colonnes de la vue, changés depuis l'en-tête : à l'écran tout de suite, puis dans Twenty.
   const poserColonnes = useMutation({
@@ -1713,7 +1729,7 @@ export default function CrmTwenty() {
     poserColonnes.mutate(cols);
   };
   const retirerColonne = (c) => vue && poserColonnes.mutate((vue.colonnes || []).filter((n) => n !== c.nom));
-  const colonnesAjoutables = objet && vue ? objet.champs.filter((c) => !(vue.colonnes || []).includes(c.nom) && !COLONNES_CACHEES[objet.singulier]?.includes(c.nom)) : [];
+  const colonnesAjoutables = objet && vue ? objet.champs.filter((c) => !(vue.colonnes || []).includes(c.nom) && !masqueesTableau.has(c.nom)) : [];
   const toutesReglees = colonnes.length > 0 && colonnes.every((c) => reglageDe(c).largeur);
   const largeurMini = 40 + colonnes.reduce((s, c, i) => s + largeurDe(c, i), 0) + (colonnesAjoutables.length > 0 && !objet?.local ? 40 : 0);
   // Une ligne neuve naît avec ce que la vue demande (son groupe, « SPOC contient JulesB », un statut filtré) : sans cela, elle
@@ -1946,8 +1962,17 @@ export default function CrmTwenty() {
                 );
               })}
             </div>
+            {/* Les Paramètres (15 déc. 2026, Jules) : les colonnes de chaque tableau, pour tout le monde, et les accès de chacun. */}
+            {barre.data?.parametres && (
+              <div className="flex-none border-t border-divider py-3 max-md:hidden">
+                <button type="button" onClick={() => setParametres(true)} className="flex h-9 w-full items-center gap-2.5 rounded-[12px] px-3 text-left text-[15px] text-craie transition-colors hover:bg-ctl hover:text-encre" style={{ background: "transparent" }}>
+                  <Settings2 className="h-4 w-4 flex-none text-ardoise" strokeWidth={1.7} />Paramètres
+                </button>
+              </div>
+            )}
           </nav>
         )}
+        {parametres && <ParametresCrm courant={objet?.singulier || null} dossiers={barre.data?.dossiers || []} masquees={barre.data?.colonnes_masquees || {}} onMasquer={(tableau, colonne, masquee) => masquer.mutate({ tableau, colonne, masquee })} onFermer={() => setParametres(false)} />}
 
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
           {objet && !objet.local && (
@@ -1966,7 +1991,7 @@ export default function CrmTwenty() {
                 )}
                 {menuNouveau && (
                   <Flottant ancre={boutonNouveau.current} onFermer={() => setMenuNouveau(false)} largeur={240}>
-                    <a href={avecEspace(`${API}/${objet.singulier}/export?${new URLSearchParams({ q, ...(triVu ? { tri: triVu.champ, sens: triVu.sens } : {}), filtres: JSON.stringify(tousFiltres), colonnes: (vue?.colonnes || []).join(",") })}`)}
+                    <a href={avecEspace(`${API}/${objet.singulier}/export?${new URLSearchParams({ q, ...(triVu ? { tri: triVu.champ, sens: triVu.sens } : {}), filtres: JSON.stringify(tousFiltres), colonnes: colonnesVue.map((c) => c.nom).join(",") })}`)}
                       onClick={() => setMenuNouveau(false)} className={`${ligneMenu} flex items-center gap-2`}><Download className="h-3.5 w-3.5" />Exporter en CSV</a>
                     {vue && <button type="button" onClick={() => { setMenuNouveau(false); setReglerVue(true); }} className={`${ligneMenu} flex items-center gap-2`} style={{ background: "transparent" }}><Columns3 className="h-3.5 w-3.5" />Vue et colonnes</button>}
                   </Flottant>

@@ -10,7 +10,7 @@ import { useReponsesFeedback } from "@/lib/reponses-feedback";
 import { PRESENTATION } from "@/lib/presentation";
 import { ENTREES_DOSSIER, NOUVELLE_BARRE } from "@/lib/barre-dossier";
 import { useEtatBarre } from "@/lib/barre-dossier-etat";
-import BarreEtapesDossier from "@/components/preanalyse/BarreEtapesDossier";
+import BarreEtapesDossier, { LARGEUR_BARRE_REPLIEE, useEtapesRepliees } from "@/components/preanalyse/BarreEtapesDossier";
 import { createPageUrl } from "@/utils";
 import { base44 } from "@/api/base44Client";
 import BottomTabs from "@/components/mobile/BottomTabs";
@@ -60,6 +60,7 @@ import { UserProvider, useUser } from "@/components/providers/UserProvider";
 import VeilleAlx from "@/components/alx/VeilleAlx";
 import AgentProjet from "@/components/projet/AgentProjet";
 import Pilote from "@/components/pilote/Pilote";
+import CommandeVocale from "@/components/pilote/CommandeVocale";
 import Signature from "@/components/offres/Signature";
 import AssistantFlottant from "@/components/AssistantFlottant";
 import FeedbackSurvol from "@/components/FeedbackSurvol";
@@ -282,7 +283,9 @@ function LayoutContent({ children, currentPageName }) {
   // Les étapes d'un dossier ouvert sont dans la page, sous son en-tête (même maquette) : la barre du dossier fixe ne reste
   // qu'au projet d'un dossier, où elle compte dans la navigation, 208 px de plus (24 + 184).
   const etapesDansLaPage = dossierCompact && currentPageName === "Analyse";
-  const largeurBarre = dossierCompact && !etapesDansLaPage ? `calc(${largeurRail} + 208px)` : largeurRail;
+  // Repliées, les étapes ne gardent que la place de leur bouton : la page reprend le reste (15 déc. 2026, Jules).
+  const etapesRepliees = useEtapesRepliees();
+  const largeurBarre = dossierCompact && !etapesDansLaPage ? `calc(${largeurRail} + ${etapesRepliees ? LARGEUR_BARRE_REPLIEE : 208}px)` : largeurRail;
   useEffect(() => {
     document.documentElement.style.setProperty("--k-barre-largeur", largeurBarre);
     document.documentElement.style.setProperty("--k-rail-largeur", largeurRail);
@@ -824,7 +827,7 @@ function LayoutContent({ children, currentPageName }) {
         data-zone="fond"
         style={{ "--k-grid-marge": "0px" }}
         className={`k-points k-contenu relative z-10 flex-1 min-w-0 max-w-full max-md:overflow-x-clip ${
-          modoKData ? "" : !hideNavbar ? (barreNue ? `${dossierCompact && !etapesDansLaPage ? (nueOuverte ? "md:pl-[436px]" : railIcones ? "md:pl-[264px]" : "md:pl-[296px]") : nueOuverte ? "md:pl-[228px]" : railIcones ? "md:pl-[56px]" : "md:pl-[88px]"} md:transition-[padding-left] md:duration-500 md:ease-[cubic-bezier(0.22,1,0.36,1)]` : sidebarCollapsed ? "md:pl-[64px] md:transition-[padding-left] md:duration-200" : "md:pl-[228px] md:transition-[padding-left] md:duration-200") : ""
+          modoKData ? "" : !hideNavbar ? (barreNue ? `${dossierCompact && !etapesDansLaPage ? (etapesRepliees ? (nueOuverte ? "md:pl-[300px]" : railIcones ? "md:pl-[128px]" : "md:pl-[160px]") : nueOuverte ? "md:pl-[436px]" : railIcones ? "md:pl-[264px]" : "md:pl-[296px]") : nueOuverte ? "md:pl-[228px]" : railIcones ? "md:pl-[56px]" : "md:pl-[88px]"} md:transition-[padding-left] md:duration-500 md:ease-[cubic-bezier(0.22,1,0.36,1)]` : sidebarCollapsed ? "md:pl-[64px] md:transition-[padding-left] md:duration-200" : "md:pl-[228px] md:transition-[padding-left] md:duration-200") : ""
         } ${
           modoKData
             ? (enCadre ? "" : "pt-[calc(3.5rem+env(safe-area-inset-top))]")
@@ -952,6 +955,8 @@ export default function Layout(props) {
       <AgentProjet />
       {/* L'assistant qui travaille à l'écran, sous les yeux de la personne (7 déc. 2026, Jules). */}
       <Pilote />
+      {/* Option maintenue, on parle : la page ou le projet s'ouvre (16 déc. 2026, Jules). */}
+      <CommandeVocale />
       {/* « Envoyer à Yousign » : qui signe, puis l'extension prépare (8 déc. 2026, Jules). */}
       <Signature />
     </UserProvider>

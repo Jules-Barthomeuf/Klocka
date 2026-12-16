@@ -19,9 +19,11 @@ test('qui a envoyé : le collègue du transfert, le titulaire de la boîte, le r
   assert.equal(R.quiDuBien({ origine: 'scraper', compte: 'paul.dz@klocka.immo' }, { mails, deals }), 'paul.dz@klocka.immo');
   assert.equal(R.quiDuBien({ origine: 'veille', compte: 'sourcing@klocka.immo', mail_recu_id: 'm2' }, { mails, deals }), 'jules.b@klocka.immo');
   assert.equal(R.quiDuBien({ origine: 'dossier', deal_id: 'd1' }, { mails, deals }), 'nora.l@klocka.immo');
+  // Supprimé ensuite : toujours Maxime, qui l'a transféré, pas Jules qui l'a supprimé (15 déc. 2026).
+  assert.equal(R.quiDuBien({ origine: 'suppression', deal_id: 'parti', mail_recu_id: 'm1', compte: 'sourcing@klocka.immo', par: 'jules.b@klocka.immo' }, { mails, deals }), MAX);
 });
 
-test('une semaine du lundi au dimanche : les fiches par personne, sans appels ni annonces, un renvoi une fois, les lots d\'un envoi chacun', () => {
+test('une semaine du lundi au dimanche : toutes les fiches de la Mémoire par personne, sans les annonces, un renvoi une fois, les lots d\'un envoi chacun', () => {
   const b = (o) => ({ id: Math.random().toString(36).slice(2), ...o });
   const biens = [
     // Sept commerces du même immeuble, un seul envoi : sept fiches.
@@ -29,18 +31,21 @@ test('une semaine du lundi au dimanche : les fiches par personne, sans appels ni
     // Le même bien rentré par la veille puis en dossier : une fois.
     b({ origine: 'scraper', compte: MAX, recu_le: '2026-11-18', ville: 'Blagnac', prix: 125000, surface_m2: 30, mail_recu_id: 'm9' }),
     b({ origine: 'dossier', deal_id: 'd1', recu_le: '2026-11-18', ville: 'Blagnac', prix: 125000, surface_m2: 30 }),
-    // Ni appel, ni annonce, ni copie d'un dossier supprimé.
+    // Tout ce que la Mémoire montre en fiches compte (15 déc. 2026, Jules) : l'appel, le dossier supprimé, la ligne du CRM ;
+    // pas l'annonce, ni une fiche retirée de la Mémoire.
     b({ origine: 'appel', par: MAX, recu_le: '2026-11-18', ville: 'Montpellier' }),
     b({ origine: 'equimmox', recu_le: '2026-11-18', ville: 'Nice' }),
     b({ origine: 'suppression', recu_le: '2026-11-18', ville: 'Le Crès' }),
+    b({ origine: 'crm', recu_le: '2026-11-19', ville: 'Sète' }),
+    b({ origine: 'transfert', par: MAX, recu_le: '2026-11-19', ville: 'Agde', supprime_le: '2026-11-20' }),
     // Le dimanche 22 compte encore ; le lundi 23 est la semaine suivante.
     b({ origine: 'transfert', par: 'jules.b@klocka.immo', recu_le: '2026-11-22T21:30:00Z', ville: 'Angers', mail_recu_id: 'm2' }),
     b({ origine: 'transfert', par: MAX, recu_le: '2026-11-23', ville: 'Pau', mail_recu_id: 'm3' }),
   ];
   const s = R.fichesParSemaine(biens, { mails, deals });
-  assert.deepEqual(s.map((x) => [x.semaine, x.total]), [['2026-11-16', 9], ['2026-11-23', 1]]);
-  assert.deepEqual(s[0].par, { [MAX]: 8, 'jules.b@klocka.immo': 1 });
-  assert.deepEqual(R.recordDes(s.slice(0, 1)), { email: MAX, fiches: 8, semaine: '2026-11-16' });
+  assert.deepEqual(s.map((x) => [x.semaine, x.total]), [['2026-11-16', 12], ['2026-11-23', 1]]);
+  assert.deepEqual(s[0].par, { [MAX]: 9, 'jules.b@klocka.immo': 1, personne: 2 });
+  assert.deepEqual(R.recordDes(s.slice(0, 1)), { email: MAX, fiches: 9, semaine: '2026-11-16' });
 });
 
 test('le dimanche soir, la semaine se vérifie une fois, et le record change s\'il est battu', () => {

@@ -412,6 +412,21 @@ export function parametresDuProjet(p = {}) {
  * nets annuels jusqu'à la revente, comme l'affiche le simulateur. Null si le
  * projet n'a ni prix ni loyer.
  */
+/**
+ * Le prix de revient du simulateur (15 déc. 2026, Jules : « dans la page Projets, le prix affiché : le prix de revient ») :
+ * prix négocié, droits, frais Klocka, frais divers et travaux de l'année 0, comme la page du projet. Null sans prix.
+ */
+export function prixRevientDuProjet(p = {}) {
+  const params = parametresDuProjet(p);
+  if (!(params.prixBienNegocie > 0)) return null;
+  try {
+    const r = Number(calculerTableauAnnuel(params).prixRevient);
+    return Number.isFinite(r) && r > 0 ? r : null;
+  } catch {
+    return null;
+  }
+}
+
 export function rendementGlobalNetDuProjet(p = {}) {
   const params = parametresDuProjet(p);
   if (!(params.prixBienNegocie > 0) || !(params.loyerInitialHTHC > 0)) return null;

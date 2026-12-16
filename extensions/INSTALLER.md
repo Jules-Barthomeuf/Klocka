@@ -42,6 +42,13 @@ Cmd + K pour « insérer un lien ». Option + K se change dans Firefox :
 `chrome://extensions` (ou `arc://extensions`…), « Mode développeur », « Charger l'extension non empaquetée », puis le
 dossier. Elle reste installée.
 
+### Mettre à jour
+
+(15 déc. 2026, Jules ; tutoriel de l'équipe dans le Tour du jour du 15 déc., `src/lib/tour-du-jour.js`) :
+télécharger le .zip depuis le Drive et le dézipper dans un endroit où il restera, supprimer l'ancienne Klocka dans
+`chrome://extensions`, « Mode développeur », « Charger l'extension non empaquetée », le dossier dézippé ; l'épingler,
+recharger Gmail et réautoriser la lecture des boîtes (les réglages partent avec l'ancienne).
+
 ## Safari
 
 Safari demande une petite application qui porte l'extension, faite avec Xcode (gratuit, sur l'App Store) :

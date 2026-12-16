@@ -370,7 +370,7 @@ function NoteIndicateur({ note, etoiles = false }) {
   return (
     <>
       <p className="m-0 text-[20px] leading-[1.2] tabular-nums text-encre">{String(note).replace(".", ",")}<span className="text-[14px] text-ardoise"> / 10</span></p>
-      <div className="h-1.5 overflow-hidden rounded-full bg-relief" aria-hidden><div className="h-full rounded-full bg-menthe" style={{ width: `${note * 10}%` }} /></div>
+      <div className="k-barre-rail h-1.5 overflow-hidden rounded-full bg-relief" aria-hidden><div className="k-barre h-full rounded-full bg-menthe" style={{ width: `${note * 10}%` }} /></div>
     </>
   );
 }

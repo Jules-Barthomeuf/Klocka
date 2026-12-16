@@ -100,3 +100,13 @@ test("extension : Google Chat se joint de partout, et un message pour un autre q
   }
   assert.match(cadreExtension({ canal: 'mail', titre: 'Murs', fil: 'Bonjour' }), /quelqu'un qui n'écrit pas dans ce fil.*TOUJOURS poser_brouillon avec nouveau/);
 });
+
+// 15 déc. 2026 (Jules : « ça ne le met pas dans la boîte mail ») : sans « Lire cette boîte », Gmail reste Gmail : le mail
+// s'y écrit, et une réponse au mail ouvert n'est pas inventée.
+test("Gmail sans « Lire cette boîte » : on écrit dans Gmail sans inventer le mail ouvert", () => {
+  const c = cadreExtension({ canal: 'mail', titre: 'moi@klocka.immo', fil: '', boite_non_lue: true, mail_ouvert: true });
+  assert.match(c, /« Lire cette boîte » est coupé/);
+  assert.match(c, /n'invente pas son contenu/);
+  const sansMail = cadreExtension({ canal: 'mail', titre: 'moi@klocka.immo', fil: '', boite_non_lue: true, mail_ouvert: false });
+  assert.match(sansMail, /c'est un mail nouveau, posé dans une fenêtre « Nouveau message »/);
+});

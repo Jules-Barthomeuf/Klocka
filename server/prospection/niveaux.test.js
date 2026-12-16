@@ -177,3 +177,19 @@ test("la fiche montre les relances d'un agent : niveau, dernier appel et qui, pr
   assert.equal(r.dernier_appel.par, 'Maxime');
   assert.ok('niveau' in r && 'prochain_appel' in r && 'prochain_mail' in r);
 });
+
+test("un agent A partagé qui n'écrit qu'à Jules quitte le lot de Maxime et entre dans celui de Jules (15 déc. 2026)", async () => {
+  RL.oublierPrises();
+  const MAINTENANT = new Date();
+  const vieux = new Date(Date.now() - 20 * 864e5).toISOString();
+  const robic = Records.create('AgentImmo', { nom: 'Agent de Lorient', telephones: ['0493009955'], emails: ['lorient@agence.test'], referent: 'alexis.p@klocka.immo', derniere_fiche_le: vieux, dernier_contact_le: vieux });
+  // Maxime a tiré son lot avant que ses mails ne soient connus : il y est, partagé.
+  const avant = await M.mesRelances({ email: 'maxime.p@klocka.immo' }, { maintenantD: MAINTENANT });
+  assert.ok(avant.lot.some((x) => x.agent_id === robic.id && x.partagee));
+  Records.create('MailRecu', { compte: 'jules.b@klocka.immo', de_email: 'lorient@agence.test', objet: 'Murs loués' });
+  M.oublierBoites();
+  const apres = await M.mesRelances({ email: 'maxime.p@klocka.immo' }, { maintenantD: MAINTENANT });
+  assert.ok(!apres.lot.some((x) => x.agent_id === robic.id), 'plus chez Maxime');
+  const jules = await M.mesRelances({ email: 'jules.b@klocka.immo' }, { maintenantD: MAINTENANT });
+  assert.ok(jules.lot.some((x) => x.agent_id === robic.id && !x.partagee), 'chez Jules, à lui');
+});

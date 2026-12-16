@@ -87,6 +87,12 @@ export function monterVisio(app) {
     let s = await seance(req, res, user); if (!s) return;
     const M = await S();
     if (Array.isArray(req.body?.repliques)) s = M.poserRepliques(s, req.body.repliques);
+    // L'enregistrement simple (14 déc. 2026) : rangé tel quel, sans IA.
+    if (s.type === 'enregistrement') {
+      const e = M.rangerEnregistrement(s);
+      if (!e.ok) return refus(res, e);
+      return ok(res, { seance: M.vue(e.seance) });
+    }
     const r = M.lancerPreparation(s, user, { ressenti: req.body?.ressenti });
     if (!r.ok) return refus(res, r);
     ok(res, { seance: M.vue(r.seance) });

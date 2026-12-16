@@ -1,7 +1,7 @@
 import React from "react";
 import { titreSansAdresse } from "@/lib/titre-projet";
 import { villeDuProjet } from "@/lib/adresse-projet";
-import { rendementGlobalNetDuProjet } from "@/components/simulator/CalculFinancier";
+import { rendementGlobalNetDuProjet, prixRevientDuProjet } from "@/components/simulator/CalculFinancier";
 import { Statut } from "@/components/mandataire/elements";
 import { nombreForce } from "./EditionEnPlace";
 
@@ -50,9 +50,10 @@ export function chiffresDuProjet(project) {
   const incentive = Math.max(0, (prixBienFAI > 0 ? prixBienFAI : prixBienNegocie) - prixBienNegocie) * (tauxIncentive / 100);
   const divers = (project.sim_frais_dossier_bancaire || 0) + (project.sim_cout_creation_societe || 0) + (project.sim_frais_courtage || 0);
 
-  const prixRevient = prixBienNegocie > 0
+  // Celui du simulateur d'abord (15 déc. 2026) : la carte oubliait les travaux de l'année 0 ; le calcul d'ici reste en secours.
+  const prixRevient = prixRevientDuProjet(project) || (prixBienNegocie > 0
     ? prixBienNegocie + droits + fees + incentive + divers + (inclusFAI ? 0 : honorairesAgent)
-    : project.sim_prix_revient || project.prix_acquisition || 0;
+    : project.sim_prix_revient || project.prix_acquisition || 0);
 
   // Le rendement global net, le même que la page projet et le simulateur
   // (6 oct. 2026) : la carte et la page ne disent plus deux chiffres.
@@ -114,10 +115,12 @@ export default function CarteProjet({ project, onOuvrir, onEtapeSuivante = null,
 
   // La carte de la page Projets de l'équipe, à la maquette (4 déc. 2026, Jules, Klocka-page-projets.html) : une carte
   // `panel` de rayon 28 (marges 10), la photo de 220 px dedans (rayon 20) sous un voile qui fonce vers le bas ; sur la
-  // photo, le nom (DM Sans 22) et le prix FAI (DM Sans 22, € plus petit) sur une ligne, « Ville · rue » et le rendement net
+  // photo, le nom (DM Sans 22) et le prix de revient depuis le 15 déc. (DM Sans 22, € plus petit) sur une ligne, « Ville · rue » et le rendement net
   // sur la suivante, le rendement en `pos` et gras à partir de 7 %. Dessous, une ligne : les clients possibles (le pied) et
   // le menu ⋯ des gestes. Remplace la carte de verre givré du 14 nov.
-  const prixFai = Number(project.sim_prix_bien_fai) || Number(project.prix_acquisition) || prixRevient;
+  // Le prix de revient à la place du FAI, sur la carte et dans la liste (15 déc. 2026, Jules : « dans la page Projets, je
+  // veux que le prix affiché soit le prix de revient »).
+  const prixFai = prixRevient || Number(project.sim_prix_bien_fai) || Number(project.prix_acquisition) || 0;
   if (ligne) {
     return (
       <article onClick={(e) => { if (onOuvrir && !e.target.closest("button, a, input, select, textarea, label, [role=menu]")) onOuvrir(); }} title="Ouvrir le projet"

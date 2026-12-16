@@ -185,3 +185,29 @@ test("le palier : le millier suivant, compté sur les primes comme si les projet
   const fini = palierObjectif({ montant: 4000, acquis: 4100, aujourdhui: '2026-12-13', echeance: '2027-06-30' });
   assert.equal(fini.atteint, true); assert.equal(fini.pct, 1); assert.equal(fini.date, null);
 });
+
+test('les flèches de Projets présentés : une ligne compte pour n, en plus ou en moins des projets créés', async () => {
+  const personnes = [{ nom: 'Coralie Guillaud', email: 'c@k' }];
+  const projets = [{ qui: 'c@k', jour: '2026-12-08' }, { qui: 'c@k', jour: '2026-12-09', n: 3 }, { qui: 'c@k', jour: '2026-12-10', n: -1 }];
+  assert.equal(O.presentationsParSemaine(projets, personnes, { lundi: '2026-12-07' }).personnes[0].cette_semaine, 3);
+  const D = await import('./dashboard-equipe.js');
+  assert.deepEqual(D.parJour(['2026-12-08', { jour: '2026-12-09', n: 3 }, { jour: '2026-12-08', n: -1 }], { lundi: '2026-12-07', aujourdhui: '2026-12-10' }),
+    [0, 0, 3, 0, null, null, null]);
+});
+
+test('ajusterPresentation : +1, -1, jamais sous zéro, et hors équipe refusé (base de test)', async () => {
+  const { equipeDuSuivi } = await import('./suivi-transactions.js');
+  const { SANS_RELANCES } = await import('./prospection/niveaux.js');
+  const qui = equipeDuSuivi().find((p) => p.email && !SANS_RELANCES.has(p.email))?.email;
+  if (!qui) return;
+  const maintenant = new Date('2026-12-15T10:00:00Z');
+  assert.equal((await O.ajusterPresentation(qui, 1, { maintenant })).cette_semaine, 1);
+  assert.equal((await O.ajusterPresentation(qui, 1, { maintenant })).cette_semaine, 2);
+  assert.equal((await O.ajusterPresentation(qui, -1, { maintenant })).cette_semaine, 1);
+  assert.equal((await O.presentationsDeLaSemaine({ maintenant })).personnes.find((p) => p.email === qui).cette_semaine, 1);
+  await O.ajusterPresentation(qui, -1, { maintenant });
+  assert.equal((await O.ajusterPresentation(qui, -1, { maintenant })).ok, false);
+  assert.equal((await O.ajusterPresentation('personne@ailleurs.fr', 1, { maintenant })).ok, false);
+  // La semaine suivante repart de zéro.
+  assert.equal((await O.presentationsDeLaSemaine({ maintenant: new Date('2026-12-22T10:00:00Z') })).personnes.find((p) => p.email === qui).cette_semaine, 0);
+});

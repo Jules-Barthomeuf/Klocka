@@ -476,6 +476,8 @@ export default function Ruche({ titre }) {
   const [lecture, setLecture] = useState(false);
   const [vue, setVue] = useState(DEPART);
   const glisse = useRef(null);
+  const doigts = useRef(new Map());
+  const pince = useRef(null);
   const cadre = useRef(null);
 
   const source = exemple ? exempleDonnees : data;
@@ -552,6 +554,18 @@ export default function Ruche({ titre }) {
     el.addEventListener("wheel", f, { passive: false });
     return () => el.removeEventListener("wheel", f);
   }, []);
+  // Au téléphone (14 déc. 2026, Jules : « sur téléphone, on voit juste une petite partie ») : la carte part cadrée sur les
+  // anneaux occupés, à la taille de l'écran ; le cadrage d'ordinateur reste DEPART.
+  const rayonMax = Math.max(RAYONS[0], ...qui.anneaux.map((n) => RAYONS[n] || 0));
+  const cadrage = () => {
+    const el = cadre.current;
+    if (!el || window.innerWidth >= 768) return DEPART;
+    const demi = Math.min(el.clientWidth / 2 - 90, el.clientHeight / 2 - 30);
+    return { x: 0, y: 0, k: Math.max(0.5, Math.min(DEPART.k, demi / rayonMax)) };
+  };
+  useEffect(() => { if (window.innerWidth < 768) setVue(cadrage()); }, [rayonMax]);
+  // Les noms restent lisibles quand la carte est petite (au moins 10 px à l'écran), au téléphone seulement.
+  const lettre = typeof window !== "undefined" && window.innerWidth < 768 ? Math.max(1, 0.72 / vue.k) : 1;
   const zoomer = (f) => setVue((v) => { const k = Math.min(2.2, Math.max(0.3, v.k * f)); return { k, x: (v.x * k) / v.k, y: (v.y * k) / v.k }; });
 
   const ouvrirProjet = (cle) => { setMode("quoi"); setSel({ projet: cle }); };
@@ -595,7 +609,7 @@ export default function Ruche({ titre }) {
   const projetChoisi = sel?.projet ? projets.find((x) => x.cle === sel.projet) : null;
 
   return (
-    <section className="relative -mx-6 -my-6 flex h-[100dvh] flex-col overflow-hidden max-md:-mx-4 max-md:h-[calc(100dvh-var(--k-haut-mobile)-var(--k-bas-mobile))]" aria-label="La ruche">
+    <section className="relative -mx-6 -my-6 flex h-[100dvh] flex-col overflow-hidden max-md:-mx-4 max-md:h-auto max-md:overflow-visible" aria-label="La ruche">
       <style>{`
         @keyframes dash-pouls { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .25; transform: scale(.7); } }
         @keyframes ruche-flux { 0% { left: 0; opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { left: 100%; opacity: 0; } }
@@ -627,21 +641,36 @@ export default function Ruche({ titre }) {
             {import.meta.env.DEV && <button type="button" onClick={() => { setExemple((x) => !x); setSel(null); }} className="k-pastille-ronde">{exemple ? "Revenir au vrai" : "Voir un exemple"}</button>}
             <button type="button" onClick={() => zoomer(1 / 1.25)} className="k-pastille-ronde !px-3 text-[17px]" aria-label="Dézoomer">−</button>
             <button type="button" onClick={() => zoomer(1.25)} className="k-pastille-ronde !px-3 text-[17px]" aria-label="Zoomer">+</button>
-            <button type="button" onClick={() => { setVue(DEPART); setSel(null); }} className="k-pastille-ronde max-md:hidden">Recentrer</button>
+            <button type="button" onClick={() => { setVue(cadrage()); setSel(null); }} className="k-pastille-ronde">Recentrer</button>
           </div>
         </div>
   
-          <div ref={cadre} className="relative min-h-0 flex-1 cursor-grab touch-none select-none overflow-hidden active:cursor-grabbing"
-            onPointerDown={(e) => { if (e.button !== 0 || e.target.closest("button")) return; glisse.current = { x: e.clientX, y: e.clientY, v: vue, bouge: false }; e.currentTarget.setPointerCapture(e.pointerId); }}
-            onPointerMove={(e) => { const g = glisse.current; if (!g) return; if (Math.abs(e.clientX - g.x) + Math.abs(e.clientY - g.y) > 4) g.bouge = true; setVue({ ...g.v, x: g.v.x + e.clientX - g.x, y: g.v.y + e.clientY - g.y }); }}
-            onPointerUp={() => { const g = glisse.current; glisse.current = null; if (g && !g.bouge) setSel(null); }} onPointerCancel={() => { glisse.current = null; }}>
+          <div ref={cadre} className="relative min-h-0 flex-1 cursor-grab touch-none select-none overflow-hidden active:cursor-grabbing max-md:h-[64svh] max-md:min-h-[420px] max-md:flex-none"
+            onPointerDown={(e) => {
+              doigts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+              if (doigts.current.size === 2) { const [a, b] = [...doigts.current.values()]; pince.current = { d: Math.hypot(a.x - b.x, a.y - b.y), v: vue }; glisse.current = null; return; }
+              if (e.button !== 0 || e.target.closest("button")) return; glisse.current = { x: e.clientX, y: e.clientY, v: vue, bouge: false }; e.currentTarget.setPointerCapture(e.pointerId);
+            }}
+            onPointerMove={(e) => {
+              if (doigts.current.has(e.pointerId)) doigts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+              const pc = pince.current;
+              if (pc && doigts.current.size === 2) {
+                const [a, b] = [...doigts.current.values()];
+                const k = Math.min(2.2, Math.max(0.3, pc.v.k * (Math.hypot(a.x - b.x, a.y - b.y) / Math.max(1, pc.d))));
+                setVue({ k, x: (pc.v.x * k) / pc.v.k, y: (pc.v.y * k) / pc.v.k });
+                return;
+              }
+              const g = glisse.current; if (!g) return; if (Math.abs(e.clientX - g.x) + Math.abs(e.clientY - g.y) > 4) g.bouge = true; setVue({ ...g.v, x: g.v.x + e.clientX - g.x, y: g.v.y + e.clientY - g.y });
+            }}
+            onPointerUp={(e) => { doigts.current.delete(e.pointerId); if (pince.current) { if (doigts.current.size < 2) pince.current = null; glisse.current = null; return; } const g = glisse.current; glisse.current = null; if (g && !g.bouge) setSel(null); }}
+            onPointerCancel={(e) => { doigts.current.delete(e.pointerId); pince.current = null; glisse.current = null; }}>
             <div className="absolute left-1/2 top-1/2" style={{ transform: `translate(${vue.x}px, ${vue.y}px) scale(${vue.k})`, transformOrigin: "0 0" }}>
               {/* Les anneaux : la distance au centre dit le jour de la dernière visite. */}
               <svg className="pointer-events-none absolute overflow-visible transition-opacity duration-500" style={{ left: 0, top: 0, opacity: mode === "qui" ? 1 : 0 }} width="1" height="1">
                 {qui.anneaux.map((n) => <circle key={n} r={RAYONS[n]} fill="none" className="stroke-encre/[0.14]" strokeWidth="1" strokeDasharray="2 7" />)}
               </svg>
               {qui.anneaux.map((n) => (
-                <span key={n} className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap text-[12px] text-brume transition-opacity duration-500" style={{ left: 0, top: -RAYONS[n], opacity: mode === "qui" ? 1 : 0 }}>{anneauxNoms[n]}</span>
+                <span key={n} className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap text-[12px] text-brume transition-opacity duration-500" style={{ left: 0, top: -RAYONS[n], opacity: mode === "qui" ? 1 : 0, ...(lettre > 1 ? { fontSize: `${12 * lettre}px` } : {}) }}>{anneauxNoms[n]}</span>
               ))}
               {traits}
               {/* Les alvéoles des projets : elles sortent du centre quand on passe à « Sur quoi ». */}
@@ -682,7 +711,7 @@ export default function Ruche({ titre }) {
                     <button type="button" onClick={() => setSel({ personne: p.id })}
                       className={`absolute top-0 flex -translate-y-1/2 items-center gap-2 whitespace-nowrap rounded-full py-1 transition-colors hover:bg-encre/[0.07] ${gauche ? "right-0 translate-x-[18px] flex-row-reverse pl-3 pr-1" : "left-0 -translate-x-[18px] pl-1 pr-3"} ${sel?.personne === p.id ? "bg-encre/[0.09]" : ""}`}>
                       <Avatar p={p} />
-                      <span className={`text-[14px] ${p.genre === "client" && p.chaleur === "chaud" ? "text-lu-ia" : "text-encre"}`}>{p.nom}</span>
+                      <span className={`text-[14px] ${p.genre === "client" && p.chaleur === "chaud" ? "text-lu-ia" : "text-encre"}`} style={lettre > 1 ? { fontSize: `${14 * lettre}px` } : undefined}>{p.nom}</span>
                     </button>
                   </div>
                 );
@@ -712,7 +741,7 @@ export default function Ruche({ titre }) {
 
         {/* Le panneau de droite, à hauteur des chiffres et des commandes, un filet entre lui et la carte (13 déc. 2026, Jules :
             « que ça remonte jusqu'en haut, avec une petite ligne de démarcation »). */}
-        <aside className="w-[440px] flex-none overflow-y-auto border-l border-divider px-6 pb-8 pt-5 max-md:max-h-[50%] max-md:w-full max-md:border-l-0 max-md:border-t max-md:px-4">
+        <aside className="w-[440px] flex-none overflow-y-auto border-l border-divider px-6 pb-8 pt-5 max-md:w-full max-md:overflow-visible max-md:border-l-0 max-md:border-t max-md:px-4">
           {sel && (
             <button type="button" onClick={() => setSel(null)} className="mb-4 inline-flex items-center gap-1.5 text-[13px] text-ardoise transition-colors hover:text-encre">
               <X className="h-3.5 w-3.5" />À traiter cette semaine

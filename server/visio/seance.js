@@ -27,7 +27,11 @@ const PLATEFORMES = ['meet', 'teams'];
 // Deux sortes de visio (29 nov. 2026, Jules : « pas forcément que le questionnaire de découverte ; il faut que ça serve aux
 // autres quand ils font une présentation avec un client ») : la découverte (le questionnaire suivi en direct) et la
 // présentation (la transcription seule ; à la fin, le ressenti du client sur chaque projet, les prochaines actions).
-export const TYPES = ['decouverte', 'presentation'];
+// Puis l'enregistrement simple (14 déc. 2026, Jules : « il faut que ce soit plus simple ; on partage notre écran, il faut
+// pouvoir fermer l'extension et que ça enregistre quand même ; noter dans Twenty, la fiche, partout, ce n'est pas clair ») :
+// un clic pour enregistrer, rien pendant l'appel, et à la fin la transcription brute rangée sur la fiche du client, sans IA,
+// sans validation, sans Twenty ni mail. L'IA ne lit l'appel qu'à la demande, plus tard.
+export const TYPES = ['decouverte', 'presentation', 'enregistrement'];
 
 const texte = (v, max = 2000) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
 
@@ -190,7 +194,7 @@ const enLecture = new Set();
 
 /** Relit ce qui est nouveau, si c'est le moment ; rend la séance (relue ou non) et les codes qui ont bougé. */
 export async function suivre(s, user, { maintenant = new Date(), force = false, lire: lireModele = null } = {}) {
-  if (s.etat !== 'en_cours' || s.type === 'presentation' || enLecture.has(s.id) || !aRelire(s, { maintenant, force })) return { seance: s, changes: [] };
+  if (s.etat !== 'en_cours' || (s.type || 'decouverte') !== 'decouverte' || enLecture.has(s.id) || !aRelire(s, { maintenant, force })) return { seance: s, changes: [] };
   enLecture.add(s.id);
   try {
     const repliques = s.repliques || [];
@@ -657,6 +661,19 @@ export async function valider(s, user, { corrections = {}, client_nom = undefine
   }
   const seance = Records.update(ENTITE, s.id, { etat: 'validee', fiche, ...(presentation ? { projets } : {}), client_nom: nom || client.client_nom, client_id: client.id, appel_id: r.appel.id, valide_le: maintenant.toISOString(), client_cree: !!r.nouveau, crm: r.appel.monday?.texte || null, recu });
   return { ok: true, seance, client, appel: r.appel, nouveau: r.nouveau, recu };
+}
+
+/**
+ * La fin d'un enregistrement simple : la séance est rangée telle quelle, sans lecture ni validation. La transcription est
+ * déjà sur Klocka (les répliques arrivent toutes les deux secondes pendant l'appel) : elle se lit sur la fiche du client,
+ * onglet Appels, même si cette fin n'arrive jamais (onglet fermé, Meet quitté sans attendre).
+ */
+export function rangerEnregistrement(s, { maintenant = new Date() } = {}) {
+  if (s.type !== 'enregistrement') return { ok: false, error: "Ce n'est pas un enregistrement simple." };
+  if (s.etat === 'rangee') return { ok: true, seance: s };
+  if (!['en_cours'].includes(s.etat)) return { ok: false, error: 'Cet appel est déjà clos.' };
+  if (!(s.repliques || []).length) return { ok: false, vide: true, error: "Rien n'a été entendu pendant cet appel.", seance: Records.update(ENTITE, s.id, { etat: 'abandonnee', fin: maintenant.toISOString() }) };
+  return { ok: true, seance: Records.update(ENTITE, s.id, { etat: 'rangee', fin: maintenant.toISOString() }) };
 }
 
 /** « Abandonner » : rien ne part ; la séance reste, marquée abandonnée. */

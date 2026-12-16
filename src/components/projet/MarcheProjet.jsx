@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import ChiffreDoux from "@/components/ui/ChiffreDoux";
 import { EN_APERCU } from "@/lib/apercu";
+import { base44 } from "@/api/base44Client";
 import { nf, useSecteurProjet } from "./SecteurChiffres";
 import { trouverVille, REFERENCES_FR } from "@/data/villes";
 import { EnTeteOnglet } from "./Cartes";
@@ -13,7 +14,7 @@ import { Bloc, ValeurEditable, ValeurForcee, blocMasque, forcee, nombreForce, us
 // L'onglet Marché (maquette « Projet Detail 1b ») : trois cartes (habitants,
 // revenus, prix résidentiel), puis deux : la courbe du résidentiel, et le
 // commercial comparé au marché (le prix des murs, puis le loyer, qu'on fait
-// défiler). Les cartes à chiffres portent le motif de grille (GridPatternCard).
+// défiler). Les cartes sont sans points depuis le 15 déc. 2026.
 //
 // Chaque chiffre a une valeur de référence, lue chez Le Figaro pour le
 // résidentiel et déduite des ventes pour la rue. Le dossier peut la
@@ -71,10 +72,12 @@ const signe = (v) => (v < 0 ? "ardoise" : "menthe");
  * Une carte de l'onglet : la carte à grille, au fond d'un onglet au repos.
  * `id` et `titre` en font un bloc qu'on masque dans l'éditeur.
  */
-function CarteMarche({ id, titre, grille = true, className = "", children }) {
+// Toutes sans points, au style de l'Évolution du prix résidentiel (15 déc. 2026, Jules : « enlève les points et mets le
+// même style que la card Évolution du prix résidentiel »).
+function CarteMarche({ id, titre, grille = false, className = "", children }) {
   return (
     <Bloc id={id} titre={titre} className={`min-w-0 ${className}`}>
-      {/* La carte à points en verre, celle des autres onglets (.k-carte, 13 nov. 2026). */}
+      {/* La carte en verre des autres onglets (.k-carte, 13 nov. 2026), sans sa grille de points. */}
       <div className={`k-carte flex h-full min-w-0 flex-col p-3 ${grille ? "" : "sans-grille"}`}>
         <GridPatternCardBody>{children}</GridPatternCardBody>
       </div>
@@ -112,7 +115,7 @@ function Grand({ children, unite = null, taille = "text-[34px] max-md:text-[28px
   );
 }
 
-/** Une ligne de comparaison : point, libellé, valeur à droite, barre fine dessous. */
+/** Une ligne de comparaison : point, libellé, valeur à droite, barre fine dessous (au trait de la courbe : .k-barre, index.css). */
 function Comparaison({ libelle, valeur, part, accent = false }) {
   return (
     <div className="flex flex-col gap-2" style={CHIFFRES}>
@@ -123,8 +126,8 @@ function Comparaison({ libelle, valeur, part, accent = false }) {
         </span>
         <span className={`whitespace-nowrap ${accent ? "text-menthe" : "text-encre"}`}>{valeur}</span>
       </div>
-      <div className="h-1.5 rounded-full bg-encre/10">
-        <div className={`h-1.5 rounded-full ${accent ? "bg-menthe" : "bg-ardoise"}`} style={{ width: `${Math.max(0, Math.min(100, part * 100))}%` }} />
+      <div className="k-barre-rail h-1.5 rounded-full bg-encre/10">
+        <div className={`k-barre h-1.5 rounded-full ${accent ? "bg-menthe" : "bg-ardoise"}`} style={{ width: `${Math.max(0, Math.min(100, part * 100))}%` }} />
       </div>
     </div>
   );
@@ -159,15 +162,17 @@ function Revenus({ revenu, nomVille, reference }) {
   );
 }
 
-function PrixResidentiel({ prix, evo1, evo5 }) {
+function PrixResidentiel({ prix, evo1, evo5, zone = false }) {
+  // Une zone choisie à la main garde ses chiffres sur elle : une correction s'y écrit, pas dans les cases du dossier.
+  const ch = (dossier, cle) => (zone ? `residentiel_zone.${cle}` : dossier);
   return (
     <CarteMarche id="marche-residentiel" titre="Prix résidentiel" className="flex-[1_1_260px]">
       <EnTeteCarte libelle="Prix résidentiel" precision="secteur" />
-      <Grand unite={prix > 0 ? "€/m²" : undefined}><ValeurEditable champ="marche_rue_prix_m2">{prix > 0 ? nf.format(prix) : "—"}</ValeurEditable></Grand>
+      <Grand unite={prix > 0 ? "€/m²" : undefined}><ValeurEditable champ={ch("marche_rue_prix_m2", "prix_m2")}>{prix > 0 ? nf.format(prix) : "—"}</ValeurEditable></Grand>
       {(evo1 != null || evo5 != null) && (
         <div className="mt-auto flex flex-wrap gap-2 pt-8">
-          {evo1 != null && <Pastille ton={signe(evo1)}><ValeurEditable champ="marche_evolution_1an">{pourcent(evo1)}</ValeurEditable> sur 1 an</Pastille>}
-          {evo5 != null && <Pastille ton={signe(evo5)}><ValeurEditable champ="marche_evolution_5ans">{pourcent(evo5)}</ValeurEditable> sur 5 ans</Pastille>}
+          {evo1 != null && <Pastille ton={signe(evo1)}><ValeurEditable champ={ch("marche_evolution_1an", "evo1")}>{pourcent(evo1)}</ValeurEditable> sur 1 an</Pastille>}
+          {evo5 != null && <Pastille ton={signe(evo5)}><ValeurEditable champ={ch("marche_evolution_5ans", "evo5")}>{pourcent(evo5)}</ValeurEditable> sur 5 ans</Pastille>}
         </div>
       )}
     </CarteMarche>
@@ -189,7 +194,52 @@ function cheminLisseCourbe(pts) {
   }
   return c;
 }
-function Evolution({ serie, nom }) {
+/**
+ * La zone du résidentiel, à droite du titre de la courbe (15 déc. 2026, Jules : « au lieu de mettre quartier Montsouris,
+ * on va mettre la ville de Paris ; en mode édition on peut juste l'éditer, ça va juste recalculer le truc »). Hors
+ * éditeur, le nom seul. Dans l'éditeur, un clic ouvre une case : un quartier de la ville du projet ou une commune, lus
+ * chez Le Figaro (server/residentiel-zone.js) ; vide, on revient au quartier de l'adresse.
+ */
+function ZoneResidentiel({ nom, periode, projetId }) {
+  const edition = useEdition();
+  const [ouvert, setOuvert] = useState(false);
+  const [texte, setTexte] = useState("");
+  const [lecture, setLecture] = useState(false);
+  const [erreur, setErreur] = useState(null);
+  const libelle = `${nom ? `${nom} · ` : ""}${periode}`;
+  if (!edition?.onChamp || !projetId) return libelle;
+  const valider = async () => {
+    const z = texte.trim();
+    if (!z) { edition.onChamp("residentiel_zone", null, true); setOuvert(false); return; }
+    setLecture(true); setErreur(null);
+    try {
+      const r = await base44.request("GET", `/api/projects/${projetId}/residentiel-zone?zone=${encodeURIComponent(z)}`);
+      edition.onChamp("residentiel_zone", r, true);
+      setOuvert(false);
+    } catch (e) { setErreur(e?.message || "Le Figaro ne répond pas."); }
+    setLecture(false);
+  };
+  if (!ouvert) {
+    return (
+      <button type="button" title="Changer la zone : un quartier ou une ville" onClick={() => { setTexte(nom || ""); setErreur(null); setOuvert(true); }}
+        className="rounded-[4px] underline decoration-dotted underline-offset-4 hover:text-encre">{libelle}</button>
+    );
+  }
+  return (
+    <span className="flex flex-col items-end gap-1">
+      <span className="flex items-center gap-2">
+        <input autoFocus value={texte} disabled={lecture} placeholder="Quartier ou ville" aria-label="Zone du prix résidentiel"
+          onChange={(e) => setTexte(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter") valider(); if (e.key === "Escape") setOuvert(false); }}
+          className="h-8 w-[200px] rounded-[8px] border border-trait bg-relief px-2.5 text-[13px] text-encre outline-none focus:border-bord-vif" />
+        <button type="button" disabled={lecture} onClick={valider} className="h-8 rounded-[8px] bg-encre px-3 text-[13px] text-fond disabled:opacity-60">{lecture ? "Je lis…" : "OK"}</button>
+      </span>
+      {erreur && <span role="alert" className="max-w-[300px] text-right text-[12px] text-alerte">{erreur}</span>}
+    </span>
+  );
+}
+
+function Evolution({ serie, nom, projetId = null }) {
   const [survol, setSurvol] = useState(null);
   const [derniere, setDerniere] = useState(null);
   useEffect(() => { if (survol != null) setDerniere(survol); }, [survol]);
@@ -218,7 +268,7 @@ function Evolution({ serie, nom }) {
   };
   return (
     <CarteMarche id="marche-evolution" titre="Évolution du prix résidentiel" grille={false} className="flex-[2_1_520px]">
-      <EnTeteCarte libelle="Évolution du prix résidentiel" precision={`${nom ? `${nom} · ` : ""}${premier.annee} – ${dernier.annee}`} />
+      <EnTeteCarte libelle="Évolution du prix résidentiel" precision={<ZoneResidentiel nom={nom} periode={`${premier.annee} – ${dernier.annee}`} projetId={projetId} />} />
       <div className="text-[13px] text-ardoise">Prix au m², {montre.annee}</div>
       <div className="mt-1 flex flex-wrap items-baseline gap-x-3">
         <span className="k-nombre" style={{ fontSize: 26 }}>
@@ -383,9 +433,12 @@ export default function MarcheProjet({ project, isPublic = false, loyerM2 = 0, e
 
   // Pas de repli sur marche_prix_m2_median : c'est le prix des murs
   // commerciaux, il s'affichait sous « Prix résidentiel ».
-  const prixResidentiel = Number(project.marche_rue_prix_m2) || r?.prix_m2 || 0;
-  const evo1 = duDossier(project.marche_evolution_1an, r?.evolution_1_an?.valeur);
-  const evo5 = duDossier(project.marche_evolution_5ans, r?.evolution_5_ans?.valeur);
+  // Une zone choisie à la main dans l'éditeur (residentiel_zone, 15 déc. 2026) l'emporte : ses chiffres sont ceux de la zone.
+  const zone = Number(project.residentiel_zone?.prix_m2) > 0 ? project.residentiel_zone : null;
+  const nombreOuNul = (v) => (v === "" || v == null || !Number.isFinite(Number(v)) ? null : Number(v));
+  const prixResidentiel = zone ? Number(zone.prix_m2) : Number(project.marche_rue_prix_m2) || r?.prix_m2 || 0;
+  const evo1 = zone ? nombreOuNul(zone.evo1) : duDossier(project.marche_evolution_1an, r?.evolution_1_an?.valeur);
+  const evo5 = zone ? nombreOuNul(zone.evo5) : duDossier(project.marche_evolution_5ans, r?.evolution_5_ans?.valeur);
   const serie = useMemo(() => serieResidentielle({ prix: prixResidentiel, evo1, evo5 }), [prixResidentiel, evo1, evo5]);
 
   // Le loyer autour : Equimmox seul (500 m, ±20 % de surface), sauf une
@@ -414,12 +467,12 @@ export default function MarcheProjet({ project, isPublic = false, loyerM2 = 0, e
         <div className="flex flex-wrap gap-4">
           {(enEdition || habitants > 0) && <Habitants habitants={habitants} agglomeration={agglomeration} contexte={contexte} />}
           {(enEdition || revenu > 0) && <Revenus revenu={revenu} nomVille={nomVille} reference={revenuFrance} />}
-          {(enEdition || prixResidentiel > 0) && <PrixResidentiel prix={serie.length ? serie[serie.length - 1].prix : prixResidentiel} evo1={evo1} evo5={evo5} />}
+          {(enEdition || prixResidentiel > 0) && <PrixResidentiel prix={serie.length ? serie[serie.length - 1].prix : prixResidentiel} evo1={evo1} evo5={evo5} zone={!!zone} />}
         </div>
       )}
       {(enEdition || serie.length > 1 || loyerAutour > 0 || loyerProjet > 0) && (
         <div className="flex flex-wrap gap-4">
-          <Evolution serie={serie} nom={r?.nom} />
+          <Evolution serie={serie} nom={zone ? zone.nom : r?.nom} projetId={isPublic ? null : project.id} />
           <Commercial loyerAutour={loyerAutour} loyerProjet={loyerProjet} nom={nomRue} equimmox={equimmox} enEdition={enEdition} />
         </div>
       )}

@@ -161,7 +161,9 @@
     if (voix.includes("paul")) for (const [, t] of pour) brancher(t, "paul");
     if (voix.includes("client")) for (const [, t] of recues) brancher(t, "client");
     const compte = (qui) => [...branches.values()].filter((b) => b.qui === qui).length;
-    dire({ quoi: "pistes", paul: compte("paul"), client: compte("client") });
+    // Les connexions encore ouvertes (14 déc. 2026) : à zéro, la visio est quittée, l'enregistrement simple se range.
+    const ouvertes = [...connexions].filter((pc) => pc.connectionState !== "closed" && pc.connectionState !== "failed").length;
+    dire({ quoi: "pistes", paul: compte("paul"), client: compte("client"), connexions: ouvertes });
   }
 
   async function demarrer(voix) {

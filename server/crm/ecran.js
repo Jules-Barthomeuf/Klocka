@@ -535,7 +535,33 @@ export async function barre(email) {
   // Les comptes de Klocka (6 nov. 2026) : un tableau de plus dans l'espace Klocka, pour l'équipe (un admin les garde dans la vue mandataire).
   const klocka = equipeKlocka(email) && barreVue.find((d) => d.nom === 'Klocka' && !d.ferme);
   if (klocka) klocka.objets = [...klocka.objets, ...(await tableauxKlocka(email)).filter((o) => !cachees.has(o.singulier))];
-  return { role: role.label, dossiers: barreVue, membres, spoc: choixSpoc(spocLu(), equipe(), s.roles), ordre: await ordreLu(email) };
+  return { role: role.label, dossiers: barreVue, membres, spoc: choixSpoc(spocLu(), equipe(), s.roles), ordre: await ordreLu(email), colonnes_masquees: await colonnesMasquees(), parametres: await superAdmin(email) };
+}
+
+// Les colonnes masquées pour tout le monde (15 déc. 2026, Jules : « un truc Paramètres avec les colonnes de chaque
+// tableau ; les colonnes qu'on masque s'appliquent pour tout le monde, l'accès est individuel ») : par tableau, les
+// champs que le tableau ne montre plus, quelle que soit la vue ; le champ reste dans la fiche et dans Twenty.
+const REGLAGE = 'ReglageCrm';
+export async function colonnesMasquees() {
+  const { Records } = await import('../db.js');
+  const r = Records.findBy(REGLAGE, 'cle', 'colonnes_masquees');
+  return r?.tableaux && typeof r.tableaux === 'object' ? r.tableaux : {};
+}
+
+/** Masque (ou remontre) une colonne d'un tableau, pour tout le monde. Jules seul. */
+export async function poserColonneMasquee(qui, singulier, nom, masquee) {
+  if (!(await superAdmin(qui))) throw erreur(403, 'Seul Jules règle les colonnes de tout le monde.');
+  const ok = (x) => /^[A-Za-z0-9_-]{1,80}$/.test(String(x || ''));
+  if (!ok(singulier) || !ok(nom)) throw erreur(400, 'Tableau ou colonne inconnus.');
+  const { Records } = await import('../db.js');
+  const r = Records.findBy(REGLAGE, 'cle', 'colonnes_masquees');
+  const tableaux = { ...(r?.tableaux || {}) };
+  const liste = new Set(tableaux[singulier] || []);
+  if (masquee) liste.add(nom); else liste.delete(nom);
+  if (liste.size) tableaux[singulier] = [...liste]; else delete tableaux[singulier];
+  const valeurs = { cle: 'colonnes_masquees', tableaux, modifie_le: new Date().toISOString(), modifie_par: String(qui?.email || '').toLowerCase() };
+  if (r) Records.update(REGLAGE, r.id, valeurs); else Records.create(REGLAGE, valeurs, valeurs.modifie_par);
+  return { colonnes_masquees: tableaux };
 }
 
 // Les tableaux Prospection, Utilisateurs et Mandataires (server/crm/prospection.js, utilisateurs.js, mandataires.js) : l'équipe seule. Un admin les

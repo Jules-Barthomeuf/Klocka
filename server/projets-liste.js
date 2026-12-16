@@ -3,7 +3,7 @@
 // Archivés, chacun avec son nombre, et « Trier par » Rendement, Prix ou Clients possibles (Récents par défaut, l'ordre
 // d'avant). « Avec clients » : au moins un investisseur du CRM correspond au projet (investisseursPourProjet).
 
-import { rendementGlobalNetDuProjet } from '../src/components/simulator/CalculFinancier.js';
+import { rendementGlobalNetDuProjet, prixRevientDuProjet } from '../src/components/simulator/CalculFinancier.js';
 
 export const PAR_PAGE = 20;
 export const TRIS_PROJETS = ['recents', 'rendement', 'prix', 'clients'];
@@ -15,9 +15,9 @@ export function rendementDuProjet(p) {
   return nombre(p.rendement_net) || nombre(rendementGlobalNetDuProjet(p)) || nombre(p.sim_rendement_locatif_global_net);
 }
 
-/** Le prix FAI affiché sur la carte. */
+/** Le prix affiché sur la carte : le prix de revient du simulateur depuis le 15 déc. 2026 (Jules), sinon le FAI. */
 export function prixDuProjet(p) {
-  return nombre(p.sim_prix_bien_fai) || nombre(p.prix_acquisition) || nombre(p.sim_prix_bien_negocie);
+  return nombre(prixRevientDuProjet(p)) || nombre(p.sim_prix_bien_fai) || nombre(p.prix_acquisition) || nombre(p.sim_prix_bien_negocie);
 }
 
 /**

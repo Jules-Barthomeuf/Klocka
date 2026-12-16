@@ -3,7 +3,7 @@ import { useTourOuvert } from "@/components/TourDuJour";
 import { createPortal } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowRight, ChartNoAxesColumnIncreasing, Check, LayoutDashboard, Maximize2, Orbit, Phone, Users, X } from "lucide-react";
+import { ArrowRight, ChartNoAxesColumnIncreasing, Check, ChevronDown, ChevronUp, LayoutDashboard, Maximize2, Orbit, Phone, Users, X } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { createPageUrl } from "@/utils";
 import { ouvrirFiche } from "@/lib/fiche-dossier";
@@ -112,27 +112,69 @@ function Courbe({ points, places = points.length }) {
   );
 }
 
+// Une case peut porter un réglage en haut à droite (`reglage`, 15 déc. 2026 : les flèches de Projets présentés), hors du
+// bouton de la case : un bouton ne se met pas dans un bouton.
 function Bande({ cases }) {
   return (
-    <div className={`grid ${cases.length === 3 ? "grid-cols-3" : "grid-cols-4"} border-y border-divider max-lg:grid-cols-2 [&>button]:border-divider lg:[&>button:not(:first-child)]:border-l max-lg:[&>button:nth-child(odd)]:border-r max-lg:[&>button:nth-child(-n+2)]:border-b`}>
+    <div className={`grid ${cases.length === 3 ? "grid-cols-3" : "grid-cols-4"} border-y border-divider max-lg:grid-cols-2 [&>div]:border-divider lg:[&>div:not(:first-child)]:border-l max-lg:[&>div:nth-child(odd)]:border-r max-lg:[&>div:nth-child(-n+2)]:border-b`}>
       {cases.map((c, i) => (
-        <button key={c.label} type="button" onClick={c.ouvrir} title={c.aide}
-          className={`group flex min-w-0 flex-col justify-start px-5 pb-5 pt-4 text-left transition-colors hover:bg-encre/[0.05] max-md:px-4 ${i % 2 ? "bg-encre/[0.03]" : ""}`} style={i % 2 ? undefined : TRANSPARENT}>
-          <span className="flex items-center justify-between gap-2">
-            <span className="truncate text-[14px] text-ardoise">{c.label}</span>
-            <ArrowRight className="h-3.5 w-3.5 flex-none text-brume opacity-0 transition-opacity group-hover:opacity-100" />
-          </span>
-          <span className="flex min-w-0 items-end justify-between gap-3">
-            <span className="flex min-w-0 flex-col">
-              <span className="mt-1.5 block whitespace-nowrap font-titre text-[32px] leading-[36px] tabular-nums text-encre max-md:text-[26px] max-md:leading-[30px]">
-                {c.valeur}
-              </span>
-              <span className="mt-2 block truncate text-[13px] text-ardoise max-md:whitespace-normal">{c.sous}</span>
+        <div key={c.label} className="relative flex min-w-0">
+          <button type="button" onClick={c.ouvrir} title={c.aide}
+            className={`group flex w-full min-w-0 flex-col justify-start px-5 pb-5 pt-4 text-left transition-colors hover:bg-encre/[0.05] max-md:px-4 ${i % 2 ? "bg-encre/[0.03]" : ""}`} style={i % 2 ? undefined : TRANSPARENT}>
+            <span className={`flex items-center justify-between gap-2 ${c.reglage ? "pr-8" : ""}`}>
+              <span className="truncate text-[14px] text-ardoise">{c.label}</span>
+              {!c.reglage && <ArrowRight className="h-3.5 w-3.5 flex-none text-brume opacity-0 transition-opacity group-hover:opacity-100" />}
             </span>
-            {c.courbe && <span className="mb-0.5 max-md:hidden"><Courbe points={c.courbe} places={c.places} /></span>}
-          </span>
-        </button>
+            <span className="flex min-w-0 items-end justify-between gap-3">
+              <span className="flex min-w-0 flex-col">
+                <span className="mt-1.5 block whitespace-nowrap font-titre text-[32px] leading-[36px] tabular-nums text-encre max-md:text-[26px] max-md:leading-[30px]">
+                  {c.valeur}
+                </span>
+                <span className="mt-2 block truncate text-[13px] text-ardoise max-md:whitespace-normal">{c.sous}</span>
+              </span>
+              {c.courbe && <span className="mb-0.5 max-md:hidden"><Courbe points={c.courbe} places={c.places} /></span>}
+            </span>
+          </button>
+          {c.reglage && <div className="absolute right-3 top-3 max-md:right-2">{c.reglage}</div>}
+        </div>
       ))}
+    </div>
+  );
+}
+
+/**
+ * Les flèches de Projets présentés (15 déc. 2026, Jules : « des petites flèches en haut ou en bas ; on clique dessus et ça
+ * nous montre le nombre de projets présentés cette semaine ; le moyen le plus simple pour traquer ce chiffre ») : un de
+ * plus, un de moins, sur son propre chiffre de la semaine ; le nombre change tout de suite, le serveur suit.
+ */
+function Fleches({ fait }) {
+  const client = useQueryClient();
+  const [envoi, setEnvoi] = useState(false);
+  // Un refus se dit (15 déc. 2026 : le retour en silence ressemblait à « ça ne marche pas »).
+  const [erreur, setErreur] = useState("");
+  const cle = ["dashboard-equipe-chiffres"];
+  const ajuster = async (sens) => {
+    if (envoi || (sens < 0 && fait <= 0)) return;
+    setEnvoi(true);
+    setErreur("");
+    const avant = client.getQueryData(cle);
+    client.setQueryData(cle, (d) => d && { ...d, presentations: { ...d.presentations, fait: Math.max(0, (d.presentations?.fait || 0) + sens) } });
+    try { await base44.request("POST", "/api/dashboard-equipe/presentations", { body: { sens } }); }
+    catch (e) {
+      client.setQueryData(cle, avant);
+      setErreur(e?.message || "Pas enregistré, réessaie.");
+      setTimeout(() => setErreur(""), 5000);
+    }
+    finally { setEnvoi(false); client.invalidateQueries({ queryKey: cle }); }
+  };
+  const bouton = "flex h-6 w-6 items-center justify-center rounded-md text-ardoise transition-colors hover:bg-encre/[0.08] hover:text-encre disabled:opacity-30 disabled:hover:bg-transparent";
+  return (
+    <div className="flex items-start gap-1.5">
+      {erreur && <span role="alert" className="mt-1 max-w-[180px] text-right text-[12px] leading-4 text-ardoise">{erreur}</span>}
+      <div className="flex flex-col">
+      <button type="button" className={bouton} onClick={() => ajuster(1)} disabled={envoi} title="Un projet présenté de plus" aria-label="Un projet présenté de plus"><ChevronUp className="h-4 w-4" /></button>
+      <button type="button" className={bouton} onClick={() => ajuster(-1)} disabled={envoi || fait <= 0} title="Un de moins" aria-label="Un projet présenté de moins"><ChevronDown className="h-4 w-4" /></button>
+      </div>
     </div>
   );
 }
@@ -325,7 +367,8 @@ function Chiffres({ transactions, onDeal }) {
       aide: "Les fiches reçues, dans la Mémoire", ouvrir: () => navigate(createPageUrl("MemoireKlocka")) },
     { label: "Présentations", valeur: p ? p.fait : "…",
       sous: p?.equipe ? "l'équipe, cette semaine" : "cette semaine", courbe: p?.par_jour, places: 7,
-      aide: "Les projets présentés depuis lundi : le chiffre de la semaine", ouvrir: () => navigate(createPageUrl("Objectifs")) },
+      aide: "Les projets présentés depuis lundi : le chiffre de la semaine", ouvrir: () => navigate(createPageUrl("Objectifs")),
+      reglage: p?.ajustable ? <Fleches fait={p.fait} /> : null },
   ];
   return (
     <>

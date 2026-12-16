@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
-import { ArrowRight, HeartHandshake, LayoutDashboard, MonitorPlay, Orbit, SquareKanban, Target, Users, Wallet, X } from "lucide-react";
+import { ArrowRight, Download, FolderOpen, FolderUp, HeartHandshake, LayoutDashboard, MonitorPlay, Orbit, Pin, SquareKanban, Target, ToggleRight, Trash2, Users, Wallet, X } from "lucide-react";
 import { useUser } from "@/components/providers/UserProvider";
 import { tourDuJour } from "@/lib/tour-du-jour";
 
@@ -10,7 +10,8 @@ import { tourDuJour } from "@/lib/tour-du-jour";
 // les points pour savoir où on en est, « Voir » pour aller sur la page, la croix ou Échap pour fermer. Vu une fois par
 // personne et par tour (dans ce navigateur), puis plus jamais. Montée par Layout pour les admins, sur toutes les pages.
 
-const ICONES = { dashboard: LayoutDashboard, honoraires: Wallet, objectif: Target, kanban: SquareKanban, clients: Users, ruche: Orbit, ecran: MonitorPlay, relation: HeartHandshake };
+const ICONES = { dashboard: LayoutDashboard, honoraires: Wallet, objectif: Target, kanban: SquareKanban, clients: Users, ruche: Orbit, ecran: MonitorPlay, relation: HeartHandshake,
+  telecharger: Download, dossier: FolderOpen, supprimer: Trash2, developpeur: ToggleRight, charger: FolderUp, epingler: Pin };
 const couleur = (a = 1) => `rgb(var(--k-couleur-rgb) / ${a})`;
 const cleVu = (id, email) => `klocka:tour-vu:${id}:${email}`;
 const dejaVu = (id, email) => { try { return localStorage.getItem(cleVu(id, email)) === "1"; } catch { return false; } };

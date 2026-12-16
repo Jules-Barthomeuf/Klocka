@@ -150,7 +150,10 @@ export function cadreExtension(contexte = {}) {
     '',
     '',
     `TU ES DANS L'EXTENSION KLOCKA DU NAVIGATEUR, avec ${propre(contexte.moi, 80) || 'un membre de l\'équipe'}, un petit chat ouvert à côté ${mail ? (fil ? "d'un mail ouvert dans Gmail" : 'de Gmail, sans mail ouvert') : contexte.canal === 'chat' ? "d'une conversation Google Chat entre collègues" : "d'une conversation WhatsApp Web"}${titre ? ` : « ${titre} »` : ''}. Tu as tous tes outils de la plateforme (dossiers, projets, fiches, rappels, notes…) et trois de plus, que le navigateur exécute :`,
-    mail && !fil
+    // La boîte sans « Lire cette boîte » (15 déc. 2026) : un mail est peut-être ouvert, mais tu ne le lis pas.
+    mail && contexte.boite_non_lue && contexte.mail_ouvert
+      ? "- poser_brouillon : un mail est ouvert dans Gmail, mais « Lire cette boîte » est coupé dans l'extension : tu ne le lis pas. Un mail nouveau à quelqu'un : poser_brouillon avec nouveau, a et objet. Une réponse à ce mail : n'invente pas son contenu ; dis en une phrase d'allumer « Lire cette boîte » dans l'extension, sauf si la personne dit elle-même quoi répondre (poser_brouillon sans nouveau, posé dans la réponse) ; rien ne part."
+      : mail && !fil
       // Gmail sans mail ouvert (29 nov. 2026, Jules : « on peut créer un truc from scratch ») : un mail nouveau.
       ? "- poser_brouillon : aucun mail n'est ouvert : c'est un mail nouveau, posé dans une fenêtre « Nouveau message » de Gmail (le corps seul ; dis l'objet et le destinataire dans ta réponse, en une ligne) ; rien ne part."
       : mail

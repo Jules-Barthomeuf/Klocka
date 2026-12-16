@@ -424,7 +424,8 @@ export const PRESENTATIONS_PAR_SEMAINE = 2;
 export function presentationsParSemaine(projets, personnes, { lundi, cible = PRESENTATIONS_PAR_SEMAINE }) {
   const avant = jourIso(moinsJours(new Date(`${lundi}T12:00:00Z`), 7));
   const fin = jourIso(moinsJours(new Date(`${lundi}T12:00:00Z`), -7));
-  const compte = (email, de, a) => projets.filter((x) => x.qui === email && x.jour >= de && x.jour < a).length;
+  // Une ligne compte pour un, ou pour `n` : les flèches de la case du Dashboard (+1 / -1, presentationsAjoutees).
+  const compte = (email, de, a) => projets.filter((x) => x.qui === email && x.jour >= de && x.jour < a).reduce((t, x) => t + (x.n ?? 1), 0);
   const lignes = personnes.map((p) => ({ nom: p.nom, prenom: String(p.nom || '').split(' ')[0], email: p.email, cette_semaine: compte(p.email, lundi, fin), semaine_derniere: compte(p.email, avant, lundi) }));
   const somme = (k) => lignes.reduce((t, x) => t + x[k], 0);
   return {
@@ -433,12 +434,39 @@ export function presentationsParSemaine(projets, personnes, { lundi, cible = PRE
   };
 }
 
+/**
+ * Les présentations comptées à la main (15 déc. 2026, Jules : « sur Projets présentés, des petites flèches en haut ou en
+ * bas ; c'est le moyen le plus simple pour traquer ce chiffre ») : une ligne par personne et par jour, `n` en plus ou en
+ * moins des projets créés. Même forme que les projets ({ qui, jour, n }), pour se compter avec eux.
+ */
+export function presentationsAjoutees() {
+  return Records.list('PresentationManuelle').filter((x) => x.email && x.jour && Number(x.n))
+    .map((x) => ({ qui: bas(x.email), jour: x.jour, n: Number(x.n) }));
+}
+
+/** Une flèche cliquée : +1 ou -1 sur le jour de Paris de `maintenant` ; jamais sous zéro pour la semaine. */
+export async function ajusterPresentation(email, sens, { maintenant = new Date() } = {}) {
+  const qui = bas(email);
+  const pas = Number(sens) > 0 ? 1 : -1;
+  if (!qui) return { ok: false, error: 'Qui ?' };
+  const p = await presentationsDeLaSemaine({ maintenant });
+  const moi = (p.personnes || []).find((x) => x.email === qui);
+  if (!moi) return { ok: false, error: "Tu n'es pas dans l'équipe des présentations." };
+  if (pas < 0 && moi.cette_semaine <= 0) return { ok: false, error: 'Déjà à zéro cette semaine.' };
+  const jour = jourParis(maintenant);
+  const deja = Records.list('PresentationManuelle').find((x) => bas(x.email) === qui && x.jour === jour);
+  if (deja) Records.update('PresentationManuelle', deja.id, { n: (Number(deja.n) || 0) + pas });
+  else Records.create('PresentationManuelle', { email: qui, jour, n: pas }, qui);
+  return { ok: true, cette_semaine: moi.cette_semaine + pas };
+}
+
 export async function presentationsDeLaSemaine({ maintenant = new Date() } = {}) {
   const { equipeDuSuivi } = await import('./suivi-transactions.js');
   const { SANS_RELANCES } = await import('./prospection/niveaux.js');
   const personnes = equipeDuSuivi().filter((p) => p.email && !SANS_RELANCES.has(p.email));
   const projets = Records.list('Project').filter((x) => !x.test && !x.essai)
-    .map((x) => ({ qui: bas(x.created_by), jour: x.created_date ? jourParis(new Date(x.created_date)) : '' }));
+    .map((x) => ({ qui: bas(x.created_by), jour: x.created_date ? jourParis(new Date(x.created_date)) : '' }))
+    .concat(presentationsAjoutees());
   const ici = new Date(`${jourParis(maintenant)}T12:00:00Z`);
   const lundi = jourIso(moinsJours(ici, (ici.getUTCDay() + 6) % 7));
   return { ok: true, ...presentationsParSemaine(projets, personnes, { lundi }) };

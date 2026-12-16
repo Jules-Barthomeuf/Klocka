@@ -677,7 +677,7 @@ export function NouvelleFiche({ d, onOuvrir, onFermer = null, noteId = null, ong
             // Plus d'air entre les actions en ronds et les onglets (1er déc. 2026, Jules).
             <div className="mt-4">
               {/* « Action » au lieu de « Prochaine action » (1er déc. 2026, Jules). */}
-              <PastillesOnglets choisi={onglet === "crm" || (onglet === "strategie" && v.genre === "client") || onglets.some(([o]) => o === onglet) ? onglet : "resume"} onChoisir={setOnglet} items={[...(clientCrm ? [["crm", "Fiche"]] : []), ...onglets.flatMap(([o, mot, point]) => [[o, o === "action" ? "Action" : mot, point], ...(o === "resume" && v.genre === "client" ? [["strategie", "Stratégie"]] : [])])]} />
+              <PastillesOnglets choisi={onglet === "crm" || (onglet === "strategie" && v.genre === "client") || onglets.some(([o]) => o === onglet) ? onglet : "resume"} onChoisir={setOnglet} items={[...(clientCrm ? [["crm", "Fiche"]] : []), ...onglets.flatMap(([o, mot, point]) => [[o, o === "action" ? "Action" : mot, point], ...(o === "resume" && v.genre === "client" ? [["strategie", "Appels"]] : [])])]} />
             </div>
           )}
 

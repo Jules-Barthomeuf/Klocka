@@ -119,7 +119,12 @@ export default function Analyse() {
   // Un dossier ouvert entre dans « Dossiers récents », sous Projets dans la barre (17 oct. 2026).
   useEffect(() => {
     if (!dealId || EN_APERCU) return;
-    base44.request("POST", `/api/preanalyse/dossiers/${dealId}/ouvert`, { body: {} }).then(() => queryClient.invalidateQueries({ queryKey: ["dossiers-recents"] })).catch(() => {});
+    // La liste aussi (15 déc. 2026, Jules : « le tri par dernière activité ne marche pas ») : elle reste montée sous le
+    // dossier ouvert, et sans cette relecture le dossier n'y remontait qu'au prochain retour sur l'onglet.
+    base44.request("POST", `/api/preanalyse/dossiers/${dealId}/ouvert`, { body: {} }).then(() => {
+      queryClient.invalidateQueries({ queryKey: ["dossiers-recents"] });
+      queryClient.invalidateQueries({ queryKey: ["preanalyse-pipeline", "page"] });
+    }).catch(() => {});
   }, [dealId, queryClient]);
 
   const montrerDeal = (id) => {

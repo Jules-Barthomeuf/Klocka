@@ -66,7 +66,7 @@ import { monterModeles } from './routes/modeles.js';
 import { monterPresentations } from './routes/presentations.js';
 import { monterEmailing } from './routes/emailing.js';
 import { monterWhatsApp } from './routes/whatsapp.js';
-import { apiFermee, pagesFermees, estSuperAdmin, admins as adminsAcces, poserAcces, mandataires as mandatairesAcces, poserAccesMandataire, PAGES_MANDATAIRE, TOUJOURS_OUVERTES, migrerPiliers, migrerDashboardEquipe } from './acces-pages.js';
+import { apiFermee, pagesFermees, estSuperAdmin, admins as adminsAcces, poserAcces, mandataires as mandatairesAcces, poserAccesMandataire, PAGES_MANDATAIRE, TOUJOURS_OUVERTES, migrerPiliers, migrerDashboardEquipe, migrerMemoire } from './acces-pages.js';
 import { monterProspection } from './routes/prospection.js';
 import { monterMandataire } from './routes/mandataire.js';
 import { monterVisites } from './routes/visites.js';
@@ -226,6 +226,7 @@ const app = express();
 // Les piliers devenus réglables (14 nov. 2026) : ouverts une fois à chaque admin, au démarrage.
 try { migrerPiliers(); } catch (e) { console.warn(`[acces] ${e?.message || e}`); }
 try { migrerDashboardEquipe(); } catch (e) { console.warn(`[acces] ${e?.message || e}`); }
+try { migrerMemoire(); } catch (e) { console.warn(`[acces] ${e?.message || e}`); }
 app.set('trust proxy', 1);
 // En production, seule l'origine de l'application est admise ; les cookies de
 // session restant SameSite, le CORS ouvert du dev ne doit pas suivre en prod.

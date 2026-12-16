@@ -26,3 +26,11 @@ test('trie par rendement, prix, clients ; récents par défaut', () => {
   assert.deepEqual(listerProjets(projets, { tri: 'rendement' }, clients).projets.map((p) => p.id), ['a', 'b', 'c']);
   assert.deepEqual(listerProjets(projets, { tri: 'clients', vue: 'tous' }, { c: 4, a: 1 }).projets.map((p) => p.id), ['c', 'a', 'b']);
 });
+
+test('le prix de la carte et du tri : le prix de revient du simulateur, plus haut que le FAI (15 déc. 2026)', async () => {
+  const { prixDuProjet } = await import('./projets-liste.js');
+  const p = { sim_prix_bien_fai: 295000, sim_prix_bien_negocie: 295000 };
+  assert.ok(prixDuProjet(p) > 295000, 'droits et frais en plus');
+  assert.equal(prixDuProjet({ prix_acquisition: 100000 }) > 0, true);
+  assert.equal(prixDuProjet({}), 0);
+});

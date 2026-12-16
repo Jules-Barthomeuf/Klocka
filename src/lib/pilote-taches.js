@@ -300,12 +300,13 @@ export async function comparerOffre(plan, outils) {
   if (!(await attendre(feuille, 6000))) throw new Error("Je ne retrouve pas cette offre dans le dossier.");
   await pause(500);
   for (const p of plan.points) {
-    dire(p.pareil ? `${p.sujet} : pareil` : `${p.sujet} : différent`);
+    // La LOI vérifiée (15 déc. 2026) : le point dit sa valeur, et un écart avec le mail se signale.
+    dire(p.dit ? `${p.sujet} : ${p.dit}${p.compare && !p.pareil ? `, votre mail dit ${p.mail}` : ""}` : p.pareil ? `${p.sujet} : pareil` : `${p.sujet} : différent`);
     const bloc = BLOCS[p.champ];
     const lignes = bloc ? [...document.querySelectorAll(`${feuille} [data-cible="bloc:${bloc}"]`)].filter((e) => e.getBoundingClientRect().height > 1) : [];
     const la = (p.champ && trouver(`${feuille} [data-cible="champ:${p.champ}"]`)) || (LIGNE[p.champ] && lignes.find((e) => LIGNE[p.champ].test(e.textContent))) || lignes[0] || null;
     if (la) await viser(la);
-    await pause(p.pareil ? 150 : 800);
+    await pause(p.dit ? 1100 : p.pareil ? 150 : 800);
   }
   return { texte: plan.texte, suites: plan.suites };
 }

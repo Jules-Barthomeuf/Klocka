@@ -5,6 +5,7 @@
 // l'historique et le crayon (« je ne sais pas à quoi il sert »), et avec eux les réglages. Le travail se fait dans le
 // fond : la fenêtre peut se fermer, elle retrouve le chat en se rouvrant.
 import { reglages } from "./reglages.js";
+import { MODELES_MAILS } from "./modeles-mails.js";
 // Firefox et Safari parlent `browser`, Chrome `chrome` : le même code pour les trois.
 const api = globalThis.browser ?? globalThis.chrome;
 // Les chats, le mode choisi, la fenêtre à part : la mémoire locale (29 nov. 2026 : la fenêtre posée dans une page n'a pas
@@ -452,7 +453,8 @@ function accueil(genre, site, brut, reprendre = false) {
     raccs.push(["Visio", () => ouvrirVisio(site)], ["Notes", () => choisirMode("notes", site)]);
   } else if (genre === "visio") {
     ici = ["Une visio sur ", el("b", {}, nomSite), "."];
-    raccs.push(["Appel de stratégie", () => ouvrirVisio(site, { type: "decouverte" })], ["Présentation", () => ouvrirVisio(site, { type: "presentation" })], ["Notes", () => choisirMode("notes", site)]);
+    // « Enregistrer l'appel » en tête (14 déc. 2026, Jules : « plus simple ») : un clic, la transcription rangée sur la fiche.
+    raccs.push(["Enregistrer l'appel", () => ouvrirVisio(site, { type: "enregistrement" })], ["Appel de stratégie", () => ouvrirVisio(site, { type: "decouverte" })], ["Présentation", () => ouvrirVisio(site, { type: "presentation" })], ["Notes", () => choisirMode("notes", site)]);
   } else {
     ici = ["Tu es sur ", el("b", {}, nomSite), "."];
     // « On l'a déjà ? Pour quel client ? » retiré de l'accueil le 9 déc. 2026 (Jules : « pas sûr que ce soit utile ») ; la phrase tapée marche encore.
@@ -998,9 +1000,20 @@ async function construire(m, lieu) {
     el("div", { classe: "quoi" },
       el("div", { classe: "nom" }, whatsapp ? ou.libelle : ou.sujet || ou.libelle),
       el("div", { classe: "etat" }, el("span", { classe: "point lue" }), whatsapp ? `Conversation ${appli} lue` : "Mail lu")),
+    // Les mails types (15 déc. 2026, Jules) : un mail ouvert, le menu les pose dans sa case de réponse (modeles-mails.js).
+    !whatsapp && ou.sujet ? menuMailsTypes() : null,
     interrupteur(true, (v) => autoriser(ou.cle, v), whatsapp ? "Lire cette conversation" : "Lire cette boîte"),
   );
   return remplirChat(m);
+}
+
+/** Le menu des mails types : le choix part au fond, qui pose le texte dans Gmail puis rappelle ce qu'il faut vérifier. */
+function menuMailsTypes() {
+  const choix = el("select", { classe: "mails-types", title: "Poser un mail type dans la réponse", "aria-label": "Mail type",
+    onchange: (e) => { const cle = e.target.value; e.target.value = ""; if (cle) envoyer("modele", { cle }); } },
+  el("option", { value: "" }, "Mail type"),
+  ...MODELES_MAILS.map((x) => el("option", { value: x.cle }, x.nom)));
+  return choix;
 }
 
 /** Le fil du chat de ce lieu (conversation, boîte, ou mode message) ; rend l'état de la saisie. */
@@ -1128,7 +1141,8 @@ majAdresse();
 // La sorte de visio sur laquelle le panneau s'ouvre (29 nov. 2026, Jules) : Découverte, ou Présentation.
 async function majVisioDefaut() {
   const { visio_type_defaut: t } = await api.storage.local.get("visio_type_defaut");
-  for (const b of $("visio-defaut").querySelectorAll("button")) b.setAttribute("aria-selected", String(b.dataset.type === (t === "presentation" ? "presentation" : "decouverte")));
+  const choisi = ["decouverte", "presentation", "enregistrement"].includes(t) ? t : "enregistrement";
+  for (const b of $("visio-defaut").querySelectorAll("button")) b.setAttribute("aria-selected", String(b.dataset.type === choisi));
 }
 for (const b of $("visio-defaut").querySelectorAll("button")) b.addEventListener("click", async () => { await api.storage.local.set({ visio_type_defaut: b.dataset.type }); majVisioDefaut(); });
 majVisioDefaut();

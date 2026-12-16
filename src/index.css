@@ -445,6 +445,11 @@ html.k-sobre .k-halo-haut { display: none; }
 .k-pastille-ronde > svg { width: 15px; height: 15px; flex: none; }
 /* Sans icône (6 déc. 2026, pastilles des graphiques du simulateur) : 12 px des deux côtés. */
 .k-pastille-ronde--texte { padding: 0 12px; }
+/* Les pastilles dans une barre qui les entoure (onglets du projet, 15 déc. 2026) : sans fond, `seg-on` au survol et ouvertes. */
+.k-barre-pastilles .k-pastille-ronde { background: transparent; }
+.k-barre-pastilles .k-pastille-ronde:hover,
+.k-barre-pastilles .k-pastille-ronde[aria-selected="true"],
+.k-barre-pastilles .k-pastille-ronde[aria-pressed="true"] { background: var(--k-seg-on); }
 /* Le Simulateur du dossier sans fond à droite (5 déc. 2026, Jules : « toute la partie de droite, pas de fond ; on ne
    travaille pas sur le tableau ») : les cartes (Budget total, Indicateurs clés, graphiques, Négociation, Revente) perdent
    leur fond et gardent leur liseré ; le Tableau annuel détaillé ne bouge pas. */
@@ -786,7 +791,15 @@ button.k-verre-photo:hover { background: rgb(0 0 0 / .4); }
 /* Une carte sans le motif, quand il gênerait la lecture (la chronologie). */
 .k-carte.sans-grille::before,
 .k-carte.sans-grille::after { display: none; }
+/* Plus de points dans les cartes du projet, éditeur compris (15 déc. 2026, Jules : « enlève les points dans le projet dans
+   les cards »). */
+.projet-editorial .k-carte::before { display: none; }
 .k-carte::after { display: none; }
+/* Les barres du projet au trait de la courbe du résidentiel (15 déc. 2026, Jules : « les barres du même style que la ligne
+   du graphique », sur la carte Commercial, puis « idem pour les autres dans tout le projet et dans la modification ») :
+   2,5 px, `encre` avec sa lueur, sur un rail pâle. Seulement dans la page projet (vue et éditeur) : l'Analyse garde les siennes. */
+.projet-editorial .k-barre-rail { height: 2.5px; overflow: visible; border-radius: 999px; background: rgb(var(--k-encre-rgb) / 0.1); }
+.projet-editorial .k-barre { height: 2.5px; border-radius: 999px; background: rgb(var(--k-encre-rgb)); box-shadow: 0 0 6px rgb(var(--k-encre-rgb) / 0.35); }
 /* L'aperçu de l'onglet Simulateur d'un projet (9 nov. 2026, Jules) : le dessin du formulaire d'à côté, sur le noir du bloc
    (cadres fins sans fond, titre à 16 px, lignes libellé / valeur). Seul cadre=projet porte .k-sim-projet : le simulateur public et ceux des dossiers ne bougent pas. */
 .k-sim-projet .k-sim-corps > .border.border-trait,

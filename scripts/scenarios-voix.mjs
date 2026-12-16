@@ -3,6 +3,7 @@
 // l'application (src/lib/ecoute-vocale.js, celle de CommandeVocale.jsx), sur une horloge simulée et un écran fictif.
 // Aucun appel au serveur, aucune écriture en base, Haiku jamais appelé (noté « Haiku »).
 //   npm run scenarios:voix
+import { valeurNumerique } from '../src/lib/actions-vocales.js';
 import { creerEcoute } from '../src/lib/ecoute-vocale.js';
 
 const MOT_MS = 250; // un mot de plus dans le texte de Voxtral
@@ -67,13 +68,11 @@ function seance() {
       ? `ouvre ${aller.genre} ${titre(aller)}`
       : `ouvre ${aller.genre} ${aller.page}${Object.keys(aller.params || {}).length ? ` ${JSON.stringify(aller.params)}` : ''}`),
     haikuChamp: async ({ phrase }) => { faire(`Haiku (non appelé) pour « ${phrase} »`); return { dire: 'Haiku non appelé.' }; },
-    repondre: (texte, choix, duree, fait, plus) => {
-      if (!texte) return;
-      if (choix) faire(`question « ${texte} » ${choix.map((c) => c.titre).join(' | ')}`);
-      else if (plus?.famille === 'tache') faire('tâche : renvoyée vers Gmail (dans Klocka, l’assistant n’est pas appelé)');
-      // Les confirmations d'une action sont déjà notées par l'écran fictif ; le reste (pas compris, verrouillé) est une réponse.
-      else if (!plus?.champ && !['dossier', 'projet', 'page', 'site', 'recherche', 'creation'].includes(plus?.famille) && texte !== 'Haiku non appelé.') faire(`réponse « ${texte} »`);
-    },
+    // Comme dans Klocka : la voix ne confie pas encore de tâche à l'assistant.
+    confier: async (texte) => { faire(`tâche : non confiée (Klocka) « ${texte} »`); return { ok: false, texte: 'Non confiée.', fait: 'non confiée' }; },
+    montrer: ({ choix, texte }) => { if (choix) faire(`question « ${texte} » ${choix.map((c) => c.titre).join(' | ')}`); },
+    // Ce qui est noté sans action faite (pas compris, verrouillé, refusé) : une réponse.
+    noter: (fait) => { if (!/ → |\]$/.test(fait) && !/^(Haiku non appelé|Non confiée)/.test(fait)) faire(`réponse « ${fait} »`); },
     entendu: () => {},
     arreter: () => { faire('micro coupé'); ecoute.eteindre(); },
     reveiller: () => {},
@@ -109,10 +108,10 @@ const SCENARIOS = [
   { n: 6, dit: ['Cherche le dossier Antibes'], attendu: 'ouvre Antibes, pas Drive', juste: ({ actions }) => actions.length === 1 && ouvreAntibes(actions[0]) },
   { n: 7, dit: ['Ouvre Antibes et mets le loyer à 13 000'], attendu: 'ouvre Antibes puis loyer = 13000', juste: (x) => x.actions.length === 2 && ouvreAntibes(x.actions[0]) && loyer(x) === '13000' },
   { n: 8, dit: ['Mets le loyer à 13 000, non, 14 000'], attendu: 'loyer = 14000', juste: (x) => loyer(x) === '14000' && x.actions.every((a) => !/Indexation|Prix|Apport|Durée/.test(a)) },
-  { n: 9, avant: ['Mets le loyer à 13 000'], dit: ['Remets comme avant'], attendu: 'ancienne valeur (13 000 → 12 000 €)', juste: (x) => x.actions.some((a) => /^écrit Loyer/.test(a)) && loyer(x) === '12 000 €' },
+  { n: 9, avant: ['Mets le loyer à 13 000'], dit: ['Remets comme avant'], attendu: 'ancienne valeur (13 000 → 12 000 €)', juste: (x) => x.actions.some((a) => /^écrit Loyer/.test(a)) && valeurNumerique(loyer(x)) === 12000 },
   { n: 10, dit: ["Maxime m'a parlé du dossier Antibes"], attendu: 'rien', juste: ({ actions }) => actions.every((a) => /^réponse/.test(a)) },
   { n: 11, dit: ["N'ouvre pas Antibes"], attendu: 'rien', juste: ({ actions }) => actions.every((a) => /^réponse/.test(a)) },
-  { n: 12, dit: ['Prépare la LOI pour Antibes'], attendu: 'tâche confiée à l’assistant', juste: ({ actions }) => actions.length === 1 && /^tâche/.test(actions[0]) },
+  { n: 12, dit: ['Prépare la LOI pour Antibes'], attendu: 'tâche confiée à l’assistant', juste: ({ actions }) => actions.length === 1 && /^tâche/.test(actions[0]) && !/non confiée/.test(actions[0]) },
 ];
 
 let justes = 0;

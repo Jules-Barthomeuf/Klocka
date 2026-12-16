@@ -9,12 +9,14 @@
 //   cibles() : les dossiers et projets ; compte() : { email } pour Gmail
 //   champs() : les champs visibles (objets du pilote : id, libelle, valeur, unite, verrouille…)
 //   ecrire(champ, valeur), ouvrirChamp(champ) → champ ouvert ou null, champVivant(champ) : le pilote
-//   ouvrir(aller) : une page, un dossier, un projet, un site
+//   ouvrir(aller) : une page, un dossier, un projet, un site ; confier(texte) → { ok, texte, fait } : l'assistant
 //   haikuChamp({ phrase, champs }) → { id, valeur, dire } : le champ choisi par Haiku
-//   repondre(texte, choix, duree, fait, plus) : la carte et le journal ; entendu(seg) : la bulle
+//   montrer({ texte, choix, annulable, duree }) : la carte ; noter(fait, trace) : le journal ; entendu(seg) : la bulle
 //   arreter(message) : couper le micro ; reveiller() : la coupure après trois minutes repart
 // }
-import { candidatsChamp, comprendreCommande, demandeArret, familleDe, meilleurChamp, nombreSeul, normaliser, resoudreChoix } from "./commande-vocale.js";
+// Toute action passe par l'exécuteur (src/lib/actions-vocales.js) : il vérifie, fait, garde l'ancienne valeur.
+import { creerExecuteur } from "./actions-vocales.js";
+import { candidatsChamp, comprendreCommande, demandeAnnulation, demandeArret, familleDe, meilleurChamp, nombreSeul, normaliser, resoudreChoix } from "./commande-vocale.js";
 
 export const SILENCE_PAGE_MS = 450; // une page s'ouvre si la phrase n'a pas bougé pendant ce temps
 // Puis la phrase est finie : elle reçoit sa réponse. Assez long pour une hésitation au milieu de la phrase (16 déc. 2026,
@@ -28,21 +30,33 @@ export function creerEcoute(env) {
   // qui attend son nombre ; silence, phrase : les minuteries ; dernier, motA : la phrase en cours et l'heure de son dernier mot.
   const e = { allume: false, arme: null, vu: [], courant: [], attente: null, silence: null, phrase: null, dernier: "", motA: 0 };
 
-  const ouvrirCible = (c) => env.ouvrir(c.genre === "dossier"
-    ? { genre: "dossier", page: "Analyse", params: { deal_id: c.id } }
-    : { genre: "projet", page: "AdminProjets", params: { id: c.id } });
-  const repondre = (...a) => env.repondre(...a);
+  const executeur = creerExecuteur(env);
+  // La carte et le journal : texte montré ; fait (ce qui est noté, par défaut le texte) ; trace (famille, décideur…).
+  const repondre = (texte, choix = null, duree = 6000, fait = texte, trace = {}, annulable = false) => {
+    if (fait) env.noter(choix ? `${fait} [${choix.map((c) => c.titre).join(" | ")}]` : fait, trace);
+    env.montrer({ texte, choix, duree, annulable });
+  };
+  // Une action du catalogue : faite par l'exécuteur, sa réponse montrée et notée.
+  const faire = async (action, trace = {}) => {
+    let r;
+    try { r = await executeur.executer(action); } catch (err) { r = { ok: false, texte: err?.message || "Je n'ai pas pu le faire.", erreur: true }; }
+    repondre(r.texte, null, r.annulable ? 9000 : 6000, r.fait ? `${r.texte} → ${r.fait}` : (r.erreur ? `Erreur : ${r.texte}` : r.texte), { ...trace, ...(r.champ ? { champ: r.champ } : {}) }, !!r.annulable);
+    return r;
+  };
+  const ouvrirCible = (c, trace = {}) => faire({ type: c.genre === "dossier" ? "ouvrir_dossier" : "ouvrir_projet", id: c.id }, trace);
+  /** Ce que comprendreCommande a compris, en action du catalogue (sauf le champ, choisi ensuite). */
+  const actionDe = (aller) => {
+    if (aller.genre === "dossier") return { type: "ouvrir_dossier", id: aller.params.deal_id };
+    if (aller.genre === "projet") return { type: "ouvrir_projet", id: aller.params.id };
+    if (aller.genre === "site") return { type: "rechercher", site: aller.cle, requete: aller.requete || "" };
+    return { type: "ouvrir_page", page: aller.page, params: aller.params || {} };
+  };
 
   // Ce que la phrase demande : ouvrir, ou modifier un champ affiché. Le champ, Haiku le choisit parmi ceux de l'écran
   // (16 déc. 2026, Jules : « modifie le loyer à 50 000 € » avait modifié l'indexation) ; le code vérifie, le pilote écrit.
   const agir = async (r, phrase) => {
     const trace = { famille: familleDe(r), decideur: "code", cibles: r.candidats || [] };
-    if (r.aller) {
-      const ou = r.aller.url || `${r.aller.page}${r.aller.params && Object.keys(r.aller.params).length ? `?${new URLSearchParams(r.aller.params)}` : ""}`;
-      repondre(r.dire, null, 6000, `${r.dire} → ${ou}`, trace);
-      env.ouvrir(r.aller);
-      return;
-    }
+    if (r.aller) { await faire(actionDe(r.aller), trace); return; }
     if (!r.modifier) return;
     const champs = env.champs();
     const libres = champs.filter((c) => !c.verrouille);
@@ -55,7 +69,7 @@ export function creerEcoute(env) {
     if (!cible && r.modifier.champ) {
       const proche = meilleurChamp(r.modifier.champ, r.modifier.brut, champs.map((c) => ({ ...c, verrouille: false })));
       const tous = proche && champs.find((c) => c.id === proche.id);
-      if (tous?.verrouille) { const t = `« ${tous.libelle} » est verrouillé ici : il vient du projet, modifiez-le dans le projet.`; repondre(t, null, 6000, t, trace); return; }
+      if (tous?.verrouille) { await faire({ type: "modifier_champ", id: tous.id, valeur: r.modifier.valeur ?? 0 }, trace); return; }
     }
     if (!cible) {
       trace.decideur = "haiku";
@@ -66,20 +80,18 @@ export function creerEcoute(env) {
         if (!cible) { const t = res?.dire || "Je n'ai pas trouvé le champ."; repondre(t, null, 6000, t, trace); return; }
       } catch (err) { const t = err?.message || "Le serveur n'a pas répondu."; repondre(t, null, 6000, `Erreur : ${t}`, trace); return; }
     }
-    try {
-      if (valeur === null) {
-        // Le chiffre cliqué devient un champ texte : c'est lui qui attend le nombre.
+    if (valeur === null) {
+      // Le chiffre cliqué devient un champ texte : c'est lui qui attend le nombre (ce n'est pas encore une écriture).
+      try {
         const ouvert = await env.ouvrirChamp(cible);
         e.arme = { cible: ouvert || cible, jusque: env.maintenant() + 30000 };
         const t = `${cible.libelle} : dites la valeur.`;
         repondre(t, null, 6000, t, { ...trace, champ: { libelle: cible.libelle, avant: cible.valeur ?? null, apres: null } });
-      } else {
-        await env.ecrire(cible, valeur);
-        e.arme = null;
-        const t = `${cible.libelle} : ${typeof valeur === "number" ? valeur.toLocaleString("fr-FR") : valeur}.`;
-        repondre(t, null, 6000, t, { ...trace, champ: { libelle: cible.libelle, avant: cible.valeur ?? null, apres: valeur } });
-      }
-    } catch (err) { const t = err?.message || "Je n'ai pas pu écrire."; repondre(t, null, 6000, `Erreur : ${t}`, { ...trace, champ: { libelle: cible.libelle, avant: cible.valeur ?? null, apres: null } }); }
+      } catch (err) { const t = err?.message || "Je n'ai pas pu ouvrir le champ."; repondre(t, null, 6000, `Erreur : ${t}`, trace); }
+      return;
+    }
+    e.arme = null;
+    await faire({ type: "modifier_champ", id: cible.id, valeur }, trace);
   };
 
   // Un nombre dit seul juste après « modifie le loyer » : il va dans le champ ouvert.
@@ -89,10 +101,7 @@ export function creerEcoute(env) {
     const n = nombreSeul(seg);
     if (n === null) return false;
     e.arme = null;
-    const trace = { famille: "champ", decideur: "code", champ: { libelle: a.cible.libelle, avant: a.cible.valeur ?? null, apres: n } };
-    Promise.resolve(env.ecrire(a.cible, n))
-      .then(() => { const t = `${a.cible.libelle} : ${n.toLocaleString("fr-FR")}.`; repondre(t, null, 6000, t, trace); })
-      .catch((err) => { const t = err?.message || "Je n'ai pas pu écrire."; repondre(t, null, 6000, `Erreur : ${t}`, { ...trace, champ: { ...trace.champ, apres: null } }); });
+    faire({ type: "modifier_champ", id: a.cible.id, valeur: n }, { famille: "champ", decideur: "code" });
     return true;
   };
 
@@ -109,13 +118,15 @@ export function creerEcoute(env) {
     if (e.attente) {
       const c = resoudreChoix(seg, e.attente);
       if (c?.annule) { e.attente = null; repondre("D'accord, je laisse.", null, 6000, undefined, { famille: "choix", decideur: "code" }); consommer(); return; }
-      if (c) { e.attente = null; ouvrirCible(c); const t = `J'ouvre ${c.genre === "dossier" ? "le dossier" : "le projet"} ${c.titre}.`; repondre(t, null, 6000, t, { famille: "choix", decideur: "code" }); consommer(); return; }
+      if (c) { e.attente = null; ouvrirCible(c, { famille: "choix", decideur: "code" }); consommer(); return; }
     }
+    // « Annule », « remets comme avant » : la dernière écriture défaite, par le code.
+    if (demandeAnnulation(seg)) { faire({ type: "annuler" }, { famille: "annuler", decideur: "code" }); consommer(); return; }
     const r = comprendreCommande(seg, { cibles: env.cibles(), final: true, compte: env.compte() });
     const trace = { famille: familleDe(r), decideur: "code", cibles: r.candidats || [] };
     if (r.aller || r.modifier) { e.attente = null; agir(r, seg); }
     // « Mets les documents dans le Drive » : c'est l'extension qui lit le mail ouvert.
-    else if (r.mission) repondre("Cela se fait depuis le mail : dites-le dans Gmail, l'extension Klocka s'en occupe.", null, 6000, undefined, trace);
+    else if (r.mission) faire({ type: "confier_a_l_assistant", texte: seg }, trace);
     else if (r.choix) { e.attente = r.choix; repondre(r.dire, r.choix, 6000, r.dire, trace); }
     else if (!e.attente) repondre(r.dire, null, 6000, r.dire, trace);
     else repondre("Je n'ai pas compris lequel. Dites le numéro ou un mot de plus.", e.attente, 6000, undefined, { famille: "choix", decideur: "code" });
@@ -146,7 +157,9 @@ export function creerEcoute(env) {
     }
     if (e.attente) {
       const c = resoudreChoix(seg, e.attente);
-      if (c && !c.annule) e.silence = env.poser(() => { e.attente = null; ouvrirCible(c); const tx = `J'ouvre ${c.genre === "dossier" ? "le dossier" : "le projet"} ${c.titre}.`; repondre(tx, null, 6000, tx, { famille: "choix", decideur: "code" }); consommer(); }, SILENCE_FIN_MS);
+      if (c && !c.annule) e.silence = env.poser(() => { e.attente = null; ouvrirCible(c, { famille: "choix", decideur: "code" }); consommer(); }, SILENCE_FIN_MS);
+    } else if (demandeAnnulation(seg)) {
+      e.silence = env.poser(() => { faire({ type: "annuler" }, { famille: "annuler", decideur: "code" }); consommer(); }, SILENCE_PAGE_MS);
     } else {
       const r = comprendreCommande(seg, { cibles: env.cibles(), compte: env.compte() });
       if (r.aller && r.sur) { agir(r, seg); consommer(); return; }
@@ -157,6 +170,10 @@ export function creerEcoute(env) {
 
   return {
     entendre,
+    /** Le bouton « Annuler » de la carte. */
+    annuler: () => faire({ type: "annuler" }, { famille: "annuler", decideur: "code" }),
+    /** Les dernières actions faites. */
+    dernieres: (n) => executeur.dernieres(n),
     /** Le micro s'allume : une dictée neuve. */
     allumer() { e.allume = true; e.vu = []; e.courant = []; e.attente = null; },
     /** Le micro se coupe : plus de minuterie ni de question en cours. */

@@ -153,11 +153,15 @@ test('commande vocale : à égalité, le champ qui montre un chiffre', async () 
   assert.equal(meilleurChamp('loyer', 'le loyer', champs).id, 'plein');
 });
 
-test('commande vocale : l\'extension a la copie exacte du fichier de l\'application', async () => {
+// L'extension garde sa propre copie, figée au commit 9d4e9d8a (16 déc. 2026, Jules : « ne touche pas à l'extension »
+// pendant la refonte de la voix) : elle doit seulement avoir ce que voix.js appelle.
+test('commande vocale : la copie de l\'extension a tout ce que voix.js appelle', async () => {
   const fs = await import('node:fs');
-  const app = fs.readFileSync(new URL('../src/lib/commande-vocale.js', import.meta.url), 'utf8');
-  const ext = fs.readFileSync(new URL('../extensions/klocka/commande-vocale.js', import.meta.url), 'utf8');
-  assert.equal(ext, app, 'copier src/lib/commande-vocale.js dans extensions/klocka/ après chaque changement');
+  const ext = await import('../extensions/klocka/commande-vocale.js');
+  const voix = fs.readFileSync(new URL('../extensions/klocka/voix.js', import.meta.url), 'utf8');
+  const appels = [...new Set([...voix.matchAll(/\bcv\.([a-zA-Z]+)/g)].map((m) => m[1]))];
+  assert.ok(appels.length >= 4);
+  for (const f of appels) assert.equal(typeof ext[f], 'function', f);
 });
 
 test('commande vocale : ouvrir MyNotary, comme la dictée l\'écrit', async () => {

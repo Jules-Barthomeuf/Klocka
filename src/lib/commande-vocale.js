@@ -57,6 +57,12 @@ export const SITES_VOCAUX = [
 const SITE = (cle) => SITES_VOCAUX.find((x) => x.cle === cle);
 const enSite = (site, requete = "", compte = null) => ({ genre: "site", cle: site.cle, url: site.url(requete, compte), ...(requete ? { requete } : {}) });
 
+/** Pure : l'adresse d'un site du catalogue (« gmail », « drive », « maps »…), avec sa recherche, ou null s'il est inconnu. */
+export function adresseSite(cle, requete = "", compte = null) {
+  const site = SITE(cle);
+  return site ? enSite(site, requete, compte) : null;
+}
+
 /** Pure : le site nommé dans la phrase, avec un verbe d'ordre ou le mot « mandat » (« ouvre un mandat sur MyNotary »), ou null. */
 export function siteNomme(texte) {
   const t = ` ${normaliser(texte)} `;
@@ -299,6 +305,12 @@ export function resoudreChoix(texte, liste = []) {
 }
 
 /** Pure : « arrête d'écouter », « coupe le micro », « stop » : le micro se coupe. */
+/** Pure : défaire la dernière écriture (« annule », « remets comme avant ») : la phrase entière, rien d'autre. */
+export function demandeAnnulation(texte) {
+  const t = normaliser(texte).replace(/^(?:(?:non|euh|bon|ok|alors) )+/, "").replace(/ (?:s il te plait|s il vous plait|stp|svp|merci)$/, "");
+  return /^(?:annule|annuler|annulez|annule ca|annule le|annule la|annule tout|annule la derniere action|remets comme avant|remets comme c etait|remettez comme avant|remets l ancienne valeur|reviens en arriere|revenez en arriere|defais|defaire|defaites|retour en arriere|non remets comme avant)$/.test(t);
+}
+
 export function demandeArret(texte) {
   const t = normaliser(texte);
   return /^(?:stop|arrete|arrete toi|arrete d ecouter|arrete le micro|coupe le micro|ferme le micro|c est bon merci|merci c est tout)$/.test(t);

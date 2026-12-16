@@ -51,7 +51,7 @@ function Ecoute() {
 
   const [allume, setAllume] = useState(false);
   const [entendu, setEntendu] = useState(""); // la phrase en cours
-  const [reponse, setReponse] = useState(null); // { texte, choix? }
+  const [reponse, setReponse] = useState(null); // { texte, choix?, annulable? }
   // s : ce qui vit hors du rendu ici (l'appui sur Option, la coupure) ; la phrase, elle, vit dans l'écoute.
   const s = useRef({ coupure: null, appui: null });
   const effacer = useRef(null);
@@ -64,11 +64,15 @@ function Ecoute() {
     const delai = ecoute.current.motA ? Date.now() - ecoute.current.motA : null;
     base44.request("POST", "/api/voix/journal", { body: { source: "app", ou: window.location.pathname + window.location.search, dit, fait, delai_ms: delai, ...plus } }).catch(() => {});
   };
-  const repondre = (texte, choix = null, duree = 6000, fait = texte, plus = {}) => {
-    if (fait) noter(choix ? `${fait} [${choix.map((c) => c.titre).join(" | ")}]` : fait, plus);
-    setReponse({ texte, choix });
+  // La carte sous la bulle : la réponse, la question numérotée, ou l'écriture faite avec « Annuler ».
+  const montrer = ({ texte, choix = null, duree = 6000, annulable = false }) => {
+    setReponse({ texte, choix, annulable });
     clearTimeout(effacer.current);
     if (!choix) effacer.current = setTimeout(() => setReponse(null), duree);
+  };
+  const repondre = (texte, choix = null, duree = 6000, fait = texte, plus = {}) => {
+    if (fait) noter(choix ? `${fait} [${choix.map((c) => c.titre).join(" | ")}]` : fait, plus);
+    montrer({ texte, choix, duree });
   };
 
   const ouvrir = (aller) => {
@@ -113,8 +117,12 @@ function Ecoute() {
     ouvrirChamp: async (champ) => { const el = await ouvrirDirect(champ); return el ? { ...champ, el, genre: "input" } : null; },
     champVivant: (champ) => !!champ.el?.isConnected,
     ouvrir: (aller) => ouvrir(aller),
+    // L'assistant de Klocka sait rédiger une LOI (rediger_loi), mais la voix ne lui confie rien encore (16 déc. 2026,
+    // Jules : « ne construis rien de nouveau pour ça ») ; dans Gmail, l'extension, elle, confie la tâche.
+    confier: async () => ({ ok: false, texte: "Depuis la voix, je ne confie pas encore de tâche à l'assistant de Klocka : écrivez-la-lui, ou dites-la dans Gmail.", fait: "non confiée (Klocka)" }),
     haikuChamp: (corps) => base44.request("POST", "/api/voix/champ", { body: corps }),
-    repondre: (...a) => repondre(...a),
+    montrer: (o) => montrer(o),
+    noter: (fait, trace) => noter(fait, trace),
     entendu: (seg) => setEntendu(seg),
     arreter: (message) => eteindreRef.current(message),
     reveiller: () => reveiller(),
@@ -215,7 +223,15 @@ function Ecoute() {
       </div>
       {(reponse?.texte || reponse?.choix) && (
         <div className="k-verre w-full max-w-[440px] rounded-[16px] border border-bord-doux bg-panel px-4 py-3 text-[14px] leading-5 text-encre shadow-lg duration-300 animate-in fade-in slide-in-from-top-1">
-          <p className="m-0">{reponse.texte}</p>
+          <p className="m-0">
+            {reponse.texte}
+            {reponse.annulable && (
+              <>
+                <span className="text-ardoise"> · </span>
+                <button type="button" onClick={() => { setReponse(null); ecoute.current.annuler(); }} className="pointer-events-auto font-medium text-encre underline decoration-bord-vif underline-offset-2 hover:decoration-encre">Annuler</button>
+              </>
+            )}
+          </p>
           {reponse.choix && (
             <ol className="m-0 mt-2 list-none space-y-1 p-0">
               {reponse.choix.map((c, i) => (

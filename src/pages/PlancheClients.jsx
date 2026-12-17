@@ -8,6 +8,7 @@ import { initialesDe } from "@/components/preanalyse/CarteDossier";
 import { kEuros } from "@/lib/clients-commerces";
 import { montant } from "../../server/montants.js";
 import SuiviSimulateur, { useActiviteClients } from "@/pages/SuiviSimulateur";
+import { CarteRendezVous } from "@/components/crm/RendezVous";
 
 // La planche de la vue Clients du Dashboard (17 déc. 2026, Jules) :
 //   - le titre « Dashboard » à gauche, le menu (Vue d'ensemble, Statistiques, Clients…) sur la même ligne, à droite ;
@@ -252,7 +253,7 @@ const CLE_VUE = "dashboard-clients-vue";
  * à elle ; le trait, lui, suit toute la hauteur de la liste. Sur petit écran, elle passe dessous et défile avec la page.
  * La même pour Clients et la Vue d'ensemble.
  */
-export function ColonneCollante({ children, largeur = "w-[380px]", gauche = false, alignerSur = null }) {
+export function ColonneCollante({ children, largeur = "w-[380px]", gauche = false, alignerSur = null, defile = false }) {
   const colonne = useRef(null);
   const cote = useRef(null);
   const [haut, setHaut] = useState(24);
@@ -292,7 +293,10 @@ export function ColonneCollante({ children, largeur = "w-[380px]", gauche = fals
   return (
     // `gauche` : la colonne avant le contenu, son trait à droite (la Vue d'ensemble, 17 déc. 2026).
     <aside ref={cote} style={decale ? { marginTop: decale } : undefined} className={`${largeur} flex-none ${gauche ? "border-r pr-6 max-lg:border-r-0 max-lg:border-b max-lg:pr-0 max-lg:pb-6" : "border-l pl-6 max-lg:border-l-0 max-lg:border-t max-lg:pl-0 max-lg:pt-6"} border-trait max-lg:w-full`}>
-      <div ref={colonne} className="sticky flex flex-col gap-3 max-lg:static" style={{ top: haut }}>{children}</div>
+      {/* `defile` (17 déc. 2026, Jules : « on doit pouvoir scroller dans la partie de droite ») : la colonne collée garde la
+          hauteur de l'écran et défile seule, sans emporter la liste de gauche. */}
+      <div ref={colonne} className={`sticky flex flex-col gap-3 max-lg:static ${defile ? "overflow-y-auto overscroll-contain [scrollbar-width:thin] max-lg:max-h-none max-lg:overflow-visible" : ""}`}
+        style={defile ? { top: haut, maxHeight: `calc(100dvh - ${haut}px - 16px)` } : { top: haut }}>{children}</div>
     </aside>
   );
 }
@@ -366,9 +370,11 @@ export function VueClients({ onOuvrir = () => {}, activite = true, alignerSur = 
 
         {/* Le trait, puis la colonne de droite, qui se ferme : le portefeuille, les nouveaux clients, l'activité de la semaine. */}
         {panneau && (
-          <ColonneCollante alignerSur={alignerSur}>
+          <ColonneCollante alignerSur={alignerSur} defile>
             <Portefeuille clients={tous} />
             <Nouveaux clients={tous} onOuvrir={onOuvrir} />
+            {/* Les rendez-vous et leurs transcriptions (17 déc. 2026, Jules), notes de Gemini comprises. */}
+            <CarteRendezVous />
             {activite && <Activite onOuvrir={() => setVoirActivite(true)} />}
           </ColonneCollante>
         )}

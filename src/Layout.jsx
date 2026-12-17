@@ -43,7 +43,7 @@ import {
   ChevronLeft,
   ChevronDown,
   Globe,
-  Mic, Compass, Smartphone, Lock, PhoneCall, Palette, Settings, Handshake, ShieldCheck, Folder, Phone, PanelLeft, MapPin, FileSignature, CircleUser, MessagesSquare, Mail, Radar, CalendarDays, Landmark, LibraryBig, ChartColumn, FileSpreadsheet, Archive, Gamepad2, Timer, GraduationCap, ListChecks, Target, TrendingUp } from "lucide-react";
+  Mic, Compass, Smartphone, Lock, PhoneCall, Palette, Settings, Handshake, ShieldCheck, Folder, Phone, PanelLeft, MapPin, FileSignature, CircleUser, MessagesSquare, Mail, Radar, CalendarDays, Landmark, LibraryBig, ChartColumn, FileSpreadsheet, Archive, Gamepad2, GraduationCap, ListChecks, Target, TrendingUp } from "lucide-react";
 import RechercheRapide from "@/components/RechercheRapide";
 import ApercuTelephone, { estApercuTelephone } from "@/components/ApercuTelephone";
 import { PAGES_KDATA } from "@/lib/kdata-modules";
@@ -499,8 +499,6 @@ function LayoutContent({ children, currentPageName }) {
     Objectifs: { to: createPageUrl("Objectifs"), icon: Target, actif: isActivePage("Objectifs") },
     Statistiques: { to: createPageUrl("Statistiques"), icon: ChartColumn, actif: isActivePage("Statistiques") },
     Jeux: { to: createPageUrl("Jeux"), icon: Gamepad2, actif: isActivePage("Jeux") },
-    // Productivité (28 nov. 2026) : dans le menu de Jules seul (RACCOURCIS_PAR_PERSONNE de src/lib/menu.js).
-    Productivite: { to: createPageUrl("Productivite"), icon: Timer, actif: isActivePage("Productivite") },
     MandataireTableauDeBord: { to: createPageUrl("MandataireTableauDeBord"), icon: ChartColumn, actif: isActivePage("MandataireTableauDeBord") },
     Monitoring: { to: "/Statistiques", icon: Activity, actif: isActivePage("Monitoring") || isActivePage("Statistiques") || isActivePage("SuiviHaka") || isActivePage("CoutsIA") || isActivePage("SuiviAppels") || isActivePage("SuiviExtension") || isActivePage("SuiviMandataires") || isActivePage("SuiviTesteur") || isActivePage("SuiviChat") || isActivePage("SuiviReunion") || isActivePage("SuiviCorrections") || isActivePage("SuiviSimulateur") || isActivePage("SuiviAeo") },
     AdminSuggestions: { to: createPageUrl("AdminSuggestions"), icon: Lightbulb, actif: isActivePage("AdminSuggestions") },

@@ -6,11 +6,11 @@ Ce fichier existe pour qu'une session de travail connaisse l'usage réel avant d
 
 ## Qui travaille
 
-7 personnes, 6 042 pages ouvertes, 0 demandes à l'assistant, 25 actions exécutées.
+7 personnes, 6 066 pages ouvertes, 0 demandes à l'assistant, 25 actions exécutées.
 
 | Personne | Pages | IA | Actions | Vu le |
 | --- | ---: | ---: | ---: | --- |
-| jules.b@klocka.immo (équipe) | 4 609 | 0 | 20 | 17/12/2026 |
+| jules.b@klocka.immo (équipe) | 4 633 | 0 | 20 | 17/12/2026 |
 | admin.stress@test.local (équipe) | 953 | 0 | 2 | 13/12/2026 |
 | admin@klocka.local (équipe) | 312 | 0 | 2 | 16/12/2026 |
 | jules@test.local (équipe) | 72 | 0 | 0 | 15/12/2026 |
@@ -22,12 +22,12 @@ Ce fichier existe pour qu'une session de travail connaisse l'usage réel avant d
 
 L'ordre est celui de l'usage, pas celui du menu. Une page en tête mérite le soin qu'on donne à ce qui sert tous les jours ; une page absente de cette liste n'est pas ouverte.
 
-- **Analyse** — 1 790 (30 %)
+- **Analyse** — 1 786 (29 %)
 - **Dashboard** — 870 (14 %)
-- **AdminProjets** — 644 (11 %)
+- **AdminProjets** — 646 (11 %)
 - **CrmTwenty** — 413 (7 %)
-- **Prospection** — 369 (6 %)
-- **DashboardEquipe** — 320 (5 %)
+- **Prospection** — 365 (6 %)
+- **DashboardEquipe** — 350 (6 %)
 - **Productivite** — 185 (3 %)
 - **SimulateurRentabilite** — 178 (3 %)
 - **ProjetDetail** — 176 (3 %)
@@ -38,22 +38,22 @@ L'ordre est celui de l'usage, pas celui du menu. Une page en tête mérite le so
 
 ## Ce que l'IA coûte
 
-435,01 € sur la période, 4 940 appels, 221 090 k jetons. 95 % part en tâche de fond, sans que personne clique. 3 % des jetons d'entrée sont servis par le cache, à un dixième du prix.
+434,70 € sur la période, 4 886 appels, 220 872 k jetons. 95 % part en tâche de fond, sans que personne clique. 3 % des jetons d'entrée sont servis par le cache, à un dixième du prix.
 
 | Geste | Prix courant | Volume | Total | Durée |
 | --- | ---: | ---: | ---: | ---: |
 | Non attribué (fond) | 0,10 € par appel | 2 088 | 411,46 € | — |
-| Lire le site d'une agence (et le trouver s'il manque) | 0,0061 € par agence | 894 | 5,85 € | 4 s |
-| Chercher la page web de la personne appelée | 0,08 € par personne | 44 | 3,83 € | 22 s |
+| Lire le site d'une agence (et le trouver s'il manque) | 0,0061 € par agence | 865 | 5,69 € | 4 s |
+| Chercher la page web de la personne appelée | 0,08 € par personne | 43 | 3,74 € | 22 s |
 | Ranger une note sur les fiches | 0,02 € par note | 170 | 3,65 € | 5 s |
 | Demander quelque chose à l'assistant de l'extension | 0,03 € par demande | 42 | 3,46 € | 11 s |
 | Demander quelque chose à l'Assistant Klocka | 0,12 € par message | 24 | 1,93 € | 8 s |
 | Chercher la presse sur un dossier | 0,19 € par dossier | 6 | 1,16 € | 1 min |
 | Analyser une fiche commerciale | 0,01 € par fiche | 41 | 0,42 € | 5 s |
-| Lire un appel et proposer la suite | 0,0006 € par appel | 83 | 0,36 € | 3 s |
 | Trouver les liens du locataire | 0,06 € par dossier | 6 | 0,35 € | 20 s |
+| Lire un appel et proposer la suite | 0,0006 € par appel | 80 | 0,33 € | 3 s |
 | Suivre le questionnaire pendant une visio | 0,0026 € par relecture | 125 | 0,32 € | 2 s |
-| Résumer une agence avant l'appel | 0,0012 € par agence | 251 | 0,28 € | 4 s |
+| Résumer une agence avant l'appel | 0,0012 € par agence | 241 | 0,27 € | 4 s |
 
 Le prix courant est la médiane : un dossier hors norme ne doit pas fausser ce qu'on paie d'habitude.
 
@@ -81,7 +81,7 @@ Pour qui : Jules 20 · Admin 4 · Nora 1.
 
 ## Ce qu'il faut en retenir
 
-- L'écran de travail, c'est **Analyse** : 30 % des pages ouvertes. Une régression y coûte plus cher qu'ailleurs.
+- L'écran de travail, c'est **Analyse** : 29 % des pages ouvertes. Une régression y coûte plus cher qu'ailleurs.
 - Le geste le plus cher est « lire le site d'une agence (et le trouver s'il manque) » à 0,0061 € par agence : tout ce qui évite de le refaire vaut mieux qu'une optimisation de jetons.
 - 95 % de la dépense part sans personne devant l'écran : la veille et les tâches de fond se règlent, elles ne se surveillent pas.
 

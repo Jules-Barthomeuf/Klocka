@@ -253,6 +253,19 @@ const AILLEURS = new Set(['ressenti', 'profil']);
  * `journal` (une ligne de l'historique : la note entière vue de cette fiche, ou une action faite) ou `action` (une action
  * ouverte). Rend `avant` pour Annuler.
  */
+/**
+ * Le résumé écrit à la main sur la fiche (17 déc. 2026, Jules : « je veux pouvoir modifier le résumé ») : il remplace le
+ * résumé, ses points s'effacent et ne se réécrivent pas par l'IA tant qu'il est de la main (planche.js, resumeEnPoints).
+ */
+export function poserResume({ cle, resume } = {}, user = null, { maintenant = new Date() } = {}) {
+  const texte = String(resume ?? '').replace(/\r/g, '').trim().slice(0, 6000);
+  if (!cle || typeof cle !== 'string') return { ok: false, status: 400, error: 'Fiche inconnue.' };
+  if (!texte) return { ok: false, status: 400, error: 'Le résumé est vide.' };
+  const f = fiche(cle);
+  Records.update('FicheDossier', f.id, { resume: texte, resume_source: 'main', resume_points: null, maj_le: maintenant.toISOString(), maj_par: user?.email || null });
+  return { ok: true, resume: texte };
+}
+
 export function retirerDeLaFiche({ cle, id, sorte = 'entree' } = {}, user = null, { maintenant = new Date() } = {}) {
   const c = cleUnique(cle);
   const k = String(id || '');

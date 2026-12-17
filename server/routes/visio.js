@@ -55,6 +55,31 @@ export function monterVisio(app) {
     if (!r.ok) return refus(res, r);
     ok(res, { seance: (await S()).vue(r.seance), repliques: r.repliques, client: r.client });
   }));
+  // Les rendez-vous de l'équipe (17 déc. 2026, server/visio/gemini.js) : toutes les visios gardées, et les comptes rendus
+  // de Gemini importés d'un clic, lus par le code seul (aucune IA). Dans Mes clients, colonne de droite.
+  const G = () => import('../visio/gemini.js');
+  app.get('/api/rendez-vous', wrap(async (req, res) => {
+    if (!equipe(req, res)) return;
+    ok(res, { rendez_vous: (await G()).rendezVousDeLEquipe() });
+  }));
+  app.get('/api/rendez-vous/:id', wrap(async (req, res) => {
+    if (!equipe(req, res)) return;
+    const { Records } = await import('../db.js');
+    const s = Records.get('SeanceVisio', String(req.params.id || ''));
+    if (!s || s.essai) return res.status(404).json({ error: 'Rendez-vous introuvable.' });
+    ok(res, { rendez_vous: (await G()).rendezVousOuvert(s) });
+  }));
+  app.post('/api/rendez-vous/import', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const b = req.body || {};
+    if (!b.nom || !(b.contenu || b.texte)) return res.status(400).json({ error: 'Aucun fichier.' });
+    const r = await (await G()).importerNotes(user, { nom: String(b.nom).slice(0, 200), contenu: b.contenu || '', texte: b.texte || null });
+    if (!r.ok) return refus(res, r);
+    // La fiche du client remplie par Haiku, une fois par rendez-vous relié à Twenty (17 déc. 2026, oui de Jules ; gemini-fiche.js).
+    let fiche = null;
+    try { fiche = await (await import('../visio/gemini-fiche.js')).remplirDepuisRendezVous(r.seance.id, user); } catch (e) { fiche = { ok: false, error: e?.message || 'Lecture impossible.' }; }
+    ok(res, { ...r, fiche });
+  }));
   // La transcription complète (12 déc. 2026, Jules : « dans la fiche après l'appel, il doit aussi y avoir le transcript
   // complet ») : toutes les répliques de la séance, lues à la demande par la fiche du panneau (la vue n'en donne que le nombre).
   app.get('/api/visio/seances/:id/transcription', wrap(async (req, res) => {

@@ -27,8 +27,8 @@ export function monterClientsEquipe(app) {
   }));
   // Les agents du Dashboard (17 déc. 2026) : Mes agents (au moins une fiche) et les agents prospectés, depuis Twenty.
   app.get('/api/dashboard-equipe/agents', wrap(async (req, res) => {
-    if (!admin(req, res)) return;
-    ok(res, await (await D()).agentsDuDashboard());
+    const user = admin(req, res); if (!user) return;
+    ok(res, await (await D()).agentsDuDashboard({ user }));
   }));
   // La petite carte de France des clients (17 déc. 2026, Jules : « une carte de France avec où sont les clients, ce qu'ils
   // recherchent ») : leurs villes, placées par l'API Géo de l'État (gratuite, sans clé) et gardées (server/carte.js).

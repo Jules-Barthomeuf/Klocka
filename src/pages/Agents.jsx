@@ -132,8 +132,9 @@ const PAR_PAGE = 60;
 // d'abord ; un clic ouvre la fiche de l'agent, ses fiches envoyées dans le Résumé.
 const CLE_VUE_AGENTS = "dashboard-agents-vue";
 const GRILLE_AGENTS = "minmax(200px,1.3fr) minmax(160px,1fr) 140px 80px 130px minmax(220px,2fr)";
+// Mes agents : une fiche reçue par moi (la Mémoire) ; prospectés : appelés par moi, sans fiche ; Tous : toute l'équipe.
 const FILTRES = [["mes", "Mes agents"], ["prospectes", "Agents prospectés"], ["tous", "Tous"]];
-const garde = (k) => (a) => k === "tous" || (k === "mes" ? a.mes : !a.mes);
+const garde = (k) => (a) => k === "tous" || (k === "mes" ? a.mes : a.prospecte);
 const lundiIso = () => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.toISOString(); };
 const ilYaCourt = (iso) => { const j = Math.floor((Date.now() - Date.parse(iso)) / 86400000); return j <= 0 ? "aujourd'hui" : j === 1 ? "hier" : `il y a ${j} j`; };
 const nbFiches = (n) => `${n} fiche${n > 1 ? "s" : ""}`;
@@ -144,16 +145,16 @@ const dateCourte = (iso) => (iso ? new Date(iso).toLocaleDateString("fr-FR", { d
 // sur deux chiffres (01, 02… 09) ; par-dessus, « Résumé › » puis le résumé, à la taille des lignes de la colonne de droite.
 // Sans résumé, l'agence et la ville en gris.
 const deuxChiffres = (n) => String(n || 0).padStart(2, "0");
-function CarteAgentDashboard({ a, onOuvrir }) {
+function CarteAgentDashboard({ a, onOuvrir, chiffre }) {
   const repli = [a.agence, a.ville].filter(Boolean).join(" · ");
   return (
-    <button type="button" onClick={onOuvrir} className="group flex min-w-0 flex-col text-left" style={{ background: "transparent" }}>
+    <button type="button" onClick={onOuvrir || undefined} disabled={!onOuvrir} className="group flex min-w-0 flex-col text-left disabled:cursor-default" style={{ background: "transparent" }}>
       <span className="mb-2 flex min-w-0 items-baseline gap-2 px-1">
         <span className="truncate text-[15px] font-medium text-encre">{nomPropre(a.nom)}</span>
         {a.dernier_envoi && Date.now() - Date.parse(a.dernier_envoi) < 7 * 86400000 && <span className="flex-none text-[12.5px] text-pos">Nouvelle fiche</span>}
       </span>
       <span className="relative flex h-[170px] w-full flex-col overflow-hidden rounded-[18px] bg-carte p-4 transition-colors duration-200 group-hover:bg-carte-survol">
-        <Filigrane className="bottom-[-6px] left-1/2 -translate-x-1/2 text-[128px]" style={{ lineHeight: 0.8 }}>{deuxChiffres(a.fiches)}</Filigrane>
+        <Filigrane className="bottom-[-6px] left-1/2 -translate-x-1/2 text-[128px]" style={{ lineHeight: 0.8 }}>{deuxChiffres(chiffre)}</Filigrane>
         {/* Le titre au dessin de TitreCarte, en span : la carte entière est déjà un bouton. */}
         <span className="relative z-10 inline-flex items-center gap-1.5 text-[17px] leading-6 text-ardoise transition-colors group-hover:text-encre">
           Résumé<ChevronRight aria-hidden className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5" strokeWidth={2.4} />
@@ -164,7 +165,7 @@ function CarteAgentDashboard({ a, onOuvrir }) {
   );
 }
 
-function ResumeAgents({ agents }) {
+function ResumeAgents({ agents, fiches }) {
   const mes = agents.filter((a) => a.mes);
   const ligne = (mot, valeur) => (
     <span className="flex items-baseline justify-between gap-3 border-t border-trait py-2 text-[13.5px]">
@@ -176,36 +177,35 @@ function ResumeAgents({ agents }) {
       <TitreCarte>Résumé</TitreCarte>
       <span className="mt-2 flex flex-col [&>span:first-child]:border-t-0">
         {ligne("Mes agents", mes.length)}
-        {ligne("Agents prospectés", agents.length - mes.length)}
-        {ligne("Fiches au total", agents.reduce((t, a) => t + (a.fiches || 0), 0))}
+        {ligne("Agents prospectés", agents.filter((a) => a.prospecte).length)}
+        {ligne("Fiches au total", fiches)}
       </span>
     </div>
   );
 }
 
-/** Les agents dont une fiche est arrivée ces 30 derniers jours, la plus récente d'abord. */
-function DernieresFiches({ agents, onOuvrir }) {
+/** Mes dernières fiches reçues (la Mémoire), la plus récente d'abord : de qui, quoi, quand ; un clic ouvre l'agent. */
+function DernieresFiches({ fiches, onOuvrir }) {
   const [tout, setTout] = useState(false);
-  const recents = agents.filter((a) => a.dernier_envoi && Date.now() - Date.parse(a.dernier_envoi) < 30 * 86400000)
-    .sort((x, y) => String(y.dernier_envoi).localeCompare(String(x.dernier_envoi)));
-  const vus = tout ? recents.slice(0, 20) : recents.slice(0, 4);
+  const vus = tout ? fiches.slice(0, 20) : fiches.slice(0, 4);
   return (
     <div className="flex flex-col rounded-[18px] bg-carte p-4">
       <TitreCarte>Dernières fiches</TitreCarte>
-      {!recents.length ? <span className="mt-2 text-[13.5px] text-brume">Aucune fiche reçue ce mois-ci.</span> : (
+      {!fiches.length ? <span className="mt-2 text-[13.5px] text-brume">Aucune fiche reçue pour l'instant.</span> : (
         <span className="mt-2 flex flex-col">
-          {vus.map((a) => (
-            <button key={a.id} type="button" onClick={() => onOuvrir(a)} className="flex min-w-0 flex-col gap-0.5 border-t border-trait py-3 text-left first:border-t-0 first:pt-1" style={{ background: "transparent" }}>
+          {vus.map((f) => (
+            <button key={f.id} type="button" onClick={f.agent_cle ? () => onOuvrir({ cle: f.agent_cle, nom: f.agent_nom }) : undefined} disabled={!f.agent_cle}
+              className="flex min-w-0 flex-col gap-0.5 border-t border-trait py-3 text-left first:border-t-0 first:pt-1 disabled:cursor-default" style={{ background: "transparent" }}>
               <span className="flex min-w-0 items-baseline justify-between gap-2">
-                <span className="truncate text-[14px] text-encre">{nomPropre(a.nom)}</span>
-                <span className="flex-none text-[12px] text-pos">{ilYaCourt(a.dernier_envoi)}</span>
+                <span className="truncate text-[14px] text-encre">{nomPropre(f.agent_nom || "Agent inconnu")}</span>
+                <span className="flex-none text-[12px] text-pos">{ilYaCourt(f.jour)}</span>
               </span>
-              <span className="truncate text-[12.5px] text-ardoise">{[nbFiches(a.fiches), a.agence, a.ville].filter(Boolean).join(" · ")}</span>
+              <span className="truncate text-[12.5px] text-ardoise">{[f.titre, f.ville].filter(Boolean).join(" · ")}</span>
             </button>
           ))}
-          {recents.length > 4 && (
+          {fiches.length > 4 && (
             <button type="button" onClick={() => setTout((v) => !v)} className="mt-1 self-start p-0 text-[13px] text-encre hover:underline" style={{ background: "transparent" }}>
-              {tout ? "Moins" : `Voir les ${Math.min(20, recents.length)} dernières`}
+              {tout ? "Moins" : `Voir les ${Math.min(20, fiches.length)} dernières`}
             </button>
           )}
         </span>
@@ -214,22 +214,20 @@ function DernieresFiches({ agents, onOuvrir }) {
   );
 }
 
-/** La semaine, en une phrase, sans IA : les fiches arrivées et les agents contactés depuis lundi. */
-function SemaineAgents({ agents }) {
+/** Ma semaine, en une phrase, sans IA : les fiches reçues depuis lundi, de combien d'agents, et la dernière. */
+function SemaineAgents({ fiches }) {
   const debut = lundiIso().slice(0, 10);
-  const fiches = agents.filter((a) => String(a.dernier_envoi || "") >= debut);
-  const contactes = agents.filter((a) => String(a.dernier_contact || "") >= debut)
-    .sort((x, y) => String(y.dernier_contact).localeCompare(String(x.dernier_contact)));
-  const dernier = contactes[0];
-  const par = dernier?.dernier_par ? prenom(dernier.dernier_par) : null;
+  const semaine = fiches.filter((f) => String(f.jour || "") >= debut);
+  const agents = new Set(semaine.map((f) => f.agent_cle || f.agent_nom)).size;
+  const derniere = semaine[0];
   return (
     <div className="flex w-full flex-col rounded-[18px] bg-carte p-4">
       <TitreCarte>Cette semaine</TitreCarte>
       <span className="mt-2 text-[14px] leading-[1.55] text-craie">
-        {!fiches.length && !contactes.length ? "Ni fiche reçue ni agent contacté depuis lundi." : <>
-          <span className="text-encre">{fiches.length} agent{fiches.length > 1 ? "s" : ""}</span> {fiches.length > 1 ? "ont" : "a"} envoyé une fiche depuis lundi,{" "}
-          <span className="text-encre">{contactes.length} contacté{contactes.length > 1 ? "s" : ""}</span>.
-          {dernier && <> Dernier contact : <span className="text-encre">{nomPropre(dernier.nom)}</span>{par ? `, par ${par}` : ""}, {ilYaCourt(dernier.dernier_contact)}.</>}
+        {!semaine.length ? "Aucune fiche reçue depuis lundi." : <>
+          <span className="text-encre">{semaine.length} fiche{semaine.length > 1 ? "s" : ""}</span> reçue{semaine.length > 1 ? "s" : ""} depuis lundi, de{" "}
+          <span className="text-encre">{agents} agent{agents > 1 ? "s" : ""}</span>.
+          {derniere && <> La dernière : <span className="text-encre">{nomPropre(derniere.agent_nom || "un agent")}</span>, {ilYaCourt(derniere.jour)}.</>}
         </>}
       </span>
     </div>
@@ -246,11 +244,12 @@ function VueAgents({ alignerSur, entete }) {
   const [panneau, setPanneau] = useState(true);
   const [combien, setCombien] = useState(PAR_PAGE);
   useEffect(() => { setCombien(PAR_PAGE); }, [q, filtre]);
-  const ouvrir = (a) => ouvrirFiche(a.cle, { nom: nomPropre(a.nom), onglet: "resume" });
+  const ouvrir = (a) => { if (a.cle) ouvrirFiche(a.cle, { nom: nomPropre(a.nom), onglet: "resume" }); };
+  const fichesMoi = data?.fiches_moi || [];
   const filtres = FILTRES.map(([k, mot]) => [k, mot, data ? agents.filter(garde(k)).length : null]);
   const mots = sansAccents(q).split(/\s+/).filter(Boolean);
   const lignes = agents.filter(garde(filtre))
-    .filter((a) => !mots.length || mots.every((m) => sansAccents([a.nom, a.agence, a.ville, a.email, a.villes_fiches].filter(Boolean).join(" ")).includes(m)));
+    .filter((a) => !mots.length || mots.every((m) => sansAccents([a.nom, a.agence, a.ville, a.email].filter(Boolean).join(" ")).includes(m)));
   const vues = lignes.slice(0, combien);
 
   return (
@@ -274,7 +273,7 @@ function VueAgents({ alignerSur, entete }) {
           : !lignes.length ? <p className="m-0 py-6 text-[14px] text-ardoise">Aucun agent ici.</p>
           : vue === "cartes" ? (
             <div className={`grid items-start gap-x-3 gap-y-5 max-md:grid-cols-2 max-[480px]:grid-cols-1 ${panneau ? "grid-cols-4 max-2xl:grid-cols-3" : "grid-cols-5 max-2xl:grid-cols-4"}`}>
-              {vues.map((a) => <CarteAgentDashboard key={a.id} a={a} onOuvrir={() => ouvrir(a)} />)}
+              {vues.map((a) => <CarteAgentDashboard key={a.cle || a.id} a={a} chiffre={filtre === "tous" ? a.fiches_equipe : a.fiches} onOuvrir={a.cle ? () => ouvrir(a) : null} />)}
             </div>
           ) : (
             <div className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -283,12 +282,12 @@ function VueAgents({ alignerSur, entete }) {
                   <span>Agent</span><span>Agence</span><span>Ville</span><span className="text-right">Fiches</span><span>Dernière fiche</span><span>Résumé</span>
                 </div>
                 {vues.map((a) => (
-                  <div key={a.id} role="button" tabIndex={0} onClick={() => ouvrir(a)} onKeyDown={(e) => { if (e.key === "Enter") ouvrir(a); }} className="mt-2 grid cursor-pointer items-center gap-5 rounded-[16px] bg-ligne py-3 pl-3 pr-3 text-[15px] leading-[22px] text-encre transition-colors hover:bg-ligne-survol"
+                  <div key={a.cle || a.id} role="button" tabIndex={0} onClick={() => ouvrir(a)} onKeyDown={(e) => { if (e.key === "Enter") ouvrir(a); }} className="mt-2 grid cursor-pointer items-center gap-5 rounded-[16px] bg-ligne py-3 pl-3 pr-3 text-[15px] leading-[22px] text-encre transition-colors hover:bg-ligne-survol"
                     style={{ gridTemplateColumns: GRILLE_AGENTS }}>
                     <span className="min-w-0 truncate">{nomPropre(a.nom)}</span>
                     <span className="min-w-0 truncate">{a.agence || ""}</span>
                     <span className="min-w-0 truncate text-ardoise">{a.ville || ""}</span>
-                    <span className="text-right tabular-nums">{a.fiches || ""}</span>
+                    <span className="text-right tabular-nums">{(filtre === "tous" ? a.fiches_equipe : a.fiches) || ""}</span>
                     <span className="whitespace-nowrap text-ardoise">{dateCourte(a.dernier_envoi)}</span>
                     <span className="min-w-0 truncate text-[14px] text-ardoise" title={a.resume || ""}>{a.resume || ""}</span>
                   </div>
@@ -304,9 +303,9 @@ function VueAgents({ alignerSur, entete }) {
       </section>
       {panneau && (
         <ColonneCollante alignerSur={alignerSur}>
-          <ResumeAgents agents={agents} />
-          <DernieresFiches agents={agents} onOuvrir={ouvrir} />
-          <SemaineAgents agents={agents} />
+          <ResumeAgents agents={agents} fiches={data?.fiches_total ?? fichesMoi.length} />
+          <DernieresFiches fiches={fichesMoi} onOuvrir={ouvrir} />
+          <SemaineAgents fiches={fichesMoi} />
         </ColonneCollante>
       )}
     </div>

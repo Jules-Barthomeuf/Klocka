@@ -61,22 +61,22 @@ test('parJourGlissant : les 30 derniers jours, le plus ancien d\'abord, aujourd\
   assert.equal(r.reduce((a, v) => a + v, 0), 4); // le 17 nov. et le 18 déc. hors fenêtre
 });
 
-test('agentsDe : Mes agents (une fiche ou « Dans Mes agents ») d\'abord, la dernière fiche en tête, le résumé du carnet au même mail', async () => {
-  const { agentsDe } = await import('./dashboard-equipe.js');
-  const v = agentsDe([
-    { id: 'a', name: 'Ana Prospect', fichesRecues: 0 },
-    { id: 'b', name: 'Bob Ancien', fichesRecues: 2, dernierEnvoi: '2026-11-01', eMail: { primaryEmail: 'BOB@x.fr' } },
-    { id: 'c', name: 'Cléa Recente', fichesRecues: 1, dernierEnvoi: '2026-12-10' },
-    { id: 'd', name: 'Dan Range', dansMesAgents: true },
-  ], [{ id: 'k0', email: 'bob@x.fr', resume: 'Rappeler lundi', appels: 3 }]);
-  assert.deepEqual(v.map((x) => x.id), ['c', 'b', 'd', 'a']);
-  assert.deepEqual(v.map((x) => x.mes), [true, true, true, false]);
-  assert.equal(v[1].resume, 'Rappeler lundi');
-  assert.equal(v[1].cle, 'agent:k0');
-  assert.equal(v[0].cle, 'twenty:agentImmobilier:c');
-  // Au carnet (par son id Twenty ou l'un de ses mails), la fiche du carnet : ses appels.
-  const w = agentsDe([{ id: 't1', name: 'Eva', fichesRecues: 1 }, { id: 't2', name: 'Féo', eMail: { primaryEmail: 'feo@y.fr' } }],
-    [{ id: 'k1', resume: 'Appel du 3' }, { id: 'k2' }], { parTwenty: new Map([['t1', 'k1']]), parMail: new Map([['feo@y.fr', 'k2']]) });
-  assert.deepEqual(w.map((x) => x.cle), ['agent:k1', 'agent:k2']);
-  assert.equal(w[0].resume, 'Appel du 3');
+test('agentsDuCarnet : mes agents = une fiche reçue par moi (Mémoire) ; prospectés = appelés par moi sans fiche ; ni ceux des autres', async () => {
+  const { agentsDuCarnet, adressesDe } = await import('./dashboard-equipe.js');
+  const moi = adressesDe({ email: 'jules.btmf@gmail.com', full_name: 'Jules Barthomeuf' }, [{ prenom: 'Jules', email: 'jules.b@klocka.immo' }, { prenom: 'Nora', email: 'nora.l@klocka.immo' }]);
+  assert.deepEqual([...moi], ['jules.btmf@gmail.com', 'jules.b@klocka.immo']);
+  const carnet = [{ id: 'a', nom: 'Ana', emails: ['ana@x.fr'] }, { id: 'b', nom: 'Bob', emails: ['bob@x.fr'] }, { id: 'c', nom: 'Cléo', emails: [] }, { id: 'd', nom: 'Dan', emails: ['dan@x.fr'] }];
+  const { agents, fiches_moi } = agentsDuCarnet({
+    carnet, moi,
+    fiches: [{ id: 'f1', jour: '2026-12-10', qui: 'jules.b@klocka.immo', agent_email: 'ANA@x.fr' }, { id: 'f2', jour: '2026-12-12', qui: 'nora.l@klocka.immo', agent_email: 'dan@x.fr' }],
+    appels: [{ agent_id: 'b', par: 'jules.b@klocka.immo', le: '2026-12-01', resume: 'Rien en ce moment' }, { agent_id: 'c', par: 'nora.l@klocka.immo', le: '2026-12-02' }],
+    resumes: new Map([['agent:a', 'Envoie des murs à Nice']]),
+  });
+  const par = Object.fromEntries(agents.map((x) => [x.id, x]));
+  assert.equal(par.a.mes, true); assert.equal(par.a.fiches, 1); assert.equal(par.a.resume, 'Envoie des murs à Nice'); assert.equal(par.a.cle, 'agent:a');
+  assert.equal(par.b.prospecte, true); assert.equal(par.b.resume, 'Rien en ce moment');
+  assert.equal(par.c.mes || par.c.prospecte, false);
+  assert.equal(par.d.mes, false); assert.equal(par.d.fiches_equipe, 1);
+  assert.deepEqual(fiches_moi.map((f) => f.id), ['f1']);
+  assert.equal(agents[0].id, 'a');
 });

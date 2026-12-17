@@ -35,7 +35,6 @@ export const ADRESSES = {
   SuiviAeo: "SuiviAeo",
   Statistiques: "Statistiques",
   Jeux: "Jeux",
-  Productivite: "Productivite",
   // La page Semaine s'appelle Agenda depuis le 16 oct. 2026 (Jules) ; /Semaine y mène.
   Semaine: "Agenda",
   ImpressionPresentation: "ImpressionPresentation",

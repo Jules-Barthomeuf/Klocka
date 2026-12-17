@@ -114,6 +114,8 @@ export async function resumeEnPoints(cle, { lire = null } = {}) {
   const { createHash } = await import('crypto');
   const sig = createHash('sha1').update(`${vue.resume}|${vue.derniere?.le || ''}|${vue.prochaine?.id || ''}`).digest('hex').slice(0, 16);
   const f = Records.findBy('FicheDossier', 'cle', cle);
+  // Un résumé écrit à la main se montre tel quel : pas de points, pas d'appel au modèle (17 déc. 2026).
+  if (f?.resume_source === 'main') return { ok: true, points: [] };
   if (f?.resume_points?.sig === sig) return { ok: true, points: f.resume_points.points };
   const appeler = lire || (async (prompt) => {
     const { invokeLLM } = await import('../llm.js');

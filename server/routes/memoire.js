@@ -39,6 +39,20 @@ export function monterMemoire(app) {
     });
   }));
 
+  // La Mémoire en cercle (17 déc. 2026, Jules) : Klocka, les cinq, et toutes les fiches de chacun.
+  app.get('/api/memoire/cercle', wrap(async (req, res) => {
+    if (!equipe(req, res)) return;
+    const { cercleMemoire, ORDRE } = await import('../memoire/cercle.js');
+    const { equipe: listeEquipe } = await import('../fiche-dossier/modele.js');
+    let photoDe = () => null;
+    try { photoDe = (await import('../prospection/agent-ia.js')).photoDe; } catch { /* l'initiale */ }
+    const prenoms = new Map(listeEquipe().map((p) => [p.email, p.prenom]));
+    const users = new Map(Records.list('User').map((u) => [String(u.email || '').toLowerCase(), u]));
+    const cinq = ORDRE.map((email) => ({ email, prenom: prenoms.get(email) || email.split('@')[0].split('.')[0].replace(/^./, (c) => c.toUpperCase()), photo: users.has(email) ? photoDe(users.get(email)) : null }));
+    const ctx = { mails: new Map(Records.list('MailRecu').map((m) => [m.id, m])), deals: new Map(Records.list('Deal').map((d) => [d.deal_id, d])) };
+    ok(res, cercleMemoire(Records.list(ENTITE), { equipe: cinq, ctx }));
+  }));
+
   app.get('/api/memoire/scraper', wrap(async (req, res) => {
     if (!equipe(req, res)) return;
     const { etat } = await import('../memoire/scraper.js');

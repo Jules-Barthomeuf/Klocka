@@ -14,7 +14,7 @@ FF="$HOME/Library/Application Support/Mozilla/NativeMessagingHosts"
 mkdir -p "$FF"
 cat > "$FF/$NOM.json" <<JSON
 { "name": "$NOM", "description": "Klocka : l'app au premier plan", "path": "$LANCEUR", "type": "stdio",
-  "allowed_extensions": ["bloqueur@klocka.immo"] }
+  "allowed_extensions": ["point@klocka.immo"] }
 JSON
 echo "Firefox relié."
 

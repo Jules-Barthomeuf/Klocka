@@ -3199,8 +3199,10 @@ Fond D : le noir de la page (`bg-fond`), un fin contour `bord-doux`, rayon 24, u
 - Le titre suit la vue : Dashboard (Vue d'ensemble), Mes clients, Mes agents, Statistiques, Ruche.
 - Sur Mes clients et Mes agents, le titre et le menu sont au milieu de la partie de gauche, pas de la page ; le haut de la
   première carte de la colonne de droite est au niveau du menu, et y reste collé quand on défile (`ColonneCollante`, `alignerSur`).
-- Mes agents a le dessin de Mes clients, sans tête : on arrive sur les agents qui ont envoyé au moins une fiche (Twenty,
-  « Fiches reçues ») ; menus Mes agents / Agents prospectés / Tous et Cartes / Tableau ; carte : le nom au-dessus, dedans le nombre de
+- Mes agents a le dessin de Mes clients, sans tête. Tout part de qui regarde (17 déc. 2026, Jules : « pas des agents à
+  qui je n'ai jamais parlé ; regarde dans la Mémoire qui a reçu quoi, de qui ») : Mes agents = une fiche reçue par moi
+  selon la Mémoire ; Agents prospectés = appelés par moi, sans fiche ; Tous = toute l'équipe. Plus les « Fiches reçues » de
+  Twenty ; menus Mes agents / Agents prospectés / Tous et Cartes / Tableau ; carte : le nom au-dessus, dedans le nombre de
   fiches reçues en filigrane, centré et aligné en bas, sur deux chiffres (01, 02… ; le chiffre à effet de la Prospection,
   `components/ui/Filigrane.jsx`) et, par-dessus, « Résumé › » puis le résumé à 13,5 px, la taille des lignes de la colonne. À droite : Résumé (Mes agents, Agents prospectés, Fiches
   au total), Dernières fiches, Cette semaine.
@@ -3218,3 +3220,12 @@ Fond D : le noir de la page (`bg-fond`), un fin contour `bord-doux`, rayon 24, u
   (survol `bg-carte-survol`) et les lignes de tableau `bg-ligne` (survol `bg-ligne-survol`) : en sombre, les fonds d'avant ;
   en clair, du blanc posé d'une ombre légère, qui se soulève au survol. Les petites courbes des chiffres sont à l'encre
   (blanches en sombre, noires en clair), plus à la couleur d'accent.
+- La fiche (client ou agent), 17 déc. 2026, Jules : la tête à gauche du nom, en haut à gauche ; le résumé modifiable sur
+  place (crayon du survol, enregistré sur la fiche, plus réécrit en points par l'IA) ; dans Détails, un « + » à droite du
+  titre de chaque partie ajoute une carte (une carte neuve = un champ texte créé dans Twenty, ou un champ pas encore montré),
+  et la poubelle du survol la retire (Annuler dans l'avis ; le champ et ses valeurs restent dans Twenty). Le rangement des
+  cartes est le même pour toute l'équipe, par tableau.
+
+**Rendez-vous dans Mes clients (17 déc. 2026, Jules : « dans la partie Mes clients, les transcriptions ; on doit pouvoir scroller dans la partie de droite »)** : la colonne de droite de Mes clients garde la hauteur de l'écran et défile seule (`ColonneCollante defile`). Sous Nouveaux clients, la carte « Rendez-vous · N » (`bg-carte`) liste chaque visio gardée, la plus récente en haut : client, date, sorte · durée · qui, l'accroche en deux lignes ; « Importer » (ou un glisser-déposer) prend les comptes rendus de Gemini, PDF, Word ou texte, plusieurs à la fois, lus par le code sans IA. Un clic ouvre la fenêtre du rendez-vous, comme les notes de Gemini : en tête la date, la sorte, la durée, le titre et les invités, « Sa fiche › » quand le client est relié ; à gauche Résumé, Décisions, Étapes suivantes, Détails ; à droite la Transcription, horodatée, avec sa recherche ; chaque moitié défile.
+
+**La Mémoire en cercle (17 déc. 2026, Jules : « au lieu d'un tableau, un point central avec Klocka ; autour, un premier cercle avec Maxime, Jules, Nora, Coralie, Paul ; ensuite toutes les fiches associées à chaque personne ; un rond, comme la ruche, mais version améliorée »)** : `/Memoire` s'ouvre sur le cercle (`CercleMemoire`), le tableau reste à un clic (pastilles Cercle / Tableau ; une recherche venue de l'adresse ouvre le tableau). Klocka au centre dans le rond `surface-pleine` de la Ruche, les cinq sur le premier cercle (photo dans l'anneau `pervenche`), « Autres » en gris pour les fiches d'aucun des cinq. Chaque personne a un secteur d'autant plus large qu'elle a de fiches, si bien que tous les éventails finissent à la même distance et que le tout reste rond ; une fiche = un point, la plus récente au plus près de la personne, la taille selon le prix (racine). Couleurs de la Ruche : `lu-ia` plein cette semaine, `lu-ia` pâle ce mois-ci, `encre` à 32 % avant, `vert` en dossier ; la légende en pastilles cache ou montre une famille. Survol d'un point : adresse, ville, prix, date ; clic sur une personne : son secteur reste vif (filet et halo `pervenche`), le panneau de droite dit ses villes, ses agents, ses fiches ; clic sur un point : la fiche (faits, Fiche, Dossier, Supprimer en deux clics). Molette, glisser et pincement comme la Ruche ; Klocka et les prénoms grossissent à l'inverse du zoom (jusqu'à 1,6 fois) pour rester lisibles. Les fiches suivent la règle du record (`quiDuBien`), sans les annonces Equimmox.

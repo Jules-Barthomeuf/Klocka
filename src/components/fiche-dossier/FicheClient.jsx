@@ -1,8 +1,8 @@
-import React, { Suspense, lazy, useLayoutEffect, useRef, useState } from "react";
+import React, { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/components/ui/avis";
 import { cleBarreCrm, lireBarreCrm } from "@/lib/crm-barre";
-import { ChevronRight, Pencil, Plus, X } from "lucide-react";
+import { ChevronRight, Pencil, Plus, Trash2, X } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import CarteProjet, { chiffresDuProjet } from "@/components/projet/CarteProjet";
 
@@ -29,7 +29,7 @@ const FONDU = "linear-gradient(to bottom, black 55%, transparent 100%)";
  * entier (glissade de 0,55 s, courbe qui ralentit), le « + » tourne en croix. `modifiable` : le crayon du survol rend le
  * texte modifiable sur place, sans cadre ; un clic ailleurs garde, Échap annule (rien ne s'enregistre au serveur).
  */
-export function CarteTexte({ titre, initial, modifiable = true }) {
+export function CarteTexte({ titre, initial, modifiable = true, onEnregistrer = null }) {
   const [texte, setTexte] = useState(initial);
   const [ouverte, setOuverte] = useState(false);
   const [edition, setEdition] = useState(false);
@@ -46,7 +46,7 @@ export function CarteTexte({ titre, initial, modifiable = true }) {
         <textarea autoFocus value={brouillon} aria-label={titre}
           onChange={(e) => { setBrouillon(e.target.value); e.target.style.height = "auto"; e.target.style.height = `${e.target.scrollHeight}px`; }}
           ref={(el) => { if (el && !el.dataset.mesure) { el.dataset.mesure = "1"; el.style.height = `${el.scrollHeight}px`; } }}
-          onBlur={() => { setTexte(brouillon.trim() || texte); setEdition(false); }}
+          onBlur={() => { const t = brouillon.trim(); if (t && t !== texte) { setTexte(t); onEnregistrer?.(t); } setEdition(false); }}
           onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); setEdition(false); } }}
           className="mt-2.5 block w-full resize-none overflow-hidden border-0 bg-transparent p-0 text-[15px] leading-[1.65] text-encre shadow-none outline-none" />
       </section>
@@ -146,13 +146,13 @@ function OngletProjetsClient({ email }) {
 }
 
 /** Le Résumé d'un vrai client : le résumé de sa fiche, puis trois projets proches de son budget du CRM (aucune IA). */
-function OngletResumeClient({ texte, budget, chargement }) {
+function OngletResumeClient({ texte, budget, chargement, onResume }) {
   const proches = useProjetsProches(budget || 0);
   const projets = budget ? (proches.data || []).slice(0, 3) : [];
   return (
     <div className="flex flex-col gap-8">
       {chargement && !texte ? <p className="m-0 text-[14px] text-brume">Le résumé se prépare…</p>
-        : <CarteTexte titre="Résumé" initial={texte || "Pas encore de résumé."} modifiable={false} />}
+        : <CarteTexte titre="Résumé" initial={texte || "Pas encore de résumé."} onEnregistrer={onResume} />}
       <section>
         <TitreChevron>Projets qui lui correspondent</TitreChevron>
         {!budget ? <p className="m-0 mt-3 text-[14px] text-ardoise">Pas de budget sur sa fiche : rien à rapprocher.</p>
@@ -187,28 +187,30 @@ export function FicheClientVue({ v, crm, email, resume, chargementResume, action
   const mail = email || fiche.data?.fiche?.eMail?.primaryEmail || "";
   const barre = useQuery({ queryKey: cleBarreCrm(), queryFn: lireBarreCrm, staleTime: 120_000, retry: false, enabled: !!crm });
   const objetCrm = (barre.data?.dossiers || []).flatMap((d) => d.objets || []).find((o) => o.singulier === crm?.singulier) || null;
+  const onResume = useEnregistrerResume(v.cle);
   return (
     <div className="flex min-h-full flex-col">
       {/* L'en-tête à la Revolut : le nom en haut à gauche, un chevron à sa droite ; la photo et les gestes à droite. */}
+      {/* La tête à gauche du nom, en haut à gauche (17 déc. 2026, Jules) ; les gestes à droite. */}
       <div className="flex items-start justify-between gap-4">
-        <div className="flex min-w-0 items-center gap-1.5 pt-1.5">
-          <h2 className="m-0 truncate font-titre text-[30px] font-medium leading-tight text-encre">{v.nom}</h2>
-          <ChevronRight aria-hidden className="h-6 w-6 flex-none text-ardoise" strokeWidth={2.4} />
-        </div>
-        <div className="flex flex-none items-start gap-2">
-          <span className="grid h-14 w-14 place-items-center overflow-hidden rounded-full font-titre text-[18px] text-encre ring-1 ring-encre/10"
+        <div className="flex min-w-0 items-center gap-3.5">
+          <span className="grid h-14 w-14 flex-none place-items-center overflow-hidden rounded-full font-titre text-[18px] text-encre ring-1 ring-encre/10"
             style={{ background: "linear-gradient(145deg, rgb(var(--k-halo-rgb) / 1), rgb(var(--k-halo-rgb) / 0.35))" }}>
             {v.photo ? <img src={v.photo} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover object-[50%_25%]" /> : String(v.nom || "").split(/\s+/).map((m) => m[0]).join("").slice(0, 2).toUpperCase()}
           </span>
-          {actions}
+          <div className="flex min-w-0 items-center gap-1.5">
+            <h2 className="m-0 truncate font-titre text-[30px] font-medium leading-tight text-encre">{v.nom}</h2>
+            <ChevronRight aria-hidden className="h-6 w-6 flex-none text-ardoise" strokeWidth={2.4} />
+          </div>
         </div>
+        <div className="flex flex-none items-start gap-2">{actions}</div>
       </div>
       {/* Les onglets au milieu (17 déc. 2026, Jules). */}
       <div role="tablist" aria-label="Les onglets de la fiche" className="mt-6 flex items-center justify-center gap-1.5">
         {onglets.map((o) => <button key={o} type="button" role="tab" aria-selected={o === onglet} onClick={() => setOnglet(o)} className="k-pastille-ronde k-pastille-ronde--texte flex-none">{o}</button>)}
       </div>
       <div className="mt-6">
-        {onglet === "Résumé" && (resumeContenu || <OngletResumeClient texte={resume} budget={budget} chargement={chargementResume} />)}
+        {onglet === "Résumé" && (resumeContenu || <OngletResumeClient texte={resume} budget={budget} chargement={chargementResume} onResume={onResume} />)}
         {onglet === "Détails" && (crm
           ? <Suspense fallback={<p className="m-0 text-[13.5px] text-brume">Lecture de la fiche du CRM…</p>}><TuilesCrm crm={crm} objet={objetCrm} rangement={rangement} /></Suspense>
           : <p className="m-0 text-[14px] text-ardoise">{v.genre === "agent" ? "Cet agent" : "Ce client"} n'a pas encore de ligne dans le CRM.</p>)}
@@ -392,15 +394,15 @@ const valeurCrm = (c, v, liens, affiche, euros = EUROS_CRM) => {
  * (« + ») ; le crayon du survol rend la tuile modifiable sur place (un choix : ses options en pastilles) ; un clic ailleurs
  * ou Entrée enregistre dans Twenty, Échap annule.
  */
-function TuileCrm({ c, v, liens, affiche, brut, onEnregistrer, enCours, rangement = RANGEMENT_CLIENT }) {
+function TuileCrm({ c, v, liens, affiche, brut, onEnregistrer, enCours, rangement = RANGEMENT_CLIENT, onRetirer = null }) {
   const { libelles: LIBELLES_CRM, longs: LONGS_CRM } = rangement;
   const [ouverte, setOuverte] = useState(false);
   const [edition, setEdition] = useState(false);
   const [saisie, setSaisie] = useState("");
   const boite = useRef(null);
   const vu = valeurCrm(c, v, liens, affiche, rangement.euros);
-  const long = LONGS_CRM.has(c.nom) && vu.length > 40;
-  const libelle = LIBELLES_CRM[c.nom] || c.libelle;
+  const long = (LONGS_CRM.has(c.nom) || /^carte[A-Z0-9]/.test(c.nom)) && vu.length > 40;
+  const libelle = LIBELLES_CRM[c.nom] || c.libelle || c.nom;
   const modifiable = c.modifiable !== false && !["RELATION", "DATE_TIME"].includes(c.type);
   const garder = (valeur = saisie) => { setEdition(false); if (String(valeur ?? "") !== String(brut(c, v) ?? "")) onEnregistrer(c.nom, valeur); };
   const nu = "block w-full border-0 bg-transparent p-0 shadow-none outline-none placeholder:text-brume";
@@ -421,7 +423,7 @@ function TuileCrm({ c, v, liens, affiche, brut, onEnregistrer, enCours, rangemen
             ))}
             <button type="button" onClick={() => setEdition(false)} className="rounded-full px-2 py-0.5 text-[13px] text-brume hover:text-encre" style={{ background: "transparent" }}>Annuler</button>
           </span>
-        ) : LONGS_CRM.has(c.nom) ? (
+        ) : LONGS_CRM.has(c.nom) || /^carte[A-Z0-9]/.test(c.nom) ? (
           <textarea autoFocus value={saisie} aria-label={libelle}
             onChange={(e) => { setSaisie(e.target.value); e.target.style.height = "auto"; e.target.style.height = `${e.target.scrollHeight}px`; }}
             ref={(el) => { if (el && !el.dataset.mesure) { el.dataset.mesure = "1"; el.style.height = `${el.scrollHeight}px`; } }}
@@ -449,6 +451,13 @@ function TuileCrm({ c, v, liens, affiche, brut, onEnregistrer, enCours, rangemen
             <Pencil className="h-3.5 w-3.5" />
           </button>
         )}
+        {/* La poubelle du survol retire la carte de la fiche, pour toute l'équipe ; le champ reste dans Twenty. */}
+        {onRetirer && (
+          <button type="button" onClick={(e) => { e.stopPropagation(); onRetirer(); }} aria-label={`Retirer la carte « ${libelle} »`} title="Retirer la carte"
+            className="grid h-7 w-7 place-items-center rounded-full text-ardoise opacity-0 transition-[opacity,background-color,color] duration-200 hover:bg-encre/[0.08] hover:text-alerte focus-visible:opacity-100 group-hover:opacity-100 max-md:opacity-100" style={{ background: "transparent" }}>
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
+        )}
         {long && (
           <span aria-hidden className="grid h-7 w-7 place-items-center text-ardoise">
             <Plus className="h-4 w-4 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]" style={{ transform: ouverte ? "rotate(45deg)" : "none" }} />
@@ -464,44 +473,135 @@ function TuileCrm({ c, v, liens, affiche, brut, onEnregistrer, enCours, rangemen
   );
 }
 
-/** La Fiche d'un client du CRM : ses champs de Twenty en tuiles, rangés en quatre parties, chaque changement écrit dans Twenty. */
+// Les champs qu'une carte ne montre jamais (la mécanique de Twenty).
+const HORS_CARTES = new Set(["id", "name", "createdBy", "updatedBy", "deletedAt", "position", "searchVector", "updatedAt"]);
+
+/** Le « + » d'une partie (17 déc. 2026, Jules) : une carte neuve (un champ texte créé dans Twenty) ou un champ pas encore montré. */
+function AjoutCarte({ titre, disponibles, onChamp, onCreer, enCours }) {
+  const [ouvert, setOuvert] = useState(false);
+  const [nom, setNom] = useState("");
+  const boite = useRef(null);
+  useEffect(() => {
+    if (!ouvert) return undefined;
+    const dehors = (e) => { if (!boite.current?.contains(e.target)) setOuvert(false); };
+    const echap = (e) => { if (e.key === "Escape") setOuvert(false); };
+    document.addEventListener("mousedown", dehors);
+    window.addEventListener("keydown", echap);
+    return () => { document.removeEventListener("mousedown", dehors); window.removeEventListener("keydown", echap); };
+  }, [ouvert]);
+  const creer = () => { const t = nom.trim(); if (!t) return; onCreer(t); setNom(""); setOuvert(false); };
+  return (
+    <div ref={boite} className="relative">
+      <button type="button" onClick={() => setOuvert((o) => !o)} aria-label={`Ajouter une carte à « ${titre} »`} title="Ajouter une carte" aria-expanded={ouvert}
+        className="grid h-7 w-7 place-items-center rounded-full text-ardoise transition-colors hover:bg-encre/[0.08] hover:text-encre disabled:opacity-40" disabled={enCours} style={{ background: "transparent" }}>
+        <Plus className="h-4 w-4" />
+      </button>
+      {ouvert && (
+        <div className="absolute right-0 top-full z-30 mt-1.5 w-[260px] rounded-[14px] border border-card-border bg-panel-solid p-1.5 shadow-[0_16px_40px_rgb(0_0_0/0.25)]">
+          <input autoFocus value={nom} onChange={(e) => setNom(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); creer(); } }}
+            placeholder="Nouvelle carte : son nom" aria-label="Nom de la nouvelle carte"
+            className="block h-9 w-full rounded-[10px] border-0 bg-encre/[0.05] px-3 text-[14px] text-encre shadow-none outline-none placeholder:text-brume" />
+          {nom.trim() && <button type="button" onClick={creer} className="mt-1 flex h-9 w-full items-center rounded-[10px] px-3 text-left text-[14px] text-encre hover:bg-encre/[0.06]" style={{ background: "transparent" }}>Créer « {nom.trim()} »</button>}
+          {disponibles.length > 0 && <p className="m-0 px-3 pb-1 pt-2 text-[12px] text-brume">Ou un champ de Twenty</p>}
+          <div className="max-h-[260px] overflow-y-auto">
+            {disponibles.map((c) => (
+              <button key={c.nom} type="button" onClick={() => { onChamp(c.nom); setOuvert(false); }} className="flex h-9 w-full items-center rounded-[10px] px-3 text-left text-[14px] text-craie hover:bg-encre/[0.06] hover:text-encre" style={{ background: "transparent" }}>{c.libelle || c.nom}</button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Les Détails d'une fiche du CRM : ses champs de Twenty en tuiles, rangés en parties, chaque changement écrit dans Twenty.
+ * Le rangement est celui de l'équipe pour ce tableau (GET/PUT /api/crm/fiche-rangement) ; à défaut, celui du code. Le « + »
+ * d'une partie y ajoute une carte, la poubelle du survol l'en retire (Annuler dans l'avis).
+ */
 export function FicheTuilesCrm({ crm, objet, affiche, brut, rangement = null }) {
   const r = rangement || RANGEMENT_CLIENT;
   const queryClient = useQueryClient();
   const cle = ["crm-fiche", crm.singulier, crm.id];
+  const cleRangement = ["crm-fiche-rangement", crm.singulier];
   const q = useQuery({ queryKey: cle, queryFn: () => base44.request("GET", `/api/crm/ecran/${crm.singulier}/${crm.id}`), staleTime: 30_000 });
+  const rq = useQuery({ queryKey: cleRangement, queryFn: () => base44.request("GET", `/api/crm/fiche-rangement/${crm.singulier}`), staleTime: 5 * 60_000, retry: false });
   const changer = useMutation({
     mutationFn: ({ champ, valeur }) => base44.request("PATCH", `/api/crm/ecran/${crm.singulier}/${crm.id}`, { body: { champ, valeur } }),
-    onSuccess: (r) => {
-      queryClient.setQueryData(cle, (d) => (d ? { ...d, fiche: r.fiche, liens: { ...d.liens, ...r.liens } } : d));
+    onSuccess: (x) => {
+      queryClient.setQueryData(cle, (d) => (d ? { ...d, fiche: x.fiche, liens: { ...d.liens, ...x.liens } } : d));
       queryClient.invalidateQueries({ queryKey: ["dashboard-equipe-clients"] });
       queryClient.invalidateQueries({ queryKey: ["dashboard-equipe-agents"] });
       queryClient.invalidateQueries({ queryKey: ["crm-page", crm.singulier] });
     },
     onError: (e) => toast.error(e?.message || "Twenty a refusé la modification"),
   });
+  const parties = rq.data?.parties || r.parties;
+  const ranger = useMutation({
+    mutationFn: (p) => base44.request("PUT", `/api/crm/fiche-rangement/${crm.singulier}`, { body: { parties: p } }),
+    onMutate: (p) => { const avant = queryClient.getQueryData(cleRangement); queryClient.setQueryData(cleRangement, { parties: p }); return { avant }; },
+    onError: (e, p, ctx) => { queryClient.setQueryData(cleRangement, ctx?.avant); toast.error(e?.message || "Le rangement n'a pas été gardé."); },
+  });
+  const creer = useMutation({
+    mutationFn: ({ libelle }) => base44.request("POST", `/api/crm/fiche-cartes/${crm.singulier}`, { body: { libelle } }),
+    onSuccess: async (x, { titre }) => {
+      ranger.mutate(parties.map(([t, noms]) => [t, t === titre ? [...noms, x.nom] : noms]));
+      await queryClient.invalidateQueries({ queryKey: cleBarreCrm() });
+      toast.success(`Carte « ${x.libelle} » créée dans Twenty`);
+    },
+    onError: (e) => toast.error(e?.message || "La carte n'a pas été créée."),
+  });
   if (q.isLoading || !objet) return <p className="m-0 text-[14px] text-brume">Lecture de la fiche dans Twenty…</p>;
   if (q.isError) return <p className="m-0 text-[14px] text-alerte">{q.error?.message || "Cette fiche du CRM ne se charge pas."}</p>;
   const f = q.data?.fiche || {};
   const champs = new Map(objet.champs.map((c) => [c.nom, c]));
+  const ranges = new Set(parties.flatMap(([, noms]) => noms));
+  const disponibles = objet.champs.filter((c) => !ranges.has(c.nom) && !HORS_CARTES.has(c.nom)).sort((a, b) => String(a.libelle).localeCompare(String(b.libelle), "fr"));
+  const retirer = (titre, nom) => {
+    const avant = parties;
+    ranger.mutate(parties.map(([t, noms]) => [t, t === titre ? noms.filter((n) => n !== nom) : noms]));
+    const c = champs.get(nom);
+    toast.success(`Carte « ${r.libelles[nom] || c?.libelle || nom} » retirée`, { action: { mot: "Annuler", faire: () => ranger.mutate(avant) } });
+  };
   return (
     <div className="flex flex-col gap-6">
-      {r.parties.map(([titre, noms]) => {
+      {parties.map(([titre, noms]) => {
         const liste = noms.map((n) => champs.get(n)).filter(Boolean);
-        if (!liste.length) return null;
         return (
           <section key={titre} className="flex flex-col gap-2.5">
-            <h3 className="m-0 px-1 text-[14px] font-normal text-ardoise">{titre}</h3>
-            <div className="grid grid-cols-2 items-start gap-2.5 max-md:grid-cols-1">
-              {liste.map((c) => <TuileCrm key={c.nom} c={c} v={f[c.nom]} liens={q.data?.liens || {}} affiche={affiche} brut={brut}
-                rangement={r} enCours={changer.isPending && changer.variables?.champ === c.nom} onEnregistrer={(champ, valeur) => changer.mutate({ champ, valeur })} />)}
+            <div className="flex items-center justify-between gap-2 px-1">
+              <h3 className="m-0 text-[14px] font-normal text-ardoise">{titre}</h3>
+              <AjoutCarte titre={titre} disponibles={disponibles} enCours={creer.isPending}
+                onChamp={(nom) => ranger.mutate(parties.map(([t, ns]) => [t, t === titre ? [...ns, nom] : ns]))}
+                onCreer={(libelle) => creer.mutate({ libelle, titre })} />
             </div>
+            {!liste.length ? <p className="m-0 px-1 text-[13.5px] text-brume">Aucune carte : le « + » en ajoute une.</p> : (
+              <div className="grid grid-cols-2 items-start gap-2.5 max-md:grid-cols-1">
+                {liste.map((c) => <TuileCrm key={c.nom} c={c} v={f[c.nom]} liens={q.data?.liens || {}} affiche={affiche} brut={brut}
+                  rangement={r} enCours={changer.isPending && changer.variables?.champ === c.nom} onEnregistrer={(champ, valeur) => changer.mutate({ champ, valeur })}
+                  onRetirer={() => retirer(titre, c.nom)} />)}
+              </div>
+            )}
           </section>
         );
       })}
-      <p className="m-0 px-1 text-[12.5px] text-brume">{changer.isPending ? "Enregistrement dans Twenty…" : "Chaque changement s'enregistre dans Twenty."}</p>
+      <p className="m-0 px-1 text-[12.5px] text-brume">{changer.isPending ? "Enregistrement dans Twenty…" : creer.isPending ? "Création de la carte dans Twenty…" : "Chaque changement s'enregistre dans Twenty."}</p>
     </div>
   );
+}
+
+/** Enregistre le résumé écrit à la main sur la fiche (PUT /api/fiche-dossier/fiche/resume), puis relit la fiche. */
+export function useEnregistrerResume(cle) {
+  const queryClient = useQueryClient();
+  const m = useMutation({
+    mutationFn: (resume) => base44.request("PUT", "/api/fiche-dossier/fiche/resume", { body: { cle, resume } }),
+    onSuccess: () => {
+      for (const k of [["planche-fiche"], ["fiche-dossier"], ["planche-fiche-points", cle]]) queryClient.invalidateQueries({ queryKey: k });
+      toast.success("Résumé enregistré");
+    },
+    onError: (e) => toast.error(e?.message || "Le résumé n'a pas été enregistré."),
+  });
+  return (texte) => m.mutate(texte);
 }
 
 /* ───────────────────────── La fiche d'un agent ───────────────────────── */
@@ -556,11 +656,12 @@ function GrilleFiches({ fiches, onOuvrir }) {
  * la plus récente d'abord ; `relances` : le bloc des relances (quand il est au carnet) ; le reste comme FicheClientVue.
  */
 export function FicheAgentVue({ envoyees = [], relances = null, onOuvrir, resume, chargementResume, ...props }) {
+  const onResume = useEnregistrerResume(props.v?.cle);
   const triees = [...envoyees].sort((a, b) => String(b.le || "").localeCompare(String(a.le || "")));
   const resumeContenu = (
     <div className="flex flex-col gap-8">
       {chargementResume && !resume ? <p className="m-0 text-[14px] text-brume">Le résumé se prépare…</p>
-        : <CarteTexte titre="Résumé" initial={resume || "Pas encore de résumé."} modifiable={false} />}
+        : <CarteTexte titre="Résumé" initial={resume || "Pas encore de résumé."} onEnregistrer={onResume} />}
       {relances}
       <section>
         <TitreChevron>Ses dernières fiches</TitreChevron>

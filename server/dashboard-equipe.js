@@ -154,54 +154,95 @@ export async function clientsDuDashboard({ maintenant = Date.now(), tous = false
   return { ok: true, twenty: true, clients: clients.map((c) => ({ ...c, photo: photos.get(c.id) || null })) };
 }
 
-// La vue Agents du Dashboard (17 déc. 2026, Jules : « on arrive, on voit mes agents, ceux qui ont envoyé des fiches ; à
-// droite, Mes agents, Agents prospectés, Fiches au total ») : le tableau Twenty « Agent immobilier », partagé comme dans le
-// CRM par la case « Fiches reçues » (server/crm/agents-fiches.js) : au moins une, ou « Dans Mes agents », c'est Mes agents ;
-// sinon l'agent est prospecté. Le résumé et les appels viennent du carnet de Klocka, au même mail. Rien ne s'écrit d'ici.
-let agentsGardes = null;
-const titreNom = (t) => String(t || '').trim();
-/** Pure : les lignes de Twenty, avec le carnet de Klocka (par mail), Mes agents d'abord, la dernière fiche en tête. */
-export function agentsDe(lignes, carnet = [], liens = {}) {
-  // `liens` : { parTwenty: Map(id Twenty → id du carnet), parMail: Map(mail → id du carnet) }, tous les mails de chacun ;
-  // à défaut, le premier mail des lignes du carnet.
-  const parId = new Map(carnet.filter((a) => a.id).map((a) => [a.id, a]));
-  const parMail = new Map(carnet.filter((a) => a.email).map((a) => [String(a.email).toLowerCase(), a]));
-  const viaId = (id) => (id ? parId.get(id) : null);
-  const duCarnet = (l, email) => viaId(liens.parTwenty?.get(l.id)) || (email ? viaId(liens.parMail?.get(email)) || parMail.get(email) : null) || null;
-  return lignes.map((l) => {
-    const email = String(l.eMail?.primaryEmail || '').toLowerCase() || null;
-    const k = duCarnet(l, email);
-    const fiches = Number(l.fichesRecues) || 0;
-    const contact = [l.dernierContact, k?.dernier_contact].filter(Boolean).sort().at(-1) || null;
-    return {
-      // Au carnet, la fiche de l'agent du carnet (ses appels, leurs transcriptions, ses relances ; sa ligne Twenty reliée à
-      // l'ouverture) ; sinon celle de sa ligne Twenty (17 déc. 2026, Jules : « dans l'historique, ses appels »).
-      id: l.id, cle: k?.id ? `agent:${k.id}` : `twenty:agentImmobilier:${l.id}`, agent_id: k?.id || null, nom: titreNom(l.name) || titreNom(l.prenom) || 'Agent',
-      agence: titreNom(l.entreprise) || null, ville: titreNom(l.ville) || null, email,
-      fiches, mes: fiches >= 1 || l.dansMesAgents === true, dernier_envoi: l.dernierEnvoi || null,
-      villes_fiches: l.villesFiches || null, dernier_contact: contact, dernier_par: k?.dernier_par || null,
-      appels: k?.appels || 0, resume: k?.resume || titreNom(l.remarques) || null, spoc: l.spoc || null,
-    };
-  }).sort((a, b) => (b.mes - a.mes) || String(b.dernier_envoi || '').localeCompare(String(a.dernier_envoi || ''))
-    || String(b.dernier_contact || '').localeCompare(String(a.dernier_contact || '')) || a.nom.localeCompare(b.nom, 'fr'));
+// La vue Agents du Dashboard (17 déc. 2026, Jules). D'abord : les agents de Twenty qui ont des « Fiches reçues ». Puis, le
+// même jour (Jules : « tu m'as mis des agents à qui je n'ai jamais parlé, même pas à moi ; on n'a pas reçu de fiche de
+// lui ; regarde dans la Mémoire qui a reçu quoi, de qui ; chaque appel, c'est une personne ») : tout part de la personne
+// qui regarde.
+//   - Mes agents : ceux dont elle a reçu au moins une fiche, selon la Mémoire (la règle de la carte « Fiches reçues » :
+//     le collègue qui l'a transférée, le titulaire de la boîte, le responsable du dossier ; record-memoire.js) ;
+//   - Agents prospectés : ceux qu'elle a appelés (un appel est à qui l'a passé), sans fiche reçue par elle ;
+//   - Tous : les agents de toute l'équipe, appelés ou qui ont envoyé une fiche.
+// Les fiches, leur nombre et la dernière viennent de la Mémoire, plus des « Fiches reçues » de Twenty (gonflées par la
+// reprise de Monday). Le résumé vient de la fiche de l'agent, sinon de ses appels. Rien ne s'écrit d'ici.
+const titreNom = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+const bas2 = (e) => String(e || '').trim().toLowerCase();
+
+/** Les adresses qui désignent une personne : la sienne, et celle de l'équipe au même prénom (Jules se connecte avec une
+ *  autre adresse que celle de ses appels). */
+export function adressesDe(user, equipe = []) {
+  const moi = bas2(user?.email);
+  const out = new Set(moi ? [moi] : []);
+  const prenom = bas2(String(user?.full_name || '').split(/\s+/)[0]);
+  if (prenom && !equipe.some((m) => bas2(m.email) === moi)) for (const m of equipe) if (bas2(m.prenom) === prenom) out.add(bas2(m.email));
+  return out;
 }
 
-export async function agentsDuDashboard({ maintenant = Date.now() } = {}) {
-  const { twentyConfigure, lister } = await import('./twenty.js');
-  if (!twentyConfigure()) return { ok: true, twenty: false, agents: [] };
-  if (!agentsGardes || maintenant - agentsGardes.t > 120000) agentsGardes = { t: maintenant, lignes: await lister('agentImmobilierListe', { limite: 5000 }) };
-  let carnet = [];
-  const liens = { parTwenty: new Map(), parMail: new Map() };
-  try {
-    carnet = (await import('./prospection/agents-liste.js')).listerAgents();
-    const { Records } = await import('./db.js');
-    for (const a of Records.list('AgentImmo')) {
-      if (a.essai) continue;
-      if (a.twenty_id) liens.parTwenty.set(a.twenty_id, a.id);
-      for (const m of a.emails || []) if (m && !liens.parMail.has(String(m).toLowerCase())) liens.parMail.set(String(m).toLowerCase(), a.id);
+/**
+ * Pure : les agents de la vue. `fiches` : [{ id, jour, qui, agent_email, agent_nom, agence, titre, ville }] (la Mémoire) ;
+ * `appels` : les vrais appels ({ agent_id, par, le, issue, resume }) ; `carnet` : les agents de Klocka ({ id, nom, agence,
+ * ville, emails, resume_fiche }) ; `moi` : un Set d'adresses. Rend { agents, fiches_moi }.
+ */
+export function agentsDuCarnet({ fiches = [], appels = [], carnet = [], moi = new Set(), resumes = new Map() } = {}) {
+  const parMail = new Map();
+  for (const a of carnet) for (const m of a.emails || []) if (m && !parMail.has(bas2(m))) parMail.set(bas2(m), a);
+  const lignes = new Map();
+  const ligne = (cle, base) => { if (!lignes.has(cle)) lignes.set(cle, { fiches: 0, fiches_equipe: 0, appels: 0, appels_equipe: 0, dernier_envoi: null, dernier_contact: null, dernier_par: null, resume_appel: null, ...base }); return lignes.get(cle); };
+  const deCarnet = (a) => ligne(`agent:${a.id}`, { id: a.id, cle: `agent:${a.id}`, nom: titreNom(a.nom) || 'Agent', agence: titreNom(a.agence) || null, ville: titreNom(a.ville) || null, email: bas2((a.emails || [])[0]) || null });
+  const fichesMoi = [];
+  for (const f of fiches) {
+    const mail = bas2(f.agent_email);
+    if (!mail && !titreNom(f.agent_nom)) continue;
+    const a = mail ? parMail.get(mail) : null;
+    const l = a ? deCarnet(a) : ligne(`mail:${mail || titreNom(f.agent_nom).toLowerCase()}`, { id: mail || titreNom(f.agent_nom), cle: null, nom: titreNom(f.agent_nom) || mail, agence: titreNom(f.agence) || null, ville: null, email: mail || null });
+    if (!l.ville && f.ville) l.ville = titreNom(f.ville);
+    l.fiches_equipe += 1;
+    if (moi.has(bas2(f.qui))) {
+      l.fiches += 1;
+      if (!l.dernier_envoi || String(f.jour) > l.dernier_envoi) l.dernier_envoi = String(f.jour);
+      fichesMoi.push({ ...f, agent_cle: l.cle, agent_nom: l.nom });
     }
-  } catch { /* sans carnet : Twenty seul */ }
-  return { ok: true, twenty: true, agents: agentsDe(agentsGardes.lignes, carnet, liens) };
+  }
+  const parId = new Map(carnet.map((a) => [a.id, a]));
+  for (const x of appels) {
+    const a = parId.get(x.agent_id);
+    if (!a) continue;
+    const l = deCarnet(a);
+    l.appels_equipe += 1;
+    const mien = moi.has(bas2(x.par));
+    if (mien) l.appels += 1;
+    if (!l.dernier_contact || String(x.le) > l.dernier_contact) { l.dernier_contact = String(x.le); l.dernier_par = bas2(x.par) || null; if (x.resume) l.resume_appel = x.resume; }
+  }
+  const agents = [...lignes.values()].map((l) => ({
+    ...l, mes: l.fiches > 0, prospecte: l.fiches === 0 && l.appels > 0,
+    resume: resumes.get(l.cle) || l.resume_appel || null,
+  })).sort((x, y) => (y.mes - x.mes) || (y.prospecte - x.prospecte) || String(y.dernier_envoi || '').localeCompare(String(x.dernier_envoi || ''))
+    || String(y.dernier_contact || '').localeCompare(String(x.dernier_contact || '')) || x.nom.localeCompare(y.nom, 'fr'));
+  fichesMoi.sort((x, y) => String(y.jour).localeCompare(String(x.jour)));
+  return { agents, fiches_moi: fichesMoi };
+}
+
+export async function agentsDuDashboard({ user = null } = {}) {
+  const { Records } = await import('./db.js');
+  const { EQUIPE } = await import('./prospection/equipe.js');
+  const moi = adressesDe(user, EQUIPE);
+  // La Mémoire : une ligne par fiche comptée, ramenée à son bien pour savoir de quel agent elle vient.
+  let fiches = [];
+  try {
+    const { lignesDeLaMemoire } = await import('./memoire/record-memoire.js');
+    const { ENTITE } = await import('./memoire/memoire.js');
+    const biens = new Map(Records.list(ENTITE).map((b) => [b.id, b]));
+    fiches = lignesDeLaMemoire().map((l) => {
+      const b = biens.get(String(l.id).split('#')[0]) || {};
+      return { id: l.id, jour: l.jour, qui: l.qui, agent_email: b.agent_email || b.agent?.email || null, agent_nom: b.agent?.nom || null, agence: b.agent?.agence || null,
+        titre: titreNom(b.objet_mail || b.fiche?.nom || [b.adresse?.rue, b.ville].filter(Boolean).join(', ')) || 'Fiche', ville: b.ville || null };
+    });
+  } catch (e) { console.warn('[dashboard agents] Mémoire :', e?.message || e); }
+  const { appelReel } = await import('./prospection/fiche-contact.js');
+  const appels = Records.list('AppelAgent').filter((x) => x.agent_id && !x.essai && appelReel(x));
+  const carnet = Records.list('AgentImmo').filter((a) => !a.essai);
+  const resumes = new Map(Records.list('FicheDossier').filter((f) => String(f.cle || '').startsWith('agent:') && String(f.resume || '').trim()).map((f) => [f.cle, String(f.resume).trim()]));
+  const r = agentsDuCarnet({ fiches, appels, carnet, moi, resumes });
+  return { ok: true, ...r, fiches_total: r.fiches_moi.length, fiches_moi: r.fiches_moi.slice(0, 60) };
 }
 
 // Le plateau (qui travaille sur quoi, en direct) vit dans server/plateau.js depuis le 13 déc. 2026.

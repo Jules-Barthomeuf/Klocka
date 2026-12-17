@@ -1,0 +1,40 @@
+{
+  "manifest_version": 3,
+  "name": "Klocka, point de travail",
+  "version": "2.0.0",
+  "description": "Un point vert quand vous travaillez, rouge sur un site ou une app qui distrait. Le temps de travail et les distractions du jour. Ne bloque rien.",
+  "permissions": [
+    "storage",
+    "alarms",
+    "tabs",
+    "idle",
+    "notifications",
+    "nativeMessaging"
+  ],
+  "background": {
+    "service_worker": "fond.js",
+    "scripts": [
+      "fond.js"
+    ],
+    "type": "module"
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "point@klocka.immo",
+      "strict_min_version": "128.0"
+    }
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Point de travail",
+    "default_area": "navbar",
+    "default_icon": {
+      "16": "images/point-16.png",
+      "32": "images/point-32.png"
+    }
+  },
+  "icons": {
+    "48": "images/point-48.png",
+    "128": "images/point-128.png"
+  }
+}

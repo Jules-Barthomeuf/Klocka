@@ -8,6 +8,7 @@ import Chargement from "@/components/ui/Chargement";
 import Pages from "@/components/ui/Pages";
 import { CLASSE_TABLE, CLASSE_TABLEAU, CLASSE_TD, CLASSE_TH, Filtres, Recherche, TitrePage } from "@/components/mandataire/elements";
 import { kEuros as montant } from "@/lib/clients-commerces";
+import CercleMemoire, { ORIGINES } from "@/components/memoire/CercleMemoire";
 
 // La Mémoire Klocka (30 oct. 2026, Jules : « les fiches des biens qu'on supprime normalement ; tous ces biens vont
 // nous servir à avoir de la data »). Une ligne par bien : la date, l'adresse, le loyer, le prix, la surface, l'agent et
@@ -20,11 +21,36 @@ const PAR_PAGE = 50;
 const euros = (n) => (n == null ? "" : `${Math.round(n).toLocaleString("fr-FR")} €`);
 const kEuros = (n) => montant(n) || "";
 const dateCourte = (iso) => (iso ? new Date(iso).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "2-digit" }) : "");
-const ORIGINES = { suppression: "dossier supprimé", abandon: "dossier abandonné", dossier: "dossier en cours", veille: "veille des boîtes", scraper: "lecture des boîtes", transfert: "transfert à sourcing@", equimmox: "annonce Equimmox" };
+
+// Le cercle d'abord (17 déc. 2026, Jules : « au lieu d'un tableau, un point central avec Klocka, les personnes autour,
+// puis toutes leurs fiches ») ; le tableau reste à un clic, et s'ouvre seul quand une recherche arrive dans l'adresse.
+const depart = () => { try { return new URLSearchParams(window.location.search).get("q") || ""; } catch { return ""; } };
+
+function Vues({ vue, setVue }) {
+  return (
+    <div className="flex items-center gap-1.5">
+      {[["cercle", "Cercle"], ["tableau", "Tableau"]].map(([v, mot]) => (
+        <button key={v} type="button" aria-pressed={vue === v} onClick={() => setVue(v)} className={`k-pastille-ronde k-pastille-ronde--texte ${vue === v ? "" : "!text-ardoise hover:!text-encre"}`}>{mot}</button>
+      ))}
+    </div>
+  );
+}
 
 export default function MemoireKlocka() {
+  const [vue, setVue] = useState(() => (depart() ? "tableau" : "cercle"));
+  if (vue === "cercle") {
+    return (
+      <div className="flex h-[100dvh] flex-col px-5 pt-[22px] md:px-8 max-md:h-auto">
+        <Link to="/Dossiers" className="inline-flex w-fit items-center gap-1.5 text-[13.5px] text-ardoise hover:text-encre"><ArrowLeft className="h-3.5 w-3.5" />Tous les dossiers</Link>
+        <CercleMemoire entete={<div className="flex items-center gap-4"><h1 className="k-titre-page m-0 text-encre">Mémoire</h1><Vues vue={vue} setVue={setVue} /></div>} boites={<Boites />} />
+      </div>
+    );
+  }
+  return <Tableau vue={vue} setVue={setVue} />;
+}
+
+function Tableau({ vue, setVue }) {
   // Ouverte depuis la fiche d'un agent (« Fiches envoyées », 24 nov. 2026) : la recherche arrive dans l'adresse.
-  const depart = (() => { try { return new URLSearchParams(window.location.search).get("q") || ""; } catch { return ""; } })();
   const [recherche, setRecherche] = useState(depart);
   const [q, setQ] = useState(depart);
   const [page, setPage] = useState(1);
@@ -39,14 +65,14 @@ export default function MemoireKlocka() {
   const [aConfirmer, setAConfirmer] = useState(null);
   const supprimer = useMutation({
     mutationFn: (id) => base44.request("DELETE", `${API}/${encodeURIComponent(id)}`),
-    onSuccess: () => { setAConfirmer(null); queryClient.invalidateQueries({ queryKey: ["memoire"] }); toast.success("Fiche supprimée de la Mémoire"); },
+    onSuccess: () => { setAConfirmer(null); queryClient.invalidateQueries({ queryKey: ["memoire"] }); queryClient.invalidateQueries({ queryKey: ["memoire-cercle"] }); toast.success("Fiche supprimée de la Mémoire"); },
     onError: (e) => toast.error(e?.message || "Suppression refusée"),
   });
 
   return (
     <div className="mx-auto w-full max-w-[1500px] px-5 py-[22px] md:px-8">
       <Link to="/Dossiers" className="inline-flex items-center gap-1.5 text-[13.5px] text-ardoise hover:text-encre"><ArrowLeft className="h-3.5 w-3.5" />Tous les dossiers</Link>
-      <TitrePage titre="Mémoire" nombre={data?.total || null} className="mb-2 mt-2 md:!pr-[112px]" />
+      <TitrePage titre="Mémoire" nombre={data?.total || null} actions={<Vues vue={vue} setVue={setVue} />} className="mb-2 mt-2 md:!pr-[112px]" />
 
       <Boites />
 
@@ -121,7 +147,7 @@ function Boites() {
   const onErr = (x) => toast.error(x?.message || "Impossible");
   const autoriser = useMutation({ mutationFn: ({ email, autoriser: a }) => base44.request("POST", `${API}/boites/${encodeURIComponent(email)}/autoriser`, { body: { autoriser: a } }), onSuccess: rafraichir, onError: onErr });
   const pause = useMutation({ mutationFn: (p) => base44.request("POST", `${API}/scraper/pause`, { body: { pause: p } }), onSuccess: rafraichir, onError: onErr });
-  const tour = useMutation({ mutationFn: () => base44.request("POST", `${API}/scraper/tour`), onSuccess: (r) => { rafraichir(); queryClient.invalidateQueries({ queryKey: ["memoire"] }); toast.success(r?.ignore ? `Rien fait : ${r.ignore}` : r?.lancees?.length ? `Lecture relancée : ${r.lancees.length} boîte${r.lancees.length > 1 ? "s" : ""}` : "Rien à relancer"); }, onError: onErr });
+  const tour = useMutation({ mutationFn: () => base44.request("POST", `${API}/scraper/tour`), onSuccess: (r) => { rafraichir(); queryClient.invalidateQueries({ queryKey: ["memoire"] }); queryClient.invalidateQueries({ queryKey: ["memoire-cercle"] }); toast.success(r?.ignore ? `Rien fait : ${r.ignore}` : r?.lancees?.length ? `Lecture relancée : ${r.lancees.length} boîte${r.lancees.length > 1 ? "s" : ""}` : "Rien à relancer"); }, onError: onErr });
   if (!e) return null;
   const boites = e.boites || [];
   const enCours = boites.some((b) => b.en_cours);

@@ -471,7 +471,7 @@ export async function contenuDossier(compteEmail, dossierId, { maxFichiers = 300
     do {
       const params = new URLSearchParams({
         q: `'${q(d.id)}' in parents and trashed = false`,
-        fields: 'nextPageToken,files(id,name,mimeType,size)',
+        fields: 'nextPageToken,files(id,name,mimeType,size,createdTime,modifiedTime,webViewLink)',
         orderBy: 'folder,name',
         pageSize: '200',
         supportsAllDrives: 'true',
@@ -486,7 +486,7 @@ export async function contenuDossier(compteEmail, dossierId, { maxFichiers = 300
           continue;
         }
         if (fichiers.length >= maxFichiers) { tronque = true; break; }
-        fichiers.push({ drive_id: f.id, nom: f.name, mime: f.mimeType, taille: Number(f.size) || 0, chemin: d.chemin });
+        fichiers.push({ drive_id: f.id, nom: f.name, mime: f.mimeType, taille: Number(f.size) || 0, chemin: d.chemin, cree_le: f.createdTime || null, modifie_le: f.modifiedTime || null, url: f.webViewLink || null });
       }
       pageToken = tronque ? null : data.nextPageToken || null;
     } while (pageToken);

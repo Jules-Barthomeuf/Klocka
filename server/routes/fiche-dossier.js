@@ -758,6 +758,12 @@ export function monterFicheDossier(app) {
 
   // Retirer une ligne d'une fiche d'une croix (30 nov. 2026, Jules : « enlever ce qu'on veut, dans l'historique etc. ») :
   // marquée retirée, jamais effacée ; « Annuler » la remet.
+  app.put('/api/fiche-dossier/fiche/resume', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const r = (await M()).poserResume({ cle: req.body?.cle, resume: req.body?.resume }, user);
+    if (!r.ok) return refus(res, r);
+    ok(res, r);
+  }));
   app.post('/api/fiche-dossier/fiche/retirer', wrap(async (req, res) => {
     const user = equipe(req, res); if (!user) return;
     const sorte = ['entree', 'journal', 'action'].includes(req.body?.sorte) ? req.body.sorte : 'entree';

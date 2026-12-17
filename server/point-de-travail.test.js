@@ -1,7 +1,7 @@
-// Le point de travail de l'extension (extensions/bloqueur-productivite/presence.js, 17 déc. 2026, Jules).
+// Le point de travail de l'extension (extensions/point-de-travail/presence.js, 17 déc. 2026, Jules).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lireContexte, classer, avancer, travailEnCours, formaterDuree, cleDuJour } from '../extensions/bloqueur-productivite/presence.js';
+import { lireContexte, classer, avancer, travailEnCours, formaterDuree, cleDuJour } from '../extensions/point-de-travail/presence.js';
 
 test('point de travail : site, app du Mac, visio', () => {
   assert.deepEqual(lireContexte({ url: 'https://www.youtube.com/watch?v=1' }), { quoi: 'youtube.com', distraction: true, visio: false });

@@ -6,7 +6,7 @@ Deux extensions, un même code pour Firefox, Chrome (et Arc, Brave, Edge) et Saf
   une conversation WhatsApp ou Google Chat sur les fiches de Klocka. Rien ne part sans vous : le brouillon est posé dans la case, vous l'envoyez.
   Pendant une visio Google Meet ou Teams (dans le navigateur, pas l'appli de bureau), le mode visio : le questionnaire
   de découverte dans un panneau à droite, rempli au fil de la conversation (voir `klocka/LISEZMOI.md`).
-- `bloqueur-productivite` : ferme les sites choisis dans la page Productivité pendant les temps de travail.
+- `point-de-travail` (Jules seul) : un point vert ou rouge qui mesure le temps de travail et les distractions, sans rien bloquer (voir son LISEZMOI.md).
 
 Il faut être connecté à Klocka dans le même navigateur, avec un compte de l'équipe.
 
@@ -35,7 +35,7 @@ Cmd + K pour « insérer un lien ». Option + K se change dans Firefox :
   rien (« non listée ») : un compte sur addons.mozilla.org, ses clés d'API, puis `web-ext sign` donne un fichier
   `.xpi` que chacun installe d'un double-clic.
 - Firefox demande l'accès aux sites à part : dans `about:addons`, l'extension, onglet « Permissions », autoriser
-  l'accès à WhatsApp, Gmail, Google Chat, Google Meet, Teams et Klocka (pour le bloqueur : à tous les sites, sinon il ne peut pas fermer YouTube).
+  l'accès à WhatsApp, Gmail, Google Chat, Google Meet, Teams et Klocka.
 
 ## Chrome, Arc, Brave, Edge
 

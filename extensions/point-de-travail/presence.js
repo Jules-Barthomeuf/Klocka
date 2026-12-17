@@ -1,5 +1,5 @@
 // Le point de travail (17 déc. 2026, Jules, pour lui seul) : vert quand il travaille, rouge sinon. Calcul pur, sans
-// navigateur, pour être testé dans le dépôt (server/presence-productivite.test.js).
+// navigateur, pour être testé dans le dépôt (server/point-de-travail.test.js).
 // - Distraction : l'onglet ouvert est sur un site de la liste, ou l'app du Mac au premier plan est dans la liste.
 //   Le point passe au rouge et une notification part, même sans toucher le clavier (une vidéo).
 // - Pause : 3 minutes sans clavier ni souris sur l'ordi, ou l'écran verrouillé. Rouge, sans notification.

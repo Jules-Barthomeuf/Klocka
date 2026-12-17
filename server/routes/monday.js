@@ -40,6 +40,13 @@ export function monterMonday(app) {
     if (u?.role !== 'admin') return res.status(403).json({ error: "Réservé à l'équipe Klocka." });
     try { ok(res, await fn(u, req)); } catch (e) { res.status(e.status || 502).json({ error: `Twenty ne répond pas : ${e.message}`.slice(0, 300) }); }
   });
+  // Les cartes de l'onglet Détails d'une fiche (17 déc. 2026) : leur rangement pour toute l'équipe, et une carte de plus
+  // (un champ texte de Twenty). server/crm/fiche-cartes.js.
+  const FC = () => import('../crm/fiche-cartes.js');
+  const refusFC = (r) => { const e = new Error(r.error || 'Impossible.'); e.status = r.status || 400; throw e; };
+  app.get('/api/crm/fiche-rangement/:objet', equipe(async (u, req) => ({ parties: (await FC()).rangementFiche(req.params.objet) })));
+  app.put('/api/crm/fiche-rangement/:objet', equipe(async (u, req) => { const r = (await FC()).poserRangementFiche(req.params.objet, req.body?.parties, u); return r.ok ? r : refusFC(r); }));
+  app.post('/api/crm/fiche-cartes/:objet', equipe(async (u, req) => { const r = await (await FC()).creerCarte(req.params.objet, req.body?.libelle); return r.ok ? r : refusFC(r); }));
   app.get('/api/crm/klocka/carte', equipe(async (u, req) => (await import('../crm/klocka.js')).carteClients({ frais: req.query.frais === '1' })));
   app.get('/api/crm/klocka/:objet/:id', equipe(async (u, req) => ({ fiche: await (await import('../crm/klocka.js')).ficheKlocka((await ecran()).reel(req.params.objet), req.params.id) })));
   // Les colonnes masquées pour tout le monde (Paramètres du CRM, 15 déc. 2026) : Jules seul les change.

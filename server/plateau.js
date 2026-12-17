@@ -69,7 +69,6 @@ const PAGES = {
   Outils: () => 'est en train d\'utiliser les outils',
   KData: () => 'est en train de chercher des données de marché',
   Feedback: () => 'est en train de lire les retours',
-  Productivite: () => 'est en train de travailler',
 };
 
 /** Pure : la phrase d'une personne. Une activité dite par l'écran passe devant ce que dit la page. */

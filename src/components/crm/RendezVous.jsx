@@ -1,0 +1,233 @@
+import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ChevronRight, FileText, Loader2, Search, Upload, X } from "lucide-react";
+import { base44 } from "@/api/base44Client";
+import { ouvrirFiche } from "@/lib/fiche-dossier";
+
+// Les rendez-vous de l'équipe dans Mes clients (17 déc. 2026, Jules : « un truc sur la plateforme pour avoir accès à
+// toutes les transcriptions des rendez-vous : le résumé d'une présentation, le projet immobilier… comme les notes de
+// Gemini » ; « dans la partie Mes clients, les transcriptions »). La carte de la colonne de droite liste chaque visio
+// gardée (extension, transcript importé, compte rendu de Gemini) ; un clic ouvre ses notes et sa transcription.
+// « Importer » prend les comptes rendus de Gemini (PDF, Word, texte), plusieurs à la fois, lus par le code sans IA.
+
+const CLE = ["rendez-vous"];
+const jour = (iso) => (iso ? new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: new Date(iso).getFullYear() === new Date().getFullYear() ? undefined : "numeric" }) : "");
+const jourLong = (iso) => (iso ? new Date(iso).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "");
+const heure = (s) => { if (!Number.isFinite(s)) return ""; const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return `${h ? `${String(h).padStart(2, "0")}:` : ""}${String(m).padStart(2, "0")}:${String(x).padStart(2, "0")}`; };
+const sansAccents = (x) => String(x || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+const enBase64 = (f) => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] || ""); r.onerror = ko; r.readAsDataURL(f); });
+
+export function useRendezVous() {
+  return useQuery({ queryKey: CLE, queryFn: () => base44.request("GET", "/api/rendez-vous"), staleTime: 30_000 });
+}
+
+/** La carte de la colonne de droite : les rendez-vous, du plus récent au plus ancien, et l'import des notes de Gemini. */
+export function CarteRendezVous() {
+  const { data, isLoading } = useRendezVous();
+  const qc = useQueryClient();
+  const [ouvert, setOuvert] = useState(null);
+  const [q, setQ] = useState("");
+  const [envoi, setEnvoi] = useState(null); // { fait, total, erreurs: [] }
+  const entree = useRef(null);
+  const tous = data?.rendez_vous || [];
+  const mots = sansAccents(q).split(/\s+/).filter(Boolean);
+  const vus = tous.filter((r) => !mots.length || mots.every((m) => sansAccents([r.client, r.titre, r.sorte, r.accroche, r.resume].join(" ")).includes(m)));
+
+  const importer = async (fichiers) => {
+    const l = [...(fichiers || [])].filter((f) => /\.(pdf|docx|txt|md)$/i.test(f.name));
+    if (!l.length) return;
+    const etat = { fait: 0, total: l.length, nouveaux: 0, deja: 0, fiches: 0, erreurs: [] };
+    setEnvoi({ ...etat });
+    for (const f of l) {
+      try {
+        if (f.size > 15_000_000) throw new Error(`${f.name} : trop lourd.`);
+        const r = await base44.request("POST", "/api/rendez-vous/import", { body: { nom: f.name, contenu: await enBase64(f) } });
+        if (r.deja) etat.deja += 1; else etat.nouveaux += 1;
+        if (r.fiche?.fait) etat.fiches += 1;
+      } catch (e) { etat.erreurs.push(e?.message || f.name); }
+      etat.fait += 1;
+      setEnvoi({ ...etat });
+    }
+    qc.invalidateQueries({ queryKey: CLE });
+    qc.invalidateQueries({ queryKey: ["dashboard-equipe-clients"] });
+    qc.invalidateQueries({ queryKey: ["fiche-dossier"] });
+  };
+
+  return (
+    <div className="flex flex-col rounded-[18px] bg-carte p-4"
+      onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); importer(e.dataTransfer.files); }}>
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="m-0 text-[17px] font-normal leading-6 text-ardoise">Rendez-vous{tous.length ? <span className="text-brume"> · {tous.length}</span> : null}</h3>
+        <button type="button" onClick={() => entree.current?.click()} disabled={envoi && envoi.fait < envoi.total}
+          className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[13px] text-ardoise hover:bg-ctl hover:text-encre disabled:opacity-40" style={{ background: "transparent" }}
+          title="Importer des comptes rendus de Gemini (PDF, Word ou texte), plusieurs à la fois">
+          <Upload className="h-3.5 w-3.5" />Importer
+        </button>
+        <input ref={entree} type="file" multiple accept=".pdf,.docx,.txt,.md" className="hidden" onChange={(e) => { importer(e.target.files); e.target.value = ""; }} />
+      </div>
+      {envoi && (
+        <p className="m-0 mt-2 flex items-center gap-2 text-[12.5px] text-ardoise">
+          {envoi.fait < envoi.total ? <><Loader2 className="h-3.5 w-3.5 animate-spin" />Lecture {envoi.fait + 1} sur {envoi.total}…</>
+            : <span>{[envoi.nouveaux ? `${envoi.nouveaux} ajouté${envoi.nouveaux > 1 ? "s" : ""}` : null, envoi.deja ? `${envoi.deja} déjà là` : null, envoi.fiches ? `${envoi.fiches} fiche${envoi.fiches > 1 ? "s" : ""} remplie${envoi.fiches > 1 ? "s" : ""}` : null, envoi.erreurs.length ? `${envoi.erreurs.length} illisible${envoi.erreurs.length > 1 ? "s" : ""}` : null].filter(Boolean).join(" · ")}
+              {envoi.erreurs.length > 0 && <span className="block text-alerte">{envoi.erreurs.slice(0, 3).join(" ; ")}</span>}</span>}
+        </p>
+      )}
+      {tous.length > 4 && (
+        <label className="mt-3 flex h-8 items-center gap-2 rounded-full border border-trait px-3 focus-within:border-bord-doux">
+          <Search className="h-3.5 w-3.5 flex-none text-ardoise" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Un client, un sujet…" aria-label="Chercher un rendez-vous"
+            className="w-full border-none bg-transparent text-[13px] text-encre outline-none placeholder:text-brume max-md:text-[16px]" />
+        </label>
+      )}
+      {isLoading && !data ? <span className="mt-2 text-[13.5px] text-brume">Lecture…</span>
+        : !tous.length ? <span className="mt-2 text-[13.5px] leading-[1.5] text-brume">Aucun rendez-vous gardé. Importez les comptes rendus de Gemini, ou glissez-les ici.</span>
+        : (
+          <span className="mt-2 flex flex-col">
+            {vus.map((r) => (
+              <button key={r.id} type="button" onClick={() => setOuvert(r.id)} className="group/rdv flex min-w-0 flex-col gap-1 border-t border-trait py-3 text-left first:border-t-0 first:pt-1" style={{ background: "transparent" }}>
+                <span className="flex min-w-0 items-baseline justify-between gap-2">
+                  <span className="truncate text-[14px] text-encre group-hover/rdv:underline">{r.client || r.titre}</span>
+                  <span className="flex-none text-[12px] text-ardoise">{jour(r.le)}</span>
+                </span>
+                <span className="truncate text-[12.5px] text-ardoise">{[r.sorte, r.duree_min ? `${r.duree_min} min` : null, r.par].filter(Boolean).join(" · ")}</span>
+                {(r.accroche || r.resume) && <span className="line-clamp-2 text-[12.5px] leading-[1.5] text-ardoise">{r.accroche || r.resume}</span>}
+              </button>
+            ))}
+            {!vus.length && <span className="py-2 text-[13px] text-brume">Aucun rendez-vous pour cette recherche.</span>}
+          </span>
+        )}
+      {ouvert && <FenetreRendezVous id={ouvert} onFermer={() => setOuvert(null)} />}
+    </div>
+  );
+}
+
+// Ce que Haiku a retenu pour la fiche du client (gemini-fiche.js) : les chiffres et les projets, en lignes.
+const euros = (n) => `${Math.round(n).toLocaleString("fr-FR")} €`;
+function Retenu({ x }) {
+  const lignes = [["Budget", x.budget && euros(x.budget)], ["Apport", x.apport && euros(x.apport)], ["Revenus", x.revenus_mensuels && `${euros(x.revenus_mensuels)} par mois`],
+    ["Ville", x.ville], ["Métier", x.metier], ["Patrimoine", x.patrimoine], ["Objectif", x.objectif]].filter(([, v]) => v);
+  if (!lignes.length && !(x.projets || []).length) return null;
+  return (
+    <Partie titre="Pour sa fiche">
+      <div className="flex flex-col rounded-[14px] bg-carte px-4 py-1">
+        {lignes.map(([k, v]) => (
+          <div key={k} className="grid grid-cols-[110px_minmax(0,1fr)] gap-3 border-t border-trait py-2 text-[14px] first:border-t-0"><span className="text-ardoise">{k}</span><span className="text-encre">{v}</span></div>
+        ))}
+        {(x.projets || []).map((p, i) => (
+          <div key={i} className="grid grid-cols-[110px_minmax(0,1fr)] gap-3 border-t border-trait py-2 text-[14px] first:border-t-0"><span className="text-ardoise">{i ? "" : "Projets"}</span><span className="text-encre">{p.nom} <span className="text-ardoise">· {p.avis}</span></span></div>
+        ))}
+      </div>
+      {(x.twenty || []).length > 0 && <span className="text-[12.5px] text-ardoise">Reporté dans Twenty, là où c'était vide.</span>}
+    </Partie>
+  );
+}
+
+function Partie({ titre, children }) {
+  return (
+    <section className="flex flex-col gap-2.5">
+      <h4 className="m-0 text-[15px] font-medium text-encre">{titre}</h4>
+      {children}
+    </section>
+  );
+}
+
+/** Un rendez-vous ouvert, comme les notes de Gemini : à gauche les notes, à droite la transcription, chacune défile. */
+export function FenetreRendezVous({ id, onFermer }) {
+  const { data, isLoading, error } = useQuery({ queryKey: [...CLE, id], queryFn: () => base44.request("GET", `/api/rendez-vous/${id}`), staleTime: 60_000 });
+  const [cherche, setCherche] = useState("");
+  useEffect(() => {
+    const k = (e) => { if (e.key === "Escape") onFermer(); };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [onFermer]);
+  const r = data?.rendez_vous;
+  const cle = r?.client_twenty_id ? `twenty:clients:${r.client_twenty_id}` : r?.client_id ? `client:${r.client_id}` : null;
+  const motCherche = sansAccents(cherche.trim());
+  const repliques = (r?.repliques || []).filter((x) => !motCherche || sansAccents(x.texte).includes(motCherche));
+
+  return createPortal(
+    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-fond/70 p-6 backdrop-blur-sm max-md:p-2" onMouseDown={(e) => { if (e.target === e.currentTarget) onFermer(); }}>
+      <div role="dialog" aria-modal="true" aria-label={r?.titre || "Rendez-vous"} className="flex h-full max-h-[880px] w-full max-w-[1240px] flex-col overflow-hidden rounded-[22px] border border-card-border bg-panel-solid">
+        <div className="flex items-start justify-between gap-4 border-b border-trait px-6 pb-4 pt-5">
+          <div className="flex min-w-0 flex-col gap-1">
+            <span className="text-[13px] text-ardoise">{r ? [jourLong(r.le), r.sorte, r.duree_min ? `${r.duree_min} min` : null].filter(Boolean).join(" · ") : ""}</span>
+            <h2 className="k-section-titre m-0 truncate">{r?.titre || "Rendez-vous"}</h2>
+            {r && (r.invites?.length > 0 || r.client) && <span className="truncate text-[13px] text-ardoise">Avec {[r.client, ...(r.invites || [])].filter((x, i, l) => x && l.indexOf(x) === i).join(", ")}</span>}
+          </div>
+          <div className="flex flex-none items-center gap-2">
+            {cle && <button type="button" onClick={() => { ouvrirFiche(cle, { nom: r.client, onglet: "resume" }); onFermer(); }} className="inline-flex h-9 items-center gap-1 rounded-full border border-trait px-4 text-[13.5px] text-encre hover:border-bord-vif" style={{ background: "transparent" }}>Sa fiche<ChevronRight className="h-3.5 w-3.5" /></button>}
+            <button type="button" onClick={onFermer} aria-label="Fermer" className="grid h-9 w-9 place-items-center rounded-full text-ardoise hover:bg-ctl hover:text-encre" style={{ background: "transparent" }}><X className="h-4 w-4" /></button>
+          </div>
+        </div>
+        {isLoading ? <p className="m-0 flex items-center gap-2 p-6 text-[14px] text-ardoise"><Loader2 className="h-4 w-4 animate-spin" />Lecture…</p>
+          : error || !r ? <p className="m-0 p-6 text-[14px] text-alerte">{error?.message || "Rendez-vous introuvable."}</p>
+          : (
+            <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1fr)] max-lg:grid-cols-1 max-lg:overflow-y-auto">
+              {/* Les notes. */}
+              <div className="flex min-h-0 flex-col gap-7 overflow-y-auto border-r border-trait px-6 py-5 max-lg:overflow-visible max-lg:border-r-0">
+                {r.extrait && <Retenu x={r.extrait} />}
+                <Partie titre="Résumé">
+                  {r.accroche && <p className="m-0 text-[15px] leading-[1.55] text-encre">{r.accroche}</p>}
+                  {r.resume_parties.map((p, i) => (
+                    <div key={i} className="flex flex-col gap-1">
+                      {p.titre && <span className="text-[14px] text-encre">{p.titre}</span>}
+                      {p.texte && <p className="m-0 text-[14px] leading-[1.6] text-craie">{p.texte}</p>}
+                    </div>
+                  ))}
+                  {!r.accroche && !r.resume_parties.length && <p className="m-0 text-[14px] text-brume">Pas de résumé pour ce rendez-vous.</p>}
+                </Partie>
+                {r.decisions.length > 0 && (
+                  <Partie titre="Décisions">
+                    <ul className="m-0 flex list-disc flex-col gap-1.5 pl-5 text-[14px] leading-[1.6] text-craie">{r.decisions.map((d, i) => <li key={i}>{d}</li>)}</ul>
+                  </Partie>
+                )}
+                {r.etapes.length > 0 && (
+                  <Partie titre="Étapes suivantes">
+                    <ul className="m-0 flex flex-col gap-2 p-0 text-[14px] leading-[1.6] text-craie">
+                      {r.etapes.map((e, i) => <li key={i} className="list-none">{e.qui && <span className="text-encre">{e.qui} · </span>}{e.texte}</li>)}
+                    </ul>
+                  </Partie>
+                )}
+                {r.details.length > 0 && (
+                  <Partie titre="Détails">
+                    {r.details.map((d, i) => (
+                      <p key={i} className="m-0 text-[14px] leading-[1.6] text-craie">{d.titre && <span className="text-encre">{d.titre} : </span>}{d.texte}</p>
+                    ))}
+                  </Partie>
+                )}
+                {r.ressenti && <Partie titre="Ressenti"><p className="m-0 text-[14px] leading-[1.6] text-craie">{r.ressenti}</p></Partie>}
+              </div>
+              {/* La transcription. */}
+              <div className="flex min-h-0 flex-col max-lg:border-t max-lg:border-trait">
+                <div className="flex items-center justify-between gap-3 px-6 pb-2 pt-5">
+                  <span className="inline-flex items-center gap-2 text-[15px] font-medium text-encre"><FileText className="h-4 w-4 text-ardoise" />Transcription <span className="font-normal text-ardoise">· {r.repliques.length} répliques</span></span>
+                  {r.repliques.length > 0 && (
+                    <label className="flex h-8 w-[200px] items-center gap-2 rounded-full border border-trait px-3 focus-within:border-bord-doux">
+                      <Search className="h-3.5 w-3.5 flex-none text-ardoise" />
+                      <input value={cherche} onChange={(e) => setCherche(e.target.value)} placeholder="Chercher un mot" aria-label="Chercher dans la transcription"
+                        className="w-full border-none bg-transparent text-[13px] text-encre outline-none placeholder:text-brume max-md:text-[16px]" />
+                    </label>
+                  )}
+                </div>
+                <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-6 pb-6 pt-2 max-lg:overflow-visible">
+                  {!r.repliques.length && <p className="m-0 text-[14px] text-brume">Pas de transcription gardée pour ce rendez-vous.</p>}
+                  {repliques.map((x) => (
+                    <div key={x.n} className="flex flex-col gap-0.5">
+                      <span className="flex items-baseline gap-2 text-[12.5px]">
+                        <span className={x.qui === "client" ? "text-encre" : "text-ardoise"}>{x.nom}</span>
+                        {Number.isFinite(x.s) && <span className="tabular-nums text-brume">{heure(x.s)}</span>}
+                      </span>
+                      <p className="m-0 text-[14px] leading-[1.55] text-craie">{x.texte}</p>
+                    </div>
+                  ))}
+                  {r.repliques.length > 0 && !repliques.length && <p className="m-0 text-[14px] text-brume">Ce mot n'apparaît pas.</p>}
+                </div>
+              </div>
+            </div>
+          )}
+      </div>
+    </div>,
+    document.body,
+  );
+}

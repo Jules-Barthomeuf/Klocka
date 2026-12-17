@@ -41,3 +41,42 @@ test('la courbe de la semaine : un compte par jour, rien pour les jours à venir
   const r = D.parJour(['2026-12-07', '2026-12-07', '2026-12-09', '2026-12-30'], { lundi: '2026-12-07', aujourdhui: '2026-12-10' });
   assert.deepEqual(r, [2, 0, 1, 0, null, null, null]);
 });
+
+test('la vue Clients du Dashboard : tous les clients, avec leur groupe, sans limite (16 déc. 2026)', async () => {
+  const { nosClientsDe } = await import('./dashboard-equipe.js');
+  const lignes = Array.from({ length: 14 }, (_, i) => ({ id: `c${i}`, name: `Client ${i}`, groupe: ['CLIENTS_EN_COURS', 'CLIENTS_SIGNES', 'CLIENTS_STAND_BY_ARCHIVEE'][i % 3] }));
+  lignes.push({ id: 'efface', name: 'Effacé', groupe: 'CLIENTS_EN_COURS', deletedAt: '2026-12-01' });
+  assert.equal(nosClientsDe(lignes).length, 5);
+  const tous = nosClientsDe(lignes, new Map(), (n) => n, { tous: true, limite: Infinity });
+  assert.equal(tous.length, 14);
+  assert.deepEqual([...new Set(tous.map((c) => c.groupe))].sort(), ['en_cours', 'pause', 'signes']);
+});
+
+test('parJourGlissant : les 30 derniers jours, le plus ancien d\'abord, aujourd\'hui en dernier', async () => {
+  const { parJourGlissant } = await import('./dashboard-equipe.js');
+  const r = parJourGlissant(['2026-12-17', '2026-12-17', { jour: '2026-11-18', n: 2 }, '2026-11-17', '2026-12-18'], '2026-12-17');
+  assert.equal(r.length, 30);
+  assert.equal(r[0], 2); // 18 nov.
+  assert.equal(r[29], 2); // 17 déc.
+  assert.equal(r.reduce((a, v) => a + v, 0), 4); // le 17 nov. et le 18 déc. hors fenêtre
+});
+
+test('agentsDe : Mes agents (une fiche ou « Dans Mes agents ») d\'abord, la dernière fiche en tête, le résumé du carnet au même mail', async () => {
+  const { agentsDe } = await import('./dashboard-equipe.js');
+  const v = agentsDe([
+    { id: 'a', name: 'Ana Prospect', fichesRecues: 0 },
+    { id: 'b', name: 'Bob Ancien', fichesRecues: 2, dernierEnvoi: '2026-11-01', eMail: { primaryEmail: 'BOB@x.fr' } },
+    { id: 'c', name: 'Cléa Recente', fichesRecues: 1, dernierEnvoi: '2026-12-10' },
+    { id: 'd', name: 'Dan Range', dansMesAgents: true },
+  ], [{ id: 'k0', email: 'bob@x.fr', resume: 'Rappeler lundi', appels: 3 }]);
+  assert.deepEqual(v.map((x) => x.id), ['c', 'b', 'd', 'a']);
+  assert.deepEqual(v.map((x) => x.mes), [true, true, true, false]);
+  assert.equal(v[1].resume, 'Rappeler lundi');
+  assert.equal(v[1].cle, 'agent:k0');
+  assert.equal(v[0].cle, 'twenty:agentImmobilier:c');
+  // Au carnet (par son id Twenty ou l'un de ses mails), la fiche du carnet : ses appels.
+  const w = agentsDe([{ id: 't1', name: 'Eva', fichesRecues: 1 }, { id: 't2', name: 'Féo', eMail: { primaryEmail: 'feo@y.fr' } }],
+    [{ id: 'k1', resume: 'Appel du 3' }, { id: 'k2' }], { parTwenty: new Map([['t1', 'k1']]), parMail: new Map([['feo@y.fr', 'k2']]) });
+  assert.deepEqual(w.map((x) => x.cle), ['agent:k1', 'agent:k2']);
+  assert.equal(w[0].resume, 'Appel du 3');
+});

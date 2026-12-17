@@ -119,6 +119,26 @@ function retenirNomCrm(entite, r, t) {
 }
 
 /**
+ * Relier un agent du carnet à sa ligne du CRM (16 déc. 2026, Jules : « une fiche par agent, chaque champ modifiable ») :
+ * sans `twenty_id`, sa ligne d'Agent immobilier cherchée par ses adresses mail (une lecture de Twenty), puis gardée. Pas
+ * trouvé : on ne recherche pas avant sept jours. Sans IA.
+ */
+const RECHERCHE_AGENT_MS = 7 * 86400000;
+export async function relierAgentAuCrm(agentId, { requete = null, maintenant = Date.now() } = {}) {
+  const a = Records.get('AgentImmo', String(agentId || ''));
+  if (!a || a.twenty_id) return a?.twenty_id || null;
+  const mails = [...new Set((a.emails || []).map(bas).filter(Boolean))].slice(0, 10);
+  if (!mails.length) return null;
+  if (a.twenty_cherche_le && maintenant - new Date(a.twenty_cherche_le).getTime() < RECHERCHE_AGENT_MS) return null;
+  const appel = requete || (await import('../twenty.js')).requeteTwenty;
+  const r = await appel('GET', `/${AGENTS}?limit=20&depth=0&filter=${encodeURIComponent(`eMail.primaryEmail[in]:[${mails.map((m) => JSON.stringify(m)).join(',')}]`)}`).catch(() => null);
+  const t = (r?.data?.[AGENTS] || []).find((x) => agentPour(x, [a]));
+  if (!t) { Records.update('AgentImmo', a.id, { twenty_cherche_le: new Date(maintenant).toISOString() }); return null; }
+  retenirNomCrm('AgentImmo', a, t);
+  return t.id;
+}
+
+/**
  * Les agents préférés de l'équipe, en ids de Twenty, les miens d'abord (23 nov. 2026, Jules : « dans Agent immobilier,
  * les agents favoris en haut de la liste »). Une étoile sur un agent du CRM porte son id ; sur un agent de Klocka, son
  * `twenty_id`, sinon sa ligne cherchée par ses adresses (une lecture, gardée ensuite).

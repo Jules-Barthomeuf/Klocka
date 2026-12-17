@@ -1121,15 +1121,16 @@ export function PanneauFlottant({ vue, setVue }) {
             {...m.carte}
             // Une fiche n'a plus de cadre gris autour (1er déc. 2026, Jules) : le panneau est la fiche, son fond uni et son
             // fin contour (FicheNouvelle) ; une action garde le cadre d'avant.
-            style={client ? { background: "var(--k-verre-epais)" } : undefined}
+            // Le fond D (17 déc. 2026, Jules, planche de la fiche client : « noir, la D ») : le noir de la page, un fin contour,
+            // un halo léger derrière le nom ; plus de verre.
             className={client
-              ? "k-verre relative z-10 flex h-full w-full flex-col overflow-hidden shadow-[0_30px_80px_rgb(0_0_0/0.45)] max-md:rounded-none max-md:pt-[env(safe-area-inset-top)] md:h-[calc(100dvh-48px)] md:w-[min(940px,calc(100vw-48px))]"
+              ? "relative z-10 flex h-full w-full flex-col overflow-hidden rounded-[24px] border border-bord-doux bg-fond shadow-[0_30px_80px_rgb(0_0_0/0.45)] max-md:rounded-none max-md:border-0 max-md:pt-[env(safe-area-inset-top)] md:h-[calc(100dvh-48px)] md:w-[min(940px,calc(100vw-48px))]"
               : vue.vue === "fiche"
               ? "relative z-10 flex h-full w-full flex-col overflow-hidden bg-fond max-md:pt-[env(safe-area-inset-top)] md:h-[calc(100dvh-48px)] md:w-[min(600px,calc(100vw-48px))] md:rounded-[28px] md:border md:border-bord-doux"
               : "k-fiche-fond relative z-10 flex h-full w-full flex-col overflow-hidden max-md:!bg-barre max-md:pt-[env(safe-area-inset-top)] md:h-[calc(100dvh-48px)] md:w-[clamp(460px,42vw,640px)] md:rounded-[16px] md:border md:border-bord"}>
             {client && (
               <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[300px]"
-                style={{ background: "radial-gradient(ellipse 640px 280px at 50% 0%, rgb(var(--k-halo-rgb) / 0.95) 0%, rgb(var(--k-halo-rgb) / 0.45) 45%, rgb(var(--k-halo-rgb) / 0) 100%)" }} />
+                style={{ background: "radial-gradient(ellipse 640px 280px at 50% 0%, rgb(var(--k-halo-rgb) / 0.28) 0%, rgb(var(--k-halo-rgb) / 0.13) 45%, rgb(var(--k-halo-rgb) / 0) 100%)" }} />
             )}
             <div className="relative flex min-h-0 flex-auto flex-col"><PanneauNote vue={vue} onVue={setVue} onFermer={() => setVue(null)} /></div>
           </motion.aside>

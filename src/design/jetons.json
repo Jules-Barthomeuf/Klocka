@@ -140,7 +140,7 @@
     "barre-relief": "#e7e7e5",
     "rail": "#f4f4f2",
     "rail-actif": "rgb(234, 234, 234)",
-    "trait": "rgba(28, 29, 28, 0.08)",
+    "trait": "rgba(28, 29, 28, 0.16)",
     "bord": "rgba(28, 29, 28, 0.12)",
     "bord-doux": "rgba(28, 29, 28, 0.17)",
     "bord-vif": "rgba(28, 29, 28, 0.27)",

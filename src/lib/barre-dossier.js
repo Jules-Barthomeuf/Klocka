@@ -3,7 +3,7 @@
 // pour tous les projets »).
 //
 // Dans un dossier ou le projet d'un dossier :
-//   - la barre de l'application se réduit à cinq icônes (Assistant, Dossiers, Appels, Simulateur, CRM), le nom dans une
+//   - la barre de l'application se réduit à six icônes (Dashboard, Assistant, Dossiers, Appels, Simulateur, CRM), le nom dans une
 //     bulle à droite au survol, ouvrable par le bouton du bas (Layout.jsx) ;
 //   - la barre du dossier, à gauche, porte les étapes (Pré-analyse, Analyse, Projet, Vidéo, Offre, Dossier bancaire) et,
 //     sous l'Analyse ouverte, ses parties ; le menu des étapes de droite disparaît (WorkflowDeal.jsx) ;
@@ -24,8 +24,11 @@ export const MARGE_BARRE_DOSSIER = 24;
 // bougent lorsqu'on va dans Projet, mets-les tout le temps fixes, comme dans Projet ») : le Layout compte ses 178 px
 // (24 + 154) dans la largeur de la navigation (--k-barre-largeur) et dans la marge de la page.
 
-/** Les cinq entrées de la barre de l'application dans un tel dossier, dans cet ordre. */
+/** Les entrées de la barre de l'application dans un tel dossier, dans cet ordre. */
+// Le Dashboard en tête, comme dans le menu de l'équipe (16 déc. 2026, Jules : « dans un dossier je ne vois pas l'icône du
+// dashboard »).
 export const ENTREES_DOSSIER = [
+  { cle: "DashboardEquipe", label: "Dashboard" },
   { cle: "Dashboard", label: "Assistant" },
   { cle: "Analyse", label: "Dossiers" },
   { cle: "Prospection", label: "Relation" },

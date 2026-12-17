@@ -13,26 +13,30 @@
   manches, leur panorama Street View, la clé de l'Embed Google). Sans partie gardée (un compte hors équipe, un premier
   passage), l'écran attend sans jeu. Elle relit /api/health toutes les cinq secondes et rend la page demandée dès que
   Klocka répond. Les couleurs sont celles de src/design/jetons.json, recopiées : rien d'autre n'est chargé.
+  Redessinée le 17 déc. 2026 (Jules : « design une page lorsque ça déploie et qu'on revient vite ») : la devanture de la
+  page 404 (src/components/Devanture.jsx, recopiée ici en SVG), dont le rideau remonte à mesure que l'attente avance ; une
+  barre de progression estimée sur 70 s (un déploiement coupe environ une minute), tenue à 92 % tant que Klocka ne
+  répond pas, et gardée d'un rechargement à l'autre (sessionStorage) ; le jeu en dessous, « En attendant, une manche ? ».
 -->
 <script>
   try { document.documentElement.dataset.theme = (JSON.parse(localStorage.getItem('klocka-personnalisation') || '{}').mode) || 'sombre'; } catch (e) { /* sombre */ }
 </script>
 <style>
   :root {
-    --fond: #121312; --surface: rgba(242, 243, 245, 0.045); --relief: rgba(242, 243, 245, 0.07);
+    --fond: #050703; --surface: rgba(242, 243, 245, 0.045); --relief: rgba(242, 243, 245, 0.07); --plein: #161815; --halo: 46 46 40;
     --encre: #f2f2f0; --craie: #c9cbc7; --ardoise: #9a9c99; --brume: #808280;
     --menthe: #96c0b8; --sur-menthe: #08130d; --trait: rgba(242, 243, 245, 0.08); --bord-doux: rgba(242, 243, 245, 0.16);
     color-scheme: dark;
   }
   :root[data-theme="clair"] {
-    --fond: #f0f0ee; --surface: rgba(255, 255, 255, 0.72); --relief: rgba(28, 29, 28, 0.06);
+    --fond: #f2f2f3; --surface: rgba(255, 255, 255, 0.72); --relief: rgba(28, 29, 28, 0.06); --plein: #fcfcfc; --halo: 180 186 176;
     --encre: #1c1d1c; --craie: #3e403d; --ardoise: #6f716e; --brume: #7a7c79;
     --menthe: #3f7466; --sur-menthe: #ffffff; --trait: rgba(28, 29, 28, 0.08); --bord-doux: rgba(28, 29, 28, 0.17);
     color-scheme: light;
   }
   @media (prefers-color-scheme: light) {
     :root[data-theme="appareil"] {
-      --fond: #f0f0ee; --surface: rgba(255, 255, 255, 0.72); --relief: rgba(28, 29, 28, 0.06);
+      --fond: #f2f2f3; --surface: rgba(255, 255, 255, 0.72); --relief: rgba(28, 29, 28, 0.06); --plein: #fcfcfc; --halo: 180 186 176;
       --encre: #1c1d1c; --craie: #3e403d; --ardoise: #6f716e; --brume: #7a7c79;
       --menthe: #3f7466; --sur-menthe: #ffffff; --trait: rgba(28, 29, 28, 0.08); --bord-doux: rgba(28, 29, 28, 0.17);
       color-scheme: light;
@@ -43,7 +47,18 @@
   body { background: var(--fond); color: var(--encre); font-family: 'Instrument Sans', Inter, system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; }
   button { font: inherit; color: inherit; cursor: pointer; }
   button:focus-visible, input:focus-visible { outline: 2px solid var(--menthe); outline-offset: 2px; }
-  .page { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; gap: 24px; padding: 24px 32px 32px; max-width: 1240px; margin: 0 auto; }
+  .page { position: relative; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; gap: 40px; padding: 24px 32px 32px; max-width: 1240px; margin: 0 auto; }
+  .halo { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(60% 45% at 50% 22%, rgb(var(--halo) / .55), transparent 70%); }
+  .accueil { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: 4vh; }
+  .accueil .tete { justify-items: center; margin-top: 28px; max-width: 460px; }
+  .devanture { width: 100%; max-width: 320px; height: auto; display: block; }
+  .devanture .rideau { transition: transform 1s cubic-bezier(.22,1,.36,1); }
+  .devanture .dedans { transition: opacity .8s ease-out; }
+  .progres { width: 100%; max-width: 320px; margin-top: 24px; }
+  .barre { height: 4px; border-radius: 999px; background: var(--relief); overflow: hidden; }
+  .barre span { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--encre); transition: width .8s cubic-bezier(.22,1,.36,1); }
+  .progres-pied { display: flex; justify-content: space-between; margin-top: 8px; font-size: 12.5px; color: var(--brume); font-variant-numeric: tabular-nums; }
+  .titre-jeu { margin: 0 0 -24px; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--brume); }
   .marque { margin: 0; font-size: 15px; letter-spacing: .32em; text-transform: uppercase; color: var(--craie); }
   .tete { display: grid; gap: 6px; }
   .etiquette { margin: 0; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--brume); display: flex; align-items: center; gap: 10px; }
@@ -94,18 +109,51 @@
 </style>
 </head>
 <body>
+<div class="halo" aria-hidden="true"></div>
 <div class="page">
   <p class="marque">Klocka</p>
-  <div class="tete">
-    <p class="etiquette"><span class="point" aria-hidden="true"></span><span id="etat">Mise à jour en cours</span></p>
-    <h1 id="titre">Klocka redémarre</h1>
-    <p class="sous" id="sous">Une minute environ. La page revient d'elle-même dès que c'est prêt, rien de ce que vous faisiez n'est perdu.</p>
+  <div class="accueil">
+    <svg class="devanture" viewBox="0 0 320 236" aria-hidden="true">
+      <defs>
+        <clipPath id="baie"><rect x="64" y="86" width="192" height="132"/></clipPath>
+        <radialGradient id="lumiere" cx="50%" cy="100%" r="80%"><stop offset="0%" stop-color="var(--menthe)" stop-opacity=".35"/><stop offset="100%" stop-color="var(--menthe)" stop-opacity="0"/></radialGradient>
+      </defs>
+      <rect x="36" y="22" width="248" height="196" rx="8" fill="var(--relief)"/>
+      <rect x="36" y="22" width="248" height="40" rx="8" fill="var(--relief)"/>
+      <text x="160" y="47" text-anchor="middle" fill="var(--craie)" style="font-size:11px;letter-spacing:.42em">KLOCKA</text>
+      <rect x="64" y="86" width="192" height="132" fill="var(--fond)"/>
+      <g class="dedans" id="dedans" style="opacity:0">
+        <rect x="64" y="86" width="192" height="132" fill="url(#lumiere)"/>
+        <rect x="94" y="156" width="54" height="62" rx="3" fill="var(--encre)" fill-opacity=".08"/>
+        <rect x="172" y="156" width="54" height="62" rx="3" fill="var(--encre)" fill-opacity=".08"/>
+        <circle cx="160" cy="108" r="4" fill="var(--menthe)"/>
+      </g>
+      <g clip-path="url(#baie)">
+        <g class="rideau" id="rideau">
+          <rect x="64" y="86" width="192" height="132" fill="var(--plein)"/>
+          <g id="lames" stroke="var(--encre)" stroke-opacity=".09"></g>
+          <rect x="64" y="212" width="192" height="6" fill="var(--encre)" fill-opacity=".14"/>
+          <rect x="148" y="206" width="24" height="4" rx="2" fill="var(--encre)" fill-opacity=".22"/>
+        </g>
+      </g>
+      <line x1="12" x2="308" y1="218.5" y2="218.5" stroke="var(--bord-doux)"/>
+      <line x1="60" x2="260" y1="228.5" y2="228.5" stroke="var(--trait)" stroke-dasharray="10 8"/>
+    </svg>
+    <div class="tete">
+      <p class="etiquette"><span class="point" aria-hidden="true"></span><span id="etat">Mise à jour en cours</span></p>
+      <h1 id="titre">Une nouvelle version arrive</h1>
+      <p class="sous" id="sous">Une minute environ. La page revient d'elle-même dès que c'est prêt, rien de ce que vous faisiez n'est perdu.</p>
+    </div>
+    <div class="progres" aria-hidden="true">
+      <div class="barre"><span id="barre"></span></div>
+      <div class="progres-pied"><span id="ecoule">0 s</span><span id="pied"></span></div>
+    </div>
   </div>
+  <p class="titre-jeu" id="titre-jeu" hidden>En attendant, une manche ?</p>
   <section class="jeu" id="jeu" hidden aria-label="Un jeu en attendant">
     <div class="vue" id="vue"></div>
     <div class="panneau" id="panneau"></div>
   </section>
-  <p class="pied" id="pied"></p>
 </div>
 <div class="revenu" id="revenu" role="status"><span>Klocka est revenu</span><button type="button" id="reprendre">Reprendre</button></div>
 
@@ -134,6 +182,24 @@
         details: [['L’annonce', nf.format(m.surface) + ' m²'], ['Le local', m.loue ? 'Vendu loué' : 'Vendu libre']], source: 'Annonce Equimmox' + (m.publie_le ? ' publiée en ' + mois(m.publie_le) : '') }; } },
   };
 
+  // ---- La devanture et la progression ----------------------------------------------------------------------------
+  // Les lames du rideau, puis le temps écoulé depuis le début de l'attente (gardé d'un rechargement à l'autre, oublié
+  // après dix minutes). La barre suit une courbe douce vers 92 % en 70 s ; elle finit à 100 % quand Klocka répond.
+  (function () { var g = $('lames'), h = ''; for (var y = 94; y < 218; y += 8) h += '<line x1="64" x2="256" y1="' + y + '" y2="' + y + '"/>'; g.innerHTML = h; })();
+  var debut = Date.now();
+  try { var d0 = Number(sessionStorage.getItem('klocka-attente-debut')); if (d0 && Date.now() - d0 < 600000) debut = d0; else sessionStorage.setItem('klocka-attente-debut', String(debut)); } catch (e) { /* sans mémoire */ }
+  function ouvrir(t) {
+    $('rideau').style.transform = 'translateY(' + (-126 * t) + 'px)';
+    $('dedans').style.opacity = String(Math.max(0, (t - .35) / .65));
+    $('barre').style.width = Math.round(t * 100) + '%';
+  }
+  var horloge = setInterval(function () {
+    var s = (Date.now() - debut) / 1000;
+    $('ecoule').textContent = s < 60 ? Math.floor(s) + ' s' : Math.floor(s / 60) + ' min ' + String(Math.floor(s % 60)).padStart(2, '0');
+    if (!revenu) ouvrir(.92 * (1 - Math.exp(-s / 28)));
+  }, 500);
+  ouvrir(0);
+
   // ---- Le retour de Klocka ----------------------------------------------------------------------------------------
   var enPartie = false, revenu = false;
   // Ouverte à sa propre adresse (/attente.html), elle mène à l'accueil ; servie à la place d'une page, elle la recharge.
@@ -141,11 +207,14 @@
   function estRevenu() {
     if (revenu) return;
     revenu = true;
+    clearInterval(horloge);
+    ouvrir(1);
+    try { sessionStorage.removeItem('klocka-attente-debut'); } catch (e) { /* rien */ }
     $('etat').textContent = 'Klocka est revenu';
     $('titre').textContent = 'C’est prêt';
     $('sous').textContent = 'Vous reprenez là où vous en étiez.';
     $('pied').textContent = '';
-    if (enPartie) $('revenu').classList.add('vu'); else setTimeout(reprendre, 600);
+    if (enPartie) $('revenu').classList.add('vu'); else setTimeout(reprendre, 1100);
   }
   $('reprendre').addEventListener('click', reprendre);
   function sonder() {
@@ -172,6 +241,7 @@
   function jouer(d) {
     var manches = d.manches, i = 0, total = 0;
     $('jeu').hidden = false;
+    $('titre-jeu').hidden = false;
     function vue(m) {
       var v = m.vue || {}, q = v.pano ? 'pano=' + encodeURIComponent(v.pano) + '&heading=' + (v.cap || 0) + '&pitch=0' : 'location=' + v.lat + ',' + v.lon;
       $('vue').innerHTML = '<iframe title="Street View" allowfullscreen referrerpolicy="no-referrer-when-downgrade" src="https://www.google.com/maps/embed/v1/streetview?key=' + encodeURIComponent(d.cle_maps) + '&' + q + '&fov=90"></iframe>';

@@ -23,7 +23,34 @@ export function monterClientsEquipe(app) {
   const D = () => import('../dashboard-equipe.js');
   app.get('/api/dashboard-equipe/clients', wrap(async (req, res) => {
     if (!admin(req, res)) return;
-    ok(res, await (await D()).clientsDuDashboard());
+    ok(res, await (await D()).clientsDuDashboard({ tous: req.query.tous === '1' }));
+  }));
+  // Les agents du Dashboard (17 déc. 2026) : Mes agents (au moins une fiche) et les agents prospectés, depuis Twenty.
+  app.get('/api/dashboard-equipe/agents', wrap(async (req, res) => {
+    if (!admin(req, res)) return;
+    ok(res, await (await D()).agentsDuDashboard());
+  }));
+  // La petite carte de France des clients (17 déc. 2026, Jules : « une carte de France avec où sont les clients, ce qu'ils
+  // recherchent ») : leurs villes, placées par l'API Géo de l'État (gratuite, sans clé) et gardées (server/carte.js).
+  app.get('/api/dashboard-equipe/clients-carte', wrap(async (req, res) => {
+    if (!admin(req, res)) return;
+    const { clients = [] } = await (await D()).clientsDuDashboard({ tous: true });
+    const { geolocaliser, villePropre } = await import('../carte.js');
+    const parVille = new Map();
+    // « Paris ou Cannes » : la première ville nommée.
+    const villeDe = (lieu) => villePropre(String(lieu || '').split(/\s+ou\s+/i)[0]);
+    for (const c of clients) {
+      const v = villeDe(c.lieu);
+      if (!v) continue;
+      if (!parVille.has(v.toLowerCase())) parVille.set(v.toLowerCase(), { ville: v, ids: [] });
+      parVille.get(v.toLowerCase()).ids.push(c.id);
+    }
+    const points = [];
+    for (const p of parVille.values()) {
+      const g = await geolocaliser(p.ville);
+      if (g) points.push({ ...p, ville: g.nom || p.ville, lat: g.lat, lon: g.lon });
+    }
+    ok(res, { points, sans_lieu: clients.filter((c) => !villeDe(c.lieu)).length });
   }));
   app.get('/api/dashboard-equipe/chiffres', wrap(async (req, res) => {
     const user = admin(req, res);

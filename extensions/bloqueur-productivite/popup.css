@@ -1,0 +1,39 @@
+/* La fenêtre du point de travail : fond noir de l'extension Klocka (jetons de src/design/jetons.json recopiés : une
+   extension ne lit pas les fichiers du projet). Vert = travail, alerte = pas au travail, brume = mode coupé. */
+:root {
+  color-scheme: dark;
+  --fond: #000000; --barre: #1c1e1d; --barre-relief: #2a2c2b; --encre: #f2f2f0; --craie: #c9cbc7; --ardoise: #9a9c99;
+  --brume: #808280; --trait: rgba(242, 243, 245, 0.08); --pervenche: #a6abf2; --pervenche-fonce: #10166f;
+  --vert: #21c063; --alerte: #e8746a;
+}
+* { box-sizing: border-box; }
+body {
+  width: 300px; margin: 0; padding: 14px; background: var(--fond); color: var(--encre);
+  font: 14px/1.45 "Instrument Sans", Inter, system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased;
+}
+[hidden] { display: none !important; }
+.tete { display: flex; align-items: center; gap: 10px; }
+.point { width: 12px; height: 12px; border-radius: 50%; background: var(--brume); flex: none; }
+.point.travail { background: var(--vert); box-shadow: 0 0 0 4px rgb(33 192 99 / 0.18); }
+.point.distraction, .point.pause { background: var(--alerte); box-shadow: 0 0 0 4px rgb(232 116 106 / 0.18); }
+.etat { flex: 1; min-width: 0; font-weight: 600; }
+.devant { font-weight: 400; font-size: 12.5px; color: var(--ardoise); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chiffres { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+.chiffres > div { background: var(--barre); border-radius: 14px; padding: 12px; }
+.grand { font-size: 24px; font-weight: 600; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.legende { font-size: 12.5px; color: var(--ardoise); }
+.note { margin: 12px 0 0; font-size: 12.5px; color: var(--craie); }
+.note code { font-size: 11.5px; color: var(--encre); word-break: break-all; }
+.listes { margin-top: 12px; font-size: 12.5px; color: var(--ardoise); }
+.listes summary { cursor: pointer; }
+.listes label { display: block; margin-top: 8px; }
+.listes textarea {
+  display: block; width: 100%; margin-top: 4px; resize: vertical; background: var(--barre); color: var(--encre);
+  border: 1px solid var(--trait); border-radius: 10px; padding: 6px 8px; font: 12.5px/1.4 ui-monospace, Menlo, monospace;
+}
+.interrupteur { position: relative; display: inline-block; width: 36px; height: 20px; flex: none; }
+.interrupteur input { position: absolute; opacity: 0; width: 0; height: 0; }
+.interrupteur span { position: absolute; inset: 0; border-radius: 999px; background: var(--barre-relief); transition: background .15s; cursor: pointer; }
+.interrupteur span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--ardoise); transition: transform .15s, background .15s; }
+.interrupteur input:checked + span { background: var(--pervenche); }
+.interrupteur input:checked + span::after { transform: translateX(16px); background: var(--pervenche-fonce); }

@@ -8,6 +8,7 @@ import { FicheVue } from "@/components/fiche-dossier/FicheDossier";
 import { toast } from "@/components/ui/avis";
 import { EtoileAgent } from "@/components/fiche-dossier/EtoileAgent";
 import OngletStrategie from "@/components/fiche-dossier/OngletStrategie";
+import { DetailAppel, FicheAgentVue, FicheClientVue, Historique } from "@/components/fiche-dossier/FicheClient";
 
 // La fiche d'un dossier, d'un agent, d'un client ou d'une agence, au nouveau dessin (1er déc. 2026, Jules : la planche
 // /PlancheFiche, puis « en termes de design c'est bon, mets ça dans la vraie plateforme »). C'est elle qui s'ouvre dès
@@ -379,6 +380,82 @@ function OngletDossiers({ v, lieux = {}, onOuvrir }) {
  * chaque entrée dans sa carte (son titre, ce que la note a rangé, qui et à quelle heure), sa date au-dessus, la croix
  * au survol qui la retire de la fiche.
  */
+/**
+ * L'Historique d'un client (17 déc. 2026, Jules) : ses appels (résumé puis transcription au clic) et le journal de sa fiche
+ * sur une seule liste ; ce qui raconte la même chose à quelques jours d'écart ne fait qu'une ligne, comme avant ; la croix
+ * du survol retire une ligne du journal (Annuler dans l'avis).
+ */
+const SORTES_JOURNAL = { note: "Note", appel: "Appel", mail: "Mail", envoi: "Envoi", import: "Import", whatsapp: "WhatsApp" };
+function HistoriqueClient({ v }) {
+  const queryClient = useQueryClient();
+  const [retires, setRetires] = useState(() => new Set());
+  const appels = useQuery({ queryKey: ["fiche-strategie", v.cle, null], queryFn: () => base44.request("GET", `/api/fiche-dossier/strategie?cle=${encodeURIComponent(v.cle)}&nom=${encodeURIComponent(v.nom || "")}`), staleTime: 60_000 });
+  const retirer = async (j) => {
+    setRetires((x) => new Set(x).add(j.id));
+    try {
+      const r = await base44.request("POST", "/api/fiche-dossier/fiche/retirer", { body: { cle: v.cle, id: j.id, sorte: "journal" } });
+      rafraichirFiche(queryClient);
+      toast.success("Retiré de l'historique", { action: { mot: "Annuler", faire: () => base44.request("POST", "/api/fiche-dossier/fiche/remettre", { body: { avant: r.avant || [] } }).then(() => { setRetires((x) => { const n = new Set(x); n.delete(j.id); return n; }); rafraichirFiche(queryClient); }) } });
+    } catch (e) {
+      setRetires((x) => { const n = new Set(x); n.delete(j.id); return n; });
+      toast.error(e?.message || "La ligne n'a pas été retirée.");
+    }
+  };
+  const journal = (v.journal || []).filter((j) => !retires.has(j.id));
+  const groupes = fusionner(journal, (j) => [j.titre, ...(j.lignes || []).map((l) => l.texte)].join(" "), (j) => j.le, 5);
+  const entrees = [
+    ...(appels.data?.appels || []).map((a) => ({
+      id: `appel-${a.id}`, le: a.le, titre: a.titre || "Appel",
+      sous: ["Appel", a.duree_min ? `${a.duree_min} min` : null, a.par].filter(Boolean).join(" · "),
+      appel: { cle: v.cle, nom: v.nom, id: a.id },
+    })),
+    ...groupes.map(({ tete: j, autres }) => ({
+      id: j.id, le: j.le, titre: j.titre || j.lignes?.[0]?.texte || "Note",
+      sous: [SORTES_JOURNAL[j.source] || null, j.par].filter(Boolean).join(" · ") || null,
+      lignes: [...new Set([j, ...autres].flatMap((x) => x.lignes || []).map((l) => l.texte).filter((t) => t && t !== j.titre))].slice(0, 6),
+      onRetirer: () => { retirer(j); for (const x of autres) retirer(x); },
+    })),
+  ];
+  return <Historique entrees={entrees} chargement={appels.isLoading && !journal.length} />;
+}
+
+/**
+ * L'Historique d'un agent (17 déc. 2026, Jules : « on les a forcément appelés une fois : la date de l'appel, celle du mail,
+ * et un clic montre la transcription ») : ses appels du mode appel (qui, l'issue, la durée ; ouverts, le résumé puis
+ * « Lire la transcription » quand elle est gardée), et le reste de son journal (mails, fiches, notes) ; les lignes
+ * d'appel du journal, recopies des mêmes appels, laissent la place aux appels eux-mêmes.
+ */
+const idDuCarnet = (cle) => (String(cle || "").startsWith("agent:") ? String(cle).slice(6) : null);
+const useAppelsAgent = (cle) => useQuery({ queryKey: ["fiche-agent-appels", idDuCarnet(cle)], queryFn: () => base44.request("GET", `/api/prospection/agents/${idDuCarnet(cle)}/appels`), enabled: !!idDuCarnet(cle), staleTime: 60_000, retry: false });
+const dureeCourte = (s) => (s ? (s < 60 ? `${s} s` : `${Math.round(s / 60)} min`) : null);
+const jourLong = (iso) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+
+/** Pure : le résumé d'un agent sans résumé, tiré de ses appels (leurs résumés, déjà écrits à l'appel), sans IA. */
+function resumeDesAppels(appels = []) {
+  const parles = appels.filter((a) => a.resume || a.passe || a.notes);
+  if (!parles.length) return appels.length ? `Appelé ${appels.length} fois, le dernier le ${jourLong(appels[0].le)}${appels[0].issue ? ` (${String(appels[0].issue).toLowerCase()})` : ""}. Aucun échange résumé pour l'instant.` : "";
+  return parles.slice(0, 3).map((a) => `Le ${jourLong(a.le)}${a.par ? `, avec ${a.par}` : ""} : ${String(a.resume || a.passe || a.notes).trim()}`).join("\n\n");
+}
+
+function HistoriqueAgent({ v }) {
+  const q = useAppelsAgent(v.cle);
+  const appels = q.data?.appels || [];
+  const journal = (v.journal || []).filter((j) => !(appels.length && j.source === "appel"));
+  const entrees = [
+    ...appels.map((a) => ({
+      id: `appel-${a.id}`, le: a.le, titre: a.issue ? `${a.sens || "Appel"} : ${a.issue}` : a.sens || "Appel",
+      sous: [a.sens || "Appel", dureeCourte(a.duree_s), a.par].filter(Boolean).join(" · "),
+      detail: <DetailAppel resume={a.resume || a.passe || a.notes || ""} repliques={String(a.transcription || "").split(/\n+/).map((t) => t.trim()).filter(Boolean).map((texte, n) => ({ n, nom: "", client: false, texte }))} />,
+    })),
+    ...journal.map((j) => ({
+      id: j.id, le: j.le, titre: j.titre || j.lignes?.[0]?.texte || "Note",
+      sous: [SORTES_JOURNAL[j.source] || null, j.par].filter(Boolean).join(" · ") || null,
+      lignes: [...new Set((j.lignes || []).map((l) => l.texte).filter((t) => t && t !== j.titre))].slice(0, 6),
+    })),
+  ];
+  return <Historique entrees={entrees} chargement={q.isLoading && !journal.length} />;
+}
+
 function OngletHistorique({ v }) {
   const queryClient = useQueryClient();
   const [retires, setRetires] = useState(() => new Set());
@@ -615,6 +692,16 @@ function RelancesAgent({ cle }) {
   );
 }
 
+/** La fiche d'un agent (FicheAgentVue) : un résumé pour chacun, celui de sa fiche, sinon tiré de ses appels. */
+function FicheAgent({ v, d, points, crm, envoyees, onOuvrir, ongletDepart, actions }) {
+  const appels = useAppelsAgent(v.cle);
+  const resume = points.data?.points?.length ? points.data.points.map((x) => x.texte).join("\n\n") : v.resume || resumeDesAppels(appels.data?.appels);
+  return (
+    <FicheAgentVue v={v} crm={crm} email={d.email} resume={resume} chargementResume={points.isLoading || appels.isLoading} ongletDepart={ongletDepart}
+      envoyees={envoyees} onOuvrir={onOuvrir} relances={<RelancesAgent cle={v.cle} />} historique={<HistoriqueAgent v={v} />} actions={actions} />
+  );
+}
+
 export function NouvelleFiche({ d, onOuvrir, onFermer = null, noteId = null, ongletDepart = null }) {
   const v = d.vue;
   // Une seule liste de fiches envoyées (1er déc. 2026 : elle apparaissait deux fois, différente) : celles reçues de lui
@@ -636,6 +723,22 @@ export function NouvelleFiche({ d, onOuvrir, onFermer = null, noteId = null, ong
   const tel = d.telephone ? `tel:${String(d.telephone).replace(/\s/g, "")}` : null;
   const wa = d.telephone ? `https://wa.me/${String(d.telephone).replace(/\D/g, "").replace(/^0/, "33")}` : null;
   const points = useQuery({ queryKey: ["planche-fiche-points", v.cle], queryFn: () => base44.request("GET", `/api/fiche-dossier/planche/points?cle=${encodeURIComponent(v.cle)}`), enabled: !!v.resume, staleTime: 10 * 60_000, retry: false });
+  // Un client : la fiche de la planche /PlancheFicheClient (17 déc. 2026, Jules : « mets-le dans la bonne version en vrai ») :
+  // le nom à gauche, la photo à droite, Résumé · Fiche · Projets · Historique au milieu (FicheClient.jsx).
+  if (v.genre === "client") {
+    const resume = points.data?.points?.length ? points.data.points.map((x) => x.texte).join("\n\n") : v.resume || "";
+    return (
+      <FicheClientVue v={v} crm={clientCrm} email={d.email} resume={resume} chargementResume={points.isLoading} ongletDepart={ongletDepart}
+        historique={<HistoriqueClient v={v} />}
+        actions={<div className="flex items-center gap-0.5"><MenuPlus v={v} d={d} tel={tel} wa={wa} />{onFermer && <IconeEntete icone={X} mot="Fermer la fiche" onClick={onFermer} />}</div>} />
+    );
+  }
+  // Un agent : la même fiche, avec ses fiches envoyées à la place des projets (17 déc. 2026, Jules : « fais exactement
+  // pareil pour les agents »).
+  if (v.genre === "agent") {
+    return <FicheAgent v={v} d={d} points={points} crm={clientCrm} envoyees={envoyees} onOuvrir={onOuvrir} ongletDepart={ongletDepart}
+      actions={<div className="flex items-center gap-0.5"><MenuPlus v={v} d={d} tel={tel} wa={wa} />{onFermer && <IconeEntete icone={X} mot="Fermer la fiche" onClick={onFermer} />}</div>} />;
+  }
   return (
     <div className="flex min-h-full flex-col gap-4">
       {/* Un seul en-tête pour client, agent et bien (13 déc. 2026, Jules : « la tête et le nom centrés, à chaque fois ;

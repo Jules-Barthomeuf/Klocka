@@ -884,11 +884,8 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
             apercu={apercu}
           />
         )}
-        {/* La fiche reçue sous l'emplacement, dans la carte « Source » (maquette Pré-analyse, 4 déc. 2026) : elle ouvrait la
-            Pré-analyse depuis le 1er déc. ; c'est la même case que dans la Data Room. */}
-        {barreDossier && vue === "preanalyse" && dossier.lots?.length > 0 && (
-          <DepotsDossier dossier={dossier} onRefresh={onRefresh} seules={["fiche"]} titreSeules="Source" />
-        )}
+        {/* Plus de carte « Source » sous la fiche (16 déc. 2026, Jules : « pas besoin, la source est à droite de l'avis de
+            l'analyste ») ; la fiche reste dans la Data Room, case Fiche du bien. */}
         {montre("analyse") && (
           <div id="tables-analyse" className="pt-6 lg:pt-0">
             {/* Les parties du dossier dans un panneau à gauche (12 nov. 2026, Jules, planche « Analyse ») : Les pièces, puis

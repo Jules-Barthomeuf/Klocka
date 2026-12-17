@@ -1,0 +1,581 @@
+import React, { Suspense, lazy, useLayoutEffect, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "@/components/ui/avis";
+import { cleBarreCrm, lireBarreCrm } from "@/lib/crm-barre";
+import { ChevronRight, Pencil, Plus, X } from "lucide-react";
+import { base44 } from "@/api/base44Client";
+import CarteProjet, { chiffresDuProjet } from "@/components/projet/CarteProjet";
+
+// La fiche d'un client, à la planche /PlancheFicheClient (17 déc. 2026, Jules : « mets-le dans la bonne version en vrai,
+// qu'on le teste en local ») : fond D (le panneau), le nom en haut à gauche avec son chevron, la photo à droite, rien sous
+// le nom ; les onglets au milieu, Résumé · Fiche · Projets · Historique. Les pièces communes à la planche et à la vraie
+// fiche vivent ici.
+
+// Les tuiles de la Fiche lisent `affiche` et `brut` de l'écran du CRM, chargé à la demande (la page est lourde).
+const TuilesCrm = lazy(() => import("@/pages/CrmTwenty").then((m) => ({ default: (props) => <FicheTuilesCrm {...props} affiche={m.affiche} brut={m.brut} /> })));
+
+export function TitreChevron({ children }) {
+  return (
+    <h3 className="m-0 inline-flex items-center gap-1.5 text-[17px] font-normal leading-6 text-ardoise">
+      {children}<ChevronRight aria-hidden className="h-4 w-4" strokeWidth={2.4} />
+    </h3>
+  );
+}
+
+const LIGNE = 24.75; // 15 px × 1,65
+const FONDU = "linear-gradient(to bottom, black 55%, transparent 100%)";
+/**
+ * Un encart de texte au système des tuiles (17 déc. 2026, Jules) : trois lignes au repos, un clic n'importe où l'ouvre en
+ * entier (glissade de 0,55 s, courbe qui ralentit), le « + » tourne en croix. `modifiable` : le crayon du survol rend le
+ * texte modifiable sur place, sans cadre ; un clic ailleurs garde, Échap annule (rien ne s'enregistre au serveur).
+ */
+export function CarteTexte({ titre, initial, modifiable = true }) {
+  const [texte, setTexte] = useState(initial);
+  const [ouverte, setOuverte] = useState(false);
+  const [edition, setEdition] = useState(false);
+  const [brouillon, setBrouillon] = useState("");
+  const [haut, setHaut] = useState(0);
+  const corps = useRef(null);
+  useLayoutEffect(() => { setTexte(initial); }, [initial]);
+  useLayoutEffect(() => { if (corps.current) setHaut(corps.current.scrollHeight); }, [texte, edition]);
+  const basculer = () => setOuverte((o) => !o);
+  if (edition) {
+    return (
+      <section className="flex flex-col rounded-[18px] bg-seg-on px-5 py-4 ring-1 ring-encre/[0.14]">
+        <TitreChevron>{titre}</TitreChevron>
+        <textarea autoFocus value={brouillon} aria-label={titre}
+          onChange={(e) => { setBrouillon(e.target.value); e.target.style.height = "auto"; e.target.style.height = `${e.target.scrollHeight}px`; }}
+          ref={(el) => { if (el && !el.dataset.mesure) { el.dataset.mesure = "1"; el.style.height = `${el.scrollHeight}px`; } }}
+          onBlur={() => { setTexte(brouillon.trim() || texte); setEdition(false); }}
+          onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); setEdition(false); } }}
+          className="mt-2.5 block w-full resize-none overflow-hidden border-0 bg-transparent p-0 text-[15px] leading-[1.65] text-encre shadow-none outline-none" />
+      </section>
+    );
+  }
+  return (
+    <section role="button" tabIndex={0} aria-expanded={ouverte} onClick={basculer} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) basculer(); }}
+      className="group relative cursor-pointer rounded-[18px] bg-carte px-5 py-4 transition-colors duration-300 hover:bg-carte-survol">
+      <TitreChevron>{titre}</TitreChevron>
+      <span className="absolute right-3 top-3 flex items-center gap-0.5">
+        {modifiable && (
+          <button type="button" onClick={(e) => { e.stopPropagation(); setBrouillon(texte); setOuverte(true); setEdition(true); }} aria-label={`Modifier « ${titre} »`} title="Modifier"
+            className="grid h-7 w-7 place-items-center rounded-full text-ardoise opacity-0 transition-[opacity,background-color,color] duration-200 hover:bg-encre/[0.08] hover:text-encre focus-visible:opacity-100 group-hover:opacity-100 max-md:opacity-100" style={{ background: "transparent" }}>
+            <Pencil className="h-3.5 w-3.5" />
+          </button>
+        )}
+        <span aria-hidden className="grid h-7 w-7 place-items-center text-ardoise">
+          <Plus className="h-4 w-4 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]" style={{ transform: ouverte ? "rotate(45deg)" : "none" }} />
+        </span>
+      </span>
+      <div className="relative mt-2.5 overflow-hidden transition-[max-height] duration-[550ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+        style={{ maxHeight: ouverte ? (haut || 4000) : LIGNE * 3, ...(ouverte ? {} : { WebkitMaskImage: FONDU, maskImage: FONDU }) }}>
+        {/* Au repos, la troisième ligne s'efface en fondu (un masque, pas un voile : le fond de la carte est translucide). */}
+        <div ref={corps} className="flex flex-col gap-3">
+          {String(texte || "").split(/\n\s*\n/).filter(Boolean).map((t, k) => <p key={k} className="m-0 text-[15px] leading-[1.65] text-encre">{t}</p>)}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** Les projets de la plateforme du plus proche au plus loin d'un budget (prix de revient), ceux qui ont une photo d'abord. */
+export function useProjetsProches(budget) {
+  return useQuery({
+    queryKey: ["fiche-client-projets"],
+    queryFn: () => base44.request("GET", "/api/projets/page?page=1"),
+    staleTime: 5 * 60_000,
+    enabled: budget !== null,
+    select: (d) => (d?.projets || [])
+      .filter((p) => !p.archived)
+      .map((p) => ({ p, ecart: Math.abs((chiffresDuProjet(p).prixRevient || 0) - (budget || 0)), photo: p.photos?.length ? 0 : 1 }))
+      .sort((a, b) => a.photo - b.photo || a.ecart - b.ecart)
+      .map((x) => x.p),
+  });
+}
+export const ouvrirProjet = (id) => window.open(`/AdminProjets?id=${id}`, "_blank");
+export const jourCourt = (iso) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+
+export function PiedPresente({ le, estimee, ouvert, onBasculer }) {
+  return (
+    <span className="flex min-w-0 items-center justify-between gap-2">
+      <span className="truncate text-[13px] text-ardoise">Présenté le {jourCourt(le)}{estimee ? " (estimée)" : ""}</span>
+      {onBasculer && (
+        <button type="button" onClick={onBasculer} aria-expanded={ouvert} aria-label={ouvert ? "Fermer ce qu'il en a pensé" : "Voir ce qu'il en a pensé"} title="Ce qu'il en a pensé"
+          className="grid h-7 w-7 flex-none place-items-center rounded-full text-ardoise transition-colors hover:bg-ctl hover:text-encre" style={{ background: "transparent" }}>
+          <Plus className="h-4 w-4 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]" style={{ transform: ouvert ? "rotate(45deg)" : "none" }} />
+        </button>
+      )}
+    </span>
+  );
+}
+
+/** Les projets assignés à un e-mail (journal des assignations du 11 déc. 2026, dates d'avant estimées), le plus récent d'abord. */
+export function useProjetsPresentes(email) {
+  return useQuery({
+    queryKey: ["fiche-client-presentes", email],
+    enabled: !!email,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const r = await base44.request("GET", `/api/projets/assignations?du=2020-01-01&au=${new Date().toISOString().slice(0, 10)}`);
+      const siennes = [...new Map((r?.lignes || []).filter((l) => l.email === email.toLowerCase() && l.existe).map((l) => [l.projet_id, l])).values()];
+      const projets = await Promise.all(siennes.map((l) => base44.entities.Project.get(l.projet_id).catch(() => null)));
+      return siennes.map((l, k) => ({ p: projets[k], le: l.le, estimee: l.estimee })).filter((x) => x.p);
+    },
+  });
+}
+
+const titrePresentes = (n) => (n ? `${n} projet${n > 1 ? "s" : ""} présenté${n > 1 ? "s" : ""}` : "Projets présentés");
+
+/** L'onglet Projets d'un vrai client : les cartes de la page Projets et la date de présentation sous chacune. */
+function OngletProjetsClient({ email }) {
+  const q = useProjetsPresentes(email);
+  const liste = q.data || [];
+  return (
+    <section>
+      <TitreChevron>{titrePresentes(liste.length)}</TitreChevron>
+      {!email ? <p className="m-0 mt-3 text-[14px] text-ardoise">Pas d'e-mail sur sa fiche : impossible de retrouver ses projets.</p>
+        : q.isLoading ? <p className="m-0 mt-3 text-[14px] text-ardoise">Lecture des projets…</p>
+        : !liste.length ? <p className="m-0 mt-3 text-[14px] text-ardoise">Aucun projet ne lui a encore été présenté.</p>
+        : (
+          <div className="mt-3 grid grid-cols-3 gap-4 max-lg:grid-cols-2 max-md:grid-cols-1">
+            {liste.map((x) => <CarteProjet key={x.p.id} project={x.p} compacte onOuvrir={() => ouvrirProjet(x.p.id)} pied={<PiedPresente le={x.le} estimee={x.estimee} />} />)}
+          </div>
+        )}
+    </section>
+  );
+}
+
+/** Le Résumé d'un vrai client : le résumé de sa fiche, puis trois projets proches de son budget du CRM (aucune IA). */
+function OngletResumeClient({ texte, budget, chargement }) {
+  const proches = useProjetsProches(budget || 0);
+  const projets = budget ? (proches.data || []).slice(0, 3) : [];
+  return (
+    <div className="flex flex-col gap-8">
+      {chargement && !texte ? <p className="m-0 text-[14px] text-brume">Le résumé se prépare…</p>
+        : <CarteTexte titre="Résumé" initial={texte || "Pas encore de résumé."} modifiable={false} />}
+      <section>
+        <TitreChevron>Projets qui lui correspondent</TitreChevron>
+        {!budget ? <p className="m-0 mt-3 text-[14px] text-ardoise">Pas de budget sur sa fiche : rien à rapprocher.</p>
+          : (
+            <div className="mt-3 grid grid-cols-3 gap-4 max-lg:grid-cols-2 max-md:grid-cols-1">
+              {projets.map((p) => <CarteProjet key={p.id} project={p} compacte onOuvrir={() => ouvrirProjet(p.id)} />)}
+              {proches.isLoading && <p className="col-span-full m-0 text-[14px] text-ardoise">Lecture des projets…</p>}
+            </div>
+          )}
+      </section>
+    </div>
+  );
+}
+
+// « Détails » au lieu de « Fiche » (17 déc. 2026, Jules : « ça fait doublon avec les fiches »).
+export const ONGLETS_CLIENT = ["Résumé", "Détails", "Projets", "Historique"];
+
+/**
+ * La vraie fiche d'un client. `v` : la vue de la fiche ; `crm` : { singulier, id } de sa ligne Twenty ; `email` ; `resume` :
+ * le texte du résumé ; `actions` : les gestes de l'en-tête (trois points, fermer), posés à droite de la photo.
+ * `historique` : l'onglet Historique, préparé par l'appelant (Historique, plus bas : appels et journal mêlés).
+ */
+export function FicheClientVue({ v, crm, email, resume, chargementResume, actions, historique, ongletDepart = null,
+  onglets = ONGLETS_CLIENT, resumeContenu = null, autres = {}, rangement = null }) {
+  // `onglets`, `resumeContenu`, `autres` (un onglet de plus par nom) et `rangement` (les parties des tuiles) : la fiche d'un
+  // agent reprend celle d'un client avec les siens (FicheAgentVue, plus bas ; 17 déc. 2026, Jules).
+  // Une fiche s'ouvre sur le Résumé (17 déc. 2026, Jules : « quand on ouvre une carte, ça doit ouvrir le résumé »).
+  const depart = { crm: "Détails", strategie: "Historique", historique: "Historique", dossiers: onglets[2], resume: "Résumé" }[ongletDepart] || "Résumé";
+  const [onglet, setOnglet] = useState(depart);
+  const fiche = useQuery({ queryKey: ["crm-fiche", crm?.singulier, crm?.id], queryFn: () => base44.request("GET", `/api/crm/ecran/${crm.singulier}/${crm.id}`), enabled: !!crm, staleTime: 30_000 });
+  const budget = crm ? (Number(fiche.data?.fiche?.budget) || null) : null;
+  const mail = email || fiche.data?.fiche?.eMail?.primaryEmail || "";
+  const barre = useQuery({ queryKey: cleBarreCrm(), queryFn: lireBarreCrm, staleTime: 120_000, retry: false, enabled: !!crm });
+  const objetCrm = (barre.data?.dossiers || []).flatMap((d) => d.objets || []).find((o) => o.singulier === crm?.singulier) || null;
+  return (
+    <div className="flex min-h-full flex-col">
+      {/* L'en-tête à la Revolut : le nom en haut à gauche, un chevron à sa droite ; la photo et les gestes à droite. */}
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex min-w-0 items-center gap-1.5 pt-1.5">
+          <h2 className="m-0 truncate font-titre text-[30px] font-medium leading-tight text-encre">{v.nom}</h2>
+          <ChevronRight aria-hidden className="h-6 w-6 flex-none text-ardoise" strokeWidth={2.4} />
+        </div>
+        <div className="flex flex-none items-start gap-2">
+          <span className="grid h-14 w-14 place-items-center overflow-hidden rounded-full font-titre text-[18px] text-encre ring-1 ring-encre/10"
+            style={{ background: "linear-gradient(145deg, rgb(var(--k-halo-rgb) / 1), rgb(var(--k-halo-rgb) / 0.35))" }}>
+            {v.photo ? <img src={v.photo} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover object-[50%_25%]" /> : String(v.nom || "").split(/\s+/).map((m) => m[0]).join("").slice(0, 2).toUpperCase()}
+          </span>
+          {actions}
+        </div>
+      </div>
+      {/* Les onglets au milieu (17 déc. 2026, Jules). */}
+      <div role="tablist" aria-label="Les onglets de la fiche" className="mt-6 flex items-center justify-center gap-1.5">
+        {onglets.map((o) => <button key={o} type="button" role="tab" aria-selected={o === onglet} onClick={() => setOnglet(o)} className="k-pastille-ronde k-pastille-ronde--texte flex-none">{o}</button>)}
+      </div>
+      <div className="mt-6">
+        {onglet === "Résumé" && (resumeContenu || <OngletResumeClient texte={resume} budget={budget} chargement={chargementResume} />)}
+        {onglet === "Détails" && (crm
+          ? <Suspense fallback={<p className="m-0 text-[13.5px] text-brume">Lecture de la fiche du CRM…</p>}><TuilesCrm crm={crm} objet={objetCrm} rangement={rangement} /></Suspense>
+          : <p className="m-0 text-[14px] text-ardoise">{v.genre === "agent" ? "Cet agent" : "Ce client"} n'a pas encore de ligne dans le CRM.</p>)}
+        {onglet === "Projets" && !autres.Projets && <OngletProjetsClient email={mail} />}
+        {autres[onglet]}
+        {onglet === "Historique" && historique}
+      </div>
+    </div>
+  );
+}
+
+/* ───────────────────────── L'Historique ───────────────────────── */
+
+const moisDe = (iso) => { const t = iso ? new Date(iso).toLocaleDateString("fr-FR", { month: "long", year: "numeric" }) : "Sans date"; return t.charAt(0).toUpperCase() + t.slice(1); };
+const glisse = "transition-[grid-template-rows] duration-[550ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none";
+
+/** Ce qui s'ouvre sous une ligne, à la glissade des tuiles. */
+function Depli({ ouvert, children }) {
+  return (
+    <div className={`grid ${glisse}`} style={{ gridTemplateRows: ouvert ? "1fr" : "0fr" }}>
+      <div className="min-h-0 overflow-hidden">
+        <div className="transition-[opacity,transform] duration-[450ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+          style={{ opacity: ouvert ? 1 : 0, transform: ouvert ? "translateY(0)" : "translateY(-4px)", transitionDelay: ouvert ? "90ms" : "0ms" }}>
+          {children}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Un appel ouvert : son résumé, puis « Lire la transcription » qui déplie la transcription entière, minutée.
+ * `repliques` : [{ n, nom, client, minute, texte }].
+ */
+export function DetailAppel({ resume, repliques = [], chargement = false }) {
+  const [transcription, setTranscription] = useState(false);
+  if (chargement) return <p className="m-0 text-[14px] text-brume">Lecture de l'appel…</p>;
+  return (
+    <div className="flex flex-col gap-3">
+      {resume ? <p className="m-0 text-[14.5px] leading-[1.6] text-encre [text-wrap:pretty]">{resume}</p>
+        : <p className="m-0 text-[14px] text-ardoise">Pas de résumé pour cet appel : la transcription seule.</p>}
+      {repliques.length > 0 && (
+        <>
+          <button type="button" onClick={(e) => { e.stopPropagation(); setTranscription((o) => !o); }} aria-expanded={transcription}
+            className="inline-flex w-fit items-center gap-1 text-[13.5px] text-ardoise transition-colors hover:text-encre" style={{ background: "transparent" }}>
+            {transcription ? "Masquer la transcription" : "Lire la transcription"}
+            <ChevronRight aria-hidden className="h-3.5 w-3.5 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]" strokeWidth={2.4} style={{ transform: transcription ? "rotate(90deg)" : "none" }} />
+          </button>
+          <Depli ouvert={transcription}>
+            <div className="flex flex-col gap-3 border-t border-trait pt-3" onClick={(e) => e.stopPropagation()}>
+              {repliques.map((r) => (
+                <div key={r.n} className="flex flex-col gap-0.5">
+                  <span className="flex items-baseline gap-2 text-[12.5px]">
+                    <span className={r.client ? "text-encre" : "text-ardoise"}>{r.nom}</span>
+                    {r.minute && <span className="tabular-nums text-brume">{r.minute}</span>}
+                  </span>
+                  <p className={`m-0 text-[14.5px] leading-[1.55] [text-wrap:pretty] ${r.client ? "text-encre" : "text-craie"}`}>{r.texte}</p>
+                </div>
+              ))}
+            </div>
+          </Depli>
+        </>
+      )}
+    </div>
+  );
+}
+
+const minuteDe = (t, debut) => { if (!t || !debut) return null; const s = Math.max(0, Math.round((Date.parse(t) - Date.parse(debut)) / 1000)); return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; };
+/** Un appel enregistré, lu seulement quand on l'ouvre. */
+function DetailAppelReel({ cle, nom, id }) {
+  const q = useQuery({ queryKey: ["fiche-strategie", cle, id], queryFn: () => base44.request("GET", `/api/fiche-dossier/strategie?cle=${encodeURIComponent(cle)}&nom=${encodeURIComponent(nom || "")}&id=${encodeURIComponent(id)}`), staleTime: 60_000 });
+  const s = q.data?.seance;
+  if (q.isError) return <p className="m-0 text-[14px] text-alerte">{q.error?.message || "Cet appel ne se lit pas."}</p>;
+  const prenom = String(s?.client || nom || "").split(/\s+/)[0] || "Le client";
+  return <DetailAppel chargement={q.isLoading} resume={s?.resume || ""} repliques={(s?.repliques || []).map((r) => ({ n: r.n, nom: r.qui === "client" ? prenom : s.par, client: r.qui === "client", minute: minuteDe(r.t, s.le), texte: r.texte }))} />;
+}
+
+/**
+ * Une ligne de l'historique, au système des tuiles : la date à gauche, ce qui s'est passé, et dessous la sorte, la durée,
+ * qui ; un clic n'importe où l'ouvre (le « + » tourne en croix). La croix du survol la retire, quand c'est permis.
+ */
+function LigneHistorique({ e }) {
+  const [ouvert, setOuvert] = useState(false);
+  const plus = !!(e.detail || e.appel || e.lignes?.length);
+  const basculer = () => { if (plus) setOuvert((o) => !o); };
+  return (
+    <div className={`group relative rounded-[16px] bg-carte transition-colors duration-300 hover:bg-carte-survol ${plus ? "cursor-pointer" : ""}`}
+      role={plus ? "button" : undefined} tabIndex={plus ? 0 : undefined} aria-expanded={plus ? ouvert : undefined}
+      onClick={basculer} onKeyDown={(k) => { if (k.key === "Enter" && k.target === k.currentTarget) basculer(); }}>
+      <div className="flex min-w-0 flex-col px-4 py-3 pr-20">
+        <span className="text-[12.5px] tabular-nums text-ardoise">{[e.le ? jourCourt(e.le) : null, e.sous].filter(Boolean).join(" · ")}</span>
+        <span className="mt-0.5 line-clamp-2 text-[15.5px] leading-[1.4] text-encre">{e.titre}</span>
+      </div>
+      <span className="absolute right-2.5 top-2.5 flex items-center gap-0.5">
+        {e.onRetirer && (
+          <button type="button" onClick={(k) => { k.stopPropagation(); e.onRetirer(); }} aria-label={`Retirer de l'historique : ${e.titre}`} title="Retirer de l'historique"
+            className="grid h-7 w-7 place-items-center rounded-full text-ardoise opacity-0 transition-[opacity,background-color,color] duration-200 hover:bg-encre/[0.08] hover:text-encre focus-visible:opacity-100 group-hover:opacity-100 max-md:opacity-100" style={{ background: "transparent" }}>
+            <X className="h-3.5 w-3.5" />
+          </button>
+        )}
+        {plus && (
+          <span aria-hidden className="grid h-7 w-7 place-items-center text-ardoise">
+            <Plus className="h-4 w-4 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]" style={{ transform: ouvert ? "rotate(45deg)" : "none" }} />
+          </span>
+        )}
+      </span>
+      {plus && (
+        <Depli ouvert={ouvert}>
+          <div className="pb-4 pl-4 pr-5">
+            {e.detail || (e.appel && ouvert && <DetailAppelReel {...e.appel} />)
+              || <div className="flex flex-col gap-1">{(e.lignes || []).map((l, k) => <p key={k} className="m-0 text-[14px] leading-[1.55] text-craie">{l}</p>)}</div>}
+          </div>
+        </Depli>
+      )}
+    </div>
+  );
+}
+
+/**
+ * L'Historique d'un client (17 déc. 2026, Jules : « je veux l'historique ») : appels, visios, mails, notes, signatures sur
+ * une seule liste, la plus récente d'abord, rangée par mois. Un appel s'ouvre sur son résumé, puis sa transcription.
+ * `entrees` : [{ id, le, titre, sous, detail?, appel?: { cle, nom, id }, lignes?, onRetirer? }].
+ */
+export function Historique({ entrees, chargement = false }) {
+  if (chargement) return <p className="m-0 text-[14px] text-brume">Lecture de l'historique…</p>;
+  if (!entrees.length) return <p className="m-0 text-[14px] text-ardoise">Rien encore dans l'historique.</p>;
+  const mois = [];
+  for (const e of [...entrees].sort((a, b) => String(b.le || "").localeCompare(String(a.le || "")))) {
+    const m = moisDe(e.le);
+    if (!mois.length || mois.at(-1)[0] !== m) mois.push([m, []]);
+    mois.at(-1)[1].push(e);
+  }
+  // En frise (17 déc. 2026, Jules : « une ligne, et à gauche et à droite ») : un trait vertical au milieu, un point sur le
+  // trait pour chaque événement, les cartes tour à tour à gauche et à droite ; le mois posé sur le trait. Sur mobile, le
+  // trait passe à gauche et les cartes s'empilent à sa droite.
+  let rang = 0;
+  return (
+    <div className="relative flex flex-col gap-5 pb-2">
+      <div aria-hidden className="absolute bottom-0 left-1/2 top-3 w-px -translate-x-1/2 bg-trait max-md:left-[5px] max-md:translate-x-0" />
+      {mois.map(([m, es]) => (
+        <section key={m} className="relative flex flex-col gap-3">
+          <h3 className="relative m-0 mx-auto w-fit bg-fond px-3 py-0.5 text-[14px] font-normal text-ardoise max-md:mx-0 max-md:ml-4 max-md:px-0">{m}</h3>
+          {es.map((e) => {
+            const droite = rang++ % 2 === 1;
+            return (
+              <div key={e.id} className="relative grid grid-cols-2 gap-x-12 max-md:grid-cols-1 max-md:pl-6">
+                <span aria-hidden className={`absolute left-1/2 top-[19px] h-2.5 w-2.5 -translate-x-1/2 rounded-full ring-4 ring-fond max-md:left-[5px] max-md:-translate-x-[4px] ${e.appel || e.detail ? "bg-encre" : "bg-ardoise"}`} />
+                <div className={`min-w-0 ${droite ? "col-start-2" : "col-start-1"} max-md:col-start-1`}><LigneHistorique e={e} /></div>
+              </div>
+            );
+          })}
+        </section>
+      ))}
+    </div>
+  );
+}
+
+/* ───────────────────────── La Fiche en tuiles, sur les champs de Twenty ───────────────────────── */
+
+// Les champs de Twenty rangés selon les quatre questions de la planche (17 déc. 2026, Jules : « utilise les clients
+// existants et mets en place ce qu'on a fait dans la planche »). Mesure du 17 déc. sur les 115 clients : budget 76,
+// apport 81, revenu 66, patrimoine 89, information 56, lieu de recherche 30, objectif 23 ; « chiffres » vide partout, écarté.
+const PARTIES_CRM = [
+  ["Qui il est", ["fonction", "entreprise", "telephone", "eMail", "revenu", "patrimoine", "proprietes", "source", "formationLcdi"]],
+  ["Ce qu'il cherche", ["budget", "fondPropre", "objectif", "lieuDeRecherche", "localisation"]],
+  ["Où on en est", ["statutClient", "groupe", "mandatSigne", "information", "remarque"]],
+  ["Le suivi", ["personnes", "createdAt"]],
+];
+const LIBELLES_CRM = { fondPropre: "Apport", eMail: "E-mail", telephone: "Téléphone", statutClient: "Statut", mandatSigne: "Mandat signé", personnes: "Suivi par", createdAt: "Entré le", lieuDeRecherche: "Lieu de recherche", formationLcdi: "Formation LCDI", localisation: "Où il habite" };
+const LONGS_CRM = new Set(["patrimoine", "proprietes", "information", "remarque"]);
+const EUROS_CRM = new Set(["budget", "fondPropre", "revenu"]);
+
+const RANGEMENT_CLIENT = { parties: PARTIES_CRM, libelles: LIBELLES_CRM, longs: LONGS_CRM, euros: EUROS_CRM };
+const valeurCrm = (c, v, liens, affiche, euros = EUROS_CRM) => {
+  if (c.type === "NUMBER" && v != null && v !== "") return `${Math.round(Number(v)).toLocaleString("fr-FR")}${euros.has(c.nom) ? " €" : ""}`;
+  return affiche(c, v, liens);
+};
+
+/**
+ * Une tuile d'un champ de Twenty, au système de la planche : la valeur sur une ligne ; un texte long s'ouvre d'un clic
+ * (« + ») ; le crayon du survol rend la tuile modifiable sur place (un choix : ses options en pastilles) ; un clic ailleurs
+ * ou Entrée enregistre dans Twenty, Échap annule.
+ */
+function TuileCrm({ c, v, liens, affiche, brut, onEnregistrer, enCours, rangement = RANGEMENT_CLIENT }) {
+  const { libelles: LIBELLES_CRM, longs: LONGS_CRM } = rangement;
+  const [ouverte, setOuverte] = useState(false);
+  const [edition, setEdition] = useState(false);
+  const [saisie, setSaisie] = useState("");
+  const boite = useRef(null);
+  const vu = valeurCrm(c, v, liens, affiche, rangement.euros);
+  const long = LONGS_CRM.has(c.nom) && vu.length > 40;
+  const libelle = LIBELLES_CRM[c.nom] || c.libelle;
+  const modifiable = c.modifiable !== false && !["RELATION", "DATE_TIME"].includes(c.type);
+  const garder = (valeur = saisie) => { setEdition(false); if (String(valeur ?? "") !== String(brut(c, v) ?? "")) onEnregistrer(c.nom, valeur); };
+  const nu = "block w-full border-0 bg-transparent p-0 shadow-none outline-none placeholder:text-brume";
+  if (edition) {
+    return (
+      <div ref={boite} className="relative flex min-w-0 flex-col rounded-[16px] bg-seg-on px-4 py-3 ring-1 ring-encre/[0.14]"
+        onBlur={(e) => { if (c.type !== "SELECT" && !boite.current?.contains(e.relatedTarget)) garder(); }}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") { e.preventDefault(); setEdition(false); }
+          else if (e.key === "Enter" && (e.target.tagName !== "TEXTAREA" || e.metaKey || e.ctrlKey)) { e.preventDefault(); garder(); }
+        }}>
+        <span className="text-[12.5px] text-ardoise">{libelle}</span>
+        {c.type === "SELECT" ? (
+          <span className="mt-1.5 flex flex-wrap gap-1.5">
+            {c.options.map((o) => (
+              <button key={o.valeur} type="button" autoFocus={o.valeur === v} onClick={() => garder(o.valeur)}
+                className={`rounded-full px-3 py-0.5 text-[13px] transition-colors ${o.valeur === v ? "bg-encre text-fond" : "bg-encre/[0.06] text-ardoise hover:text-encre"}`}>{o.libelle}</button>
+            ))}
+            <button type="button" onClick={() => setEdition(false)} className="rounded-full px-2 py-0.5 text-[13px] text-brume hover:text-encre" style={{ background: "transparent" }}>Annuler</button>
+          </span>
+        ) : LONGS_CRM.has(c.nom) ? (
+          <textarea autoFocus value={saisie} aria-label={libelle}
+            onChange={(e) => { setSaisie(e.target.value); e.target.style.height = "auto"; e.target.style.height = `${e.target.scrollHeight}px`; }}
+            ref={(el) => { if (el && !el.dataset.mesure) { el.dataset.mesure = "1"; el.style.height = `${el.scrollHeight}px`; } }}
+            className={`${nu} mt-1 resize-none overflow-hidden text-[15px] leading-[1.55] text-encre`} />
+        ) : (
+          <input autoFocus value={saisie} onChange={(e) => setSaisie(e.target.value)} aria-label={libelle} placeholder="À compléter"
+            inputMode={c.type === "NUMBER" ? "decimal" : undefined} className={`${nu} mt-0.5 text-[16px] font-medium text-encre`} />
+        )}
+      </div>
+    );
+  }
+  const basculer = () => { if (long) setOuverte((o) => !o); };
+  return (
+    <div className={`group relative flex min-w-0 flex-col rounded-[16px] bg-carte transition-colors duration-300 hover:bg-carte-survol ${long ? "cursor-pointer" : ""}`}
+      role={long ? "button" : undefined} tabIndex={long ? 0 : undefined} aria-expanded={long ? ouverte : undefined}
+      onClick={basculer} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) basculer(); }}>
+      <div className="flex h-[76px] min-w-0 flex-col justify-center px-4 pr-20">
+        <span className="truncate text-[12.5px] text-ardoise">{libelle}</span>
+        <span className={`mt-0.5 truncate text-[16px] font-medium ${vu ? "text-encre" : "text-brume"} ${enCours ? "opacity-60" : ""}`}>{vu || "À compléter"}</span>
+      </div>
+      <span className="absolute right-2.5 top-2.5 flex items-center gap-0.5">
+        {modifiable && (
+          <button type="button" onClick={(e) => { e.stopPropagation(); setSaisie(brut(c, v)); setEdition(true); }} aria-label={`Modifier « ${libelle} »`} title="Modifier"
+            className="grid h-7 w-7 place-items-center rounded-full text-ardoise opacity-0 transition-[opacity,background-color,color] duration-200 hover:bg-encre/[0.08] hover:text-encre focus-visible:opacity-100 group-hover:opacity-100 max-md:opacity-100" style={{ background: "transparent" }}>
+            <Pencil className="h-3.5 w-3.5" />
+          </button>
+        )}
+        {long && (
+          <span aria-hidden className="grid h-7 w-7 place-items-center text-ardoise">
+            <Plus className="h-4 w-4 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]" style={{ transform: ouverte ? "rotate(45deg)" : "none" }} />
+          </span>
+        )}
+      </span>
+      {long && (
+        <Depli ouvert={ouverte}>
+          <p className="m-0 whitespace-pre-line px-4 pb-3.5 text-[13.5px] leading-[1.55] text-craie">{vu}</p>
+        </Depli>
+      )}
+    </div>
+  );
+}
+
+/** La Fiche d'un client du CRM : ses champs de Twenty en tuiles, rangés en quatre parties, chaque changement écrit dans Twenty. */
+export function FicheTuilesCrm({ crm, objet, affiche, brut, rangement = null }) {
+  const r = rangement || RANGEMENT_CLIENT;
+  const queryClient = useQueryClient();
+  const cle = ["crm-fiche", crm.singulier, crm.id];
+  const q = useQuery({ queryKey: cle, queryFn: () => base44.request("GET", `/api/crm/ecran/${crm.singulier}/${crm.id}`), staleTime: 30_000 });
+  const changer = useMutation({
+    mutationFn: ({ champ, valeur }) => base44.request("PATCH", `/api/crm/ecran/${crm.singulier}/${crm.id}`, { body: { champ, valeur } }),
+    onSuccess: (r) => {
+      queryClient.setQueryData(cle, (d) => (d ? { ...d, fiche: r.fiche, liens: { ...d.liens, ...r.liens } } : d));
+      queryClient.invalidateQueries({ queryKey: ["dashboard-equipe-clients"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard-equipe-agents"] });
+      queryClient.invalidateQueries({ queryKey: ["crm-page", crm.singulier] });
+    },
+    onError: (e) => toast.error(e?.message || "Twenty a refusé la modification"),
+  });
+  if (q.isLoading || !objet) return <p className="m-0 text-[14px] text-brume">Lecture de la fiche dans Twenty…</p>;
+  if (q.isError) return <p className="m-0 text-[14px] text-alerte">{q.error?.message || "Cette fiche du CRM ne se charge pas."}</p>;
+  const f = q.data?.fiche || {};
+  const champs = new Map(objet.champs.map((c) => [c.nom, c]));
+  return (
+    <div className="flex flex-col gap-6">
+      {r.parties.map(([titre, noms]) => {
+        const liste = noms.map((n) => champs.get(n)).filter(Boolean);
+        if (!liste.length) return null;
+        return (
+          <section key={titre} className="flex flex-col gap-2.5">
+            <h3 className="m-0 px-1 text-[14px] font-normal text-ardoise">{titre}</h3>
+            <div className="grid grid-cols-2 items-start gap-2.5 max-md:grid-cols-1">
+              {liste.map((c) => <TuileCrm key={c.nom} c={c} v={f[c.nom]} liens={q.data?.liens || {}} affiche={affiche} brut={brut}
+                rangement={r} enCours={changer.isPending && changer.variables?.champ === c.nom} onEnregistrer={(champ, valeur) => changer.mutate({ champ, valeur })} />)}
+            </div>
+          </section>
+        );
+      })}
+      <p className="m-0 px-1 text-[12.5px] text-brume">{changer.isPending ? "Enregistrement dans Twenty…" : "Chaque changement s'enregistre dans Twenty."}</p>
+    </div>
+  );
+}
+
+/* ───────────────────────── La fiche d'un agent ───────────────────────── */
+
+// La fiche d'un agent au dessin de celle d'un client (17 déc. 2026, Jules : « regarde ce qu'on a fait dans les clients et
+// fais exactement pareil pour les agents ») : le nom à gauche, la photo à droite, Résumé · Fiche · Fiches · Historique au
+// milieu ; Fiches à la place de Projets : ce qu'il nous a envoyé. Les champs du tableau Twenty « Agent immobilier ».
+export const ONGLETS_AGENT = ["Résumé", "Détails", "Fiches", "Historique"];
+const RANGEMENT_AGENT = {
+  parties: [
+    ["Qui il est", ["prenom", "entreprise", "ville", "telephone", "eMail", "listeDeDiffusion"]],
+    ["Ce qu'il nous envoie", ["fichesRecues", "dernierEnvoi", "villesFiches", "prixFiches", "loyersFiches", "tauxRetenu"]],
+    ["Où on en est", ["statut", "priorite", "groupe", "dernierContact", "prochaineRelance", "remarques"]],
+    ["Le suivi", ["spoc", "entreLe"]],
+  ],
+  libelles: { prenom: "Prénom", entreprise: "Agence", eMail: "E-mail", telephone: "Téléphone", fichesRecues: "Fiches reçues", dernierEnvoi: "Dernière fiche", villesFiches: "Villes des fiches", prixFiches: "Prix des fiches", loyersFiches: "Loyers des fiches", spoc: "Suivi par", entreLe: "Entré le", dernierContact: "Dernier contact", prochaineRelance: "Prochaine relance" },
+  longs: new Set(["remarques", "villesFiches", "prixFiches", "loyersFiches"]),
+  euros: new Set(),
+};
+
+const jourMoisCourt = (iso) => (iso ? new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "");
+const pourcentCourt = (x) => (x == null ? null : `${String(Math.round(Number(x) * 10) / 10).replace(".", ",")} %`);
+
+/** Une fiche envoyée par l'agent, en tuile : l'adresse, le rendement, le prix et le loyer, la date ; un clic ouvre le dossier. */
+function TuileFicheEnvoyee({ f, onOuvrir }) {
+  const ouvrir = f.cle && onOuvrir ? () => onOuvrir(f.cle) : f.url ? () => window.open(f.url, "_blank") : null;
+  return (
+    <button type="button" onClick={ouvrir || undefined} disabled={!ouvrir}
+      className="flex min-w-0 flex-col rounded-[18px] bg-carte p-4 text-left transition-colors duration-300 enabled:hover:bg-carte-survol">
+      <span className="flex items-baseline justify-between gap-3">
+        <span className="text-[12.5px] tabular-nums text-ardoise">{jourMoisCourt(f.le)}</span>
+        {f.rendement != null && <span className="text-[15px] tabular-nums text-menthe">{pourcentCourt(f.rendement)}</span>}
+      </span>
+      <span className="mt-1 line-clamp-2 min-h-[44px] text-[15.5px] leading-[1.4] text-encre">{f.titre || "Fiche sans adresse"}</span>
+      <span className="mt-2 truncate text-[13px] text-ardoise">{[f.prixTxt, f.loyerTxt].filter(Boolean).join(" · ") || "Prix et loyer à lire"}</span>
+    </button>
+  );
+}
+
+const titreFiches = (n) => (n ? `${n} fiche${n > 1 ? "s" : ""} envoyée${n > 1 ? "s" : ""}` : "Fiches envoyées");
+
+function GrilleFiches({ fiches, onOuvrir }) {
+  return (
+    <div className="mt-3 grid grid-cols-3 gap-4 max-lg:grid-cols-2 max-md:grid-cols-1">
+      {fiches.map((f) => <TuileFicheEnvoyee key={f.id} f={f} onOuvrir={onOuvrir} />)}
+    </div>
+  );
+}
+
+/**
+ * La vraie fiche d'un agent. `envoyees` : ses fiches envoyées ({ id, titre, le, prixTxt, loyerTxt, rendement, cle, url }),
+ * la plus récente d'abord ; `relances` : le bloc des relances (quand il est au carnet) ; le reste comme FicheClientVue.
+ */
+export function FicheAgentVue({ envoyees = [], relances = null, onOuvrir, resume, chargementResume, ...props }) {
+  const triees = [...envoyees].sort((a, b) => String(b.le || "").localeCompare(String(a.le || "")));
+  const resumeContenu = (
+    <div className="flex flex-col gap-8">
+      {chargementResume && !resume ? <p className="m-0 text-[14px] text-brume">Le résumé se prépare…</p>
+        : <CarteTexte titre="Résumé" initial={resume || "Pas encore de résumé."} modifiable={false} />}
+      {relances}
+      <section>
+        <TitreChevron>Ses dernières fiches</TitreChevron>
+        {!triees.length ? <p className="m-0 mt-3 text-[14px] text-ardoise">Il ne nous a encore envoyé aucune fiche.</p>
+          : <GrilleFiches fiches={triees.slice(0, 3)} onOuvrir={onOuvrir} />}
+      </section>
+    </div>
+  );
+  const fiches = (
+    <section>
+      <TitreChevron>{titreFiches(triees.length)}</TitreChevron>
+      {!triees.length ? <p className="m-0 mt-3 text-[14px] text-ardoise">Il ne nous a encore envoyé aucune fiche.</p>
+        : <GrilleFiches fiches={triees} onOuvrir={onOuvrir} />}
+    </section>
+  );
+  return <FicheClientVue {...props} resume={resume} chargementResume={chargementResume} onglets={ONGLETS_AGENT}
+    resumeContenu={resumeContenu} autres={{ Fiches: fiches }} rangement={RANGEMENT_AGENT} />;
+}

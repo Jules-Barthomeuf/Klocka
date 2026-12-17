@@ -1668,6 +1668,12 @@ import('./emailing/schema.js').then(({ migrer }) => {
   if (!b.deja) console.log(`[emailing] migration v2 : ${b.contacts} contact(s), ${b.listes} liste(s), ${b.sequences} séquence(s), ${b.envois} envoi(s), ${b.templates} template(s)`);
 }).catch((e) => console.warn(`[démarrage] migration emailing : ${e?.message || e}`));
 
+// Un résumé pour chaque agent appelé, par Haiku, une seule fois et en ligne seulement (17 déc. 2026, Jules : accord pour
+// moins de 1 $ ; plafond à 1,5 $ ; server/fiche-dossier/resumes-agents.js). Marqué fait dans Meta : jamais relancé.
+if (process.env.RENDER) {
+  import('./fiche-dossier/resumes-agents.js').then((m) => m.lancerUneFois()).catch((e) => console.warn('[resumes-agents]', e?.message || e));
+}
+
 // La file de l'emailing : chaque minute, les réponses reçues sortent leurs
 // auteurs des séquences qui le demandent, puis les étapes de séquence et les
 // campagnes dont l'heure est venue partent par Resend. Sur Render seulement,

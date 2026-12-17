@@ -62,3 +62,6 @@ docs/appels/
 
 # Les têtes d essai des recherches clients (en local seulement, src/lib/tetes-essai.js), photos de test jamais publiées.
 public/essai/
+
+# Terrain d'entraînement (scripts/entrainement) : base et fichiers séparés
+.entrainement/

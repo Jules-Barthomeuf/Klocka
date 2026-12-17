@@ -112,7 +112,12 @@ export function ChampsCrm({ singulier, id }) {
   const { data, isLoading, isError, error } = useQuery({ queryKey: cle, queryFn: () => req("GET", `${API}/${singulier}/${id}`), staleTime: 30_000, enabled: !!id });
   const changer = useMutation({
     mutationFn: ({ champ, valeur }) => req("PATCH", `${API}/${singulier}/${id}`, { body: { champ, valeur } }),
-    onSuccess: (r) => { queryClient.setQueryData(cle, (d) => (d ? { ...d, fiche: r.fiche, liens: { ...d.liens, ...r.liens } } : d)); queryClient.invalidateQueries({ queryKey: ["crm-page", singulier] }); },
+    onSuccess: (r) => {
+      queryClient.setQueryData(cle, (d) => (d ? { ...d, fiche: r.fiche, liens: { ...d.liens, ...r.liens } } : d));
+      queryClient.invalidateQueries({ queryKey: ["crm-page", singulier] });
+      // Les listes du Dashboard (clients, agents) se relisent aussi (16 déc. 2026).
+      queryClient.invalidateQueries({ queryKey: singulier === "clients" ? ["dashboard-equipe-clients"] : ["agents-liste"] });
+    },
     onError: (e) => toast.error(e?.message || "Twenty a refusé la modification"),
   });
   const spoc = barre.data?.spoc?.length ? barre.data.spoc : (barre.data?.membres || []).map((m) => ({ nom: m.nom.replace(/\s+/g, " "), valeur: m.nom, membre: m.id }));
@@ -122,12 +127,15 @@ export function ChampsCrm({ singulier, id }) {
   if (!f || !objet) return <p className="m-0 text-[13.5px] text-brume">Pas de fiche dans le CRM.</p>;
   const nom = affiche(objet.champs.find((c) => c.nom === objet.principal) || SANS_NOM, f[objet.principal]);
   const champs = objet.champs.filter((c) => !(c.nom === "interlocuteurs" && data?.collaborateurs?.length));
+  // En tuiles, deux colonnes, sans trait entre les champs (17 déc. 2026, Jules, planche de la fiche client, version 2) :
+  // le libellé en petit au-dessus, la valeur dessous, modifiable d'un clic ; un texte long prend la ligne entière.
+  const long = (c) => ["RICH_TEXT", "RICH_TEXT_V2"].includes(c.type) || ["information", "remarque", "proprietes", "patrimoine"].includes(c.nom);
   const ligne = (c) => (
-    <div key={c.nom} className="grid min-h-[40px] grid-cols-[132px_minmax(0,1fr)] items-center gap-2 border-b border-trait">
-      <span className="text-[13px] text-ardoise">{c.libelle}</span>
+    <div key={c.nom} className={`flex min-h-[76px] min-w-0 flex-col justify-between rounded-[16px] bg-ctl px-4 py-3 ${long(c) ? "col-span-2" : ""}`}>
+      <span className="text-[12.5px] text-ardoise">{c.libelle}</span>
       <Corrigeable c={c} valeur={f[c.nom]} liens={data.liens} qui={nom} onEnregistrer={(champ, valeur) => changer.mutate({ champ, valeur })}
         onMail={(a) => { window.location.href = `mailto:${a}`; }}
-        className="flex min-h-[40px] min-w-0 items-center rounded-[10px] px-2 py-1.5 text-[14px]">
+        className="-mx-2 mt-1 flex min-h-[32px] min-w-0 items-center rounded-[10px] px-2 py-1 text-[15px]">
         {(vu, lien) => (vu ? (
           <span className="line-clamp-3 min-w-0 whitespace-pre-line break-words tabular-nums">
             {(c.type === "EMAILS" || c.type === "PHONES" || c.type === "LINKS") ? <ValeurAction vu={vu} lien={lien} type={c.type} />
@@ -140,7 +148,7 @@ export function ChampsCrm({ singulier, id }) {
   );
   return (
     <Membres.Provider value={barre.data?.membres || []}><Spoc.Provider value={spoc}>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] gap-x-10">{champs.map(ligne)}</div>
+      <div className="grid grid-cols-2 gap-2.5">{champs.map(ligne)}</div>
       <div className="mt-3 flex items-center justify-between text-[12.5px] text-brume">
         <span>{changer.isPending ? <span className="inline-flex items-center gap-1.5"><Loader2 className="h-3.5 w-3.5 animate-spin" />Enregistrement dans le CRM…</span> : "Chaque champ s'enregistre dans le CRM"}</span>
         <a href={`/CRM?${new URLSearchParams({ t: singulier, f: id })}`} className="inline-flex items-center gap-1 text-brume no-underline hover:text-encre">Notes, tâches et fichiers du CRM <ExternalLink className="h-3 w-3" /></a>
@@ -178,7 +186,7 @@ const Membres = createContext([]);
 const Spoc = createContext([]);
 
 /** Ce qu'une case affiche, selon le type du champ dans Twenty. */
-function affiche(c, v, liens = {}) {
+export function affiche(c, v, liens = {}) {
   if (v == null || v === "") return "";
   switch (c.type) {
     case "SELECT": return c.options.find((o) => o.valeur === v)?.libelle || v;
@@ -198,7 +206,7 @@ function affiche(c, v, liens = {}) {
 }
 
 /** La valeur à mettre dans le champ de saisie. */
-function brut(c, v) {
+export function brut(c, v) {
   if (v == null) return c.type === "MULTI_SELECT" ? [] : "";
   switch (c.type) {
     case "EMAILS": return v.primaryEmail || "";

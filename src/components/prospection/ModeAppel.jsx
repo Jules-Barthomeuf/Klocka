@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Filigrane } from "@/components/ui/Filigrane";
 import { createPortal } from "react-dom";
 import CeQueKlockaSait from "@/components/layer/CeQueKlockaSait";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -700,16 +701,8 @@ function LigneCollaborateur({ x, actif, ouvert, agence, onClic, biens = null, di
  * et Liens (le site, le LinkedIn de l'agence) ; à droite, « Collaborateurs · n » en tableau (case, nom et poste, mail,
  * numéro, lien), puis « Pas de réponse » (son triangle ouvre « Message laissé »). Pendant et après l'appel, rien ne change.
  */
-/** Le grand chiffre en filigrane d'une carte (le rang de l'agence), en dégradé qui s'efface vers le bas (--k-ghost-grad). */
-export function Filigrane({ children, className = "", style = null }) {
-  if (children == null || children === "") return null;
-  return (
-    <span aria-hidden="true" className={`pointer-events-none absolute z-0 select-none whitespace-nowrap font-titre font-medium leading-none tracking-[-0.06em] ${className}`}
-      style={{ backgroundImage: "var(--k-ghost-grad)", WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent", ...style }}>
-      {children}
-    </span>
-  );
-}
+// Le filigrane vit dans components/ui/Filigrane.jsx depuis le 17 déc. 2026 (repris par le Dashboard).
+export { Filigrane } from "@/components/ui/Filigrane";
 
 /** Une pastille de l'en-tête de l'agence : 36 px, texte 15, sur `ctl`. */
 export const PASTILLE_AGENCE = "inline-flex h-9 items-center rounded-full bg-ctl px-4 text-[15px] text-encre";

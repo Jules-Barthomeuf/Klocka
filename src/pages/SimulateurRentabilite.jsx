@@ -508,7 +508,10 @@ export default function SimulateurRentabilite() {
         {/* De l'air en haut (13 déc. 2026, Jules : « pas de marge en haut, c'est bizarre ») : 8 px au-dessus de l'en-tête, qui
             grandit s'il passe à la ligne au lieu de déborder sur les vues (au téléphone, le bouton des notes recouvrait IA),
             et 28 px entre l'en-tête et les blocs. */}
-        <header className="k-entete k-entree relative z-40 mt-2 flex min-h-20 flex-wrap items-center gap-2.5 max-md:mt-0 max-md:py-3">
+        {/* Sur une ligne dès la tablette (17 déc. 2026, Jules : « ma photo doit être en haut à droite et ne pas cacher les boutons
+            de gauche ») : la ligne passait à la ligne et la photo tombait sous le titre ; la recherche, le dossier et le titre se
+            resserrent, et « Nouvelle simulation » garde son icône seule sous 1280 px. */}
+        <header className="k-entete k-entree relative z-40 mt-2 flex min-h-20 flex-wrap items-center gap-2.5 max-md:mt-0 max-md:py-3 md:flex-nowrap">
           {/* Venu d'un projet (« Simulateur complet ») : la flèche y ramène, par l'historique d'abord. */}
           {projetDOrigine && (
             <button type="button" onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate(`${createPageUrl("ProjetDetail")}?id=${projetDOrigine}`))}
@@ -527,7 +530,7 @@ export default function SimulateurRentabilite() {
               36 px, la hauteur de la recherche du dossier (`k-entete`) ; plus d'Export complet ni de Partager (même jour, Jules). */}
           <Select value={selectedProjectId || "default"} onValueChange={(v) => { if (v === "default") { handleReset(); setSelectedProjectId(null); } else setSelectedProjectId(v); }}>
             <SelectTrigger aria-label="Choisir le dossier simulé" title="Choisir le dossier simulé"
-              className="h-11 w-auto max-w-[280px] gap-2 rounded-full border-0 bg-panel pl-4 pr-3.5 text-[14px] text-encre shadow-[inset_0_0_0_1px_var(--k-bord-doux)] backdrop-blur-[18px] focus:ring-0">
+              className="h-11 w-auto min-w-0 max-w-[280px] shrink gap-2 rounded-full border-0 bg-panel pl-4 pr-3.5 text-[14px] text-encre shadow-[inset_0_0_0_1px_var(--k-bord-doux)] backdrop-blur-[18px] focus:ring-0">
               <span className="text-ardoise">Dossier</span><span className="truncate">{selectedProject ? nomDossier : "Simulation libre"}</span>
             </SelectTrigger>
             <SelectContent className="bg-fond text-encre border-encre/[0.1]">
@@ -535,13 +538,13 @@ export default function SimulateurRentabilite() {
               {availableProjects.map((p) => <SelectItem key={p.id} value={p.id}>{p.titre}</SelectItem>)}
             </SelectContent>
           </Select>
-          <span className="max-md:hidden"><RechercheDossiers /></span>
+          <span className="min-w-[180px] flex-[0_1_300px] max-md:hidden"><RechercheDossiers className="!min-w-0" /></span>
           <BoutonMicro />
           <BoutonNotes />
-            <button type="button" onClick={() => { handleReset(); setSelectedProjectId(null); }} className="k-btn k-btn--principal !pl-4 !text-[14px] !font-medium max-md:hidden">
-            <Plus className="h-[17px] w-[17px]" strokeWidth={2} />Nouvelle simulation
+            <button type="button" onClick={() => { handleReset(); setSelectedProjectId(null); }} title="Nouvelle simulation" className="k-btn k-btn--principal flex-none !text-[14px] !font-medium max-md:hidden max-xl:!w-9 max-xl:!px-0 xl:!pl-4">
+            <Plus className="h-[17px] w-[17px]" strokeWidth={2} /><span className="max-xl:hidden">Nouvelle simulation</span>
           </button>
-          {avatarDansLaPage && <span className="-mt-1 flex max-md:hidden"><MenuProfil user={user} vue={vue} onDeconnexion={() => base44.auth.logout(window.location.origin + "/Connexion")} /></span>}
+          {avatarDansLaPage && <span className="-mt-1 flex flex-none max-md:hidden"><MenuProfil user={user} vue={vue} onDeconnexion={() => base44.auth.logout(window.location.origin + "/Connexion")} /></span>}
         </header>
 
         {/* Le cadre commun à tous les simulateurs (5 déc. 2026, Jules : « exactement pareil dans la pré-analyse ») :

@@ -28,7 +28,9 @@ export default function ActionsComptes({ singulier }) {
       </button>
       <InviterClient compact onCree={relire} />
       {familles && (
-        <div className="w-full k-verre p-5">
+        // Son propre défilement (17 déc. 2026, Jules : « dans Familles, je ne peux pas scroller ») : le panneau est dans la
+        // barre d'outils du CRM, qui ne défile pas ; seul le tableau dessous défile.
+        <div className="max-h-[65vh] w-full overflow-y-auto overscroll-contain k-verre p-5">
           <FamillesClients users={users} />
         </div>
       )}

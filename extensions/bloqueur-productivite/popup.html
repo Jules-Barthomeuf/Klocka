@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Point de travail</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="tete">
+    <span id="point" class="point"></span>
+    <div class="etat"><div id="etat">…</div><div id="devant" class="devant"></div></div>
+    <label class="interrupteur" title="Allumer ou couper le mode">
+      <input type="checkbox" id="mode"><span></span>
+    </label>
+  </header>
+  <section class="chiffres">
+    <div><div id="temps" class="grand">0 min</div><div class="legende">travaillées aujourd'hui</div></div>
+    <div><div id="distractions" class="grand">0</div><div class="legende">distractions</div></div>
+  </section>
+  <p id="hote" class="note" hidden>Les apps du Mac ne sont pas vues. Dans un terminal :<br><code>extensions/bloqueur-productivite/hote/installer.sh</code>, puis recharger l'extension.</p>
+  <details class="listes">
+    <summary>Sites et apps qui distraient</summary>
+    <label>Sites, un par ligne<textarea id="sites" rows="5" spellcheck="false"></textarea></label>
+    <label>Apps du Mac, une par ligne<textarea id="apps" rows="4" spellcheck="false"></textarea></label>
+  </details>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

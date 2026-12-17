@@ -1,10 +1,13 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, Search } from "lucide-react";
+import { ChevronDown, ChevronRight, PanelRightClose, PanelRightOpen, Search } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import FicheContact from "@/components/prospection/FicheContact";
+import { Filigrane } from "@/components/ui/Filigrane";
 import Chargement from "@/components/ui/Chargement";
+import { ouvrirFiche } from "@/lib/fiche-dossier";
+import { ColonneCollante, MenuChoix, TitreCarte, nomPropre } from "@/pages/PlancheClients";
 
 // Les agents (16 oct. 2026, Jules) : tous les agents immobiliers du carnet, en
 // cartes comme les Clients, avec leur petite tête. Un clic ouvre tout : la
@@ -122,7 +125,203 @@ export function TiroirAgent({ id, onFermer, onCrm = null }) {
 
 const PAR_PAGE = 60;
 
-export default function Agents() {
+// La vue Agents du Dashboard au dessin de la vue Clients (17 déc. 2026, Jules : « redesigne-les exactement comme dans la
+// page client ») : la recherche, le statut et la vue en menus, les cartes ou le tableau, la colonne de droite collée.
+// Puis (même jour, Jules : « on arrive, on voit mes agents, ceux qui ont envoyé des fiches ; pas leur tête ; à droite,
+// Mes agents, Agents prospectés, Fiches au total ») : les agents de Twenty (GET /api/dashboard-equipe/agents), Mes agents
+// d'abord ; un clic ouvre la fiche de l'agent, ses fiches envoyées dans le Résumé.
+const CLE_VUE_AGENTS = "dashboard-agents-vue";
+const GRILLE_AGENTS = "minmax(200px,1.3fr) minmax(160px,1fr) 140px 80px 130px minmax(220px,2fr)";
+const FILTRES = [["mes", "Mes agents"], ["prospectes", "Agents prospectés"], ["tous", "Tous"]];
+const garde = (k) => (a) => k === "tous" || (k === "mes" ? a.mes : !a.mes);
+const lundiIso = () => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.toISOString(); };
+const ilYaCourt = (iso) => { const j = Math.floor((Date.now() - Date.parse(iso)) / 86400000); return j <= 0 ? "aujourd'hui" : j === 1 ? "hier" : `il y a ${j} j`; };
+const nbFiches = (n) => `${n} fiche${n > 1 ? "s" : ""}`;
+const dateCourte = (iso) => (iso ? new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "");
+
+// La carte (17 déc. 2026, Jules : « juste un petit résumé dans chaque case, et en dessous un chiffre, derrière, avec l'effet
+// du chiffre de la prospection ») : le nombre de fiches reçues en filigrane (Filigrane, son dégradé qui s'efface), centré, aligné en bas,
+// sur deux chiffres (01, 02… 09) ; par-dessus, « Résumé › » puis le résumé, à la taille des lignes de la colonne de droite.
+// Sans résumé, l'agence et la ville en gris.
+const deuxChiffres = (n) => String(n || 0).padStart(2, "0");
+function CarteAgentDashboard({ a, onOuvrir }) {
+  const repli = [a.agence, a.ville].filter(Boolean).join(" · ");
+  return (
+    <button type="button" onClick={onOuvrir} className="group flex min-w-0 flex-col text-left" style={{ background: "transparent" }}>
+      <span className="mb-2 flex min-w-0 items-baseline gap-2 px-1">
+        <span className="truncate text-[15px] font-medium text-encre">{nomPropre(a.nom)}</span>
+        {a.dernier_envoi && Date.now() - Date.parse(a.dernier_envoi) < 7 * 86400000 && <span className="flex-none text-[12.5px] text-pos">Nouvelle fiche</span>}
+      </span>
+      <span className="relative flex h-[170px] w-full flex-col overflow-hidden rounded-[18px] bg-carte p-4 transition-colors duration-200 group-hover:bg-carte-survol">
+        <Filigrane className="bottom-[-6px] left-1/2 -translate-x-1/2 text-[128px]" style={{ lineHeight: 0.8 }}>{deuxChiffres(a.fiches)}</Filigrane>
+        {/* Le titre au dessin de TitreCarte, en span : la carte entière est déjà un bouton. */}
+        <span className="relative z-10 inline-flex items-center gap-1.5 text-[17px] leading-6 text-ardoise transition-colors group-hover:text-encre">
+          Résumé<ChevronRight aria-hidden className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5" strokeWidth={2.4} />
+        </span>
+        <span className={`relative z-10 mt-2 line-clamp-4 text-[13.5px] leading-[1.5] ${a.resume ? "text-craie" : "text-brume"}`}>{a.resume || repli || "Pas encore de résumé."}</span>
+      </span>
+    </button>
+  );
+}
+
+function ResumeAgents({ agents }) {
+  const mes = agents.filter((a) => a.mes);
+  const ligne = (mot, valeur) => (
+    <span className="flex items-baseline justify-between gap-3 border-t border-trait py-2 text-[13.5px]">
+      <span className="text-ardoise">{mot}</span><span className="tabular-nums text-encre">{valeur}</span>
+    </span>
+  );
+  return (
+    <div className="flex flex-col rounded-[18px] bg-carte p-4">
+      <TitreCarte>Résumé</TitreCarte>
+      <span className="mt-2 flex flex-col [&>span:first-child]:border-t-0">
+        {ligne("Mes agents", mes.length)}
+        {ligne("Agents prospectés", agents.length - mes.length)}
+        {ligne("Fiches au total", agents.reduce((t, a) => t + (a.fiches || 0), 0))}
+      </span>
+    </div>
+  );
+}
+
+/** Les agents dont une fiche est arrivée ces 30 derniers jours, la plus récente d'abord. */
+function DernieresFiches({ agents, onOuvrir }) {
+  const [tout, setTout] = useState(false);
+  const recents = agents.filter((a) => a.dernier_envoi && Date.now() - Date.parse(a.dernier_envoi) < 30 * 86400000)
+    .sort((x, y) => String(y.dernier_envoi).localeCompare(String(x.dernier_envoi)));
+  const vus = tout ? recents.slice(0, 20) : recents.slice(0, 4);
+  return (
+    <div className="flex flex-col rounded-[18px] bg-carte p-4">
+      <TitreCarte>Dernières fiches</TitreCarte>
+      {!recents.length ? <span className="mt-2 text-[13.5px] text-brume">Aucune fiche reçue ce mois-ci.</span> : (
+        <span className="mt-2 flex flex-col">
+          {vus.map((a) => (
+            <button key={a.id} type="button" onClick={() => onOuvrir(a)} className="flex min-w-0 flex-col gap-0.5 border-t border-trait py-3 text-left first:border-t-0 first:pt-1" style={{ background: "transparent" }}>
+              <span className="flex min-w-0 items-baseline justify-between gap-2">
+                <span className="truncate text-[14px] text-encre">{nomPropre(a.nom)}</span>
+                <span className="flex-none text-[12px] text-pos">{ilYaCourt(a.dernier_envoi)}</span>
+              </span>
+              <span className="truncate text-[12.5px] text-ardoise">{[nbFiches(a.fiches), a.agence, a.ville].filter(Boolean).join(" · ")}</span>
+            </button>
+          ))}
+          {recents.length > 4 && (
+            <button type="button" onClick={() => setTout((v) => !v)} className="mt-1 self-start p-0 text-[13px] text-encre hover:underline" style={{ background: "transparent" }}>
+              {tout ? "Moins" : `Voir les ${Math.min(20, recents.length)} dernières`}
+            </button>
+          )}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** La semaine, en une phrase, sans IA : les fiches arrivées et les agents contactés depuis lundi. */
+function SemaineAgents({ agents }) {
+  const debut = lundiIso().slice(0, 10);
+  const fiches = agents.filter((a) => String(a.dernier_envoi || "") >= debut);
+  const contactes = agents.filter((a) => String(a.dernier_contact || "") >= debut)
+    .sort((x, y) => String(y.dernier_contact).localeCompare(String(x.dernier_contact)));
+  const dernier = contactes[0];
+  const par = dernier?.dernier_par ? prenom(dernier.dernier_par) : null;
+  return (
+    <div className="flex w-full flex-col rounded-[18px] bg-carte p-4">
+      <TitreCarte>Cette semaine</TitreCarte>
+      <span className="mt-2 text-[14px] leading-[1.55] text-craie">
+        {!fiches.length && !contactes.length ? "Ni fiche reçue ni agent contacté depuis lundi." : <>
+          <span className="text-encre">{fiches.length} agent{fiches.length > 1 ? "s" : ""}</span> {fiches.length > 1 ? "ont" : "a"} envoyé une fiche depuis lundi,{" "}
+          <span className="text-encre">{contactes.length} contacté{contactes.length > 1 ? "s" : ""}</span>.
+          {dernier && <> Dernier contact : <span className="text-encre">{nomPropre(dernier.nom)}</span>{par ? `, par ${par}` : ""}, {ilYaCourt(dernier.dernier_contact)}.</>}
+        </>}
+      </span>
+    </div>
+  );
+}
+
+function VueAgents({ alignerSur, entete }) {
+  const { data, isLoading, error } = useQuery({ queryKey: ["dashboard-equipe-agents"], queryFn: () => base44.request("GET", "/api/dashboard-equipe/agents"), staleTime: 60_000 });
+  const agents = useMemo(() => data?.agents || [], [data]);
+  const [filtre, setFiltre] = useState("mes");
+  const [vue, setVueBrute] = useState(() => { try { return localStorage.getItem(CLE_VUE_AGENTS) === "tableau" ? "tableau" : "cartes"; } catch { return "cartes"; } });
+  const setVue = (v) => { setVueBrute(v); try { localStorage.setItem(CLE_VUE_AGENTS, v); } catch { /* navigateur privé : le choix vaut pour la visite */ } };
+  const [q, setQ] = useState("");
+  const [panneau, setPanneau] = useState(true);
+  const [combien, setCombien] = useState(PAR_PAGE);
+  useEffect(() => { setCombien(PAR_PAGE); }, [q, filtre]);
+  const ouvrir = (a) => ouvrirFiche(a.cle, { nom: nomPropre(a.nom), onglet: "resume" });
+  const filtres = FILTRES.map(([k, mot]) => [k, mot, data ? agents.filter(garde(k)).length : null]);
+  const mots = sansAccents(q).split(/\s+/).filter(Boolean);
+  const lignes = agents.filter(garde(filtre))
+    .filter((a) => !mots.length || mots.every((m) => sansAccents([a.nom, a.agence, a.ville, a.email, a.villes_fiches].filter(Boolean).join(" ")).includes(m)));
+  const vues = lignes.slice(0, combien);
+
+  return (
+    <div className="flex items-stretch gap-0 max-lg:flex-col">
+      <section className={`flex min-w-0 flex-1 flex-col gap-7 max-lg:pr-0 ${panneau ? "pr-6" : ""}`}>
+        {entete}
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="flex h-9 min-w-[200px] flex-1 items-center gap-2 rounded-full border border-trait px-4 focus-within:border-bord-doux">
+            <Search className="h-3.5 w-3.5 flex-none text-ardoise" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher un agent, une agence, une ville…" aria-label="Chercher un agent"
+              className="w-full border-none bg-transparent text-[14px] text-encre outline-none placeholder:text-brume max-md:text-[16px]" />
+          </label>
+          <MenuChoix label="Quels agents" choix={filtres} valeur={filtre} onChoisir={setFiltre} />
+          <MenuChoix label="Vue des agents" choix={[["tableau", "Tableau"], ["cartes", "Cartes"]]} valeur={vue} onChoisir={setVue} />
+          <button type="button" onClick={() => setPanneau((o) => !o)} className="k-pastille-ronde k-pastille-ronde--texte max-lg:hidden" title={panneau ? "Fermer la colonne de droite" : "Ouvrir la colonne de droite"} aria-pressed={!panneau}>
+            {panneau ? <PanelRightClose /> : <PanelRightOpen />}
+          </button>
+        </div>
+        {error ? <p className="m-0 py-6 text-[14px] text-ardoise">{error.message || "Lecture des agents impossible."}</p>
+          : isLoading && !data ? <p className="m-0 py-6 text-[14px] text-ardoise">Lecture des agents dans Twenty…</p>
+          : !lignes.length ? <p className="m-0 py-6 text-[14px] text-ardoise">Aucun agent ici.</p>
+          : vue === "cartes" ? (
+            <div className={`grid items-start gap-x-3 gap-y-5 max-md:grid-cols-2 max-[480px]:grid-cols-1 ${panneau ? "grid-cols-4 max-2xl:grid-cols-3" : "grid-cols-5 max-2xl:grid-cols-4"}`}>
+              {vues.map((a) => <CarteAgentDashboard key={a.id} a={a} onOuvrir={() => ouvrir(a)} />)}
+            </div>
+          ) : (
+            <div className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <div style={{ minWidth: 960 }}>
+                <div className="grid items-center gap-5 py-2.5 pl-3 text-[15px] text-ardoise" style={{ gridTemplateColumns: GRILLE_AGENTS }}>
+                  <span>Agent</span><span>Agence</span><span>Ville</span><span className="text-right">Fiches</span><span>Dernière fiche</span><span>Résumé</span>
+                </div>
+                {vues.map((a) => (
+                  <div key={a.id} role="button" tabIndex={0} onClick={() => ouvrir(a)} onKeyDown={(e) => { if (e.key === "Enter") ouvrir(a); }} className="mt-2 grid cursor-pointer items-center gap-5 rounded-[16px] bg-ligne py-3 pl-3 pr-3 text-[15px] leading-[22px] text-encre transition-colors hover:bg-ligne-survol"
+                    style={{ gridTemplateColumns: GRILLE_AGENTS }}>
+                    <span className="min-w-0 truncate">{nomPropre(a.nom)}</span>
+                    <span className="min-w-0 truncate">{a.agence || ""}</span>
+                    <span className="min-w-0 truncate text-ardoise">{a.ville || ""}</span>
+                    <span className="text-right tabular-nums">{a.fiches || ""}</span>
+                    <span className="whitespace-nowrap text-ardoise">{dateCourte(a.dernier_envoi)}</span>
+                    <span className="min-w-0 truncate text-[14px] text-ardoise" title={a.resume || ""}>{a.resume || ""}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        {lignes.length > combien && (
+          <button type="button" onClick={() => setCombien((n) => n + PAR_PAGE)} className="k-pastille-ronde k-pastille-ronde--texte self-center">
+            Afficher {Math.min(PAR_PAGE, lignes.length - combien)} de plus · {lignes.length - combien} restants
+          </button>
+        )}
+      </section>
+      {panneau && (
+        <ColonneCollante alignerSur={alignerSur}>
+          <ResumeAgents agents={agents} />
+          <DernieresFiches agents={agents} onOuvrir={ouvrir} />
+          <SemaineAgents agents={agents} />
+        </ColonneCollante>
+      )}
+    </div>
+  );
+}
+
+// `integre` : le contenu seul, dans le Dashboard (16 déc. 2026, Jules : « le Dashboard, c'est le nouveau CRM de l'équipe ;
+// Vue d'ensemble, Statistiques, Clients, puis Agents »).
+export default function Agents({ integre = false, alignerSur = null, entete = null }) {
+  if (integre) return <VueAgents alignerSur={alignerSur} entete={entete} />;
+  return <PageAgents />;
+}
+
+function PageAgents() {
+  const integre = false;
   const { data, isLoading, error } = useQuery({ queryKey: ["agents-liste"], queryFn: () => base44.request("GET", "/api/prospection/agents-liste") });
   const agents = useMemo(() => data?.agents || [], [data]);
   const [recherche, setRecherche] = useState("");
@@ -139,9 +338,9 @@ export default function Agents() {
 
   if (error) return <div className="p-8"><p className="text-[13.5px] text-ardoise">{error.message || "Accès réservé."}</p></div>;
   return (
-    <div className="mx-auto flex max-w-[1360px] flex-col gap-6 px-5 pb-16 pt-9 md:px-11 max-md:pt-6">
+    <div className={integre ? "flex flex-col gap-6" : "mx-auto flex max-w-[1360px] flex-col gap-6 px-5 pb-16 pt-9 md:px-11 max-md:pt-6"}>
       <header className="flex flex-wrap items-baseline gap-3.5 md:pr-14">
-        <h1 className="k-titre-page m-0 text-encre">Agents</h1>
+        {!integre && <h1 className="k-titre-page m-0 text-encre">Agents</h1>}
         {agents.length > 0 && <span className="text-[15px] text-ardoise">{contactes} contactés · {agents.length} dans le carnet</span>}
       </header>
       <p className="m-0 -mt-3 text-[14px] text-ardoise">Un clic sur un agent : tout ce qui s'est dit avec lui, chaque appel en entier, et qui de l'équipe lui a parlé.</p>
@@ -162,7 +361,8 @@ export default function Agents() {
       {!isLoading && !lignes.length && <p className="m-0 rounded-[18px] border border-dashed border-trait p-12 text-center text-[15px] text-brume">Aucun agent ne correspond.</p>}
       {lignes.length > 0 && (
         <div className="grid grid-cols-1 gap-[18px] sm:grid-cols-2 lg:grid-cols-3">
-          {lignes.slice(0, combien).map((a) => <CarteAgent key={a.id} a={a} onOuvrir={() => setOuvert(a.id)} />)}
+          {/* Dans le Dashboard, la fiche unique de l'agent, ses champs du CRM modifiables sur place (16 déc. 2026, Jules). */}
+          {lignes.slice(0, combien).map((a) => <CarteAgent key={a.id} a={a} onOuvrir={() => (integre ? ouvrirFiche(`agent:${a.id}`, { nom: a.nom }) : setOuvert(a.id))} />)}
         </div>
       )}
       {lignes.length > combien && (

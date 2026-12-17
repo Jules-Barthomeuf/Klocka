@@ -195,7 +195,9 @@ button:focus-visible {
     --k-barre-relief-rgb: 231 231 229;
     --k-rail-rgb: 244 244 242;
     --k-rail-actif: rgb(234, 234, 234);
-    --k-trait: #eeeef0;
+    /* Les traits fins en clair, plus foncés (17 déc. 2026, Jules : « les petites lignes blanches, en noir » : barre de
+       recherche, colonnes du kanban, cases des chiffres, colonne de droite ; #eeeef0 ne se voyait pas sur le fond). */
+    --k-trait: rgba(28, 29, 28, 0.16);
     --k-bord: rgba(28, 29, 28, 0.12);
     --k-bord-doux: rgba(28, 29, 28, 0.17);
     --k-bord-vif: rgba(28, 29, 28, 0.27);
@@ -237,6 +239,12 @@ button:focus-visible {
     --k-card-border: 1px solid var(--k-bord-doux);
     --k-ctl: var(--k-relief);
     --k-seg-on: rgba(255, 255, 255, 0.22);
+    /* Les cartes (17 déc. 2026, Jules : « en clair, les cartes toutes blanches, on ne les voit pas ») : en sombre, celles
+       d'avant (ctl, seg-on au survol ; les lignes des tableaux à 4 %) ; en clair, blanches, un survol qui les soulève. */
+    --k-carte: var(--k-ctl);
+    --k-carte-survol: var(--k-seg-on);
+    --k-ligne: rgb(var(--k-encre-rgb) / 0.04);
+    --k-ligne-survol: rgb(var(--k-encre-rgb) / 0.06);
     --k-divider: var(--k-trait);
     --k-inverse: rgb(var(--k-encre-rgb));
     --k-on-inverse: rgb(0 0 0);
@@ -275,6 +283,10 @@ button:focus-visible {
 }
 :root[data-theme="clair"] {
     --k-seg-on: rgb(255 255 255);
+    --k-carte: rgb(255 255 255);
+    --k-carte-survol: rgb(255 255 255);
+    --k-ligne: rgb(255 255 255);
+    --k-ligne-survol: rgb(255 255 255);
     --k-soft: rgb(234 234 234);
     --k-dot-pre: #c0782a;
     --k-dot-ana: #6e74d8;
@@ -2298,3 +2310,8 @@ html.k-apercu [data-sonner-toaster], html.k-apercu #k-haut-droite, html.k-apercu
 .k-cartes-carrees :is(.k-card, .rounded-carte) { border-radius: 22px; }
 /* Le voile clair d'une carte posée sur la page (7 déc. 2026, capture de Revolut) : la lumière tombe du haut. */
 .k-carte-voile { background-image: linear-gradient(180deg, rgb(var(--k-encre-rgb) / .075), rgb(var(--k-encre-rgb) / .02) 34%, transparent 70%); }
+
+/* En clair, une carte blanche se pose d'une ombre légère et se soulève au survol (17 déc. 2026, Jules). */
+:root[data-theme="clair"] .bg-carte, :root[data-theme="clair"] .bg-ligne { box-shadow: 0 1px 2px rgb(28 29 28 / 0.05); }
+:root[data-theme="clair"] .hover\:bg-carte-survol:hover, :root[data-theme="clair"] .group:hover .group-hover\:bg-carte-survol,
+:root[data-theme="clair"] .hover\:bg-ligne-survol:hover { box-shadow: 0 6px 20px rgb(28 29 28 / 0.08); }

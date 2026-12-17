@@ -2,6 +2,7 @@
 // les règles qui renvoient les sites choisis vers bloque.html. Pendant le travail, un onglet déjà ouvert sur l'un d'eux
 // passe aussi sur bloque.html.
 import { enTravail, estBloque } from "./journee.js";
+import { demarrer } from "./point.js";
 // Firefox et Safari parlent `browser`, Chrome `chrome` : le même code pour les trois.
 const api = globalThis.browser ?? globalThis.chrome;
 
@@ -31,5 +32,8 @@ async function appliquer() {
 
 api.runtime.onInstalled.addListener(() => { api.alarms.create("tour", { periodInMinutes: 0.5 }); appliquer(); });
 api.runtime.onStartup.addListener(() => { api.alarms.create("tour", { periodInMinutes: 0.5 }); appliquer(); });
-api.alarms.onAlarm.addListener(appliquer);
+api.alarms.onAlarm.addListener((a) => { if (a.name === "tour") appliquer(); });
 api.storage.onChanged.addListener((changes) => { if (changes.planning) appliquer(); });
+
+// Le point de travail (point.js) : vert, rouge, le temps et les distractions du jour.
+demarrer();

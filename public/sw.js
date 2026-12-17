@@ -8,7 +8,8 @@
 // de mal que l'absence de mode hors-ligne. Seuls sont gardés de côté l'écran d'attente et la partie qu'il joue
 // (/api/jeux/attente, réservée à l'équipe), et ils ne servent que quand le serveur ne répond pas.
 
-const CACHE = 'klocka-attente-v1';
+// v2 (17 déc. 2026) : l'écran d'attente redessiné (la devanture) ; le changer fait reprendre l'écran gardé.
+const CACHE = 'klocka-attente-v2';
 const ECRAN = '/attente.html';
 const PARTIE = '/api/jeux/attente';
 const RAFRAICHIR_MS = 6 * 3600 * 1000;

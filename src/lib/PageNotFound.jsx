@@ -1,75 +1,33 @@
-import { useLocation } from 'react-router-dom';
-import { base44 } from '@/api/base44Client';
-import { useQuery } from '@tanstack/react-query';
+import React from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { ArrowLeft } from "lucide-react";
+import Devanture from "@/components/Devanture";
 
-
+// La page 404 (17 déc. 2026, Jules : « design une page d'erreur 404 ») : à la place de la page anglaise de Base44. Une
+// boutique au rideau baissé, numéro 404, « Local vacant » sur le rideau ; l'adresse demandée, et deux chemins : revenir
+// en arrière, ou l'accueil. Hors du cadre de l'application : le fond et le halo du thème, rien d'autre.
 export default function PageNotFound() {
-    const location = useLocation();
-    const pageName = location.pathname.substring(1);
-
-    const { data: authData, isFetched } = useQuery({
-        queryKey: ['user'],
-        queryFn: async () => {
-            try {
-                const user = await base44.auth.me();
-                return { user, isAuthenticated: true };
-            } catch (error) {
-                return { user: null, isAuthenticated: false };
-            }
-        }
-    });
-    
-    return (
-        <div className="min-h-screen flex items-center justify-center p-6 bg-slate-50">
-            <div className="max-w-md w-full">
-                <div className="text-center space-y-6">
-                    {/* 404 Error Code */}
-                    <div className="space-y-2">
-                        <h1 className="text-7xl font-light text-slate-300">404</h1>
-                        <div className="h-0.5 w-16 bg-slate-200 mx-auto"></div>
-                    </div>
-                    
-                    {/* Main Message */}
-                    <div className="space-y-3">
-                        <h2 className="text-2xl font-medium text-slate-800">
-                            Page Not Found
-                        </h2>
-                        <p className="text-slate-600 leading-relaxed">
-                            The page <span className="font-medium text-brume">"{pageName}"</span> could not be found in this application.
-                        </p>
-                    </div>
-                    
-                    {/* Admin Note */}
-                    {isFetched && authData.isAuthenticated && authData.user?.role === 'admin' && (
-                        <div className="mt-8 p-4 bg-slate-100 rounded-lg border border-slate-200">
-                            <div className="flex items-start space-x-3">
-                                <div className="flex-shrink-0 w-5 h-5 rounded-full bg-orange-100 flex items-center justify-center mt-0.5">
-                                    <div className="w-2 h-2 rounded-full bg-orange-400"></div>
-                                </div>
-                                <div className="text-left space-y-1">
-                                    <p className="text-sm font-medium text-brume">Admin Note</p>
-                                    <p className="text-sm text-slate-600 leading-relaxed">
-                                        This could mean that the AI hasn't implemented this page yet. Ask it to implement it in the chat.
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
-                    )}
-                    
-                    {/* Action Button */}
-                    <div className="pt-6">
-                        <button 
-                            onClick={() => window.location.href = '/'} 
-                            className="inline-flex items-center px-4 py-2 text-sm font-medium text-brume bg-white border border-slate-200 rounded-lg hover:bg-slate-50 hover:border-slate-300 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#7f9995]"
-                        >
-                            <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-                            </svg>
-                            Go Home
-                        </button>
-                    </div>
-                </div>
-            </div>
+  const location = useLocation();
+  const navigate = useNavigate();
+  const adresse = decodeURIComponent(location.pathname);
+  const retour = typeof window !== "undefined" && window.history.length > 1;
+  return (
+    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-fond px-6 py-10 text-encre">
+      <div aria-hidden className="pointer-events-none absolute inset-0"
+        style={{ background: "radial-gradient(60% 50% at 50% 30%, rgb(var(--k-halo-rgb) / 0.55), transparent 70%)" }} />
+      <div className="relative flex w-full max-w-[520px] flex-col items-center text-center">
+        <Devanture numero="404" affiche={["LOCAL VACANT", "Page introuvable"]} className="w-full max-w-[340px]" />
+        <p className="m-0 mt-8 text-[11px] uppercase tracking-[.18em] text-brume">Erreur 404</p>
+        <h1 className="k-titre-page m-0 mt-3">Cette page n'existe pas, ou plus.</h1>
+        <p className="m-0 mt-3 max-w-[420px] text-[15px] leading-[1.55] text-ardoise">
+          L'adresse <span className="break-all rounded-full bg-ctl px-2.5 py-0.5 text-[13.5px] text-craie">{adresse}</span> ne mène nulle part.
+          Elle a peut-être changé de nom ; tout le reste est à sa place.
+        </p>
+        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+          {retour && <button type="button" onClick={() => navigate(-1)} className="k-btn k-btn--verre"><ArrowLeft className="h-4 w-4" />Revenir en arrière</button>}
+          <button type="button" onClick={() => navigate("/")} className="k-btn k-btn--principal">Aller à l'accueil</button>
         </div>
-    )
+      </div>
+    </main>
+  );
 }

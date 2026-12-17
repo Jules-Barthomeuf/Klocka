@@ -1,0 +1,135 @@
+// Le point de travail (17 déc. 2026, Jules, pour lui seul) : vert quand il travaille, rouge sinon. Calcul pur, sans
+// navigateur, pour être testé dans le dépôt (server/presence-productivite.test.js).
+// - Distraction : l'onglet ouvert est sur un site de la liste, ou l'app du Mac au premier plan est dans la liste.
+//   Le point passe au rouge et une notification part, même sans toucher le clavier (une vidéo).
+// - Pause : 3 minutes sans clavier ni souris sur l'ordi, ou l'écran verrouillé. Rouge, sans notification.
+//   Une visio (Meet, Teams, Zoom…) au premier plan reste du travail même sans rien toucher.
+// - Travail : tout le reste, mode allumé.
+
+export const INACTIF_SECONDES = 180;
+// Au-delà, l'ordi dormait ou l'extension était arrêtée : le trou compte en pause, jamais en travail.
+export const TROU_MAX_MS = 90_000;
+// Une distraction ne compte (et ne notifie) qu'au-delà de 3 secondes : passer sur un onglet en cherchant un autre n'en est pas une.
+export const DISTRACTION_MIN_MS = 3_000;
+
+export const SITES_DEFAUT = [
+  "youtube.com", "netflix.com", "primevideo.com", "disneyplus.com", "twitch.tv", "tiktok.com",
+  "instagram.com", "facebook.com", "x.com", "twitter.com", "reddit.com", "lequipe.fr",
+];
+export const APPS_DEFAUT = ["Musique", "Music", "TV", "Spotify", "Netflix", "Steam", "Discord"];
+
+const SITES_VISIO = ["meet.google.com", "teams.microsoft.com", "teams.live.com", "zoom.us", "whereby.com", "meet.jit.si", "webex.com"];
+const APPS_VISIO = ["zoom.us", "microsoft teams", "facetime", "webex"];
+
+/** « https://www.YouTube.com/watch » → « youtube.com » ; null si ce n'est pas un site. */
+export function hoteDe(url) {
+  try {
+    const u = new URL(url);
+    if (!/^https?:$/.test(u.protocol)) return null;
+    return u.hostname.toLowerCase().replace(/^www\./, "");
+  } catch {
+    return null;
+  }
+}
+
+const surSite = (hote, sites) => !!hote && sites.some((s) => hote === s || hote.endsWith(`.${s}`));
+const memeApp = (app, apps) => !!app && apps.some((a) => a.trim().toLowerCase() === app.trim().toLowerCase());
+
+/** Ce qui est au premier plan : { app, url } → { quoi, distraction, visio }. */
+export function lireContexte({ app = null, url = null } = {}, { sites = SITES_DEFAUT, apps = APPS_DEFAUT } = {}) {
+  const hote = url ? hoteDe(url) : null;
+  if (url !== null) {
+    return {
+      quoi: hote || "Navigateur",
+      distraction: surSite(hote, sites),
+      visio: surSite(hote, SITES_VISIO),
+    };
+  }
+  return {
+    quoi: app || "Autre app",
+    distraction: memeApp(app, apps),
+    visio: memeApp(app, APPS_VISIO),
+  };
+}
+
+/** 'off' | 'travail' | 'distraction' | 'pause'. inactivite : 'active' | 'idle' | 'locked' (API idle du navigateur). */
+export function classer({ mode = true, contexte, inactivite = "active" }) {
+  if (!mode) return "off";
+  if (inactivite === "locked") return "pause";
+  if (contexte?.distraction) return "distraction";
+  if (inactivite === "idle" && !contexte?.visio) return "pause";
+  return "travail";
+}
+
+export const cleDuJour = (t) => {
+  const d = new Date(t);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+export const jourVide = () => ({ travail: 0, distraction: 0, pause: 0, distractions: 0, segments: [] });
+
+/**
+ * Un pas du compteur. `suivi` = { t, etat, quoi, candidat } du pas d'avant (ou null), `jours` = { 'AAAA-MM-JJ': jour }.
+ * Le temps écoulé depuis le pas d'avant va à l'état d'avant ; un trou de plus de 90 s va en pause.
+ * Une distraction n'est confirmée (comptée, notifiée) qu'après 3 s : `notifier` dit quand la notification part.
+ * Rend { suivi, jours, notifier }. Ne modifie pas ses entrées.
+ */
+export function avancer({ suivi, jours, etat, quoi, t }) {
+  const copie = { ...jours };
+  const cle = cleDuJour(t);
+  const jour = { ...(copie[cle] || jourVide()) };
+  jour.segments = [...jour.segments];
+  copie[cle] = jour;
+
+  if (suivi && t > suivi.t) {
+    const dt = t - suivi.t;
+    const etatAvant = dt > TROU_MAX_MS ? "pause" : suivi.etat;
+    if (etatAvant !== "off" && jour[etatAvant] !== undefined) {
+      jour[etatAvant] += dt;
+      const dernier = jour.segments[jour.segments.length - 1];
+      const quoiAvant = etatAvant === "pause" && dt > TROU_MAX_MS ? "Ordi en veille" : suivi.quoi;
+      if (dernier && dernier.etat === etatAvant && dernier.quoi === quoiAvant && dernier.fin === suivi.t) dernier.fin = t;
+      else jour.segments.push({ etat: etatAvant, quoi: quoiAvant, debut: suivi.t, fin: t });
+      if (jour.segments.length > 3000) jour.segments.splice(0, jour.segments.length - 3000);
+    }
+  }
+
+  // La distraction attend 3 s avant d'être confirmée ; d'ici là, l'état reste celui d'avant.
+  let notifier = false;
+  let candidat = null;
+  let etatRetenu = etat;
+  if (etat === "distraction") {
+    const dejaConfirmee = suivi?.etat === "distraction";
+    if (!dejaConfirmee) {
+      const depuis = suivi?.candidat ?? t;
+      if (t - depuis >= DISTRACTION_MIN_MS) {
+        jour.distractions += 1;
+        notifier = true;
+      } else {
+        candidat = depuis;
+        etatRetenu = suivi && suivi.etat !== "off" ? suivi.etat : "travail";
+      }
+    }
+  }
+
+  // On garde 60 jours.
+  const cles = Object.keys(copie).sort();
+  for (const c of cles.slice(0, Math.max(0, cles.length - 60))) delete copie[c];
+
+  return { suivi: { t, etat: etatRetenu, quoi: candidat ? suivi?.quoi ?? quoi : quoi, candidat }, jours: copie, notifier };
+}
+
+/** 4 h 12, 37 min, 0 min. */
+export function formaterDuree(ms) {
+  const min = Math.floor(Math.max(0, ms) / 60_000);
+  if (min < 60) return `${min} min`;
+  return `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")}`;
+}
+
+/** Le temps de travail du jour jusqu'à maintenant, le pas en cours compris (pour le compteur de la fenêtre). */
+export function travailEnCours(jour, suivi, t) {
+  const base = jour?.travail || 0;
+  if (!suivi || suivi.etat !== "travail" || cleDuJour(suivi.t) !== cleDuJour(t)) return base;
+  const dt = t - suivi.t;
+  return dt > 0 && dt <= TROU_MAX_MS ? base + dt : base;
+}

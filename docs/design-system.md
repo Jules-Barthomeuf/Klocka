@@ -3190,3 +3190,31 @@ En bas de la barre de gauche du CRM, sous un filet : « Paramètres » (icône S
 
 ### Le prix des cartes Projets (15 déc. 2026, Jules)
 Le prix d'une carte et d'une ligne de la page Projets est le prix de revient du simulateur (`prixRevientDuProjet` : négocié, droits, frais Klocka, frais divers, travaux de l'année 0), le même que l'en-tête du projet. Il remplace le prix FAI, qui ne sert plus qu'en secours, pour un projet sans simulateur. Le tri « Prix » suit ce même chiffre.
+
+### La fiche d'un client (17 déc. 2026, Jules, planche /PlancheFicheClient)
+Fond D : le noir de la page (`bg-fond`), un fin contour `bord-doux`, rayon 24, un halo très léger de la couleur choisie derrière le nom (0,28 au centre) ; plus de verre. Les champs du CRM en tuiles sur deux colonnes, sans trait entre eux : chaque champ sur une tuile `bg-ctl` rayon 16, le libellé en 12,5 px `ardoise` au-dessus, la valeur en 15 px dessous, modifiable d'un clic ; un texte long (information, remarque, propriétés, patrimoine) prend la ligne entière. Vaut pour les clients et les agents (`ChampsCrm`). En place le même jour dans la vraie fiche d'un client (`FicheClient.jsx`, partagé avec la planche) : le nom en haut à gauche avec un chevron (à la Revolut), la photo à droite, rien sous le nom ; les onglets au milieu, Résumé · Fiche · Projets · Historique (Projets remplace Dossiers : les projets déjà présentés, la date sous chaque carte ; les appels et leur transcription dans l'Historique). Le Résumé : un seul encart « Résumé › », trois lignes au repos et un « + » qui l'ouvre, puis trois projets côte à côte. Une tuile ou un encart s'ouvre d'un clic n'importe où (glissade 0,55 s, courbe qui ralentit, « + » qui tourne en croix) et se modifie sur place au crayon du survol : la carte garde son allure, sans cadre de champ ni bouton OK ; un clic ailleurs ou Entrée garde, Échap annule, la corbeille seule en haut à droite.
+
+## Le Dashboard, CRM de l'équipe : titres, colonne, Agents (17 déc. 2026, Jules)
+
+- Le titre suit la vue : Dashboard (Vue d'ensemble), Mes clients, Mes agents, Statistiques, Ruche.
+- Sur Mes clients et Mes agents, le titre et le menu sont au milieu de la partie de gauche, pas de la page ; le haut de la
+  première carte de la colonne de droite est au niveau du menu, et y reste collé quand on défile (`ColonneCollante`, `alignerSur`).
+- Mes agents a le dessin de Mes clients, sans tête : on arrive sur les agents qui ont envoyé au moins une fiche (Twenty,
+  « Fiches reçues ») ; menus Mes agents / Agents prospectés / Tous et Cartes / Tableau ; carte : le nom au-dessus, dedans le nombre de
+  fiches reçues en filigrane, centré et aligné en bas, sur deux chiffres (01, 02… ; le chiffre à effet de la Prospection,
+  `components/ui/Filigrane.jsx`) et, par-dessus, « Résumé › » puis le résumé à 13,5 px, la taille des lignes de la colonne. À droite : Résumé (Mes agents, Agents prospectés, Fiches
+  au total), Dernières fiches, Cette semaine.
+- Les transactions : l'état (En cours, Finalisées, Abandonnées) et l'année valent pour le Kanban comme pour le Tableau ; seule
+  la vue change. Les colonnes du Kanban sont celles de l'état choisi.
+- La fiche d'un agent reprend celle d'un client (même en-tête, mêmes tuiles modifiables sur place, même Historique en
+  frise) : Résumé · Fiche · Fiches · Historique. Résumé : le résumé, ses relances, ses trois dernières fiches ; Fiche : les
+  champs Twenty de l'agent en quatre parties (Qui il est, Ce qu'il nous envoie, Où on en est, Le suivi) ; Fiches : toutes
+  ses fiches envoyées en tuiles (date, rendement, adresse, prix et loyer), un clic ouvre le dossier (`FicheAgentVue`).
+- « Détails » remplace « Fiche » comme nom d'onglet, chez les clients comme chez les agents (17 déc. 2026, Jules : « ça fait
+  doublon avec les fiches »). Une fiche ouverte depuis une carte s'ouvre sur le Résumé. Les menus à un choix tiennent sur une
+  ligne par choix. L'Historique d'un agent montre ses appels du mode appel (date, issue, durée, qui ; ouverts : le résumé,
+  puis « Lire la transcription ») et le reste de son journal (mails, fiches, notes) ; sans résumé, celui de ses appels.
+- Le mode clair (17 déc. 2026, Jules : « les cartes toutes blanches, on ne les voit pas ») : les cartes prennent `bg-carte`
+  (survol `bg-carte-survol`) et les lignes de tableau `bg-ligne` (survol `bg-ligne-survol`) : en sombre, les fonds d'avant ;
+  en clair, du blanc posé d'une ombre légère, qui se soulève au survol. Les petites courbes des chiffres sont à l'encre
+  (blanches en sombre, noires en clair), plus à la couleur d'accent.

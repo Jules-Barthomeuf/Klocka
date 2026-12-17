@@ -17,16 +17,16 @@ const SEUIL_ATTENTION = 30;
 const SEUIL_ALERTE = 60;
 
 const euros = (n) => montant(n) || "0 €";
-const joursDepuis = (d) => (d ? Math.max(0, Math.round((Date.now() - new Date(`${d}T12:00:00`).getTime()) / 86400000)) : null);
-const duree = (j) => (j == null ? null : j === 0 ? "aujourd'hui" : j < 60 ? `${j} j` : `${Math.round(j / 30)} mois`);
+export const joursDepuis = (d) => (d ? Math.max(0, Math.round((Date.now() - new Date(`${d}T12:00:00`).getTime()) / 86400000)) : null);
+export const duree = (j) => (j == null ? null : j === 0 ? "aujourd'hui" : j < 60 ? `${j} j` : `${Math.round(j / 30)} mois`);
 const initiales = (nom) => nom.split(/\s+/).filter(Boolean).slice(0, 2).map((m) => m[0]).join("").toUpperCase();
-const ton = (j, finie) => (finie || j == null ? "text-brume" : j > SEUIL_ALERTE ? "text-alerte" : j > SEUIL_ATTENTION ? "text-ambre" : "text-brume");
+export const ton = (j, finie) => (finie || j == null ? "text-brume" : j > SEUIL_ALERTE ? "text-alerte" : j > SEUIL_ATTENTION ? "text-ambre" : "text-brume");
 const depuisLe = (c) => `Dans cette étape depuis le ${new Date(`${c.depuis}T12:00:00`).toLocaleDateString("fr-FR")}`;
 const AIDE_CLIENT = "Lu dans le nom de la transaction : le champ Clients est vide dans le CRM";
 
 // La frise de la carte : les cinq étapes d'une vente, et leur mot court.
-const ORDRE = ["LOI_EN_COURS", "OFFRE_ACCEPTEE", "FINANCEMENT_OK", "COMPROMIS", "FINALISEE"];
-const MOTS = { LOI_EN_COURS: "LOI", OFFRE_ACCEPTEE: "Offre", FINANCEMENT_OK: "Financement", COMPROMIS: "Compromis", FINALISEE: "Acte" };
+export const ORDRE = ["LOI_EN_COURS", "OFFRE_ACCEPTEE", "FINANCEMENT_OK", "COMPROMIS", "FINALISEE"];
+export const MOTS = { LOI_EN_COURS: "LOI", OFFRE_ACCEPTEE: "Offre", FINANCEMENT_OK: "Financement", COMPROMIS: "Compromis", FINALISEE: "Acte" };
 
 // Les teintes de statut des jetons, une par étape (classes écrites en entier pour Tailwind).
 const TEINTES = {
@@ -52,7 +52,7 @@ function Glissable({ c, onGlisser, onOuvrir, className, children }) {
   );
 }
 
-function Suiveurs({ noms, taille = "h-6 w-6 text-[10px]" }) {
+export function Suiveurs({ noms, taille = "h-6 w-6 text-[10px]" }) {
   return (
     <span className="flex -space-x-1.5">
       {noms.map((p) => <span key={p} title={p} className={`grid place-items-center rounded-full bg-surface-pleine text-craie ring-2 ring-fond ${taille}`}>{initiales(p)}</span>)}
@@ -94,7 +94,7 @@ function VarianteC({ colonnes, cartesDe, parColonne, survol, zone, onGlisser, on
                   const j = joursDepuis(c.depuis);
                   const rang = ORDRE.indexOf(c.statut);
                   return (
-                    <Glissable key={`${c.objet}:${c.id}`} c={c} onGlisser={onGlisser} onOuvrir={onOuvrir} className="rounded-[18px] bg-relief px-4 py-3.5 transition-colors hover:bg-encre/[0.07]">
+                    <Glissable key={`${c.objet}:${c.id}`} c={c} onGlisser={onGlisser} onOuvrir={onOuvrir} className="rounded-[18px] bg-carte px-4 py-3.5 transition-colors hover:bg-carte-survol">
                       <div className="min-w-0">
                         <div className="truncate text-[15px]" title={c.client_du_nom ? AIDE_CLIENT : undefined}>{c.clients || "Client à préciser"}</div>
                         <div className="truncate text-[12.5px] text-ardoise" title={c.dossier ? `Dossier de la plateforme · ${c.bien || ""}` : "Pas de dossier trouvé à cette adresse dans la plateforme"}>{c.dossier || c.bien || c.nom}</div>
@@ -141,6 +141,220 @@ function VarianteC({ colonnes, cartesDe, parColonne, survol, zone, onGlisser, on
   );
 }
 
+
+// La vue en tableau (16 déc. 2026, Jules : « dans le dashboard, mets les transactions dans un tableau avec un toggle
+// simple ») : une ligne par deal, rangées par étape (la plus avancée d'abord) puis par ancienneté dans l'étape ; un clic
+// ouvre la fiche, comme une carte du kanban.
+// Le dessin des tableaux de l'Analyse en « Cartes » (16 déc. 2026, Jules, capture du Détail du bail) : chaque ligne sur une
+// carte grise sans bord, rayon 16, un trait d'état devant le premier mot (ici la teinte de l'étape), en-têtes en 15 px.
+// À surveiller plus large, le texte entier sur plusieurs lignes et chaque alerte la sienne (16 déc. 2026, Jules : « on doit
+// toujours voir le texte entier »).
+const GRILLE = "minmax(160px,1fr) minmax(180px,1.2fr) 150px 90px 110px 110px 84px minmax(320px,2.2fr) 56px";
+// Même jour (Jules : « mets aussi les transactions 2026 et 2027 qui sont dans le CRM ») : toutes, arrêtées et sans statut
+// comprises, avec leur année et un filtre par année.
+const ARRETS_MOTS = { AVORTEE: "Avortée", OFFRE_REFUSEE: "Offre refusée", FINANCEMENT_OUT: "Financement refusé", PREEMPTION: "Préemption" };
+const POIDS = { COMPROMIS: 0, FINANCEMENT_OK: 1, OFFRE_ACCEPTEE: 2, LOI_EN_COURS: 3, FINALISEE: 4 };
+export const poidsDe = (c) => POIDS[c.statut] ?? (ARRETS_MOTS[c.statut] ? 5 : 6);
+export const etapeDe = (c) => MOTS[c.statut] || ARRETS_MOTS[c.statut] || "Sans statut";
+export const pointDe = (c) => (TEINTES[c.statut] ? TEINTES[c.statut].point : ARRETS_MOTS[c.statut] ? "bg-statut-corail" : TEINTES.sans.point);
+// Les années des transactions, pour le choix posé sur la ligne de Kanban / Tableau du Dashboard (16 déc. 2026, Jules).
+// L'état d'une transaction, pour le menu En cours / Finalisées / Abandonnées (16 déc. 2026, Jules : « transaction en
+// cours, c'est ce qu'on voit directement ; on peut voir transaction abandonnée ») ; sans statut compte en cours.
+export const ETATS_TRANSACTION = [["en_cours", "En cours"], ["finalisees", "Finalisées"], ["abandonnees", "Abandonnées"]];
+export const etatTransaction = (c) => (c.statut === "FINALISEE" ? "finalisees" : ARRETS_MOTS[c.statut] ? "abandonnees" : "en_cours");
+export const anneesDe = (cartes) => [...new Set(cartes.map((c) => c.annee).filter(Boolean))].sort();
+// Des choix simples, sans capsule autour (16 déc. 2026, Jules : « j'ai pas envie qu'il y ait un truc qui les entoure ») :
+// chaque choix est une pastille comme « Grand écran » (même police, même forme), l'actif plus soutenu.
+export function ChoixSimple({ choix, valeur, onChoisir, label }) {
+  return (
+    <div role="group" aria-label={label} className="flex flex-none items-center gap-1.5">
+      {choix.map(([v, mot]) => (
+        <button key={mot} type="button" aria-pressed={valeur === v} onClick={() => onChoisir(v)}
+          className="k-pastille-ronde k-pastille-ronde--texte">{mot}</button>
+      ))}
+    </div>
+  );
+}
+// `annee` : l'année choisie hors du tableau (le Dashboard la pose sur la ligne de Kanban / Tableau) ; sans elle, le tableau
+// garde son propre choix au-dessus des lignes.
+// Une ligne au repos, tout au survol de la ligne, comme les Notes de l'Analyse (16 déc. 2026, Jules) : la hauteur glisse
+// en 650 ms, la souris qui passe n'ouvre rien (120 ms).
+function UneLigne({ ouvert, className = "", children }) {
+  const ref = React.useRef(null);
+  const [plein, setPlein] = React.useState(null);
+  React.useLayoutEffect(() => {
+    const h = ref.current?.scrollHeight || null;
+    if (h !== plein) setPlein(h);
+  });
+  return (
+    <div ref={ref} className={`overflow-hidden ${className}`}
+      style={{ maxHeight: ouvert ? (plein || 400) : 20, transition: "max-height 650ms cubic-bezier(0.45, 0, 0.25, 1)" }}>
+      {children}
+    </div>
+  );
+}
+
+export function ListeTransactions({ cartes, onOuvrir, entier = false, annee: anneeDehors, etat = null }) {
+  const [anneeIci, setAnnee] = React.useState(null);
+  const dehors = anneeDehors !== undefined;
+  const annee = dehors ? anneeDehors : anneeIci;
+  const [survol, setSurvol] = React.useState(null);
+  const minuterie = React.useRef(null);
+  React.useEffect(() => () => clearTimeout(minuterie.current), []);
+  const entrer = (k) => { clearTimeout(minuterie.current); minuterie.current = setTimeout(() => setSurvol(k), 120); };
+  const sortir = () => { clearTimeout(minuterie.current); setSurvol(null); };
+  const annees = anneesDe(cartes);
+  const lignes = cartes.filter((c) => (!annee || c.annee === annee) && (!etat || etatTransaction(c) === etat))
+    // Les plus récentes d'abord (16 déc. 2026, Jules) : par date de création, sinon d'entrée dans l'étape.
+    .sort((a, b) => String(b.cree_le || b.depuis || "").localeCompare(String(a.cree_le || a.depuis || "")));
+  const choix = [[null, "Toutes"], ...annees.map((y) => [y, String(y)])];
+  return (
+    <div className={dehors ? "" : "mt-3"}>
+      {!dehors && <div className="mb-2"><ChoixSimple label="Année des transactions" choix={choix} valeur={annee} onChoisir={setAnnee} /></div>}
+      {!lignes.length ? <Vide /> : (
+    <div className={`overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${entier ? "" : "max-h-[520px] overflow-y-auto overscroll-contain"}`}>
+      <div style={{ minWidth: 1520 }}>
+        <div className="grid items-center gap-5 py-2.5 pl-3 text-[15px] text-ardoise" style={{ gridTemplateColumns: GRILLE }}>
+          <span className="pl-[18px]">Client</span><span>Dossier</span><span>Étape</span><span>Depuis</span>
+          <span className="text-right">Prix</span><span className="text-right">Honoraires</span><span>Suivi par</span><span>À surveiller</span><span>Année</span>
+        </div>
+        {lignes.map((c) => {
+          const j = joursDepuis(c.depuis);
+          const finie = poidsDe(c) >= 4;
+          return (
+            <div key={`${c.objet}:${c.id}`} role="button" tabIndex={0} onClick={() => onOuvrir(c)} onMouseEnter={() => entrer(`${c.objet}:${c.id}`)} onMouseLeave={sortir} onKeyDown={(e) => { if (e.key === "Enter") onOuvrir(c); }}
+              className="mt-2 grid cursor-pointer items-start gap-5 rounded-[16px] bg-ligne py-[15px] pl-3 pr-3 text-[15px] leading-[22px] text-encre outline-none transition-colors hover:bg-ligne-survol focus-visible:bg-encre/[0.06]"
+              style={{ gridTemplateColumns: GRILLE }}>
+              <span className="flex min-w-0 items-center gap-2.5">
+                <span aria-hidden className={`h-5 w-[3px] flex-none rounded-full ${pointDe(c)}`} />
+                <span className="min-w-0 truncate" title={c.client_du_nom ? AIDE_CLIENT : c.clients || undefined}>{c.clients || "Client à préciser"}</span>
+              </span>
+              <span className="min-w-0 truncate text-ardoise" title={c.dossier || c.bien || c.nom}>{c.dossier || c.bien || c.nom}</span>
+              <span className="truncate">{etapeDe(c)}</span>
+              <span className={`whitespace-nowrap tabular-nums ${ton(j, finie)}`} title={c.depuis ? depuisLe(c) : undefined}>{duree(j)}</span>
+              <span className="whitespace-nowrap text-right tabular-nums">{c.prix ? montant(c.prix) : ""}</span>
+              <span className="whitespace-nowrap text-right tabular-nums">{c.honoraires ? euros(c.honoraires) : ""}</span>
+              <Suiveurs noms={c.suivi_par} taille="h-6 w-6 text-[10px]" />
+              <UneLigne ouvert={survol === `${c.objet}:${c.id}`} className="flex min-w-0 flex-col gap-1 text-[14px] leading-[20px]">
+                {(c.deal?.alertes || []).map((x, k) => <span key={k} className={`break-words ${x.niveau === "alerte" ? "text-alerte" : "text-ambre"}`}>{x.texte}</span>)}
+              </UneLigne>
+              <span className="tabular-nums text-ardoise">{c.annee}</span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+      )}
+    </div>
+  );
+}
+
+/** Ce qui menace le deal, en une ligne. */
+export function Alerte({ c }) {
+  const a = c.deal?.alertes?.[0];
+  if (!a) return null;
+  return (
+    <span className="flex min-w-0 items-center gap-1.5 text-[13px]" title={c.deal.alertes.map((x) => x.texte).join("\n")}>
+      <span className={`h-1.5 w-1.5 flex-none rounded-full ${a.niveau === "alerte" ? "bg-alerte" : "bg-ambre"}`} />
+      <span className={`min-w-0 truncate ${a.niveau === "alerte" ? "text-alerte" : "text-ardoise"}`}>{a.texte}</span>
+      {c.deal.alertes.length > 1 && <span className="flex-none text-brume">+{c.deal.alertes.length - 1}</span>}
+    </span>
+  );
+}
+
+export const nomDe = (c) => c.clients || "Client à préciser";
+export const dossierDe = (c) => c.dossier || c.bien || c.nom;
+
+/**
+ * Les lignes par étape (17 déc. 2026, Jules : « explore différents layouts ; peut-être un truc en lignes », planche
+ * /PlancheTransactions, version A, mise directement dans le Dashboard) : une section par étape (titre, nombre, honoraires),
+ * une ligne par deal : client, dossier, depuis, prix, qui suit, ce qui le menace.
+ */
+const GRILLE_A = "minmax(170px,1.1fr) minmax(170px,1.3fr) 90px 110px 70px minmax(200px,1.6fr)";
+export function LigneDeal({ c, avecEtape = false, onOuvrir }) {
+  const j = joursDepuis(c.depuis);
+  return (
+    <div role="button" tabIndex={0} onClick={() => onOuvrir(c)} onKeyDown={(e) => { if (e.key === "Enter") onOuvrir(c); }}
+      className="grid cursor-pointer items-center gap-4 rounded-[14px] bg-ligne px-3 py-2.5 text-[14.5px] text-encre outline-none transition-colors hover:bg-ligne-survol focus-visible:bg-encre/[0.06]" style={{ gridTemplateColumns: GRILLE_A }}>
+      <span className="flex min-w-0 items-center gap-2.5">
+        <span aria-hidden className={`h-5 w-[3px] flex-none rounded-full ${pointDe(c)}`} />
+        <span className="min-w-0 truncate">{nomDe(c)}</span>
+      </span>
+      <span className="min-w-0 truncate text-ardoise">{avecEtape ? `${etapeDe(c)} · ${dossierDe(c)}` : dossierDe(c)}</span>
+      <span className={`whitespace-nowrap tabular-nums ${ton(j, poidsDe(c) >= 4)}`}>{duree(j) || ""}</span>
+      <span className="whitespace-nowrap text-right tabular-nums">{c.prix ? montant(c.prix) : ""}</span>
+      <Suiveurs noms={c.suivi_par} taille="h-6 w-6 text-[10px]" />
+      <span className="min-w-0"><Alerte c={c} /></span>
+    </div>
+  );
+}
+export function EnTeteLignes() {
+  return (
+    <div className="grid items-center gap-4 px-3 pb-1 text-[13px] text-ardoise" style={{ gridTemplateColumns: GRILLE_A }}>
+      <span className="pl-[13px]">Client</span><span>Dossier</span><span>Depuis</span><span className="text-right">Prix</span><span>Suivi</span><span>À surveiller</span>
+    </div>
+  );
+}
+export function LignesParEtape({ cartes, etapes, onOuvrir }) {
+  return (
+    <div className="flex flex-col gap-7">
+      <EnTeteLignes />
+      {etapes.map((e) => {
+        const l = cartes.filter((c) => (c.statut || "sans") === e.cle);
+        if (!l.length) return null;
+        const h = l.reduce((t, c) => t + (Number(c.honoraires) || 0), 0);
+        return (
+          <section key={e.cle} className="flex flex-col gap-1.5">
+            <h3 className="m-0 flex items-baseline justify-between gap-3 px-1 text-[15px] font-normal text-encre">
+              <span className="flex items-center gap-2"><span className={`h-2 w-2 rounded-full ${pointDe({ statut: e.cle })}`} />{e.titre}<span className="tabular-nums text-brume">{l.length}</span></span>
+              <span className="text-[13px] tabular-nums text-ardoise">{h ? euros(h) : ""}</span>
+            </h3>
+            {l.map((c) => <LigneDeal key={`${c.objet}:${c.id}`} c={c} onOuvrir={onOuvrir} />)}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Les couloirs (17 déc. 2026, Jules : « je veux le truc couloir dans le Kanban », planche /PlancheTransactions, version C) :
+ * une rangée par étape, ses cartes côte à côte qu'on fait défiler de gauche à droite ; un clic ouvre la fiche du deal.
+ */
+export function Couloirs({ cartes, etapes, onOuvrir }) {
+  return (
+    <div className="flex flex-col gap-6">
+      {etapes.map((e) => {
+        const l = cartes.filter((c) => (c.statut || "sans") === e.cle);
+        if (!l.length) return null;
+        return (
+          <section key={e.cle} className="flex flex-col gap-2">
+            <h3 className="m-0 flex items-center gap-2 px-1 text-[15px] font-normal text-encre"><span className={`h-2 w-2 rounded-full ${pointDe({ statut: e.cle })}`} />{e.titre}<span className="tabular-nums text-brume">{l.length}</span></h3>
+            <div className="flex gap-2.5 overflow-x-auto pb-2 [scrollbar-width:thin]">
+              {l.map((c) => {
+                const j = joursDepuis(c.depuis);
+                return (
+                  <div key={`${c.objet}:${c.id}`} role="button" tabIndex={0} onClick={() => onOuvrir(c)} onKeyDown={(e) => { if (e.key === "Enter") onOuvrir(c); }}
+                    className="flex w-[240px] flex-none cursor-pointer flex-col gap-2 rounded-[16px] bg-carte px-4 py-3 outline-none transition-colors hover:bg-carte-survol focus-visible:bg-carte-survol">
+                    <span className="min-w-0">
+                      <span className="block truncate text-[14.5px] text-encre">{nomDe(c)}</span>
+                      <span className="block truncate text-[12.5px] text-ardoise">{dossierDe(c)}</span>
+                    </span>
+                    <span className="flex items-center justify-between gap-2 text-[12.5px]">
+                      <span className={ton(j, poidsDe(c) >= 4)}>{j != null ? `depuis ${duree(j)}` : ""}</span>
+                      <Suiveurs noms={c.suivi_par} taille="h-5 w-5 text-[9px]" />
+                    </span>
+                    {c.deal?.alertes?.length > 0 && <span className="border-t border-trait pt-2"><Alerte c={c} /></span>}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
 
 // `entier` (13 déc. 2026, Jules : « un clic sur Deals en cours, une pop-up avec tout le kanban, en entier ») : compact, sans
 // limite de hauteur par colonne.

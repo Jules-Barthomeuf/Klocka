@@ -74,7 +74,12 @@ export function monterMonday(app) {
   app.patch('/api/crm/ecran/:objet/vues/:vue', crm(async (u, req) => (await ecran()).majVue(quiDe(u, req), req.params.objet, req.params.vue, req.body || {})));
   app.delete('/api/crm/ecran/:objet/vues/:vue', crm(async (u, req) => (await ecran()).supprimerVue(quiDe(u, req), req.params.objet, req.params.vue)));
   app.get('/api/crm/ecran/:objet/:id', crm(async (u, req) => (await ecran()).fiche(quiDe(u, req), req.params.objet, req.params.id)));
-  app.patch('/api/crm/ecran/:objet/:id', crm(async (u, req) => (await ecran()).changer(quiDe(u, req), req.params.objet, req.params.id, req.body?.champ, req.body?.valeur)));
+  app.patch('/api/crm/ecran/:objet/:id', crm(async (u, req) => {
+    const r = await (await ecran()).changer(quiDe(u, req), req.params.objet, req.params.id, req.body?.champ, req.body?.valeur);
+    // La liste des clients du Dashboard se relit après un changement fait depuis une fiche (16 déc. 2026).
+    if (req.params.objet === 'clients') (await import('../dashboard-equipe.js')).oublierClients();
+    return r;
+  }));
   app.post('/api/crm/ecran/:objet/:id/notes', crm(async (u, req) => (await ecran()).noterFiche(quiDe(u, req), req.params.objet, req.params.id, req.body?.texte, u.full_name || u.email)));
   app.get('/api/crm/ecran/:objet/:id/historique', crm(async (u, req) => (await ecran()).historique(quiDe(u, req), req.params.objet, req.params.id)));
   app.post('/api/crm/ecran/:objet/:id/fichiers', upload.single('fichier'), crm(async (u, req) => {

@@ -285,20 +285,27 @@ function reunir(simulateur, plateforme) {
 
 // `integre` : le contenu seul, dans le Dashboard (13 déc. 2026, Jules : « un menu sous Dashboard : Statistiques, Clients
 // comme dans la partie Suivi, Appels »).
-export default function SuiviSimulateur({ integre = false }) {
-  const [ecran, setEcran] = useState(null);
+/** Les clients venus sur la plateforme et le simulateur, les plus récents d'abord (`dernier` : leur dernière visite). Aussi
+ *  pour la case « Connectés cette semaine » de la vue Clients du Dashboard (16 déc. 2026). */
+export function useActiviteClients({ enabled = true } = {}) {
   const { data, isLoading } = useQuery({
     queryKey: ["sessions-simulateur"],
     queryFn: () => base44.request("GET", "/api/simulateur/sessions"),
-    refetchInterval: 15000,
+    refetchInterval: 15000, enabled,
   });
   const { data: plateforme } = useQuery({
     queryKey: ["suivi-clients"],
     queryFn: () => base44.request("GET", "/api/suivi/clients"),
-    refetchInterval: 15000,
+    refetchInterval: 15000, enabled,
   });
-  const sessions = data?.sessions || [];
+  const sessions = useMemo(() => data?.sessions || [], [data]);
   const clients = useMemo(() => reunir(parClient(sessions), plateforme?.clients || []), [sessions, plateforme]);
+  return { clients, isLoading, pret: !!data || !!plateforme };
+}
+
+export default function SuiviSimulateur({ integre = false, sansTitre = false }) {
+  const [ecran, setEcran] = useState(null);
+  const { clients, isLoading } = useActiviteClients();
   const questions = clients.reduce((n, c) => n + (c.questions || 0), 0);
   const nbVisites = clients.reduce((n, c) => n + (c.nbVisites || 0), 0);
   return (
@@ -310,7 +317,7 @@ export default function SuiviSimulateur({ integre = false }) {
       {!integre && <OngletsSuivi className="mb-4" />}
       <div className={`${integre ? "" : "mt-8"} flex flex-col gap-3`}>
         <div className="flex items-baseline justify-between gap-3">
-          <h2 className={TITRE_SECTION}>Les clients</h2>
+          {sansTitre ? <span /> : <h2 className={TITRE_SECTION}>Les clients</h2>}
           <span className="text-[13px] text-ardoise">{clients.length} client{clients.length > 1 ? "s" : ""} · {nbVisites} visite{nbVisites > 1 ? "s" : ""} · {questions} question{questions > 1 ? "s" : ""} à l'IA</span>
         </div>
         {isLoading ? <Chargement titre="Les visites" /> : clients.length ? (

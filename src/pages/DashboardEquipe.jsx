@@ -1,19 +1,21 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useTourOuvert } from "@/components/TourDuJour";
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, XAxis, YAxis } from "recharts";
+import { J } from "@/design/jetons";
 import { createPortal } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowRight, ChartNoAxesColumnIncreasing, Check, ChevronDown, ChevronUp, LayoutDashboard, Maximize2, Orbit, Phone, Users, X } from "lucide-react";
+import { ArrowRight, ChartNoAxesColumnIncreasing, Check, ChevronDown, ChevronUp, Contact, LayoutDashboard, Orbit, Users, X } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { createPageUrl } from "@/utils";
 import { ouvrirFiche } from "@/lib/fiche-dossier";
 import { FicheDossierHote } from "@/components/fiche-dossier/FicheDossier";
-import SuiviSimulateur from "@/pages/SuiviSimulateur";
+import { VueClients } from "@/pages/PlancheClients";
 import Ruche from "@/components/dashboard/Ruche";
 import Statistiques from "@/pages/Statistiques";
-import SuiviAppels from "@/pages/SuiviAppels";
+import Agents from "@/pages/Agents";
 import { useUser } from "@/components/providers/UserProvider";
-import TableauTransactions from "@/components/suivi/TableauTransactions";
+import TableauTransactions, { ChoixSimple, ETATS_TRANSACTION, ListeTransactions, anneesDe, etatTransaction } from "@/components/suivi/TableauTransactions";
 import FicheTransaction from "@/components/suivi/FicheTransaction";
 import { kEuros } from "@/lib/clients-commerces";
 import { initialesDe } from "@/components/preanalyse/CarteDossier";
@@ -30,7 +32,6 @@ import { planObjectif, semainesJusqua, ROLES as ROLES_OBJECTIF } from "../../ser
 // (server/dashboard-equipe.js, server/suivi-transactions.js).
 
 const TRANSPARENT = { background: "transparent" };
-const jourCourt = (v) => (v ? new Date(v).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : null);
 const euros = (n) => montant(n) || "0 €";
 const eurosPleins = (n) => `${Math.round(n || 0).toLocaleString("fr-FR")} €`;
 // Les transactions de Twenty, celles du Suivi (même clé de cache : la page Suivi les retrouve sans relire).
@@ -63,7 +64,8 @@ function FicheDeal({ cle, data, onFermer }) {
 const useTransactions = () => useQuery({ queryKey: ["suivi-transactions", ""], queryFn: () => base44.request("GET", "/api/suivi-transactions"), staleTime: 60_000, retry: false });
 
 /** Une fenêtre par-dessus la page, au dessin de la fiche d'une transaction ; Échap ou un clic à côté la ferme. */
-function Fenetre({ titre, sous = null, onFermer, large = false, plein = false, children }) {
+// `noir` : sur le fond de la page, sans verre (16 déc. 2026, Jules : « l'activité des clients, pas grise : noire »).
+function Fenetre({ titre, sous = null, onFermer, large = false, plein = false, noir = false, children }) {
   useEffect(() => {
     const echap = (e) => { if (e.key === "Escape") onFermer(); };
     window.addEventListener("keydown", echap);
@@ -72,8 +74,8 @@ function Fenetre({ titre, sous = null, onFermer, large = false, plein = false, c
   return createPortal(
     <div className="fixed inset-0 z-[70] grid place-items-center p-4 max-md:p-0" role="presentation">
       <div className="absolute inset-0 bg-fond/50 backdrop-blur-[6px]" onClick={onFermer} aria-hidden />
-      <div role="dialog" aria-modal="true" aria-label={titre} style={{ background: "var(--k-verre-epais)" }}
-        className={`k-verre k-entree relative flex w-full flex-col overflow-hidden shadow-[0_30px_80px_rgb(0_0_0/0.45)] max-md:h-full max-md:max-h-none max-md:rounded-none ${plein ? "h-[94vh] max-h-[94vh] max-w-[98vw]" : `max-h-[88vh] ${large ? "max-w-[1280px]" : "max-w-[860px]"}`}`}>
+      <div role="dialog" aria-modal="true" aria-label={titre} style={{ background: noir ? "rgb(var(--k-fond-rgb))" : "var(--k-verre-epais)" }}
+        className={`${noir ? "rounded-[24px] border border-trait" : "k-verre"} k-entree relative flex w-full flex-col overflow-hidden shadow-[0_30px_80px_rgb(0_0_0/0.45)] max-md:h-full max-md:max-h-none max-md:rounded-none ${plein ? "h-[94vh] max-h-[94vh] max-w-[98vw]" : `max-h-[88vh] ${large ? "max-w-[1280px]" : "max-w-[860px]"}`}`}>
         <div className="flex items-start gap-3 px-8 pb-3 pt-7 max-md:px-5">
           <div className="min-w-0 flex-1">
             <h2 className="m-0 font-titre text-[26px] font-medium leading-tight text-encre">{titre}</h2>
@@ -89,53 +91,57 @@ function Fenetre({ titre, sous = null, onFermer, large = false, plein = false, c
 }
 
 /** La bande des chiffres : quatre cases, un filet entre elles, une sur deux teintée ; chacune ouvre sa page. */
-/**
- * La petite courbe d'une case (13 déc. 2026, Jules : « à droite, avec l'espace qui reste, une petite courbe pour voir sur
- * cette semaine le nombre de présentations ») : `points` sur `places` emplacements (les jours de la semaine, null pour ceux
- * à venir), en `menthe`, une aire très légère dessous, le dernier point marqué.
- */
-function Courbe({ points, places = points.length }) {
-  const vus = points.map((v, i) => [i, v]).filter(([, v]) => v != null);
-  if (vus.length < 2) return null;
-  const L = 112, H = 44, m = 4;
-  const max = Math.max(1, ...vus.map(([, v]) => v)), min = Math.min(0, ...vus.map(([, v]) => v));
-  const x = (i) => m + (i / Math.max(1, places - 1)) * (L - 2 * m);
-  const y = (v) => H - m - ((v - min) / Math.max(1e-9, max - min)) * (H - 2 * m);
-  const ligne = vus.map(([i, v], k) => `${k ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
-  const [di, dv] = vus[vus.length - 1];
-  return (
-    <svg width={L} height={H} viewBox={`0 0 ${L} ${H}`} className="flex-none overflow-visible" aria-hidden>
-      <path d={`${ligne} L${x(di).toFixed(1)},${H - m} L${x(vus[0][0]).toFixed(1)},${H - m} Z`} className="fill-menthe/10" />
-      <path d={ligne} fill="none" className="stroke-menthe" strokeWidth="1.75" strokeLinejoin="round" strokeLinecap="round" />
-      <circle cx={x(di)} cy={y(dv)} r="2.75" className="fill-menthe" />
-    </svg>
-  );
-}
 
 // Une case peut porter un réglage en haut à droite (`reglage`, 15 déc. 2026 : les flèches de Projets présentés), hors du
 // bouton de la case : un bouton ne se met pas dans un bouton.
+/**
+ * Le graphique d'une case, sur sa moitié droite (17 déc. 2026, Jules : « le petit graphique des présentations, plus grand,
+ * la moitié de la case, pour les trois ») : l'aire des graphiques du simulateur (courbe lissée à l'accent, dégradé de 22 % à
+ * 0), sans axes ni bulle, qui se trace de gauche à droite à l'arrivée. Les jours à venir (null) restent vides.
+ */
+// Le trait à l'encre (17 déc. 2026, Jules : « en clair, les lignes blanches ne se voient pas, mets-les noires ») : blanc en
+// sombre, noir en clair, quel que soit l'accent choisi (un accent pastel se perdait sur les cartes blanches).
+function GrapheCase({ points, id }) {
+  const data = points.map((v, i) => ({ i, v }));
+  return (
+    <ResponsiveContainer width="100%" height="100%" className="pointer-events-none">
+      <AreaChart data={data} margin={{ top: 4, right: 0, left: 0, bottom: 2 }}>
+        <defs>
+          <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="rgb(var(--k-encre-rgb))" stopOpacity={0.18} />
+            <stop offset="100%" stopColor="rgb(var(--k-encre-rgb))" stopOpacity={0} />
+          </linearGradient>
+        </defs>
+        <YAxis hide domain={[0, (max) => Math.max(1, max)]} />
+        <Area type="monotone" dataKey="v" stroke="rgb(var(--k-encre-rgb))" strokeWidth={2} fill={`url(#${id})`} connectNulls={false} animationDuration={900} animationEasing="ease-out" />
+      </AreaChart>
+    </ResponsiveContainer>
+  );
+}
+
+/**
+ * La bande de chiffres (17 déc. 2026, Jules) : le libellé, le chiffre et sa ligne à gauche ; le graphique sur la moitié
+ * droite (`graphe`) ; les flèches des présentations (`reglage`) en haut à droite. Moi / Équipe se choisit une fois pour
+ * toute la vue, au-dessus de la bande.
+ */
 function Bande({ cases }) {
   return (
-    <div className={`grid ${cases.length === 3 ? "grid-cols-3" : "grid-cols-4"} border-y border-divider max-lg:grid-cols-2 [&>div]:border-divider lg:[&>div:not(:first-child)]:border-l max-lg:[&>div:nth-child(odd)]:border-r max-lg:[&>div:nth-child(-n+2)]:border-b`}>
+    <div className={`grid ${cases.length === 3 ? "grid-cols-3" : cases.length === 2 ? "grid-cols-2" : "grid-cols-4"} border-y border-divider max-lg:grid-cols-2 [&>div]:border-divider lg:[&>div:not(:first-child)]:border-l max-lg:[&>div:nth-child(odd)]:border-r max-lg:[&>div:nth-child(-n+2)]:border-b`}>
       {cases.map((c, i) => (
         <div key={c.label} className="relative flex min-w-0">
           <button type="button" onClick={c.ouvrir} title={c.aide}
-            className={`group flex w-full min-w-0 flex-col justify-start px-5 pb-5 pt-4 text-left transition-colors hover:bg-encre/[0.05] max-md:px-4 ${i % 2 ? "bg-encre/[0.03]" : ""}`} style={i % 2 ? undefined : TRANSPARENT}>
-            <span className={`flex items-center justify-between gap-2 ${c.reglage ? "pr-8" : ""}`}>
-              <span className="truncate text-[14px] text-ardoise">{c.label}</span>
-              {!c.reglage && <ArrowRight className="h-3.5 w-3.5 flex-none text-brume opacity-0 transition-opacity group-hover:opacity-100" />}
-            </span>
-            <span className="flex min-w-0 items-end justify-between gap-3">
-              <span className="flex min-w-0 flex-col">
-                <span className="mt-1.5 block whitespace-nowrap font-titre text-[32px] leading-[36px] tabular-nums text-encre max-md:text-[26px] max-md:leading-[30px]">
-                  {c.valeur}
-                </span>
-                <span className="mt-2 block truncate text-[13px] text-ardoise max-md:whitespace-normal">{c.sous}</span>
+            className={`group flex w-full min-w-0 items-stretch gap-4 px-5 pb-5 pt-4 text-left transition-colors hover:bg-encre/[0.05] max-md:px-4 ${i % 2 ? "bg-encre/[0.03]" : ""}`} style={i % 2 ? undefined : TRANSPARENT}>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="flex items-center gap-2">
+                <span className="truncate text-[14px] text-ardoise">{c.label}</span>
+                <ArrowRight className="h-3.5 w-3.5 flex-none text-brume opacity-0 transition-opacity group-hover:opacity-100" />
               </span>
-              {c.courbe && <span className="mb-0.5 max-md:hidden"><Courbe points={c.courbe} places={c.places} /></span>}
+              <span className="mt-1.5 block whitespace-nowrap font-titre text-[32px] leading-[36px] tabular-nums text-encre max-md:text-[26px] max-md:leading-[30px]">{c.valeur}</span>
+              {c.sous && <span className="mt-2 block truncate text-[13px] text-ardoise max-md:whitespace-normal">{c.sous}</span>}
             </span>
+            {c.graphe && <span className={`-mr-5 -mb-5 block w-[calc(50%+20px)] flex-none self-end max-md:hidden ${c.reglage ? "h-[64px]" : "h-[84px]"}`}><GrapheCase points={c.graphe} id={`case-${i}`} /></span>}
           </button>
-          {c.reglage && <div className="absolute right-3 top-3 max-md:right-2">{c.reglage}</div>}
+          {c.reglage && <div className="absolute right-3 top-2 max-md:right-2">{c.reglage}</div>}
         </div>
       ))}
     </div>
@@ -158,7 +164,7 @@ function Fleches({ fait }) {
     setEnvoi(true);
     setErreur("");
     const avant = client.getQueryData(cle);
-    client.setQueryData(cle, (d) => d && { ...d, presentations: { ...d.presentations, fait: Math.max(0, (d.presentations?.fait || 0) + sens) } });
+    client.setQueryData(cle, (d) => d && { ...d, presentations: { ...d.presentations, fait: Math.max(0, (d.presentations?.fait || 0) + sens) }, ...(d.presentations_moi ? { presentations_moi: { ...d.presentations_moi, fait: Math.max(0, (d.presentations_moi.fait || 0) + sens) } } : {}) });
     try { await base44.request("POST", "/api/dashboard-equipe/presentations", { body: { sens } }); }
     catch (e) {
       client.setQueryData(cle, avant);
@@ -337,15 +343,47 @@ function TableauProjets({ cartes, etapes, onOuvrir }) {
   );
 }
 
-function Chiffres({ transactions, onDeal }) {
+/** Moi ou l'équipe, gardé dans le navigateur d'une visite à l'autre. */
+function useQuiGarde(cle) {
+  const [qui, setQui] = useState(() => { try { return localStorage.getItem(cle) === "equipe" ? "equipe" : "moi"; } catch { return "moi"; } });
+  const choisir = (v) => { setQui(v); try { localStorage.setItem(cle, v); } catch { /* navigation privée */ } };
+  return [qui, choisir];
+}
+const sansAccentsBas = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+/** Les deals en cours chacun des 30 derniers jours (mois glissant, aujourd'hui en dernier) : ceux d'aujourd'hui déjà
+ * ouverts ce jour-là. */
+function enCoursGlissant(cartes, n = 30) {
+  const ici = new Date();
+  return Array.from({ length: n }, (_, i) => {
+    const j = new Date(ici.getFullYear(), ici.getMonth(), ici.getDate() - (n - 1 - i)).toLocaleDateString("fr-CA");
+    return cartes.filter((x) => !x.cree_le || x.cree_le <= j).length;
+  });
+}
+/** Pure : cumulé jour après jour, les jours à venir (null) gardés vides. */
+const cumule = (l) => { let t = 0; return l ? l.map((v) => (v == null ? null : (t += v))) : null; };
+/** Les deals d'une personne : ceux où l'un de ses noms (equipe.json du CRM) est dans « Suivi par ». */
+const sontAMoi = (cartes, noms) => { const n = new Set((noms || []).map(sansAccentsBas)); return cartes.filter((x) => (x.suivi_par || []).some((y) => n.has(sansAccentsBas(y)))); };
+const useChiffresEquipe = () => useQuery({ queryKey: ["dashboard-equipe-chiffres"], queryFn: () => base44.request("GET", "/api/dashboard-equipe/chiffres"), staleTime: 60_000 });
+
+/** Moi / Équipe, une fois pour toute la Vue d'ensemble (17 déc. 2026, Jules : « un moyen de changer, quelque part, pour voir
+ * les stats de l'équipe ou les siennes ; ça vaut aussi pour les transactions »). */
+function ChoixQui({ qui, onQui }) {
+  return <ChoixSimple label="Moi ou l'équipe" choix={[["moi", "Moi"], ["equipe", "Équipe"]]} valeur={qui} onChoisir={onQui} />;
+}
+
+function Chiffres({ transactions, onDeal, qui }) {
   const navigate = useNavigate();
   const [projets, setProjets] = useState(false);
-  const { data: c } = useQuery({ queryKey: ["dashboard-equipe-chiffres"], queryFn: () => base44.request("GET", "/api/dashboard-equipe/chiffres"), staleTime: 60_000 });
-  const { data: tr, isLoading, isError } = transactions;
+  const { data: c } = useChiffresEquipe();
+  const { data: tr, isLoading } = transactions;
   const t = tr?.configure !== false ? tr?.totaux : null;
-  const p = c?.presentations;
-  const f = c?.fiches;
   const attente = isLoading ? "…" : "—";
+  // Moi ou l'équipe, choisi au-dessus de la bande pour toute la vue.
+  const enCours = (tr?.cartes || []).filter((x) => etatTransaction(x) === "en_cours");
+  const dossiersVus = qui === "moi" ? sontAMoi(enCours, c?.mes_noms) : enCours;
+  const fichesVues = qui === "moi" ? c?.fiches : c?.fiches_equipe;
+  const presMoi = c?.presentations_moi || null;
+  const presVues = qui === "moi" && presMoi ? presMoi : c?.presentations_equipe || c?.presentations;
   // L'ordre de Jules (12 déc. 2026) : Deals en cours (ou l'objectif), Fiches reçues, Présentations ; plus de « / 8 » ni de Relances.
   const cases = [
     // Plus d'Honoraires (14 déc. 2026, Jules : « dans le dashboard enlève honoraires ») ; leur calcul et leur détail
@@ -359,17 +397,20 @@ function Chiffres({ transactions, onDeal }) {
     // Projets en cours à la place de l'objectif et des deals (14 déc. 2026, Jules : « plutôt projets en cours, on a le compte, et
     // un tableau avec une colonne nom, une leader, une co-leader, et à droite deal, le nom du truc ») : le compte des deals ni
     // finalisés ni arrêtés, et au clic leur tableau. L'objectif reste dans sa fenêtre (question à confirmer) et sur Objectifs.
-    { label: "Projets en cours", valeur: t ? t.en_cours.nombre : attente, sous: t ? (tr.tableau?.chiffres?.reussite?.taux != null ? `${Math.round(tr.tableau.chiffres.reussite.taux * 100)} % vont à l'acte après la LOI` : "en cours") : "en cours",
-      aide: "Voir les projets en cours : leader, co-leader et deal", ouvrir: () => t && setProjets(true) },
+    // Le chiffre seul, sans la part qui va à l'acte (17 déc. 2026, Jules) ; le graphique de chaque case sur sa moitié droite,
+    // jusqu'au bord, sur le mois glissant (30 jours, aujourd'hui à droite : plus de vide pour les jours à venir), cumulé pour
+    // les fiches et les présentations.
+    { label: "Projets en cours", valeur: t ? dossiersVus.length : attente,
+      aide: "Voir les projets en cours : leader, co-leader et deal", ouvrir: () => t && setProjets(true), graphe: t ? enCoursGlissant(dossiersVus) : null },
     // La Mémoire plutôt que Statistiques (13 déc. 2026, Jules : « on va faire un truc de statistiques avancées de toute façon »).
-    // « Cette semaine » seul, la courbe des jours à droite (13 déc. 2026, Jules : « plus de "0 la précédente" »).
-    { label: "Fiches reçues", valeur: f ? f.cette_semaine : "…", sous: "cette semaine", courbe: f?.par_jour, places: 7,
+    { label: "Fiches reçues", valeur: fichesVues ? fichesVues.cette_semaine : "…", sous: "cette semaine", graphe: cumule(c?.fiches_mois?.[qui === "moi" ? "moi" : "equipe"]),
       aide: "Les fiches reçues, dans la Mémoire", ouvrir: () => navigate(createPageUrl("MemoireKlocka")) },
-    { label: "Présentations", valeur: p ? p.fait : "…",
-      sous: p?.equipe ? "l'équipe, cette semaine" : "cette semaine", courbe: p?.par_jour, places: 7,
+    { label: "Présentations", valeur: presVues ? presVues.fait : "…", sous: "cette semaine", graphe: cumule(c?.presentations_mois?.[qui === "moi" && presMoi ? "moi" : "equipe"]),
       aide: "Les projets présentés depuis lundi : le chiffre de la semaine", ouvrir: () => navigate(createPageUrl("Objectifs")),
-      reglage: p?.ajustable ? <Fleches fait={p.fait} /> : null },
+      reglage: qui === "moi" && presVues?.ajustable ? <Fleches fait={presVues.fait} /> : null },
   ];
+  // La bande en haut, revenue le 17 déc. 2026 (Jules : « reviens à l'ancienne version : les chiffres en haut, le kanban
+  // dessous, Nos clients en dessous ; c'est plus simple ») ; la colonne de cartes Moi / Équipe essayée le même jour est retirée.
   return (
     <>
       <Bande cases={cases} />
@@ -382,96 +423,89 @@ function Chiffres({ transactions, onDeal }) {
   );
 }
 
-/** Le kanban des deals (12 déc. 2026, Jules : « à la place de Maintenant, le kanban ») : celui du Suivi, en compact. */
-// Le grand écran (13 déc. 2026, Jules : « un bouton grand écran en haut à droite du kanban, pour l'ouvrir en grand
-// directement ») : la même fenêtre que « Voir tous les deals », chaque colonne en entier.
-function Deals({ transactions, onDeal }) {
+/** Les deals de la Vue d'ensemble (12 déc. 2026, Jules : « à la place de Maintenant, le kanban »). Le 17 déc. 2026, après
+ * plusieurs essais, revenu à l'ancienne version (kanban compact en colonnes, ou Tableau), sans le grand écran. */
+function Deals({ transactions, onDeal, qui = "equipe" }) {
   const { data, isLoading } = transactions;
-  const [grand, setGrand] = useState(false);
+  const { data: chiffres } = useChiffresEquipe();
+  // Kanban ou Tableau, le choix gardé d'une visite à l'autre. Le Kanban est en couloirs depuis le 17 déc. 2026 (Jules : « le
+  // truc couloir dans le Kanban ; Tableau, le tableau actuel ; enlève le grand écran, ça sert à rien »).
+  const [vue, setVue] = useState(() => { try { return localStorage.getItem("dashboard-deals-vue") === "tableau" ? "tableau" : "kanban"; } catch { return "kanban"; } });
+  const choisir = (v) => { setVue(v); try { localStorage.setItem("dashboard-deals-vue", v); } catch { /* navigation privée */ } };
+  const [annee, setAnnee] = useState(null);
+  const [etat, setEtat] = useState("en_cours");
   const pret = data && data.configure !== false;
-  const cartes = data?.cartes || [];
-  // Les cinq étapes seulement : « Sans statut » reste dans le Suivi, où se range un deal mal saisi.
-  const colonnes = data?.etapes || [];
+  // Moi : seulement les deals où je suis dans « Suivi par » (17 déc. 2026, Jules : « ça vaut aussi pour les transactions »).
+  const cartes = qui === "moi" ? sontAMoi(data?.cartes || [], chiffres?.mes_noms) : data?.cartes || [];
+  const ouvrir = (c) => onDeal(`${c.objet}:${c.id}`);
+  // Le kanban montre ce que montre le tableau (17 déc. 2026, Jules) : les cartes de l'état et de l'année choisis, et les
+  // colonnes de cet état (en cours : les étapes jusqu'au compromis ; finalisées : Finalisée ; abandonnées : les arrêts).
+  const cartesKanban = cartes.filter((c) => etatTransaction(c) === etat && (!annee || c.annee === annee));
+  const colonnesKanban = [...(data?.etapes || []), ...(data?.arrets || [])].filter((col) => etatTransaction({ statut: col.cle }) === etat);
+  const totauxKanban = Object.fromEntries(colonnesKanban.map((col) => {
+    const l = cartesKanban.filter((c) => (c.statut || "sans") === col.cle);
+    return [col.cle, { nombre: l.length, honoraires: l.reduce((t, c) => t + (c.honoraires || 0), 0) }];
+  }));
   return (
     <section className="flex flex-col" aria-label="Les deals">
       {pret && (
-        <div className="mb-2 flex justify-end">
-          <button type="button" onClick={() => setGrand(true)} className="k-pastille-ronde inline-flex items-center gap-1.5" title="Ouvrir le kanban en grand"><Maximize2 className="h-3.5 w-3.5" />Grand écran</button>
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          {/* Les années sur la même ligne que Kanban / Tableau, sans capsule autour (16 déc. 2026, Jules). */}
+          {/* Plus de « Toutes » (16 déc. 2026, Jules) : sans année choisie, tout se voit ; un second clic sur l'année la retire. */}
+          {/* L'état et l'année sur les deux vues, Kanban et Tableau : seule la vue change (17 déc. 2026, Jules). */}
+          <ChoixSimple label="État des transactions" choix={ETATS_TRANSACTION} valeur={etat} onChoisir={setEtat} />
+          <span aria-hidden className="mx-1 h-5 w-px bg-trait" />
+          <ChoixSimple label="Année des transactions" choix={anneesDe(cartes).map((y) => [y, String(y)])} valeur={annee} onChoisir={(y) => setAnnee((a) => (a === y ? null : y))} />
+          <span className="flex-1" />
+          <ChoixSimple label="Vue des deals" choix={[["kanban", "Kanban"], ["tableau", "Tableau"]]} valeur={vue} onChoisir={choisir} />
         </div>
       )}
       {isLoading && !data ? <p className="m-0 py-6 text-[14px] text-ardoise">Lecture des transactions dans Twenty…</p>
         : !data || data.configure === false ? <p className="m-0 py-6 text-[14px] text-ardoise">Twenty ne répond pas : les deals ne se lisent pas.</p>
-        : <TableauTransactions compact colonnes={colonnes} cartes={cartes} parColonne={data.totaux?.par_colonne || {}} survol={null} zone={() => ({})} onGlisser={() => {}}
-            onOuvrir={(c) => onDeal(`${c.objet}:${c.id}`)} onNouvelle={() => {}} />}
-      {grand && pret && (
-        <Fenetre plein titre="Les deals en cours" sous={`${data.totaux?.en_cours?.nombre ?? cartes.length} deals en cours · toutes les étapes, chaque colonne en entier`} onFermer={() => setGrand(false)}>
-          <TableauTransactions compact entier colonnes={colonnes} cartes={cartes} parColonne={data.totaux?.par_colonne || {}} survol={null} zone={() => ({})} onGlisser={() => {}}
-            onOuvrir={(c) => { setGrand(false); onDeal(`${c.objet}:${c.id}`); }} onNouvelle={() => {}} />
-        </Fenetre>
-      )}
+        : vue === "tableau" ? <ListeTransactions annee={annee} etat={etat} cartes={cartes} onOuvrir={ouvrir} />
+        // Le kanban en colonnes, comme avant (17 déc. 2026, Jules : « reviens à l'ancienne version ») : deux cartes par
+        // colonne, la suite en faisant défiler la colonne ; les couloirs restent sur la planche /PlancheTransactions.
+        : <TableauTransactions compact colonnes={colonnesKanban} cartes={cartesKanban} parColonne={totauxKanban} survol={null} zone={() => ({})} onGlisser={() => {}}
+            onOuvrir={ouvrir} onNouvelle={() => {}} />}
     </section>
   );
 }
 
-/**
- * Nos clients (13 déc. 2026, Jules : « pas Clients à servir : Nos clients ; des sortes de documents, des cartes plus en
- * hauteur qu'en largeur, cinq par ligne ; un clic, et on est dans sa fiche, directement sur Stratégie »). Les clients en
- * cours de Twenty ; la carte montre, comme la première page d'un document, le résumé de son appel de stratégie.
- */
 // « Bruno THIRIET » → « Bruno Thiriet » : Twenty garde souvent le nom en capitales.
 const nomPropre = (nom) => String(nom || "").split(/(\s+|-)/).map((m) => (m.length > 1 && m === m.toUpperCase() && /[A-ZÀ-Ý]/.test(m) ? m[0] + m.slice(1).toLowerCase() : m)).join("");
 
-// Leur tête (13 déc. 2026, Jules : « qu'il y ait leur tête à chaque fois ») : la photo que Klocka a en base, sinon les
-// initiales sur le halo, comme la tête des cartes du CRM.
-function TeteClient({ photo, nom, taille = "h-12 w-12 text-[16px]" }) {
-  const [ratee, setRatee] = useState(null);
-  return (
-    <span className={`grid flex-none place-items-center overflow-hidden rounded-full font-[family-name:var(--k-police-titre)] text-encre ring-1 ring-encre/10 ${taille}`}
-      style={{ background: "linear-gradient(145deg, rgb(var(--k-halo-rgb) / 1), rgb(var(--k-halo-rgb) / 0.35))" }}>
-      {photo && ratee !== photo ? <img src={photo} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setRatee(photo)} className="h-full w-full object-cover" /> : initialesDe(nom)}
-    </span>
-  );
-}
 
+/**
+ * Nos clients (13 déc. 2026, Jules : « pas Clients à servir : Nos clients ; des cartes plus en hauteur qu'en largeur, cinq
+ * par ligne ; un clic, et on est dans sa fiche »). Les clients en cours de Twenty. Retirés puis remis le 17 déc. 2026 (Jules :
+ * « reviens à l'ancienne version, et en dessous Nos clients »). La carte, plus petite depuis le 16 déc. (Jules : « pas
+ * besoin de la tête ni de "Stratégie 12 décembre" ; son nom, son budget, un petit résumé ») : le nom et le statut, le budget
+ * et la ville, trois lignes de résumé (sa stratégie, sinon l'information du CRM), qui le suit.
+ */
 function CarteClient({ c, onOuvrir }) {
-  const st = c.strategie;
   const nom = nomPropre(c.nom);
+  const resume = c.strategie?.resume || c.information || "";
   return (
-    <button type="button" onClick={onOuvrir} title={st ? "Ouvrir sa stratégie" : "Ouvrir sa fiche"}
-      className="group flex aspect-[3/4] min-w-0 flex-col overflow-hidden rounded-[18px] bg-ctl p-4 text-left transition-[background-color,transform] duration-200 hover:-translate-y-0.5 hover:bg-seg-on max-md:aspect-auto max-md:min-h-[240px]">
+    <button type="button" onClick={onOuvrir} title="Ouvrir sa fiche"
+      className="group flex min-w-0 flex-col rounded-[18px] bg-carte p-4 text-left transition-[background-color,transform] duration-200 hover:-translate-y-0.5 hover:bg-carte-survol">
       <span className="flex items-start justify-between gap-2">
-        <TeteClient photo={c.photo} nom={nom} />
-        {c.statut && <span className="mt-1 max-w-[60%] truncate rounded-full bg-encre/[0.06] px-2.5 py-1 text-[11.5px] text-craie">{c.statut}</span>}
+        <span className="line-clamp-2 text-[16px] font-medium leading-[1.25] text-encre">{nom}</span>
+        {c.statut && <span className="max-w-[50%] flex-none truncate rounded-full bg-encre/[0.06] px-2.5 py-0.5 text-[11.5px] text-craie">{c.statut}</span>}
       </span>
-      <span className="mt-3 line-clamp-2 text-[16px] font-medium leading-[1.25] text-encre">{nom}</span>
       {(c.budget || c.lieu) && (
         <span className="mt-1 flex min-w-0 items-baseline gap-1.5">
           {c.budget ? <span className="flex-none font-[family-name:var(--k-police-titre)] text-[15px] text-encre">{kEuros(c.budget)}</span> : null}
           {c.lieu && <span className="truncate text-[12.5px] text-brume">{c.budget ? "· " : ""}{c.lieu}</span>}
         </span>
       )}
-      <span className="mt-3 flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
-        {st?.resume ? (
-          <span className="line-clamp-5 text-[12.5px] leading-[1.5] text-ardoise">{st.resume}</span>
-        ) : c.information ? (
-          <span className="line-clamp-4 text-[12.5px] leading-[1.5] text-brume">{c.information}</span>
-        ) : (
-          // Une page encore blanche : quelques lignes grisées.
-          [88, 72, 80].map((w) => <span key={w} className="h-[7px] flex-none rounded-full bg-encre/[0.06]" style={{ width: `${w}%` }} />)
-        )}
-      </span>
-      <span className="mt-3 flex items-center justify-between gap-2 border-t border-trait pt-3">
-        <span className={`truncate text-[12px] ${st ? "text-ardoise" : "text-brume"}`}>
-          {st ? `Stratégie · ${jourCourt(st.le)}` : "Stratégie à définir"}{st?.exemple && <span className="text-alerte"> · Exemple</span>}
+      <span className={`mt-3 line-clamp-3 h-[56px] text-[12.5px] leading-[1.5] ${resume ? "text-ardoise" : "text-brume"}`}>{resume || "Pas encore de résumé."}</span>
+      {c.suivi_par.length > 0 && (
+        <span className="mt-3 flex -space-x-1.5" title={`Suivi par ${c.suivi_par.join(", ")}`}>
+          {c.suivi_par.slice(0, 3).map((q) => (
+            <span key={q} className="grid h-6 w-6 place-items-center rounded-full bg-relief text-[9.5px] font-semibold text-craie ring-2 ring-ctl transition-[box-shadow] group-hover:ring-seg-on">{initialesDe(q)}</span>
+          ))}
         </span>
-        {c.suivi_par.length > 0 && (
-          <span className="flex flex-none -space-x-1.5" title={`Suivi par ${c.suivi_par.join(", ")}`}>
-            {c.suivi_par.slice(0, 3).map((q) => (
-              <span key={q} className="grid h-6 w-6 place-items-center rounded-full bg-relief text-[9.5px] font-semibold text-craie ring-2 ring-ctl transition-[box-shadow] group-hover:ring-seg-on">{initialesDe(q)}</span>
-            ))}
-          </span>
-        )}
-      </span>
+      )}
     </button>
   );
 }
@@ -484,7 +518,7 @@ function NosClients() {
     <section className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="k-section-titre m-0">Nos clients</h2>
-        <button type="button" onClick={() => navigate("/CRM?t=clients")} className="inline-flex items-center gap-1 text-[13px] text-ardoise transition-colors hover:text-encre" style={TRANSPARENT}>
+        <button type="button" onClick={() => navigate(`${createPageUrl("DashboardEquipe")}?vue=clients`)} className="inline-flex items-center gap-1 text-[13px] text-ardoise transition-colors hover:text-encre" style={TRANSPARENT}>
           Tous les clients<ArrowRight className="h-3.5 w-3.5" />
         </button>
       </div>
@@ -493,7 +527,7 @@ function NosClients() {
       {data?.ok && data.twenty !== false && !clients.length && <p className="m-0 py-4 text-[14px] text-ardoise">Aucun client en cours dans Twenty.</p>}
       {clients.length > 0 && (
         <div className="grid grid-cols-5 gap-3 max-xl:grid-cols-4 max-lg:grid-cols-3 max-md:grid-cols-2 max-[480px]:grid-cols-1">
-          {clients.map((c) => <CarteClient key={c.id} c={c} onOuvrir={() => ouvrirFiche(c.cle, { nom: c.nom, crm: { objet: "clients", id: c.id }, onglet: "strategie" })} />)}
+          {clients.map((c) => <CarteClient key={c.id} c={c} onOuvrir={() => ouvrirFiche(c.cle, { nom: c.nom, crm: { objet: "clients", id: c.id }, onglet: "resume" })} />)}
         </div>
       )}
     </section>
@@ -702,6 +736,8 @@ function PaliersObjectif({ d, onChanger, onFermer }) {
 }
 
 /** La question de la première arrivée, et celle qu'on rouvre avec « Changer ». */
+const AUTO_OBJECTIF = false;
+
 function QuestionObjectif({ d, onFermer }) {
   const moi = d.moi;
   const queryClient = useQueryClient();
@@ -769,6 +805,7 @@ export default function DashboardEquipe() {
   // Les vues en pastilles sous le titre (voir VUES) ; `?vue=` garde le choix dans l'adresse.
   const transactions = useTransactions();
   const user = useUser();
+  const [qui, choisirQui] = useQuiGarde("dashboard-qui");
   const [params, setParams] = useSearchParams();
   // Le menu du Dashboard (13 déc. 2026, Jules : « un menu sous Dashboard et Ruche : Statistiques ; Clients, comme dans la
   // partie Suivi ; Appels, encore comme dans Suivi ») : chaque mot ouvre sa vue dans la page (`?vue=`), aux dessins des
@@ -777,9 +814,14 @@ export default function DashboardEquipe() {
   // Puis (13 déc. 2026, Jules : « juste le titre Dashboard, et en dessous un menu comme dans le simulateur : IA, Graphiques,
   // Revente, Négociation, Paramètres avancés ») : les vues passent en pastilles rondes à icône (`k-pastille-ronde`, celles de
   // SimulateurCadre), sous le titre seul.
-  const VUES = [["", "Vue d'ensemble", LayoutDashboard], ["ruche", "Ruche", Orbit],
+  // Puis (16 déc. 2026, Jules : « le Dashboard, c'est le nouveau CRM de l'équipe ; Twenty, le back-end ») : Vue d'ensemble,
+  // Statistiques, Clients, Agents ; la Ruche en dernier, sa place à trouver ; Appels sort du menu (Suivi > Appels le garde).
+  // L'ordre du 17 déc. 2026 (Jules) : Vue d'ensemble, Clients, Agents, Statistiques, Ruche.
+  const VUES = [["", "Vue d'ensemble", LayoutDashboard],
+    ["clients", "Clients", Users],
+    ...(fermees.includes("Agents") ? [] : [["agents", "Agents", Contact]]),
     ...(fermees.includes("Statistiques") ? [] : [["statistiques", "Statistiques", ChartNoAxesColumnIncreasing]]),
-    ...(fermees.includes("Monitoring") ? [] : [["clients", "Clients", Users], ["appels", "Appels", Phone]])];
+    ["ruche", "Ruche", Orbit]];
   const vue = VUES.some(([k]) => k === params.get("vue")) ? params.get("vue") : "";
   const ruche = vue === "ruche";
   const aller = (v) => setParams(v ? { vue: v } : {}, { replace: true });
@@ -793,30 +835,45 @@ export default function DashboardEquipe() {
   const [plusTard, setPlusTard] = useState(() => { try { return sessionStorage.getItem(PLUS_TARD) === "1"; } catch { return false; } });
   // Le tour du jour d'abord (13 déc. 2026) : la question attend qu'il soit fermé, pour ne pas empiler deux fenêtres.
   const tourOuvert = useTourOuvert();
-  const aConfirmer = !!mien.data?.moi && !mien.data.moi.confirme && !plusTard && !tourOuvert;
+  // Plus de question d'office à l'arrivée (16 déc. 2026, Jules : « enlève le truc, quel est ton objectif de commission ? ») :
+  // elle ne s'ouvre plus que par « Changer ». Remettre AUTO_OBJECTIF à true pour la faire revenir.
+  const aConfirmer = AUTO_OBJECTIF && !!mien.data?.moi && !mien.data.moi.confirme && !plusTard && !tourOuvert;
   const fermerQuestion = () => { setQuestion(false); setPlusTard(true); try { sessionStorage.setItem(PLUS_TARD, "1"); } catch { /* rien */ } };
-  const titre = (
-    <div className="flex min-w-0 flex-col items-center gap-4">
-      <h1 className="k-titre-page m-0">Dashboard</h1>
-      <div role="tablist" aria-label="Les vues du Dashboard" className="flex max-w-full items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {VUES.map(([k, mot, Icone]) => (
-          <button key={k} type="button" role="tab" aria-selected={k === vue} onClick={() => aller(k)} className="k-pastille-ronde flex-none">
-            <Icone strokeWidth={2.4} />{mot}
-          </button>
-        ))}
-      </div>
+  const menu = (
+    <div role="tablist" aria-label="Les vues du Dashboard" className="flex max-w-full items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      {VUES.map(([k, mot, Icone]) => (
+        <button key={k} type="button" role="tab" aria-selected={k === vue} onClick={() => aller(k)} className="k-pastille-ronde flex-none">
+          <Icone strokeWidth={2.4} />{mot}
+        </button>
+      ))}
     </div>
   );
+  // Sur la Ruche, le titre et le menu restent l'un sous l'autre, dans son en-tête.
+  // Le titre suit la vue (17 déc. 2026, Jules : « Vue d'ensemble, c'est Dashboard ; Clients, Mes clients ; Agents, Mes
+  // agents ; Statistiques, Statistiques »).
+  const TITRES = { "": "Dashboard", clients: "Mes clients", agents: "Mes agents", statistiques: "Statistiques", ruche: "Ruche" };
+  const titre = (
+    <div className="flex min-w-0 flex-col items-center gap-4">
+      <h1 className="k-titre-page m-0">{TITRES[vue] || "Dashboard"}</h1>
+      {menu}
+    </div>
+  );
+  const aGauche = vue === "clients" || vue === "agents";
+  const entete = <header className="mb-2 flex justify-center">{titre}</header>;
   return (
-    <div className={`mx-auto flex w-full flex-col gap-9 px-6 py-6 max-md:gap-7 max-md:px-4 ${ruche ? "" : vue ? "k-cartes-dashboard max-w-[1500px]" : "max-w-[1200px]"}`}>
+    <div className={`mx-auto flex w-full flex-col gap-9 px-6 py-6 max-md:gap-7 max-md:px-4 ${ruche || vue === "clients" || vue === "agents" ? "" : vue ? "k-cartes-dashboard max-w-[1500px]" : "max-w-[1200px]"}`}>
       {/* Sur la Ruche, le titre et ses pastilles passent dans son en-tête, entre qui est là et les commandes. */}
-      {!ruche && titre}
+      {/* Le titre au centre et le menu dessous, sur toutes les vues (17 déc. 2026, Jules). */}
+      {/* Sur Clients et Agents, le titre et le menu passent au milieu de la partie de gauche (17 déc. 2026, Jules). */}
+      {!ruche && !aGauche && <header className="flex justify-center">{titre}</header>}
       {vue === "statistiques" && <Statistiques integre />}
-      {vue === "clients" && <SuiviSimulateur integre />}
-      {vue === "appels" && <SuiviAppels integre />}
+      {/* La vue Clients de la planche (17 déc. 2026) : toute la largeur ; un clic ouvre la fiche, ses champs modifiables. */}
+      {vue === "clients" && <VueClients entete={entete} alignerSur='[aria-label="Les vues du Dashboard"]' activite={!fermees.includes("Monitoring")} onOuvrir={(c) => ouvrirFiche(c.cle, { nom: c.nom, crm: { objet: "clients", id: c.id }, onglet: "resume" })} />}
+      {vue === "agents" && <Agents integre entete={entete} alignerSur='[aria-label="Les vues du Dashboard"]' />}
       {ruche ? <Ruche titre={titre} /> : vue ? null : <>
-        <Chiffres transactions={transactions} onDeal={setDeal} />
-        <Deals transactions={transactions} onDeal={setDeal} />
+        <div className="-mb-5 flex justify-end"><ChoixQui qui={qui} onQui={choisirQui} /></div>
+        <Chiffres transactions={transactions} onDeal={setDeal} qui={qui} />
+        <Deals transactions={transactions} onDeal={setDeal} qui={qui} />
         <NosClients />
       </>}
       {/* La fiche d'un client, ouverte d'un clic sur sa carte (sur l'onglet Stratégie). */}

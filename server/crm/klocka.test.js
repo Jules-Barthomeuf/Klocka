@@ -104,3 +104,24 @@ test('les agents préférés en ids de Twenty, les miens d\'abord ; un agent de 
   assert.deepEqual(await favorisTwenty('nora@klocka.immo', { requete }), ['tw-lea', 'tw-marc', 'tw-alexis']);
   assert.equal(appels, 1);
 });
+
+test("la fiche d'un agent du carnet retrouve sa ligne du CRM par son mail, puis ne recherche plus avant sept jours", async () => {
+  const { Records } = await import('../db.js');
+  const { relierAgentAuCrm } = await import('./klocka.js');
+  const a = Records.create('AgentImmo', { prenom: 'Inès', nom_famille: 'Roux', nom: 'Inès Roux', emails: ['ines@cabinet.fr'] });
+  let lectures = 0;
+  const requete = async () => { lectures += 1; return { data: { agentImmobilierListe: [{ id: 'tw-ines', name: 'Roux', prenom: 'Inès', eMail: { primaryEmail: 'ines@cabinet.fr' } }] } }; };
+  assert.equal(await relierAgentAuCrm(a.id, { requete }), 'tw-ines');
+  assert.equal(Records.get('AgentImmo', a.id).twenty_id, 'tw-ines');
+  assert.equal(await relierAgentAuCrm(a.id, { requete }), 'tw-ines');
+  assert.equal(lectures, 1);
+
+  const b = Records.create('AgentImmo', { nom: 'Marc Blanc', emails: ['marc@blanc.fr'] });
+  const vide = async () => { lectures += 1; return { data: { agentImmobilierListe: [] } }; };
+  const t0 = Date.parse('2026-12-16T10:00:00Z');
+  assert.equal(await relierAgentAuCrm(b.id, { requete: vide, maintenant: t0 }), null);
+  assert.equal(await relierAgentAuCrm(b.id, { requete: vide, maintenant: t0 + 86400000 }), null);
+  assert.equal(lectures, 2);
+  assert.equal(await relierAgentAuCrm(b.id, { requete: vide, maintenant: t0 + 8 * 86400000 }), null);
+  assert.equal(lectures, 3);
+});

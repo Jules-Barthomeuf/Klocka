@@ -598,6 +598,8 @@ export function monterFicheDossier(app) {
   app.get('/api/fiche-dossier/fiche', wrap(async (req, res) => {
     const user = equipe(req, res); if (!user) return;
     const m = await M();
+    // Un agent du carnet sans sa ligne du CRM la cherche d'abord (16 déc. 2026) : sa fiche a alors ses champs modifiables.
+    if (/^agent:/.test(String(req.query.cle || ''))) await (await import('../crm/klocka.js')).relierAgentAuCrm(String(req.query.cle).slice(6)).catch((e) => console.error('[fiche] relier au CRM', e?.message || e));
     // La clé qui fait foi (25 nov. 2026, Jules : « une seule fiche par bien, la même dans l'assistant et le CRM »).
     const cle = (await import('../fiche-dossier/une-cle.js')).cleUnique(req.query.cle);
     // Une fiche du CRM ouverte d'un clic sur son nom (22 nov. 2026, Jules) : sa fiche de Klocka prend ce nom, au même format.

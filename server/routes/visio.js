@@ -80,6 +80,21 @@ export function monterVisio(app) {
     try { fiche = await (await import('../visio/gemini-fiche.js')).remplirDepuisRendezVous(r.seance.id, user); } catch (e) { fiche = { ok: false, error: e?.message || 'Lecture impossible.' }; }
     ok(res, { ...r, fiche });
   }));
+  // Depuis Google Drive (17 déc. 2026) : la liste des comptes rendus d'un choix, puis chaque fichier, un à un.
+  app.post('/api/rendez-vous/drive/liste', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const r = await (await G()).listeDuDrive(user, req.body?.selection);
+    if (!r.ok) return refus(res, r);
+    ok(res, r);
+  }));
+  app.post('/api/rendez-vous/drive/fichier', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const r = await (await G()).importerDuDrive(user, { drive_id: req.body?.drive_id, nom: req.body?.nom });
+    if (!r.ok) return refus(res, r);
+    let fiche = null;
+    if (!r.deja) { try { fiche = await (await import('../visio/gemini-fiche.js')).remplirDepuisRendezVous(r.seance.id, user); } catch (e) { fiche = { ok: false, error: e?.message || 'Lecture impossible.' }; } }
+    ok(res, { ...r, fiche });
+  }));
   // La transcription complète (12 déc. 2026, Jules : « dans la fiche après l'appel, il doit aussi y avoir le transcript
   // complet ») : toutes les répliques de la séance, lues à la demande par la fiche du panneau (la vue n'en donne que le nombre).
   app.get('/api/visio/seances/:id/transcription', wrap(async (req, res) => {

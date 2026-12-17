@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, FileText, Loader2, Search, Upload, X } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { ouvrirFiche } from "@/lib/fiche-dossier";
+import { ouvrirGoogleDrive } from "@/components/ui/ajout-fichier";
 
 // Les rendez-vous de l'équipe dans Mes clients (17 déc. 2026, Jules : « un truc sur la plateforme pour avoir accès à
 // toutes les transcriptions des rendez-vous : le résumé d'une présentation, le projet immobilier… comme les notes de
@@ -34,18 +35,23 @@ export function CarteRendezVous() {
   const mots = sansAccents(q).split(/\s+/).filter(Boolean);
   const vus = tous.filter((r) => !mots.length || mots.every((m) => sansAccents([r.client, r.titre, r.sorte, r.accroche, r.resume].join(" ")).includes(m)));
 
+  // Un à un, l'avancée à l'écran : des fichiers de l'ordinateur (`File`) ou du Drive (`{ drive_id, nom }`).
   const importer = async (fichiers) => {
-    const l = [...(fichiers || [])].filter((f) => /\.(pdf|docx|txt|md)$/i.test(f.name));
+    const l = [...(fichiers || [])].filter((f) => f.drive_id || /\.(pdf|docx|txt|md)$/i.test(f.name));
     if (!l.length) return;
     const etat = { fait: 0, total: l.length, nouveaux: 0, deja: 0, fiches: 0, erreurs: [] };
     setEnvoi({ ...etat });
     for (const f of l) {
       try {
-        if (f.size > 15_000_000) throw new Error(`${f.name} : trop lourd.`);
-        const r = await base44.request("POST", "/api/rendez-vous/import", { body: { nom: f.name, contenu: await enBase64(f) } });
+        let r;
+        if (f.drive_id) r = await base44.request("POST", "/api/rendez-vous/drive/fichier", { body: { drive_id: f.drive_id, nom: f.nom } });
+        else {
+          if (f.size > 15_000_000) throw new Error(`${f.name} : trop lourd.`);
+          r = await base44.request("POST", "/api/rendez-vous/import", { body: { nom: f.name, contenu: await enBase64(f) } });
+        }
         if (r.deja) etat.deja += 1; else etat.nouveaux += 1;
         if (r.fiche?.fait) etat.fiches += 1;
-      } catch (e) { etat.erreurs.push(e?.message || f.name); }
+      } catch (e) { etat.erreurs.push(e?.message || f.name || f.nom); }
       etat.fait += 1;
       setEnvoi({ ...etat });
     }
@@ -54,19 +60,40 @@ export function CarteRendezVous() {
     qc.invalidateQueries({ queryKey: ["fiche-dossier"] });
   };
 
+  // « Importer » ouvre Google Drive (17 déc. 2026, Jules : « ça me redirige vers le Drive, je sélectionne ce que je veux
+  // et ça les remplit ») : un dossier (« Meet Recordings ») ou des fichiers ; le serveur garde les comptes rendus, saute
+  // ceux déjà importés. Sans compte Google ou si le sélecteur ne s'ouvre pas, les fichiers de l'ordinateur.
+  const [lecture, setLecture] = useState(false);
+  const depuisDrive = async () => {
+    let choisis;
+    try { choisis = await ouvrirGoogleDrive({ multiple: true, dossiers: true }); } catch { choisis = null; }
+    if (choisis === null) { entree.current?.click(); return; }
+    if (!choisis.length) return;
+    setLecture(true);
+    try {
+      const r = await base44.request("POST", "/api/rendez-vous/drive/liste", { body: { selection: choisis } });
+      const nouveaux = (r.fichiers || []).filter((f) => !f.deja);
+      if (!nouveaux.length) { setEnvoi({ fait: 0, total: 0, nouveaux: 0, deja: (r.fichiers || []).length, fiches: 0, erreurs: (r.fichiers || []).length ? [] : ["Aucun compte rendu de Gemini dans ce choix."] }); return; }
+      setLecture(false);
+      await importer(nouveaux);
+    } catch (e) { setEnvoi({ fait: 0, total: 0, nouveaux: 0, deja: 0, fiches: 0, erreurs: [e?.message || "Drive illisible."] }); }
+    finally { setLecture(false); }
+  };
+
   return (
     <div className="flex flex-col rounded-[18px] bg-carte p-4"
       onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); importer(e.dataTransfer.files); }}>
       <div className="flex items-center justify-between gap-2">
         <h3 className="m-0 text-[17px] font-normal leading-6 text-ardoise">Rendez-vous{tous.length ? <span className="text-brume"> · {tous.length}</span> : null}</h3>
-        <button type="button" onClick={() => entree.current?.click()} disabled={envoi && envoi.fait < envoi.total}
+        <button type="button" onClick={depuisDrive} disabled={lecture || (envoi && envoi.fait < envoi.total)}
           className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[13px] text-ardoise hover:bg-ctl hover:text-encre disabled:opacity-40" style={{ background: "transparent" }}
-          title="Importer des comptes rendus de Gemini (PDF, Word ou texte), plusieurs à la fois">
-          <Upload className="h-3.5 w-3.5" />Importer
+          title="Choisir dans Google Drive un dossier ou des comptes rendus de Gemini">
+          {lecture ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}Importer
         </button>
         <input ref={entree} type="file" multiple accept=".pdf,.docx,.txt,.md" className="hidden" onChange={(e) => { importer(e.target.files); e.target.value = ""; }} />
       </div>
-      {envoi && (
+      {lecture && <p className="m-0 mt-2 flex items-center gap-2 text-[12.5px] text-ardoise"><Loader2 className="h-3.5 w-3.5 animate-spin" />Lecture du Drive…</p>}
+      {envoi && !lecture && (
         <p className="m-0 mt-2 flex items-center gap-2 text-[12.5px] text-ardoise">
           {envoi.fait < envoi.total ? <><Loader2 className="h-3.5 w-3.5 animate-spin" />Lecture {envoi.fait + 1} sur {envoi.total}…</>
             : <span>{[envoi.nouveaux ? `${envoi.nouveaux} ajouté${envoi.nouveaux > 1 ? "s" : ""}` : null, envoi.deja ? `${envoi.deja} déjà là` : null, envoi.fiches ? `${envoi.fiches} fiche${envoi.fiches > 1 ? "s" : ""} remplie${envoi.fiches > 1 ? "s" : ""}` : null, envoi.erreurs.length ? `${envoi.erreurs.length} illisible${envoi.erreurs.length > 1 ? "s" : ""}` : null].filter(Boolean).join(" · ")}
@@ -81,7 +108,7 @@ export function CarteRendezVous() {
         </label>
       )}
       {isLoading && !data ? <span className="mt-2 text-[13.5px] text-brume">Lecture…</span>
-        : !tous.length ? <span className="mt-2 text-[13.5px] leading-[1.5] text-brume">Aucun rendez-vous gardé. Importez les comptes rendus de Gemini, ou glissez-les ici.</span>
+        : !tous.length ? <span className="mt-2 text-[13.5px] leading-[1.5] text-brume">Aucun rendez-vous gardé. « Importer » ouvre Google Drive : choisissez le dossier des comptes rendus de Gemini (Meet Recordings), ou glissez des fichiers ici.</span>
         : (
           <span className="mt-2 flex flex-col">
             {vus.map((r) => (

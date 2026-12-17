@@ -233,6 +233,55 @@ export async function importerNotes(user, fichier, { clients = null, maintenant 
   return { ok: true, seance: vueRendezVous(s) };
 }
 
+// --- Depuis Google Drive (17 déc. 2026, Jules : « Importer me redirige vers le Drive, je sélectionne ce que je veux et ça
+// les remplit ») : le sélecteur de Google rend des fichiers et des dossiers ; un dossier est lu en entier (sous-dossiers
+// compris), et seuls les comptes rendus y sont gardés (Google Doc, PDF, Word dont le nom dit Gemini ou Transcription :
+// le dossier « Meet Recordings » range aussi les vidéos). Chaque fichier est ensuite importé seul, à la demande de l'écran,
+// qui montre l'avancée. Un fichier du Drive déjà importé ne se retélécharge pas (`drive_id`).
+
+const MIME_DOSSIER = 'application/vnd.google-apps.folder';
+const MIME_LISIBLES = /^(application\/vnd\.google-apps\.document|application\/pdf|application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document|text\/plain)$/;
+export const estCompteRendu = (f, { dans_dossier = false } = {}) => MIME_LISIBLES.test(String(f?.mime || '')) && (!dans_dossier || /gemini|transcri/i.test(String(f?.nom || '')));
+
+/** Le compte Google de la personne, avec le Drive (le sien seulement, comme le « + » partout). */
+export async function compteDrivePropre(user) {
+  const { listAccounts } = await import('../email.js');
+  return (listAccounts(user?.email) || []).find((a) => a.peut_drive)?.id || null;
+}
+
+/** Les comptes rendus d'un choix dans Google Drive, dossiers dépliés, avec ceux déjà importés. */
+export async function listeDuDrive(user, selection = [], { G = null, compte: impose = null } = {}) {
+  const compte = impose || await compteDrivePropre(user);
+  if (!compte) return { ok: false, error: "Aucun compte Google avec le Drive n'est connecté à votre profil." };
+  const D = G || await import('../google-drive.js');
+  const choix = (Array.isArray(selection) ? selection : []).filter((x) => x?.drive_id).slice(0, 300);
+  const fichiers = [];
+  for (const x of choix) {
+    if (x.mime === MIME_DOSSIER) {
+      const c = await D.contenuDossier(compte, String(x.drive_id), { maxFichiers: 1000 });
+      for (const f of c.fichiers) if (estCompteRendu(f, { dans_dossier: true })) fichiers.push({ drive_id: f.drive_id, nom: f.nom, mime: f.mime });
+    } else if (estCompteRendu(x)) fichiers.push({ drive_id: String(x.drive_id), nom: String(x.nom || 'Sans nom'), mime: x.mime });
+  }
+  const vus = new Set(Records.list(ENTITE).map((s) => s.drive_id).filter(Boolean));
+  const uniques = [...new Map(fichiers.map((f) => [f.drive_id, f])).values()];
+  return { ok: true, fichiers: uniques.map((f) => ({ ...f, deja: vus.has(f.drive_id) })) };
+}
+
+/** Un compte rendu du Drive importé : téléchargé (un Google Doc sort en PDF), lu, rangé. */
+export async function importerDuDrive(user, { drive_id, nom = '' } = {}, { G = null, clients = null, compte: impose = null } = {}) {
+  const id = String(drive_id || '');
+  if (!id) return { ok: false, error: 'Fichier inconnu.' };
+  const deja = Records.filter(ENTITE, { drive_id: id })[0];
+  if (deja) return { ok: true, deja: true, seance: vueRendezVous(deja) };
+  const compte = impose || await compteDrivePropre(user);
+  if (!compte) return { ok: false, error: "Aucun compte Google avec le Drive n'est connecté à votre profil." };
+  const D = G || await import('../google-drive.js');
+  const f = await D.telechargerFichier(compte, id, { propre: true });
+  const r = await importerNotes(user, { nom: f.nom || nom, contenu: f.buffer.toString('base64') }, { clients });
+  if (r.ok && r.seance?.id) Records.update(ENTITE, r.seance.id, { drive_id: id });
+  return r;
+}
+
 /** Pure : une date et une heure de Paris (« 2026-12-16 », « 10:30 ») en instant, quel que soit le fuseau du serveur. */
 export function heureDeParis(date, heure) {
   const brut = Date.parse(`${date}T${heure}:00Z`);

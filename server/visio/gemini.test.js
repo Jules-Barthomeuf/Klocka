@@ -105,3 +105,29 @@ test('heureDeParis : 10:30 à Paris en hiver = 09:30 UTC, en été = 08:30 UTC',
   assert.equal(heureDeParis('2026-12-16', '10:30').toISOString(), '2026-12-16T09:30:00.000Z');
   assert.equal(heureDeParis('2026-07-01', '10:30').toISOString(), '2026-07-01T08:30:00.000Z');
 });
+
+test('listeDuDrive et importerDuDrive : un dossier déplié, les comptes rendus seuls, un fichier importé une fois', async () => {
+  const { listeDuDrive, importerDuDrive, estCompteRendu } = await import('./gemini.js');
+  const DOC = 'application/vnd.google-apps.document';
+  assert.equal(estCompteRendu({ nom: 'Visio - Notes de Gemini', mime: DOC }, { dans_dossier: true }), true);
+  assert.equal(estCompteRendu({ nom: 'Visio.mp4', mime: 'video/mp4' }), false);
+  assert.equal(estCompteRendu({ nom: 'Devis', mime: 'application/pdf' }, { dans_dossier: true }), false);
+  const id = `essai-drive-${Date.now()}`;
+  let telecharges = 0;
+  const G = {
+    contenuDossier: async () => ({ fichiers: [{ drive_id: id, nom: 'Alice TESTARD - Présentation de projets - Notes de Gemini', mime: DOC }, { drive_id: 'v', nom: 'Alice.mp4', mime: 'video/mp4' }] }),
+    telechargerFichier: async () => { telecharges += 1; return { nom: '2027-01-09 09h00 - Zoé ESSAIDRIVE - Visio avec Klocka - Notes de Gemini.txt', buffer: Buffer.from(`Zoé ESSAIDRIVE - Visio avec Klocka\njanv. 9, 2027\nInvité zoe@exemple.fr\nRésumé\nProfil validé\nDécisions\n● Mandat simple Il a été décidé de signer.\nZoé ESSAIDRIVE - Visio avec Klocka - Transcription\n00:00:00\nPaul Exemple: Bonjour.\nZoé ESSAIDRIVE: Bonjour.\nTranscription terminée après 00:10:00`) }; },
+  };
+  const l = await listeDuDrive(null, [{ drive_id: 'dossier', mime: 'application/vnd.google-apps.folder' }], { G, compte: 'moi' });
+  assert.deepEqual(l.fichiers.map((f) => [f.drive_id, f.deja]), [[id, false]]);
+  const r = await importerDuDrive(null, { drive_id: id }, { G, compte: 'moi', clients: [] });
+  assert.equal(r.ok, true);
+  assert.equal(r.seance.client, 'Zoé ESSAIDRIVE');
+  // Hors de la liste des rendez-vous de l'équipe (un essai), gardé en base.
+  const { Records } = await import('../db.js');
+  Records.update('SeanceVisio', r.seance.id, { essai: true });
+  const r2 = await importerDuDrive(null, { drive_id: id }, { G, compte: 'moi', clients: [] });
+  assert.equal(r2.deja, true);
+  assert.equal(telecharges, 1);
+  assert.equal((await listeDuDrive(null, [{ drive_id: 'dossier', mime: 'application/vnd.google-apps.folder' }], { G, compte: 'moi' })).fichiers[0].deja, true);
+});

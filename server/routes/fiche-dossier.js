@@ -789,6 +789,20 @@ export function monterFicheDossier(app) {
     if (!(await gerant(req, res))) return;
     ok(res, (await I()).etatImport());
   }));
+  // Le Drive des clients dans leur historique (17 déc. 2026, Jules) : l'aperçu, puis l'import ; sans IA.
+  const DC = () => import('../fiche-dossier/drive-clients.js');
+  app.get('/api/fiche-dossier/import/drive-clients', wrap(async (req, res) => {
+    if (!(await gerant(req, res))) return;
+    ok(res, { etat: (await DC()).etat() });
+  }));
+  app.post('/api/fiche-dossier/import/drive-clients/apercu', wrap(async (req, res) => {
+    const user = await gerant(req, res); if (!user) return;
+    ok(res, { etat: (await DC()).lancerApercu(req.body?.dossier || 'Clients', user) });
+  }));
+  app.post('/api/fiche-dossier/import/drive-clients/importer', wrap(async (req, res) => {
+    const user = await gerant(req, res); if (!user) return;
+    try { ok(res, { etat: (await DC()).lancerImport(user) }); } catch (e) { res.status(e.status || 500).json({ error: e.message }); }
+  }));
   app.post('/api/fiche-dossier/import/squelette', wrap(async (req, res) => {
     if (!(await gerant(req, res))) return;
     const m = await I();

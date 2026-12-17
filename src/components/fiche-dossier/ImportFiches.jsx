@@ -170,6 +170,7 @@ export default function ImportFiches() {
         <Etape n={4} titre="Les appels du mode appel" note="Une lecture par agent, les plus récemment appelés d'abord : tous ses appels où l'on a parlé (résumé, notes, transcription) refont le résumé de sa fiche et nourrissent les biens cités ; chaque appel a sa ligne datée dans l'historique. Un appel n'est lu qu'une fois ; ensuite, chaque appel validé met la fiche à jour tout seul.">
           <button type="button" className={plein} disabled={lancer.isPending || enCours("appels")} onClick={() => lancer.mutate({ chemin: "appels" })}>Importer</button>
         </Etape>
+        <DriveClients />
       </ol>
       {(etat.data?.lots || []).length > 0 && (
         <div className="mt-2 border-t border-trait pt-4">
@@ -187,5 +188,70 @@ export default function ImportFiches() {
         </div>
       )}
     </section>
+  );
+}
+
+// Le Drive des clients dans leur historique (17 déc. 2026, Jules : « va voir chaque client, les offres qu'on a faites, etc.,
+// et mets-les dans l'historique de chaque client ; ceux qui ne sont pas créés, tu les crées ; sans que ça coûte »).
+// Sans IA : l'aperçu d'abord (qui est trouvé dans Twenty, qui sera créé, ce qui ira dans chaque historique), puis l'import.
+const STATUTS = { trouve: ["Dans Twenty", "text-menthe"], a_creer: ["À créer dans Twenty", "text-craie"], cree: ["Créé dans Twenty", "text-menthe"], ambigu: ["Plusieurs clients possibles : passé", "text-alerte"] };
+function DriveClients() {
+  const queryClient = useQueryClient();
+  const [dossier, setDossier] = useState("Clients");
+  const [ouvert, setOuvert] = useState(null);
+  const q = useQuery({ queryKey: ["import-drive-clients"], queryFn: () => base44.request("GET", "/api/fiche-dossier/import/drive-clients"), refetchInterval: (x) => (x.state.data?.etat?.en_cours ? 2500 : false) });
+  const e = q.data?.etat || null;
+  const action = useMutation({
+    mutationFn: ({ chemin, body }) => base44.request("POST", `/api/fiche-dossier/import/drive-clients/${chemin}`, { body: body || {} }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["import-drive-clients"] }),
+    onError: (x) => toast.error(x?.message || "Impossible"),
+  });
+  const clients = e?.clients || [];
+  const docs = clients.reduce((t, c) => t + c.documents.length, 0);
+  const compte = (s) => clients.filter((c) => c.statut === s).length;
+  const occupe = !!e?.en_cours || action.isPending;
+  return (
+    <Etape n={5} titre="Le Drive des clients" note="Sans IA ni coût : chaque sous-dossier du dossier choisi est un client, retrouvé dans Twenty par son nom ; ses documents (offres, LOI, compromis, mandats, financement, projets présentés…) deviennent chacun une ligne datée de son historique, avec leur chemin dans le Drive. Un client introuvable est créé dans Twenty, en Stand-by / archivée. L'aperçu d'abord, rien ne s'écrit avant « Importer »."
+      dessous={e && (
+        <div className="mt-4 flex flex-col gap-3">
+          {e.en_cours && <p className="m-0 inline-flex items-center gap-2 text-[13.5px] text-craie"><Loader2 className="h-4 w-4 animate-spin" />{e.etape === "import" ? `Import en cours · ${e.import?.lignes || 0} lignes, ${e.import?.crees || 0} clients créés` : "Lecture du Drive…"}</p>}
+          {e.interrompu && <p className="m-0 text-[13.5px] text-ardoise">Interrompu par un redémarrage : relancez.</p>}
+          {e.erreur && <p className="m-0 text-[13.5px] text-alerte">{e.erreur}</p>}
+          {(e.choix || []).length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {e.choix.map((d) => <button key={d.id} type="button" disabled={occupe} onClick={() => { setDossier(d.url); action.mutate({ chemin: "apercu", body: { dossier: d.id } }); }} className={`${bouton} border border-trait text-encre hover:border-bord-doux`}>{d.nom}</button>)}
+            </div>
+          )}
+          {clients.length > 0 && (
+            <>
+              <p className="m-0 text-[13.5px] text-craie">
+                {e.dossier?.nom && <a href={e.dossier.url} target="_blank" rel="noreferrer" className="text-encre underline-offset-4 hover:underline">{e.dossier.nom}</a>} · {pluriel(clients.length, "client")} · {pluriel(docs, "document")} · {compte("trouve") + compte("cree")} dans Twenty · {compte("a_creer")} à créer{compte("ambigu") ? ` · ${compte("ambigu")} ambigus` : ""}{e.tronque ? " · lecture tronquée à 6 000 fichiers" : ""}
+              </p>
+              {e.import && !e.en_cours && <p className="m-0 text-[13.5px] text-menthe">Importé : {pluriel(e.import.lignes, "ligne")} dans {pluriel(e.import.clients, "historique")}, {pluriel(e.import.crees, "client créé", "clients créés")}{e.import.erreurs?.length ? ` · ${e.import.erreurs.length} erreur(s) : ${e.import.erreurs.slice(-2).join(" ; ")}` : ""}.</p>}
+              <ul className="m-0 max-h-[420px] list-none overflow-y-auto p-0">
+                {clients.map((c) => (
+                  <li key={c.dossier} className="border-t border-trait py-2 first:border-t-0">
+                    <button type="button" onClick={() => setOuvert(ouvert === c.dossier ? null : c.dossier)} className="flex w-full items-baseline gap-3 text-left" style={{ background: "transparent" }}>
+                      <span className="min-w-0 flex-1 truncate text-[14px] text-encre">{c.nom}{c.nom !== c.dossier && <span className="text-brume"> · dossier « {c.dossier} »</span>}</span>
+                      <span className="flex-none text-[13px] tabular-nums text-ardoise">{pluriel(c.documents.length, "document")}</span>
+                      <span className={`w-[230px] flex-none text-right text-[13px] ${STATUTS[c.statut]?.[1] || "text-ardoise"}`}>{STATUTS[c.statut]?.[0] || c.statut}</span>
+                    </button>
+                    {ouvert === c.dossier && (
+                      <ul className="m-0 mt-1.5 list-none p-0 pl-3">
+                        {c.ambigus?.length > 0 && <li className="text-[12.5px] text-alerte">Possibles : {c.ambigus.map((x) => x.nom).join(", ")}</li>}
+                        {c.documents.map((d) => <li key={d.drive_id} className="truncate text-[13px] text-craie"><span className="text-brume tabular-nums">{jour(d.le)}</span> · {d.sorte} : {d.nom}</li>)}
+                      </ul>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      )}>
+      <input value={dossier} onChange={(x) => setDossier(x.target.value)} placeholder="Nom ou lien du dossier" className={`${champ} w-[300px]`} aria-label="Dossier du Drive" />
+      <button type="button" className={`${bouton} border border-trait text-encre hover:border-bord-doux`} disabled={occupe || !dossier.trim()} onClick={() => action.mutate({ chemin: "apercu", body: { dossier } })}>Voir ce qui sera importé</button>
+      <button type="button" className={plein} disabled={occupe || !clients.length || e?.etape === "import" && !e?.interrompu && !!e?.fini_le} onClick={() => action.mutate({ chemin: "importer" })}>{occupe && e?.etape === "import" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}Importer</button>
+    </Etape>
   );
 }

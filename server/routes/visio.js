@@ -75,10 +75,16 @@ export function monterVisio(app) {
     if (!b.nom || !(b.contenu || b.texte)) return res.status(400).json({ error: 'Aucun fichier.' });
     const r = await (await G()).importerNotes(user, { nom: String(b.nom).slice(0, 200), contenu: b.contenu || '', texte: b.texte || null });
     if (!r.ok) return refus(res, r);
-    // La fiche du client remplie par Haiku, une fois par rendez-vous relié à Twenty (17 déc. 2026, oui de Jules ; gemini-fiche.js).
+    // La fiche du client remplie par Haiku, une fois par rendez-vous relié à Twenty : notes et transcription lues en
+    // entier, ce qui s'est dit gardé case par case (17 déc. 2026, Jules ; rendez-vous-contexte.js).
     let fiche = null;
-    try { fiche = await (await import('../visio/gemini-fiche.js')).remplirDepuisRendezVous(r.seance.id, user); } catch (e) { fiche = { ok: false, error: e?.message || 'Lecture impossible.' }; }
+    try { fiche = await (await import('../visio/rendez-vous-contexte.js')).lireRendezVousComplet(r.seance.id, user); } catch (e) { fiche = { ok: false, error: e?.message || 'Lecture impossible.' }; }
     ok(res, { ...r, fiche });
+  }));
+  // Ce qui s'est dit sur un client, case par case et projet par projet (17 déc. 2026, rendez-vous-contexte.js).
+  app.get('/api/rendez-vous/dits', wrap(async (req, res) => {
+    if (!equipe(req, res)) return;
+    ok(res, (await import('../visio/rendez-vous-contexte.js')).ditsDuClient(String(req.query.twenty_id || '')));
   }));
   // Depuis Google Drive (17 déc. 2026) : la liste des comptes rendus d'un choix, puis chaque fichier, un à un.
   app.post('/api/rendez-vous/drive/liste', wrap(async (req, res) => {
@@ -92,7 +98,7 @@ export function monterVisio(app) {
     const r = await (await G()).importerDuDrive(user, { drive_id: req.body?.drive_id, nom: req.body?.nom });
     if (!r.ok) return refus(res, r);
     let fiche = null;
-    if (!r.deja) { try { fiche = await (await import('../visio/gemini-fiche.js')).remplirDepuisRendezVous(r.seance.id, user); } catch (e) { fiche = { ok: false, error: e?.message || 'Lecture impossible.' }; } }
+    try { fiche = await (await import('../visio/rendez-vous-contexte.js')).lireRendezVousComplet(r.seance.id, user); } catch (e) { fiche = { ok: false, error: e?.message || 'Lecture impossible.' }; }
     ok(res, { ...r, fiche });
   }));
   // La transcription complète (12 déc. 2026, Jules : « dans la fiche après l'appel, il doit aussi y avoir le transcript

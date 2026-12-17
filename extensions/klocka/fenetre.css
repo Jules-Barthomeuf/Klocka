@@ -347,6 +347,17 @@ body.carte-ff .entete { border-bottom-color: transparent; }
 .point-agent { flex: none; width: 8px; height: 8px; margin-top: 7px; border-radius: 999px; background: var(--vert); }
 .point-agent.connu { background: var(--brume); }
 .carte-agent .message { font-size: 13.5px; color: var(--craie); }
+/* Les annonces (17 déc. 2026) : une carte par annonce, la case à cocher devant le nom, l'étiquette posée par le code. */
+.annonce-tete { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
+.annonce-tete input { flex: none; width: 16px; height: 16px; margin: 3px 0 0; accent-color: var(--pervenche); }
+.annonce-faite { flex: none; display: grid; place-items: center; width: 16px; height: 16px; margin-top: 3px; color: var(--vert); }
+.annonce-bien { margin: 6px 0 0 26px; font-size: 13px; color: var(--craie); }
+.annonce-etiquette { margin: 4px 0 0 26px; font-size: 12.5px; color: var(--brume); }
+.annonce-etiquette.inconnu { color: var(--vert); }
+.annonce-etiquette.agence_connue { color: var(--or); }
+.annonce-etiquette.en_base { color: var(--pervenche); }
+.carte-annonce .message { margin-left: 26px; }
+.carte-annonce .pilules { margin-left: 26px; }
 /* Les conversations passées (9 déc. 2026) : une ligne par conversation, sa première demande et d'où elle vient. */
 .histo { display: flex; flex-direction: column; gap: 2px; padding: 6px 10px 12px; }
 .histo-ligne { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 10px 12px; border-radius: 12px; text-align: left; }

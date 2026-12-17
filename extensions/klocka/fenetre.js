@@ -376,7 +376,7 @@ const MODES = [
   ["visio", "Visio", CAMERA, "Appel de stratégie ou présentation, transcrit pendant l'appel"],
   ["notes", "Notes", CRAYON, "Ta Note, la même que dans l'Assistant"],
 ];
-const NOMS_MODES = { message: "Message", notes: "Notes", calculatrice: "Calculatrice", prospection: "Prospection", mandataires: "Mandataires", historique: "Historique", afaire: "À faire", feedback: "Feedback" };
+const NOMS_MODES = { message: "Message", notes: "Notes", calculatrice: "Calculatrice", prospection: "Prospection", annonces: "Annonces", mandataires: "Mandataires", historique: "Historique", afaire: "À faire", feedback: "Feedback" };
 // Les modes qui ne lisent pas la conversation ouverte : ils s'affichent sans en demander la lecture.
 const SANS_LA_PAGE = ["notes", "calculatrice", "historique", "afaire", "feedback"];
 const raccourci = () => (/Mac/.test(navigator.platform) ? "⌘ K" : "Ctrl K");
@@ -458,7 +458,7 @@ function accueil(genre, site, brut, reprendre = false) {
   } else {
     ici = ["Tu es sur ", el("b", {}, nomSite), "."];
     // « On l'a déjà ? Pour quel client ? » retiré de l'accueil le 9 déc. 2026 (Jules : « pas sûr que ce soit utile ») ; la phrase tapée marche encore.
-    if (estPageWeb()) raccs.push(["Prospection", () => entrerProspection()], ["Mandataires", () => entrerMandataires()], ["Ajouter l'agent au CRM", () => surLaPage("Ajoute cet agent au CRM")], ["Agent à appeler", () => surLaPage("Mets cet agent dans la liste d'appels")]);
+    if (estPageWeb()) raccs.push(["Prospection", () => entrerProspection()], ["Annonces", () => entrerAnnonces()], ["Mandataires", () => entrerMandataires()], ["Ajouter l'agent au CRM", () => surLaPage("Ajoute cet agent au CRM")], ["Agent à appeler", () => surLaPage("Mets cet agent dans la liste d'appels")]);
     // Pas de Visio sur un site d'annonces ou d'agence (9 déc. 2026, Jules) : on y prospecte, on n'y est pas en visio.
     else raccs.push(["Visio", () => ouvrirVisio(site)]);
     raccs.push(["Notes", () => choisirMode("notes", site)]);
@@ -731,6 +731,79 @@ async function vueMandataires(m) {
   return { ouverte: false, occupe: false };
 }
 
+// --- Les annonces (17 déc. 2026, Jules : « cibler les personnes qu'on n'a pas encore en contact ») : sur une page de résultats,
+// « Analyser » relève chaque annonce et qui la publie (au clic, une lecture du petit modèle) ; le code dit si on l'a déjà, en
+// quatre étiquettes. Les inconnus sont cochés d'office ; « Ajouter » ; le premier mail s'écrit dans Klocka, Agents > Nouveaux.
+async function entrerAnnonces() {
+  if (!(await demanderSites())) { fil.replaceChildren(ligne(message("Sans l'accès aux sites, je ne peux pas lire les pages d'annonces."))); return; }
+  await choisirMode("annonces");
+}
+const ETIQUETTES_ANNONCE = { inconnu: ["Inconnu", "à ajouter"], agence_connue: ["Agence connue, autre agent", "à vérifier"], en_base: ["En base, jamais de fiche", "à relancer"], envoie: ["Envoie déjà des fiches", "à laisser"] };
+const TYPES_ANNONCE = { murs_loues: "Murs loués", murs_libres: "Murs libres", fonds: "Fonds de commerce", bureaux: "Bureaux" };
+async function vueAnnonces(m) {
+  let url = null;
+  try { url = new URL(onglet?.url || "").href.split("#")[0]; } catch { url = null; }
+  if (!url || !estPageWeb()) { m.push(ecranCentre("Ouvre une page de résultats « murs de commerce » sur un site d'annonces, puis « Analyser »." )); return { ouverte: false, occupe: false }; }
+  const k = `annonces:${url}`;
+  const r = (await etats.get(k))[k];
+  const analyser = (mot = "Analyser", principale = true) => pilule(mot, async () => {
+    const lu = envoyer("annonces:analyser");
+    setTimeout(dessiner, 200); // « Je lis les annonces de la page » pendant la lecture
+    const x = await lu;
+    if (x?.acces) await demanderSites().then(() => envoyer("annonces:analyser"));
+    dessiner();
+  }, { principale });
+  const nouveaux = pilule("Écrire aux nouveaux", () => envoyer("annonces:nouveaux"));
+  if (r?.etat === "lecture") { m.push(ligne(frise(["Je lis les annonces de la page"], { enCours: true }))); return { ouverte: false, occupe: true }; }
+  if (!r) {
+    m.push(ligne(message("Sur une page de résultats, je relève chaque annonce et qui la publie, puis je regarde si on l'a déjà : téléphone, site web, puis nom et ville. Tu coches, « Ajouter », et le mail s'écrit dans Klocka."), pilules([analyser(), nouveaux])));
+    return { ouverte: false, occupe: false };
+  }
+  if (r.etat === "erreur") { m.push(ligne(message(r.erreur), pilules([analyser("Réessayer")]))); return { ouverte: false, occupe: false }; }
+  const annonces = r.annonces || [];
+  if (!annonces.length) { m.push(ligne(message("Je ne vois aucune annonce avec une agence ou un agent sur cette page."), pilules([analyser("Analyser de nouveau", false)]))); return { ouverte: false, occupe: false }; }
+  const coches = new Set(r.coches || []);
+  const ajoutees = new Set(r.ajoutees || []);
+  const c = r.compte || {};
+  const morceaux = [[c.inconnu, "inconnu", "inconnus"], [c.agence_connue, "agence connue", "agences connues"], [c.en_base, "en base", "en base"], [c.envoie, "envoie déjà", "envoient déjà"]].filter(([n]) => n).map(([n, un, plusieurs]) => `${n} ${n > 1 ? plusieurs : un}`);
+  const cocher = async (cle, oui) => {
+    const g = (await etats.get(k))[k];
+    const s = new Set(g?.coches || []);
+    if (oui) s.add(cle); else s.delete(cle);
+    await etats.set({ [k]: { ...g, coches: [...s] } });
+    dessiner();
+  };
+  const ajouter = async () => {
+    const g = (await etats.get(k))[k];
+    if (!g?.coches?.length) return;
+    await etats.set({ [k]: { ...g, ajout_en_cours: true } });
+    dessiner();
+    await envoyer("annonces:ajouter", { url, cles: g.coches });
+    const apres = (await etats.get(k))[k];
+    await etats.set({ [k]: { ...apres, ajout_en_cours: false } });
+    dessiner();
+  };
+  m.push(ligne(message(`${annonces.length} annonce${annonces.length > 1 ? "s" : ""} : ${morceaux.join(", ")}.`),
+    r.dernier_ajout ? message(`${r.dernier_ajout} agent${r.dernier_ajout > 1 ? "s" : ""} ajouté${r.dernier_ajout > 1 ? "s" : ""} : leur mail est prêt dans Klocka.`) : null,
+    r.erreur_ajout ? message(r.erreur_ajout) : null,
+    pilules([pilule(r.ajout_en_cours ? "J'ajoute…" : coches.size ? `Ajouter ${coches.size}` : "Ajouter", ajouter, { principale: true, desactivee: !coches.size || !!r.ajout_en_cours }), nouveaux, analyser("Analyser de nouveau", false)])));
+  for (const a of annonces) {
+    const qui = a.agent || a.agence || "Annonce";
+    const fait = ajoutees.has(a.cle) || a.ajoute;
+    const [mot, action] = ETIQUETTES_ANNONCE[a.etiquette] || ["", ""];
+    const bien = [TYPES_ANNONCE[a.type] || null, prixCourt(a.prix) || null, a.loyer ? `loyer ${prixCourt(a.loyer)} par an` : null, a.rendement ? `${String(a.rendement).replace(".", ",")} %` : null].filter(Boolean).join(" · ");
+    m.push(el("div", { classe: `carte carte-agent carte-annonce${a.etiquette === "inconnu" ? "" : " connu"}` },
+      el("label", { classe: "annonce-tete" },
+        fait ? el("span", { classe: "annonce-faite", title: "Déjà ajouté" }, icone(COCHE, 14, 2.4)) : el("input", { type: "checkbox", checked: coches.has(a.cle), "aria-label": `Cocher ${qui}`, onchange: (e) => cocher(a.cle, e.target.checked) }),
+        el("div", { classe: "agent-nom" }, qui, el("span", { classe: "detail" }, [a.agent ? a.agence : null, a.ville].filter(Boolean).join(" · ")))),
+      bien ? el("p", { classe: "annonce-bien" }, bien) : null,
+      el("p", { classe: `annonce-etiquette ${a.etiquette}` }, fait ? "Ajouté : son mail est prêt dans Klocka" : `${mot} : ${action}`),
+      a.etiquette !== "inconnu" && a.raison && !fait ? el("p", { classe: "message" }, a.raison) : null,
+      a.lien ? pilules([pilule("Ouvrir l'annonce", () => envoyer("annonces:ouvrir", { lien: a.lien }))], true) : null));
+  }
+  return { ouverte: false, occupe: false };
+}
+
 function carteAgent(a, i, url) {
   const qui = [a.prenom, a.nom].filter(Boolean).join(" ") || a.agence;
   const geste = (quoi, plus = {}) => envoyer(quoi, { url, i, ...plus }).then((x) => { if (x?.error) etat.textContent = x.error; return x; });
@@ -983,6 +1056,7 @@ async function construire(m, lieu) {
   if (mode === "calculatrice") return vueCalculatrice(m, brut);
   if (mode === "prospection") return vueProspection(m);
   if (mode === "mandataires") return vueMandataires(m);
+  if (mode === "annonces") return vueAnnonces(m);
   if (mode === "assistant") {
     ou = { site: "libre", cle: "libre", libelle: "Assistant Klocka" };
     const { [cleChat()]: chat } = await etats.get(cleChat());

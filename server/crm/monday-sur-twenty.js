@@ -216,7 +216,9 @@ export function ligneDe(o, meta, r) {
     if (f?.type === 'ADDRESS' && a?.addressLat != null && a?.addressLng != null) valeurs[c.mondayColonne] = { lat: a.addressLat, lng: a.addressLng, address: a.addressStreet1 || '' };
   }
   // Le groupe Twenty (« Clients en cours », « Clients signés »…), la valeur brute du champ SELECT.
-  return { id: String(r.id), nom: r.name || '', cree_le: r.mondayCreeLe || r.createdAt || null, colonnes, valeurs, monday_id: r.mondayId || null, groupe: r.groupe || null };
+  // Les fiches reçues d'un agent (17 déc. 2026) : la case de Twenty qui fait foi, lue par les nouveaux agents (« à laisser »).
+  const fiches = r.fichesRecues != null ? { fiches_recues: Number(r.fichesRecues) || 0, dans_mes_agents: r.dansMesAgents === true } : {};
+  return { id: String(r.id), nom: r.name || '', cree_le: r.mondayCreeLe || r.createdAt || null, colonnes, valeurs, monday_id: r.mondayId || null, groupe: r.groupe || null, ...fiches };
 }
 
 // --- Les verbes de server/monday.js ---

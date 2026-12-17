@@ -5,6 +5,36 @@ import { cleBarreCrm, lireBarreCrm } from "@/lib/crm-barre";
 import { ChevronRight, Pencil, Plus, Trash2, X } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import CarteProjet, { chiffresDuProjet } from "@/components/projet/CarteProjet";
+import { FenetreRendezVous } from "@/components/crm/RendezVous";
+
+// Ce qui s'est dit sur un client, case par case et projet par projet (17 déc. 2026, Jules : « on voit budget, un chiffre,
+// et dès qu'on clique dessus on doit voir ce qui s'est dit exactement » ; server/visio/rendez-vous-contexte.js).
+export function useDitsClient(twentyId) {
+  return useQuery({ queryKey: ["rendez-vous-dits", twentyId], queryFn: () => base44.request("GET", `/api/rendez-vous/dits?twenty_id=${encodeURIComponent(twentyId)}`), enabled: !!twentyId, staleTime: 60_000, retry: false });
+}
+const minute = (s) => (Number.isFinite(s) ? `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.round(s % 60)).padStart(2, "0")}` : null);
+/** Les passages d'un ou plusieurs rendez-vous : la date et la sorte, ce qui s'est dit, la phrase exacte, le lien vers la transcription. */
+export function CeQuiSestDit({ dits = [], avecValeur = false }) {
+  const [ouvert, setOuvert] = useState(null); // { id, s }
+  if (!dits.length) return null;
+  return (
+    <div className="flex flex-col gap-3">
+      {dits.map((d, i) => (
+        <div key={`${d.seance_id}-${i}`} className="flex flex-col gap-1 border-t border-trait pt-3 first:border-t-0 first:pt-0">
+          <span className="text-[12px] text-ardoise">{[d.le ? new Date(d.le).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : null, d.sorte, d.avis].filter(Boolean).join(" · ")}</span>
+          {avecValeur && d.valeur && <span className="text-[13.5px] text-encre">{d.valeur}</span>}
+          {d.dit && <p className="m-0 text-[13.5px] leading-[1.55] text-craie">{d.dit}</p>}
+          {d.citation && <p className="m-0 text-[13.5px] italic leading-[1.55] text-ardoise">« {d.citation} »</p>}
+          <button type="button" onClick={(e) => { e.stopPropagation(); setOuvert({ id: d.seance_id, s: d.s }); }}
+            className="self-start p-0 text-[12.5px] text-encre hover:underline" style={{ background: "transparent" }}>
+            Voir dans la transcription{minute(d.s) ? ` · ${minute(d.s)}` : ""}
+          </button>
+        </div>
+      ))}
+      {ouvert && <FenetreRendezVous id={ouvert.id} moment={ouvert.s} onFermer={() => setOuvert(null)} />}
+    </div>
+  );
+}
 
 // La fiche d'un client, à la planche /PlancheFicheClient (17 déc. 2026, Jules : « mets-le dans la bonne version en vrai,
 // qu'on le teste en local ») : fond D (le panneau), le nom en haut à gauche avec son chevron, la photo à droite, rien sous
@@ -127,25 +157,53 @@ export function useProjetsPresentes(email) {
 const titrePresentes = (n) => (n ? `${n} projet${n > 1 ? "s" : ""} présenté${n > 1 ? "s" : ""}` : "Projets présentés");
 
 /** L'onglet Projets d'un vrai client : les cartes de la page Projets et la date de présentation sous chacune. */
-function OngletProjetsClient({ email }) {
-  const q = useProjetsPresentes(email);
-  const liste = q.data || [];
+// Le « + » sous un projet ouvre ce qui s'en est dit en présentation (17 déc. 2026, Jules : « sur chaque projet présenté,
+// je ne sais pas ce qui est dit ») ; les biens dont on a parlé sans projet dans Klocka suivent, sous la grille.
+function ProjetAvecDits({ x, dits }) {
+  const [ouvert, setOuvert] = useState(false);
   return (
-    <section>
-      <TitreChevron>{titrePresentes(liste.length)}</TitreChevron>
-      {!email ? <p className="m-0 mt-3 text-[14px] text-ardoise">Pas d'e-mail sur sa fiche : impossible de retrouver ses projets.</p>
-        : q.isLoading ? <p className="m-0 mt-3 text-[14px] text-ardoise">Lecture des projets…</p>
-        : !liste.length ? <p className="m-0 mt-3 text-[14px] text-ardoise">Aucun projet ne lui a encore été présenté.</p>
-        : (
-          <div className="mt-3 grid grid-cols-3 gap-4 max-lg:grid-cols-2 max-md:grid-cols-1">
-            {liste.map((x) => <CarteProjet key={x.p.id} project={x.p} compacte onOuvrir={() => ouvrirProjet(x.p.id)} pied={<PiedPresente le={x.le} estimee={x.estimee} />} />)}
+    <CarteProjet project={x.p} compacte onOuvrir={() => ouvrirProjet(x.p.id)}
+      pied={<PiedPresente le={x.le} estimee={x.estimee} ouvert={ouvert} onBasculer={dits.length ? () => setOuvert((o) => !o) : null} />}
+      dessous={dits.length > 0 ? <Depli ouvert={ouvert}><div role="menu" className="cursor-auto px-[18px] pb-4 pt-1"><CeQuiSestDit dits={dits} /></div></Depli> : null} />
+  );
+}
+function OngletProjetsClient({ email, twentyId = null }) {
+  const q = useProjetsPresentes(email);
+  const dq = useDitsClient(twentyId);
+  const liste = q.data || [];
+  const projetsDits = dq.data?.projets || [];
+  const ids = new Set(liste.map((x) => x.p.id));
+  const autres = projetsDits.filter((d) => !d.projet_id || !ids.has(d.projet_id));
+  return (
+    <section className="flex flex-col gap-8">
+      <div>
+        <TitreChevron>{titrePresentes(liste.length)}</TitreChevron>
+        {!email ? <p className="m-0 mt-3 text-[14px] text-ardoise">Pas d'e-mail sur sa fiche : impossible de retrouver ses projets.</p>
+          : q.isLoading ? <p className="m-0 mt-3 text-[14px] text-ardoise">Lecture des projets…</p>
+          : !liste.length ? <p className="m-0 mt-3 text-[14px] text-ardoise">Aucun projet ne lui a encore été présenté.</p>
+          : (
+            <div className="mt-3 grid grid-cols-3 items-start gap-4 max-lg:grid-cols-2 max-md:grid-cols-1">
+              {liste.map((x) => <ProjetAvecDits key={x.p.id} x={x} dits={projetsDits.filter((d) => d.projet_id === x.p.id)} />)}
+            </div>
+          )}
+      </div>
+      {autres.length > 0 && (
+        <div>
+          <TitreChevron>Autres biens dont on a parlé</TitreChevron>
+          <div className="mt-3 grid grid-cols-2 items-start gap-4 max-md:grid-cols-1">
+            {autres.map((d, i) => (
+              <div key={`${d.seance_id}-${i}`} className="flex flex-col gap-2 rounded-[16px] bg-carte px-4 py-3.5">
+                <span className="text-[15px] text-encre">{d.nom}</span>
+                <CeQuiSestDit dits={[d]} />
+              </div>
+            ))}
           </div>
-        )}
+        </div>
+      )}
     </section>
   );
 }
 
-/** Le Résumé d'un vrai client : le résumé de sa fiche, puis trois projets proches de son budget du CRM (aucune IA). */
 function OngletResumeClient({ texte, budget, chargement, onResume }) {
   const proches = useProjetsProches(budget || 0);
   const projets = budget ? (proches.data || []).slice(0, 3) : [];
@@ -214,7 +272,7 @@ export function FicheClientVue({ v, crm, email, resume, chargementResume, action
         {onglet === "Détails" && (crm
           ? <Suspense fallback={<p className="m-0 text-[13.5px] text-brume">Lecture de la fiche du CRM…</p>}><TuilesCrm crm={crm} objet={objetCrm} rangement={rangement} /></Suspense>
           : <p className="m-0 text-[14px] text-ardoise">{v.genre === "agent" ? "Cet agent" : "Ce client"} n'a pas encore de ligne dans le CRM.</p>)}
-        {onglet === "Projets" && !autres.Projets && <OngletProjetsClient email={mail} />}
+        {onglet === "Projets" && !autres.Projets && <OngletProjetsClient email={mail} twentyId={crm?.singulier === "clients" ? crm.id : null} />}
         {autres[onglet]}
         {onglet === "Historique" && historique}
       </div>
@@ -394,14 +452,16 @@ const valeurCrm = (c, v, liens, affiche, euros = EUROS_CRM) => {
  * (« + ») ; le crayon du survol rend la tuile modifiable sur place (un choix : ses options en pastilles) ; un clic ailleurs
  * ou Entrée enregistre dans Twenty, Échap annule.
  */
-function TuileCrm({ c, v, liens, affiche, brut, onEnregistrer, enCours, rangement = RANGEMENT_CLIENT, onRetirer = null }) {
+function TuileCrm({ c, v, liens, affiche, brut, onEnregistrer, enCours, rangement = RANGEMENT_CLIENT, onRetirer = null, dits = [] }) {
   const { libelles: LIBELLES_CRM, longs: LONGS_CRM } = rangement;
   const [ouverte, setOuverte] = useState(false);
   const [edition, setEdition] = useState(false);
   const [saisie, setSaisie] = useState("");
   const boite = useRef(null);
   const vu = valeurCrm(c, v, liens, affiche, rangement.euros);
-  const long = (LONGS_CRM.has(c.nom) || /^carte[A-Z0-9]/.test(c.nom)) && vu.length > 40;
+  const texteLong = (LONGS_CRM.has(c.nom) || /^carte[A-Z0-9]/.test(c.nom)) && vu.length > 40;
+  // Une case dont on a parlé en rendez-vous s'ouvre aussi : ce qui s'est dit, la phrase exacte (17 déc. 2026, Jules).
+  const long = texteLong || dits.length > 0;
   const libelle = LIBELLES_CRM[c.nom] || c.libelle || c.nom;
   const modifiable = c.modifiable !== false && !["RELATION", "DATE_TIME"].includes(c.type);
   const garder = (valeur = saisie) => { setEdition(false); if (String(valeur ?? "") !== String(brut(c, v) ?? "")) onEnregistrer(c.nom, valeur); };
@@ -466,7 +526,8 @@ function TuileCrm({ c, v, liens, affiche, brut, onEnregistrer, enCours, rangemen
       </span>
       {long && (
         <Depli ouvert={ouverte}>
-          <p className="m-0 whitespace-pre-line px-4 pb-3.5 text-[13.5px] leading-[1.55] text-craie">{vu}</p>
+          {texteLong && <p className="m-0 whitespace-pre-line px-4 pb-3.5 text-[13.5px] leading-[1.55] text-craie">{vu}</p>}
+          {dits.length > 0 && <div className="px-4 pb-4" onClick={(e) => e.stopPropagation()}><CeQuiSestDit dits={dits} avecValeur={!texteLong} /></div>}
         </Depli>
       )}
     </div>
@@ -526,6 +587,8 @@ export function FicheTuilesCrm({ crm, objet, affiche, brut, rangement = null }) 
   const cleRangement = ["crm-fiche-rangement", crm.singulier];
   const q = useQuery({ queryKey: cle, queryFn: () => base44.request("GET", `/api/crm/ecran/${crm.singulier}/${crm.id}`), staleTime: 30_000 });
   const rq = useQuery({ queryKey: cleRangement, queryFn: () => base44.request("GET", `/api/crm/fiche-rangement/${crm.singulier}`), staleTime: 5 * 60_000, retry: false });
+  const dq = useDitsClient(crm.singulier === "clients" ? crm.id : null);
+  const dits = dq.data?.champs || {};
   const changer = useMutation({
     mutationFn: ({ champ, valeur }) => base44.request("PATCH", `/api/crm/ecran/${crm.singulier}/${crm.id}`, { body: { champ, valeur } }),
     onSuccess: (x) => {
@@ -578,7 +641,7 @@ export function FicheTuilesCrm({ crm, objet, affiche, brut, rangement = null }) 
             {!liste.length ? <p className="m-0 px-1 text-[13.5px] text-brume">Aucune carte : le « + » en ajoute une.</p> : (
               <div className="grid grid-cols-2 items-start gap-2.5 max-md:grid-cols-1">
                 {liste.map((c) => <TuileCrm key={c.nom} c={c} v={f[c.nom]} liens={q.data?.liens || {}} affiche={affiche} brut={brut}
-                  rangement={r} enCours={changer.isPending && changer.variables?.champ === c.nom} onEnregistrer={(champ, valeur) => changer.mutate({ champ, valeur })}
+                  rangement={r} dits={dits[c.nom] || []} enCours={changer.isPending && changer.variables?.champ === c.nom} onEnregistrer={(champ, valeur) => changer.mutate({ champ, valeur })}
                   onRetirer={() => retirer(titre, c.nom)} />)}
               </div>
             )}

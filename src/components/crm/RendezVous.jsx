@@ -160,7 +160,7 @@ function Partie({ titre, children }) {
 }
 
 /** Un rendez-vous ouvert, comme les notes de Gemini : à gauche les notes, à droite la transcription, chacune défile. */
-export function FenetreRendezVous({ id, onFermer }) {
+export function FenetreRendezVous({ id, onFermer, moment = null }) {
   const { data, isLoading, error } = useQuery({ queryKey: [...CLE, id], queryFn: () => base44.request("GET", `/api/rendez-vous/${id}`), staleTime: 60_000 });
   const [cherche, setCherche] = useState("");
   useEffect(() => {
@@ -172,6 +172,10 @@ export function FenetreRendezVous({ id, onFermer }) {
   const cle = r?.client_twenty_id ? `twenty:clients:${r.client_twenty_id}` : r?.client_id ? `client:${r.client_id}` : null;
   const motCherche = sansAccents(cherche.trim());
   const repliques = (r?.repliques || []).filter((x) => !motCherche || sansAccents(x.texte).includes(motCherche));
+  // Ouverte depuis une case de la fiche (« Voir dans la transcription ») : la réplique du moment, au milieu, surlignée.
+  const vise = Number.isFinite(moment) && r ? (r.repliques || []).reduce((m, x) => (Number.isFinite(x.s) && x.s <= moment + 2 ? x.n : m), r.repliques?.[0]?.n ?? null) : null;
+  const viseRef = useRef(null);
+  useEffect(() => { if (vise != null) viseRef.current?.scrollIntoView({ block: "center" }); }, [vise]);
 
   return createPortal(
     <div className="fixed inset-0 z-[90] flex items-center justify-center bg-fond/70 p-6 backdrop-blur-sm max-md:p-2" onMouseDown={(e) => { if (e.target === e.currentTarget) onFermer(); }}>
@@ -240,7 +244,7 @@ export function FenetreRendezVous({ id, onFermer }) {
                 <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-6 pb-6 pt-2 max-lg:overflow-visible">
                   {!r.repliques.length && <p className="m-0 text-[14px] text-brume">Pas de transcription gardée pour ce rendez-vous.</p>}
                   {repliques.map((x) => (
-                    <div key={x.n} className="flex flex-col gap-0.5">
+                    <div key={x.n} ref={x.n === vise ? viseRef : undefined} className={`flex flex-col gap-0.5 ${x.n === vise ? "-mx-3 rounded-[12px] bg-carte px-3 py-2" : ""}`}>
                       <span className="flex items-baseline gap-2 text-[12.5px]">
                         <span className={x.qui === "client" ? "text-encre" : "text-ardoise"}>{x.nom}</span>
                         {Number.isFinite(x.s) && <span className="tabular-nums text-brume">{heure(x.s)}</span>}

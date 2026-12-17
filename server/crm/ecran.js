@@ -417,6 +417,12 @@ async function contexte(qui, { toutes = false } = {}) {
   return { s, role, membreId, dossiers, barreVue, cachees, proprio };
 }
 
+/** Les champs d'un tableau tels que la personne les voit (nom, libellé, type, options, modifiable) ; lu par la lecture des rendez-vous. */
+export async function champsDuTableau(qui, singulier) {
+  const { dossiers } = await contexte(qui);
+  return objetDe(dossiers, singulier).champs;
+}
+
 /** La fiche, si la personne peut la voir : celle d'un autre mandataire répond comme une fiche qui n'existe pas. */
 async function saFiche(o, proprio, id) {
   if (!filtreDuMandataire(o, proprio)) return null;

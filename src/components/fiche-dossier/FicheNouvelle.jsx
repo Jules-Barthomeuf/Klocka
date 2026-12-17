@@ -722,13 +722,15 @@ export function NouvelleFiche({ d, onOuvrir, onFermer = null, noteId = null, ong
   const genres = GENRES.filter(([g]) => g === v.genre || par(g).length).map(([g, mot]) => [g, g === v.genre ? mot : `${mot} · ${par(g).length}`]);
   const tel = d.telephone ? `tel:${String(d.telephone).replace(/\s/g, "")}` : null;
   const wa = d.telephone ? `https://wa.me/${String(d.telephone).replace(/\D/g, "").replace(/^0/, "33")}` : null;
-  const points = useQuery({ queryKey: ["planche-fiche-points", v.cle], queryFn: () => base44.request("GET", `/api/fiche-dossier/planche/points?cle=${encodeURIComponent(v.cle)}`), enabled: !!v.resume, staleTime: 10 * 60_000, retry: false });
+  // Pas de points pour un client (17 déc. 2026, Jules : « je vois un long résumé, c'est ce que je veux, puis au bout de
+  // deux secondes il devient quatre petites phrases ») : son résumé se montre en entier, sans relecture par l'IA.
+  const points = useQuery({ queryKey: ["planche-fiche-points", v.cle], queryFn: () => base44.request("GET", `/api/fiche-dossier/planche/points?cle=${encodeURIComponent(v.cle)}`), enabled: !!v.resume && v.genre !== "client", staleTime: 10 * 60_000, retry: false });
   // Un client : la fiche de la planche /PlancheFicheClient (17 déc. 2026, Jules : « mets-le dans la bonne version en vrai ») :
   // le nom à gauche, la photo à droite, Résumé · Fiche · Projets · Historique au milieu (FicheClient.jsx).
   if (v.genre === "client") {
-    const resume = points.data?.points?.length ? points.data.points.map((x) => x.texte).join("\n\n") : v.resume || "";
+    const resume = v.resume || "";
     return (
-      <FicheClientVue v={v} crm={clientCrm} email={d.email} resume={resume} chargementResume={points.isLoading} ongletDepart={ongletDepart}
+      <FicheClientVue v={v} crm={clientCrm} email={d.email} resume={resume} chargementResume={false} ongletDepart={ongletDepart}
         historique={<HistoriqueClient v={v} />}
         actions={<div className="flex items-center gap-0.5"><MenuPlus v={v} d={d} tel={tel} wa={wa} />{onFermer && <IconeEntete icone={X} mot="Fermer la fiche" onClick={onFermer} />}</div>} />
     );

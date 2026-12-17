@@ -695,6 +695,48 @@ async function pourMandataires(msg) {
   }
 }
 
+// --- Les annonces (17 déc. 2026, Jules : « cibler les personnes qu'on n'a pas encore en contact ») : « Analyser » lit une page
+// de résultats, au clic seulement ; chaque annonce revient avec son étiquette (posée par le code) ; « Ajouter » met les agents
+// cochés au carnet ; le premier mail s'écrit dans Klocka (Agents > Nouveaux).
+const cleAnnonces = (url) => `annonces:${String(url || "").split("#")[0]}`;
+async function pourAnnonces(msg) {
+  const tabId = msg.tabId;
+  if (msg.quoi === "annonces:ouvrir") { if (/^https?:\/\//.test(msg.lien || "")) await api.tabs.create({ url: msg.lien, active: true }); return { ok: true }; }
+  if (msg.quoi === "annonces:nouveaux") { const { base } = await reglages(); await api.tabs.create({ url: `${base.replace(/\/+$/, "")}/Relances?vue=nouveaux`, active: true }); return { ok: true }; }
+  if (msg.quoi === "annonces:ajouter") {
+    const k = cleAnnonces(msg.url);
+    const cles = Array.isArray(msg.cles) ? msg.cles.map(String) : [];
+    const { [k]: g } = await etats.get(k);
+    try {
+      const r = await klocka("/api/extension/annonces/ajouter", { methode: "POST", corps: { cles } });
+      if (g) await etats.set({ [k]: { ...g, ajoutees: [...new Set([...(g.ajoutees || []), ...cles])], coches: [], dernier_ajout: r.ajoutes, erreur_ajout: null } });
+      return r;
+    } catch (e) {
+      if (g) await etats.set({ [k]: { ...g, erreur_ajout: e?.message || String(e) } });
+      return { error: e?.message || String(e) };
+    }
+  }
+  if (msg.quoi !== "annonces:analyser") return { error: "Inconnu." };
+  const url = await pageWeb(tabId);
+  if (!url) return { error: "Ouvre une page de résultats d'un site d'annonces." };
+  if (url === INCONNUE || !(await api.permissions?.contains?.({ origins: SITES_WEB }).catch(() => true))) return { acces: true };
+  const k = cleAnnonces(url);
+  await etats.set({ [k]: { etat: "lecture" } });
+  try {
+    const [p] = await api.scripting.executeScript({ target: { tabId }, func: extraireLaPage });
+    const [l] = await api.scripting.executeScript({ target: { tabId }, func: liensDeLaPage });
+    if (!p?.result?.texte) throw new Error("Je ne lis rien sur cette page : elle est vide, ou pas encore chargée.");
+    const r = await klocka("/api/extension/annonces/page", { methode: "POST", corps: { page: { ...p.result, liens: l?.result || [] } } });
+    // Les inconnus pas encore ajoutés sont cochés d'office ; le reste se coche à la main.
+    const coches = (r.annonces || []).filter((a) => a.etiquette === "inconnu" && !a.ajoute).map((a) => a.cle);
+    await etats.set({ [k]: { etat: "fait", ...r, coches, ajoutees: [] } });
+    return r;
+  } catch (e) {
+    await etats.set({ [k]: { etat: "erreur", erreur: e?.message || String(e) } });
+    return { error: e?.message || String(e) };
+  }
+}
+
 /**
  * « Appeler » sur un mail (11 déc. 2026, Jules) : la personne qui a écrit, son numéro (sa signature, sinon le carnet), envoyé en
  * notification au portable comme le mode Prospection ; puis la fenêtre d'appel, qui enregistre comme le mode appel, sur son agent
@@ -1105,6 +1147,11 @@ const suite = (tabId, faire) => files.set(tabId, (files.get(tabId) || Promise.re
 api.runtime.onMessage.addListener((msg, de, rendre) => {
   if (typeof msg?.quoi === "string" && msg.quoi.startsWith("drive:")) { pourDrive(msg, de?.tab?.id).then(rendre, (e) => rendre({ error: e?.message || String(e) })); return true; }
   if (["mission:etape", "mission:fin"].includes(msg?.quoi)) { if (de?.tab?.id != null) suite(de.tab.id, () => pourMission(msg, de.tab.id)); return undefined; }
+  if (typeof msg?.quoi === "string" && msg.quoi.startsWith("annonces:")) {
+    if (de?.url && !de.url.startsWith(api.runtime.getURL(""))) { rendre({ error: "Refusé." }); return false; }
+    pourAnnonces(msg).then(rendre, (e) => rendre({ error: e?.message || String(e) }));
+    return true;
+  }
   if (typeof msg?.quoi === "string" && msg.quoi.startsWith("mandataires:")) {
     if (de?.url && !de.url.startsWith(api.runtime.getURL(""))) { rendre({ error: "Refusé." }); return false; }
     pourMandataires(msg).then(rendre, (e) => rendre({ error: e?.message || String(e) }));

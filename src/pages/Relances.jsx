@@ -6,6 +6,7 @@ import { base44 } from "@/api/base44Client";
 import { createPageUrl } from "@/utils";
 import { toast } from "@/components/ui/avis";
 import TitresAgents from "@/components/prospection/TitresAgents";
+import NouveauxAgents from "@/components/prospection/NouveauxAgents";
 import { FicheDossierHote } from "@/components/fiche-dossier/FicheDossier";
 import { ouvrirFiche } from "@/lib/fiche-dossier";
 import ModeAppel from "@/components/prospection/ModeAppel";
@@ -61,6 +62,7 @@ function NomCliquable({ x, barre = false }) {
 // ceux des autres ; cliquer sur chaque personne et voir son statut, sa fiche, quand on l'a appelé, quand la relance est
 // prévue ») : le mois en calendrier, d'un an en arrière au mois prochain. Un jour passé montre les appels faits (les miens
 // ou toute l'équipe), un jour à venir les relances prévues ; chaque nom ouvre la fiche de l'agent, à droite.
+// Plus monté depuis le 17 déc. 2026 (Jules : « le calendrier, on s'en sert pas trop ») : Nouveaux a pris sa place ; gardé.
 function VueEnsemble({ ouvrirAujourdhui }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -727,12 +729,13 @@ function Aujourdhui() {
 }
 
 export default function Relances() {
-  // Relances (le travail du jour) ou Tableau de bord (le calendrier, d'avant à après), choisis par les titres de
-  // l'entrée « Agents » (11 déc. 2026, Jules) ; ?vue=tableau pour le second.
+  // Relances (le travail du jour) ou Nouveaux, choisis par les titres de l'entrée « Agents ». Le calendrier (?vue=tableau)
+  // est retiré le 17 déc. 2026 (Jules : « on s'en sert pas trop en vrai ») : à sa place, Nouveaux, les agents ajoutés
+  // depuis l'extension et leur premier mail ; un ancien lien ?vue=tableau y mène.
   const location = useLocation();
   const navigate = useNavigate();
   const q = new URLSearchParams(location.search);
-  const vue = q.get("vue") === "tableau" ? "tableau" : "relances";
+  const vue = ["nouveaux", "tableau"].includes(q.get("vue")) ? "nouveaux" : "relances";
   // Deux modes en haut, Appels et Mails (13 déc. 2026, Jules : « on doit presque avoir deux modes ; le mode des appels,
   // c'est comme l'onglet Relances de la Prospection, le même layout avec l'historique ; les mails, c'est ce qu'on a
   // actuellement dans Relances ») ; ?mode=mails pour le second.
@@ -759,7 +762,7 @@ export default function Relances() {
         {/* Le rond qui ouvre ou ferme la colonne de droite du mode appel s'y pose, comme dans la Prospection. */}
         {vue === "relances" && mode === "appels" && <div id="prospection-droite" className="contents" />}
       </div>
-      {vue === "tableau" && <VueEnsemble ouvrirAujourdhui={() => navigate("/Relances")} />}
+      {vue === "nouveaux" && <NouveauxAgents />}
       {vue === "relances" && mode === "appels" && (
         <div className="k-cartes-carrees mx-auto w-full max-w-[1500px] duration-300 animate-in fade-in-0" style={{ zoom: 0.9 }}>
           <ModeAppelUnique key={q.get("cle") || "appels"} courante={courante} setCourante={setCourante} mesRelances seulRelances cleDepart={q.get("cle")} />

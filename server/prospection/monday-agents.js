@@ -71,6 +71,7 @@ export function lignesDuTableau(items, cols) {
     entreprise: t(it, 'entreprise'), ville: t(it, 'ville'), remarques: t(it, 'remarques'), relance: t(it, 'relance'),
     spoc: t(it, 'spoc'), prenom: t(it, 'prenom'),
     statut: t(it, 'statut'), diffusion: t(it, 'diffusion'), date_contact: t(it, 'date_contact'), dernier_contact: t(it, 'dernier_contact'),
+    ...(it.fiches_recues != null ? { fiches_recues: it.fiches_recues, dans_mes_agents: !!it.dans_mes_agents } : {}),
   }));
 }
 

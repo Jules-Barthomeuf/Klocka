@@ -485,9 +485,9 @@ function LayoutContent({ children, currentPageName }) {
     AValider: { to: createPageUrl("AValider"), icon: ClipboardCheck, actif: isActivePage("AValider"), badge: hakaAValider || null, badgeColor: "bg-menthe text-sur-menthe" },
     Analyse: { to: "/Dossiers", icon: Folder, actif: isActivePage("Analyse") || isActivePage("AdminProjets") || isActivePage("ConversationsMandataires") || isActivePage("MandatsMandataires") || isActivePage("MemoireKlocka"), badge: nonLusKlocka || null, badgeColor: "bg-menthe text-sur-menthe" },
     // « Agents » reste allumé sur les Relances et le Tableau de bord (11 déc. 2026, Jules).
-    // « Agents » ouvre le tableau de bord, la maison (11 déc. 2026, Jules : « lorsqu'on clique sur Agents, on arrive sur le
-    // tableau de vue d'ensemble ») ; Prospection et Relances sont à côté, dans les titres.
-    Prospection: { to: `${createPageUrl("Relances")}?vue=tableau`, icon: Phone, actif: isActivePage("Prospection") || isActivePage("Relances") },
+    // « Agents » ouvre Nouveaux (17 déc. 2026, Jules : le calendrier retiré, « à la place, juste le mailing ») ; Prospection
+    // et Relances sont à côté, dans les titres.
+    Prospection: { to: `${createPageUrl("Relances")}?vue=nouveaux`, icon: Phone, actif: isActivePage("Prospection") || isActivePage("Relances") },
     // Relances (10 déc. 2026, Jules) : la liste du jour, la vue Agents (A, B, C) et les mails des B et des C.
     Relances: { to: createPageUrl("Relances"), icon: ListChecks, actif: isActivePage("Relances") },
     OffMarket: { to: createPageUrl("OffMarket"), icon: Radar, actif: isActivePage("OffMarket") },

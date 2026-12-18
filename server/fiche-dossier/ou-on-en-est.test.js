@@ -48,3 +48,19 @@ test('etapeClient : où on en est, en un mot, pour le Kanban des clients', async
   assert.equal(etapeClient({ groupe: 'signes' }).etape, 'signe');
   assert.equal(etapeClient({ transactions: [{ statut: 'Avortée', arretee: true }], projets: [{ prix: 1 }] }).etape, 'projet');
 });
+
+test('projets présentés : assignés, retirés ensuite, offres par l’adresse ; jamais par une adresse de l’équipe', async () => {
+  const { Records } = await import('../db.js');
+  const { projetsDuClient, adressesDuClient } = await import('./ou-on-en-est.js');
+  const a = Records.create('Project', { titre: 'Mon Café', client_emails: ['jordan@ex.fr', 'paul.dz@klocka.immo'], adresse_complete: '139 rue Léon Gambetta, 59000 Lille', prix_acquisition: 400000 });
+  const b = Records.create('Project', { titre: 'Retiré', client_emails: [] });
+  Records.create('AssignationProjet', { projet_id: b.id, email: 'jordan@ex.fr', action: 'ajoute', le: '2026-11-01T10:00:00.000Z' });
+  Records.create('AssignationProjet', { projet_id: b.id, email: 'jordan@ex.fr', action: 'retire', le: '2026-11-05T10:00:00.000Z' });
+  const c = Records.create('Project', { titre: 'Offre seule', client_emails: [], adresse_complete: '5 Place de la Libération, 56100 Lorient' });
+  const l = await projetsDuClient({ emails: ['Jordan@ex.fr'], transactions: [{ statut: 'Offre acceptée', bien: '5 Place de la Libération, Lorient' }] });
+  const par = Object.fromEntries(l.map((x) => [x.id, x.pourquoi.join(' | ')]));
+  assert.match(par[a.id], /assigné/);
+  assert.match(par[b.id], /retiré le/);
+  assert.match(par[c.id], /offre : offre acceptée/);
+  assert.deepEqual(adressesDuClient({ emails: ['paul.dz@klocka.immo', 'X@Y.fr'] }), ['x@y.fr']);
+});

@@ -1,5 +1,5 @@
-import React from "react";
-import { Plus } from "lucide-react";
+import React, { useState } from "react";
+import { Plus, Trash2 } from "lucide-react";
 import { montant } from "../../../server/montants.js";
 
 // Le tableau du Suivi des transactions (9 déc. 2026). Six designs essayés le même jour ; Jules a pris « C · Couleurs » :
@@ -62,10 +62,25 @@ export function Suiveurs({ noms, taille = "h-6 w-6 text-[10px]" }) {
 
 const Vide = () => <p className="m-0 px-2.5 py-4 text-[12.5px] text-brume">Rien à cette étape.</p>;
 
+/** La poubelle d'une carte : au survol, en haut à droite ; « Supprimer ? » Oui / Non, sans ouvrir la fiche. */
+function PoubelleCarte({ onSupprimer }) {
+  const [demande, setDemande] = useState(false);
+  const [attente, setAttente] = useState(false);
+  const stop = (e) => { e.stopPropagation(); };
+  if (!demande) return <button type="button" onClick={(e) => { stop(e); setDemande(true); }} onKeyDown={stop} aria-label="Supprimer la transaction" title="Supprimer la transaction" className="absolute right-2.5 top-2.5 grid h-7 w-7 place-items-center rounded-full text-brume opacity-0 transition-opacity hover:bg-encre/[0.06] hover:text-alerte focus-visible:opacity-100 group-hover/deal:opacity-100 max-md:opacity-100" style={{ background: "transparent" }}><Trash2 className="h-3.5 w-3.5" /></button>;
+  return (
+    <span onClick={stop} onKeyDown={stop} className="absolute inset-x-2 top-2 z-10 flex items-center justify-end gap-1.5 rounded-full bg-panel-solid px-2 py-1 text-[12.5px]">
+      <span className="text-alerte">Supprimer ?</span>
+      <button type="button" disabled={attente} onClick={async () => { setAttente(true); try { await onSupprimer(); } catch { setAttente(false); setDemande(false); } }} className="rounded-full bg-alerte/15 px-2.5 py-0.5 text-alerte hover:bg-alerte/25 disabled:opacity-40">Oui</button>
+      <button type="button" onClick={() => setDemande(false)} className="rounded-full px-2.5 py-0.5 text-ardoise hover:text-encre" style={{ background: "transparent" }}>Non</button>
+    </span>
+  );
+}
+
 // `compact` (le Dashboard, 12 déc. 2026, Jules : « deux cartes au maximum sur la colonne, et ensuite on peut scroller dedans ;
 // ça évite que le kanban soit énorme en hauteur ») : les colonnes se partagent la largeur, chacune montre deux cartes et
 // défile au-delà ; ni glisser ni « Nouvelle ».
-function VarianteC({ colonnes, cartesDe, parColonne, survol, zone, onGlisser, onOuvrir, onNouvelle, compact = false, entier = false }) {
+function VarianteC({ colonnes, cartesDe, parColonne, survol, zone, onGlisser, onOuvrir, onNouvelle, onSupprimer = null, compact = false, entier = false }) {
   return (
     <div className={compact ? "mt-3 overflow-x-auto pb-2" : "-mx-5 mt-5 overflow-x-auto px-5 pb-6 md:-mx-10 md:px-10"}>
       <div className={`flex items-stretch ${compact ? "min-w-full" : "min-w-max"}`}>
@@ -94,9 +109,12 @@ function VarianteC({ colonnes, cartesDe, parColonne, survol, zone, onGlisser, on
                   const j = joursDepuis(c.depuis);
                   const rang = ORDRE.indexOf(c.statut);
                   return (
-                    <Glissable key={`${c.objet}:${c.id}`} c={c} onGlisser={onGlisser} onOuvrir={onOuvrir} className="rounded-[18px] bg-carte px-4 py-3.5 transition-colors hover:bg-carte-survol">
+                    <Glissable key={`${c.objet}:${c.id}`} c={c} onGlisser={onGlisser} onOuvrir={onOuvrir} className="group/deal relative rounded-[18px] bg-carte px-4 py-3.5 transition-colors hover:bg-carte-survol">
+                      {/* La poubelle du survol (18 déc. 2026, Jules : « supprimer les transactions qu'on veut, très facilement »). */}
+                      {onSupprimer && <PoubelleCarte onSupprimer={() => onSupprimer(c)} />}
                       <div className="min-w-0">
-                        <div className="truncate text-[15px]" title={c.client_du_nom ? AIDE_CLIENT : undefined}>{c.clients || "Client à préciser"}</div>
+                        <div className="truncate pr-6 text-[15px]" title={c.client_du_nom ? AIDE_CLIENT : undefined}>{c.clients || "Client à préciser"}</div>
+                        {c.doublon && <div className="truncate text-[12px] text-ambre" title={`Même client que « ${c.doublon} », sans statut : sans doute un doublon dans Twenty`}>Doublon ? · comme {c.doublon}</div>}
                         <div className="truncate text-[12.5px] text-ardoise" title={c.dossier ? `Dossier de la plateforme · ${c.bien || ""}` : "Pas de dossier trouvé à cette adresse dans la plateforme"}>{c.dossier || c.bien || c.nom}</div>
                       </div>
                       <div className="mt-3.5 flex items-center" aria-label={rang >= 0 ? `Étape ${rang + 1} sur ${ORDRE.length}` : "Sans statut"}>
@@ -358,7 +376,7 @@ export function Couloirs({ cartes, etapes, onOuvrir }) {
 
 // `entier` (13 déc. 2026, Jules : « un clic sur Deals en cours, une pop-up avec tout le kanban, en entier ») : compact, sans
 // limite de hauteur par colonne.
-export default function TableauTransactions({ colonnes, cartes, parColonne, survol, zone, onGlisser, onOuvrir, onNouvelle, compact = false, entier = false }) {
+export default function TableauTransactions({ colonnes, cartes, parColonne, survol, zone, onGlisser, onOuvrir, onNouvelle, onSupprimer = null, compact = false, entier = false }) {
   const cartesDe = (cle) => cartes.filter((c) => (c.statut || "sans") === cle);
-  return <VarianteC colonnes={colonnes} cartesDe={cartesDe} parColonne={parColonne} survol={survol} zone={zone} onGlisser={onGlisser} onOuvrir={onOuvrir} onNouvelle={onNouvelle} compact={compact} entier={entier} />;
+  return <VarianteC colonnes={colonnes} cartesDe={cartesDe} parColonne={parColonne} survol={survol} zone={zone} onGlisser={onGlisser} onOuvrir={onOuvrir} onNouvelle={onNouvelle} onSupprimer={onSupprimer} compact={compact} entier={entier} />;
 }

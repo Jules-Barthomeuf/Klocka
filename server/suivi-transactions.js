@@ -312,6 +312,7 @@ export async function suiviTransactions({ annee = null, email = null } = {}) {
   const suivis = D.suivisParCle();
   const lettres = await D.lettresAvecEcheances();
   for (const c of toutes) c.deal = D.infoDeal(c, suivis.get(`${c.objet}:${c.id}`), lettres, aujourdhui);
+  marquerDoublons(toutes);
   const cartes = toutes.filter((c) => !annee || c.annee === Number(annee));
   cartes.sort((a, b) => String(a.depuis).localeCompare(String(b.depuis)));
   const equipe = equipeDuSuivi();
@@ -369,6 +370,33 @@ export async function modifierTransaction({ objet, id, valeurs }) {
   if ('statut' in v) retenirDepuis(`${o.singulier}:${id}`, v.statut);
   if ('personne' in v) (await import('./crm/membres.js')).apresEcriture(o.singulier, id, { personne: v.personne }).catch(() => {});
   return { carte: await carteFraiche(o, t) };
+}
+
+// Les doublons (18 déc. 2026, Jules : « pourquoi il y a deux fois certaines transactions ? c'est complètement con ; il
+// faut pouvoir modifier, supprimer celles qu'on veut, très facilement ») : Twenty garde parfois deux lignes pour un même
+// deal (« MACSF - LEPAS » sans statut à côté de « LEPAS - LORIENT », offre acceptée). Une carte sans statut qui a le même
+// client ou le même nom qu'une autre carte de la même année porte `doublon` (le nom de l'autre) ; l'écran le dit et
+// propose de la supprimer. Rien n'est supprimé seul.
+const motsDe = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter((m) => m.length > 2);
+const memeClient = (a, b) => { const x = motsDe(a), y = motsDe(b); return x.length > 0 && y.length > 0 && (x.every((m) => y.includes(m)) || y.every((m) => x.includes(m))); };
+export function marquerDoublons(cartes) {
+  for (const c of cartes) {
+    if (c.statut) continue;
+    const autre = cartes.find((x) => x !== c && x.annee === c.annee
+      && ((c.clients && x.clients && memeClient(c.clients, x.clients)) || motsDe(x.nom).join(' ') === motsDe(c.nom).join(' '))
+      && (x.statut || String(x.cree_le || x.id) < String(c.cree_le || c.id)));
+    if (autre) c.doublon = autre.nom || autre.clients || 'une autre transaction';
+  }
+  return cartes;
+}
+
+/** Une transaction supprimée depuis le Dashboard : mise à la corbeille de Twenty (récupérable là-bas). */
+export async function supprimerTransaction({ objet, id }) {
+  const o = OBJETS.find((x) => x.singulier === objet);
+  if (!o) throw Object.assign(new Error('Objet inconnu.'), { status: 400 });
+  const { supprimer } = await import('./twenty.js');
+  await supprimer(o.pluriel, String(id || ''));
+  return { supprime: true };
 }
 
 /** Une carte glissée dans une autre colonne : le statut (et son groupe) change dans Twenty, et Klocka retient le jour. */

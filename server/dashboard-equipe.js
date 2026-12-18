@@ -154,8 +154,8 @@ export async function clientsDuDashboard({ maintenant = Date.now(), tous = false
   // Où on en est avec chacun (18 déc. 2026, Jules : le Kanban des clients) : la liste entière seulement, sans IA.
   let etapes = new Map();
   if (tous) {
-    const emails = new Map(gardes.lignes.map((l) => [l.id, l.eMail?.primaryEmail || null]));
-    try { etapes = await (await import('./fiche-dossier/ou-on-en-est.js')).etapesDesClients(clients.map((c) => ({ ...c, email: emails.get(c.id) }))); } catch (e) { console.warn('[dashboard] étapes des clients', e?.message || e); }
+    const emails = new Map(gardes.lignes.map((l) => [l.id, [l.eMail?.primaryEmail, ...(l.eMail?.additionalEmails || [])].filter(Boolean)]));
+    try { etapes = await (await import('./fiche-dossier/ou-on-en-est.js')).etapesDesClients(clients.map((c) => ({ ...c, emails: emails.get(c.id) || [] }))); } catch (e) { console.warn('[dashboard] étapes des clients', e?.message || e); }
   }
   return { ok: true, twenty: true, clients: clients.map((c) => ({ ...c, photo: photos.get(c.id) || null, ou: etapes.get(c.id) || null })) };
 }

@@ -647,8 +647,10 @@ export function monterFicheDossier(app) {
     if (v.genre === 'client') {
       try {
         const twentyId = String(v.cle).startsWith('twenty:clients:') ? String(v.cle).slice('twenty:clients:'.length) : v.crm?.objet === 'clients' ? v.crm.id : null;
-        const email = coordonnees?.email || (twentyId ? Records.findBy('DemandeClient', 'twenty_id', twentyId)?.client_email : null) || null;
-        v.ou_on_en_est = (await import('../fiche-dossier/ou-on-en-est.js')).ouOnEnEstDuClient({ cle: v.cle, twentyId, email, transactions: transactions?.lignes || [] });
+        // Toutes ses adresses de Twenty, puis son compte et sa demande (ou-on-en-est.js, adressesDuClient).
+        let emails = [];
+        if (twentyId) { try { const t = await (await import('../twenty.js')).lire('clientsListe', twentyId); emails = [t?.eMail?.primaryEmail, ...(t?.eMail?.additionalEmails || [])].filter(Boolean); } catch { /* Twenty absent : la fiche et la demande suffisent */ } }
+        v.ou_on_en_est = await (await import('../fiche-dossier/ou-on-en-est.js')).ouOnEnEstDuClient({ cle: v.cle, twentyId, email: coordonnees?.email || null, emails, transactions: transactions?.lignes || [] });
       } catch (e) { console.error('[fiche] où on en est', e?.message || e); }
     }
     if (v.genre !== 'bien' && coordonnees && Object.keys(coordonnees).length) v.coordonnees = coordonnees;
@@ -778,6 +780,28 @@ export function monterFicheDossier(app) {
     const r = (await M()).poserResume({ cle: req.body?.cle, resume: req.body?.resume }, user);
     if (!r.ok) return refus(res, r);
     ok(res, r);
+  }));
+  // Un projet présenté, ouvert depuis la fiche d'un client (18 déc. 2026, Jules) : ce qu'il en a dit en visio (s'il y en a
+  // eu), puis ses visites du projet et du simulateur sur la plateforme, avec un résumé écrit par le code. Sans IA.
+  app.get('/api/fiche-dossier/projet-presente', wrap(async (req, res) => {
+    if (!equipe(req, res)) return;
+    const cle = String(req.query.cle || ''), projetId = String(req.query.projet || ''), nom = String(req.query.nom || '');
+    const f = Records.findBy('FicheDossier', 'cle', cle);
+    if (!f) return res.status(404).json({ error: 'Fiche introuvable.' });
+    const twentyId = cle.startsWith('twenty:clients:') ? cle.slice('twenty:clients:'.length) : null;
+    const O = await import('../fiche-dossier/ou-on-en-est.js');
+    let emails = [];
+    if (twentyId) { try { const t = await (await import('../twenty.js')).lire('clientsListe', twentyId); emails = [t?.eMail?.primaryEmail, ...(t?.eMail?.additionalEmails || [])].filter(Boolean); } catch { /* Twenty absent */ } }
+    const adresses = O.adressesDuClient({ cle, twentyId, emails });
+    const bas = (t) => String(t || '').trim().toLowerCase();
+    const dits = (f.dits?.projets || []).filter((d) => (projetId && d.projet_id === projetId) || (nom && bas(d.nom) === bas(nom)));
+    const seances = twentyId ? Records.filter('SeanceVisio', { client_twenty_id: twentyId }).filter((x) => !x.essai && x.etat !== 'abandonnee') : [];
+    const p = projetId ? Records.get('Project', projetId) : null;
+    const interactions = p ? (await import('../fiche-dossier/activite-client.js')).interactionsSurLeProjet(adresses, p.id) : { compte: adresses.length > 0, visites: [], resume: "Ce projet n'est pas sur la plateforme : aucune interaction à lire." };
+    ok(res, {
+      projet: p ? { id: p.id, nom: p.titre || nom, lien: `/Projets?id=${p.id}`, adresse: p.adresse_complete || null } : { id: null, nom, lien: null, adresse: null },
+      dits, visios: seances.length, visios_lues: seances.filter((x) => x.contexte_lu).length, interactions,
+    });
   }));
   // Renommer la fiche (18 déc. 2026, Jules) ; Twenty, lui, est écrit par l'écran CRM.
   app.put('/api/fiche-dossier/fiche/nom', wrap(async (req, res) => {

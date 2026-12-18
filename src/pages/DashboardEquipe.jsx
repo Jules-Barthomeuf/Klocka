@@ -42,6 +42,7 @@ const eurosPleins = (n) => `${Math.round(n || 0).toLocaleString("fr-FR")} €`;
  */
 function FicheDeal({ cle, data, onFermer }) {
   const queryClient = useQueryClient();
+  const supprimer = useSupprimerTransaction();
   const carte = (data?.cartes || []).find((c) => `${c.objet}:${c.id}` === cle) || null;
   if (!carte) return null;
   const relire = () => queryClient.invalidateQueries({ queryKey: ["suivi-transactions"] });
@@ -56,9 +57,19 @@ function FicheDeal({ cle, data, onFermer }) {
   };
   return createPortal(
     <FicheTransaction key={cle} carte={carte} annees={data?.annees} equipe={data?.equipe || []} causes={data?.tableau?.causes || []}
-      onDeal={ecrireDeal} onEcrire={ecrire} onCreer={() => {}} onFermer={onFermer} />,
+      onDeal={ecrireDeal} onEcrire={ecrire} onCreer={() => {}} onFermer={onFermer} onSupprimer={async (c) => { await supprimer(c); onFermer(); }} />,
     document.body,
   );
+}
+
+/** Supprimer une transaction (18 déc. 2026, Jules) : la corbeille de Twenty, la carte retirée tout de suite de l'écran. */
+function useSupprimerTransaction() {
+  const queryClient = useQueryClient();
+  return async (c) => {
+    await base44.request("DELETE", `/api/suivi-transactions/${c.objet}/${c.id}`);
+    queryClient.setQueriesData({ queryKey: ["suivi-transactions"] }, (d) => d?.cartes && { ...d, cartes: d.cartes.filter((x) => !(x.objet === c.objet && x.id === c.id)) });
+    queryClient.invalidateQueries({ queryKey: ["suivi-transactions"] });
+  };
 }
 
 const useTransactions = () => useQuery({ queryKey: ["suivi-transactions", ""], queryFn: () => base44.request("GET", "/api/suivi-transactions"), staleTime: 60_000, retry: false });
@@ -373,7 +384,6 @@ function ChoixQui({ qui, onQui }) {
 
 function Chiffres({ transactions, onDeal, qui }) {
   const navigate = useNavigate();
-  const [projets, setProjets] = useState(false);
   const { data: c } = useChiffresEquipe();
   const { data: tr, isLoading } = transactions;
   const t = tr?.configure !== false ? tr?.totaux : null;
@@ -401,7 +411,7 @@ function Chiffres({ transactions, onDeal, qui }) {
     // jusqu'au bord, sur le mois glissant (30 jours, aujourd'hui à droite : plus de vide pour les jours à venir), cumulé pour
     // les fiches et les présentations.
     { label: "Projets en cours", valeur: t ? dossiersVus.length : attente,
-      aide: "Voir les projets en cours : leader, co-leader et deal", ouvrir: () => t && setProjets(true), graphe: t ? enCoursGlissant(dossiersVus) : null },
+      aide: "Voir les projets en cours : leader, co-leader et deal", ouvrir: () => document.getElementById("projets-en-cours")?.scrollIntoView({ behavior: "smooth", block: "start" }), graphe: t ? enCoursGlissant(dossiersVus) : null },
     // La Mémoire plutôt que Statistiques (13 déc. 2026, Jules : « on va faire un truc de statistiques avancées de toute façon »).
     { label: "Fiches reçues", valeur: fichesVues ? fichesVues.cette_semaine : "…", sous: "cette semaine", graphe: cumule(c?.fiches_mois?.[qui === "moi" ? "moi" : "equipe"]),
       aide: "Les fiches reçues, dans la Mémoire", ouvrir: () => navigate(createPageUrl("MemoireKlocka")) },
@@ -414,10 +424,16 @@ function Chiffres({ transactions, onDeal, qui }) {
   return (
     <>
       <Bande cases={cases} />
-      {projets && t && (
-        <Fenetre titre="Les projets en cours" sous={`${t.en_cours.nombre} projets · qui les suit, en leader, en co-leader ou seul`} onFermer={() => setProjets(false)}>
-          <TableauProjets cartes={tr.cartes || []} etapes={tr.etapes || []} onOuvrir={(x) => { setProjets(false); onDeal(`${x.objet}:${x.id}`); }} />
-        </Fenetre>
+      {/* Les projets en cours à même la page, sous la bande (18 déc. 2026, Jules : « le voir plus directement, il faut que ça
+          se voie ») ; avant, dans une fenêtre au clic sur la case, qui y descend désormais. */}
+      {t && (
+        <section id="projets-en-cours" aria-label="Les projets en cours" className="flex scroll-mt-6 flex-col gap-3">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 className="m-0 font-titre text-[17px] font-medium leading-6 text-encre">Projets en cours</h2>
+            <span className="text-[13px] text-ardoise">{t.en_cours.nombre} projets · qui les suit, en leader, en co-leader ou seul</span>
+          </div>
+          <TableauProjets cartes={tr.cartes || []} etapes={tr.etapes || []} onOuvrir={(x) => onDeal(`${x.objet}:${x.id}`)} />
+        </section>
       )}
     </>
   );
@@ -438,6 +454,7 @@ function Deals({ transactions, onDeal, qui = "equipe" }) {
   // Moi : seulement les deals où je suis dans « Suivi par » (17 déc. 2026, Jules : « ça vaut aussi pour les transactions »).
   const cartes = qui === "moi" ? sontAMoi(data?.cartes || [], chiffres?.mes_noms) : data?.cartes || [];
   const ouvrir = (c) => onDeal(`${c.objet}:${c.id}`);
+  const supprimer = useSupprimerTransaction();
   // Le kanban montre ce que montre le tableau (17 déc. 2026, Jules) : les cartes de l'état et de l'année choisis, et les
   // colonnes de cet état (en cours : les étapes jusqu'au compromis ; finalisées : Finalisée ; abandonnées : les arrêts).
   const cartesKanban = cartes.filter((c) => etatTransaction(c) === etat && (!annee || c.annee === annee));
@@ -466,7 +483,7 @@ function Deals({ transactions, onDeal, qui = "equipe" }) {
         // Le kanban en colonnes, comme avant (17 déc. 2026, Jules : « reviens à l'ancienne version ») : deux cartes par
         // colonne, la suite en faisant défiler la colonne ; les couloirs restent sur la planche /PlancheTransactions.
         : <TableauTransactions compact colonnes={colonnesKanban} cartes={cartesKanban} parColonne={totauxKanban} survol={null} zone={() => ({})} onGlisser={() => {}}
-            onOuvrir={ouvrir} onNouvelle={() => {}} />}
+            onOuvrir={ouvrir} onNouvelle={() => {}} onSupprimer={supprimer} />}
     </section>
   );
 }

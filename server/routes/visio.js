@@ -62,12 +62,41 @@ export function monterVisio(app) {
     if (!equipe(req, res)) return;
     ok(res, { rendez_vous: (await G()).rendezVousDeLEquipe() });
   }));
+  // Avant /api/rendez-vous/:id, qui la cachait (18 déc. 2026 : la fiche n'avait jamais « ce qui s'est dit »).
+  // Ce qui s'est dit sur un client, case par case et projet par projet (17 déc. 2026, rendez-vous-contexte.js).
+  app.get('/api/rendez-vous/dits', wrap(async (req, res) => {
+    if (!equipe(req, res)) return;
+    ok(res, (await import('../visio/rendez-vous-contexte.js')).ditsDuClient(String(req.query.twenty_id || '')));
+  }));
+  // Relier un rendez-vous à la main (18 déc. 2026, Jules) : chercher le client dans Twenty, le choisir, ou « Pas un client ».
+  app.get('/api/rendez-vous/clients', wrap(async (req, res) => {
+    if (!equipe(req, res)) return;
+    const q = String(req.query.q || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+    if (q.length < 2) return ok(res, { clients: [] });
+    const { clients = [] } = await (await import('../dashboard-equipe.js')).clientsDuDashboard({ tous: true });
+    const mots = q.split(/\s+/);
+    const norme = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    ok(res, { clients: clients.filter((c) => mots.every((m) => norme(c.nom).includes(m))).slice(0, 8).map((c) => ({ id: c.id, nom: c.nom, lieu: c.lieu, statut: c.statut, photo: c.photo })) });
+  }));
+  app.post('/api/rendez-vous/:id/relier', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const r = (await G()).relierALaMain(req.params.id, req.body || {});
+    if (!r.ok) return res.status(r.status || 400).json({ error: r.error });
+    let fiche = null;
+    if (!req.body?.pas_un_client) {
+      const L = await import('../visio/rendez-vous-contexte.js');
+      fiche = await L.lireApresRelier(r.seance.id, user);
+    }
+    try { (await import('../dashboard-equipe.js')).oublierClients(); } catch { /* la liste se relira dans deux minutes */ }
+    ok(res, { rendez_vous: (await G()).vueRendezVous(r.seance), fiche });
+  }));
   app.get('/api/rendez-vous/:id', wrap(async (req, res) => {
     if (!equipe(req, res)) return;
     const { Records } = await import('../db.js');
     const s = Records.get('SeanceVisio', String(req.params.id || ''));
     if (!s || s.essai) return res.status(404).json({ error: 'Rendez-vous introuvable.' });
-    ok(res, { rendez_vous: (await G()).rendezVousOuvert(s) });
+    const g = await G();
+    ok(res, { rendez_vous: { ...g.rendezVousOuvert(s), candidats: s.client_twenty_id ? [] : g.candidatsDe(s) } });
   }));
   app.post('/api/rendez-vous/import', wrap(async (req, res) => {
     const user = equipe(req, res); if (!user) return;
@@ -80,11 +109,6 @@ export function monterVisio(app) {
     let fiche = null;
     try { fiche = await (await import('../visio/rendez-vous-contexte.js')).lireRendezVousComplet(r.seance.id, user); } catch (e) { fiche = { ok: false, error: e?.message || 'Lecture impossible.' }; }
     ok(res, { ...r, fiche });
-  }));
-  // Ce qui s'est dit sur un client, case par case et projet par projet (17 déc. 2026, rendez-vous-contexte.js).
-  app.get('/api/rendez-vous/dits', wrap(async (req, res) => {
-    if (!equipe(req, res)) return;
-    ok(res, (await import('../visio/rendez-vous-contexte.js')).ditsDuClient(String(req.query.twenty_id || '')));
   }));
   // Depuis Google Drive (17 déc. 2026) : la liste des comptes rendus d'un choix, puis chaque fichier, un à un.
   app.post('/api/rendez-vous/drive/liste', wrap(async (req, res) => {

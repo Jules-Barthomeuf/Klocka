@@ -240,6 +240,30 @@ export async function relierRendezVous({ clients = null, equipe = null } = {}) {
   return { relies: ids.length, restes: seules.length - ids.length, ids };
 }
 
+// Relier à la main (18 déc. 2026, Jules : « l'avis de chaque personne sur les projets qu'on a présentés, c'est crucial ») :
+// les rendez-vous que le code n'a pas su relier, un client choisi d'un clic, ou « Pas un client » (réunion interne…).
+// La lecture par Haiku suit dans la route, plafond 3 $ en tout (accord de Jules du 18 déc.).
+export function relierALaMain(id, { twenty_id = null, nom = null, pas_un_client = false } = {}) {
+  const s = Records.get(ENTITE, String(id || ''));
+  if (!s || s.essai) return { ok: false, status: 404, error: 'Rendez-vous introuvable.' };
+  if (pas_un_client) return { ok: true, seance: Records.update(ENTITE, s.id, { pas_un_client: true, client_twenty_id: null }) };
+  const tid = String(twenty_id || '').trim();
+  if (!tid) return { ok: false, error: 'Aucun client choisi.' };
+  const nomClient = String(nom || '').trim() || s.client_nom || null;
+  const motsClient = motsDuNom(nomClient);
+  const estClient = (n) => motsDuNom(n).some((m) => motsClient.includes(m));
+  const change = s.client_twenty_id !== tid;
+  return { ok: true, change, seance: Records.update(ENTITE, s.id, {
+    client_twenty_id: tid, client_nom: nomClient, pas_un_client: false,
+    client_id: Records.filter('DemandeClient', { twenty_id: tid })[0]?.id || null,
+    repliques: (s.repliques || []).map((r) => (r.nom ? { ...r, qui: estClient(r.nom) ? 'client' : 'paul' } : r)),
+    ...(change ? { contexte_lu: null } : {}),
+  }) };
+}
+
+/** Les noms à chercher pour un rendez-vous sans client : ceux du titre et des invités, hors équipe. */
+export const candidatsDe = (s) => nomsCandidats(notesDeLaSeance(s), nomsEquipe()).slice(0, 4);
+
 /**
  * Un compte rendu de Gemini rangé : une séance de visio née « rangée », datée du rendez-vous, avec les notes de Gemini
  * et la transcription. Le même compte rendu importé deux fois n'en fait qu'une (`source_cle`). Aucune IA.
@@ -351,6 +375,7 @@ export function vueRendezVous(s) {
     par: prenom(s.par) || 'Klocka', source: s.source || (s.importe ? 'import' : 'extension'),
     accroche: s.notes?.accroche || null, resume: String(s.resume || '').replace(/\s+/g, ' ').trim().slice(0, 320) || null,
     repliques: (s.repliques || []).length,
+    sans_client: !s.client_twenty_id && !s.pas_un_client, pas_un_client: !!s.pas_un_client, lu: !!s.contexte_lu,
   };
 }
 

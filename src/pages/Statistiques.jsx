@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
-import ApercuStatistiques from "@/components/monitoring/ApercuStatistiques";
 import MesStatistiques from "@/components/monitoring/MesStatistiques";
 import { couleursDouces, useCouleurs } from "@/components/monitoring/GraphesAppels";
 import { CarteRecordPage } from "@/components/RecordEquipe";
@@ -35,7 +34,12 @@ const PERIODES = [[7, "7 jours"], [30, "30 jours"], [90, "90 jours"], [365, "Un 
 // Fiches d'abord (17 déc. 2026, Jules : « le truc de fiche dans Mémoire, j'adore le design ; on arrive sur Fiches et on voit
 // exactement le truc ») : le cercle de la Mémoire, le même composant. L'ancienne page Fiches (record, chiffres, par analyste)
 // devient « Par analyste ».
-const PARTIES = [["fiches", "Fiches"], ["entonnoir", "Entonnoir"], ["analystes", "Par analyste"], ["usage", "Usage"], ["appels", "Appels"]];
+// Entonnoir et Par analyste réunis en « Équipe » (18 déc. 2026, Jules : « par analyste, ça sert à rien ; l'entonnoir, ça
+// va pas ; un truc qui réunisse les deux ») : la bande de l'entonnoir, la ligne de chaque analyste, sa courbe, et à droite
+// le record et les agents étoilés. Les quatre chiffres et la courbe des fiches (ApercuStatistiques) quittent la page :
+// Fiches les montre déjà. Les anciennes adresses (?partie=entonnoir, ?partie=analystes) mènent à Équipe.
+const PARTIES = [["fiches", "Fiches"], ["equipe", "Équipe"], ["usage", "Usage"], ["appels", "Appels"]];
+const ANCIENNES = { entonnoir: "equipe", analystes: "equipe" };
 
 // `integre` : le contenu seul, dans le Dashboard (13 déc. 2026, Jules) ; Appels y a son propre mot, il quitte les parties.
 export default function Statistiques({ integre = false }) {
@@ -43,10 +47,10 @@ export default function Statistiques({ integre = false }) {
   const [params, setParams] = useSearchParams();
   const suiviOuvert = !(user?.pages_fermees || []).includes("Monitoring");
   const parties = PARTIES.filter(([k]) => (suiviOuvert || (k !== "usage" && k !== "appels")) && !(integre && k === "appels"));
-  const demandee = params.get("partie");
+  const demandee = ANCIENNES[params.get("partie")] || params.get("partie");
   const partie = parties.some(([k]) => k === demandee) ? demandee : "fiches";
-  // Trente jours d'office pour l'entonnoir : sur une semaine, les taux ne disent presque rien.
-  const [joursEntonnoir, setJoursEntonnoir] = useState(30);
+  // Trente jours d'office pour l'équipe : sur une semaine, les taux ne disent presque rien.
+  const [jours, setJours] = useState(30);
   const choisir = (k) => setParams((p) => {
     const n = new URLSearchParams(p);
     if (k === "fiches") n.delete("partie"); else n.set("partie", k);
@@ -60,11 +64,10 @@ export default function Statistiques({ integre = false }) {
         {/* Sur Fiches, les parties montent dans la ligne du cercle, à gauche de sa recherche et de son zoom (17 déc. 2026, Jules). */}
         {partie !== "fiches" && <div className="mb-6 flex flex-wrap items-center justify-between gap-2.5">
           <FiltresSuivi label="Les parties des statistiques" valeur={partie} onChange={choisir} options={parties} />
-          {partie === "entonnoir" && <FiltresSuivi label="Période" valeur={joursEntonnoir} onChange={setJoursEntonnoir} options={PERIODES} />}
+          {partie === "equipe" && <FiltresSuivi label="Période" valeur={jours} onChange={setJours} options={PERIODES} />}
         </div>}
-        {partie === "entonnoir" && <Entonnoir jours={joursEntonnoir} />}
         {partie === "fiches" && <div className="flex h-[calc(100dvh-170px)] min-h-[560px] flex-col max-md:h-auto"><CercleMemoire entete={<FiltresSuivi label="Les parties des statistiques" valeur={partie} onChange={choisir} options={parties} />} /></div>}
-        {partie === "analystes" && <Fiches user={user} />}
+        {partie === "equipe" && <Equipe user={user} jours={jours} />}
         {partie === "usage" && <Monitoring integre />}
         {partie === "appels" && <SuiviAppels integre />}
       </div>
@@ -72,32 +75,22 @@ export default function Statistiques({ integre = false }) {
   );
 }
 
-function Fiches({ user }) {
-  // Sept jours d'office (24 nov. 2026, Jules : « on doit arriver sur le mode 7 jours directement »).
-  const [jours, setJours] = useState(7);
+function Equipe({ user, jours }) {
   const c = useCouleurs();
   const { data } = useQuery({ queryKey: ["fiches-analystes", jours], queryFn: () => base44.request("GET", `/api/monitoring/fiches-analystes?jours=${jours}`), placeholderData: (prev) => prev, staleTime: 30_000 });
   // Une couleur par personne, la même partout sur la page (graphiques, pastilles).
   const teintes = data ? couleursDouces(data.analystes, c) : {};
   const equipe = data ? [...data.analystes].sort((x, y) => y.fiches - x.fiches || x.prenom.localeCompare(y.prenom)).map((a) => ({ email: a.email, prenom: a.prenom, teinte: teintes[a.email] })) : [];
-
   return (
-    <>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-2.5">
-        <p className="m-0 max-w-[760px] text-[13.5px] leading-[1.55] text-ardoise">Les fiches reçues par l'équipe, et ce qu'elles deviennent. Une fiche compte ses biens : un PDF de trois biens en vaut trois.</p>
-        <FiltresSuivi label="Période" valeur={jours} onChange={setJours} options={PERIODES} />
+    <div className="grid grid-cols-1 items-start gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="flex min-w-0 flex-col gap-12">
+        <Entonnoir jours={jours} />
+        {equipe.length > 0 && <MesStatistiques equipe={equipe} moi={String(user?.email || "").toLowerCase()} c={c} />}
       </div>
-      <div className="grid grid-cols-1 items-start gap-x-12 gap-y-10 lg:grid-cols-[300px_minmax(0,1fr)]">
-        <div className="flex flex-col gap-10">
-          <CarteRecordPage r={data?.record_analyste} />
-          {/* Sous le record, les agents étoilés par l'équipe (24 nov. 2026, Jules). */}
-          <AgentsFavoris jours={jours} teintes={teintes} />
-        </div>
-        <div className="flex min-w-0 flex-col gap-12">
-          <ApercuStatistiques jours={jours} />
-          {equipe.length > 0 && <MesStatistiques equipe={equipe} moi={String(user?.email || "").toLowerCase()} c={c} />}
-        </div>
+      <div className="flex flex-col gap-10">
+        <CarteRecordPage r={data?.record_analyste} />
+        <AgentsFavoris jours={jours} teintes={teintes} />
       </div>
-    </>
+    </div>
   );
 }

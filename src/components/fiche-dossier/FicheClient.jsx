@@ -1,4 +1,5 @@
 import React, { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/components/ui/avis";
 import { cleBarreCrm, lireBarreCrm } from "@/lib/crm-barre";
@@ -59,7 +60,7 @@ const FONDU = "linear-gradient(to bottom, black 55%, transparent 100%)";
  * entier (glissade de 0,55 s, courbe qui ralentit), le « + » tourne en croix. `modifiable` : le crayon du survol rend le
  * texte modifiable sur place, sans cadre ; un clic ailleurs garde, Échap annule (rien ne s'enregistre au serveur).
  */
-export function CarteTexte({ titre, initial, modifiable = true, onEnregistrer = null }) {
+export function CarteTexte({ titre, initial, modifiable = true, onEnregistrer = null, suite = null }) {
   const [texte, setTexte] = useState(initial);
   const [ouverte, setOuverte] = useState(false);
   const [edition, setEdition] = useState(false);
@@ -104,6 +105,9 @@ export function CarteTexte({ titre, initial, modifiable = true, onEnregistrer = 
           {String(texte || "").split(/\n\s*\n/).filter(Boolean).map((t, k) => <p key={k} className="m-0 text-[15px] leading-[1.65] text-encre">{t}</p>)}
         </div>
       </div>
+      {/* Ce qui suit le texte dans la même carte (le résumé d'un client : où on en est, 18 déc. 2026), toujours visible ; un
+          clic dedans n'ouvre ni ne ferme le texte. */}
+      {suite && <div className="mt-4 cursor-default border-t border-trait pt-4" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>{suite}</div>}
     </section>
   );
 }
@@ -205,54 +209,122 @@ function OngletProjetsClient({ email, twentyId = null }) {
 }
 
 /**
- * Où on en est avec le client, sous son résumé (18 déc. 2026, Jules : « on lui a présenté des biens, est-ce qu'il y a eu
+ * Où on en est avec le client, dans la carte du résumé même (18 déc. 2026, Jules : « pourquoi deux trucs, Résumé et Où on
+ * en est ? une seule carte Résumé avec toutes les informations importantes ») ; d'abord (même jour, Jules : « on lui a présenté des biens, est-ce qu'il y a eu
  * une offre » ; « sous les projets présentés, voir leur avis et la transcription ») : écrit par le serveur sans IA
  * (server/fiche-dossier/ou-on-en-est.js). Chaque projet présenté s'ouvre d'un clic : ce qu'il en a dit, la phrase
  * exacte, « Voir dans la transcription ». Le budget estimé d'après les projets, seulement quand sa case est vide.
  */
-function OuOnEnEst({ o, budget }) {
-  const [ouvert, setOuvert] = useState(null);
+function OuOnEnEst({ o, budget, cle = null }) {
+  const [ouvert, setOuvert] = useState(null); // le projet ouvert
   if (!o) return null;
   const [rdv, , offres] = o.lignes || [];
   const projets = o.projets_presentes || [];
   return (
-    <section>
-      <TitreChevron>Où on en est</TitreChevron>
-      <div className="mt-3 flex flex-col gap-3 rounded-[18px] bg-carte p-4">
-        {rdv && <p className="m-0 text-[14.5px] leading-[1.55] text-encre">{rdv}</p>}
-        {offres && <p className="m-0 text-[14.5px] leading-[1.55] text-encre">{offres}</p>}
-        {!budget && o.budget_estime && <p className="m-0 text-[14.5px] leading-[1.55] text-encre">Budget non défini : {o.budget_estime.texte} d'après {o.budget_estime.projets > 1 ? "les projets présentés" : "le projet présenté"}.</p>}
-        <div className="flex flex-col">
-          <span className="text-[12.5px] text-ardoise">{projets.length ? `Projet${projets.length > 1 ? "s" : ""} présenté${projets.length > 1 ? "s" : ""}` : "Aucun projet présenté pour l'instant."}</span>
-          {projets.map((p, i) => {
-            const plie = ouvert !== i;
-            const dits = p.dits || [];
-            return (
-              <div key={`${p.id || p.nom}-${i}`} className="border-t border-trait first:border-t-0">
-                <button type="button" onClick={() => setOuvert(plie ? i : null)} disabled={!dits.length} aria-expanded={!plie}
-                  className="flex w-full min-w-0 items-baseline gap-3 py-2.5 text-left disabled:cursor-default" style={{ background: "transparent" }}>
-                  <span className="min-w-0 flex-1 truncate text-[14.5px] text-encre">{p.nom}{p.prix ? <span className="text-ardoise"> · {p.prix}</span> : null}</span>
-                  <span className={`flex-none text-[13px] ${p.avis ? "text-encre" : "text-brume"}`}>{p.avis || (dits.length ? "Avis à lire" : "Pas dit en rendez-vous")}</span>
-                  {dits.length > 0 && <Plus aria-hidden className="h-4 w-4 flex-none self-center text-ardoise transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]" style={{ transform: plie ? "none" : "rotate(45deg)" }} />}
-                </button>
-                <Depli ouvert={!plie}><div className="pb-3"><CeQuiSestDit dits={dits} /></div></Depli>
-              </div>
-            );
-          })}
-        </div>
+    <div className="flex flex-col gap-3">
+      {rdv && <p className="m-0 text-[14.5px] leading-[1.55] text-encre">{rdv}</p>}
+      {offres && <p className="m-0 text-[14.5px] leading-[1.55] text-encre">{offres}</p>}
+      {!budget && o.budget_estime && <p className="m-0 text-[14.5px] leading-[1.55] text-encre">Budget non défini : {o.budget_estime.texte} d'après {o.budget_estime.projets > 1 ? "les projets présentés" : "le projet présenté"}.</p>}
+      <div className="flex flex-col">
+        <span className="text-[12.5px] text-ardoise">{projets.length ? `Projet${projets.length > 1 ? "s" : ""} présenté${projets.length > 1 ? "s" : ""}` : "Aucun projet présenté pour l'instant."}</span>
+        {/* Un clic ouvre le projet présenté (18 déc. 2026, Jules) : ce qu'il en a dit en visio, puis ses interactions sur
+            la plateforme et leur résumé (FenetreProjetPresente). */}
+        {projets.map((p, i) => (
+          <button key={`${p.id || p.nom}-${i}`} type="button" onClick={() => setOuvert(p)} disabled={!cle}
+            className="group/pp flex w-full min-w-0 items-center gap-3 border-t border-trait py-2.5 text-left first:border-t-0" style={{ background: "transparent" }}>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="truncate text-[14.5px] text-encre group-hover/pp:underline">{p.nom}{p.prix ? <span className="text-ardoise"> · {p.prix}</span> : null}</span>
+              {/* D'où on le sait (18 déc. 2026, Jules : « comment tu sais ce qu'on a présenté à qui ? »). */}
+              {p.pourquoi?.length > 0 && <span className="truncate text-[12.5px] text-ardoise">{p.pourquoi.join(" · ")}</span>}
+            </span>
+            <span className={`flex-none text-[13px] ${p.avis ? "text-encre" : "text-brume"}`}>{p.avis || ((p.dits || []).length ? "Avis à lire" : "Pas dit en visio")}</span>
+            <ChevronRight aria-hidden className="h-4 w-4 flex-none text-ardoise" />
+          </button>
+        ))}
       </div>
-    </section>
+      {ouvert && <FenetreProjetPresente cle={cle} projet={ouvert} onFermer={() => setOuvert(null)} />}
+    </div>
   );
 }
 
-function OngletResumeClient({ texte, budget, chargement, onResume, ouOnEnEst = null }) {
+/**
+ * Un projet présenté, ouvert (18 déc. 2026, Jules : « on clique : exactement ce qu'il a dit pendant la visio, s'il y en a
+ * eu ; sinon, aucune transcription possible ; en dessous, ses interactions et un résumé de ses interactions sur la
+ * plateforme »). Lu par /api/fiche-dossier/projet-presente, sans IA.
+ */
+function FenetreProjetPresente({ cle, projet, onFermer }) {
+  const { data, isLoading, error } = useQuery({
+    queryKey: ["projet-presente", cle, projet.id, projet.nom],
+    queryFn: () => base44.request("GET", `/api/fiche-dossier/projet-presente?${new URLSearchParams({ cle, projet: projet.id || "", nom: projet.nom || "" })}`),
+    staleTime: 60_000,
+  });
+  useEffect(() => {
+    const k = (e) => { if (e.key === "Escape") onFermer(); };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [onFermer]);
+  const it = data?.interactions;
+  const jour = (iso) => new Date(iso).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+  const heure = (iso) => new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  return createPortal(
+    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-fond/70 p-6 backdrop-blur-sm max-md:p-2" onMouseDown={(e) => { if (e.target === e.currentTarget) onFermer(); }}>
+      <div role="dialog" aria-modal="true" aria-label={projet.nom} className="flex max-h-[880px] w-full max-w-[760px] flex-col overflow-hidden rounded-[22px] border border-card-border bg-panel-solid">
+        <div className="flex items-start justify-between gap-4 border-b border-trait px-6 pb-4 pt-5">
+          <div className="flex min-w-0 flex-col gap-1">
+            <span className="text-[13px] text-ardoise">Projet présenté{projet.prix ? ` · ${projet.prix}` : ""}{projet.avis ? ` · ${projet.avis}` : ""}</span>
+            <h2 className="k-section-titre m-0 truncate">{projet.nom}</h2>
+            {projet.pourquoi?.length > 0 && <span className="truncate text-[13px] text-ardoise">{projet.pourquoi.join(" · ")}</span>}
+          </div>
+          <div className="flex flex-none items-center gap-2">
+            {data?.projet?.id && <button type="button" onClick={() => ouvrirProjet(data.projet.id)} className="inline-flex h-9 items-center gap-1 rounded-full border border-trait px-4 text-[13.5px] text-encre hover:border-bord-vif" style={{ background: "transparent" }}>Le projet<ChevronRight className="h-3.5 w-3.5" /></button>}
+            <button type="button" onClick={onFermer} aria-label="Fermer" className="grid h-9 w-9 place-items-center rounded-full text-ardoise hover:bg-ctl hover:text-encre" style={{ background: "transparent" }}><X className="h-4 w-4" /></button>
+          </div>
+        </div>
+        <div className="flex min-h-0 flex-col gap-8 overflow-y-auto px-6 py-5">
+          {isLoading ? <p className="m-0 text-[14px] text-ardoise">Lecture…</p>
+            : error ? <p className="m-0 text-[14px] text-alerte">{error.message || "Lecture impossible."}</p>
+            : (
+              <>
+                <section className="flex flex-col gap-3">
+                  <TitreChevron>Ce qu'il en a dit en visio</TitreChevron>
+                  {data.dits.length ? <div className="rounded-[18px] bg-carte p-4"><CeQuiSestDit dits={data.dits} /></div>
+                    : <p className="m-0 text-[14px] leading-[1.55] text-ardoise">
+                        {!data.visios ? "Aucune visio avec ce client : aucune transcription possible."
+                          : data.visios_lues < data.visios ? `Rien sur ce projet dans les visios lues (${data.visios_lues} sur ${data.visios} ; les autres ne sont pas encore lues).`
+                          : `Ce projet n'est pas évoqué dans ses ${data.visios} visio${data.visios > 1 ? "s" : ""} : aucune transcription sur ce projet.`}
+                      </p>}
+                </section>
+                <section className="flex flex-col gap-3">
+                  <TitreChevron>Sur la plateforme</TitreChevron>
+                  <p className="m-0 text-[14.5px] leading-[1.55] text-encre">{it?.resume}</p>
+                  {it?.visites?.length > 0 && (
+                    <div className="flex flex-col rounded-[18px] bg-carte px-4 py-1">
+                      {it.visites.map((x, i) => (
+                        <div key={`${x.le}-${i}`} className="flex items-baseline justify-between gap-3 border-t border-trait py-2.5 text-[13.5px] first:border-t-0">
+                          <span className="text-encre">{jour(x.le)}<span className="text-ardoise"> · {heure(x.le)}</span></span>
+                          <span className="text-ardoise">{x.temps}{x.simulateur ? ` · simulateur ${x.simulateur}` : ""}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              </>
+            )}
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+function OngletResumeClient({ texte, budget, chargement, onResume, ouOnEnEst = null, cle = null }) {
   const proches = useProjetsProches(budget || 0);
   const projets = budget ? (proches.data || []).slice(0, 3) : [];
   return (
     <div className="flex flex-col gap-8">
       {chargement && !texte ? <p className="m-0 text-[14px] text-brume">Le résumé se prépare…</p>
-        : <CarteTexte titre="Résumé" initial={texte || "Pas encore de résumé."} onEnregistrer={onResume} />}
-      <OuOnEnEst o={ouOnEnEst} budget={budget} />
+        : <CarteTexte titre="Résumé" initial={texte || "Pas encore de résumé."} onEnregistrer={onResume}
+            suite={ouOnEnEst ? <OuOnEnEst o={ouOnEnEst} budget={budget} cle={cle} /> : null} />}
       <section>
         <TitreChevron>Projets qui lui correspondent</TitreChevron>
         {!budget ? <p className="m-0 mt-3 text-[14px] text-ardoise">Pas de budget sur sa fiche : rien à rapprocher.</p>
@@ -351,7 +423,7 @@ export function FicheClientVue({ v, crm, email, resume, chargementResume, action
         {onglets.map((o) => <button key={o} type="button" role="tab" aria-selected={o === onglet} onClick={() => setOnglet(o)} className="k-pastille-ronde k-pastille-ronde--texte flex-none">{o}</button>)}
       </div>
       <div className="mt-6">
-        {onglet === "Résumé" && (resumeContenu || <OngletResumeClient texte={resume} budget={budget} chargement={chargementResume} onResume={onResume} ouOnEnEst={v.ou_on_en_est || null} />)}
+        {onglet === "Résumé" && (resumeContenu || <OngletResumeClient texte={resume} budget={budget} chargement={chargementResume} onResume={onResume} ouOnEnEst={v.ou_on_en_est || null} cle={v.cle} />)}
         {onglet === "Détails" && (crm
           ? <Suspense fallback={<p className="m-0 text-[13.5px] text-brume">Lecture de la fiche du CRM…</p>}><TuilesCrm crm={crm} objet={objetCrm} rangement={rangement} estimations={v.ou_on_en_est?.budget_estime ? { budget: `${v.ou_on_en_est.budget_estime.texte}, d'après ${v.ou_on_en_est.budget_estime.projets > 1 ? "les projets présentés" : "le projet présenté"}` } : {}} /></Suspense>
           : <p className="m-0 text-[14px] text-ardoise">{v.genre === "agent" ? "Cet agent" : "Ce client"} n'a pas encore de ligne dans le CRM.</p>)}
@@ -400,7 +472,9 @@ export function DetailAppel({ resume, repliques = [], chargement = false }) {
             {transcription ? "Masquer la transcription" : "Lire la transcription"}
             <ChevronRight aria-hidden className="h-3.5 w-3.5 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]" strokeWidth={2.4} style={{ transform: transcription ? "rotate(90deg)" : "none" }} />
           </button>
-          <Depli ouvert={transcription}>
+          {/* Rendue seulement ouverte (18 déc. 2026, Jules : « Masquer la transcription ne marche pas ») : plus de glissade
+              imbriquée dans celle de la ligne, la transcription part dès qu'on la masque. */}
+          {transcription && (
             <div className="flex flex-col gap-3 border-t border-trait pt-3" onClick={(e) => e.stopPropagation()}>
               {repliques.map((r) => (
                 <div key={r.n} className="flex flex-col gap-0.5">
@@ -412,7 +486,7 @@ export function DetailAppel({ resume, repliques = [], chargement = false }) {
                 </div>
               ))}
             </div>
-          </Depli>
+          )}
         </>
       )}
     </div>

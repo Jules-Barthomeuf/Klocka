@@ -211,3 +211,48 @@ export function presenteA(cle) {
     return { email: e, nom: u?.full_name || f?.nom || e, fiche: f?.cle || null, ouvert: !!premiere, premiere, derniere, temps: premiere ? duree(temps) : null };
   }).filter(Boolean).sort((a, b) => String(b.derniere || '').localeCompare(String(a.derniere || '')));
 }
+
+// ---------------------------------------------------------------------------
+// Ses interactions avec un projet présenté (18 déc. 2026, Jules : « on clique sur un projet présenté : ce qu'il a dit en
+// visio, puis ses interactions sur la plateforme et un petit résumé »). Ses visites de la page du projet et du simulateur
+// ouvert sur ce projet (?projectId=), connexion par connexion, et une phrase écrite par le code, sans IA.
+// ---------------------------------------------------------------------------
+
+const jourCourt = (iso) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Paris' });
+
+/** Pure : le petit résumé des visites ({ le, temps_ms, simulateur_ms }), du plus récent au plus ancien. */
+export function resumeInteractions(visites, { compte = true, maintenant = new Date() } = {}) {
+  if (!compte) return 'Pas de compte sur la plateforme : aucune interaction possible.';
+  if (!visites.length) return "Jamais ouvert sur la plateforme : il n'a pas regardé ce projet.";
+  const total = visites.reduce((t, v) => t + v.temps_ms + v.simulateur_ms, 0);
+  const simu = visites.reduce((t, v) => t + v.simulateur_ms, 0);
+  const premiere = visites.at(-1).le, derniere = visites[0].le;
+  const jours = Math.floor((maintenant.getTime() - Date.parse(derniere)) / JOUR);
+  const quand = jours <= 0 ? "aujourd'hui" : jours === 1 ? 'hier' : `il y a ${jours} jours`;
+  const fois = visites.length === 1 ? `Ouvert une fois, le ${jourCourt(premiere)}` : `Ouvert ${visites.length} fois entre le ${jourCourt(premiere)} et le ${jourCourt(derniere)}`;
+  const simuMot = simu >= 10000 ? `, dont ${duree(simu)} sur le simulateur` : ', sans passer par le simulateur';
+  return `${fois}, ${duree(total)} en tout${simuMot}. Dernière visite ${quand}.`;
+}
+
+/** Les interactions des comptes `emails` avec le projet `projetId`. */
+export function interactionsSurLeProjet(emails, projetId) {
+  const id = String(projetId || '');
+  const comptes = [...new Set((emails || []).map(bas).filter(Boolean))].filter((e) => { const u = Records.findBy('User', 'email', e); return u && !estEquipe(u); });
+  const visites = [];
+  for (const e of comptes) {
+    const { pages, battements } = traces(e);
+    for (const s of decouperSessions(pages, battements)) {
+      let temps = 0, simu = 0, premiere = null;
+      for (const pg of s.pages) {
+        const surProjet = pageLisible(pg.page, pg.url)?.genre === 'dossier' && parametre(pg.url, 'id') === id;
+        const surSimu = /^Simulateur/.test(pg.page || '') && parametre(pg.url, 'projectId') === id;
+        if (!surProjet && !surSimu) continue;
+        if (surProjet) temps += pg.duree_ms || 0; else simu += pg.duree_ms || 0;
+        if (!premiere || pg.le < premiere) premiere = pg.le;
+      }
+      if (premiere) visites.push({ le: premiere, temps_ms: temps, simulateur_ms: simu, temps: duree(temps + simu), simulateur: simu >= 10000 ? duree(simu) : null });
+    }
+  }
+  visites.sort((a, b) => String(b.le).localeCompare(String(a.le)));
+  return { compte: comptes.length > 0, visites, resume: resumeInteractions(visites, { compte: comptes.length > 0 }) };
+}

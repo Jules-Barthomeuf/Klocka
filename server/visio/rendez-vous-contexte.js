@@ -167,8 +167,20 @@ export async function lireRendezVousComplet(seanceId, user = null, { lire = null
   };
   const [champs, ligne] = await Promise.all([C.champs().catch(() => []), C.ligne(s.client_twenty_id).catch(() => null)]);
   const cases = casesLisibles(champs, ligne || {});
+  // Les projets à reconnaître dans le rendez-vous : tous ceux qu'on sait présentés (18 déc. 2026 : toutes ses adresses de
+  // Twenty, son compte, le journal des assignations, ses offres), plus ceux de son adresse principale comme avant.
   const email = ligne?.eMail?.primaryEmail || s.contact?.email || null;
-  const projets = projetsDuClient(email);
+  let projets = projetsDuClient(email);
+  try {
+    const O = await import('../fiche-dossier/ou-on-en-est.js');
+    const emails = O.adressesDuClient({ cle: `twenty:clients:${s.client_twenty_id}`, twentyId: s.client_twenty_id, emails: [email, ...(ligne?.eMail?.additionalEmails || [])] });
+    const connus = new Set(projets.map((p) => p.id));
+    for (const x of await O.projetsDuClient({ emails })) {
+      const p = connus.has(x.id) ? null : Records.get('Project', x.id);
+      if (p) projets.push({ id: p.id, titre: p.titre || 'Projet', ville: p.ville_secteur_champ1 || String(p.adresse_complete || '').split(',').slice(-1)[0]?.trim() || null, prix: Number(p.prix_acquisition) || null, locataire: p.nom_locataire || null });
+    }
+    projets = projets.slice(0, 40);
+  } catch { /* la liste d'avant suffit */ }
   const { texteDesNotes } = await import('./gemini-fiche.js');
   const prompt = consigneContexte(s, { cases, projets, notes: texteDesNotes(s) });
   const appeler = lire || (async (p) => {
@@ -265,4 +277,18 @@ export function lancerLectureDesReliesUneFois() {
       .catch((e) => console.error('[rendez-vous] lecture des reliés', e?.message || e));
   }, 90_000);
   return true;
+}
+
+// La lecture d'un rendez-vous relié à la main (18 déc. 2026, Jules : « vas-y ») : tout de suite, tant que le total de ces
+// lectures reste sous 3 $ ; au-delà, le rendez-vous reste relié, sans lecture, et l'écran le dit.
+const CLE_A_LA_MAIN = 'rendez-vous.lecture_a_la_main_18dec';
+export const PLAFOND_A_LA_MAIN = 3;
+export async function lireApresRelier(id, user, { lire = null, crm = null } = {}) {
+  const total = Number(JSON.parse(Meta.get(CLE_A_LA_MAIN) || '{}').cout) || 0;
+  if (total >= PLAFOND_A_LA_MAIN) return { ok: true, fait: false, raison: 'plafond' };
+  try {
+    const r = await lireRendezVousComplet(id, user, { lire, crm });
+    if (r.fait) Meta.set(CLE_A_LA_MAIN, JSON.stringify({ cout: Math.round((total + (r.cout || 0)) * 10000) / 10000, le: new Date().toISOString() }));
+    return r;
+  } catch (e) { return { ok: false, error: e?.message || 'Lecture impossible.' }; }
 }

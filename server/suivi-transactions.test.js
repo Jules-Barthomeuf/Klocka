@@ -124,3 +124,14 @@ test('les honoraires saisis : le total du détail', async () => {
   assert.equal(sommeDetail('150 + abc'), null);
   assert.equal(sommeDetail(''), null);
 });
+
+test('doublons : une carte sans statut au même client qu’une autre de la même année est marquée, pas la vraie', async () => {
+  const { marquerDoublons } = await import('./suivi-transactions.js');
+  const cartes = marquerDoublons([
+    { id: 'a', annee: 2027, nom: 'LEPAS - LORIENT', clients: 'Christophe Lepas', statut: 'OFFRE_ACCEPTEE', cree_le: '2026-12-02' },
+    { id: 'b', annee: 2027, nom: 'MACSF - LEPAS', clients: 'Christophe Lepas', statut: null, cree_le: '2026-11-30' },
+    { id: 'c', annee: 2026, nom: 'AUTRE', clients: 'Christophe Lepas', statut: null, cree_le: '2026-01-01' },
+    { id: 'd', annee: 2027, nom: 'DUPONT - NICE', clients: 'Marie Dupont', statut: null, cree_le: '2026-12-01' },
+  ]);
+  assert.deepEqual(cartes.map((c) => c.doublon || null), [null, 'LEPAS - LORIENT', null, null]);
+});

@@ -29,11 +29,14 @@ export function CarteRendezVous() {
   const qc = useQueryClient();
   const [ouvert, setOuvert] = useState(null);
   const [q, setQ] = useState("");
+  const [seulsSansClient, setSeulsSansClient] = useState(false);
   const [envoi, setEnvoi] = useState(null); // { fait, total, erreurs: [] }
   const entree = useRef(null);
   const tous = data?.rendez_vous || [];
   const mots = sansAccents(q).split(/\s+/).filter(Boolean);
-  const vus = tous.filter((r) => !mots.length || mots.every((m) => sansAccents([r.client, r.titre, r.sorte, r.accroche, r.resume].join(" ")).includes(m)));
+  const sansClient = tous.filter((r) => r.sans_client).length;
+  const vus = tous.filter((r) => !seulsSansClient || r.sans_client)
+    .filter((r) => !mots.length || mots.every((m) => sansAccents([r.client, r.titre, r.sorte, r.accroche, r.resume].join(" ")).includes(m)));
 
   // Un à un, l'avancée à l'écran : des fichiers de l'ordinateur (`File`) ou du Drive (`{ drive_id, nom }`).
   const importer = async (fichiers) => {
@@ -107,6 +110,14 @@ export function CarteRendezVous() {
             className="w-full border-none bg-transparent text-[13px] text-encre outline-none placeholder:text-brume max-md:text-[16px]" />
         </label>
       )}
+      {/* Les rendez-vous que le code n'a pas su relier (18 déc. 2026, Jules : « l'avis de chaque personne sur les projets
+          présentés, c'est crucial ») : un clic les montre seuls ; chacun se relie dans sa fenêtre. */}
+      {sansClient > 0 && (
+        <button type="button" onClick={() => setSeulsSansClient((v) => !v)} aria-pressed={seulsSansClient}
+          className={`mt-3 inline-flex items-center gap-1.5 self-start rounded-full px-3 py-1 text-[12.5px] ${seulsSansClient ? "bg-encre text-fond" : "bg-ctl text-ambre hover:text-encre"}`}>
+          {sansClient} sans client{seulsSansClient ? " · tout voir" : " · à relier"}
+        </button>
+      )}
       {isLoading && !data ? <span className="mt-2 text-[13.5px] text-brume">Lecture…</span>
         : !tous.length ? <span className="mt-2 text-[13.5px] leading-[1.5] text-brume">Aucun rendez-vous gardé. « Importer » ouvre Google Drive : choisissez le dossier des comptes rendus de Gemini (Meet Recordings), ou glissez des fichiers ici.</span>
         : (
@@ -114,7 +125,7 @@ export function CarteRendezVous() {
             {vus.map((r) => (
               <button key={r.id} type="button" onClick={() => setOuvert(r.id)} className="group/rdv flex min-w-0 flex-col gap-1 border-t border-trait py-3 text-left first:border-t-0 first:pt-1" style={{ background: "transparent" }}>
                 <span className="flex min-w-0 items-baseline justify-between gap-2">
-                  <span className="truncate text-[14px] text-encre group-hover/rdv:underline">{r.client || r.titre}</span>
+                  <span className="truncate text-[14px] text-encre group-hover/rdv:underline">{r.client || r.titre}{r.sans_client && <span className="text-[12px] text-ambre"> · sans client</span>}</span>
                   <span className="flex-none text-[12px] text-ardoise">{jour(r.le)}</span>
                 </span>
                 <span className="truncate text-[12.5px] text-ardoise">{[r.sorte, r.duree_min ? `${r.duree_min} min` : null, r.par].filter(Boolean).join(" · ")}</span>
@@ -125,6 +136,73 @@ export function CarteRendezVous() {
           </span>
         )}
       {ouvert && <FenetreRendezVous id={ouvert} onFermer={() => setOuvert(null)} />}
+    </div>
+  );
+}
+
+/**
+ * Relier un rendez-vous à son client (18 déc. 2026, Jules) : les noms lus dans le titre et les invités sont proposés,
+ * sinon on cherche ; un clic relie, et Haiku lit le rendez-vous pour remplir sa fiche (avis sur chaque projet présenté).
+ * Un rendez-vous déjà relié montre son client et « Changer ». « Pas un client » le sort de la liste à relier.
+ */
+function RelierClient({ r }) {
+  const qc = useQueryClient();
+  const [ouvert, setOuvert] = useState(r.sans_client);
+  const [q, setQ] = useState(() => r.candidats?.[0] || "");
+  const [etat, setEtat] = useState(null); // { attente } | { fait, texte } | { erreur }
+  const { data } = useQuery({ queryKey: ["rendez-vous-clients", q], queryFn: () => base44.request("GET", `/api/rendez-vous/clients?q=${encodeURIComponent(q)}`), enabled: ouvert && q.trim().length >= 2, staleTime: 60_000 });
+  const relier = async (corps) => {
+    setEtat({ attente: true });
+    try {
+      const x = await base44.request("POST", `/api/rendez-vous/${r.id}/relier`, { body: corps });
+      const f = x.fiche;
+      setEtat({ fait: true, texte: corps.pas_un_client ? "Sorti de la liste à relier." : f?.fait ? `Relié et lu : ${f.projets ? `${f.projets} projet${f.projets > 1 ? "s" : ""} et ` : ""}${f.champs || 0} case${f.champs > 1 ? "s" : ""} sur sa fiche.` : f?.raison === "plafond" ? "Relié. Lecture non faite : le plafond de 3 $ est atteint." : f?.raison === "vide" ? "Relié. Rien à lire dans ce rendez-vous." : f?.raison === "deja" ? "Relié (déjà lu)." : `Relié. ${f?.error ? `Lecture impossible : ${f.error}` : ""}` });
+      setOuvert(false);
+      qc.invalidateQueries({ queryKey: CLE });
+      qc.invalidateQueries({ queryKey: ["dashboard-equipe-clients"] });
+      qc.invalidateQueries({ queryKey: ["fiche-dossier"] });
+      qc.invalidateQueries({ queryKey: ["rendez-vous-dits"] });
+    } catch (e) { setEtat({ erreur: e?.message || "Impossible de relier." }); }
+  };
+  const liste = data?.clients || [];
+  return (
+    <div className="flex flex-col gap-2 border-b border-trait bg-carte px-6 py-3">
+      <div className="flex flex-wrap items-center gap-2 text-[13.5px]">
+        {r.client_twenty_id && !ouvert ? (
+          <>
+            <span className="text-ardoise">Client relié :</span><span className="text-encre">{r.client}</span>
+            <button type="button" onClick={() => setOuvert(true)} className="rounded-full px-2.5 py-0.5 text-[12.5px] text-ardoise hover:bg-ctl hover:text-encre" style={{ background: "transparent" }}>Changer</button>
+          </>
+        ) : (
+          <>
+            <span className={r.sans_client ? "text-ambre" : "text-ardoise"}>{r.sans_client ? "Sans client : à qui est ce rendez-vous ?" : "Changer de client"}</span>
+            {(r.candidats || []).map((c) => (
+              <button key={c} type="button" onClick={() => setQ(c)} className={`rounded-full px-2.5 py-0.5 text-[12.5px] ${q === c ? "bg-encre text-fond" : "bg-ctl text-ardoise hover:text-encre"}`}>{c}</button>
+            ))}
+            <label className="flex h-8 min-w-[200px] flex-1 items-center gap-2 rounded-full border border-trait px-3 focus-within:border-bord-doux">
+              <Search className="h-3.5 w-3.5 flex-none text-ardoise" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher le client dans Twenty…" aria-label="Chercher le client"
+                className="w-full border-none bg-transparent text-[13px] text-encre outline-none placeholder:text-brume max-md:text-[16px]" />
+            </label>
+            <button type="button" onClick={() => relier({ pas_un_client: true })} disabled={etat?.attente} className="rounded-full px-2.5 py-1 text-[12.5px] text-ardoise hover:bg-ctl hover:text-encre disabled:opacity-40" style={{ background: "transparent" }} title="Réunion interne, agent, partenaire : il sort de la liste à relier">Pas un client</button>
+            {r.client_twenty_id && <button type="button" onClick={() => setOuvert(false)} className="rounded-full px-2.5 py-1 text-[12.5px] text-ardoise hover:bg-ctl hover:text-encre" style={{ background: "transparent" }}>Annuler</button>}
+          </>
+        )}
+        {etat?.attente && <span className="inline-flex items-center gap-1.5 text-[12.5px] text-ardoise"><Loader2 className="h-3.5 w-3.5 animate-spin" />Relié, lecture du rendez-vous…</span>}
+        {etat?.fait && <span className="text-[12.5px] text-pos">{etat.texte}</span>}
+        {etat?.erreur && <span className="text-[12.5px] text-alerte">{etat.erreur}</span>}
+      </div>
+      {ouvert && q.trim().length >= 2 && (
+        <div className="flex flex-wrap gap-2">
+          {liste.map((c) => (
+            <button key={c.id} type="button" disabled={etat?.attente} onClick={() => relier({ twenty_id: c.id, nom: c.nom })}
+              className="inline-flex min-w-0 items-center gap-2 rounded-full border border-trait px-3 py-1 text-[13px] text-encre hover:border-bord-vif disabled:opacity-40" style={{ background: "transparent" }}>
+              <span className="truncate">{c.nom}</span>{(c.lieu || c.statut) && <span className="truncate text-[12px] text-brume">{[c.lieu, c.statut].filter(Boolean).join(" · ")}</span>}
+            </button>
+          ))}
+          {data && !liste.length && <span className="text-[12.5px] text-brume">Aucun client de Twenty à ce nom.</span>}
+        </div>
+      )}
     </div>
   );
 }
@@ -191,6 +269,7 @@ export function FenetreRendezVous({ id, onFermer, moment = null }) {
             <button type="button" onClick={onFermer} aria-label="Fermer" className="grid h-9 w-9 place-items-center rounded-full text-ardoise hover:bg-ctl hover:text-encre" style={{ background: "transparent" }}><X className="h-4 w-4" /></button>
           </div>
         </div>
+        {r && !r.pas_un_client && <RelierClient r={r} />}
         {isLoading ? <p className="m-0 flex items-center gap-2 p-6 text-[14px] text-ardoise"><Loader2 className="h-4 w-4 animate-spin" />Lecture…</p>
           : error || !r ? <p className="m-0 p-6 text-[14px] text-alerte">{error?.message || "Rendez-vous introuvable."}</p>
           : (

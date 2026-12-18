@@ -45,6 +45,11 @@ export function monterSuiviTransactions(app) {
     if (!equipe(req, res)) return;
     ok(res, await (await S()).creerTransaction({ annee: req.body?.annee, valeurs: req.body?.valeurs }));
   }));
+  // Supprimer une transaction (18 déc. 2026, Jules) : corbeille de Twenty.
+  app.delete('/api/suivi-transactions/:objet/:id', wrap(async (req, res) => {
+    if (!equipe(req, res)) return;
+    ok(res, await (await S()).supprimerTransaction({ objet: req.params.objet, id: req.params.id }));
+  }));
   // Changer d'étape ({ statut }, une carte glissée) ou modifier des champs ({ valeurs }, la fiche de la carte).
   app.patch('/api/suivi-transactions/:objet/:id', wrap(async (req, res) => {
     if (!equipe(req, res)) return;

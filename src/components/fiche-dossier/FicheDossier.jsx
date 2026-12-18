@@ -1102,33 +1102,37 @@ function mouvements(reduit) {
 // La fiche d'un client, au dessin de la fiche CRM (10 déc. 2026, Jules : « une seule fiche, la fiche CRM avec le bon
 // design ») : la page voilée et floutée derrière, une fenêtre en verre épais de 940 px, le halo de la couleur choisie en haut.
 // Les agents aussi, au même dessin (même jour, Jules).
-const estClient = (vue) => vue?.vue === "fiche" && (["clients", "agentImmobilier", "agence"].includes(vue.crm?.objet) || /^(twenty:clients:|client:|agent:|twenty:agentImmobilier:)/.test(String(vue.cle || "")));
+const estClient = (vue) => vue?.vue === "fiche" && (["clients", "agentImmobilier", "agence"].includes(vue.crm?.objet) || /^(twenty:clients:|client:|agent:|twenty:agentImmobilier:|twenty:agence:)/.test(String(vue.cle || "")));
+// Toutes les fiches au fond de celle d'un client (18 déc. 2026, Jules : « le même fond que le client, le même halo, la même
+// couleur, les mêmes tout », pour une personne, une agence ou un autre) : la page voilée et floutée, le panneau au noir de la
+// page, le fin contour, l'ombre, le halo de la couleur choisie en haut. Seule la largeur change : 940 px pour une personne
+// ou une agence, 600 px pour le reste (bien, dossier, projet), dont le contenu est dessiné pour cette largeur.
+const estFiche = (vue) => vue?.vue === "fiche";
 
 export function PanneauFlottant({ vue, setVue }) {
   const m = mouvements(useReducedMotion());
   const client = estClient(vue);
+  const fiche = estFiche(vue);
   // Le halo de la page (Layout, FondHalo) : repris seulement s'il est posé, sinon le fond uni du thème.
   const [halo, setHalo] = useState(false);
   useEffect(() => { if (vue) setHalo(!!document.querySelector(".k-fond-halo")); }, [vue]);
   return createPortal(
     <AnimatePresence>
       {vue && (
-        <motion.div key="ecran" data-crm-dehors className={`fixed inset-0 z-[84] flex items-center justify-center ${client ? "bg-fond/50 backdrop-blur-[6px]" : "bg-fond"}`}
+        <motion.div key="ecran" data-crm-dehors className={`fixed inset-0 z-[84] flex items-center justify-center ${fiche ? "bg-fond/50 backdrop-blur-[6px]" : "bg-fond"}`}
           {...m.ecran} onClick={() => setVue(null)}>
-          {halo && !client && <FondHalo />}
-          {!client && <div aria-hidden className="k-points pointer-events-none absolute inset-0" data-zone="fond" style={{ "--k-grid-marge": "0px" }} />}
+          {halo && !fiche && <FondHalo />}
+          {!fiche && <div aria-hidden className="k-points pointer-events-none absolute inset-0" data-zone="fond" style={{ "--k-grid-marge": "0px" }} />}
           <motion.aside role="dialog" aria-label="Fiche" onClick={(e) => e.stopPropagation()}
             {...m.carte}
             // Une fiche n'a plus de cadre gris autour (1er déc. 2026, Jules) : le panneau est la fiche, son fond uni et son
             // fin contour (FicheNouvelle) ; une action garde le cadre d'avant.
             // Le fond D (17 déc. 2026, Jules, planche de la fiche client : « noir, la D ») : le noir de la page, un fin contour,
             // un halo léger derrière le nom ; plus de verre.
-            className={client
-              ? "relative z-10 flex h-full w-full flex-col overflow-hidden rounded-[24px] border border-bord-doux bg-fond shadow-[0_30px_80px_rgb(0_0_0/0.45)] max-md:rounded-none max-md:border-0 max-md:pt-[env(safe-area-inset-top)] md:h-[calc(100dvh-48px)] md:w-[min(940px,calc(100vw-48px))]"
-              : vue.vue === "fiche"
-              ? "relative z-10 flex h-full w-full flex-col overflow-hidden bg-fond max-md:pt-[env(safe-area-inset-top)] md:h-[calc(100dvh-48px)] md:w-[min(600px,calc(100vw-48px))] md:rounded-[28px] md:border md:border-bord-doux"
+            className={fiche
+              ? `relative z-10 flex h-full w-full flex-col overflow-hidden rounded-[24px] border border-bord-doux bg-fond shadow-[0_30px_80px_rgb(0_0_0/0.45)] max-md:rounded-none max-md:border-0 max-md:pt-[env(safe-area-inset-top)] md:h-[calc(100dvh-48px)] ${client ? "md:w-[min(940px,calc(100vw-48px))]" : "md:w-[min(600px,calc(100vw-48px))]"}`
               : "k-fiche-fond relative z-10 flex h-full w-full flex-col overflow-hidden max-md:!bg-barre max-md:pt-[env(safe-area-inset-top)] md:h-[calc(100dvh-48px)] md:w-[clamp(460px,42vw,640px)] md:rounded-[16px] md:border md:border-bord"}>
-            {client && (
+            {fiche && (
               <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[300px]"
                 style={{ background: "radial-gradient(ellipse 640px 280px at 50% 0%, rgb(var(--k-halo-rgb) / 0.28) 0%, rgb(var(--k-halo-rgb) / 0.13) 45%, rgb(var(--k-halo-rgb) / 0) 100%)" }} />
             )}
@@ -1151,12 +1155,17 @@ export function PanneauDroite({ vue, setVue }) {
     <AnimatePresence>
       {vue && (
         <motion.div key="droite" data-crm-dehors className="fixed inset-0 z-[84]" {...m.ecran}>
-          <div aria-hidden className="absolute inset-0 bg-fond/40" onClick={() => setVue(null)} />
+          {/* Le même fond que la fiche d'un client au centre (18 déc. 2026, Jules) : la page voilée et floutée, le halo en haut. */}
+          <div aria-hidden className={`absolute inset-0 ${vue.vue === "fiche" ? "bg-fond/50 backdrop-blur-[6px]" : "bg-fond/40"}`} onClick={() => setVue(null)} />
           <motion.aside role="dialog" aria-label="Fiche" {...m.droite}
             className={vue.vue === "fiche"
-              ? "absolute inset-y-0 right-0 flex w-full flex-col overflow-hidden border-l border-bord-doux bg-fond shadow-[0_0_40px_-12px_rgb(0_0_0/0.5)] max-md:pt-[env(safe-area-inset-top)] md:w-[min(600px,100vw)]"
+              ? "absolute inset-y-0 right-0 flex w-full flex-col overflow-hidden border-l border-bord-doux bg-fond shadow-[0_30px_80px_rgb(0_0_0/0.45)] max-md:pt-[env(safe-area-inset-top)] md:w-[min(600px,100vw)]"
               : "k-fiche-fond absolute inset-y-0 right-0 flex w-full flex-col overflow-hidden border-l border-bord shadow-[0_0_40px_-12px_rgb(0_0_0/0.5)] max-md:!bg-barre max-md:pt-[env(safe-area-inset-top)] md:w-[clamp(440px,38vw,600px)]"}>
-            <PanneauNote vue={vue} onVue={setVue} onFermer={() => setVue(null)} />
+            {vue.vue === "fiche" && (
+              <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[300px]"
+                style={{ background: "radial-gradient(ellipse 640px 280px at 50% 0%, rgb(var(--k-halo-rgb) / 0.28) 0%, rgb(var(--k-halo-rgb) / 0.13) 45%, rgb(var(--k-halo-rgb) / 0) 100%)" }} />
+            )}
+            <div className="relative flex min-h-0 flex-auto flex-col"><PanneauNote vue={vue} onVue={setVue} onFermer={() => setVue(null)} /></div>
           </motion.aside>
         </motion.div>
       )}

@@ -68,3 +68,15 @@ test("les transactions : par la fiche de Twenty ou par le nom, en cours d'abord,
   await T.transactionsDuClient(Records.get('FicheDossier', f.id), { lignes });
   assert.equal(Records.filter('EntreeDossier', { fiche_cle: f.cle }).filter((e) => e.jalon_cle).length, 2);
 });
+
+test('le résumé des interactions avec un projet présenté', async () => {
+  const { resumeInteractions } = await import('./activite-client.js');
+  assert.match(resumeInteractions([], { compte: false }), /Pas de compte/);
+  assert.match(resumeInteractions([]), /Jamais ouvert/);
+  const maintenant = new Date('2026-12-18T12:00:00Z');
+  const r = resumeInteractions([
+    { le: '2026-12-16T10:00:00Z', temps_ms: 300000, simulateur_ms: 120000 },
+    { le: '2026-12-03T10:00:00Z', temps_ms: 60000, simulateur_ms: 0 },
+  ], { maintenant });
+  assert.match(r, /Ouvert 2 fois entre le 3 déc\. 2026 et le 16 déc\. 2026, 8 min en tout, dont 2 min sur le simulateur\. Dernière visite il y a 2 jours\./);
+});

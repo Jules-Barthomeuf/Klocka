@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ExternalLink, Loader2, X } from "lucide-react";
+import { ExternalLink, Loader2, Trash2, X } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 
 // La fiche d'une transaction (9 déc. 2026, Jules : « on va plus aller dans le CRM, on va tout piloter ici et ce sera
@@ -187,7 +187,24 @@ function CauseArret({ deal, causes, onDeal }) {
   );
 }
 
-export default function FicheTransaction({ carte, statutNeuf = "LOI_EN_COURS", anneeNeuve, annees = [2026, 2027], equipe = [], causes = [], onDeal = null, onEcrire, onCreer, onFermer }) {
+/** Supprimer la transaction (18 déc. 2026, Jules : « pouvoir supprimer les transactions qu'on veut, très facilement ») :
+ *  la poubelle, puis « Supprimer ? » Oui / Non ; la ligne part dans la corbeille de Twenty. */
+function SupprimerTransaction({ onSupprimer }) {
+  const [demande, setDemande] = useState(false);
+  const [attente, setAttente] = useState(false);
+  const [erreur, setErreur] = useState(null);
+  if (!demande) return <button type="button" onClick={() => setDemande(true)} aria-label="Supprimer la transaction" title="Supprimer la transaction" className="grid h-9 w-9 flex-none place-items-center rounded-full bg-encre/[0.06] text-ardoise hover:bg-encre/[0.12] hover:text-alerte"><Trash2 className="h-4 w-4" /></button>;
+  return (
+    <span className="flex flex-none items-center gap-1.5 text-[13.5px]">
+      <span className="text-alerte">{erreur || "Supprimer ?"}</span>
+      <button type="button" disabled={attente} onClick={async () => { setAttente(true); setErreur(null); try { await onSupprimer(); } catch (e) { setErreur(e?.message || "Impossible."); setAttente(false); } }}
+        className="rounded-full bg-alerte/15 px-3 py-1 text-alerte hover:bg-alerte/25 disabled:opacity-40">{attente ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Oui"}</button>
+      <button type="button" onClick={() => { setDemande(false); setErreur(null); }} className="rounded-full px-3 py-1 text-ardoise hover:bg-encre/[0.06] hover:text-encre" style={{ background: "transparent" }}>Non</button>
+    </span>
+  );
+}
+
+export default function FicheTransaction({ carte, statutNeuf = "LOI_EN_COURS", anneeNeuve, annees = [2026, 2027], equipe = [], causes = [], onDeal = null, onEcrire, onCreer, onFermer, onSupprimer = null }) {
   const neuve = !carte;
   const [brouillon, setBrouillon] = useState(() => ({ statut: statutNeuf }));
   const [annee, setAnnee] = useState(anneeNeuve || annees[0]);
@@ -315,6 +332,7 @@ export default function FicheTransaction({ carte, statutNeuf = "LOI_EN_COURS", a
               </>
             )}
           </div>
+          {onSupprimer && carte && <SupprimerTransaction onSupprimer={() => onSupprimer(carte)} />}
           <button type="button" onClick={onFermer} aria-label="Fermer" className="grid h-9 w-9 flex-none place-items-center rounded-full bg-encre/[0.06] text-ardoise hover:bg-encre/[0.12] hover:text-encre"><X className="h-4 w-4" /></button>
         </div>
 

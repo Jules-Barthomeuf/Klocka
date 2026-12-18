@@ -1,6 +1,7 @@
 // Les réponses de l'équipe aux remarques du Feedback (server/feedback-reponses.js, 12 déc. 2026).
 import { ok, wrap, currentUser } from '../contexte.js';
 import { incarnePar } from '../sessions.js';
+import { estSuperAdmin } from '../acces-pages.js';
 
 export function monterFeedback(app) {
   const F = () => import('../feedback-reponses.js');
@@ -21,5 +22,46 @@ export function monterFeedback(app) {
     const user = currentUser(req);
     if (!user || incarnePar(req) || user.presentation) return ok(res, { ok: true, vues: 0 });
     ok(res, (await F()).marquerVues(user, req.body?.ids));
+  }));
+
+  // Le clone (server/clone.js, 18 déc. 2026). Le Feedback, lu et passé à « Fait » par la clé du clone seule.
+  const C = () => import('../clone.js');
+  const refuse = (res) => res.status(403).json({ error: 'Réservé.' });
+  app.get('/api/clone/feedbacks', wrap(async (req, res) => {
+    const c = await C(); if (!c.parLeClone(req)) return refuse(res);
+    ok(res, { remarques: c.remarquesPour({ depuis: req.query.depuis ? String(req.query.depuis) : null }) });
+  }));
+  app.post('/api/clone/feedbacks/:id/fait', wrap(async (req, res) => {
+    const c = await C(); if (!c.parLeClone(req)) return refuse(res);
+    const r = await c.marquerFait(req.params.id);
+    if (!r.ok) return res.status(404).json({ error: r.error });
+    ok(res, r);
+  }));
+  // Les propositions : écrites et avancées par Claude (la clé), lues et répondues par Jules (super admin).
+  app.get('/api/clone/propositions', wrap(async (req, res) => {
+    const c = await C();
+    const user = currentUser(req);
+    if (!c.parLeClone(req) && !(user && estSuperAdmin(user) && !incarnePar(req))) return ok(res, { propositions: [] });
+    if (req.query.reponses === '1') return ok(res, { propositions: c.reponsesNonLues() });
+    ok(res, { propositions: c.propositions({ ouvertes: req.query.ouvertes === '1' }) });
+  }));
+  app.post('/api/clone/propositions', wrap(async (req, res) => {
+    const c = await C(); if (!c.parLeClone(req)) return refuse(res);
+    const r = c.proposer(req.body || {});
+    if (!r.ok) return res.status(400).json({ error: r.error });
+    ok(res, r);
+  }));
+  app.post('/api/clone/propositions/:id/reponse', wrap(async (req, res) => {
+    const user = currentUser(req);
+    if (!user || !estSuperAdmin(user) || incarnePar(req)) return refuse(res);
+    const r = (await C()).repondre(req.params.id, req.body || {}, user);
+    if (!r.ok) return res.status(400).json({ error: r.error });
+    ok(res, r);
+  }));
+  app.post('/api/clone/propositions/:id/avancer', wrap(async (req, res) => {
+    const c = await C(); if (!c.parLeClone(req)) return refuse(res);
+    const r = c.avancer(req.params.id, req.body || {});
+    if (!r.ok) return res.status(400).json({ error: r.error });
+    ok(res, r);
   }));
 }

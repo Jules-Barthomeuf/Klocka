@@ -14,6 +14,7 @@ import { proprietairesDe as proprietairesOuverts, choisirProprietaire } from '..
 import { resoudreAdresse } from '../adresse-ban.js';
 import { rueLisible, nomLisible, personneLisible, societeLisible } from './casse.js';
 import { zoneDuPoint } from './zones.js';
+import { ceder } from '../priorite.js';
 
 export const COMMERCE = 'CommerceSimple';
 export const APPEL = 'AppelSimple';
@@ -434,7 +435,7 @@ export async function densitesParLots(liste, { lot = 3000 } = {}) {
   const { pts, grille, n } = grilleDensites(liste);
   for (let d = 0; d < pts.length; d += lot) {
     for (const p of pts.slice(d, d + lot)) n.set(p.c.id, compterVoisins(p, grille));
-    if (d + lot < pts.length) await new Promise((r) => setImmediate(r));
+    if (d + lot < pts.length) await ceder();
   }
   return n;
 }
@@ -557,8 +558,11 @@ export function activiteVue(c) {
 // par lots et se garde dix minutes ; l'entretien n'en a pas besoin (prix: false).
 const prixComptes = new Map();
 export async function etatLeger(villeId, { prix = true } = {}) {
-  const l = Records.lignesEtat(COMMERCE, 'ville_id', villeId, 'etat_recherche');
-  const n = (f) => l.filter(f).length;
+  // Comptés par la base (18 déc. 2026) : mêmes comptes que aChercher, sans faire monter les lignes une à une.
+  const g = Records.comptesEtat(COMMERCE, 'ville_id', villeId, 'etat_recherche', new Date(Date.now() - 10 * 60_000).toISOString());
+  const de = (e) => g.find((x) => x.etat === e) || { n: 0, vieux: 0 };
+  const total = g.reduce((t, x) => t + x.n, 0);
+  const aFaire = g.filter((x) => !x.etat || x.etat === 'a_faire').reduce((t, x) => t + x.n, 0) + (de('en_cours').vieux || 0);
   let avecPrix = null;
   if (prix) {
     const g = prixComptes.get(villeId);
@@ -569,7 +573,7 @@ export async function etatLeger(villeId, { prix = true } = {}) {
     }
   }
   return {
-    total: l.length, faits: n((c) => c.etat_recherche === 'fait'), en_cours: n((c) => c.etat_recherche === 'en_cours' && !aChercher(c)), a_faire: n(aChercher),
+    total, faits: de('fait').n, en_cours: de('en_cours').n - (de('en_cours').vieux || 0), a_faire: aFaire,
     avec_prix: avecPrix, en_fond: enFond.has(villeId), prix_en_cours: prixEnFond.has(villeId),
   };
 }

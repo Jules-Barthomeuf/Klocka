@@ -576,6 +576,32 @@ html.k-sobre .k-halo-haut { display: none; }
    l'entrée (un transform sur un parent décrocherait les éléments fixes, panneaux et barres). */
 .k-entree-page { animation: k-entree-page .38s cubic-bezier(.2, .7, .2, 1) backwards; }
 @keyframes k-entree-page { from { opacity: 0; translate: 0 8px; } }
+/* Les passages du Dashboard (18 déc. 2026, Jules : « trop brusque ; des petits effets soft premium partout ») :
+   - k-doux : une partie qui arrive (vue, Kanban/Tableau, Moi/Équipe, état, année) se lève d'un flou léger en 0,5 s ;
+   - k-doux-cascade : ses blocs, ou les cartes d'une grille, arrivent l'un après l'autre, 50 ms d'écart (12 au plus) ;
+   - k-doux-fondu : un titre qui change, un simple fondu.
+   `backwards` comme k-entree-page : rien ne reste posé après l'entrée (ni transform ni filtre sur un parent). */
+.k-doux { animation: k-doux .5s cubic-bezier(.22, 1, .36, 1) backwards; }
+.k-doux-cascade > * { animation: k-doux .55s cubic-bezier(.22, 1, .36, 1) backwards; }
+.k-doux-cascade > :nth-child(2) { animation-delay: 50ms; }
+.k-doux-cascade > :nth-child(3) { animation-delay: 100ms; }
+.k-doux-cascade > :nth-child(4) { animation-delay: 150ms; }
+.k-doux-cascade > :nth-child(5) { animation-delay: 200ms; }
+.k-doux-cascade > :nth-child(6) { animation-delay: 250ms; }
+.k-doux-cascade > :nth-child(7) { animation-delay: 300ms; }
+.k-doux-cascade > :nth-child(8) { animation-delay: 350ms; }
+.k-doux-cascade > :nth-child(9) { animation-delay: 400ms; }
+.k-doux-cascade > :nth-child(10) { animation-delay: 450ms; }
+.k-doux-cascade > :nth-child(11) { animation-delay: 500ms; }
+.k-doux-cascade > :nth-child(n+12) { animation-delay: 550ms; }
+.k-doux-fondu { animation: k-doux-fondu .4s cubic-bezier(.22, 1, .36, 1) backwards; }
+@keyframes k-doux { from { opacity: 0; translate: 0 10px; filter: blur(4px); } }
+@keyframes k-doux-fondu { from { opacity: 0; filter: blur(3px); } }
+/* Les pastilles du menu changent de fond et de couleur en douceur. */
+.k-pastille-ronde { transition: background-color .3s cubic-bezier(.22, 1, .36, 1), color .3s cubic-bezier(.22, 1, .36, 1), box-shadow .3s cubic-bezier(.22, 1, .36, 1); }
+@media (prefers-reduced-motion: reduce) {
+  .k-doux, .k-doux-cascade > *, .k-doux-fondu { animation: none; }
+}
 /* Une carte qu'on peut ouvrir se soulève d'un souffle au survol. */
 :root[data-vue="mandataire"] :where(article.cursor-pointer, [role="button"].rounded-bloc) { transition-property: translate, box-shadow, border-color, background-color; transition-duration: .2s; transition-timing-function: cubic-bezier(.2, .7, .2, 1); }
 @media (hover: hover) { :root[data-vue="mandataire"] :where(article.cursor-pointer, [role="button"].rounded-bloc):hover { translate: 0 -2px; box-shadow: 0 10px 28px rgb(0 0 0 / .14); } }

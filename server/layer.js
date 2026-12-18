@@ -89,13 +89,19 @@ export function candidatsPour(type, nom, { limite = 5 } = {}) {
   if (type === 'ville') return q.length ? [{ type_entite: 'ville', entite_id: String(nom).trim(), libelle: String(nom).trim(), score: 1 }] : [];
   if (type === 'dossier') {
     // Un « dossier » dans la bouche de l'équipe est souvent déjà un projet : les deux sont proposés.
-    return garder([...Records.list('Deal').filter((d) => !d.supprime).map((d) => {
-      const a = val(lot(d).adresse);
-      const texte = [d.nom, val(lot(d).locataire_nom), val(lot(d).locataire_activite), a && typeof a === 'object' ? `${a.rue || ''} ${a.ville || ''}` : a, d.apercu?.agence, d.apercu?.agent_nom].filter(Boolean).join(' ');
-      return { type_entite: 'dossier', entite_id: d.deal_id, libelle: libelleEntite('dossier', d.deal_id), score: score(texte) };
+    // Les seuls champs utiles, lus par la base (18 déc. 2026) : chaque fait rangé décodait les dossiers entiers, puis
+    // chacun une seconde fois pour son nom ; 2 à 5 s de serveur figé par extraction, en ligne.
+    const C = ['deal_id', 'nom', 'supprime', 'lots[0].lot.adresse', 'lots[0].lot.locataire_nom', 'lots[0].lot.locataire_activite', 'apercu.agence', 'apercu.agent_nom'];
+    return garder([...Records.champs('Deal', C).filter((d) => !d.supprime).map((d) => {
+      const a = val(d['lots[0].lot.adresse']);
+      const locataire = val(d['lots[0].lot.locataire_nom']);
+      const texte = [d.nom, locataire, val(d['lots[0].lot.locataire_activite']), a && typeof a === 'object' ? `${a.rue || ''} ${a.ville || ''}` : a, d['apercu.agence'], d['apercu.agent_nom']].filter(Boolean).join(' ');
+      // Le nom comme libelleEntite('dossier', …).
+      const libelle = d.nom || [locataire, a && typeof a === 'object' ? a.ville : null].filter(Boolean).join(', ') || 'Dossier';
+      return { type_entite: 'dossier', entite_id: d.deal_id, libelle, score: score(texte) };
     }), ...candidatsPour('projet', nom, { limite })]);
   }
-  if (type === 'projet') return garder(Records.list('Project').map((p) => ({ type_entite: 'projet', entite_id: p.id, libelle: p.titre, score: score(`${p.titre || ''} ${p.adresse_complete || ''} ${p.nom_locataire || ''}`) })));
+  if (type === 'projet') return garder(Records.champs('Project', ['titre', 'adresse_complete', 'nom_locataire']).map((p) => ({ type_entite: 'projet', entite_id: p.id, libelle: p.titre, score: score(`${p.titre || ''} ${p.adresse_complete || ''} ${p.nom_locataire || ''}`) })));
   if (type === 'agent') return garder(Records.list('AgentImmo').map((a) => ({ type_entite: 'agent', entite_id: a.id, libelle: `${libelleEntite('agent', a.id) || ''}${a.ville ? `, ${a.ville}` : ''}`, ville: a.ville || null, score: score(`${a.prenom || ''} ${a.nom_famille || ''} ${a.nom || ''} ${a.agence || ''}`) })));
   if (type === 'agence') return garder(Records.list('AgenceProspect').map((a) => ({ type_entite: 'agence', entite_id: a.id, libelle: `${a.nom || ''}${a.ville ? `, ${a.ville}` : ''}`, ville: a.ville || null, score: score(a.nom || '') })));
   if (type === 'investisseur') return garder(Records.list('User').filter((u) => u.role === 'user').map((u) => ({ type_entite: 'investisseur', entite_id: u.id, libelle: u.full_name || u.email, score: score(`${u.full_name || ''} ${u.email || ''}`) })));

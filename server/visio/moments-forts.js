@@ -28,9 +28,8 @@ export const SCHEMA = {
           a: { type: 'integer', description: 'Numéro de la dernière réplique du passage' },
           citation: { type: 'string', description: 'La phrase la plus parlante du passage, mot pour mot' },
           lecture: { type: 'string', description: 'Ce que ça veut dire : ce qu’il pense vraiment, 1 à 3 phrases' },
-          reponse: { type: 'string', description: 'Comment y répondre ou quoi faire, 1 à 2 phrases' },
         },
-        required: ['sorte', 'titre', 'de', 'a', 'citation', 'lecture', 'reponse'],
+        required: ['sorte', 'titre', 'de', 'a', 'citation', 'lecture'],
       },
     },
   },
@@ -71,7 +70,7 @@ ${transcriptionNumerotee(s)}
 
 Pour chaque moment : de et a, les numéros de la première et de la dernière réplique du passage (court : 1 à 6 répliques) ;
 titre : une phrase courte, le client pour sujet ; citation : sa phrase la plus parlante, mot pour mot ; lecture : ce que ça
-veut dire vraiment ; reponse : comment y répondre ou quoi faire. Dans l'ordre du rendez-vous. Français simple, sans tiret
+veut dire vraiment. Dans l'ordre du rendez-vous. Français simple, sans tiret
 long. N'invente rien.`;
 }
 
@@ -87,7 +86,7 @@ export function momentsPropres(lus = [], repliques = []) {
     a = Math.min(a, N - 1, de + 12);
     const titre = propre(m.titre, 160);
     if (!titre) continue;
-    out.push({ sorte: m.sorte, titre, de: repliques[de].n ?? de, a: repliques[a].n ?? a, i: de, citation: propre(m.citation, 400), lecture: propre(m.lecture), reponse: propre(m.reponse, 400) });
+    out.push({ sorte: m.sorte, titre, de: repliques[de].n ?? de, a: repliques[a].n ?? a, i: de, citation: propre(m.citation, 400), lecture: propre(m.lecture) });
   }
   // Dans l'ordre, sans deux passages qui se chevauchent.
   out.sort((x, y) => x.i - y.i);

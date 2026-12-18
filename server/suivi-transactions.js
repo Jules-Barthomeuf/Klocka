@@ -18,6 +18,7 @@
 import fs from 'node:fs';
 import { Records } from './db.js';
 import { PRIMES } from './primes.js';
+import { dossiersLegers, projetsLegers } from './lectures-legeres.js';
 
 export const OBJETS = [
   { pluriel: 'transactions2026Liste', singulier: 'transactions2026', annee: 2026 },
@@ -155,16 +156,17 @@ export function memeAdresse(a, b) {
 async function dossiersDeLaPlateforme() {
   const { adresseDuDeal } = await import('./ak/outils.js');
   const l = [];
-  const deals = Records.list('Deal').filter((d) => !d.test && d.nom);
+  // En quelques champs (18 déc. 2026) : les dossiers entiers étaient décodés à chaque Dashboard.
+  const deals = dossiersLegers().filter((d) => !d.test && d.nom);
   for (const d of deals) {
-    const a = d.lots?.[0]?.lot?.adresse;
+    const a = d.adresse;
     const v = a && typeof a === 'object' && 'valeur' in a ? a.valeur : a;
-    const ville = (v && typeof v === 'object' && v.ville) || d.lots?.[0]?.enrichissement?.commune?.nom || null;
-    const cle = cleAdresse(adresseDuDeal(d), ville);
+    const ville = (v && typeof v === 'object' && v.ville) || d.commune || null;
+    const cle = cleAdresse(adresseDuDeal({ lots: [{ lot: { adresse: a } }] }), ville);
     if (cle) l.push({ nom: d.nom, cle, lien: `/Analyse?deal_id=${d.id}` });
   }
   const parId = new Map(deals.map((d) => [d.id, d]));
-  for (const p of Records.list('Project').filter((x) => !x.archive && x.adresse_complete)) {
+  for (const p of projetsLegers().filter((x) => !x.archive && x.adresse_complete)) {
     const deal = parId.get(p.deal_id);
     const ville = String(p.adresse_complete).split(',').pop().replace(/\d{5}/, '').trim();
     const cle = cleAdresse(p.adresse_complete, ville);
@@ -294,17 +296,44 @@ export function saisirHonoraires({ nom, detail, par = null }) {
   return { ok: true, total: d ? sommeDetail(d) : null };
 }
 
+// Les transactions lues dans Twenty, gardées (18 déc. 2026, Jules : « tout en dessous d'une seconde ») : le Dashboard les
+// lisait deux fois par ouverture (le tableau, puis l'objectif), deux pages de Twenty l'une après l'autre, plus d'une seconde
+// à chaque fois. Servies tout de suite si Klocka n'a rien écrit dans Twenty depuis, relues en fond passé 30 s (une
+// modification faite dans Twenty même se voit donc à l'ouverture suivante) ; une seule lecture à la fois par liste.
+const listesGardees = new Map(); // pluriel → { le, version, lignes }
+const listesEnRoute = new Map(); // pluriel → promesse
+function relireListe(pluriel, lister, version) {
+  if (!listesEnRoute.has(pluriel)) {
+    listesEnRoute.set(pluriel, lister(pluriel, { limite: 2000 })
+      .then((lignes) => { listesGardees.set(pluriel, { le: Date.now(), version, lignes }); return lignes; })
+      .finally(() => listesEnRoute.delete(pluriel)));
+  }
+  return listesEnRoute.get(pluriel);
+}
+async function listerTransactions(pluriel) {
+  const { lister, versionTwenty } = await import('./twenty.js');
+  if (process.env.NODE_TEST_CONTEXT) return lister(pluriel, { limite: 2000 });
+  const version = versionTwenty();
+  const g = listesGardees.get(pluriel);
+  if (g && g.version === version) {
+    if (Date.now() - g.le > 30_000) relireListe(pluriel, lister, version).catch(() => {});
+    return g.lignes;
+  }
+  return relireListe(pluriel, lister, version);
+}
+
 /** Le tableau : les cartes des deux années (ou d'une seule), les colonnes et les totaux. */
 export async function suiviTransactions({ annee = null, email = null } = {}) {
-  const { lister, twentyConfigure } = await import('./twenty.js');
+  const { twentyConfigure } = await import('./twenty.js');
   if (!twentyConfigure()) return { configure: false, etapes: ETAPES, arrets: ARRETS, cartes: [], totaux: totaux([]) };
   const aujourdhui = new Date().toISOString().slice(0, 10);
   const toutes = [];
   const dossiers = await dossiersDeLaPlateforme();
-  // Les deux années sont toujours lues : le 6e projet de chacun se compte sur tout.
-  for (const o of OBJETS) {
-    for (const t of await lister(o.pluriel, { limite: 2000 })) toutes.push({ ...carte(t, o, depuisRetenu(t, o, aujourdhui)), dossier: dossierDe(t.proprietes, dossiers) });
-  }
+  // Les deux années sont toujours lues : le 6e projet de chacun se compte sur tout. Ensemble, pas l'une après l'autre.
+  const listes = await Promise.all(OBJETS.map((o) => listerTransactions(o.pluriel)));
+  OBJETS.forEach((o, i) => {
+    for (const t of listes[i]) toutes.push({ ...carte(t, o, depuisRetenu(t, o, aujourdhui)), dossier: dossierDe(t.proprietes, dossiers) });
+  });
   const primes = primesDesDeals(toutes);
   for (const c of toutes) c.primes = primes.get(`${c.objet}:${c.id}`) || [];
   // Le tableau de bord (12 déc. 2026, server/suivi-deals.js) : ce qui menace chaque deal, la cause des arrêts.

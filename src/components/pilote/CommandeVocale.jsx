@@ -10,6 +10,7 @@ import { prechaufferDictee, useDictee } from "@/lib/dictee";
 import { creerEcoute } from "@/lib/ecoute-vocale";
 import { ecrireDirect, listerChamps, ouvrirDirect } from "@/lib/pilote-champ";
 import { createPageUrl } from "@/utils";
+import { CHAMPS_RECHERCHE } from "@/lib/champs-recherche";
 
 // La commande à la voix (16 déc. 2026, Jules : « naviguer dans l'application juste en parlant » ; la touche Fn n'arrive
 // pas au navigateur, Jules : « la touche Option, ça me va très bien »).
@@ -60,9 +61,10 @@ function Ecoute() {
   const ici = useRef(pathname);
   ici.current = pathname;
 
-  // Les mêmes listes que la recherche du rail (⌘K), gardées une minute.
-  const projets = useQuery({ queryKey: ["recherche-projets"], queryFn: () => base44.entities.Project.list("-updated_date", 400), staleTime: 60000 });
-  const dossiers = useQuery({ queryKey: ["dossiers"], queryFn: () => base44.request("GET", "/api/preanalyse/dossiers"), staleTime: 60000 });
+  // Les mêmes listes que la recherche du rail (⌘K), gardées une minute. Les projets, lus seulement quand on allume le micro
+  // (allumer() les relit) : plus à chaque page ouverte (18 déc. 2026).
+  const projets = useQuery({ queryKey: ["recherche-projets", "leger"], queryFn: () => base44.entities.Project.list("-updated_date", 400, undefined, CHAMPS_RECHERCHE), staleTime: 60000, enabled: false });
+  const dossiers = useQuery({ queryKey: ["dossiers"], queryFn: () => base44.request("GET", "/api/preanalyse/dossiers"), staleTime: 60000, enabled: false });
   const cibles = useMemo(() => [
     ...(Array.isArray(dossiers.data) ? dossiers.data : dossiers.data?.dossiers || []).filter((d) => !d.archived)
       .map((d) => ({ genre: "dossier", id: d.deal_id, titre: d.titre || d.nom || d.nom_fichier || "Dossier sans nom", detail: d.ville || "" })),

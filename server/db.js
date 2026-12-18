@@ -8,6 +8,7 @@ import { randomUUID } from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { ceder } from './priorite.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // KLOCKA_DATA_DIR : chez un hébergeur au disque éphémère (Render sans disque
@@ -221,7 +222,7 @@ async function lireParLots(entity, chemins, { lot = 2000, ou = null, valeurs = [
     apres = lignes[lignes.length - 1].rang;
     const ms = performance.now() - t0;
     taille = Math.max(50, Math.min(lot, Math.round(taille * (ms > 0 ? 40 / ms : 2))));
-    await new Promise((r) => setImmediate(r));
+    await ceder();
   }
 }
 
@@ -249,7 +250,71 @@ const remplacerGardee = (entity, fiche) => {
   l[i] = fiche;
 };
 /** Jette les copies gardées : à appeler après une écriture qui ne passe pas par Records. */
-export function oublierLectures() { gardees.clear(); }
+export function oublierLectures() { gardees.clear(); cles.clear(); suivis.clear(); epoque += 1; }
+
+// Les journaux lus par une personne (18 déc. 2026, Jules : « la fiche d'un client, beaucoup trop long ») : les visites d'un
+// client se cherchaient dans toute la table, LOWER(json_extract) sur chaque ligne (1 à 5 s par fiche ouverte). Ici, valeur
+// (en minuscules) → ids, tenu à jour en ne lisant que les lignes ajoutées depuis (rowid croissant : ces journaux ne font
+// qu'ajouter). Une ligne élaguée se saute à la lecture ; un champ réécrit après coup n'est pas suivi (fait pour `par`).
+const suivis = new Map(); // `${entité}|${champ}` → { apres: rowid, ids: Map(valeur → [ids]) }
+
+// La version d'une entité (18 déc. 2026) : change à chaque écriture par Records et à chaque oublierLectures. Un calcul
+// gardé (Records.garde) se refait seulement quand l'une des entités qu'il lit a changé.
+let epoque = 0;
+const versions = new Map();
+const changer = (entity) => versions.set(entity, (versions.get(entity) || 0) + 1);
+const gardes = new Map(); // clé → { sig, valeur }
+
+// Les recherches par un champ sans index (findBy), gardées en mémoire (18 déc. 2026, Jules : « tout en dessous d'une
+// seconde ») : findBy relisait le JSON de toutes les fiches de l'entité à chaque appel ; le cache SIRENE des communes
+// (78 fiches, 160 Mo) figeait le serveur 5 s à chaque ouverture d'une rue. La première recherche d'un couple
+// (entité, champ) lit une fois toutes les valeurs, dans l'ordre même de la requête d'avant (index entity_maj : la plus
+// anciennement écrite d'abord), et garde valeur → id ; les suivantes lisent la fiche par son id. Tenue à jour par
+// create, update et delete ; jetée par oublierLectures (écriture directe en SQL). Pas au-delà de CLES_MAX fiches.
+const CLES_MAX = 50_000;
+const cles = new Map(); // entité → Map(champ → Map(valeur → [ids, dans l'ordre de la requête]) | null)
+function tableDes(entity, champ) {
+  let parChamp = cles.get(entity);
+  if (!parChamp) cles.set(entity, (parChamp = new Map()));
+  let t = parChamp.get(champ);
+  if (t === undefined) {
+    t = null;
+    if (db.prepare('SELECT COUNT(*) AS c FROM records WHERE entity = ?').get(entity).c <= CLES_MAX) {
+      t = new Map();
+      for (const r of db.prepare("SELECT id, json_extract(data, '$.' || ?) AS v FROM records WHERE entity = ?").all(champ, entity)) {
+        if (r.v == null) continue;
+        if (t.has(r.v)) t.get(r.v).push(r.id);
+        else t.set(r.v, [r.id]);
+      }
+    }
+    parChamp.set(champ, t);
+  }
+  return t;
+}
+const valeurCle = (v) => (typeof v === 'boolean' ? (v ? 1 : 0) : v);
+function clesApresCreation(entity, fiche) {
+  const parChamp = cles.get(entity);
+  if (!parChamp || !fiche) return;
+  for (const [champ, t] of parChamp) {
+    if (!t) continue;
+    const v = valeurCle(fiche[champ]);
+    if (v == null || typeof v === 'object') continue;
+    if (t.has(v)) t.get(v).push(fiche.id);
+    else t.set(v, [fiche.id]);
+  }
+}
+function clesApresModification(entity, avant, apres) {
+  const parChamp = cles.get(entity);
+  if (!parChamp) return;
+  for (const [champ, t] of parChamp) {
+    if (!t) continue;
+    const a = valeurCle(avant?.[champ]);
+    const b = valeurCle(apres?.[champ]);
+    // Valeur changée, ou partagée par plusieurs fiches (l'ordre de la requête suit la date d'écriture) : relue au prochain appel.
+    if (a !== b || (a != null && (t.get(a)?.length || 0) > 1)) parChamp.delete(champ);
+  }
+}
+const clesApresSuppression = (entity) => cles.delete(entity);
 function lireGardee(entity) {
   let l = gardees.get(entity);
   if (!l) {
@@ -266,6 +331,49 @@ export function ecouterProjets(fn) { ecouteProjets = typeof fn === 'function' ? 
 const prevenirProjet = (avant, apres, par) => { if (ecouteProjets) { try { ecouteProjets(avant, apres, par); } catch { /* l'écriture passe avant */ } } };
 
 export const Records = {
+  /** Les ids des lignes d'un journal dont `champ` vaut `valeur` (sans tenir compte de la casse), voir `suivis`. */
+  idsParChamp(entity, champ, valeur) {
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(champ) || valeur == null) return [];
+    const k = `${entity}|${champ}`;
+    let t = suivis.get(k);
+    const max = db.prepare('SELECT MAX(rowid) AS m FROM records WHERE entity = ?').get(entity).m || 0;
+    if (!t || max < t.apres) suivis.set(k, (t = { apres: 0, ids: new Map() }));
+    if (max > t.apres) {
+      for (const l of db.prepare(`SELECT rowid AS r, id, LOWER(json_extract(data, '$.${champ}')) AS v FROM records WHERE entity = ? AND rowid > ? ORDER BY rowid`).all(entity, t.apres)) {
+        if (l.v != null) { if (!t.ids.has(l.v)) t.ids.set(l.v, []); t.ids.get(l.v).push(l.id); }
+        t.apres = l.r;
+      }
+    }
+    return t.ids.get(String(valeur).toLowerCase()) || [];
+  },
+
+  /** Les fiches de ces ids (celles qui existent encore), sans ordre garanti. */
+  parIds(entity, ids) {
+    const out = [];
+    for (let i = 0; i < ids.length; i += 500) {
+      const lot = ids.slice(i, i + 500);
+      out.push(...db.prepare(`SELECT * FROM records WHERE entity = ? AND id IN (${lot.map(() => '?').join(',')})`).all(entity, ...lot).map(rowToRecord));
+    }
+    return out;
+  },
+
+  /** La version d'une entité, pour savoir si un calcul gardé est encore juste (dans ce processus). */
+  version(entity) { return `${epoque}.${versions.get(entity) || 0}`; },
+
+  /**
+   * Un calcul gardé tant qu'aucune des `entites` n'a été écrite (18 déc. 2026, Jules : « tout en dessous d'une
+   * seconde ») : `fn()` n'est rappelée qu'après une écriture de l'une d'elles, ou après `ttlMs` (ce qui dépend aussi
+   * d'autre chose : l'heure, un service). La valeur rendue est partagée : ne pas la modifier en place.
+   */
+  garde(cle, entites, fn, { ttlMs = 10 * 60_000 } = {}) {
+    const sig = entites.map((e) => this.version(e)).join('|');
+    const g = gardes.get(cle);
+    if (g && g.sig === sig && Date.now() - g.le < ttlMs) return g.valeur;
+    const valeur = fn();
+    gardes.set(cle, { sig, valeur, le: Date.now() });
+    return valeur;
+  },
+
   list(entity, { sort, limit, skip } = {}) {
     if (GARDEES.has(entity)) {
       let records = lireGardee(entity);
@@ -288,6 +396,18 @@ export const Records = {
       if (sort && sort !== '-created_date') records = applySort(records, sort);
       if (limit != null) records = records.slice(0, limit);
       return records.map((r) => ({ ...r }));
+    }
+    // Une égalité sur une chaîne lue dans la table des valeurs gardée (18 déc. 2026, voir tableDes) : les fiches de cette
+    // valeur seules, lues par leur id ; matchesQuery reste seul juge. Le cache DVF (7 000 recherches, 17 Mo) était
+    // relu en entier à chaque adresse.
+    const k = Object.keys(query || {}).find((c) => typeof query[c] === 'string' && /^[A-Za-z_][A-Za-z0-9_]*$/.test(c));
+    const t = k ? tableDes(entity, k) : null;
+    if (t) {
+      const lire = db.prepare('SELECT * FROM records WHERE id = ? AND entity = ?');
+      let records = (t.get(query[k]) || []).map((id) => rowToRecord(lire.get(id, entity))).filter((r) => r && matchesQuery(r, query));
+      records = applySort(records, sort || '-created_date');
+      if (limit != null) records = records.slice(0, limit);
+      return records;
     }
     // Les égalités sur une chaîne descendent dans la base : SQLite écarte les
     // lignes avant qu'on les désérialise. Le filtre JavaScript reste derrière,
@@ -314,15 +434,18 @@ export const Records = {
    * @param {string[]} chemins  chemins pointés, « societe.siren »
    * @returns {object[]}  une ligne par enregistrement : id, puis une clé par chemin
    */
-  champs(entity, chemins) {
+  champs(entity, chemins, { colonnes = false } = {}) {
     // « journal[#-1] » : le dernier élément d'une liste, sans relire la liste (27 nov. 2026).
-    const valides = chemins.filter((c) => /^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*(\[#-1\])?$/.test(c));
+    // « lots[0].lot.adresse » : un rang de liste au milieu du chemin (18 déc. 2026).
+    const valides = chemins.filter((c) => /^[A-Za-z_][A-Za-z0-9_]*(\[\d+\])?(\.[A-Za-z_][A-Za-z0-9_]*(\[\d+\])?)*(\[#-1\])?$/.test(c));
     // json_extract rend un objet ou une liste en texte JSON : ils sont relus (31 oct. 2026 : la géographie d'une ville
     // arrivait en texte, et aucun client cherchant par département ou par région n'avait de ville).
     const cols = valides.map((c, i) => `json_extract(data, '$.${c}') AS c${i}, json_type(data, '$.${c}') AS t${i}`).join(', ');
     const valeur = (r, i) => (['object', 'array'].includes(r[`t${i}`]) ? JSON.parse(r[`c${i}`]) : r[`c${i}`]);
-    return db.prepare(`SELECT id${cols ? `, ${cols}` : ''} FROM records WHERE entity = ?`).all(entity)
-      .map((r) => ({ id: r.id, ...Object.fromEntries(valides.map((c, i) => [c, valeur(r, i)])) }));
+    // `colonnes` : created_date, updated_date et created_by aussi, comme une fiche lue entière (18 déc. 2026).
+    const plus = colonnes ? ', created_date AS __cd, updated_date AS __ud, created_by AS __cb' : '';
+    return db.prepare(`SELECT id${plus}${cols ? `, ${cols}` : ''} FROM records WHERE entity = ?`).all(entity)
+      .map((r) => ({ id: r.id, ...(colonnes ? { created_date: r.__cd, updated_date: r.__ud, created_by: r.__cb } : {}), ...Object.fromEntries(valides.map((c, i) => [c, valeur(r, i)])) }));
   },
 
   /**
@@ -360,6 +483,16 @@ export const Records = {
   lignesEtat(entity, champ, valeur, etat) {
     if (!INDEX_EN_ATTENTE[entity] || ![champ, etat].every((c) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(c))) return [];
     return db.prepare(`SELECT id, updated_date, json_extract(data, '$.${etat}') AS ${etat} FROM records INDEXED BY ${INDEX_EN_ATTENTE[entity]} WHERE entity = '${entity}' AND json_extract(data, '$.${champ}') = ?`).all(valeur);
+  },
+
+  /**
+   * `lignesEtat` compté par la base (18 déc. 2026, Jules : « tout en dessous d'une seconde ») : une ligne par valeur de
+   * `etat` avec `n`, et `vieux`, ceux écrits avant `avant` (ISO). Les 61 000 commerces de Lyon : 9 ms au lieu de 176 ms en
+   * local (1,2 s sur Render, toutes les demi-heures, le serveur figé pour tout le monde).
+   */
+  comptesEtat(entity, champ, valeur, etat, avant) {
+    if (!INDEX_EN_ATTENTE[entity] || ![champ, etat].every((c) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(c))) return [];
+    return db.prepare(`SELECT json_extract(data, '$.${etat}') AS etat, COUNT(*) AS n, SUM(updated_date < ?) AS vieux FROM records INDEXED BY ${INDEX_EN_ATTENTE[entity]} WHERE entity = '${entity}' AND json_extract(data, '$.${champ}') = ? GROUP BY 1`).all(avant, valeur);
   },
 
   /**
@@ -443,6 +576,14 @@ export const Records = {
     if (INDEX_FIND_BY[entity] === champ) {
       return rowToRecord(db.prepare(`SELECT * FROM records WHERE entity = '${entity}' AND json_extract(data, '$.${champ}') = ? LIMIT 1`).get(valeur));
     }
+    const t = typeof valeur === 'object' ? null : tableDes(entity, champ);
+    if (t) {
+      const id = t.get(valeurCle(valeur))?.[0];
+      if (!id) return null;
+      const fiche = this.get(entity, id);
+      if (fiche && valeurCle(fiche[champ]) === valeurCle(valeur)) return fiche;
+      cles.get(entity)?.delete(champ); // écrite ailleurs : la requête d'avant, et la table relue au prochain appel
+    }
     const row = db
       .prepare("SELECT * FROM records WHERE entity = ? AND json_extract(data, '$.' || ?) = ? LIMIT 1")
       .get(entity, champ, valeur);
@@ -460,6 +601,8 @@ export const Records = {
     if (n <= plafond) return 0;
     const trop = n - Math.floor(plafond * 0.95);
     oublier(entity);
+    clesApresSuppression(entity);
+    changer(entity);
     return db.prepare(`DELETE FROM records WHERE id IN (SELECT id FROM records WHERE entity = ? ORDER BY json_extract(data, '$.le') ASC LIMIT ?)`).run(entity, trop).changes;
   },
 
@@ -472,6 +615,8 @@ export const Records = {
        VALUES (?, ?, ?, ?, ?, ?)`
     ).run(id, entity, JSON.stringify(stripMeta(data)), data.created_date || ts, ts, data.created_by || createdBy || null);
     const cree = this.get(entity, id);
+    clesApresCreation(entity, cree);
+    changer(entity);
     if (entity === 'Project') prevenirProjet(null, cree, createdBy || null);
     return cree;
   },
@@ -491,6 +636,8 @@ export const Records = {
       id
     );
     const relu = this.get(entity, id);
+    clesApresModification(entity, existing, relu);
+    changer(entity);
     if (GARDEES.has(entity)) remplacerGardee(entity, relu ? { ...relu } : null);
     if (entity === 'Project' && ('client_email' in (patch || {}) || 'client_emails' in (patch || {}))) prevenirProjet(existing, relu, null);
     return relu;
@@ -498,6 +645,8 @@ export const Records = {
 
   delete(entity, id) {
     oublier(entity);
+    clesApresSuppression(entity);
+    changer(entity);
     db.prepare('DELETE FROM records WHERE entity = ? AND id = ?').run(entity, id);
     return { success: true };
   },

@@ -376,6 +376,8 @@ export function vueRendezVous(s) {
     accroche: s.notes?.accroche || null, resume: String(s.resume || '').replace(/\s+/g, ' ').trim().slice(0, 320) || null,
     repliques: (s.repliques || []).length,
     sans_client: !s.client_twenty_id && !s.pas_un_client, pas_un_client: !!s.pas_un_client, lu: !!s.contexte_lu,
+    // Les sortes de ses moments forts, pour les points de couleur des Présentations récentes (18 déc. 2026).
+    moments_sortes: Array.isArray(s.moments) ? s.moments.map((m) => m.sorte) : null,
   };
 }
 

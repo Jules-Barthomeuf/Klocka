@@ -28,11 +28,33 @@ export async function repondre(user, id, texte, { notifier = null } = {}) {
   return { ok: true, remarque };
 }
 
-/** Pure : les réponses que l'auteur n'a pas encore vues. */
+/**
+ * Une remarque passée à « Fait » (18 déc. 2026, Jules : « quand je mets fait, ils doivent recevoir une petite notif sur
+ * leur plateforme, pas sur le téléphone : votre feedback a bien été pris en compte, merci ») : l'auteur la verra à sa
+ * prochaine ouverture de l'app, une fois. Repassée à autre chose avant qu'il l'ait vue, elle ne s'annonce plus. Rien
+ * d'autre : c'est le geste de l'équipe qui la déclenche, jamais un automatisme.
+ */
+export function apresStatut(avant, apres, user) {
+  if (!avant || !apres || avant.statut === apres.statut) return null;
+  if (apres.statut === 'termine') {
+    // Sa propre remarque, marquée faite par lui-même : rien à lui annoncer.
+    if (bas(apres.client_email) === bas(user?.email)) return null;
+    return Records.update(ENTITE, apres.id, { fait_le: new Date().toISOString(), fait_vu: false });
+  }
+  if (avant.statut === 'termine' && apres.fait_vu === false) return Records.update(ENTITE, apres.id, { fait_vu: null });
+  return null;
+}
+
+/** Pure : ce que l'auteur n'a pas encore vu : les réponses de l'équipe, et ses remarques passées à « Fait ». */
 export function reponsesNonVues(email, remarques) {
   const e = bas(email);
-  return (remarques || []).filter((r) => bas(r.client_email) === e && r.reponse?.texte && r.reponse_vue === false)
-    .map((r) => ({ id: r.id, remarque: court(r.contenu, 90), reponse: r.reponse.texte, nom: r.reponse.nom, le: r.reponse.le }));
+  const siennes = (remarques || []).filter((r) => bas(r.client_email) === e);
+  return [
+    ...siennes.filter((r) => r.reponse?.texte && r.reponse_vue === false)
+      .map((r) => ({ id: r.id, genre: 'reponse', remarque: court(r.contenu, 90), reponse: r.reponse.texte, nom: r.reponse.nom, le: r.reponse.le })),
+    ...siennes.filter((r) => r.statut === 'termine' && r.fait_vu === false)
+      .map((r) => ({ id: r.id, genre: 'fait', remarque: court(r.contenu, 90), le: r.fait_le || null })),
+  ];
 }
 
 export const nonVuesDe = (user) => (user?.email ? reponsesNonVues(user.email, Records.filter(ENTITE, { client_email: user.email })) : []);
@@ -43,7 +65,9 @@ export function marquerVues(user, ids) {
   let n = 0;
   for (const id of (Array.isArray(ids) ? ids : []).slice(0, 50)) {
     const r = Records.get(ENTITE, id);
-    if (r && bas(r.client_email) === e && r.reponse_vue === false) { Records.update(ENTITE, id, { reponse_vue: true }); n += 1; }
+    if (!r || bas(r.client_email) !== e) continue;
+    const vu = { ...(r.reponse_vue === false ? { reponse_vue: true } : {}), ...(r.fait_vu === false ? { fait_vu: true } : {}) };
+    if (Object.keys(vu).length) { Records.update(ENTITE, id, vu); n += 1; }
   }
   return { ok: true, vues: n };
 }

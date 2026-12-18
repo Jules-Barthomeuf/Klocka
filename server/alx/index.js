@@ -85,7 +85,11 @@ export function listerVilles() {
  * secondes : changer de menu attendait ce téléchargement. Elle n'a besoin que
  * de l'avancement et des trois comptes.
  */
-export function listerVillesLeger() {
+// Gardée tant qu'aucune ville ni cible n'est écrite (18 déc. 2026, Jules : « tout en dessous d'une seconde ») : chaque
+// json_extract relit la ville entière (100 Ko), seize fois par ville, sur toutes les pages et toutes les trente secondes.
+export const listerVillesLeger = () => Records.garde('alx:villes-leger', ['Ville', 'Cible'], calculerVillesLeger, { ttlMs: 60_000 });
+
+function calculerVillesLeger() {
   // Rien n'est décodé (30 oct. 2026) : quelques champs des villes, la longueur de leurs rues et le compte des cibles
   // par pile viennent de la base. Décoder toutes les villes et toutes leurs cibles prenait 3 à 13 s et jusqu'à
   // 175 Mo, à chaque passage de la veille.

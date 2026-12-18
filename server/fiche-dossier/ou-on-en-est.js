@@ -8,6 +8,7 @@
 
 import { Records } from '../db.js';
 import { montant } from '../montants.js';
+import { projetsLegers } from '../lectures-legeres.js';
 
 const jourLong = (iso) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' });
 const jourCourt = (iso) => (iso ? new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Paris' }) : null);
@@ -98,7 +99,9 @@ async function rapprocheurAdresses() {
 export async function projetsDuClient({ emails = [], transactions = [] } = {}) {
   const es = new Set(emails.map(bas).filter(Boolean));
   // Les projets d'essai (« Essai comparaison · MACSF ») ne sont présentés à personne.
-  const tous = Records.list('Project').filter((p) => !p.essai && !p.test && !/^essai\b/i.test(String(p.titre || '').trim()));
+  // En quelques champs, gardés tant qu'aucun projet n'est écrit (18 déc. 2026, Jules : « lecture des projets, beaucoup trop
+  // long ») : chaque fiche client, et chaque client des étapes du Dashboard, décodait tous les projets entiers.
+  const tous = projetsLegers().filter((p) => !p.essai && !p.test && !/^essai\b/i.test(String(p.titre || '').trim()));
   const parId = new Map(tous.map((p) => [p.id, p]));
   const out = new Map();
   const ajouter = (p, pourquoi, le = null) => {
@@ -134,7 +137,7 @@ export async function projetsDuClient({ emails = [], transactions = [] } = {}) {
 export function projetsAssignes(email) {
   const e = bas(email);
   if (!e) return [];
-  return Records.list('Project').filter((p) => !p.archived && [p.client_email, ...(p.client_emails || [])].some((x) => bas(x) === e))
+  return projetsLegers().filter((p) => !p.archived && [p.client_email, ...(p.client_emails || [])].some((x) => bas(x) === e))
     .map((p) => ({ id: p.id, nom: p.titre || String(p.adresse_complete || '').split(',')[0] || 'Projet', prix: prixDuProjet(p) }));
 }
 

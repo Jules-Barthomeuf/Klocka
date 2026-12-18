@@ -12,6 +12,7 @@
 // ses admins dans client_emails.
 
 import db, { Records, ecouterProjets } from './db.js';
+import { projetsLegers } from './lectures-legeres.js';
 
 const bas = (t) => String(t || '').trim().toLowerCase();
 const JOUR = 86400000;
@@ -91,21 +92,7 @@ function premieresVisites(emails) {
  */
 export function assignationsDeLaPeriode({ du, au, maintenant = new Date() } = {}) {
   const b = bornes(du, au, maintenant);
-  const estEquipe = equipeSelonLesComptes();
-  const projets = new Map(Records.list('Project').map((p) => [p.id, p]));
-  const journal = Records.list('AssignationProjet');
-  const dejaDatees = new Set(journal.filter((j) => j.action === 'ajoute').map((j) => `${j.email}|${j.projet_id}`));
-  const retireLe = new Map();
-  for (const j of journal) if (j.action === 'retire') retireLe.set(`${j.email}|${j.projet_id}`, j.le);
-
-  const lignes = journal.filter((j) => j.action === 'ajoute' && !estEquipe(j.email)).map((j) => ({ projet_id: j.projet_id, email: j.email, le: j.le, par: j.par || null, estimee: false }));
-  // Les assignations d'avant le journal : estimées, jamais écrites.
-  const anciennes = [];
-  for (const p of projets.values()) for (const email of clientsDuProjet(p, estEquipe)) if (!dejaDatees.has(`${email}|${p.id}`)) anciennes.push({ p, email });
-  const vues = premieresVisites([...new Set(anciennes.map((x) => x.email))]);
-  for (const { p, email } of anciennes) lignes.push({ projet_id: p.id, email, le: vues.get(`${email}|${p.id}`) || p.created_date, par: null, estimee: true });
-
-  const noms = new Map(db.prepare("SELECT LOWER(json_extract(data, '$.email')) AS e, json_extract(data, '$.full_name') AS n FROM records WHERE entity = 'User'").all().map((x) => [x.e, x.n]));
+  const { lignes, projets, retireLe, noms } = toutesLesAssignations();
   const dans = lignes.filter((l) => l.le && l.le >= b.depuis && l.le < b.jusqua).map((l) => {
     const p = projets.get(l.projet_id);
     const retire = retireLe.get(`${l.email}|${l.projet_id}`);
@@ -129,4 +116,28 @@ export function assignationsDeLaPeriode({ du, au, maintenant = new Date() } = {}
     estimees: dans.filter((l) => l.estimee).length,
     lignes: dans,
   };
+}
+
+// Toutes les assignations, toutes dates, gardées tant qu'aucun projet, assignation ni compte n'est écrit, dix minutes au
+// plus pour les premières visites (18 déc. 2026, Jules : « lecture des projets, beaucoup trop long ») : la fiche d'un client
+// les demande toutes, et chaque appel décodait tous les projets entiers et relisait toutes les visites (1 s en local).
+const toutesLesAssignations = () => Records.garde('assignations:toutes', ['Project', 'AssignationProjet', 'User'], calculerAssignations);
+
+function calculerAssignations() {
+  const estEquipe = equipeSelonLesComptes();
+  const projets = new Map(projetsLegers().map((p) => [p.id, p]));
+  const journal = Records.list('AssignationProjet');
+  const dejaDatees = new Set(journal.filter((j) => j.action === 'ajoute').map((j) => `${j.email}|${j.projet_id}`));
+  const retireLe = new Map();
+  for (const j of journal) if (j.action === 'retire') retireLe.set(`${j.email}|${j.projet_id}`, j.le);
+
+  const lignes = journal.filter((j) => j.action === 'ajoute' && !estEquipe(j.email)).map((j) => ({ projet_id: j.projet_id, email: j.email, le: j.le, par: j.par || null, estimee: false }));
+  // Les assignations d'avant le journal : estimées, jamais écrites.
+  const anciennes = [];
+  for (const p of projets.values()) for (const email of clientsDuProjet(p, estEquipe)) if (!dejaDatees.has(`${email}|${p.id}`)) anciennes.push({ p, email });
+  const vues = premieresVisites([...new Set(anciennes.map((x) => x.email))]);
+  for (const { p, email } of anciennes) lignes.push({ projet_id: p.id, email, le: vues.get(`${email}|${p.id}`) || p.created_date, par: null, estimee: true });
+
+  const noms = new Map(db.prepare("SELECT LOWER(json_extract(data, '$.email')) AS e, json_extract(data, '$.full_name') AS n FROM records WHERE entity = 'User'").all().map((x) => [x.e, x.n]));
+  return { lignes, projets, retireLe, noms };
 }

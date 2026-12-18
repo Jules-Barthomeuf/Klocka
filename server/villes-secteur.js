@@ -158,9 +158,19 @@ export function enveloppeDesVilles(centres = [], { rayonKm = 8, cotes = 16 } = {
   return coque.map(([x, y]) => [Number((pts[0].lat + y / ky).toFixed(5)), Number((pts[0].lon + x / kx).toFixed(5))]);
 }
 
+// La ville d'une commune, cherchée sur son nom et son code seuls (18 déc. 2026, Jules : « tout en dessous d'une seconde ») :
+// chaque recherche décodait toutes les villes entières (100 Ko chacune, leurs rues), pour chaque commune de chaque secteur,
+// toutes les demi-heures et à chaque ouverture de la préparation d'un mandataire.
+const indexDesVilles = () => Records.garde('villes:nom-code', ['Ville'], () => Records.champs('Ville', ['nom', 'code_insee'], { colonnes: true })
+  .sort((a, b) => String(b.created_date || '').localeCompare(String(a.created_date || '')))); // l'ordre de Records.list
+const villeDeLaCommune = ({ nom, code = null }) => {
+  const x = indexDesVilles().find((y) => (code && y.code_insee === code) || norm(y.nom) === norm(nom));
+  return x ? Records.get('Ville', x.id) : null;
+};
+
 /** La fiche Ville d'une commune : retrouvée par son code ou son nom, sinon créée ; son centre posé s'il manque. */
 export async function assurerVille({ nom, code = null }, { lire = fetch } = {}) {
-  let v = Records.list('Ville').find((x) => (code && x.code_insee === code) || norm(x.nom) === norm(nom)) || null;
+  let v = villeDeLaCommune({ nom, code });
   if (!v) {
     const { creerVille } = await import('./alx/index.js');
     const r = creerVille({ nom, user: { email: 'secteur' } });
@@ -283,7 +293,7 @@ export async function entretenir() {
   lireTousLesSecteurs();
   for (const s of Records.list('SecteurMandataire').filter((x) => x.mandataire_email || villesChoisies(x).length)) {
     for (const c of await communesALire(s).catch(() => [])) {
-      const v = Records.list('Ville').find((x) => (c.code && x.code_insee === c.code) || norm(x.nom) === norm(c.nom));
+      const v = villeDeLaCommune(c);
       if (!v || !estLue(v) || enCours === v.id || enFile.has(v.id)) continue;
       const e = await S.etatLeger(v.id, { prix: false });
       if (e.a_faire > 0 && !e.en_fond) S.demarrerFond(v.id);

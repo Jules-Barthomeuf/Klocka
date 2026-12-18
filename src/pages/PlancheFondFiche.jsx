@@ -4,7 +4,7 @@ import { useUser } from "@/components/providers/UserProvider";
 import { initialesDe } from "@/components/preanalyse/CarteDossier";
 import { Historique } from "@/components/fiche-dossier/FicheClient";
 import { EXEMPLE_NOM, FicheDense, HISTORIQUE_EXEMPLE, ResumeExemple } from "@/pages/PlancheFicheClient";
-import { COULEURS, DEFAUT, FONDS, FORMES, VERSIONS, garder, propre, reglageGarde, styles } from "@/lib/fond-fiche";
+import { COULEURS, DEFAUT, FONDS, FORMES, VERSIONS, differentDuDefaut, garder, propre, reglageGarde, styles } from "@/lib/fond-fiche";
 
 // La planche du fond des fiches (18 déc. 2026, Jules : « revoir le fond de la carte d'une personne ou d'une agence ; le fond
 // est noir, teste autre chose ; que je puisse moi-même changer les trucs »). Sept versions en haut, puis chaque réglage à la
@@ -76,14 +76,15 @@ export default function PlancheFondFiche() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="k-titre-page m-0">Fond des fiches</h1>
-          <p className="m-0 mt-1 text-[14px] text-ardoise">Choisissez une version, puis réglez à la main. « Utiliser sur mes fiches » l'applique à toutes vos fiches, dans ce navigateur.</p>
+          <p className="m-0 mt-1 text-[14px] text-ardoise">Choisissez une version, puis réglez à la main. « Utiliser sur mes fiches » l'applique à toutes vos fiches, dans ce navigateur seulement.</p>
+          {differentDuDefaut(garde) && <p className="m-0 mt-1 text-[13.5px] text-statut-ambre">Ce réglage n'est que dans ce navigateur : en ligne et chez les autres, les fiches gardent le fond de tous. Demandez de le mettre pour tout le monde.</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={() => { garder(r); setGarde(propre(r)); }} disabled={memeQueGarde}
             className="inline-flex h-9 items-center rounded-full bg-encre px-4 text-[13.5px] text-fond transition-opacity disabled:opacity-40">
             {memeQueGarde ? "Utilisé sur mes fiches" : "Utiliser sur mes fiches"}
           </button>
-          {garde && <button type="button" onClick={() => { garder(null); setGarde(null); setR(DEFAUT); }} className="inline-flex h-9 items-center rounded-full border border-trait px-4 text-[13.5px] text-craie hover:text-encre" style={{ background: "transparent" }}>Revenir au fond d'origine</button>}
+          {garde && <button type="button" onClick={() => { garder(null); setGarde(null); setR(DEFAUT); }} className="inline-flex h-9 items-center rounded-full border border-trait px-4 text-[13.5px] text-craie hover:text-encre" style={{ background: "transparent" }}>Revenir au fond de tous</button>}
         </div>
       </header>
 

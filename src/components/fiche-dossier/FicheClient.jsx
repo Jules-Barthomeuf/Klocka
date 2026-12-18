@@ -1,12 +1,14 @@
 import React, { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
 import { toast } from "@/components/ui/avis";
 import { cleBarreCrm, lireBarreCrm } from "@/lib/crm-barre";
 import { ChevronRight, Pencil, Plus, Trash2, X } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import CarteProjet, { chiffresDuProjet } from "@/components/projet/CarteProjet";
 import { FenetreRendezVous } from "@/components/crm/RendezVous";
+import { useFondFiche } from "@/lib/fond-fiche";
 
 // Ce qui s'est dit sur un client, case par case et projet par projet (17 déc. 2026, Jules : « on voit budget, un chiffre,
 // et dès qu'on clique dessus on doit voir ce qui s'est dit exactement » ; server/visio/rendez-vous-contexte.js).
@@ -45,10 +47,11 @@ export function CeQuiSestDit({ dits = [], avecValeur = false }) {
 // Les tuiles de la Fiche lisent `affiche` et `brut` de l'écran du CRM, chargé à la demande (la page est lourde).
 const TuilesCrm = lazy(() => import("@/pages/CrmTwenty").then((m) => ({ default: (props) => <FicheTuilesCrm {...props} affiche={m.affiche} brut={m.brut} /> })));
 
-export function TitreChevron({ children }) {
+// sansChevron (18 déc. 2026, Jules : « trop de petits chevrons ») : le titre seul.
+export function TitreChevron({ children, sansChevron = false }) {
   return (
     <h3 className="m-0 inline-flex items-center gap-1.5 text-[17px] font-normal leading-6 text-ardoise">
-      {children}<ChevronRight aria-hidden className="h-4 w-4" strokeWidth={2.4} />
+      {children}{!sansChevron && <ChevronRight aria-hidden className="h-4 w-4" strokeWidth={2.4} />}
     </h3>
   );
 }
@@ -60,54 +63,62 @@ const FONDU = "linear-gradient(to bottom, black 55%, transparent 100%)";
  * entier (glissade de 0,55 s, courbe qui ralentit), le « + » tourne en croix. `modifiable` : le crayon du survol rend le
  * texte modifiable sur place, sans cadre ; un clic ailleurs garde, Échap annule (rien ne s'enregistre au serveur).
  */
-export function CarteTexte({ titre, initial, modifiable = true, onEnregistrer = null, suite = null }) {
+// `nu` : le texte sans carte autour (18 déc. 2026, Jules : « garde la même chose, modifie un peu le design du résumé ; pas
+// de carte autour ») : ni fond, ni arrondi, ni retrait ; le titre et ses gestes sur une ligne, le texte dessous sur le fond
+// de la fiche, ce qui suit séparé par un filet. Le résumé d'un client et celui d'un agent le prennent.
+// `toujoursOuverte` (18 déc. 2026, Jules, le Résumé des fiches client et agent : « ouvert de base ; pas besoin de le fermer
+// puis de recliquer ») : tout le texte d'emblée, ni clic pour ouvrir ou fermer, ni « + ».
+export function CarteTexte({ titre, initial, modifiable = true, onEnregistrer = null, suite = null, nu = false, toujoursOuverte = false }) {
   const [texte, setTexte] = useState(initial);
-  const [ouverte, setOuverte] = useState(false);
+  const [ouvertePosee, setOuverte] = useState(false);
+  const ouverte = toujoursOuverte || ouvertePosee;
   const [edition, setEdition] = useState(false);
   const [brouillon, setBrouillon] = useState("");
   const [haut, setHaut] = useState(0);
   const corps = useRef(null);
   useLayoutEffect(() => { setTexte(initial); }, [initial]);
   useLayoutEffect(() => { if (corps.current) setHaut(corps.current.scrollHeight); }, [texte, edition]);
-  const basculer = () => setOuverte((o) => !o);
+  const basculer = () => { if (!toujoursOuverte) setOuverte((o) => !o); };
   if (edition) {
     return (
-      <section className="flex flex-col rounded-[18px] bg-seg-on px-5 py-4 ring-1 ring-encre/[0.14]">
+      <section className={nu ? "flex flex-col" : "flex flex-col rounded-[18px] bg-seg-on px-5 py-4 ring-1 ring-encre/[0.14]"}>
         <TitreChevron>{titre}</TitreChevron>
         <textarea autoFocus value={brouillon} aria-label={titre}
           onChange={(e) => { setBrouillon(e.target.value); e.target.style.height = "auto"; e.target.style.height = `${e.target.scrollHeight}px`; }}
           ref={(el) => { if (el && !el.dataset.mesure) { el.dataset.mesure = "1"; el.style.height = `${el.scrollHeight}px`; } }}
           onBlur={() => { const t = brouillon.trim(); if (t && t !== texte) { setTexte(t); onEnregistrer?.(t); } setEdition(false); }}
           onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); setEdition(false); } }}
-          className="mt-2.5 block w-full resize-none overflow-hidden border-0 bg-transparent p-0 text-[15px] leading-[1.65] text-encre shadow-none outline-none" />
+          className={`mt-2.5 block w-full resize-none overflow-hidden border-0 bg-transparent p-0 text-encre shadow-none outline-none ${nu ? "text-[16px] leading-[1.7]" : "text-[15px] leading-[1.65]"}`} />
       </section>
     );
   }
   return (
-    <section role="button" tabIndex={0} aria-expanded={ouverte} onClick={basculer} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) basculer(); }}
-      className="group relative cursor-pointer rounded-[18px] bg-carte px-5 py-4 transition-colors duration-300 hover:bg-carte-survol">
+    <section role={toujoursOuverte ? undefined : "button"} tabIndex={toujoursOuverte ? undefined : 0} aria-expanded={toujoursOuverte ? undefined : ouverte} onClick={basculer} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) basculer(); }}
+      className={`group relative ${toujoursOuverte ? "" : "cursor-pointer"} ${nu ? "" : `rounded-[18px] bg-carte px-5 py-4 transition-colors duration-300 ${toujoursOuverte ? "" : "hover:bg-carte-survol"}`}`}>
       <TitreChevron>{titre}</TitreChevron>
-      <span className="absolute right-3 top-3 flex items-center gap-0.5">
+      <span className={`absolute flex items-center gap-0.5 ${nu ? "-top-0.5 right-0" : "right-3 top-3"}`}>
         {modifiable && (
           <button type="button" onClick={(e) => { e.stopPropagation(); setBrouillon(texte); setOuverte(true); setEdition(true); }} aria-label={`Modifier « ${titre} »`} title="Modifier"
             className="grid h-7 w-7 place-items-center rounded-full text-ardoise opacity-0 transition-[opacity,background-color,color] duration-200 hover:bg-encre/[0.08] hover:text-encre focus-visible:opacity-100 group-hover:opacity-100 max-md:opacity-100" style={{ background: "transparent" }}>
             <Pencil className="h-3.5 w-3.5" />
           </button>
         )}
-        <span aria-hidden className="grid h-7 w-7 place-items-center text-ardoise">
-          <Plus className="h-4 w-4 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]" style={{ transform: ouverte ? "rotate(45deg)" : "none" }} />
-        </span>
+        {!toujoursOuverte && (
+          <span aria-hidden className="grid h-7 w-7 place-items-center text-ardoise">
+            <Plus className="h-4 w-4 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]" style={{ transform: ouverte ? "rotate(45deg)" : "none" }} />
+          </span>
+        )}
       </span>
       <div className="relative mt-2.5 overflow-hidden transition-[max-height] duration-[550ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
         style={{ maxHeight: ouverte ? (haut || 4000) : LIGNE * 3, ...(ouverte ? {} : { WebkitMaskImage: FONDU, maskImage: FONDU }) }}>
         {/* Au repos, la troisième ligne s'efface en fondu (un masque, pas un voile : le fond de la carte est translucide). */}
         <div ref={corps} className="flex flex-col gap-3">
-          {String(texte || "").split(/\n\s*\n/).filter(Boolean).map((t, k) => <p key={k} className="m-0 text-[15px] leading-[1.65] text-encre">{t}</p>)}
+          {String(texte || "").split(/\n\s*\n/).filter(Boolean).map((t, k) => <p key={k} className={`m-0 text-encre ${nu ? "text-[16px] leading-[1.7]" : "text-[15px] leading-[1.65]"}`}>{t}</p>)}
         </div>
       </div>
       {/* Ce qui suit le texte dans la même carte (le résumé d'un client : où on en est, 18 déc. 2026), toujours visible ; un
           clic dedans n'ouvre ni ne ferme le texte. */}
-      {suite && <div className="mt-4 cursor-default border-t border-trait pt-4" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>{suite}</div>}
+      {suite && <div className={`mt-7 cursor-default border-t pt-6 ${nu ? "border-divider" : "border-trait"}`} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>{suite}</div>}
     </section>
   );
 }
@@ -163,13 +174,32 @@ const titrePresentes = (n) => (n ? `${n} projet${n > 1 ? "s" : ""} présenté${n
 /** L'onglet Projets d'un vrai client : les cartes de la page Projets et la date de présentation sous chacune. */
 // Le « + » sous un projet ouvre ce qui s'en est dit en présentation (17 déc. 2026, Jules : « sur chaque projet présenté,
 // je ne sais pas ce qui est dit ») ; les biens dont on a parlé sans projet dans Klocka suivent, sous la grille.
-function ProjetAvecDits({ x, dits }) {
+function ProjetAvecDits({ x, dits, cle = null }) {
   const [ouvert, setOuvert] = useState(false);
+  const [vu, setVu] = useState(false);
   return (
-    <CarteProjet project={x.p} compacte onOuvrir={() => ouvrirProjet(x.p.id)}
+    <>
+    {vu && <OuvrirPresente cle={cle} projet={{ id: x.p.id, nom: x.p.titre || x.p.nom || "Projet", dits }} onFermer={() => setVu(false)} />}
+    <CarteProjet project={x.p} compacte onOuvrir={() => setVu(true)}
       pied={<PiedPresente le={x.le} estimee={x.estimee} ouvert={ouvert} onBasculer={dits.length ? () => setOuvert((o) => !o) : null} />}
       dessous={dits.length > 0 ? <Depli ouvert={ouvert}><div role="menu" className="cursor-auto px-[18px] pb-4 pt-1"><CeQuiSestDit dits={dits} /></div></Depli> : null} />
+    </>
   );
+}
+
+/**
+ * Un clic sur un projet présenté (18 déc. 2026, Jules : « ça nous redirige vers le projet, c'est pas ce que je veux ; je
+ * veux que ça ouvre le truc avec la partie gauche et la partie droite ») : la présentation où il en a parlé, la plus
+ * récente, résumé à gauche et transcription à droite, au moment du projet ; sans visio sur ce projet, ce qu'on sait de
+ * lui (FenetreProjetPresente). La page du projet reste à un clic, « Le projet », dans l'en-tête.
+ */
+function OuvrirPresente({ cle, projet, onFermer }) {
+  const d = [...(projet.dits || [])].filter((x) => x.seance_id).sort((a, b) => String(b.le || "").localeCompare(String(a.le || "")))[0];
+  const seul = !d && !cle;
+  useEffect(() => { if (seul) { if (projet.id) ouvrirProjet(projet.id); onFermer(); } }, [seul, projet.id, onFermer]);
+  if (d) return <FenetreRendezVous id={d.seance_id} moment={Number.isFinite(d.s) ? d.s : null} projet={{ id: projet.id, nom: projet.nom }} onFermer={onFermer} />;
+  if (cle) return <FenetreProjetPresente cle={cle} projet={projet} onFermer={onFermer} />;
+  return null;
 }
 function OngletProjetsClient({ email, twentyId = null }) {
   const q = useProjetsPresentes(email);
@@ -187,7 +217,7 @@ function OngletProjetsClient({ email, twentyId = null }) {
           : !liste.length ? <p className="m-0 mt-3 text-[14px] text-ardoise">Aucun projet ne lui a encore été présenté.</p>
           : (
             <div className="mt-3 grid grid-cols-3 items-start gap-4 max-lg:grid-cols-2 max-md:grid-cols-1">
-              {liste.map((x) => <ProjetAvecDits key={x.p.id} x={x} dits={projetsDits.filter((d) => d.projet_id === x.p.id)} />)}
+              {liste.map((x) => <ProjetAvecDits key={x.p.id} x={x} cle={twentyId ? `twenty:clients:${twentyId}` : null} dits={projetsDits.filter((d) => d.projet_id === x.p.id)} />)}
             </div>
           )}
       </div>
@@ -215,34 +245,40 @@ function OngletProjetsClient({ email, twentyId = null }) {
  * (server/fiche-dossier/ou-on-en-est.js). Chaque projet présenté s'ouvre d'un clic : ce qu'il en a dit, la phrase
  * exacte, « Voir dans la transcription ». Le budget estimé d'après les projets, seulement quand sa case est vide.
  */
-function OuOnEnEst({ o, budget, cle = null }) {
+// 18 déc. 2026, Jules : rien entre le texte du résumé et « Projets présentés », titré comme « Résumé » (chevron, même taille,
+// même couleur), les lignes sans trait entre elles. Les lignes rendez-vous, offres et budget estimé ne s'affichent plus ici
+// (le budget estimé reste dans la case Budget du CRM).
+function OuOnEnEst({ o, cle = null }) {
   const [ouvert, setOuvert] = useState(null); // le projet ouvert
+  // Trois au plus, « Voir plus » pour le reste (18 déc. 2026, Jules).
+  const [tous, setTous] = useState(false);
   if (!o) return null;
-  const [rdv, , offres] = o.lignes || [];
   const projets = o.projets_presentes || [];
+  const montres = tous ? projets : projets.slice(0, 3);
   return (
-    <div className="flex flex-col gap-3">
-      {rdv && <p className="m-0 text-[14.5px] leading-[1.55] text-encre">{rdv}</p>}
-      {offres && <p className="m-0 text-[14.5px] leading-[1.55] text-encre">{offres}</p>}
-      {!budget && o.budget_estime && <p className="m-0 text-[14.5px] leading-[1.55] text-encre">Budget non défini : {o.budget_estime.texte} d'après {o.budget_estime.projets > 1 ? "les projets présentés" : "le projet présenté"}.</p>}
+    <div className="flex flex-col">
       <div className="flex flex-col">
-        <span className="text-[12.5px] text-ardoise">{projets.length ? `Projet${projets.length > 1 ? "s" : ""} présenté${projets.length > 1 ? "s" : ""}` : "Aucun projet présenté pour l'instant."}</span>
+        <TitreChevron sansChevron>{projets.length > 1 ? "Projets présentés" : "Projet présenté"}</TitreChevron>
+        {!projets.length && <p className="m-0 mt-2.5 text-[15px] leading-[1.65] text-ardoise">Aucun projet présenté pour l'instant.</p>}
+        {projets.length > 0 && <span className="h-1" />}
         {/* Un clic ouvre le projet présenté (18 déc. 2026, Jules) : ce qu'il en a dit en visio, puis ses interactions sur
             la plateforme et leur résumé (FenetreProjetPresente). */}
-        {projets.map((p, i) => (
-          <button key={`${p.id || p.nom}-${i}`} type="button" onClick={() => setOuvert(p)} disabled={!cle}
-            className="group/pp flex w-full min-w-0 items-center gap-3 border-t border-trait py-2.5 text-left first:border-t-0" style={{ background: "transparent" }}>
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate text-[14.5px] text-encre group-hover/pp:underline">{p.nom}{p.prix ? <span className="text-ardoise"> · {p.prix}</span> : null}</span>
-              {/* D'où on le sait (18 déc. 2026, Jules : « comment tu sais ce qu'on a présenté à qui ? »). */}
-              {p.pourquoi?.length > 0 && <span className="truncate text-[12.5px] text-ardoise">{p.pourquoi.join(" · ")}</span>}
-            </span>
-            <span className={`flex-none text-[13px] ${p.avis ? "text-encre" : "text-brume"}`}>{p.avis || ((p.dits || []).length ? "Avis à lire" : "Pas dit en visio")}</span>
-            <ChevronRight aria-hidden className="h-4 w-4 flex-none text-ardoise" />
+        {montres.map((p, i) => (
+          <button key={`${p.id || p.nom}-${i}`} type="button" onClick={() => setOuvert(p)}
+            className="group/pp flex w-full min-w-0 items-center gap-3 py-2 text-left" style={{ background: "transparent" }}>
+            {/* Le nom et le chevron seulement (18 déc. 2026, Jules : ni « assigné le … », ni l'avis « réservé », « intéressé »). */}
+            <span className="min-w-0 flex-1 truncate text-[14.5px] text-encre group-hover/pp:underline">{p.nom}{p.prix ? <span className="text-ardoise"> · {p.prix}</span> : null}</span>
+            {/* Un « + » à la place du chevron (18 déc. 2026, Jules). */}
+            <Plus aria-hidden className="h-4 w-4 flex-none text-ardoise" />
           </button>
         ))}
+        {projets.length > 3 && (
+          <button type="button" onClick={() => setTous((v) => !v)} className="self-start pt-1 text-[13px] text-ardoise hover:text-encre" style={{ background: "transparent" }}>
+            {tous ? "Voir moins" : `Voir plus (${projets.length - 3})`}
+          </button>
+        )}
       </div>
-      {ouvert && <FenetreProjetPresente cle={cle} projet={ouvert} onFermer={() => setOuvert(null)} />}
+      {ouvert && <OuvrirPresente cle={cle} projet={ouvert} onFermer={() => setOuvert(null)} />}
     </div>
   );
 }
@@ -265,23 +301,24 @@ function FenetreProjetPresente({ cle, projet, onFermer }) {
   }, [onFermer]);
   const it = data?.interactions;
   const [rdv, setRdv] = useState(null);
+  const fond = useFondFiche();
   const jour = (iso) => new Date(iso).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
   const heure = (iso) => new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
   return createPortal(
-    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-fond/70 p-6 backdrop-blur-sm max-md:p-2" onMouseDown={(e) => { if (e.target === e.currentTarget) onFermer(); }}>
-      <div role="dialog" aria-modal="true" aria-label={projet.nom} className="flex max-h-[880px] w-full max-w-[760px] flex-col overflow-hidden rounded-[22px] border border-card-border bg-panel-solid">
-        <div className="flex items-start justify-between gap-4 border-b border-trait px-6 pb-4 pt-5">
+    <div className="fixed inset-0 z-[90] flex items-center justify-center p-6 max-md:p-2" style={fond.voile} onMouseDown={(e) => { if (e.target === e.currentTarget) onFermer(); }}>
+      <div role="dialog" aria-modal="true" aria-label={projet.nom} className="relative flex max-h-[880px] w-full max-w-[760px] flex-col overflow-hidden" style={fond.panneau}>
+        {fond.halo && <div aria-hidden className="pointer-events-none absolute" style={fond.halo} />}
+        <div className="relative flex items-start justify-between gap-4 border-b border-trait px-6 pb-4 pt-5">
           <div className="flex min-w-0 flex-col gap-1">
-            <span className="text-[13px] text-ardoise">Projet présenté{projet.prix ? ` · ${projet.prix}` : ""}{projet.avis ? ` · ${projet.avis}` : ""}</span>
+            <span className="text-[13px] text-ardoise">Projet présenté{projet.prix ? ` · ${projet.prix}` : ""}</span>
             <h2 className="k-section-titre m-0 truncate">{projet.nom}</h2>
-            {projet.pourquoi?.length > 0 && <span className="truncate text-[13px] text-ardoise">{projet.pourquoi.join(" · ")}</span>}
           </div>
           <div className="flex flex-none items-center gap-2">
             {data?.projet?.id && <button type="button" onClick={() => ouvrirProjet(data.projet.id)} className="inline-flex h-9 items-center gap-1 rounded-full border border-trait px-4 text-[13.5px] text-encre hover:border-bord-vif" style={{ background: "transparent" }}>Le projet<ChevronRight className="h-3.5 w-3.5" /></button>}
             <button type="button" onClick={onFermer} aria-label="Fermer" className="grid h-9 w-9 place-items-center rounded-full text-ardoise hover:bg-ctl hover:text-encre" style={{ background: "transparent" }}><X className="h-4 w-4" /></button>
           </div>
         </div>
-        <div className="flex min-h-0 flex-col gap-8 overflow-y-auto px-6 py-5">
+        <div className="relative flex min-h-0 flex-col gap-8 overflow-y-auto px-6 py-5">
           {isLoading ? <p className="m-0 text-[14px] text-ardoise">Lecture…</p>
             : error ? <p className="m-0 text-[14px] text-alerte">{error.message || "Lecture impossible."}</p>
             : (
@@ -337,10 +374,10 @@ function OngletResumeClient({ texte, budget, chargement, onResume, ouOnEnEst = n
   return (
     <div className="flex flex-col gap-8">
       {chargement && !texte ? <p className="m-0 text-[14px] text-brume">Le résumé se prépare…</p>
-        : <CarteTexte titre="Résumé" initial={texte || "Pas encore de résumé."} onEnregistrer={onResume}
-            suite={ouOnEnEst ? <OuOnEnEst o={ouOnEnEst} budget={budget} cle={cle} /> : null} />}
+        : <CarteTexte nu toujoursOuverte titre="Résumé" initial={texte || "Pas encore de résumé."} onEnregistrer={onResume}
+            suite={ouOnEnEst ? <OuOnEnEst o={ouOnEnEst} cle={cle} /> : null} />}
       <section>
-        <TitreChevron>Projets qui lui correspondent</TitreChevron>
+        <TitreChevron sansChevron>Projets qui lui correspondent</TitreChevron>
         {!budget ? <p className="m-0 mt-3 text-[14px] text-ardoise">Pas de budget sur sa fiche : rien à rapprocher.</p>
           : (
             <div className="mt-3 grid grid-cols-3 gap-4 max-lg:grid-cols-2 max-md:grid-cols-1">
@@ -390,13 +427,13 @@ function NomDeLaFiche({ v, crm, principal }) {
     return (
       <input autoFocus value={saisie} onChange={(e) => setSaisie(e.target.value)} onBlur={garder} aria-label="Nom de la fiche"
         onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); garder(); } else if (e.key === "Escape") setEdition(false); }}
-        className="m-0 min-w-0 flex-1 border-0 bg-transparent p-0 font-titre text-[30px] font-medium leading-tight text-encre shadow-none outline-none" />
+        className="m-0 min-w-0 flex-1 border-0 bg-transparent p-0 font-titre text-[22px] font-medium leading-tight text-encre shadow-none outline-none" />
     );
   }
   return (
     <div className="group/nom flex min-w-0 items-center gap-1.5">
-      <h2 className="m-0 truncate font-titre text-[30px] font-medium leading-tight text-encre">{nom}</h2>
-      <ChevronRight aria-hidden className="h-6 w-6 flex-none text-ardoise" strokeWidth={2.4} />
+      {/* Plus petit (18 déc. 2026, Jules : « le nom en haut à gauche de la carte, plus petit ») : 22 px au lieu de 30. */}
+      <h2 className="m-0 truncate font-titre text-[22px] font-medium leading-tight text-encre">{nom}</h2>
       <button type="button" onClick={() => { setSaisie(nom || ""); setEdition(true); }} aria-label="Renommer la fiche" title="Renommer"
         className="grid h-8 w-8 flex-none place-items-center rounded-full text-ardoise opacity-0 transition-[opacity,background-color,color] duration-200 hover:bg-encre/[0.08] hover:text-encre focus-visible:opacity-100 group-hover/nom:opacity-100 max-md:opacity-100" style={{ background: "transparent" }}>
         <Pencil className="h-4 w-4" />
@@ -406,7 +443,7 @@ function NomDeLaFiche({ v, crm, principal }) {
 }
 
 export function FicheClientVue({ v, crm, email, resume, chargementResume, actions, historique, ongletDepart = null,
-  onglets = ONGLETS_CLIENT, resumeContenu = null, autres = {}, rangement = null }) {
+  onglets = ONGLETS_CLIENT, resumeContenu = null, autres = {}, rangement = null, detailsAvant = null }) {
   // `onglets`, `resumeContenu`, `autres` (un onglet de plus par nom) et `rangement` (les parties des tuiles) : la fiche d'un
   // agent reprend celle d'un client avec les siens (FicheAgentVue, plus bas ; 17 déc. 2026, Jules).
   // Une fiche s'ouvre sur le Résumé (17 déc. 2026, Jules : « quand on ouvre une carte, ça doit ouvrir le résumé »).
@@ -424,7 +461,7 @@ export function FicheClientVue({ v, crm, email, resume, chargementResume, action
       {/* La tête à gauche du nom, en haut à gauche (17 déc. 2026, Jules) ; les gestes à droite. */}
       <div className="flex items-start justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3.5">
-          <span className="grid h-14 w-14 flex-none place-items-center overflow-hidden rounded-full font-titre text-[18px] text-encre ring-1 ring-encre/10"
+          <span className="grid h-11 w-11 flex-none place-items-center overflow-hidden rounded-full font-titre text-[15px] text-encre ring-1 ring-encre/10"
             style={{ background: "linear-gradient(145deg, rgb(var(--k-halo-rgb) / 1), rgb(var(--k-halo-rgb) / 0.35))" }}>
             {v.photo ? <img src={v.photo} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover object-[50%_25%]" /> : String(v.nom || "").split(/\s+/).map((m) => m[0]).join("").slice(0, 2).toUpperCase()}
           </span>
@@ -438,6 +475,7 @@ export function FicheClientVue({ v, crm, email, resume, chargementResume, action
       </div>
       <div className="mt-6">
         {onglet === "Résumé" && (resumeContenu || <OngletResumeClient texte={resume} budget={budget} chargement={chargementResume} onResume={onResume} ouOnEnEst={v.ou_on_en_est || null} cle={v.cle} />)}
+        {onglet === "Détails" && detailsAvant}
         {onglet === "Détails" && (crm
           ? <Suspense fallback={<p className="m-0 text-[13.5px] text-brume">Lecture de la fiche du CRM…</p>}><TuilesCrm crm={crm} objet={objetCrm} rangement={rangement} estimations={v.ou_on_en_est?.budget_estime ? { budget: `${v.ou_on_en_est.budget_estime.texte}, d'après ${v.ou_on_en_est.budget_estime.projets > 1 ? "les projets présentés" : "le projet présenté"}` } : {}} /></Suspense>
           : <p className="m-0 text-[14px] text-ardoise">{v.genre === "agent" ? "Cet agent" : "Ce client"} n'a pas encore de ligne dans le CRM.</p>)}
@@ -953,6 +991,7 @@ function TuileFicheEnvoyee({ f, onOuvrir }) {
         </span>
         <span className="mt-1 line-clamp-2 min-h-[44px] text-[15.5px] leading-[1.4] text-encre">{f.titre || "Fiche sans adresse"}</span>
         <span className="mt-2 truncate text-[13px] text-ardoise">{[f.prixTxt, f.loyerTxt].filter(Boolean).join(" · ") || "Prix et loyer à lire"}</span>
+        {f.devenuProjet && <span className="mt-2 text-[12.5px] text-menthe">Devenue un projet</span>}
       </button>
       {f.memoireId && (aConfirmer ? (
         <span className="absolute right-2.5 top-2.5 flex items-center gap-2 rounded-full bg-carte-survol px-3 py-1">
@@ -983,14 +1022,68 @@ function GrilleFiches({ fiches, onOuvrir }) {
  * La vraie fiche d'un agent. `envoyees` : ses fiches envoyées ({ id, titre, le, prixTxt, loyerTxt, rendement, cle, url }),
  * la plus récente d'abord ; `relances` : le bloc des relances (quand il est au carnet) ; le reste comme FicheClientVue.
  */
-export function FicheAgentVue({ envoyees = [], relances = null, onOuvrir, resume, chargementResume, ...props }) {
+// Ce que sont devenues ses fiches, et ses promesses (18 déc. 2026, Jules, planche /PlancheChoix, choix A) : trois étapes
+// lues de gauche à droite, un filet à la taille de chacune dans la « Couleur » choisie, de plus en plus légère ; dessous,
+// ses promesses tenues (server/fiche-dossier/fiches-envoyees.js, sans IA).
+const FORCES_DEVENIR = [1, 0.6, 0.35];
+function DevenirFiches({ devenir, promesses }) {
+  if (!devenir?.fiches && !promesses) return null;
+  const etapes = [["Fiches", devenir?.fiches || 0], ["Dossiers", devenir?.dossiers || 0], ["Projets", devenir?.projets || 0]];
+  const max = Math.max(1, etapes[0][1]);
+  const d = promesses?.derniere;
+  return (
+    <section aria-label="Ce que sont devenues ses fiches">
+      <TitreChevron>Ce que sont devenues ses fiches</TitreChevron>
+      <div className="mt-3 flex max-w-[640px] items-start gap-6">
+        {etapes.map(([mot, n], i) => (
+          <div key={mot} className="flex min-w-0 flex-1 flex-col gap-1">
+            <span className="font-titre text-[24px] leading-7 tabular-nums text-encre">{n}</span>
+            <span className="text-[13px] text-ardoise">{mot}{i > 0 && etapes[i - 1][1] ? <span className="text-brume"> · {Math.round((n / etapes[i - 1][1]) * 100)} %</span> : null}</span>
+            <span className="mt-1 h-[3px] rounded-full" style={{ width: `${Math.max(3, (n / max) * 100)}%`, background: `rgb(var(--k-couleur-rgb) / ${FORCES_DEVENIR[i]})` }} />
+          </div>
+        ))}
+      </div>
+      {promesses && (
+        <div className="mt-4 grid min-h-[40px] max-w-[880px] grid-cols-[132px_minmax(0,1fr)] items-center gap-2 border-y border-trait py-2">
+          <span className="text-[13px] text-ardoise">Promesses</span>
+          <span className="min-w-0 text-[14px] text-encre">
+            {promesses.tenues} tenue{promesses.tenues > 1 ? "s" : ""} sur {promesses.total}
+            {d && <span className="text-ardoise"> · la dernière, le {jourMoisCourt(d.le)}{d.tenue ? ", tenue" : ", pas encore tenue"} : « {d.phrase} »</span>}
+          </span>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Les projets faits avec un agent (18 déc. 2026, Jules : « on doit aussi voir les projets qu'on a faits avec cette
+ * personne ; dans Fiches, un peu les deux ») : en tuiles comme ses fiches, la fiche d'où chacun vient dessous ; un clic
+ * ouvre le projet.
+ */
+function TuileProjetAgent({ p }) {
+  const navigate = useNavigate();
+  return (
+    <button type="button" onClick={() => navigate(`/Projet?id=${p.id}`)}
+      className="flex min-w-0 flex-col rounded-[18px] bg-carte p-4 text-left transition-colors duration-300 hover:bg-carte-survol">
+      <span className="flex items-baseline justify-between gap-3">
+        <span className="text-[12.5px] tabular-nums text-ardoise">{p.le ? jourMoisCourt(p.le) : "Projet"}</span>
+        {p.prix && <span className="text-[15px] tabular-nums text-encre">{p.prix}</span>}
+      </span>
+      <span className="mt-1 line-clamp-2 min-h-[44px] text-[15.5px] leading-[1.4] text-encre">{p.titre}</span>
+      <span className="mt-2 truncate text-[13px] text-ardoise">{p.ou || "Adresse à venir"}</span>
+      {p.fiche && <span className="mt-2 truncate text-[12.5px] text-brume">De sa fiche du {jourMoisCourt(p.fiche.jour)}</span>}
+    </button>
+  );
+}
+
+export function FicheAgentVue({ envoyees = [], projets = [], devenir = null, relances = null, onOuvrir, resume, chargementResume, ...props }) {
   const onResume = useEnregistrerResume(props.v?.cle);
   const triees = [...envoyees].sort((a, b) => String(b.le || "").localeCompare(String(a.le || "")));
   const resumeContenu = (
     <div className="flex flex-col gap-8">
       {chargementResume && !resume ? <p className="m-0 text-[14px] text-brume">Le résumé se prépare…</p>
-        : <CarteTexte titre="Résumé" initial={resume || "Pas encore de résumé."} onEnregistrer={onResume} />}
-      {relances}
+        : <CarteTexte nu toujoursOuverte titre="Résumé" initial={resume || "Pas encore de résumé."} onEnregistrer={onResume} />}
       <section>
         <TitreChevron>Ses dernières fiches</TitreChevron>
         {!triees.length ? <p className="m-0 mt-3 text-[14px] text-ardoise">Il ne nous a encore envoyé aucune fiche.</p>
@@ -998,13 +1091,29 @@ export function FicheAgentVue({ envoyees = [], relances = null, onOuvrir, resume
       </section>
     </div>
   );
+  // Le résumé allégé (18 déc. 2026, Jules : « dans le résumé, un peu trop d'infos ») : les relances (niveau, dernier et
+  // prochain appel, prochain mail) et ce que sont devenues ses fiches passent en tête de Détails ; les promesses ne se
+  // montrent plus.
+  const detailsAvant = (relances || devenir?.fiches) ? (
+    <div className="mb-8 flex flex-col gap-8">
+      {relances}
+      <DevenirFiches devenir={devenir} promesses={null} />
+    </div>
+  ) : null;
   const fiches = (
-    <section>
-      <TitreChevron>{titreFiches(triees.length)}</TitreChevron>
-      {!triees.length ? <p className="m-0 mt-3 text-[14px] text-ardoise">Il ne nous a encore envoyé aucune fiche.</p>
-        : <GrilleFiches fiches={triees} onOuvrir={onOuvrir} />}
-    </section>
+    <div className="flex flex-col gap-8">
+      <section>
+        <TitreChevron sansChevron>{projets.length ? `${projets.length} projet${projets.length > 1 ? "s" : ""} né${projets.length > 1 ? "s" : ""} de ses fiches` : "Projets nés de ses fiches"}</TitreChevron>
+        {!projets.length ? <p className="m-0 mt-3 text-[14px] text-ardoise">Aucune de ses fiches n'est encore devenue un projet.</p>
+          : <div className="mt-3 grid grid-cols-3 gap-4 max-lg:grid-cols-2 max-md:grid-cols-1">{projets.map((p) => <TuileProjetAgent key={p.id} p={p} />)}</div>}
+      </section>
+      <section>
+        <TitreChevron sansChevron>{titreFiches(triees.length)}</TitreChevron>
+        {!triees.length ? <p className="m-0 mt-3 text-[14px] text-ardoise">Il ne nous a encore envoyé aucune fiche.</p>
+          : <GrilleFiches fiches={triees} onOuvrir={onOuvrir} />}
+      </section>
+    </div>
   );
   return <FicheClientVue {...props} resume={resume} chargementResume={chargementResume} onglets={ONGLETS_AGENT}
-    resumeContenu={resumeContenu} autres={{ Fiches: fiches }} rangement={RANGEMENT_AGENT} />;
+    resumeContenu={resumeContenu} autres={{ Fiches: fiches }} rangement={RANGEMENT_AGENT} detailsAvant={detailsAvant} />;
 }

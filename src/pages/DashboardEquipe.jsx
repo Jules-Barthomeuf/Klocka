@@ -483,11 +483,12 @@ function Deals({ transactions, onDeal, qui = "equipe" }) {
       )}
       {isLoading && !data ? <p className="m-0 py-6 text-[14px] text-ardoise">Lecture des transactions dans Twenty…</p>
         : !data || data.configure === false ? <p className="m-0 py-6 text-[14px] text-ardoise">Twenty ne répond pas : les deals ne se lisent pas.</p>
-        : vue === "tableau" ? <ListeTransactions annee={annee} etat={etat} cartes={cartes} onOuvrir={ouvrir} />
+        // Kanban / Tableau, l'état, l'année, Moi / Équipe : le contenu se lève en douceur (18 déc. 2026).
+        : vue === "tableau" ? <div key={`t-${etat}-${annee}-${qui}`} className="k-doux"><ListeTransactions annee={annee} etat={etat} cartes={cartes} onOuvrir={ouvrir} /></div>
         // Le kanban en colonnes, comme avant (17 déc. 2026, Jules : « reviens à l'ancienne version ») : deux cartes par
         // colonne, la suite en faisant défiler la colonne ; les couloirs restent sur la planche /PlancheTransactions.
-        : <TableauTransactions compact colonnes={colonnesKanban} cartes={cartesKanban} parColonne={totauxKanban} survol={null} zone={() => ({})} onGlisser={() => {}}
-            onOuvrir={ouvrir} onNouvelle={() => {}} onSupprimer={supprimer} />}
+        : <div key={`k-${etat}-${annee}-${qui}`} className="k-doux"><TableauTransactions compact colonnes={colonnesKanban} cartes={cartesKanban} parColonne={totauxKanban} survol={null} zone={() => ({})} onGlisser={() => {}}
+            onOuvrir={ouvrir} onNouvelle={() => {}} onSupprimer={supprimer} /></div>}
     </section>
   );
 }
@@ -821,6 +822,30 @@ function QuestionObjectif({ d, onFermer }) {
   );
 }
 
+/**
+ * Les têtes de la Ruche, à droite du titre Dashboard (18 déc. 2026, Jules : « juste les têtes, trois, rien d'autre ; pas de
+ * fond ; ne change pas le titre ») : trois photos qui se chevauchent, celles de l'équipe en ligne d'abord, puis les dernières
+ * venues ; un clic ouvre la Ruche. Posées hors du flux, le titre reste au centre.
+ */
+function TetesRuche({ onOuvrir }) {
+  const { data } = useQuery({ queryKey: ["dashboard-equipe-plateau"], queryFn: () => base44.request("GET", "/api/dashboard-equipe/plateau"), refetchInterval: 60_000 });
+  const equipe = [...(data?.equipe || [])]
+    .sort((a, b) => (b.en_ligne ? 1 : 0) - (a.en_ligne ? 1 : 0) || String(b.vu_le || b.derniere?.le || "").localeCompare(String(a.vu_le || a.derniere?.le || "")))
+    .slice(0, 3);
+  if (!equipe.length) return null;
+  const enLigne = equipe.filter((e) => e.en_ligne).map((e) => e.prenom);
+  return (
+    <button type="button" onClick={onOuvrir} title={enLigne.length ? `En ligne : ${enLigne.join(", ")}. Ouvrir la Ruche` : "Ouvrir la Ruche"}
+      aria-label="Ouvrir la Ruche" className="absolute left-full top-1/2 ml-4 flex -translate-y-1/2 -space-x-2 border-0 p-0" style={{ background: "transparent" }}>
+      {equipe.map((e) => (
+        <span key={e.email} className="grid h-8 w-8 place-items-center overflow-hidden rounded-full bg-ctl text-[12px] font-medium text-encre ring-2 ring-fond">
+          {e.photo ? <img src={e.photo} alt="" className="h-full w-full object-cover" /> : String(e.prenom || "?").slice(0, 1)}
+        </span>
+      ))}
+    </button>
+  );
+}
+
 export default function DashboardEquipe() {
   // Le titre au centre, sans ligne dessous (12 déc. 2026, Jules : « mets Dashboard au centre, enlève le truc dessous »).
   // Les vues en pastilles sous le titre (voir VUES) ; `?vue=` garde le choix dans l'adresse.
@@ -845,6 +870,9 @@ export default function DashboardEquipe() {
     ...(fermees.includes("Statistiques") ? [] : [["statistiques", "Statistiques", ChartNoAxesColumnIncreasing]]),
     ["ruche", "Ruche", Orbit]].filter(([k]) => !k || !cachee(`vue.${k}`));
   const vue = VUES.some(([k]) => k === params.get("vue")) ? params.get("vue") : "";
+  // La Ruche quitte le menu (18 déc. 2026, Jules, planche /PlancheChoix, choix A) : les têtes de qui est là, à droite du
+  // titre Dashboard, l'ouvrent ; `?vue=ruche` reste son adresse.
+  const VUES_MENU = VUES.filter(([k]) => k !== "ruche");
   const ruche = vue === "ruche";
   const aller = (v) => setParams(v ? { vue: v } : {}, { replace: true });
   // Le deal ouvert ; `?fiche=objet:id` (l'ancienne adresse /SuiviTransactions?fiche=… y mène) l'ouvre d'office.
@@ -863,7 +891,7 @@ export default function DashboardEquipe() {
   const fermerQuestion = () => { setQuestion(false); setPlusTard(true); try { sessionStorage.setItem(PLUS_TARD, "1"); } catch { /* rien */ } };
   const menu = (
     <div role="tablist" aria-label="Les vues du Dashboard" className="flex max-w-full items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      {VUES.map(([k, mot, Icone]) => (
+      {VUES_MENU.map(([k, mot, Icone]) => (
         <button key={k} type="button" role="tab" aria-selected={k === vue} onClick={() => aller(k)} className="k-pastille-ronde flex-none">
           <Icone strokeWidth={2.4} />{mot}
         </button>
@@ -876,7 +904,10 @@ export default function DashboardEquipe() {
   const TITRES = { "": "Dashboard", clients: "Mes clients", agents: "Mes agents", statistiques: "Statistiques", ruche: "Ruche" };
   const titre = (
     <div className="flex min-w-0 flex-col items-center gap-4">
-      <h1 className="k-titre-page m-0">{TITRES[vue] || "Dashboard"}</h1>
+      <span className="relative">
+        <h1 key={vue} className="k-titre-page k-doux-fondu m-0">{TITRES[vue] || "Dashboard"}</h1>
+        {!vue && VUES.some(([k]) => k === "ruche") && <TetesRuche onOuvrir={() => aller("ruche")} />}
+      </span>
       {menu}
     </div>
   );
@@ -888,17 +919,20 @@ export default function DashboardEquipe() {
       {/* Le titre au centre et le menu dessous, sur toutes les vues (17 déc. 2026, Jules). */}
       {/* Sur Clients et Agents, le titre et le menu passent au milieu de la partie de gauche (17 déc. 2026, Jules). */}
       {!ruche && !aGauche && <header className="flex justify-center">{titre}</header>}
-      {vue === "statistiques" && <Statistiques integre />}
+      {/* Chaque partie entre en douceur (18 déc. 2026, Jules : « trop brusque, des effets soft premium partout ») : la clé
+          `vue` rejoue l'entrée à chaque passage ; la Vue d'ensemble arrive bloc après bloc. */}
+      {vue === "statistiques" && <div key="statistiques" className="k-doux"><Statistiques integre /></div>}
       {/* La vue Clients de la planche (17 déc. 2026) : toute la largeur ; un clic ouvre la fiche, ses champs modifiables. */}
-      {vue === "clients" && <VueClients entete={entete} alignerSur='[aria-label="Les vues du Dashboard"]' activite={!fermees.includes("Monitoring")} onOuvrir={(c) => ouvrirFiche(c.cle, { nom: c.nom, crm: { objet: "clients", id: c.id }, onglet: "resume" })} />}
-      {vue === "agents" && <Agents integre entete={entete} alignerSur='[aria-label="Les vues du Dashboard"]' />}
-      {ruche ? <Ruche titre={titre} /> : vue ? null : <>
+      {vue === "clients" && <div key="clients" className="k-doux"><VueClients entete={entete} alignerSur='[aria-label="Les vues du Dashboard"]' activite={!fermees.includes("Monitoring")} onOuvrir={(c) => ouvrirFiche(c.cle, { nom: c.nom, crm: { objet: "clients", id: c.id }, onglet: "resume" })} /></div>}
+      {vue === "agents" && <div key="agents" className="k-doux"><Agents integre entete={entete} alignerSur='[aria-label="Les vues du Dashboard"]' /></div>}
+      {ruche ? <div key="ruche" className="k-doux"><Ruche titre={titre} /></div> : vue ? null : <div key="ensemble" className="k-doux-cascade flex flex-col gap-9 max-md:gap-7">
         {/* « Parties » (Jules seul) : cacher des parties à toute l'équipe (18 déc. 2026). */}
         <div className="-mb-5 flex items-center justify-end gap-2"><ReglagesParties /><ChoixQui qui={qui} onQui={choisirQui} /></div>
-        <Chiffres transactions={transactions} onDeal={setDeal} qui={qui} />
+        {/* Moi / Équipe : les chiffres se lèvent de nouveau (la clé `qui`). */}
+        <div key={`chiffres-${qui}`}><Chiffres transactions={transactions} onDeal={setDeal} qui={qui} /></div>
         {!cachee("dashboard.deals") && <Deals transactions={transactions} onDeal={setDeal} qui={qui} />}
         {!cachee("dashboard.nos_clients") && <NosClients />}
-      </>}
+      </div>}
       {/* La fiche d'un client, ouverte d'un clic sur sa carte (sur l'onglet Stratégie). */}
       <FicheDossierHote />
       {deal && <FicheDeal cle={deal} data={transactions.data} onFermer={() => setDeal(null)} />}

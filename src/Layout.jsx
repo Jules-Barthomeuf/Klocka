@@ -59,6 +59,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { UserProvider, useUser } from "@/components/providers/UserProvider";
 import VeilleAlx from "@/components/alx/VeilleAlx";
 import AgentProjet from "@/components/projet/AgentProjet";
+import QuestionsDuClone from "@/components/QuestionsDuClone";
 import Pilote from "@/components/pilote/Pilote";
 import CommandeVocale from "@/components/pilote/CommandeVocale";
 import LecteurLevres from "@/components/pilote/LecteurLevres";
@@ -321,7 +322,7 @@ function LayoutContent({ children, currentPageName }) {
   // La visite d'un client (10 déc. 2026, Jules : Suivi > Clients) : pages, temps et écran, sans rien lui montrer. Jamais
   // l'équipe, un mandataire ou le mode présentation (le serveur les écarte aussi).
   useSuiviVisite(!!user && !isAdmin && user.role !== "mandataire" && !PRESENTATION);
-  useReponsesFeedback(!!user && !PRESENTATION);
+  useReponsesFeedback(!!user && !PRESENTATION && !EN_APERCU);
   // Le bon domaine pour la vue (12 nov. 2026, Jules) : un mandataire, ou un admin en vue mandataire, sur
   // app.kpartners.immo ; le reste sur app.klocka.immo. Le passage garde la connexion et la page (server/domaines.js).
   // Tant que le domaine K Partners n'est pas branché, `domaines.kpartners` est vide et rien ne bouge.
@@ -353,7 +354,7 @@ function LayoutContent({ children, currentPageName }) {
   const { data: attend } = useQuery({
     queryKey: ["ce-qui-attend"],
     queryFn: () => base44.request("GET", "/api/assistant/attend"),
-    enabled: vueAdmin,
+    enabled: vueAdmin && !EN_APERCU,
     refetchInterval: 60 * 1000,
     staleTime: 30 * 1000,
   });
@@ -362,7 +363,7 @@ function LayoutContent({ children, currentPageName }) {
   // n'est plus au menu, et leurs deux lectures (/api/alx/etat, /api/layer/etat, jusqu'à 10 s en ligne) partaient de
   // chaque page toutes les cinq minutes ; chaque page attendait leur réponse pour se dire chargée.
   // Haka (17 oct. 2026) : ce qui attend dans À valider ; l'entrée du menu n'existe que si Haka est allumé.
-  const { data: haka } = useQuery({ queryKey: ["haka-compte"], queryFn: () => base44.request("GET", "/api/haka/propositions/compte"), enabled: vueAdmin, refetchInterval: 60 * 1000, staleTime: 30 * 1000, retry: false });
+  const { data: haka } = useQuery({ queryKey: ["haka-compte"], queryFn: () => base44.request("GET", "/api/haka/propositions/compte"), enabled: vueAdmin && !EN_APERCU, refetchInterval: 60 * 1000, staleTime: 30 * 1000, retry: false });
   const hakaActif = !!haka?.actif;
   const hakaAValider = vueAdmin && hakaActif ? (haka?.moi || 0) + (haka?.commun || 0) : 0;
   // Les messages des mandataires qui attendent une réponse, et de l'autre
@@ -370,14 +371,14 @@ function LayoutContent({ children, currentPageName }) {
   const { data: conversations } = useQuery({
     queryKey: ["k-conversations"],
     queryFn: () => base44.request("GET", "/api/mandataire/admin/conversations"),
-    enabled: vueAdmin,
+    enabled: vueAdmin && !EN_APERCU,
     refetchInterval: 60 * 1000,
     staleTime: 20 * 1000,
   });
   const { data: dossiersMandataire } = useQuery({
     queryKey: ["m-dossiers"],
     queryFn: () => base44.request("GET", "/api/mandataire/dossiers"),
-    enabled: vue === "mandataire",
+    enabled: vue === "mandataire" && !EN_APERCU,
     refetchInterval: 60 * 1000,
     staleTime: 20 * 1000,
   });
@@ -760,6 +761,8 @@ function LayoutContent({ children, currentPageName }) {
       <BandeauEnTantQue user={user} />
       {/* Un client sur le simulateur, ses questions à l'IA (5 déc. 2026, Jules) : toute l'équipe est prévenue, en bas de l'écran. */}
       {isAdmin && !showClientView && !EN_APERCU && currentPageName !== "Tokimo" && <NotificationsSimulateur />}
+      {/* Les questions du clone (18 déc. 2026, Jules) : pour Jules seul, le serveur ne rend rien aux autres. */}
+      {isAdmin && !showClientView && !EN_APERCU && !PRESENTATION && <QuestionsDuClone />}
       {apercuTelephone && <ApercuTelephone departInitial={typeof apercuTelephone === "string" ? apercuTelephone : null} onFermer={() => setApercuTelephone(false)} />}
 
       {modoKData || EN_APERCU ? null : (
@@ -949,9 +952,11 @@ export default function Layout(props) {
   return (
     <UserProvider>
       <LayoutContent {...props} />
-      <VeilleAlx />
+      {/* Ni la veille ni l'agent dans un aperçu (18 déc. 2026) : le cadre de droite des Dossiers et des Projets relançait
+          toutes les lectures de la plateforme une seconde fois. */}
+      {!EN_APERCU && <VeilleAlx />}
       {/* L'agent qui rentre un projet, en bas à gauche de toutes les pages (13 nov. 2026, Jules). */}
-      <AgentProjet />
+      {!EN_APERCU && <AgentProjet />}
       {/* L'assistant qui travaille à l'écran, sous les yeux de la personne (7 déc. 2026, Jules). */}
       <Pilote />
       {/* Option maintenue, on parle : la page ou le projet s'ouvre (16 déc. 2026, Jules). */}

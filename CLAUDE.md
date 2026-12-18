@@ -15,7 +15,7 @@
 ## Continuité
 - `docs/etat-plateforme.md` dit l'usage réel : qui travaille, quelles pages comptent, ce que l'IA coûte par geste, et les leviers qui attendent une décision. Lisez-le avant de proposer une amélioration, une refonte ou une économie : ce fichier évite de reproposer ce qui est déjà mesuré ou déjà en place.
 - Il est écrit par le serveur au démarrage puis une fois par jour, et à la main par `npm run etat` (`npm run etat -- 90` pour 90 jours). Écrit, jamais édité : une correction se fait dans `server/etat-plateforme.js` ou dans les leviers de `server/llm-couts.js`.
-- Le Feedback (page Feedback et bulle en haut à droite) enregistre une remarque, rien de plus : Jules la lit et change son état à la main. Rien ne s'y déclenche tout seul, et rien ne doit s'y brancher. Seule exception (12 déc. 2026, Jules) : l'équipe peut y répondre à la main, et l'auteur voit la réponse dans son app (avis, page Feedback, portable relié) ; voir `server/feedback-reponses.js`.
+- Le Feedback (page Feedback et bulle en haut à droite) enregistre une remarque, rien de plus : Jules la lit et change son état à la main. Rien ne s'y déclenche tout seul, et rien ne doit s'y brancher. Seule exception (12 déc. 2026, Jules) : l'équipe peut y répondre à la main, et l'auteur voit la réponse dans son app (avis, page Feedback, portable relié) ; voir `server/feedback-reponses.js`. Et quand l'équipe passe une remarque à « Fait », son auteur en est remercié dans l'app, pas sur le portable (18 déc. 2026, Jules).
 
 ## Design
 - `docs/design-system.md` dit quoi choisir pour tout écran : couleurs par rôle (jetons de `src/design/jetons.json`, jamais d'hexadécimal), les sept tailles de texte, les rayons, les listes en lignes, l'écran scindé chat / aperçu, les documents imprimés, les mots de l'interface. Lisez-le avant tout choix visuel, et reprenez un motif existant plutôt que d'en inventer un.
@@ -35,3 +35,10 @@
   3. Lancer le déploiement par l'API, sans attendre que Render voie le push : POST `https://api.render.com/v1/services/srv-dbq19gou01pc739i1h20/deploys` avec `{"commitId": "<sha>"}`, clé `RENDER_API_KEY` du `.env`, jamais affichée.
   4. Suivre jusqu'à `live` (3 à 4 min, compter une minute de coupure), puis vérifier `https://klocka-fra.onrender.com/api/health`.
 - Message final : une ligne avec le commit et « en ligne », ou ce qui a échoué.
+
+## Le clone (18 déc. 2026, Jules)
+- Une session Claude Code ouverte dans VS Code (abonnement de Jules, aucune facture) surveille par `node scripts/veille-clone.mjs` (outil Monitor, sans IA, une ligne = un réveil ; Monitor dure 30 min au plus : le réarmer).
+- `FEEDBACK <id>` : lire la remarque et le code, puis écrire UNE proposition par POST `/api/clone/propositions` (en-tête `x-klocka-clone`, clé de `server/clone.js`) : `{ remarque_id, remarque, auteur, probleme, proposition, question?, fichiers }`, en mots simples, trois lignes. Ne rien coder avant la réponse. Jules la voit dans la plateforme (carte en bas à droite, lui seul).
+- `REPONSE <id>` : oui ou « autre » (suivre son texte) : faire la modification, lint et tests, puis `avancer` à `fait` (avec une note). Non : `avancer` à `non`. Toujours marquer `lue: true`. Chaque décision et sa raison s'ajoutent à la mémoire pour penser comme lui.
+- `MISE_EN_LIGNE` (13 h et 20 h) : Jules a autorisé d'avance ces mises en ligne groupées des corrections qu'il a validées : la procédure de « Déployer », puis POST `/api/clone/feedbacks/<remarque_id>/fait` en ligne (l'auteur est remercié dans l'app) et `avancer` à `en_ligne`. Rien d'autre ne part en ligne sans lui.
+- Jamais : un service payant appelé, une donnée supprimée, une remarque traitée sans son oui.

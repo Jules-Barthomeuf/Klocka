@@ -140,16 +140,20 @@ export function recordDes(semaines = []) {
   return r;
 }
 
+// Des dossiers, les seuls champs que lit quiDuBien (18 déc. 2026, Jules : « tout en dessous d'une seconde ») : les dossiers
+// entiers (plusieurs Mo) étaient décodés à chaque Dashboard, Statistiques, objectif.
 const contexte = () => {
   const mails = new Map(Records.list('MailRecu').map((m) => [m.id, m]));
-  const deals = new Map(Records.list('Deal').map((d) => [d.deal_id, d]));
+  const deals = new Map(Records.champs('Deal', ['deal_id', 'source_mail.transfere_par', 'responsable_email'], { colonnes: true })
+    .map((d) => [d.deal_id, { deal_id: d.deal_id, source_mail: { transfere_par: d['source_mail.transfere_par'] }, responsable_email: d.responsable_email, created_by: d.created_by }]));
   return { mails, deals };
 };
+const LUES = [ENTITE, 'MailRecu', 'Deal'];
 
-/** Les semaines comptées dans la Mémoire, avec leur détail par personne. */
-export const semainesDeLaMemoire = () => fichesParSemaine(Records.list(ENTITE), contexte());
-/** Les fiches de la Mémoire, une ligne par fiche comptée (la carte « Fiches reçues », « Mes statistiques »). */
-export const lignesDeLaMemoire = () => lignesFiches(Records.list(ENTITE), contexte());
+/** Les semaines comptées dans la Mémoire, avec leur détail par personne. Gardées tant que rien n'est écrit. */
+export const semainesDeLaMemoire = () => Records.garde('memoire:semaines', LUES, () => fichesParSemaine(Records.list(ENTITE), contexte()));
+/** Les fiches de la Mémoire, une ligne par fiche comptée (la carte « Fiches reçues », « Mes statistiques »). Gardées pareil. */
+export const lignesDeLaMemoire = () => Records.garde('memoire:lignes', LUES, () => lignesFiches(Records.list(ENTITE), contexte()));
 
 /** Le record gardé ; sans lui, il se calcule sur les semaines finies (avant le lundi de cette semaine, à Paris). */
 export function recordGarde({ maintenant = new Date() } = {}) {

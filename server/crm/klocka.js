@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import { Records } from '../db.js';
 import { fondre } from '../fiche-dossier/une-cle.js';
+import { ceder } from '../priorite.js';
 
 const AGENTS = 'agentImmobilierListe';
 const CLIENTS = 'clientsListe';
@@ -179,7 +180,7 @@ export async function favorisTwenty(email, { requete = null } = {}) {
  */
 export async function nommerDepuisTwenty({ lister = null } = {}) {
   const lecture = lister || (await import('../twenty.js')).lister;
-  const pause = () => new Promise((r) => setImmediate(r));
+  const pause = () => ceder();
   const compte = { agents: 0, clients: 0 };
   const passe = async (pluriel, entite, trouver, quoi) => {
     const lignes = await lecture(pluriel);

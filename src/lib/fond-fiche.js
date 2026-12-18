@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+
 // Le fond des fiches, réglable (18 déc. 2026, Jules : « revoir le fond de la carte d'une personne ou d'une agence ;
 // teste autre chose ; que je puisse moi-même changer les trucs »). La planche /PlancheFondFiche montre des versions et des
 // curseurs ; « Utiliser sur mes fiches » garde le réglage dans ce navigateur, et le panneau des fiches (FicheDossier.jsx,
@@ -22,14 +24,19 @@ export const FONDS = [
 ];
 export const FORMES = [["haut", "En haut"], ["large", "Large"], ["coin", "Dans le coin"], ["bas", "En bas"]];
 
-// Le réglage d'aujourd'hui : celui de la fiche client (fond D, halo 0,28 en haut, voile 50 % flouté 6 px).
-export const DEFAUT = { fond: "page", couleur: "choisie", halo: 28, taille: 280, forme: "haut", voile: 50, flou: 6, contour: 1, rayon: 24, ombre: true };
+// Le réglage de tout le monde : celui que Jules a choisi sur la planche le 18 déc. 2026 (fond en dégradé de la couleur
+// choisie, halo 0,28 en haut, voile 50 % flouté 20 px). Il vaut en local et en ligne ; un réglage gardé dans un navigateur
+// par « Utiliser sur mes fiches » ne vaut que là, tant qu'il n'est pas recopié ici.
+export const DEFAUT = { fond: "degrade", couleur: "choisie", halo: 28, taille: 280, forme: "haut", voile: 50, flou: 20, contour: 1, rayon: 24, ombre: true };
+// Celui d'avant (17 déc. 2026, « noir, la D »).
+const NOIR = { ...DEFAUT, fond: "page", flou: 6 };
 
 export const VERSIONS = [
   ["A", "Actuelle", DEFAUT],
-  ["B", "Surface grise", { ...DEFAUT, fond: "surface", halo: 18 }],
+  ["H", "Noir (17 déc.)", NOIR],
+  ["B", "Surface grise", { ...NOIR, fond: "surface", halo: 18 }],
   ["C", "Halo marqué", { ...DEFAUT, halo: 48, taille: 380, forme: "large" }],
-  ["D", "Dégradé", { ...DEFAUT, fond: "degrade", halo: 20, taille: 220 }],
+  ["D", "Dégradé léger", { ...DEFAUT, halo: 20, taille: 220, flou: 6 }],
   ["E", "Verre", { ...DEFAUT, fond: "verre", voile: 30, flou: 14, halo: 24 }],
   ["F", "Sobre", { ...DEFAUT, fond: "carte", halo: 0, contour: 0, voile: 70, flou: 10 }],
   ["G", "Lueur du coin", { ...DEFAUT, forme: "coin", halo: 40, taille: 360, couleur: "pervenche" }],
@@ -78,11 +85,29 @@ export function styles(reglage) {
   };
 }
 
-/** Le réglage gardé dans ce navigateur, ou null (la fiche garde alors son fond d'origine). */
+/** Le réglage gardé dans ce navigateur, ou null (la fiche prend alors DEFAUT, le même partout). */
 export function reglageGarde() {
   try { const t = localStorage.getItem(CLE); return t ? propre(JSON.parse(t)) : null; } catch { return null; }
 }
 export function garder(r) {
   try { if (r) localStorage.setItem(CLE, JSON.stringify(propre(r))); else localStorage.removeItem(CLE); } catch { /* navigation privée */ }
   try { window.dispatchEvent(new Event("klocka-fond-fiche")); } catch { /* hors navigateur */ }
+}
+
+/** Le fond des fiches : celui gardé dans ce navigateur, sinon celui de tout le monde. */
+export const reglageDuFond = () => reglageGarde() || DEFAUT;
+
+/** Pure : le réglage gardé est-il différent de celui de tout le monde ? */
+export const differentDuDefaut = (r) => !!r && JSON.stringify(propre(r)) !== JSON.stringify(propre(DEFAUT));
+
+/** Le fond des fiches, à jour quand la planche en garde un autre (même onglet ou un autre). */
+export function useFondFiche() {
+  const [regle, setRegle] = useState(() => reglageDuFond());
+  useEffect(() => {
+    const relire = () => setRegle(reglageDuFond());
+    window.addEventListener("klocka-fond-fiche", relire);
+    window.addEventListener("storage", relire);
+    return () => { window.removeEventListener("klocka-fond-fiche", relire); window.removeEventListener("storage", relire); };
+  }, []);
+  return styles(regle);
 }

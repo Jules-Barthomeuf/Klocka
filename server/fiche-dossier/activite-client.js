@@ -11,8 +11,9 @@
 //   - l'historique : une ligne par connexion terminée, datée, écrite une fois (EntreeDossier.session_cle). Rien d'autre
 //     n'est touché sur la fiche.
 
-import db, { Records } from '../db.js';
+import { Records } from '../db.js';
 import { decouperSessions } from '../usage-sessions.js';
+import { projetsLegers } from '../lectures-legeres.js';
 
 const JOUR = 86400000;
 const PAUSE = 30 * 60 * 1000;
@@ -97,11 +98,18 @@ export function bilan(sessions, projets = new Map(), { maintenant = new Date() }
 /** Les pages et battements d'un compte, lus par une requête (pas toute la table). */
 function traces(email) {
   const e = bas(email);
-  const lignes = (entite) => db.prepare("SELECT data FROM records WHERE entity = ? AND LOWER(json_extract(data, '$.par')) = ?").all(entite, e).map((r) => JSON.parse(r.data));
+  // Par l'index tenu en mémoire (Records.idsParChamp, 18 déc. 2026) : plus de lecture de toute la table à chaque fiche.
+  // Même forme qu'avant (les données seules, sans les colonnes), dans l'ordre d'écriture.
+  const lignes = (entite) => {
+    const ids = Records.idsParChamp(entite, 'par', e);
+    const rang = new Map(ids.map((id, i) => [id, i]));
+    return Records.parIds(entite, ids).sort((a, b) => rang.get(a.id) - rang.get(b.id))
+      .map(({ id, created_date, updated_date, created_by, ...data }) => data);
+  };
   return { pages: lignes('VisitePage'), battements: lignes('VisiteSession') };
 }
 
-const titresDesProjets = () => new Map(db.prepare("SELECT id, json_extract(data, '$.titre') AS t, json_extract(data, '$.adresse_complete') AS a FROM records WHERE entity = 'Project'").all().map((r) => [r.id, r.t || r.a || 'un dossier']));
+const titresDesProjets = () => new Map(projetsLegers().map((p) => [p.id, p.titre || p.adresse_complete || 'un dossier']));
 
 /**
  * Le compte d'un client, pour sa fiche : l'adresse gardée, sinon celle de Twenty, sinon un compte client au même nom.
@@ -168,8 +176,10 @@ const assignes = (p) => [p.client_email, ...(p.client_emails || [])].map(bas).fi
 /** Les projets assignés à ce compte, avec ce qu'il en a regardé. */
 export function projetsPresentes(email, sessions = null, projets = null) {
   const e = bas(email);
-  const lignes = db.prepare("SELECT id, data FROM records WHERE entity = 'Project' AND (LOWER(json_extract(data, '$.client_email')) = ? OR LOWER(data) LIKE ?)").all(e, `%${e.replace(/[%_]/g, '')}%`)
-    .map((r) => ({ ...JSON.parse(r.data), id: r.id })).filter((p) => assignes(p).includes(e) && !p.archived);
+  // Cherchés dans les projets en quelques champs, puis relus entiers (18 déc. 2026) : LOWER(data) LIKE mettait en
+  // minuscules tous les projets entiers à chaque fiche ouverte.
+  const lignes = projetsLegers().filter((p) => assignes(p).includes(e) && !p.archived)
+    .map((p) => Records.get('Project', p.id)).filter(Boolean).map(({ created_date, updated_date, created_by, ...p }) => p);
   if (!lignes.length) return [];
   const s = sessions || decouperSessions(...Object.values(traces(e)));
   const vues = new Map();

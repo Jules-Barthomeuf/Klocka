@@ -359,7 +359,8 @@ function VueAgents({ alignerSur, entete }) {
           : isLoading && !data ? <p className="m-0 py-6 text-[14px] text-ardoise">Lecture des agents dans Twenty…</p>
           : !lignes.length ? <p className="m-0 py-6 text-[14px] text-ardoise">Aucun agent ici.</p>
           : vue === "cartes" ? (
-            <div className={`grid items-start gap-x-3 gap-y-5 max-md:grid-cols-2 max-[480px]:grid-cols-1 ${panneau ? "grid-cols-4 max-2xl:grid-cols-3" : "grid-cols-5 max-2xl:grid-cols-4"}`}>
+            // Les cartes arrivent l'une après l'autre (18 déc. 2026, Jules : « des effets soft premium partout »).
+            <div key={`cartes-${filtre}`} className={`k-doux-cascade grid items-start gap-x-3 gap-y-5 max-md:grid-cols-2 max-[480px]:grid-cols-1 ${panneau ? "grid-cols-4 max-2xl:grid-cols-3" : "grid-cols-5 max-2xl:grid-cols-4"}`}>
               {vues.map((a) => (
                 <div key={a.ref || a.cle || a.id} className="group/agent relative min-w-0">
                   <CarteAgentDashboard a={a} chiffre={filtre === "tous" ? a.fiches_equipe : a.fiches} onOuvrir={() => ouvrir(a)} />
@@ -368,7 +369,7 @@ function VueAgents({ alignerSur, entete }) {
               ))}
             </div>
           ) : (
-            <div className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div key={`tableau-${filtre}`} className="k-doux overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               <div style={{ minWidth: 960 }}>
                 <div className="grid items-center gap-5 py-2.5 pl-3 text-[15px] text-ardoise" style={{ gridTemplateColumns: GRILLE_AGENTS }}>
                   <span>Agent</span><span>Agence</span><span>Ville</span><span className="text-right">Fiches</span><span>Dernière fiche</span><span>Résumé</span>

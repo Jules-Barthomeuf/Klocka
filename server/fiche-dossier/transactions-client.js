@@ -65,17 +65,26 @@ export function transactionLisible(t, objet) {
 }
 
 let cache = { le: 0, lignes: null };
-/** Toutes les transactions de Twenty, gardées dix minutes. */
+let enRoute = null; // une seule lecture de Twenty à la fois
+async function lireToutes() {
+  const { lister } = await import('../twenty.js');
+  // Les objets lus en même temps, plus l'un après l'autre (18 déc. 2026, Jules : « encore trop de temps de lire les
+  // clients dans Twenty »).
+  const parObjet = await Promise.all(OBJETS.map((o) => lister(o.pluriel, { limite: 2000 }).then((l) => l.map((t) => transactionLisible(t, o))).catch(() => [])));
+  cache = { le: Date.now(), lignes: parObjet.flat() };
+  return cache.lignes;
+}
+/**
+ * Toutes les transactions de Twenty. Une fois lues, servies tout de suite : passé dix minutes, elles se relisent en fond
+ * et la demande suivante a les nouvelles (18 déc. 2026) ; seule la toute première attend Twenty.
+ */
 export async function toutes() {
-  if (cache.lignes && Date.now() - cache.le < 10 * 60 * 1000) return cache.lignes;
-  const { lister, twentyConfigure } = await import('../twenty.js');
+  const { twentyConfigure } = await import('../twenty.js');
   if (!twentyConfigure()) return [];
-  const lignes = [];
-  for (const o of OBJETS) {
-    try { for (const t of await lister(o.pluriel, { limite: 2000 })) lignes.push(transactionLisible(t, o)); } catch { /* un objet absent n'arrête pas les autres */ }
-  }
-  cache = { le: Date.now(), lignes };
-  return lignes;
+  const relire = () => (enRoute ??= lireToutes().finally(() => { enRoute = null; }));
+  if (!cache.lignes) return relire();
+  if (Date.now() - cache.le >= 10 * 60 * 1000) relire().catch(() => {});
+  return cache.lignes;
 }
 
 /** Pure : les transactions d'un client, par sa fiche de Twenty, sinon par son nom ; en cours d'abord. */

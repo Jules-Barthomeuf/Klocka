@@ -16,6 +16,7 @@
 import crypto from 'crypto';
 import { Records } from './db.js';
 import { rueLisible, nomLisible } from './off-market/casse.js';
+import { ceder } from './priorite.js';
 
 export const ENTITE = 'MurLibre';
 export const MOIS_MAX = 36;
@@ -124,7 +125,7 @@ async function calculer(user, moi) {
   const points = [];
   const enPreparation = new Set();
   for (const v of fiches) {
-    await new Promise((r) => setImmediate(r));
+    await ceder();
     const { liste, centreDe } = await P.lireCommerces(v);
     const occupees = new Set(); const voiesCentre = new Set();
     // Les commerces ouverts par leur position aussi (3 nov. 2026, Jules : « marqués libres, mais ouverts sur Maps ») :
@@ -142,7 +143,7 @@ async function calculer(user, moi) {
       if (centreDe(c)) voiesCentre.add(V.voieDe(k));
     }
     for (const code of communesDe(v.code_insee)) {
-      await new Promise((r) => setImmediate(r));
+      await ceder();
       // Une commune pas encore recensée se lit en fond (une à deux minutes) ; la page le dit et se relit.
       const rec = V.recensement(code);
       if (rec.etat !== 'pret') { enPreparation.add(v.nom); continue; }

@@ -17,6 +17,7 @@
 import { Records } from './db.js';
 import { PRIMES, ETAPES } from './suivi-transactions.js';
 import { partsValides } from './objectif-calcul.js';
+import { dossiersLegers, projetsLegers } from './lectures-legeres.js';
 
 const ENTITE = 'ObjectifPrimes';
 export const SEMAINES = 52;
@@ -202,8 +203,8 @@ export async function suiviObjectifs({ user, email = null, maintenant = new Date
   // Comptés comme la page Statistiques : les fiches de la Mémoire, les dossiers créés, les projets créés (ni test ni essai).
   const jourDe = (v) => (v ? jourParis(new Date(v)) : '');
   const fiches = lignesDeLaMemoire().map((l) => ({ qui: bas(l.qui), jour: String(l.jour || '').slice(0, 10) }));
-  const dossiers = Records.list('Deal').filter((d) => !d.test && !d.essai_marche && !d.essai).map((d) => ({ qui: bas(d.cree_par || d.created_by), jour: jourDe(d.cree_le || d.created_date) }));
-  const projets = Records.list('Project').filter((x) => !x.test && !x.essai).map((x) => ({ qui: bas(x.created_by), jour: jourDe(x.created_date) }));
+  const dossiers = dossiersLegers().filter((d) => !d.test && !d.essai_marche && !d.essai).map((d) => ({ qui: bas(d.cree_par || d.created_by), jour: jourDe(d.cree_le || d.created_date) }));
+  const projets = projetsLegers().filter((x) => !x.test && !x.essai).map((x) => ({ qui: bas(x.created_by), jour: jourDe(x.created_date) }));
   const donnees = { fiches, dossiers, projets };
 
   const debut12 = jourIso(moinsJours(ici, 365));
@@ -340,8 +341,8 @@ export async function monObjectif({ user, maintenant = new Date() } = {}) {
   const jourDe = (v) => (v ? jourParis(new Date(v)) : '');
   const donnees = {
     fiches: lignesDeLaMemoire().map((l) => ({ qui: bas(l.qui), jour: String(l.jour || '').slice(0, 10) })),
-    dossiers: Records.list('Deal').filter((d) => !d.test && !d.essai_marche && !d.essai).map((d) => ({ qui: bas(d.cree_par || d.created_by), jour: jourDe(d.cree_le || d.created_date) })),
-    projets: Records.list('Project').filter((x) => !x.test && !x.essai).map((x) => ({ qui: bas(x.created_by), jour: jourDe(x.created_date) })),
+    dossiers: dossiersLegers().filter((d) => !d.test && !d.essai_marche && !d.essai).map((d) => ({ qui: bas(d.cree_par || d.created_by), jour: jourDe(d.cree_le || d.created_date) })),
+    projets: projetsLegers().filter((x) => !x.test && !x.essai).map((x) => ({ qui: bas(x.created_by), jour: jourDe(x.created_date) })),
   };
   const creee = (c) => String(c.cree_le || '').slice(0, 10);
   // Les projets mis en transaction sur 12 mois : les offres de Yousign quand un export a été déposé (13 déc. 2026, Jules :
@@ -464,7 +465,7 @@ export async function presentationsDeLaSemaine({ maintenant = new Date() } = {})
   const { equipeDuSuivi } = await import('./suivi-transactions.js');
   const { SANS_RELANCES } = await import('./prospection/niveaux.js');
   const personnes = equipeDuSuivi().filter((p) => p.email && !SANS_RELANCES.has(p.email));
-  const projets = Records.list('Project').filter((x) => !x.test && !x.essai)
+  const projets = projetsLegers().filter((x) => !x.test && !x.essai)
     .map((x) => ({ qui: bas(x.created_by), jour: x.created_date ? jourParis(new Date(x.created_date)) : '' }))
     .concat(presentationsAjoutees());
   const ici = new Date(`${jourParis(maintenant)}T12:00:00Z`);

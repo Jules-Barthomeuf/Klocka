@@ -7,6 +7,7 @@ import { ouvrirFiche } from "@/lib/fiche-dossier";
 import { ouvrirGoogleDrive } from "@/components/ui/ajout-fichier";
 import { BarreMoments, Explication, ListeMoments, Pastille, useFlechesMoments } from "@/components/crm/MomentsForts";
 import { SORTES } from "@/lib/moments-forts";
+import { useFondFiche } from "@/lib/fond-fiche";
 
 // Les rendez-vous de l'équipe dans Mes clients (17 déc. 2026, Jules : « un truc sur la plateforme pour avoir accès à
 // toutes les transcriptions des rendez-vous : le résumé d'une présentation, le projet immobilier… comme les notes de
@@ -26,8 +27,10 @@ export function useRendezVous() {
 }
 
 /** La carte de la colonne de droite : les rendez-vous, du plus récent au plus ancien, et l'import des notes de Gemini. */
-export function CarteRendezVous() {
+export function CarteRendezVous({ replie = false }) {
   const { data, isLoading } = useRendezVous();
+  // Fermée d'office dans Mes clients (18 déc. 2026, Jules) : le titre et Importer ; un clic sur le titre l'ouvre.
+  const [deplie, setDeplie] = useState(!replie);
   const qc = useQueryClient();
   const [ouvert, setOuvert] = useState(null);
   const [q, setQ] = useState("");
@@ -89,7 +92,13 @@ export function CarteRendezVous() {
     <div className="flex flex-col rounded-[18px] bg-carte p-4"
       onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); importer(e.dataTransfer.files); }}>
       <div className="flex items-center justify-between gap-2">
-        <h3 className="m-0 text-[17px] font-normal leading-6 text-ardoise">Rendez-vous{tous.length ? <span className="text-brume"> · {tous.length}</span> : null}</h3>
+        <h3 className="m-0">
+          <button type="button" onClick={() => setDeplie((o) => !o)} aria-expanded={deplie}
+            className="group/titre inline-flex items-center gap-1.5 text-[17px] font-normal leading-6 text-ardoise transition-colors hover:text-encre" style={{ background: "transparent" }}>
+            Rendez-vous{tous.length ? <span className="text-brume"> · {tous.length}</span> : null}
+            <ChevronRight aria-hidden className="h-4 w-4 transition-transform duration-300" strokeWidth={2.4} style={{ transform: deplie ? "rotate(90deg)" : "none" }} />
+          </button>
+        </h3>
         <button type="button" onClick={depuisDrive} disabled={lecture || (envoi && envoi.fait < envoi.total)}
           className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[13px] text-ardoise hover:bg-ctl hover:text-encre disabled:opacity-40" style={{ background: "transparent" }}
           title="Choisir dans Google Drive un dossier ou des comptes rendus de Gemini">
@@ -105,6 +114,7 @@ export function CarteRendezVous() {
               {envoi.erreurs.length > 0 && <span className="block text-alerte">{envoi.erreurs.slice(0, 3).join(" ; ")}</span>}</span>}
         </p>
       )}
+      {deplie && <div className="k-doux flex flex-col">
       {tous.length > 4 && (
         <label className="mt-3 flex h-8 items-center gap-2 rounded-full border border-trait px-3 focus-within:border-bord-doux">
           <Search className="h-3.5 w-3.5 flex-none text-ardoise" />
@@ -135,6 +145,50 @@ export function CarteRendezVous() {
               </button>
             ))}
             {!vus.length && <span className="py-2 text-[13px] text-brume">Aucun rendez-vous pour cette recherche.</span>}
+          </span>
+        )}
+      </div>}
+      {ouvert && <FenetreRendezVous id={ouvert} onFermer={() => setOuvert(null)} />}
+    </div>
+  );
+}
+
+/**
+ * Les présentations récentes (18 déc. 2026, Jules : « pour les gens qui ne sont pas là cette semaine et qui reviennent :
+ * les présentations qu'on a faites et les points soulevés ») : les présentations, la plus récente d'abord, le client, le
+ * jour, la phrase d'accroche et un point de couleur par moment fort ; un clic ouvre la présentation sur son premier moment
+ * fort, la transcription à droite. Cinq d'abord, « Voir plus » pour la suite.
+ */
+export function CartePresentations() {
+  const { data, isLoading } = useRendezVous();
+  const [ouvert, setOuvert] = useState(null);
+  const [combien, setCombien] = useState(5);
+  const liste = (data?.rendez_vous || []).filter((r) => r.type === "presentation" && !r.pas_un_client);
+  return (
+    <div className="flex flex-col rounded-[18px] bg-carte p-4">
+      <h3 className="m-0 text-[17px] font-normal leading-6 text-ardoise">Présentations récentes</h3>
+      {isLoading && !data ? <span className="mt-2 text-[13.5px] text-brume">Lecture…</span>
+        : !liste.length ? <span className="mt-2 text-[13.5px] leading-[1.5] text-brume">Aucune présentation gardée pour l'instant.</span>
+        : (
+          <span className="mt-2 flex flex-col">
+            {liste.slice(0, combien).map((r) => (
+              <button key={r.id} type="button" onClick={() => setOuvert(r.id)} className="group/pres flex min-w-0 flex-col gap-1 rounded-[12px] py-2.5 text-left first:pt-1 last:pb-0" style={{ background: "transparent" }}>
+                <span className="flex min-w-0 items-baseline justify-between gap-2">
+                  <span className="truncate text-[14px] text-encre group-hover/pres:underline">{r.client || r.titre}</span>
+                  <span className="flex-none text-[12px] text-ardoise">{jour(r.le)}{r.par ? ` · ${r.par}` : ""}</span>
+                </span>
+                {(r.accroche || r.resume) && <span className="line-clamp-2 text-[12.5px] leading-[1.5] text-ardoise">{r.accroche || r.resume}</span>}
+                {r.moments_sortes?.length > 0 && (
+                  <span className="flex items-center gap-1 pt-0.5" aria-label={`${r.moments_sortes.length} moments forts`}>
+                    {r.moments_sortes.map((s, k) => <span key={k} title={(SORTES[s] || SORTES.question).mot} className={`h-1.5 w-1.5 rounded-full ${(SORTES[s] || SORTES.question).point}`} />)}
+                    <span className="ml-1 text-[12px] text-brume">{r.moments_sortes.length} moment{r.moments_sortes.length > 1 ? "s" : ""} fort{r.moments_sortes.length > 1 ? "s" : ""}</span>
+                  </span>
+                )}
+              </button>
+            ))}
+            {liste.length > combien && (
+              <button type="button" onClick={() => setCombien((n) => n + 10)} className="self-start pt-1 text-[13px] text-ardoise hover:text-encre" style={{ background: "transparent" }}>Voir plus</button>
+            )}
           </span>
         )}
       {ouvert && <FenetreRendezVous id={ouvert} onFermer={() => setOuvert(null)} />}
@@ -253,7 +307,9 @@ function blocsDe(repliques, bornes) {
 }
 
 /** Un rendez-vous ouvert, comme les notes de Gemini : à gauche les notes, à droite la transcription, chacune défile. */
-export function FenetreRendezVous({ id, onFermer, moment = null }) {
+export function FenetreRendezVous({ id, onFermer, moment = null, projet = null }) {
+  // Le fond des fiches client (18 déc. 2026, Jules : « le même fond que la fiche d'un client »).
+  const fond = useFondFiche();
   const { data, isLoading, error } = useQuery({ queryKey: [...CLE, id], queryFn: () => base44.request("GET", `/api/rendez-vous/${id}`), staleTime: 60_000 });
   const qc = useQueryClient();
   const [cherche, setCherche] = useState("");
@@ -275,12 +331,24 @@ export function FenetreRendezVous({ id, onFermer, moment = null }) {
     demande.current = true;
     setLecture(true);
     base44.request("POST", `/api/rendez-vous/${id}/moments`)
-      .then((x) => { if (Array.isArray(x?.moments)) qc.setQueryData([...CLE, id], (d) => (d ? { ...d, rendez_vous: { ...d.rendez_vous, moments: x.moments } } : d)); })
+      .then((x) => {
+        if (!Array.isArray(x?.moments)) return;
+        qc.setQueryData([...CLE, id], (d) => (d ? { ...d, rendez_vous: { ...d.rendez_vous, moments: x.moments } } : d));
+        qc.invalidateQueries({ queryKey: CLE, exact: true }); // les points de couleur des Présentations récentes
+      })
       .catch(() => {})
       .finally(() => setLecture(false));
   }, [r, id, qc]);
   const moments = Array.isArray(r?.moments) ? r.moments : [];
   useFlechesMoments(moments.length, setActif);
+  // On arrive sur le premier moment fort (18 déc. 2026, Jules : « on doit arriver directement sur le moment fort, le
+  // premier ») ; « ← Résumé » ou Échap ramène au résumé. Une fois par ouverture, dès que les moments sont là.
+  const arrive = useRef(false);
+  useEffect(() => {
+    if (arrive.current || !moments.length) return;
+    arrive.current = true;
+    setActif(0);
+  }, [moments.length]);
   const place = new Map((r?.repliques || []).map((x, k) => [x.n, k]));
   const bornes = moments.map((m) => [place.get(m.de) ?? -1, place.get(m.a) ?? place.get(m.de) ?? -1]);
   const secondesDe = (m) => r?.repliques?.[place.get(m.de)]?.s;
@@ -300,24 +368,25 @@ export function FenetreRendezVous({ id, onFermer, moment = null }) {
   useEffect(() => { if (vise != null) viseRef.current?.scrollIntoView({ block: "center" }); }, [vise]);
 
   return createPortal(
-    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-fond/70 p-6 backdrop-blur-sm max-md:p-2" onMouseDown={(e) => { if (e.target === e.currentTarget) onFermer(); }}>
-      <div role="dialog" aria-modal="true" aria-label={r?.titre || "Rendez-vous"} className="flex h-full max-h-[880px] w-full max-w-[1240px] flex-col overflow-hidden rounded-[22px] border border-card-border bg-panel-solid">
-        <div className="flex items-start justify-between gap-4 border-b border-trait px-6 pb-4 pt-5">
+    <div className="fixed inset-0 z-[90] flex items-center justify-center p-6 max-md:p-2" style={fond.voile} onMouseDown={(e) => { if (e.target === e.currentTarget) onFermer(); }}>
+      <div role="dialog" aria-modal="true" aria-label={r?.titre || "Rendez-vous"} className="relative flex h-full max-h-[880px] w-full max-w-[1240px] flex-col overflow-hidden max-md:!rounded-[18px]" style={fond.panneau}>
+        {fond.halo && <div aria-hidden className="pointer-events-none absolute" style={fond.halo} />}
+        <div className="relative flex items-start justify-between gap-4 border-b border-trait px-6 pb-4 pt-5">
           <div className="flex min-w-0 flex-col gap-1">
             <span className="text-[13px] text-ardoise">{r ? [jourLong(r.le), r.sorte, r.duree_min ? `${r.duree_min} min` : null].filter(Boolean).join(" · ") : ""}</span>
             <h2 className="k-section-titre m-0 truncate">{r?.titre || "Rendez-vous"}</h2>
-            {r && (r.invites?.length > 0 || r.client) && <span className="truncate text-[13px] text-ardoise">Avec {[r.client, ...(r.invites || [])].filter((x, i, l) => x && l.indexOf(x) === i).join(", ")}</span>}
           </div>
           <div className="flex flex-none items-center gap-2">
-            {cle && <button type="button" onClick={() => { ouvrirFiche(cle, { nom: r.client, onglet: "resume" }); onFermer(); }} className="inline-flex h-9 items-center gap-1 rounded-full border border-trait px-4 text-[13.5px] text-encre hover:border-bord-vif" style={{ background: "transparent" }}>Sa fiche<ChevronRight className="h-3.5 w-3.5" /></button>}
+            {projet?.id && <button type="button" onClick={() => window.open(`/AdminProjets?id=${projet.id}`, "_blank")} className="inline-flex h-9 items-center gap-1 rounded-full border border-trait px-4 text-[13.5px] text-encre hover:border-bord-vif" style={{ background: "transparent" }}>Le projet<ChevronRight className="h-3.5 w-3.5" /></button>}
+            {cle && !projet && <button type="button" onClick={() => { ouvrirFiche(cle, { nom: r.client, onglet: "resume" }); onFermer(); }} className="inline-flex h-9 items-center gap-1 rounded-full border border-trait px-4 text-[13.5px] text-encre hover:border-bord-vif" style={{ background: "transparent" }}>Sa fiche<ChevronRight className="h-3.5 w-3.5" /></button>}
             <button type="button" onClick={onFermer} aria-label="Fermer" className="grid h-9 w-9 place-items-center rounded-full text-ardoise hover:bg-ctl hover:text-encre" style={{ background: "transparent" }}><X className="h-4 w-4" /></button>
           </div>
         </div>
-        {r && !r.pas_un_client && <RelierClient r={r} />}
+        {r && !r.pas_un_client && !r.client_twenty_id && !r.client_id && <RelierClient r={r} />}
         {isLoading ? <p className="m-0 flex items-center gap-2 p-6 text-[14px] text-ardoise"><Loader2 className="h-4 w-4 animate-spin" />Lecture…</p>
           : error || !r ? <p className="m-0 p-6 text-[14px] text-alerte">{error?.message || "Rendez-vous introuvable."}</p>
           : (
-            <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1fr)] max-lg:grid-cols-1 max-lg:overflow-y-auto">
+            <div className="relative grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1fr)] max-lg:grid-cols-1 max-lg:overflow-y-auto">
               {/* Les notes. */}
               <div className="flex min-h-0 flex-col gap-7 overflow-y-auto border-r border-trait px-6 py-5 max-lg:overflow-visible max-lg:border-r-0">
                 <BarreMoments nb={moments.length} i={actif} setI={setActif} lecture={lecture} />

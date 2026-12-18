@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Building2, Folder, Search, X } from "lucide-react";
 import { base44 } from "@/api/base44Client";
+import { CHAMPS_RECHERCHE } from "@/lib/champs-recherche";
 
 // La recherche du rail : un champ, les projets et les dossiers qui répondent,
 // Entrée ouvre le premier. ⌘K l'ouvre de n'importe quelle page.
@@ -15,7 +16,7 @@ export default function RechercheRapide({ ouvert, onFermer }) {
   const [choix, setChoix] = useState(0);
   const champ = useRef(null);
 
-  const projets = useQuery({ queryKey: ["recherche-projets"], queryFn: () => base44.entities.Project.list("-updated_date", 400), enabled: ouvert, staleTime: 60000 });
+  const projets = useQuery({ queryKey: ["recherche-projets", "leger"], queryFn: () => base44.entities.Project.list("-updated_date", 400, undefined, CHAMPS_RECHERCHE), enabled: ouvert, staleTime: 60000 });
   const dossiers = useQuery({ queryKey: ["dossiers"], queryFn: () => base44.request("GET", "/api/preanalyse/dossiers"), enabled: ouvert, staleTime: 60000 });
 
   useEffect(() => { if (ouvert) { setQ(""); setChoix(0); setTimeout(() => champ.current?.focus(), 30); } }, [ouvert]);

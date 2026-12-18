@@ -114,7 +114,6 @@ function Transcription({ actif, onChoisir, marge = false, enTete = null, pied = 
                   <Pastille sorte={m.sorte} petite />
                   <span className="text-[13px] leading-[1.4] text-encre">{m.titre}</span>
                   {choisi && <span className="text-[12.5px] leading-[1.5] text-craie">{m.lecture}</span>}
-                  {choisi && <span className="text-[12.5px] leading-[1.5] text-encre">À faire : <span className="text-craie">{m.reponse}</span></span>}
                 </button>
               ) : <span />}
             </div>
@@ -147,10 +146,6 @@ function Explication({ i, setI, retour = true }) {
       <div className="flex flex-col gap-1.5">
         <span className="text-[12.5px] text-ardoise">Ce que ça veut dire</span>
         <p className="m-0 text-[15px] leading-[1.6] text-encre">{m.lecture}</p>
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <span className="text-[12.5px] text-ardoise">Comment y répondre</span>
-        <p className="m-0 text-[14px] leading-[1.6] text-craie">{m.reponse}</p>
       </div>
     </div>
   );

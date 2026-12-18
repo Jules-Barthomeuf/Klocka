@@ -19,7 +19,7 @@ import { FicheNouvelle } from "@/components/fiche-dossier/FicheNouvelle";
 import { PhotosFiche } from "@/components/fiche-dossier/PhotoFiche";
 import { Coordonnees, CollaborateursAgence } from "@/components/fiche-dossier/Coordonnees";
 import FondHalo from "@/components/projet/FondHalo";
-import { reglageGarde, styles as stylesFond } from "@/lib/fond-fiche";
+import { useFondFiche } from "@/lib/fond-fiche";
 
 // La fiche du dossier (19 nov. 2026, Jules, maquette « Murs de pharmacie ») : trois onglets soulignés, Dossier, Client,
 // Agent ; le nom centré et sa ligne (« Antibes · dossier ») ; puis, sous le nom, les onglets de la fiche (19 nov. 2026,
@@ -1044,7 +1044,8 @@ function PanneauFiche({ vue, onVue, onFermer }) {
         {/* La nouvelle fiche (1er déc. 2026, Jules : « mets ça dans la vraie plateforme ») : ses genres et sa croix en tête,
             la barre de chat en bas ; FicheNouvelle.jsx. */}
         {vue.vue === "fiche" && active && (
-          <div className="min-h-0 flex-auto overflow-y-auto p-5 max-md:p-3">
+          // Plus de marge (18 déc. 2026, Jules : « trop collé au bord à chaque fois ») : 32 px au lieu de 20.
+          <div className="min-h-0 flex-auto overflow-y-auto px-8 py-7 max-md:p-4">
             <FicheNouvelle cadre={false} key={`${active}-${vue.onglet || ""}`} ongletDepart={vue.onglet === "action" || vue.onglet === "prochaine" ? "action" : vue.onglet || null} cle={active} noteId={vue.note_id || null}
               nomDefaut={liens.find((l) => l.cle === active)?.nom || (active === vue.cle ? vue.nom : null) || null} crm={active === vue.cle ? vue.crm || null : null}
               onOuvrir={(c) => onVue({ vue: "fiche", cle: c?.cle || c, note_id: liens.some((l) => l.cle === (c?.cle || c)) ? vue.note_id : null })} onFermer={onFermer} />
@@ -1114,16 +1115,10 @@ export function PanneauFlottant({ vue, setVue }) {
   const m = mouvements(useReducedMotion());
   const client = estClient(vue);
   const fiche = estFiche(vue);
-  // Le fond réglé sur la planche /PlancheFondFiche et gardé dans ce navigateur (18 déc. 2026, Jules : « que je puisse moi-même
-  // changer les trucs ») ; sans réglage, le fond de la fiche client ci-dessous.
-  const [regle, setRegle] = useState(() => reglageGarde());
-  useEffect(() => {
-    const relire = () => setRegle(reglageGarde());
-    window.addEventListener("klocka-fond-fiche", relire);
-    window.addEventListener("storage", relire);
-    return () => { window.removeEventListener("klocka-fond-fiche", relire); window.removeEventListener("storage", relire); };
-  }, []);
-  const perso = fiche && regle ? stylesFond(regle) : null;
+  // Le fond des fiches (18 déc. 2026, Jules : « exactement le même en local et en ligne ») : DEFAUT de src/lib/fond-fiche.js
+  // pour tout le monde, ou le réglage gardé dans ce navigateur par la planche /PlancheFondFiche.
+  const fond = useFondFiche();
+  const perso = fiche ? fond : null;
   // Le halo de la page (Layout, FondHalo) : repris seulement s'il est posé, sinon le fond uni du thème.
   const [halo, setHalo] = useState(false);
   useEffect(() => { if (vue) setHalo(!!document.querySelector(".k-fond-halo")); }, [vue]);
@@ -1163,20 +1158,20 @@ export function PanneauFlottant({ vue, setVue }) {
  */
 export function PanneauDroite({ vue, setVue }) {
   const m = mouvements(useReducedMotion());
+  const fond = useFondFiche();
+  const fiche = vue?.vue === "fiche";
   return createPortal(
     <AnimatePresence>
       {vue && (
         <motion.div key="droite" data-crm-dehors className="fixed inset-0 z-[84]" {...m.ecran}>
           {/* Le même fond que la fiche d'un client au centre (18 déc. 2026, Jules) : la page voilée et floutée, le halo en haut. */}
-          <div aria-hidden className={`absolute inset-0 ${vue.vue === "fiche" ? "bg-fond/50 backdrop-blur-[6px]" : "bg-fond/40"}`} onClick={() => setVue(null)} />
+          <div aria-hidden className={`absolute inset-0 ${fiche ? "" : "bg-fond/40"}`} style={fiche ? fond.voile : undefined} onClick={() => setVue(null)} />
           <motion.aside role="dialog" aria-label="Fiche" {...m.droite}
+            style={fiche ? { background: fond.panneau.background, backdropFilter: fond.panneau.backdropFilter, WebkitBackdropFilter: fond.panneau.WebkitBackdropFilter } : undefined}
             className={vue.vue === "fiche"
-              ? "absolute inset-y-0 right-0 flex w-full flex-col overflow-hidden border-l border-bord-doux bg-fond shadow-[0_30px_80px_rgb(0_0_0/0.45)] max-md:pt-[env(safe-area-inset-top)] md:w-[min(600px,100vw)]"
+              ? "absolute inset-y-0 right-0 flex w-full flex-col overflow-hidden border-l border-bord-doux shadow-[0_30px_80px_rgb(0_0_0/0.45)] max-md:pt-[env(safe-area-inset-top)] md:w-[min(600px,100vw)]"
               : "k-fiche-fond absolute inset-y-0 right-0 flex w-full flex-col overflow-hidden border-l border-bord shadow-[0_0_40px_-12px_rgb(0_0_0/0.5)] max-md:!bg-barre max-md:pt-[env(safe-area-inset-top)] md:w-[clamp(440px,38vw,600px)]"}>
-            {vue.vue === "fiche" && (
-              <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[300px]"
-                style={{ background: "radial-gradient(ellipse 640px 280px at 50% 0%, rgb(var(--k-halo-rgb) / 0.28) 0%, rgb(var(--k-halo-rgb) / 0.13) 45%, rgb(var(--k-halo-rgb) / 0) 100%)" }} />
-            )}
+            {fiche && fond.halo && <div aria-hidden className="pointer-events-none absolute" style={fond.halo} />}
             <div className="relative flex min-h-0 flex-auto flex-col"><PanneauNote vue={vue} onVue={setVue} onFermer={() => setVue(null)} /></div>
           </motion.aside>
         </motion.div>

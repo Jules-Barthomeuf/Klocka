@@ -19,7 +19,9 @@ export function useReponsesFeedback(actif) {
       const liste = r?.reponses || [];
       if (fini || !liste.length) return;
       for (const x of liste) {
-        toast(`${x.nom || "L'équipe"} a répondu à votre remarque`, { description: x.reponse, duration: 15000, action: { mot: "Voir", faire: () => navigate("/Feedback") } });
+        // Une remarque passée à « Fait » (18 déc. 2026, Jules) : un mot de remerciement, dans l'app seulement.
+        if (x.genre === "fait") toast("C'est fait : votre remarque a été prise en compte", { description: `« ${x.remarque} » Merci de nous l'avoir signalé !`, duration: 15000, action: { mot: "Voir", faire: () => navigate("/Feedback") } });
+        else toast(`${x.nom || "L'équipe"} a répondu à votre remarque`, { description: x.reponse, duration: 15000, action: { mot: "Voir", faire: () => navigate("/Feedback") } });
       }
       base44.request("POST", "/api/feedback/reponses/vues", { body: { ids: liste.map((x) => x.id) } }).catch(() => {});
     };

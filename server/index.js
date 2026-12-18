@@ -134,6 +134,7 @@ import {
   upload,
   compteAutorise,
 } from './contexte.js';
+import { suivreRequetes } from './priorite.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const APP_ID = process.env.VITE_BASE44_APP_ID || 'klocka-local';
@@ -238,6 +239,8 @@ app.set('trust proxy', 1);
 // moins d'un. Cela vaut aussi pour l'API — une liste de projets est du JSON,
 // c'est-à-dire du texte très répétitif.
 app.use(compression());
+// Les personnes d'abord : les tâches de fond attendent que les requêtes en cours soient servies (server/priorite.js).
+app.use(suivreRequetes);
 app.use(suivreMemoire);
 app.use(EN_PRODUCTION ? cors({ origin: APP_URL_PROD, credentials: true }) : cors());
 app.use((req, res, next) => {
@@ -1469,6 +1472,13 @@ import('./dossier-vente.js').then((m) => m.planifier()).catch((e) => console.err
 // La facture Anthropic lue d'avance (13 déc. 2026, Jules : « améliore les performances ») : la page Coûts IA s'ouvre sans
 // l'attendre. L'API de la facture est gratuite ; une minute après le démarrage, pour ne pas peser sur lui.
 if (!process.env.NODE_TEST_CONTEXT) setTimeout(() => import('./couts-anthropic.js').then((m) => m.prechaufferFacture()).catch(() => {}), 60_000).unref?.();
+// Lu d'avance après le démarrage (18 déc. 2026, Jules : « Lecture des clients, des agents, des projets : beaucoup trop
+// long ») : la liste des clients de Twenty, et l'index des visites par personne (fiche d'un client) ; sans cela, la
+// première personne à ouvrir après un déploiement attendait ces lectures.
+if (!process.env.NODE_TEST_CONTEXT) {
+  setTimeout(() => import('./dashboard-equipe.js').then((m) => m.prechaufferClients()).catch(() => {}), 8_000).unref?.();
+  setTimeout(() => { try { for (const e of ['VisitePage', 'VisiteSession']) Records.idsParChamp(e, 'par', ''); } catch { /* lu à la première fiche */ } }, 90_000).unref?.();
+}
 // Les gels du serveur et leur coupable, au journal (« [gel] »), sur Render (22 nov. 2026).
 import('./gel.js').then((m) => m.demarrerGels()).catch((e) => console.error('[gel] :', e.message));
 // La Mémoire Klocka (30 oct. 2026) : le lecteur des boîtes autorisées reprend au démarrage ce qu'il n'a pas fini.

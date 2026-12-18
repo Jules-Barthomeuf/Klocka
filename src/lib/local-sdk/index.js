@@ -250,8 +250,9 @@ class ErreurHttp extends Error {
   // --- Entities: base44 methods (list/filter/get/create/update/delete) ---
   function makeEntity(name) {
     return {
-      list: (sort, limit, skip) =>
-        request('GET', `/api/entities/${name}${qs({ sort, limit, skip })}`),
+      // champs (tableau) : ces champs seuls, l'id toujours compris.
+      list: (sort, limit, skip, champs) =>
+        request('GET', `/api/entities/${name}${qs({ sort, limit, skip, champs: champs?.length ? champs.join(',') : undefined })}`),
       filter: (query, sort, limit) =>
         request('POST', `/api/entities/${name}/filter`, { body: { query, sort, limit } }),
       get: (id) => request('GET', `/api/entities/${name}/${id}`),

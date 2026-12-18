@@ -3,6 +3,10 @@
 // Nos clients (Twenty, et leur stratégie). Le plateau vit dans plateau.js. Sans IA : tout se lit dans la base ; les deals et les honoraires
 // du Dashboard viennent de /api/suivi-transactions, comme la page Suivi.
 
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
 const bas = (e) => String(e || '').trim().toLowerCase();
 const jourParis = (d) => d.toLocaleDateString('fr-CA', { timeZone: 'Europe/Paris' });
 const jourIso = (d) => d.toISOString().slice(0, 10);
@@ -138,12 +142,44 @@ export function nosClientsDe(lignes = [], strategies = new Map(), cleNom = (n) =
 }
 
 let gardes = null; // { t, lignes } : la liste de Twenty, gardée deux minutes
-/** Un champ d'un client changé depuis une fiche : la liste se relit à la demande suivante. */
-export const oublierClients = () => { gardes = null; };
+let clientsEnRoute = null; // une seule lecture de Twenty à la fois
+// La dernière liste lue, aussi sur le disque (18 déc. 2026, Jules : « ça prend encore trop de temps de lire les clients
+// dans Twenty ») : après un redémarrage (chaque mise en ligne), la première ouverture la sert tout de suite et Twenty
+// se relit en fond. Hors des tests.
+// Le même dossier que la base (db.js), sans l'ouvrir ici.
+const FICHIER = path.join((process.env.KLOCKA_DATA_DIR || '').trim() || path.join(path.dirname(fileURLToPath(import.meta.url)), 'data'), 'cache-clients-twenty.json');
+const surDisque = !process.env.NODE_TEST_CONTEXT;
+const lireDisque = () => { if (!surDisque) return null; try { const g = JSON.parse(fs.readFileSync(FICHIER, 'utf8')); return Array.isArray(g?.lignes) ? { t: 0, lignes: g.lignes } : null; } catch { return null; } };
+const ecrireDisque = (lignes) => { if (surDisque) fs.promises.writeFile(FICHIER, JSON.stringify({ le: new Date().toISOString(), lignes })).catch(() => {}); };
+const relireClients = (lister) => (clientsEnRoute ??= lister('clientsListe', { limite: 2000 })
+  .then((lignes) => { gardes = { t: Date.now(), lignes }; ecrireDisque(lignes); return lignes; })
+  .finally(() => { clientsEnRoute = null; }));
+/**
+ * Un champ d'un client changé depuis une fiche : la liste se relit tout de suite, en fond ; la demande suivante attend
+ * cette lecture si elle est encore en route, sinon elle a la liste à jour. Plus de liste vidée qui fait tout attendre.
+ */
+export const oublierClients = () => {
+  if (gardes) gardes = { ...gardes, t: 0 };
+  import('./twenty.js').then(({ twentyConfigure, lister }) => (twentyConfigure() ? relireClients(lister) : null)).catch(() => {});
+};
+/** Au démarrage du serveur : la liste lue d'avance, pour que la première ouverture n'attende pas Twenty. */
+export async function prechaufferClients() {
+  const { twentyConfigure, lister } = await import('./twenty.js');
+  if (!twentyConfigure()) return;
+  if (!gardes) await relireClients(lister);
+  // Ce que la vue Clients calcule à côté (où on en est avec chacun) se prépare aussi.
+  await clientsDuDashboard({ tous: true }).catch(() => {});
+}
 export async function clientsDuDashboard({ maintenant = Date.now(), tous = false } = {}) {
   const { twentyConfigure, lister } = await import('./twenty.js');
   if (!twentyConfigure()) return { ok: true, twenty: false, clients: [] };
-  if (!gardes || maintenant - gardes.t > 120000) gardes = { t: maintenant, lignes: await lister('clientsListe', { limite: 2000 }) };
+  // Servie tout de suite une fois lue (18 déc. 2026, Jules : « Lecture des clients dans Twenty, beaucoup trop long ») :
+  // passé deux minutes, la liste se relit en fond et la suivante ouverture a la nouvelle. Seule attend la toute première
+  // ouverture sans liste sur le disque, ou celle qui suit un changement encore en route.
+  gardes ??= lireDisque();
+  if (!gardes) await relireClients(lister);
+  else if (gardes.t === 0 && clientsEnRoute) await clientsEnRoute.catch(() => {});
+  else if (maintenant - gardes.t > 120000) relireClients(lister).catch(() => {});
   const { strategiesParClient, cleNom } = await import('./visio/strategie-client.js');
   // Leur tête (13 déc. 2026, Jules : « qu'il y ait leur tête à chaque fois ») : celle que Klocka a déjà en base, comme dans
   // le CRM (crm/photos-lignes.js, rien cherché dehors) ; sinon les initiales.
@@ -300,17 +336,18 @@ export async function agentsDuDashboard({ user = null } = {}) {
   try {
     const { lignesDeLaMemoire } = await import('./memoire/record-memoire.js');
     const { ENTITE } = await import('./memoire/memoire.js');
-    const biens = new Map(Records.list(ENTITE).map((b) => [b.id, b]));
+    // Les seuls champs utiles des fiches de la Mémoire (18 déc. 2026, Jules : « Lecture des agents, beaucoup trop long »).
+    const biens = new Map(Records.champs(ENTITE, ['agent_email', 'agent.email', 'agent.nom', 'agent.agence', 'objet_mail', 'fiche.nom', 'adresse.rue', 'ville']).map((b) => [b.id, b]));
     fiches = lignesDeLaMemoire().map((l) => {
       const b = biens.get(String(l.id).split('#')[0]) || {};
-      return { id: l.id, jour: l.jour, qui: l.qui, agent_email: b.agent_email || b.agent?.email || null, agent_nom: b.agent?.nom || null, agence: b.agent?.agence || null,
-        titre: titreNom(b.objet_mail || b.fiche?.nom || [b.adresse?.rue, b.ville].filter(Boolean).join(', ')) || 'Fiche', ville: b.ville || null };
+      return { id: l.id, jour: l.jour, qui: l.qui, agent_email: b.agent_email || b['agent.email'] || null, agent_nom: b['agent.nom'] || null, agence: b['agent.agence'] || null,
+        titre: titreNom(b.objet_mail || b['fiche.nom'] || [b['adresse.rue'], b.ville].filter(Boolean).join(', ')) || 'Fiche', ville: b.ville || null };
     });
   } catch (e) { console.warn('[dashboard agents] Mémoire :', e?.message || e); }
   const { appelReel } = await import('./prospection/fiche-contact.js');
   const appels = Records.list('AppelAgent').filter((x) => x.agent_id && !x.essai && appelReel(x));
   const carnet = Records.list('AgentImmo').filter((a) => !a.essai);
-  const resumes = new Map(Records.list('FicheDossier').filter((f) => String(f.cle || '').startsWith('agent:') && String(f.resume || '').trim()).map((f) => [f.cle, String(f.resume).trim()]));
+  const resumes = new Map(Records.champs('FicheDossier', ['cle', 'resume']).filter((f) => String(f.cle || '').startsWith('agent:') && String(f.resume || '').trim()).map((f) => [f.cle, String(f.resume).trim()]));
   const { Meta } = await import('./db.js');
   let retires = new Set();
   try { retires = new Set(JSON.parse(Meta.get('agents_retires') || '[]')); } catch { /* liste illisible : rien de retiré */ }

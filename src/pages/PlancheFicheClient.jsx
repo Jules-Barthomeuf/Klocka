@@ -303,7 +303,7 @@ function DetailPresente({ projet, r }) {
   );
 }
 
-function OngletProjets({ exemple, email }) {
+export function OngletProjets({ exemple, email }) {
   const proches = useProjetsProches(BUDGET_EXEMPLE);
   const [ouvert, setOuvert] = useState(null);
   const reels = useQuery({

@@ -708,7 +708,7 @@ function FicheAgent({ v, d, points, crm, envoyees, onOuvrir, ongletDepart, actio
   const resume = points.data?.points?.length ? points.data.points.map((x) => x.texte).join("\n\n") : v.resume || resumeDesAppels(appels.data?.appels) || resumeSansAppel(v);
   return (
     <FicheAgentVue v={v} crm={crm} email={d.email} resume={resume} chargementResume={points.isLoading || appels.isLoading} ongletDepart={ongletDepart}
-      envoyees={envoyees} onOuvrir={onOuvrir} relances={<RelancesAgent cle={v.cle} />} historique={<HistoriqueAgent v={v} />} actions={actions} />
+      envoyees={envoyees} projets={v.envois?.projets || []} devenir={v.envois?.devenir || null} onOuvrir={onOuvrir} relances={<RelancesAgent cle={v.cle} />} historique={<HistoriqueAgent v={v} />} actions={actions} />
   );
 }
 
@@ -717,7 +717,7 @@ export function NouvelleFiche({ d, onOuvrir, onFermer = null, noteId = null, ong
   // Une seule liste de fiches envoyées (1er déc. 2026 : elle apparaissait deux fois, différente) : celles reçues de lui
   // par mail (v.envois, ce qui fait foi), sinon les dossiers liés à sa fiche.
   const envoyees = v.envois?.lignes?.length
-    ? v.envois.lignes.map((l) => ({ id: l.id, titre: [l.titre, l.ou].filter(Boolean).join(", "), le: l.jour, prixTxt: l.prix || null, loyerTxt: l.loyer || null, rendement: l.rendement ?? null, par: l.qui || null, url: l.fiche?.url || l.mail_url || null, memoireId: l.memoire_id || null, cle: l.deal_id ? `deal:${l.deal_id}` : l.envoi?.startsWith?.("deal:") ? l.envoi : null }))
+    ? v.envois.lignes.map((l) => ({ id: l.id, titre: [l.titre, l.ou].filter(Boolean).join(", "), le: l.jour, prixTxt: l.prix || null, loyerTxt: l.loyer || null, rendement: l.rendement ?? null, par: l.qui || null, url: l.fiche?.url || l.mail_url || null, memoireId: l.memoire_id || null, devenuProjet: !!l.deal_id && (v.envois.projets || []).some((p) => p.deal_id === l.deal_id), cle: l.deal_id ? `deal:${l.deal_id}` : l.envoi?.startsWith?.("deal:") ? l.envoi : null }))
     : (d.envoyees || []).map((f) => ({ id: f.deal_id, titre: f.titre, le: f.le, prixTxt: k(f.prix), loyerTxt: f.loyer ? `${k(f.loyer)} de loyer` : null, rendement: f.rendement, par: f.par, cle: `deal:${f.deal_id}` }));
   const clientCrm = crmDeLaFiche(v);
   // Le dessin de la fiche CRM pour tout client et tout agent ; l'onglet Fiche seulement quand il a sa ligne au CRM.
@@ -867,5 +867,5 @@ export function FicheNouvelle({ cle, noteId = null, nomDefaut = null, crm = null
   const fiche = <NouvelleFiche key={v.cle} d={d} onOuvrir={onOuvrir} onFermer={onFermer} noteId={noteId} ongletDepart={ongletDepart} />;
   // `cadre={false}` : le panneau de la plateforme est déjà la fiche (son fond uni, son contour) ; la planche dessine le sien.
   if (!cadre) return fiche;
-  return <div className="mx-auto w-full max-w-[600px] rounded-[28px] border border-bord-doux bg-fond p-5 max-md:rounded-none max-md:border-0 max-md:p-3">{fiche}</div>;
+  return <div className="mx-auto w-full max-w-[600px] rounded-[28px] border border-bord-doux bg-fond px-8 py-7 max-md:rounded-none max-md:border-0 max-md:p-4">{fiche}</div>;
 }

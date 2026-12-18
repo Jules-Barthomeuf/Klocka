@@ -20,6 +20,10 @@ const CLE = () => String(process.env.TWENTY_API_KEY || '').trim();
 export const twentyConfigure = () => !!(URL_() && CLE());
 
 export const LOT_MAX = 60;
+// Les écritures dans Twenty faites par Klocka (18 déc. 2026) : une liste gardée (les transactions du Dashboard) se relit
+// dès que ce compte change.
+let ecritures = 0;
+export const versionTwenty = () => ecritures;
 const ESPACEMENT_MS = 15;
 let dernier = 0;
 
@@ -68,6 +72,7 @@ export async function requeteTwenty(methode, chemin, corps = null, { essai = 0 }
     err.details = data;
     throw err;
   }
+  if (methode !== 'GET') ecritures += 1;
   return data;
 }
 

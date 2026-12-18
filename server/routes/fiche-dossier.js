@@ -665,6 +665,11 @@ export function monterFicheDossier(app) {
       if (FE.historiqueDesEnvois(v.cle, par)) v = m.ficheVue(cle);
       const envois = FE.envoisDeLAgent(v.cle, { ...par, prenomDe: m.prenomDe });
       if (envois) v.envois = envois;
+      else {
+        // Pas encore de fiche, mais des promesses : elles se montrent quand même, toutes en attente (18 déc. 2026).
+        const promesses = FE.promessesSansFiche(v.cle);
+        if (promesses) v.envois = { lignes: [], total: 0, devenir: { fiches: 0, dossiers: 0, projets: 0 }, promesses };
+      }
     }
     // Une fiche ouverte devient une fiche récente de la personne (la pastille « Fiches » de l'accueil).
     m.noterOuverture(v.cle, user);

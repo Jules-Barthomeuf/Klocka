@@ -82,7 +82,12 @@ export function monterEntites(app) {
       limit: limit != null ? Number(limit) : undefined,
       skip: skip != null ? Number(skip) : undefined,
     });
-    ok(res, nettoyer(entity, filtrerListe(user, entity, data), user));
+    const liste = nettoyer(entity, filtrerListe(user, entity, data), user);
+    // « champs=a,b » : ces champs seuls (18 déc. 2026, Jules : « tout en dessous d'une seconde ») ; la recherche du rail et
+    // la commande à la voix lisaient 400 projets entiers (2,5 Mo) à chaque page pour un titre et une adresse.
+    const champs = String(req.query.champs || '').split(',').map((c) => c.trim()).filter(Boolean);
+    if (!champs.length || !Array.isArray(liste)) return ok(res, liste);
+    ok(res, liste.map((r) => Object.fromEntries(['id', ...champs].filter((c) => r[c] !== undefined).map((c) => [c, r[c]]))));
   }));
 
   app.post('/api/entities/:entity/filter', wrap((req, res) => {
@@ -146,10 +151,15 @@ export function monterEntites(app) {
     // Les corrections de l'équipe sur un projet rentré, notées pour que la plateforme apprenne (13 nov. 2026, Jules) :
     // l'avant se lit avant d'écrire. Une note ratée n'empêche jamais l'enregistrement.
     const avantProjet = entity === 'Project' && user.role === 'admin' ? Records.get('Project', id) : null;
+    // Une remarque du Feedback passée à « Fait » par l'équipe : son auteur en est prévenu dans l'app (feedback-reponses.js).
+    const avantRemarque = entity === 'Suggestion' && user.role === 'admin' && 'statut' in patch ? Records.get('Suggestion', id) : null;
 
     // Son propre compte, pour un membre d'une famille : le dossier va chez le titulaire.
     const rec = estUser(entity) && user.role !== 'admin' ? ecrireCompte(user, patch) : avecAuteur(user.email, () => Records.update(entity, id, patch));
     if (!rec) return res.status(404).json({ error: 'Not found' });
+    if (avantRemarque) {
+      try { (await import('../feedback-reponses.js')).apresStatut(avantRemarque, rec, user); } catch (e) { console.warn('[feedback] fait :', e?.message || e); }
+    }
     if (avantProjet) {
       try { await (await import('../corrections-projet.js')).noterCorrections(avantProjet, patch, user.email); } catch (e) { console.warn('[corrections] note impossible :', e?.message || e); }
     }

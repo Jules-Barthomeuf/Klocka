@@ -72,3 +72,37 @@ test('champs lit le dernier élément d\'une liste, et la veille d\'ALX ne rend 
   const w = Records.create('Ville', { nom: 'Évian' });
   assert.equal(listerVillesLeger().find((x) => x.id === w.id).parcours, null);
 });
+
+test('findBy sans index : table gardée, tenue à jour par create, update, delete et oublierLectures', () => {
+  const a = Records.create('CacheEssai', { cle: 'a', n: 1 });
+  Records.create('CacheEssai', { cle: 'b', n: 2 });
+  assert.equal(Records.findBy('CacheEssai', 'cle', 'a').n, 1);
+  assert.equal(Records.findBy('CacheEssai', 'cle', 'z'), null);
+  // Créée après la première lecture : trouvée.
+  Records.create('CacheEssai', { cle: 'c', n: 3 });
+  assert.equal(Records.findBy('CacheEssai', 'cle', 'c').n, 3);
+  // Clé changée : l'ancienne ne répond plus, la nouvelle oui.
+  Records.update('CacheEssai', a.id, { cle: 'a2' });
+  assert.equal(Records.findBy('CacheEssai', 'cle', 'a'), null);
+  assert.equal(Records.findBy('CacheEssai', 'cle', 'a2').n, 1);
+  // Supprimée : plus trouvée.
+  Records.delete('CacheEssai', a.id);
+  assert.equal(Records.findBy('CacheEssai', 'cle', 'a2'), null);
+  // Écrite en SQL direct : trouvée après oublierLectures.
+  db.prepare("UPDATE records SET data = json_set(data, '$.cle', 'd') WHERE entity = 'CacheEssai' AND json_extract(data, '$.cle') = 'b'").run();
+  oublierLectures();
+  assert.equal(Records.findBy('CacheEssai', 'cle', 'd').n, 2);
+  // Doublon : la première écrite répond, comme la requête d'avant.
+  Records.create('CacheEssai', { cle: 'c', n: 4 });
+  assert.equal(Records.findBy('CacheEssai', 'cle', 'c').n, 3);
+});
+
+test('idsParChamp : les lignes d\'une personne, sans la casse, les nouvelles comprises, les supprimées sautées', () => {
+  const a = Records.create('JournalPar', { par: 'Lea@Test.fr', n: 1 });
+  Records.create('JournalPar', { par: 'autre@test.fr', n: 2 });
+  assert.deepEqual(Records.idsParChamp('JournalPar', 'par', 'lea@test.fr'), [a.id]);
+  const b = Records.create('JournalPar', { par: 'lea@test.fr', n: 3 });
+  assert.deepEqual(Records.idsParChamp('JournalPar', 'par', 'LEA@test.fr'), [a.id, b.id]);
+  Records.delete('JournalPar', a.id);
+  assert.deepEqual(Records.parIds('JournalPar', Records.idsParChamp('JournalPar', 'par', 'lea@test.fr')).map((x) => x.n), [3]);
+});

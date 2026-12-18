@@ -8,7 +8,7 @@ import { initialesDe } from "@/components/preanalyse/CarteDossier";
 import { kEuros } from "@/lib/clients-commerces";
 import { montant } from "../../server/montants.js";
 import SuiviSimulateur, { useActiviteClients } from "@/pages/SuiviSimulateur";
-import { CarteRendezVous } from "@/components/crm/RendezVous";
+import { CartePresentations, CarteRendezVous } from "@/components/crm/RendezVous";
 import { usePartiesCachees } from "@/components/ReglagesParties";
 
 // La planche de la vue Clients du Dashboard (17 déc. 2026, Jules) :
@@ -168,25 +168,29 @@ const ilYa = (iso) => {
 };
 
 /** « Voir l'activité » : un petit paragraphe sur la semaine, sans IA ; un clic ouvre l'activité des clients. */
+// Les trois derniers clients venus sur la plateforme (18 déc. 2026, Jules : « les 2 ou 3 personnes connectées
+// récemment »), ceux qui y sont en ce moment d'abord ; le titre ou une ligne ouvre toute l'activité.
 function Activite({ onOuvrir }) {
   const act = useActiviteClients();
-  const debut = lundi();
-  const venus = act.clients.filter((c) => c.ici || String(c.dernier || "") >= debut);
-  const ici = venus.filter((c) => c.ici);
-  const dernier = venus[0];
-  const questions = venus.reduce((n, c) => n + (c.questions || 0), 0);
-  const texte = !act.pret ? "Lecture des visites…"
-    : !venus.length ? "Aucun client n'est venu sur la plateforme depuis lundi."
-    : <>
-        <span className="text-encre">{venus.length} client{venus.length > 1 ? "s" : ""}</span> {venus.length > 1 ? "sont venus" : "est venu"} sur la plateforme depuis lundi
-        {ici.length > 0 && <>, dont <span className="text-encre">{ici.length} en ce moment</span></>}.
-        {dernier && <> Dernier passage : <span className="text-encre">{nomPropre(dernier.nom || dernier.par || "un client")}</span>, {dernier.ici ? "en ce moment" : ilYa(dernier.dernier)}.</>}
-        {questions > 0 && <> {questions} question{questions > 1 ? "s" : ""} posée{questions > 1 ? "s" : ""} à l'IA.</>}
-      </>;
+  const recents = [...act.clients].filter((c) => c.ici || c.dernier)
+    .sort((a, b) => Number(!!b.ici) - Number(!!a.ici) || String(b.dernier || "").localeCompare(String(a.dernier || "")))
+    .slice(0, 3);
   return (
     <div className="flex w-full flex-col rounded-[18px] bg-carte p-4">
-      <TitreCarte onClick={onOuvrir}>Cette semaine</TitreCarte>
-      <span className="mt-2 text-[14px] leading-[1.55] text-craie">{texte}</span>
+      <TitreCarte onClick={onOuvrir}>Connecté récemment</TitreCarte>
+      {!act.pret ? <span className="mt-2 text-[13.5px] text-brume">Lecture des visites…</span>
+        : !recents.length ? <span className="mt-2 text-[13.5px] text-brume">Aucun client venu sur la plateforme.</span>
+        : (
+          <span className="mt-2 flex flex-col">
+            {recents.map((c, k) => (
+              <button key={c.par || c.nom || k} type="button" onClick={onOuvrir} className="flex min-w-0 items-center gap-2.5 border-t border-trait py-3 text-left first:border-t-0 first:pt-1 last:pb-0" style={{ background: "transparent" }}>
+                <Tete photo={c.photo} nom={c.nom || c.par} taille="h-8 w-8 text-[12px]" />
+                <span className="min-w-0 flex-1 truncate text-[14px] text-encre">{nomPropre(c.nom || c.par || "Un client")}</span>
+                <span className={`flex-none text-[12px] ${c.ici ? "text-pos" : "text-ardoise"}`}>{c.ici ? "en ce moment" : ilYa(c.dernier)}</span>
+              </button>
+            ))}
+          </span>
+        )}
     </div>
   );
 }
@@ -207,55 +211,49 @@ export function TitreCarte({ children, onClick }) {
   );
 }
 
+// Trois chiffres clés, sans titre ni clic (18 déc. 2026, Jules : « pas le portefeuille à ouvrir ; juste 48 clients,
+// +3 ce mois-ci, 40,3 M€ de budget total ») : les clients en cours, les entrés depuis le 1er du mois, la somme de leurs budgets.
 function Portefeuille({ clients }) {
   const enCours = clients.filter((c) => c.groupe === "en_cours");
   const debutMois = new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime();
   const duMois = clients.filter((c) => c.entre_le && Date.parse(c.entre_le) >= debutMois).length;
   const budgets = enCours.reduce((t, c) => t + (Number(c.budget) || 0), 0);
-  const ligne = (mot, valeur) => (
-    <span className="flex items-baseline justify-between gap-3 border-t border-trait py-2 text-[13.5px]">
-      <span className="text-ardoise">{mot}</span><span className="tabular-nums text-encre">{valeur}</span>
+  const chiffre = (valeur, mot) => (
+    <span className="flex flex-none flex-col items-center gap-1 px-5 text-center">
+      <span className="whitespace-nowrap text-[28px] font-medium tabular-nums leading-[1.1] tracking-[-0.01em] text-encre">{valeur}</span>
+      <span className="whitespace-nowrap text-[13px] text-ardoise">{mot}</span>
     </span>
   );
   return (
-    <div className="flex flex-col rounded-[18px] bg-carte p-4">
-      <TitreCarte>Le portefeuille</TitreCarte>
-      <span className="mt-2 flex flex-col [&>span:first-child]:border-t-0">
-        {ligne("Clients en cours", enCours.length)}
-        {ligne("Entrés ce mois-ci", duMois ? `+${duMois}` : "0")}
-        {ligne("Budgets en cours", budgets ? montant(budgets) : "")}
-      </span>
+    // Sans carte derrière, un trait fin entre les chiffres, les chiffres en grand, le tout centré (18 déc. 2026, Jules).
+    <div className="flex justify-center divide-x divide-trait py-1">
+      {chiffre(enCours.length, enCours.length > 1 ? "clients" : "client")}
+      {chiffre(duMois ? `+${duMois}` : "0", "ce mois-ci")}
+      {chiffre(budgets ? montant(budgets) : "—", "budget total")}
     </div>
   );
 }
 
 const ilYaJours = (iso) => { const j = Math.floor((Date.now() - Date.parse(iso)) / 86400000); return j <= 0 ? "aujourd'hui" : j === 1 ? "hier" : `il y a ${j} j`; };
-/** Les nouveaux clients des 30 derniers jours, les plus récents d'abord : qui c'est, en deux lignes. */
+/** Les nouveaux clients des 10 derniers jours, les plus récents d'abord : le nom, le budget et la ville, sans résumé
+ *  (18 déc. 2026, Jules : « pas de petits résumés sous le nom ; seulement les clients de moins de 10 jours »). */
 function Nouveaux({ clients, onOuvrir = () => {} }) {
   const [tout, setTout] = useState(false);
-  const nouveaux = clients.filter((c) => c.entre_le && Date.now() - Date.parse(c.entre_le) < 30 * 86400000)
+  const nouveaux = clients.filter((c) => c.entre_le && Date.now() - Date.parse(c.entre_le) < 10 * 86400000)
     .sort((a, b) => String(b.entre_le).localeCompare(String(a.entre_le)));
   const vus = tout ? nouveaux : nouveaux.slice(0, 4);
   return (
     <div className="flex flex-col rounded-[18px] bg-carte p-4">
       <TitreCarte>Nouveaux clients</TitreCarte>
-      {!nouveaux.length ? <span className="mt-2 text-[13.5px] text-brume">Aucun nouveau client ce mois-ci.</span> : (
+      {!nouveaux.length ? <span className="mt-2 text-[13.5px] text-brume">Aucun nouveau client ces 10 derniers jours.</span> : (
         <span className="mt-2 flex flex-col">
           {vus.map((c) => {
-            const resume = c.strategie?.resume || c.information || null;
             return (
-              <button key={c.id} type="button" onClick={() => onOuvrir(c)} className="flex min-w-0 flex-col gap-1.5 border-t border-trait py-3 text-left first:border-t-0 first:pt-1" style={{ background: "transparent" }}>
-                <span className="flex min-w-0 items-center gap-2.5">
-                  <Tete photo={c.photo} nom={c.nom} taille="h-8 w-8 text-[12px]" />
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="flex min-w-0 items-baseline justify-between gap-2">
-                      <span className="truncate text-[14px] text-encre">{nomPropre(c.nom)}</span>
-                      <span className="flex-none text-[12px] text-pos">{ilYaJours(c.entre_le)}</span>
-                    </span>
-                    <span className="truncate text-[12.5px] text-ardoise">{[c.budget ? kEuros(c.budget) : null, c.lieu].filter(Boolean).join(" · ") || "Budget et ville à préciser"}</span>
-                  </span>
-                </span>
-                <span className={`line-clamp-2 text-[12.5px] leading-[1.5] ${resume ? "text-ardoise" : "text-brume"}`}>{resume || "Pas encore de résumé."}</span>
+              // Le nom seul, sans budget ni ville (18 déc. 2026, Jules) ; le bas de la carte comme le haut (last:pb-0).
+              <button key={c.id} type="button" onClick={() => onOuvrir(c)} className="flex min-w-0 items-center gap-2.5 border-t border-trait py-3 text-left first:border-t-0 first:pt-1 last:pb-0" style={{ background: "transparent" }}>
+                <Tete photo={c.photo} nom={c.nom} taille="h-8 w-8 text-[12px]" />
+                <span className="min-w-0 flex-1 truncate text-[14px] text-encre">{nomPropre(c.nom)}</span>
+                <span className="flex-none text-[12px] text-pos">{ilYaJours(c.entre_le)}</span>
               </button>
             );
           })}
@@ -337,7 +335,8 @@ export function ColonneCollante({ children, largeur = "w-[380px]", gauche = fals
       setDecale(d);
     };
     mesurer();
-    const t = setTimeout(mesurer, 300); // les polices chargées, le menu a sa vraie largeur
+    // Les polices chargées, le menu a sa vraie largeur, et l'entrée douce de la vue finie (k-doux, 0,5 s, 18 déc. 2026).
+    const t = setTimeout(mesurer, 600);
     window.addEventListener("resize", mesurer);
     return () => { clearTimeout(t); window.removeEventListener("resize", mesurer); };
   }, [alignerSur, gauche]);
@@ -392,13 +391,14 @@ export function VueClients({ onOuvrir = () => {}, activite = true, alignerSur = 
           </div>
           {isLoading && !data ? <p className="m-0 py-6 text-[14px] text-ardoise">Lecture des clients dans Twenty…</p>
             : !lignes.length ? <p className="m-0 py-6 text-[14px] text-ardoise">Aucun client ici.</p>
-            : vue === "kanban" ? <KanbanClients clients={lignes} onOuvrir={onOuvrir} />
+            : vue === "kanban" ? <div key={`kanban-${groupe}`} className="k-doux"><KanbanClients clients={lignes} onOuvrir={onOuvrir} /></div>
             : vue === "cartes" ? (
-              <div className={`grid items-start gap-x-3 gap-y-5 max-md:grid-cols-2 max-[480px]:grid-cols-1 ${panneau ? "grid-cols-4 max-2xl:grid-cols-3" : "grid-cols-5 max-2xl:grid-cols-4"}`}>
+              // Les cartes arrivent l'une après l'autre (18 déc. 2026, Jules : « des effets soft premium partout »).
+              <div key={`cartes-${groupe}`} className={`k-doux-cascade grid items-start gap-x-3 gap-y-5 max-md:grid-cols-2 max-[480px]:grid-cols-1 ${panneau ? "grid-cols-4 max-2xl:grid-cols-3" : "grid-cols-5 max-2xl:grid-cols-4"}`}>
                 {lignes.map((c) => <Carte key={c.id} c={c} onOuvrir={() => onOuvrir(c)} />)}
               </div>
             ) : (
-              <div className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <div key={`tableau-${groupe}`} className="k-doux overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 <div style={{ minWidth: 900 }}>
                   <div className="grid items-center gap-5 py-2.5 pl-3 text-[15px] text-ardoise" style={{ gridTemplateColumns: GRILLE }}>
                     <span>Client</span><span className="text-right">Budget</span><span className="text-right">Apport</span><span>Ville</span><span>Résumé</span>
@@ -426,11 +426,15 @@ export function VueClients({ onOuvrir = () => {}, activite = true, alignerSur = 
           <ColonneCollante alignerSur={alignerSur} defile>
             {/* Chaque carte se cache à toute l'équipe par « Parties » du Dashboard (18 déc. 2026, Jules). */}
             {!cachee("clients.portefeuille") && <Portefeuille clients={tous} />}
-            {/* Cette semaine sous le portefeuille, au-dessus des nouveaux clients (18 déc. 2026, Jules). */}
+            {/* « Connecté récemment » (ex-« Cette semaine ») sous le portefeuille, au-dessus des nouveaux clients (18 déc. 2026, Jules). */}
             {activite && !cachee("clients.activite") && <Activite onOuvrir={() => setVoirActivite(true)} />}
             {!cachee("clients.nouveaux") && <Nouveaux clients={tous} onOuvrir={onOuvrir} />}
-            {/* Les rendez-vous et leurs transcriptions (17 déc. 2026, Jules), notes de Gemini comprises. */}
-            {!cachee("clients.rendez_vous") && <CarteRendezVous />}
+            {/* Les présentations récentes (18 déc. 2026, Jules : « pour ceux qui reviennent et veulent savoir ce qu'on a
+                présenté et les points soulevés ») : un clic ouvre la présentation sur son premier moment fort. */}
+            {!cachee("clients.presentations") && <CartePresentations />}
+            {/* Les rendez-vous et leurs transcriptions (17 déc. 2026), tout en bas et fermés d'office (18 déc. 2026, Jules :
+                « plus pour moi ; on l'ouvre pour voir le détail »). */}
+            {!cachee("clients.rendez_vous") && <CarteRendezVous replie />}
           </ColonneCollante>
         )}
       </div>

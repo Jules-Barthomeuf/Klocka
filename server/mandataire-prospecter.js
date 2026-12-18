@@ -9,6 +9,7 @@ import { Records, Meta } from './db.js';
 import { pourClient } from '../src/lib/clients-commerces.js';
 import { texteDrapeau, enseigneVue, activiteVue } from './off-market/simple.js';
 import { estVilleCotee } from './villes-cotees.js';
+import { ceder } from './priorite.js';
 
 // Une cinquantaine de murs par ville (24 oct. 2026, Jules : « zoomer sur une ville montre ses 50 points »).
 export const POINTS_MAX = 50;
@@ -158,7 +159,7 @@ async function pointsDans(d, villes, cache = null, moi = null, compte = null) {
   const garder = (await import('./avis-commerces.js')).filtreDesAvis({ email: moi });
   const tous = [];
   for (const v of villes) {
-    await new Promise((r) => setImmediate(r));
+    await ceder();
     const { liste, zone, centreDe } = await commercesDeLaVille(v, cache);
     const libres = liste.filter((c) => { const t = tenus.get(c.id); return t ? t.a_moi : garder(c); });
     const compacter = (c) => compact(c, { ...(zone || {}), moi });
@@ -299,7 +300,7 @@ export async function pointsDuSecteur(user, { max = Infinity, classe = 'commerce
   for (const v of fiches) {
     // Une ville à la fois, et la main rendue entre deux (30 oct. 2026) : décoder des milliers de commerces d'un bloc
     // figeait le serveur pour tout le monde pendant une dizaine de secondes.
-    await new Promise((r) => setImmediate(r));
+    await ceder();
     const { liste, zone } = await lireCommerces(v);
     for (const c of liste) {
       lus += 1;

@@ -12,6 +12,8 @@ import db, { Records } from '../db.js';
 import { ENTITE } from '../memoire/memoire.js';
 import { lignesFiches } from '../memoire/record-memoire.js';
 import { montant } from '../montants.js';
+import { promesseDe } from '../prospection/fiches-promises.js';
+import { projetsLegers } from '../lectures-legeres.js';
 
 const ORIGINES = ['transfert', 'scraper', 'veille', 'whatsapp', 'dossier', 'drive'];
 const min = (e) => String(e || '').trim().toLowerCase();
@@ -108,6 +110,60 @@ export function fichesDeLAgent(biens = [], id, ctx = {}) {
   };
 }
 
+/**
+ * Pure : ce que sont devenues les fiches d'un agent (18 déc. 2026, Jules, planche /PlancheChoix, choix A pour la fiche
+ * agent). `lignes` : ses fiches (fichesDeLAgent) ; `projetsParDeal` : les dossiers devenus projet (Set de deal_id). Un
+ * dossier qui porte deux fiches compte une fois.
+ */
+export function devenirDesFiches(lignes = [], projetsParDeal = new Set()) {
+  const dossiers = new Set(lignes.map((l) => l.deal_id).filter(Boolean));
+  return { fiches: lignes.length, dossiers: dossiers.size, projets: [...dossiers].filter((d) => projetsParDeal.has(d)).length };
+}
+
+/**
+ * Pure : ses promesses tenues. `appels` : ses AppelAgent ; `jours` : les jours de ses fiches reçues (AAAA-MM-JJ). Une
+ * promesse (il dit qu'il envoie une fiche, ou qu'il va regarder ce qu'il a : fiches-promises.js, sans IA) est tenue quand
+ * une fiche arrive le jour même ou après, avant la promesse suivante. Rend null s'il n'a jamais rien promis.
+ */
+export function promessesDeLAgent(appels = [], jours = []) {
+  const recus = [...jours].filter(Boolean).sort();
+  const promesses = appels.filter((x) => x?.le && !x.essai && !x.annule_le && x.etat !== 'remplace')
+    .map((x) => ({ x, p: promesseDe(x) })).filter(({ p }) => p?.genre === 'promis')
+    .map(({ x, p }) => ({ le: String(x.le).slice(0, 10), phrase: p.phrase }))
+    .sort((a, b) => a.le.localeCompare(b.le));
+  if (!promesses.length) return null;
+  const marquees = promesses.map((pr, i) => {
+    const fin = promesses[i + 1]?.le || '9999-12-31';
+    return { ...pr, tenue: recus.some((j) => j >= pr.le && (j < fin || (j === fin && fin === pr.le))) };
+  });
+  const derniere = marquees.at(-1);
+  return { total: marquees.length, tenues: marquees.filter((m) => m.tenue).length, derniere };
+}
+
+/** Ses promesses quand il n'a encore envoyé aucune fiche : toutes en attente (18 déc. 2026). */
+export function promessesSansFiche(cle) {
+  const a = agentDe(String(cle || ''));
+  return a?.id ? promessesDeLAgent(Records.filter('AppelAgent', { agent_id: a.id }), []) : null;
+}
+
+/**
+ * Pure : les projets nés des dossiers de ses fiches (`lignes` : fichesDeLAgent ; `projets` : { id, titre, deal_id,
+ * adresse_complete, ville, prix_acquisition, sim_prix_bien_fai, created_date }), le plus récent d'abord, avec la fiche
+ * d'où chacun vient.
+ */
+export function projetsDuDossierDesFiches(lignes = [], projets = []) {
+  const ficheDe = new Map();
+  for (const l of [...lignes].sort((a, b) => String(a.jour).localeCompare(String(b.jour)))) if (l.deal_id && !ficheDe.has(l.deal_id)) ficheDe.set(l.deal_id, l);
+  return projets.filter((p) => !p.archive && !p.archived && ficheDe.has(p.deal_id))
+    .sort((a, b) => String(b.created_date || '').localeCompare(String(a.created_date || '')))
+    .map((p) => {
+      const f = ficheDe.get(p.deal_id);
+      const prix = Number(p.prix_acquisition) || Number(p.sim_prix_bien_fai) || null;
+      return { id: p.id, titre: p.titre || f.titre || 'Projet', ou: p.adresse_complete || p.ville || f.ou || null, prix: prix ? montant(prix) : null,
+        le: p.created_date || null, deal_id: p.deal_id, fiche: { titre: f.titre, ou: f.ou, jour: f.jour } };
+    });
+}
+
 /** L'agent derrière une clé de fiche : celui de la Prospection, ou celui que Twenty a lié (`twenty_id`). */
 function agentDe(cle) {
   if (cle.startsWith('agent:')) return Records.get('AgentImmo', cle.slice(6));
@@ -150,9 +206,19 @@ export function envoisDeLAgent(cle, { nom = null, prenomDe = (e) => e, toutes = 
     telephone: a?.telephones?.[0] || contact.telephone, email: a?.emails?.find((e) => !estEquipe(min(e))) || contact.email, agence: a?.agence || contact.agence,
   };
   const luesSurFiches = ['telephone', 'email', 'agence'].filter((k) => coord[k] && coord[k] === contact[k] && !(k === 'telephone' ? a?.telephones?.length : k === 'email' ? a?.emails?.length : a?.agence));
+  // Ce que sont devenues ses fiches et ses promesses (18 déc. 2026) : lu à l'ouverture, rien n'est écrit.
+  const projetsDesDossiers = projetsLegers().filter((x) => !x.test && !x.essai && x.deal_id);
+  const projetsParDeal = new Set(projetsDesDossiers.map((x) => x.deal_id));
+  // Les projets faits avec lui (18 déc. 2026, Jules : « on doit aussi voir les projets qu'on a faits avec cette personne,
+  // dans Fiches, un peu les deux ») : ceux nés du dossier d'une de ses fiches, le plus récent d'abord.
+  const projets = projetsDuDossierDesFiches(lignes, projetsDesDossiers);
+  const promesses = a?.id ? promessesDeLAgent(Records.filter('AppelAgent', { agent_id: a.id }), lignes.map((l) => l.jour)) : null;
   return {
     lignes: (toutes ? lignes : lignes.slice(0, 40)).map((l) => ({ ...l, qui: l.qui && l.qui !== 'personne' ? prenomDe(l.qui) : null })),
     total: lignes.length,
+    devenir: devenirDesFiches(lignes, projetsParDeal),
+    projets,
+    promesses,
     resume: resumeDesEnvois(lignes, { prenomDe }),
     contact: { ...coord, lues_sur_fiches: luesSurFiches },
   };

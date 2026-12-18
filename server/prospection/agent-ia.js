@@ -30,6 +30,7 @@ import { norm, normEmail, normTel, telAffiche } from './regles.js';
 import * as MA from './mode-appel.js';
 import { reseauDe, nomPersonne, estEnNomPropre, estUnePersonne, retrouverMandataire, telephoneAGarder, lireCollage, lireLiens, telFrancais, RESEAUX, clePersonne } from './mandataires.js';
 import { ANALYSTES } from '../fil-dossier.js';
+import { ceder } from '../priorite.js';
 
 const LISTE = 'ListeAgences';
 const AGENCE = 'AgenceProspect';
@@ -1039,7 +1040,7 @@ export async function reprendre({ attendre = 0 } = {}) {
   // Les agents rangés sous le mauvais nom d'une annonce (avant le 6 oct.
   // 2026) et les doublons : chaque liste se répare, et le journal le dit.
   for (const { id } of Records.list(LISTE)) {
-    await new Promise((r) => setImmediate(r));
+    await ceder();
     const l = Records.get(LISTE, id);
     if (!l) continue;
     try {

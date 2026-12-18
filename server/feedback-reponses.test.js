@@ -41,3 +41,24 @@ test("seule l'équipe répond", async () => {
   assert.equal((await F.repondre(client, r.id, 'moi')).ok, false);
   assert.equal((await F.repondre(jules, 'inconnu', 'x')).error, 'Remarque introuvable.');
 });
+
+test("18 déc. : une remarque passée à « Fait » s'annonce une fois à son auteur, dans l'app seulement", () => {
+  const r = Records.create('Suggestion', { contenu: 'La fiche client est trop collée au bord', client_email: client.email, statut: 'nouveau' });
+  const fait = Records.update('Suggestion', r.id, { statut: 'termine' });
+  F.apresStatut(r, fait, jules);
+  const nonVues = F.nonVuesDe(client);
+  assert.deepEqual(nonVues.map((x) => [x.genre, x.remarque]), [['fait', 'La fiche client est trop collée au bord']]);
+  assert.equal(F.marquerVues(client, [r.id]).vues, 1);
+  assert.equal(F.nonVuesDe(client).length, 0, 'vue : elle ne revient plus');
+  // Repassée « En cours » avant d'être vue : elle ne s'annonce plus.
+  const r2 = Records.create('Suggestion', { contenu: 'Autre chose', client_email: client.email, statut: 'nouveau' });
+  const f2 = Records.update('Suggestion', r2.id, { statut: 'termine' });
+  F.apresStatut(r2, f2, jules);
+  const e2 = Records.update('Suggestion', r2.id, { statut: 'en_cours' });
+  F.apresStatut(f2, e2, jules);
+  assert.equal(F.nonVuesDe(client).length, 0);
+  // Sa propre remarque marquée faite par lui-même : rien.
+  const r3 = Records.create('Suggestion', { contenu: 'Ma note', client_email: jules.email, statut: 'nouveau' });
+  F.apresStatut(r3, Records.update('Suggestion', r3.id, { statut: 'termine' }), jules);
+  assert.equal(F.nonVuesDe(jules).length, 0);
+});

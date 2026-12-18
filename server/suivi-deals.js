@@ -18,6 +18,7 @@
 import { Records } from './db.js';
 import { ARRETS, ETAPES, cleAdresse, memeAdresse } from './suivi-transactions.js';
 import { echeances as echeancesDeLaMaison } from './ak/loi.js';
+import { projetsLegers } from './lectures-legeres.js';
 
 export const ENTITE = 'SuiviDeal';
 
@@ -242,7 +243,7 @@ export async function lettresAvecEcheances() {
 export async function faitSurDouzeMois(aujourdhui) {
   const debut = new Date(Date.parse(`${aujourdhui}T12:00:00Z`) - 365 * 86400000).toISOString().slice(0, 10);
   const jourDe = (v) => (v ? new Date(v).toLocaleDateString('fr-CA', { timeZone: 'Europe/Paris' }) : '');
-  return { projets: Records.list('Project').filter((x) => !x.test && !x.essai && jourDe(x.created_date) >= debut).length };
+  return { projets: projetsLegers().filter((x) => !x.test && !x.essai && jourDe(x.created_date) >= debut).length };
 }
 
 /** Pure : les valeurs reçues de l'écran, ramenées à ce que SuiviDeal garde. Erreur 400 sur une cause inconnue. */

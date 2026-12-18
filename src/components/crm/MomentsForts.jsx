@@ -4,7 +4,8 @@ import { SORTES } from "@/lib/moments-forts";
 
 // Les moments forts d'un rendez-vous (18 déc. 2026, Jules, version A de /PlancheMomentsForts) : à gauche le résumé et les
 // moments, comme les clauses d'une analyse de bail ; un clic met l'explication à la place du résumé ; les flèches en haut
-// de la colonne (et ← → du clavier) passent d'un moment à l'autre sans revenir au résumé.
+// de la colonne (et ← → du clavier) passent d'un moment à l'autre sans revenir au résumé. Plus de « Comment y répondre »
+// (même jour, Jules : « enlève-le »).
 
 export const heureCourte = (s) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}` : "");
 
@@ -87,12 +88,6 @@ export function Explication({ m, qui, debut, onResume }) {
         <div className="flex flex-col gap-1.5">
           <span className="text-[12.5px] text-ardoise">Ce que ça veut dire</span>
           <p className="m-0 text-[15px] leading-[1.6] text-encre">{m.lecture}</p>
-        </div>
-      )}
-      {m.reponse && (
-        <div className="flex flex-col gap-1.5">
-          <span className="text-[12.5px] text-ardoise">Comment y répondre</span>
-          <p className="m-0 text-[14px] leading-[1.6] text-craie">{m.reponse}</p>
         </div>
       )}
     </div>

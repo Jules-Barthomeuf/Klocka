@@ -90,7 +90,9 @@ import { monterVisibiliteIa } from './routes/visibilite-ia.js';
 import { monterLayer } from './routes/layer.js';
 import { monterSemaine } from './routes/semaine.js';
 import { monterSuiviTransactions } from './routes/suivi-transactions.js';
+import { monterPartiesCachees } from './routes/parties-cachees.js';
 import { monterPlancheVisio } from './routes/planche-visio.js';
+import { monterPlancheChoix } from './routes/planche-choix.js';
 import { monterObjectifs } from './routes/objectifs.js';
 import { monterQuestionsAppels } from './routes/questions-appels.js';
 import { monterAudience } from './routes/audience.js';
@@ -1446,7 +1448,9 @@ monterLayer(app);
 // La page Semaine (16 oct. 2026) : présences, passation, résumé de retour ; le tour du matin sur Render.
 monterSemaine(app);
 monterSuiviTransactions(app);
+monterPartiesCachees(app);
 monterPlancheVisio(app);
+monterPlancheChoix(app);
 monterObjectifs(app);
 // AK surveille le journal des appels et pose des questions (16 oct. 2026) ; un tour toutes les cinq minutes sur Render.
 monterQuestionsAppels(app);

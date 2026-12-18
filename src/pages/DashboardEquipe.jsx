@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRight, ChartNoAxesColumnIncreasing, Check, ChevronDown, ChevronUp, Contact, LayoutDashboard, Orbit, Users, X } from "lucide-react";
+import { ReglagesParties, usePartiesCachees } from "@/components/ReglagesParties";
 import { base44 } from "@/api/base44Client";
 import { createPageUrl } from "@/utils";
 import { ouvrirFiche } from "@/lib/fiche-dossier";
@@ -384,6 +385,7 @@ function ChoixQui({ qui, onQui }) {
 
 function Chiffres({ transactions, onDeal, qui }) {
   const navigate = useNavigate();
+  const { cachee } = usePartiesCachees();
   const { data: c } = useChiffresEquipe();
   const { data: tr, isLoading } = transactions;
   const t = tr?.configure !== false ? tr?.totaux : null;
@@ -410,23 +412,25 @@ function Chiffres({ transactions, onDeal, qui }) {
     // Le chiffre seul, sans la part qui va à l'acte (17 déc. 2026, Jules) ; le graphique de chaque case sur sa moitié droite,
     // jusqu'au bord, sur le mois glissant (30 jours, aujourd'hui à droite : plus de vide pour les jours à venir), cumulé pour
     // les fiches et les présentations.
-    { label: "Projets en cours", valeur: t ? dossiersVus.length : attente,
+    { id: "dashboard.case_projets", label: "Projets en cours", valeur: t ? dossiersVus.length : attente,
       aide: "Voir les projets en cours : leader, co-leader et deal", ouvrir: () => document.getElementById("projets-en-cours")?.scrollIntoView({ behavior: "smooth", block: "start" }), graphe: t ? enCoursGlissant(dossiersVus) : null },
     // La Mémoire plutôt que Statistiques (13 déc. 2026, Jules : « on va faire un truc de statistiques avancées de toute façon »).
-    { label: "Fiches reçues", valeur: fichesVues ? fichesVues.cette_semaine : "…", sous: "cette semaine", graphe: cumule(c?.fiches_mois?.[qui === "moi" ? "moi" : "equipe"]),
+    { id: "dashboard.case_fiches", label: "Fiches reçues", valeur: fichesVues ? fichesVues.cette_semaine : "…", sous: "cette semaine", graphe: cumule(c?.fiches_mois?.[qui === "moi" ? "moi" : "equipe"]),
       aide: "Les fiches reçues, dans la Mémoire", ouvrir: () => navigate(createPageUrl("MemoireKlocka")) },
-    { label: "Présentations", valeur: presVues ? presVues.fait : "…", sous: "cette semaine", graphe: cumule(c?.presentations_mois?.[qui === "moi" && presMoi ? "moi" : "equipe"]),
+    { id: "dashboard.case_presentations", label: "Présentations", valeur: presVues ? presVues.fait : "…", sous: "cette semaine", graphe: cumule(c?.presentations_mois?.[qui === "moi" && presMoi ? "moi" : "equipe"]),
       aide: "Les projets présentés depuis lundi : le chiffre de la semaine", ouvrir: () => navigate(createPageUrl("Objectifs")),
       reglage: qui === "moi" && presVues?.ajustable ? <Fleches fait={presVues.fait} /> : null },
   ];
   // La bande en haut, revenue le 17 déc. 2026 (Jules : « reviens à l'ancienne version : les chiffres en haut, le kanban
   // dessous, Nos clients en dessous ; c'est plus simple ») ; la colonne de cartes Moi / Équipe essayée le même jour est retirée.
+  // Les parties cachées par Jules à toute l'équipe (18 déc. 2026, components/ReglagesParties.jsx).
+  const visibles = cases.filter((x) => !cachee(x.id));
   return (
     <>
-      <Bande cases={cases} />
+      {visibles.length > 0 && <Bande cases={visibles} />}
       {/* Les projets en cours à même la page, sous la bande (18 déc. 2026, Jules : « le voir plus directement, il faut que ça
           se voie ») ; avant, dans une fenêtre au clic sur la case, qui y descend désormais. */}
-      {t && (
+      {t && !cachee("dashboard.projets_en_cours") && (
         <section id="projets-en-cours" aria-label="Les projets en cours" className="flex scroll-mt-6 flex-col gap-3">
           <div className="flex items-baseline justify-between gap-3">
             <h2 className="m-0 font-titre text-[17px] font-medium leading-6 text-encre">Projets en cours</h2>
@@ -834,11 +838,12 @@ export default function DashboardEquipe() {
   // Puis (16 déc. 2026, Jules : « le Dashboard, c'est le nouveau CRM de l'équipe ; Twenty, le back-end ») : Vue d'ensemble,
   // Statistiques, Clients, Agents ; la Ruche en dernier, sa place à trouver ; Appels sort du menu (Suivi > Appels le garde).
   // L'ordre du 17 déc. 2026 (Jules) : Vue d'ensemble, Clients, Agents, Statistiques, Ruche.
+  const { cachee } = usePartiesCachees();
   const VUES = [["", "Vue d'ensemble", LayoutDashboard],
     ["clients", "Clients", Users],
     ...(fermees.includes("Agents") ? [] : [["agents", "Agents", Contact]]),
     ...(fermees.includes("Statistiques") ? [] : [["statistiques", "Statistiques", ChartNoAxesColumnIncreasing]]),
-    ["ruche", "Ruche", Orbit]];
+    ["ruche", "Ruche", Orbit]].filter(([k]) => !k || !cachee(`vue.${k}`));
   const vue = VUES.some(([k]) => k === params.get("vue")) ? params.get("vue") : "";
   const ruche = vue === "ruche";
   const aller = (v) => setParams(v ? { vue: v } : {}, { replace: true });
@@ -888,10 +893,11 @@ export default function DashboardEquipe() {
       {vue === "clients" && <VueClients entete={entete} alignerSur='[aria-label="Les vues du Dashboard"]' activite={!fermees.includes("Monitoring")} onOuvrir={(c) => ouvrirFiche(c.cle, { nom: c.nom, crm: { objet: "clients", id: c.id }, onglet: "resume" })} />}
       {vue === "agents" && <Agents integre entete={entete} alignerSur='[aria-label="Les vues du Dashboard"]' />}
       {ruche ? <Ruche titre={titre} /> : vue ? null : <>
-        <div className="-mb-5 flex justify-end"><ChoixQui qui={qui} onQui={choisirQui} /></div>
+        {/* « Parties » (Jules seul) : cacher des parties à toute l'équipe (18 déc. 2026). */}
+        <div className="-mb-5 flex items-center justify-end gap-2"><ReglagesParties /><ChoixQui qui={qui} onQui={choisirQui} /></div>
         <Chiffres transactions={transactions} onDeal={setDeal} qui={qui} />
-        <Deals transactions={transactions} onDeal={setDeal} qui={qui} />
-        <NosClients />
+        {!cachee("dashboard.deals") && <Deals transactions={transactions} onDeal={setDeal} qui={qui} />}
+        {!cachee("dashboard.nos_clients") && <NosClients />}
       </>}
       {/* La fiche d'un client, ouverte d'un clic sur sa carte (sur l'onglet Stratégie). */}
       <FicheDossierHote />

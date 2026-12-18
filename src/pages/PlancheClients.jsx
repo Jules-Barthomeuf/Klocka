@@ -9,6 +9,7 @@ import { kEuros } from "@/lib/clients-commerces";
 import { montant } from "../../server/montants.js";
 import SuiviSimulateur, { useActiviteClients } from "@/pages/SuiviSimulateur";
 import { CarteRendezVous } from "@/components/crm/RendezVous";
+import { usePartiesCachees } from "@/components/ReglagesParties";
 
 // La planche de la vue Clients du Dashboard (17 déc. 2026, Jules) :
 //   - le titre « Dashboard » à gauche, le menu (Vue d'ensemble, Statistiques, Clients…) sur la même ligne, à droite ;
@@ -352,6 +353,7 @@ export function ColonneCollante({ children, largeur = "w-[380px]", gauche = fals
 }
 export function VueClients({ onOuvrir = () => {}, activite = true, alignerSur = null, entete = null }) {
   const { data, isLoading } = useQuery({ queryKey: ["dashboard-equipe-clients", "tous"], queryFn: () => base44.request("GET", "/api/dashboard-equipe/clients?tous=1"), staleTime: 30_000 });
+  const { cachee } = usePartiesCachees();
   const [groupe, setGroupe] = useState("en_cours");
   // Les cartes par défaut, et le choix gardé dans le navigateur, d'une visite à l'autre (17 déc. 2026, Jules : « si on va en
   // tableau, qu'on quitte et qu'on revient un jour après, c'est toujours en tableau »).
@@ -422,12 +424,13 @@ export function VueClients({ onOuvrir = () => {}, activite = true, alignerSur = 
         {/* Le trait, puis la colonne de droite, qui se ferme : le portefeuille, les nouveaux clients, l'activité de la semaine. */}
         {panneau && (
           <ColonneCollante alignerSur={alignerSur} defile>
-            <Portefeuille clients={tous} />
+            {/* Chaque carte se cache à toute l'équipe par « Parties » du Dashboard (18 déc. 2026, Jules). */}
+            {!cachee("clients.portefeuille") && <Portefeuille clients={tous} />}
             {/* Cette semaine sous le portefeuille, au-dessus des nouveaux clients (18 déc. 2026, Jules). */}
-            {activite && <Activite onOuvrir={() => setVoirActivite(true)} />}
-            <Nouveaux clients={tous} onOuvrir={onOuvrir} />
+            {activite && !cachee("clients.activite") && <Activite onOuvrir={() => setVoirActivite(true)} />}
+            {!cachee("clients.nouveaux") && <Nouveaux clients={tous} onOuvrir={onOuvrir} />}
             {/* Les rendez-vous et leurs transcriptions (17 déc. 2026, Jules), notes de Gemini comprises. */}
-            <CarteRendezVous />
+            {!cachee("clients.rendez_vous") && <CarteRendezVous />}
           </ColonneCollante>
         )}
       </div>

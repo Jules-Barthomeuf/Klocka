@@ -93,3 +93,10 @@ test("lèvres : on ne cherche que les mots de l'endroit", () => {
   assert.equal(bon.cle, 'dossiers');
   assert.equal(typeof bon.net, 'boolean');
 });
+
+test("lèvres : Ctrl tenue sans parler n'est pas un mot (c'est un clic au regard)", async () => {
+  const { boucheABouge } = await import('../src/lib/lecture-levres.js');
+  assert.equal(boucheABouge(dire('simulateur')), true);
+  assert.equal(boucheABouge(Array.from({ length: 20 }, () => Array.from({ length: 15 }, () => hasard() * 0.02))), false);
+  assert.equal(boucheABouge([]), false);
+});

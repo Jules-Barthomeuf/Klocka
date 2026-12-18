@@ -36,6 +36,9 @@ function cliquables() {
   });
 }
 
+/** Les cibles possibles du regard, avec leur rectangle (calculées à l'appui sur Ctrl, pas à chaque image). */
+export const rectsCliquables = () => cliquables().map((el) => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, el }; });
+
 /** « Ouvre » : l'élément cliquable le plus proche du point regardé (en pixels), entouré un instant puis cliqué. */
 export function ouvrirRegarde(point) {
   const rects = cliquables().map((el) => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, el }; });

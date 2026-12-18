@@ -6,54 +6,76 @@ import { useUser } from "@/components/providers/UserProvider";
 import { EN_APERCU } from "@/lib/apercu";
 import { pageDeChemin } from "@/lib/adresses";
 import { creerExecuteur } from "@/lib/actions-vocales";
-import { cliquerTexte, direALaVoix, faireGeste } from "@/lib/actions-camera";
+import { cliquerTexte, direALaVoix, faireGeste, halo, rectsCliquables } from "@/lib/actions-camera";
 import { RACCOURCIS_DEFAUT, catalogueCamera, contextesIci, motsIci, raccourciDe } from "@/lib/commandes-camera";
-import { MAX_EXEMPLES, MIN_EXEMPLES, exempleAGarder, reconnaitre } from "@/lib/lecture-levres";
-import { FIN_MS, creerSuiviLettres, normaliserTrace, reconnaitreLettre } from "@/lib/lettres-air";
-import { estimerRegard, pointMedian } from "@/lib/regard-ecran";
+import { MAX_EXEMPLES, MIN_EXEMPLES, boucheABouge, exempleAGarder, reconnaitre } from "@/lib/lecture-levres";
+import { FIN_MS, estUneLettre, normaliserTrace, reconnaitreLettre } from "@/lib/lettres-air";
+import { REGARD_VERSION, cibleProche, creerFiltreRegard, regardAvecClics, estimerRegard, mesuresRecentes, pointMedian, regardRegle, rayonDuRegard, pointAvecTete, teteDe } from "@/lib/regard-ecran";
 import { creerCapteur, ecrireLevres, lireLevres, useCtrlTenue } from "@/lib/levres-camera";
 import { createPageUrl } from "@/utils";
 
 // La caméra dans toute l'app (18 déc. 2026, Jules : « naviguer, faire des tâches, en silence, à la vitesse de nos
-// pensées »). Allumée depuis la page Lèvres.
-// - Les lèvres : Ctrl tenue seule, on dit sans le son ; Ctrl lâchée, le mot lu (parmi ceux qui ont du sens ici) est
-//   fait. « Ouvre » ouvre ce qu'on regarde. Un mot bien lu devient un exemple de plus ; « Pas ça » le retire.
-// - Les lettres dans l'air : l'index levé seul dessine ; « M » puis « N » ouvre MyNotary, « G » puis « M » Gmail.
+// pensées »). Allumée depuis la page Lèvres. Tout passe par Ctrl :
+// - Le regard (Jules, même jour : « le plus utile : on appuie sur Ctrl pour cliquer sur ce qu'on regarde ») : à l'appui,
+//   ce qu'on regarde s'entoure (et suit le regard) ; au lâcher, c'est cliqué. La caméra reste allumée pour connaître le
+//   regard à l'instant de l'appui, et chaque clic de souris affine le réglage (on regarde ce qu'on clique).
+// - Les lèvres : Ctrl tenue, on dit sans le son ; si la bouche a bougé, le mot lu (parmi ceux qui ont du sens ici) est
+//   fait. Un mot bien lu devient un exemple de plus ; « Pas ça » le retire.
+// - Les lettres dans l'air : Ctrl tenue, on trace lentement avec l'index, on lâche ; « M » puis « N » ouvre MyNotary.
+// Au lâcher : un tracé de la main est une lettre, une bouche qui a bougé est un mot, sinon c'est le clic au regard.
 // Dans le doute, rien n'est fait. Option reste à la voix.
 
-const REPOS_MS = 2 * 60 * 1000; // sans les lettres, la caméra s'éteint après deux minutes sans Ctrl
+const REPOS_MS = 2 * 60 * 1000; // sans le regard, la caméra s'éteint après deux minutes sans Ctrl
 const MAX_TRACES = 8;
+const BULLE_APRES_MS = 300; // la bulle « Je vous lis » n'apparaît que si Ctrl est tenue (pas pour un clic au regard)
+const REFAIRE_TOUS = 5; // le réglage du regard est refait tous les 5 clics de souris
 
 export default function LecteurLevres() {
   const user = useUser();
-  const [modes, setModes] = useState(() => { const d = lireLevres(); return { levres: d.actif, lettres: d.lettresActif }; });
+  const lire = () => { const d = lireLevres(); return { levres: d.actif, lettres: d.lettresActif, regard: d.regardActif }; };
+  const [modes, setModes] = useState(lire);
   useEffect(() => {
-    const relire = () => { const d = lireLevres(); setModes({ levres: d.actif, lettres: d.lettresActif }); };
+    const relire = () => setModes((m) => { const n = lire(); return n.levres === m.levres && n.lettres === m.lettres && n.regard === m.regard ? m : n; });
     window.addEventListener("klocka-levres", relire);
     window.addEventListener("storage", relire);
     return () => { window.removeEventListener("klocka-levres", relire); window.removeEventListener("storage", relire); };
   }, []);
-  if (EN_APERCU || user?.role !== "admin" || (!modes.levres && !modes.lettres)) return null;
-  // La caméra change de réglage quand les lettres s'allument ou s'éteignent : un nouveau lecteur.
-  return <Lecture key={modes.lettres ? "lettres" : "levres"} levres={modes.levres} lettres={modes.lettres} />;
+  if (EN_APERCU || user?.role !== "admin" || (!modes.levres && !modes.lettres && !modes.regard)) return null;
+  // La caméra change de réglage quand les lettres ou le regard s'allument : un nouveau lecteur.
+  return <Lecture key={`${modes.lettres}-${modes.regard}`} levres={modes.levres} lettres={modes.lettres} regard={modes.regard} />;
 }
 
-function Lecture({ levres, lettres }) {
+function Lecture({ levres, lettres, regard }) {
   const user = useUser();
   const navigate = useNavigate();
   const { pathname, search } = useLocation();
   const ici = useRef({ pathname, search });
   ici.current = { pathname, search };
   const [bulle, setBulle] = useState(null); // { texte, lit, pasCa }
+  const [lettresDites, setLettresDites] = useState("");
   const capteur = useRef(null);
   const repos = useRef(null);
   const effacer = useRef(null);
   const tenue = useRef(false);
-  const point = useRef(null); // le rond du regard pendant que Ctrl est tenue
+  const rond = useRef(null); // le rond du regard pendant que Ctrl est tenue
+  const cadreCible = useRef(null); // le contour de ce qui sera cliqué
   const trace = useRef(null); // le tracé du doigt
-  const ecrit = useRef({ lettres: "", traits: 0, dernierA: 0, attente: null });
-  const suivi = useRef(creerSuiviLettres());
-  const [lettresDites, setLettresDites] = useState("");
+  const ecrit = useRef({ lettres: "", attente: null });
+  // Le regard : le modèle (relu quand il change, pas à chaque image), les mesures et les points récents, les cibles.
+  const g = useRef({ modele: null, filtre: creerFiltreRegard(), mesures: [], rects: [], cible: null, nouveaux: [], bulle: null });
+
+  useEffect(() => {
+    const relire = () => {
+      const r = lireLevres().regard;
+      const modele = regardRegle(r) ? r.modele : null;
+      if (modele === g.current.modele) return;
+      g.current.modele = modele;
+      g.current.filtre = creerFiltreRegard({ rayon: rayonDuRegard(r) });
+    };
+    relire();
+    window.addEventListener("klocka-levres", relire);
+    return () => window.removeEventListener("klocka-levres", relire);
+  }, []);
 
   const executeur = useRef(null);
   executeur.current ??= creerExecuteur({
@@ -73,6 +95,49 @@ function Lecture({ levres, lettres }) {
     effacer.current = setTimeout(() => setBulle(null), pasCa ? 5000 : duree);
   };
 
+  // Le point regardé maintenant (lissé), en pixels, ou null.
+  const regardIci = () => {
+    const p = g.current.filtre.point();
+    return p && { x: p.x * window.innerWidth, y: p.y * window.innerHeight };
+  };
+  // Pendant que Ctrl est tenue (méthode de Talon) : les yeux posent l'ancre à l'appui, puis la tête ajuste. Si le
+  // regard se pose franchement ailleurs (plus de 200 px), l'ancre y saute et la tête repart de là.
+  const suivreCible = () => {
+    const s = g.current;
+    const oeil = regardIci();
+    const el = rond.current, c = cadreCible.current;
+    if (!el || !c) return;
+    if (!oeil) { el.style.opacity = "0"; c.style.opacity = "0"; s.cible = null; return; }
+    if (!s.ancre || Math.hypot(oeil.x - s.ancre.x, oeil.y - s.ancre.y) > 200) { s.ancre = oeil; s.tete0 = s.tete; }
+    const p = pointAvecTete(s.ancre, s.tete0, s.tete);
+    el.style.opacity = "1";
+    el.style.transform = `translate(${p.x - 10}px, ${p.y - 10}px)`;
+    const cible = cibleProche(p, g.current.rects, 140);
+    g.current.cible = cible?.el || null;
+    if (!cible) { c.style.opacity = "0"; return; }
+    Object.assign(c.style, { opacity: "1", left: `${cible.x - 4}px`, top: `${cible.y - 4}px`, width: `${cible.w + 8}px`, height: `${cible.h + 8}px` });
+  };
+  const cacherRegard = () => {
+    if (rond.current) rond.current.style.opacity = "0";
+    if (cadreCible.current) cadreCible.current.style.opacity = "0";
+  };
+
+  // Chaque image du visage : les mesures (gardées une seconde), le point estimé.
+  const surRegard = (f) => {
+    if (!f) return;
+    const t = performance.now();
+    const s = g.current;
+    s.mesures.push({ t, f });
+    // La tête, un peu lissée : elle ajuste le point pendant que Ctrl est tenue.
+    const tete = teteDe(f);
+    if (tete) s.tete = s.tete ? [s.tete[0] * 0.7 + tete[0] * 0.3, s.tete[1] * 0.7 + tete[1] * 0.3] : tete;
+    while (s.mesures.length && t - s.mesures[0].t > 1000) s.mesures.shift();
+    if (s.modele) {
+      s.filtre.pousser(estimerRegard(s.modele, f), t, window.innerWidth, window.innerHeight);
+    }
+    if (tenue.current && regard) suivreCible();
+  };
+
   // Une commande du catalogue, faite : la page ou le site par l'exécuteur de la voix, le reste ici.
   const faire = async (commande, { regards = [] } = {}) => {
     const a = commande.action;
@@ -81,52 +146,70 @@ function Lecture({ levres, lettres }) {
     if (a.type === "cliquer") return cliquerTexte(a.texte) ? null : `Je ne vois pas « ${a.texte} » ici.`;
     if (a.type === "dire") { direALaVoix(a.texte); return null; }
     if (a.type === "geste") {
-      const modele = lireLevres().regard?.modele;
+      const modele = g.current.modele;
       const p = modele ? pointMedian(regards.map((f) => estimerRegard(modele, f))) : null;
       return faireGeste(a.geste, { point: p && { x: p.x * window.innerWidth, y: p.y * window.innerHeight } });
     }
     return null;
   };
 
-  const ouvrirCamera = async () => {
-    if (capteur.current) return true;
-    const c = creerCapteur({
-      mains: lettres,
-      surRegard: (f) => {
-        const el = point.current;
-        const modele = lireLevres().regard?.modele;
-        if (!el || !tenue.current || !f || !modele) { if (el) el.style.opacity = "0"; return; }
-        const p = estimerRegard(modele, f);
-        el.style.opacity = "1";
-        el.style.transform = `translate(${p.x * window.innerWidth - 14}px, ${p.y * window.innerHeight - 14}px)`;
-      },
-      surMain: (m) => surMain(m),
-    });
-    try {
-      await c.ouvrir();
-      capteur.current = c;
-      return true;
-    } catch {
-      c.fermer();
-      montrer("La caméra ne s'ouvre pas : autorisez-la pour ce site.", { duree: 5000 });
-      return false;
-    }
+  const ouverture = useRef(null); // l'ouverture en cours (l'onglet et Ctrl peuvent la demander en même temps)
+  const ouvrirCamera = () => {
+    if (capteur.current) return Promise.resolve(true);
+    ouverture.current ??= (async () => {
+      const c = creerCapteur({ toujours: regard, cadence: 40, mains: lettres, surRegard, surMain: (tr) => dessinerTrace(tr) });
+      try {
+        await c.ouvrir();
+        if (ouverture.current === null) { c.fermer(); return false; } // fermée entre-temps
+        capteur.current = c;
+        return true;
+      } catch {
+        c.fermer();
+        montrer("La caméra ne s'ouvre pas : autorisez-la pour ce site.", { duree: 5000 });
+        return false;
+      } finally {
+        ouverture.current = null;
+      }
+    })();
+    return ouverture.current;
   };
-  const fermerCamera = () => { capteur.current?.fermer(); capteur.current = null; };
+  const fermerCamera = () => { ouverture.current = null; capteur.current?.fermer(); capteur.current = null; };
   const endormir = () => {
     clearTimeout(repos.current);
-    if (!lettres) repos.current = setTimeout(fermerCamera, REPOS_MS);
+    if (!regard) repos.current = setTimeout(fermerCamera, REPOS_MS);
   };
 
-  // Les lettres : la caméra reste ouverte tant que l'onglet est visible.
+  // Le regard : la caméra reste ouverte tant que l'onglet est visible (le regard doit être connu à l'appui). Pas sur la
+  // page Lèvres, qui a sa caméra.
+  const surLaPage = pathname === createPageUrl("Levres");
   useEffect(() => {
-    if (!lettres) return undefined;
+    if (!regard || surLaPage) return undefined;
     const voir = () => { if (document.visibilityState === "visible") ouvrirCamera(); else fermerCamera(); };
     voir();
     document.addEventListener("visibilitychange", voir);
-    return () => document.removeEventListener("visibilitychange", voir);
-  }, [lettres]);
-  useEffect(() => () => { clearTimeout(repos.current); clearTimeout(effacer.current); clearTimeout(ecrit.current.attente); fermerCamera(); }, []);
+    return () => { document.removeEventListener("visibilitychange", voir); fermerCamera(); };
+  }, [regard, surLaPage]);
+
+  // Chaque clic de souris est un point de réglage : on regardait ce qu'on a cliqué. Le réglage est refait tous les 5.
+  useEffect(() => {
+    if (!regard) return undefined;
+    const clic = (e) => {
+      if (!e.isTrusted || e.pointerType !== "mouse" || e.button !== 0 || e.target?.closest?.("[data-camera],[data-voix]")) return;
+      const f = mesuresRecentes(g.current.mesures, performance.now(), 200);
+      if (!f) return;
+      const s = g.current;
+      s.nouveaux.push({ f, x: e.clientX / window.innerWidth, y: e.clientY / window.innerHeight });
+      if (s.nouveaux.length < REFAIRE_TOUS) return;
+      const d = lireLevres();
+      const nouveaux = s.nouveaux;
+      s.nouveaux = [];
+      ecrireLevres({ regard: regardAvecClics(d.regard?.version === REGARD_VERSION ? d.regard : null, nouveaux) });
+    };
+    window.addEventListener("pointerdown", clic, true);
+    return () => window.removeEventListener("pointerdown", clic, true);
+  }, [regard]);
+
+  useEffect(() => () => { clearTimeout(repos.current); clearTimeout(effacer.current); clearTimeout(ecrit.current.attente); clearTimeout(g.current.bulle); fermerCamera(); }, []);
 
   // --- Les lettres dans l'air ---------------------------------------------------------------------------------------
   const finirMot = async (force = false) => {
@@ -137,36 +220,32 @@ function Lecture({ levres, lettres }) {
     const lu = e.lettres;
     e.lettres = "";
     setLettresDites("");
-    suivi.current.vider();
-    e.traits = 0;
     const cle = r.etat === "exact" || (force && r.cle) ? r.cle : null;
     const commande = cle && catalogueCamera(d.phrases).find((c) => c.cle === cle);
     if (!commande) { if (lu) montrer(`${lu.split("").join(" ")} : aucun raccourci.`); return; }
     montrer((await faire(commande)) || `${lu.split("").join(" ")} : ${commande.mot}`);
   };
-  function surMain(m) {
-    const s = suivi.current;
-    const { traits } = s.pousser(m.vue ? m : { t: m.t, x: 0, y: 0, crayon: false });
-    dessinerTrace(s.enCours);
+  // Une lettre tracée, Ctrl lâchée : ajoutée au mot ; le raccourci complet est fait aussitôt, sinon on attend l'appui
+  // suivant (FIN_MS), puis on fait ce qu'on a.
+  const lireLettre = (tr) => {
     const e = ecrit.current;
-    if (traits.length > e.traits) {
-      const nouveau = traits[traits.length - 1];
-      e.traits = traits.length;
-      const d = lireLevres();
-      const l = reconnaitreLettre(nouveau, d.lettres);
-      if (!l.lettre) { montrer(l.raison === "aucune lettre apprise" ? "Apprenez d'abord vos lettres, sur la page Lèvres." : "Lettre pas comprise."); e.lettres = ""; setLettresDites(""); s.vider(); e.traits = 0; return; }
-      // Bien lue sans hésiter : un tracé de plus pour cette lettre (apprentissage en route).
-      if (l.net) ecrireLevres({ lettres: { ...d.lettres, [l.lettre]: [...(d.lettres[l.lettre] || []), normaliserTrace(nouveau)].slice(-MAX_TRACES) } });
-      e.lettres += l.lettre;
-      setLettresDites(e.lettres);
-      const r = raccourciDe(e.lettres, d.raccourcis || RACCOURCIS_DEFAUT);
-      if (r.etat === "exact") { finirMot(); return; }
-      if (r.etat === "inconnu") { finirMot(); return; }
-      // D'autres raccourcis commencent ainsi : on attend la lettre suivante, puis on fait ce qu'on a.
-      clearTimeout(e.attente);
-      e.attente = setTimeout(() => finirMot(true), FIN_MS);
+    clearTimeout(e.attente);
+    const d = lireLevres();
+    const l = reconnaitreLettre(tr, d.lettres);
+    if (!l.lettre) {
+      e.lettres = "";
+      setLettresDites("");
+      montrer(l.raison === "aucune lettre apprise" ? "Apprenez d'abord vos lettres, sur la page Lèvres." : "Lettre pas comprise : tracez lentement, en grand.");
+      return;
     }
-  }
+    if (l.net) ecrireLevres({ lettres: { ...d.lettres, [l.lettre]: [...(d.lettres[l.lettre] || []), normaliserTrace(tr)].slice(-MAX_TRACES) } });
+    e.lettres += l.lettre;
+    setLettresDites(e.lettres);
+    const r = raccourciDe(e.lettres, d.raccourcis || RACCOURCIS_DEFAUT);
+    if (r.etat !== "attendre") { finirMot(); return; }
+    montrer(`${e.lettres.split("").join(" ")}… Ctrl pour la lettre suivante.`, { duree: FIN_MS });
+    e.attente = setTimeout(() => finirMot(true), FIN_MS);
+  };
   function dessinerTrace(points) {
     const el = trace.current;
     if (!el) return;
@@ -178,49 +257,80 @@ function Lecture({ levres, lettres }) {
   }
 
   // --- Les lèvres -----------------------------------------------------------------------------------------------------
-  const surLaPage = pathname === createPageUrl("Levres");
+  const lireMot = async (images, regards) => {
+    if (!images.length) { montrer("Pas de visage vu : mettez-vous face à la caméra."); return; }
+    const d = lireLevres();
+    const catalogue = catalogueCamera(d.phrases);
+    const params = Object.fromEntries(new URLSearchParams(ici.current.search));
+    const candidats = motsIci(catalogue, contextesIci(pageDeChemin(ici.current.pathname), params), d.exemples, MIN_EXEMPLES);
+    const r = reconnaitre(images, d.exemples, undefined, candidats);
+    const commande = catalogue.find((c) => c.cle === r.cle);
+    const historique = [...d.historique, { reconnu: r.cle, meilleur: r.meilleur || null, raison: r.raison || null, distance: r.distance ?? null, ou: ici.current.pathname, t: Date.now() }].slice(-100);
+    if (!commande) {
+      ecrireLevres({ historique });
+      montrer(r.raison === "trop court" ? "Trop court : tenez Ctrl pendant tout le mot." : r.raison === "aucun mot appris" ? "Aucun mot appris pour cet endroit." : "Pas compris.");
+      return;
+    }
+    // Lu sans hésiter : un exemple de plus pour ce mot ; « Pas ça » le retire.
+    let pasCa = null;
+    if (r.net) {
+      const liste = [...(d.exemples[r.cle] || []), exempleAGarder(images)].slice(-MAX_EXEMPLES);
+      ecrireLevres({ historique, exemples: { ...d.exemples, [r.cle]: liste } });
+      pasCa = r.cle;
+    } else ecrireLevres({ historique });
+    const texte = await faire(commande, { regards });
+    montrer(texte || commande.mot, { pasCa });
+  };
+
+  // --- Le clic au regard ----------------------------------------------------------------------------------------------
+  const cliquerRegarde = () => {
+    if (!g.current.modele) {
+      const r = lireLevres().regard;
+      const n = (r?.version === REGARD_VERSION ? r.clics?.length || 0 : 0) + g.current.nouveaux.length;
+      montrer(n ? "Le regard apprend encore de vos clics : réglez-le sur la page Lèvres pour aller plus vite." : "Réglez d'abord le regard, sur la page Lèvres.", { duree: 4000 });
+      return;
+    }
+    const el = g.current.cible;
+    if (!el || !el.isConnected) { montrer("Rien à cliquer là où vous regardez."); return; }
+    halo(el.getBoundingClientRect());
+    el.click();
+  };
+
   useCtrlTenue({
-    actif: levres && !surLaPage,
+    actif: !surLaPage,
     debut: async () => {
       tenue.current = true;
       clearTimeout(effacer.current);
       endormir();
+      if (regard) { g.current.rects = rectsCliquables(); g.current.ancre = null; suivreCible(); }
       if (!capteur.current) {
         setBulle({ texte: "La caméra s'ouvre…", lit: false });
         if (!(await ouvrirCamera())) return;
-        if (!tenue.current) { montrer("Caméra prête : redites le mot."); return; }
+        if (!tenue.current) { montrer(regard ? "Caméra prête : appuyez de nouveau." : "Caméra prête : redites le mot."); return; }
+        setBulle(null);
       }
-      capteur.current.commencer();
-      setBulle({ texte: "Je lis vos lèvres…", lit: true });
+      if (levres || lettres) {
+        capteur.current.commencer();
+        dessinerTrace([]);
+        clearTimeout(g.current.bulle);
+        // Un clic au regard est bref : la bulle n'apparaît que si Ctrl reste tenue.
+        g.current.bulle = setTimeout(() => {
+          if (tenue.current) setBulle({ texte: levres && lettres ? "Je vous lis…" : lettres ? "Tracez la lettre…" : "Je lis vos lèvres…", lit: true });
+        }, regard ? BULLE_APRES_MS : 0);
+      }
     },
-    annule: () => { tenue.current = false; capteur.current?.annuler(); setBulle(null); },
+    annule: () => { tenue.current = false; clearTimeout(g.current.bulle); cacherRegard(); capteur.current?.annuler(); setBulle(null); },
     fin: async () => {
       tenue.current = false;
-      if (point.current) point.current.style.opacity = "0";
+      clearTimeout(g.current.bulle);
+      cacherRegard();
+      setBulle((b) => (b?.lit ? null : b));
       if (!capteur.current) return;
-      const { images, regards } = capteur.current.finir();
-      if (!images.length) { montrer("Pas de visage vu : mettez-vous face à la caméra."); return; }
-      const d = lireLevres();
-      const catalogue = catalogueCamera(d.phrases);
-      const params = Object.fromEntries(new URLSearchParams(ici.current.search));
-      const candidats = motsIci(catalogue, contextesIci(pageDeChemin(ici.current.pathname), params), d.exemples, MIN_EXEMPLES);
-      const r = reconnaitre(images, d.exemples, undefined, candidats);
-      const commande = catalogue.find((c) => c.cle === r.cle);
-      const historique = [...d.historique, { reconnu: r.cle, meilleur: r.meilleur || null, raison: r.raison || null, distance: r.distance ?? null, ou: ici.current.pathname, t: Date.now() }].slice(-100);
-      if (!commande) {
-        ecrireLevres({ historique });
-        montrer(r.raison === "trop court" ? "Trop court : tenez Ctrl pendant tout le mot." : r.raison === "aucun mot appris" ? "Aucun mot appris pour cet endroit." : "Pas compris.");
-        return;
-      }
-      // Lu sans hésiter : un exemple de plus pour ce mot ; « Pas ça » le retire.
-      let pasCa = null;
-      if (r.net) {
-        const liste = [...(d.exemples[r.cle] || []), exempleAGarder(images)].slice(-MAX_EXEMPLES);
-        ecrireLevres({ historique, exemples: { ...d.exemples, [r.cle]: liste } });
-        pasCa = r.cle;
-      } else ecrireLevres({ historique });
-      const texte = await faire(commande, { regards });
-      montrer(texte || commande.mot, { pasCa });
+      const { images, regards, trace: tr } = (levres || lettres) ? capteur.current.finir() : { images: [], regards: [], trace: [] };
+      if (lettres && estUneLettre(tr)) { lireLettre(tr); return; }
+      if (levres && (!regard || boucheABouge(images))) { await lireMot(images, regards); return; }
+      if (regard) { cliquerRegarde(); return; }
+      montrer("Pas de lettre vue : tracez lentement, en grand, l'index face à la caméra.");
     },
   });
 
@@ -236,8 +346,9 @@ function Lecture({ levres, lettres }) {
 
   return createPortal(
     <>
-      <div ref={point} data-camera aria-hidden className="pointer-events-none fixed left-0 top-0 z-[94] h-7 w-7 rounded-full border-2 border-menthe bg-menthe/20 opacity-0 transition-opacity" />
-      {lettres && (
+      <div ref={rond} data-camera aria-hidden className="pointer-events-none fixed left-0 top-0 z-[94] h-5 w-5 rounded-full border-2 border-menthe bg-menthe/20 opacity-0 transition-transform duration-150 ease-out" />
+      <div ref={cadreCible} data-camera aria-hidden className="pointer-events-none fixed z-[94] rounded-[12px] opacity-0 transition-[left,top,width,height] duration-150 ease-out" style={{ boxShadow: "0 0 0 2px rgb(var(--k-menthe-rgb))", left: 0, top: 0, width: 0, height: 0 }} />
+      {lettres && (bulle?.lit || lettresDites) && (
         <div data-camera aria-hidden className="pointer-events-none fixed bottom-4 right-4 z-[90] flex items-center gap-2">
           {lettresDites && <span className="k-verre rounded-full border border-bord-doux bg-panel px-3 py-1.5 text-[14px] tracking-[.3em] text-encre shadow-lg">{lettresDites}</span>}
           <svg viewBox="0 0 100 100" className="h-14 w-14">

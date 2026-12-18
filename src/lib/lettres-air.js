@@ -1,30 +1,22 @@
 // Les lettres dessinées dans l'air (18 déc. 2026, Jules : « dessiner un M avec un N : MyNotary ; un G et un M : Gmail »).
-// L'index levé seul (les autres doigts repliés) tient le crayon ; le baisser, ou s'arrêter un instant, finit la lettre.
-// Chaque lettre est apprise par la personne (3 tracés), puis un tracé se compare aux tracés appris, forme contre forme
-// (la méthode « $1 » : ré-échantillonner, mettre à l'échelle, comparer point à point). Pur ; testé par
-// server/lettres-air.test.js. La main est suivie par MediaPipe (src/lib/levres-camera.js).
+// Ctrl tenue, on trace lentement avec l'index, on lâche : c'est une lettre (Jules, même jour : la main suivie tout le
+// temps, ce n'était pas précis). « M » puis « N » : deux appuis. Chaque lettre est apprise par la personne (3 tracés),
+// puis un tracé se compare aux tracés appris, forme contre forme (la méthode « $1 » : ré-échantillonner, mettre à
+// l'échelle, comparer point à point). Pur ; testé par server/commandes-camera.test.js. La main est suivie par MediaPipe
+// (src/lib/levres-camera.js).
 
 export const POINTS_TRACE = 48;
 export const TRACES_PAR_LETTRE = 3;
 export const MIN_POINTS = 8; // moins : un geste, pas une lettre
 export const MARGE_LETTRE = 0.85;
-export const PAUSE_MS = 450; // immobile aussi longtemps, la lettre est finie
-export const FIN_MS = 1200; // sans nouvelle lettre aussi longtemps, le mot est fini
+export const FIN_MS = 2000; // sans nouvel appui aussi longtemps après une lettre, le mot est fini
+export const LONGUEUR_MIN = 0.12; // un tracé plus court (en largeur d'image) : la main n'a pas dessiné
 
-// Les 21 points de la main (MediaPipe) : poignet, et pour chaque doigt l'articulation du milieu et le bout.
-const POIGNET = 0;
-const DOIGTS = { index: [6, 8], majeur: [10, 12], annulaire: [14, 16], auriculaire: [18, 20] };
 const d2 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-
-/** Le crayon est baissé : l'index tendu, les trois autres doigts repliés. */
-export function crayonBaisse(main) {
-  if (!main || main.length < 21) return false;
-  const p = main[POIGNET];
-  const tendu = ([milieu, bout]) => d2(main[bout], p) > d2(main[milieu], p) * 1.15;
-  return tendu(DOIGTS.index) && !tendu(DOIGTS.majeur) && !tendu(DOIGTS.annulaire) && !tendu(DOIGTS.auriculaire);
-}
-
 const longueur = (pts) => pts.slice(1).reduce((s, p, i) => s + d2(p, pts[i]), 0);
+
+/** Ctrl lâchée : la main a-t-elle dessiné une lettre (assez de points, assez de chemin) ? Sinon, c'étaient les lèvres. */
+export const estUneLettre = (trace) => Array.isArray(trace) && trace.length >= MIN_POINTS && longueur(trace) >= LONGUEUR_MIN;
 
 /** Le tracé ré-échantillonné en n points également espacés. */
 export function reechantillonner(points, n = POINTS_TRACE) {
@@ -103,51 +95,4 @@ export function reconnaitreLettre(points, modeles = {}, seuil = seuilLettres(mod
   if (seuil !== null && a.d > seuil) return { ...res, lettre: null, raison: "trop loin de tout" };
   if (b && a.d > b.d * MARGE_LETTRE) return { ...res, lettre: null, raison: `hésite avec ${b.lettre}` };
   return { ...res, lettre: a.lettre, net: !b || a.d < b.d * 0.7 };
-}
-
-/**
- * Le suivi du doigt, image par image : { t, x, y, crayon } → les lettres finies. Une lettre finit quand le crayon se
- * lève ou quand le doigt reste immobile PAUSE_MS (on peut enchaîner « M » puis « N » sans baisser la main).
- * Rend { traits: [[points]…], fini } ; fini : plus rien depuis FIN_MS après au moins une lettre.
- */
-export function creerSuiviLettres() {
-  let courant = [];
-  let traits = [];
-  let immobileDepuis = null;
-  let dernierTrait = 0;
-  const finirTrait = (t) => {
-    if (courant.length >= MIN_POINTS && longueur(courant) > 0.04) { traits.push(courant); dernierTrait = t; }
-    courant = [];
-    immobileDepuis = null;
-  };
-  return {
-    pousser({ t, x, y, crayon }) {
-      if (!crayon) {
-        if (courant.length) finirTrait(t);
-      } else {
-        const avant = courant[courant.length - 1];
-        if (avant && d2(avant, { x, y }) < 0.006) {
-          immobileDepuis ??= t;
-          if (t - immobileDepuis >= PAUSE_MS && courant.length) finirTrait(t);
-        } else {
-          immobileDepuis = null;
-          courant.push({ x, y });
-          dernierTrait = t;
-        }
-      }
-      return { enCours: courant, traits };
-    },
-    /** Le mot est fini (rien depuis FIN_MS après au moins une lettre) : rend les traits et repart de zéro. */
-    finir(t, force = false) {
-      if (!force && (courant.length || !traits.length || t - dernierTrait < FIN_MS)) return null;
-      if (courant.length) finirTrait(t);
-      const tout = traits;
-      traits = [];
-      courant = [];
-      return tout.length ? tout : null;
-    },
-    get traits() { return traits; },
-    get enCours() { return courant; },
-    vider() { traits = []; courant = []; immobileDepuis = null; },
-  };
 }

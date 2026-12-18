@@ -1,12 +1,11 @@
 // La caméra de la lecture sur les lèvres (18 déc. 2026, Jules) : MediaPipe (Google, gratuit) lit le visage et la
 // main dans le navigateur, rien ne part sur un serveur ; seuls le moteur et les modèles se téléchargent, la première
-// fois qu'on s'en sert. Ctrl tenue seule = on enregistre la bouche (et le regard, pour « Ouvre ») ; la main, elle, est
-// suivie en continu quand les lettres dans l'air sont allumées. Les calculs sont dans lecture-levres.js, regard-ecran.js
-// et lettres-air.js.
+// fois qu'on s'en sert. Ctrl tenue seule = on enregistre la bouche, le regard (pour « Ouvre ») et, si les lettres sont
+// allumées, le bout de l'index (Jules, même jour : « j'appuie sur Ctrl, je trace lentement, je lâche » ; tout le temps
+// actif, ce n'était pas précis). Les calculs sont dans lecture-levres.js, regard-ecran.js et lettres-air.js.
 import { useEffect, useRef } from "react";
 import { traitsImage } from "./lecture-levres.js";
 import { traitsRegard } from "./regard-ecran.js";
-import { crayonBaisse } from "./lettres-air.js";
 
 const VERSION = "1.4.0"; // celle de package.json
 const MOTEUR = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VERSION}/wasm`;
@@ -14,7 +13,7 @@ const MODELE_VISAGE = "https://storage.googleapis.com/mediapipe-models/face_land
 const MODELE_MAIN = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
 const CLE = "klocka.levres";
 
-const VIDE = { actif: false, exemples: {}, essais: [], historique: [], phrases: [], regard: null, lettres: {}, raccourcis: null, lettresActif: false };
+const VIDE = { actif: false, exemples: {}, essais: [], historique: [], phrases: [], regard: null, lettres: {}, raccourcis: null, lettresActif: false, regardActif: false };
 
 /**
  * Ce qui est gardé dans ce navigateur : les exemples des mots, les essais, l'historique, les phrases de la personne, le
@@ -64,43 +63,44 @@ function chargerMain() {
 
 /**
  * La caméra et sa lecture.
- *   toujours : lire le visage même sans enregistrer (la page Lèvres : « visage vu », le réglage du regard) ;
- *   mains : suivre la main (les lettres dans l'air) ;
- *   surVisage(vu), surRegard(mesures | null) à chaque image du visage lue, surMain({ t, x, y, crayon, vue }).
- * Sinon, le visage n'est lu que pendant que Ctrl est tenue : rien ne tourne pour rien.
+ *   toujours : lire le visage même sans enregistrer, toutes les `cadence` ms (le regard doit être connu à l'instant
+ *   où Ctrl est appuyée ; la page Lèvres : « visage vu », le réglage) ;
+ *   mains : suivre aussi la main pendant que Ctrl est tenue (les lettres dans l'air) ;
+ *   surVisage(vu), surRegard(mesures | null) à chaque image du visage lue, surMain(tracé en cours) pendant un tracé.
+ * Sinon, rien n'est lu en dehors de Ctrl tenue : rien ne tourne pour rien.
  */
-export function creerCapteur({ toujours = false, mains = false, surVisage = null, surRegard = null, surMain = null } = {}) {
+export function creerCapteur({ toujours = false, cadence = 150, mains = false, surVisage = null, surRegard = null, surMain = null } = {}) {
   let video = null, flux = null, boucle = null, visagePret = null, mainPrete = null;
-  let derniereV = 0, derniereM = 0, sequence = null, regards = null, visage = null, mainVue = false;
+  let derniereV = 0, derniereM = 0, sequence = null, regards = null, trace = null, visage = null;
   const tour = () => {
     boucle = requestAnimationFrame(tour);
     if (!video || video.readyState < 2) return;
     const t = performance.now();
-    // Le visage : à chaque image pendant l'enregistrement, toutes les 150 ms sinon (si on le demande).
-    if (visagePret && (sequence || toujours) && t - derniereV >= (sequence ? 25 : 150)) {
+    // Le visage : à chaque image pendant l'enregistrement, toutes les `cadence` ms sinon (si on le demande).
+    if (visagePret && (sequence || toujours) && t - derniereV >= (sequence ? 25 : cadence)) {
       derniereV = t;
       let res = null;
       try { res = visagePret.detectForVideo(video, t); } catch { /* image ratée */ }
       const points = res?.faceLandmarks?.[0] || null;
       const vu = !!points;
       if (vu !== visage) { visage = vu; surVisage?.(vu); }
-      const f = points ? traitsRegard(points) : null;
+      const formes = points ? Object.fromEntries((res.faceBlendshapes?.[0]?.categories || []).map((c) => [c.categoryName, c.score])) : {};
+      // Les yeux fermés (un clignement) ne disent pas où l'on regarde : pas de regard pour cette image.
+      const cligne = ((formes.eyeBlinkLeft || 0) + (formes.eyeBlinkRight || 0)) / 2 > 0.55;
+      const f = points && !cligne ? traitsRegard(points) : null;
       surRegard?.(f);
       if (sequence && points) {
-        const formes = Object.fromEntries((res.faceBlendshapes?.[0]?.categories || []).map((c) => [c.categoryName, c.score]));
         sequence.push(traitsImage(formes, points));
         if (f) regards.push(f);
       }
     }
-    // La main : 30 fois par seconde quand elle est là, 8 fois sinon.
-    if (mainPrete && t - derniereM >= (mainVue ? 33 : 125)) {
+    // La main, pendant que Ctrl est tenue : le bout de l'index, comme dans un miroir (on dessine comme on se voit).
+    if (mainPrete && trace && t - derniereM >= 33) {
       derniereM = t;
       let res = null;
       try { res = mainPrete.detectForVideo(video, t + 0.5); } catch { /* image ratée */ }
       const main = res?.landmarks?.[0] || null;
-      mainVue = !!main;
-      // Le bout de l'index, comme dans un miroir : on dessine comme on se voit.
-      surMain?.(main ? { t, x: 1 - main[8].x, y: main[8].y, crayon: crayonBaisse(main), vue: true } : { t, vue: false, crayon: false });
+      if (main) { trace.push({ x: 1 - main[8].x, y: main[8].y }); surMain?.(trace); }
     }
   };
   return {
@@ -128,16 +128,18 @@ export function creerCapteur({ toujours = false, mains = false, surVisage = null
       flux?.getTracks().forEach((p) => p.stop());
       flux = null; video = null; sequence = null; regards = null; visage = null;
     },
-    commencer() { sequence = []; regards = []; },
-    /** Le mot fini : les images de la bouche, et les mesures du regard pendant le mot. */
-    finir() { const r = { images: sequence || [], regards: regards || [] }; sequence = null; regards = null; return r; },
-    annuler() { sequence = null; regards = null; },
+    // main : false pour ne lire que le visage (le réglage du regard veut toutes les images).
+    commencer({ main = true } = {}) { sequence = []; regards = []; trace = main && mainPrete ? [] : null; },
+    /** Ctrl lâchée : les images de la bouche, les mesures du regard, et le tracé du doigt (vide sans les lettres). */
+    finir() { const r = { images: sequence || [], regards: regards || [], trace: trace || [] }; sequence = null; regards = null; trace = null; return r; },
+    annuler() { sequence = null; regards = null; trace = null; },
   };
 }
 
 /**
- * Ctrl tenue seule : debut() à l'appui, fin() au lâcher (tenue au moins 250 ms), annule() si une autre touche, un clic
- * ou un changement de fenêtre s'en mêle (Ctrl+Tab, Ctrl+clic…). Les fonctions sont relues à chaque appel.
+ * Ctrl seule : debut() à l'appui, fin(durée en ms) au lâcher (un appui bref compte : il clique ce qu'on regarde),
+ * annule() si une autre touche, un clic ou un changement de fenêtre s'en mêle (Ctrl+Tab, Ctrl+clic…). Les fonctions
+ * sont relues à chaque appel.
  */
 export function useCtrlTenue({ actif, debut, fin, annule }) {
   const f = useRef({ debut, fin, annule });
@@ -162,8 +164,7 @@ export function useCtrlTenue({ actif, debut, fin, annule }) {
       if (ev.key !== "Control" || !appui) return;
       const tenue = Date.now() - appui;
       appui = null;
-      if (tenue < 250) f.current.annule?.("trop bref");
-      else f.current.fin?.();
+      f.current.fin?.(tenue);
     };
     const clic = () => stop("clic");
     const flou = () => stop("fenêtre");

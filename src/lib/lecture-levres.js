@@ -70,6 +70,17 @@ export function rogner(sequence = []) {
   return rel.slice(debut, fin + 1);
 }
 
+/**
+ * La bouche a-t-elle parlé pendant que Ctrl était tenue ? Sinon, Ctrl voulait cliquer ce qu'on regarde (18 déc. 2026,
+ * Jules). On mesure le plus grand écart à la première image, sur les formes de la bouche (0 à 1).
+ */
+export function boucheABouge(sequence = [], seuil = 0.18) {
+  const s = sequence.filter((x) => Array.isArray(x) && x.length);
+  if (s.length < MIN_IMAGES) return false;
+  const repos = s[0];
+  return Math.max(...s.map((x) => ecart(x.slice(0, 13), repos.slice(0, 13)))) >= seuil;
+}
+
 /** Distance entre deux mouvements (déformation temporelle : un mot dit plus vite ou plus lentement reste le même). */
 export function distanceDTW(a, b) {
   const n = a.length, m = b.length;

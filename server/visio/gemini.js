@@ -389,6 +389,7 @@ export function rendezVousOuvert(s) {
     invites: n.invites || [], accroche: n.accroche || null,
     resume_parties: n.resume?.length ? n.resume : (s.resume ? [{ titre: null, texte: s.resume }] : []),
     decisions: n.decisions || [], etapes: n.etapes || [], details: n.details || [], ressenti: s.ressenti || null, extrait: s.extrait || null,
+    moments: Array.isArray(s.moments) ? s.moments : null,
     repliques: (s.repliques || []).map((r) => ({ n: r.n, nom: nomDe(r), qui: r.qui === 'client' ? 'client' : 'equipe', texte: r.texte,
       s: Number.isFinite(r.s) ? r.s : (Number.isFinite(debut) && Date.parse(r.t) ? Math.max(0, Math.round((Date.parse(r.t) - debut) / 1000)) : null) })),
   };

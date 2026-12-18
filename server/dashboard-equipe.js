@@ -205,7 +205,12 @@ export function resumeSansIa(l) {
  * `appels` : les vrais appels ({ agent_id, par, le, issue, resume }) ; `carnet` : les agents de Klocka ({ id, nom, agence,
  * ville, emails, resume_fiche }) ; `moi` : un Set d'adresses. Rend { agents, fiches_moi }.
  */
-export function agentsDuCarnet({ fiches = [], appels = [], carnet = [], moi: moiBrut = new Set(), resumes = new Map(), communes = new Set(['sourcing@klocka.immo']) } = {}) {
+export function agentsDuCarnet({ fiches = [], appels = [], carnet: carnetBrut = [], moi: moiBrut = new Set(), resumes = new Map(), communes = new Set(['sourcing@klocka.immo']), retires = new Set() } = {}) {
+  // Les doublons (18 déc. 2026, Jules : « j'en ai deux qui sont les mêmes ; comment je fais ? ») : un agent fusionné dans un
+  // autre (AgentImmo.fusionne_dans) lui donne ses adresses, ses appels et ses fiches ; il n'a plus de ligne à lui.
+  const parIdBrut = new Map(carnetBrut.map((a) => [a.id, a]));
+  const cible = (a) => { let x = a; for (let i = 0; i < 6 && x?.fusionne_dans && parIdBrut.has(x.fusionne_dans); i += 1) x = parIdBrut.get(x.fusionne_dans); return x; };
+  const carnet = carnetBrut.filter((a) => !a.fusionne_dans || !parIdBrut.has(a.fusionne_dans));
   // La boîte commune n'est à personne (18 déc. 2026, Jules : « j'ai des agents qui ne sont pas à moi ») : une fiche lue dans
   // sourcing@ sans collègue qui l'y a transférée ne rend pas l'agent « à moi », même connecté sur cette boîte.
   const moi = new Set([...moiBrut].filter((e) => !communes.has(e)));
@@ -214,6 +219,15 @@ export function agentsDuCarnet({ fiches = [], appels = [], carnet = [], moi: moi
   const aMoi = (ref) => { const r = bas2(ref); return !r ? null : r.includes('@') ? moi.has(r) : prenoms.has(r.split(/\s+/)[0]); };
   const parMail = new Map();
   for (const a of carnet) for (const m of a.emails || []) if (m && !parMail.has(bas2(m))) parMail.set(bas2(m), a);
+  for (const a of carnetBrut) if (a.fusionne_dans) for (const m of a.emails || []) if (m && !parMail.has(bas2(m))) parMail.set(bas2(m), cible(a));
+  // Une fiche reçue d'une autre adresse retrouve l'agent du carnet au même nom (deux mots au moins, même agence ou sans).
+  const cleNom = (n) => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]+/g, ' ').trim();
+  const carnetParNom = new Map();
+  for (const a of carnet) { const k = cleNom(a.nom); if (k.split(' ').length >= 2) carnetParNom.set(k, carnetParNom.has(k) ? null : a); }
+  const parNomCarnet = (nom, agence) => {
+    const a = carnetParNom.get(cleNom(nom));
+    return a && (!a.agence || !agence || String(a.agence).toLowerCase() === String(agence).toLowerCase()) ? a : null;
+  };
   const lignes = new Map();
   const ligne = (cle, base) => { if (!lignes.has(cle)) lignes.set(cle, { fiches: 0, fiches_equipe: 0, appels: 0, appels_equipe: 0, dernier_envoi: null, dernier_envoi_equipe: null, villes_fiches: [], dernier_contact: null, dernier_par: null, resume_appel: null, ...base }); return lignes.get(cle); };
   const deCarnet = (a) => ligne(`agent:${a.id}`, { id: a.id, cle: `agent:${a.id}`, nom: titreNom(a.nom) || 'Agent', agence: titreNom(a.agence) || null, ville: titreNom(a.ville) || null, email: bas2((a.emails || [])[0]) || null, referent_a_moi: aMoi(a.referent) });
@@ -221,7 +235,7 @@ export function agentsDuCarnet({ fiches = [], appels = [], carnet = [], moi: moi
   for (const f of fiches) {
     const mail = bas2(f.agent_email);
     if (!mail && !titreNom(f.agent_nom)) continue;
-    const a = mail ? parMail.get(mail) : null;
+    const a = (mail ? parMail.get(mail) : null) || parNomCarnet(f.agent_nom, f.agence);
     const l = a ? deCarnet(a) : ligne(`mail:${mail || titreNom(f.agent_nom).toLowerCase()}`, { id: mail || titreNom(f.agent_nom), cle: null, nom: titreNom(f.agent_nom) || mail, agence: titreNom(f.agence) || null, ville: null, email: mail || null });
     if (!l.ville && f.ville) l.ville = titreNom(f.ville);
     l.fiches_equipe += 1;
@@ -233,7 +247,7 @@ export function agentsDuCarnet({ fiches = [], appels = [], carnet = [], moi: moi
       fichesMoi.push({ ...f, agent_cle: l.cle, agent_nom: l.nom });
     }
   }
-  const parId = new Map(carnet.map((a) => [a.id, a]));
+  const parId = new Map(carnetBrut.map((a) => [a.id, cible(a)]));
   for (const x of appels) {
     const a = parId.get(x.agent_id);
     if (!a) continue;
@@ -243,6 +257,26 @@ export function agentsDuCarnet({ fiches = [], appels = [], carnet = [], moi: moi
     if (mien) l.appels += 1;
     if (!l.dernier_contact || String(x.le) > l.dernier_contact) { l.dernier_contact = String(x.le); l.dernier_par = bas2(x.par) || null; if (x.resume) l.resume_appel = x.resume; }
   }
+  // Le même nom deux fois (deux fiches du carnet, ou une fiche reçue d'une autre adresse) : une seule ligne, celle du
+  // carnet d'abord, les chiffres additionnés ; « Fusionner » rend la chose durable (18 déc. 2026).
+  const parNom = new Map();
+  for (const [k, l] of [...lignes.entries()].sort(([, x], [, y]) => Number(!!y.cle) - Number(!!x.cle))) {
+    const n = String(l.nom || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]+/g, ' ').trim();
+    if (n.split(' ').length < 2) continue;
+    const g = parNom.get(n);
+    const memeAgence = !g || !g.agence || !l.agence || g.agence.toLowerCase() === l.agence.toLowerCase();
+    if (!g || !memeAgence) { if (!g) parNom.set(n, l); continue; }
+    for (const c of ['fiches', 'fiches_equipe', 'appels', 'appels_equipe']) g[c] += l[c];
+    for (const c of ['dernier_envoi', 'dernier_envoi_equipe', 'dernier_contact']) if (l[c] && (!g[c] || l[c] > g[c])) { g[c] = l[c]; if (c === 'dernier_contact') { g.dernier_par = l.dernier_par; g.resume_appel = l.resume_appel || g.resume_appel; } }
+    g.villes_fiches.push(...l.villes_fiches);
+    g.agence ||= l.agence; g.ville ||= l.ville; g.email ||= l.email;
+    if (g.referent_a_moi == null) g.referent_a_moi = l.referent_a_moi;
+    for (const f of fichesMoi) if ((f.agent_cle || null) === (l.cle || null) && f.agent_nom === l.nom) { f.agent_cle = g.cle; f.agent_nom = g.nom; }
+    lignes.delete(k);
+  }
+  // Retirés de la liste (18 déc. 2026) : ni supprimés ni oubliés, seulement plus montrés.
+  const retiresCarnet = new Set(carnetBrut.filter((a) => a.retire_le).map((a) => `agent:${a.id}`));
+  for (const [k, l] of lignes) if (retires.has(l.cle || `mail:${l.id}`) || retiresCarnet.has(l.cle)) lignes.delete(k);
   // À moi : son référent, quand il en a un ; sinon, comme avant, une fiche reçue par moi (ou un appel de moi, prospecté).
   const agents = [...lignes.values()].map(({ villes_fiches, dernier_envoi_equipe, referent_a_moi: ref, ...l }) => ({
     ...l,
@@ -250,6 +284,7 @@ export function agentsDuCarnet({ fiches = [], appels = [], carnet = [], moi: moi
     mes: ref == null ? l.fiches > 0 : ref && l.fiches_equipe > 0,
     prospecte: ref == null ? l.fiches === 0 && l.appels > 0 : ref && l.fiches_equipe === 0 && l.appels_equipe > 0,
     resume: resumes.get(l.cle) || l.resume_appel || resumeSansIa({ ...l, villes_fiches, dernier_envoi_equipe }),
+    ref: l.cle || `mail:${l.id}`,
   })).sort((x, y) => (y.mes - x.mes) || (y.prospecte - x.prospecte) || String(y.dernier_envoi || '').localeCompare(String(x.dernier_envoi || ''))
     || String(y.dernier_contact || '').localeCompare(String(x.dernier_contact || '')) || x.nom.localeCompare(y.nom, 'fr'));
   fichesMoi.sort((x, y) => String(y.jour).localeCompare(String(x.jour)));
@@ -276,8 +311,11 @@ export async function agentsDuDashboard({ user = null } = {}) {
   const appels = Records.list('AppelAgent').filter((x) => x.agent_id && !x.essai && appelReel(x));
   const carnet = Records.list('AgentImmo').filter((a) => !a.essai);
   const resumes = new Map(Records.list('FicheDossier').filter((f) => String(f.cle || '').startsWith('agent:') && String(f.resume || '').trim()).map((f) => [f.cle, String(f.resume).trim()]));
-  const r = agentsDuCarnet({ fiches, appels, carnet, moi, resumes });
-  return { ok: true, ...r, fiches_total: r.fiches_moi.length, fiches_moi: r.fiches_moi.slice(0, 60) };
+  const { Meta } = await import('./db.js');
+  let retires = new Set();
+  try { retires = new Set(JSON.parse(Meta.get('agents_retires') || '[]')); } catch { /* liste illisible : rien de retiré */ }
+  const r = agentsDuCarnet({ fiches, appels, carnet, moi, resumes, retires });
+  return { ok: true, ...r, fiches_total: r.fiches_moi.length, fiches_moi: r.fiches_moi.slice(0, 60), equipe: EQUIPE.map((m) => ({ prenom: m.prenom, email: m.email })) };
 }
 
 // Le plateau (qui travaille sur quoi, en direct) vit dans server/plateau.js depuis le 13 déc. 2026.
@@ -312,3 +350,72 @@ export async function ouvrirAgentSansFiche({ email = null, nom = null, agence = 
   return { ok: true, cle, nom: ligne.name || propre || mail, cree };
 }
 
+
+// Corriger la liste des agents (18 déc. 2026, Jules : « comment tu sais que Mes agents sont les bons agents de chacun ? ;
+// deux qui sont les mêmes, comment je fais ? »). Une ligne se nomme par `ref` : `agent:<id>` (le carnet) ou `mail:<adresse>`
+// (connu seulement par ses fiches). Rien n'est supprimé : une fusion se lit dans le carnet (fusionne_dans), un retrait se
+// défait.
+async function ficheDuCarnet(ref, { nom = null, agence = null, ville = null } = {}) {
+  const { Records } = await import('./db.js');
+  if (String(ref).startsWith('agent:')) return Records.get('AgentImmo', String(ref).slice(6));
+  if (!String(ref).startsWith('mail:')) return null;
+  const mail = bas2(String(ref).slice(5));
+  if (!mail.includes('@')) return null;
+  const deja = Records.list('AgentImmo').find((a) => (a.emails || []).some((m) => bas2(m) === mail));
+  if (deja) return deja;
+  const C = await import('./prospection/carnet.js');
+  return Records.create('AgentImmo', C.ficheDuCandidat({ nom: nom || mail, agence, ville, email: mail, source: 'Dashboard (correction)' }));
+}
+
+/** Deux lignes pour une même personne : `de` passe dans `vers` (adresses, téléphones ; ses appels et fiches suivent). */
+export async function fusionnerAgents({ de, vers, nom_de = null, nom_vers = null } = {}) {
+  const { Records } = await import('./db.js');
+  if (!de || !vers || de === vers) return { ok: false, error: 'Choisissez deux agents différents.' };
+  let b = await ficheDuCarnet(vers, { nom: nom_vers });
+  let a = await ficheDuCarnet(de, { nom: nom_de });
+  if (!b && a && String(vers).startsWith('mail:')) [a, b] = [null, a];
+  if (!b) return { ok: false, error: 'Agent introuvable.' };
+  if (String(de).startsWith('mail:') && (!a || a.id === b.id)) {
+    const mail = bas2(String(de).slice(5));
+    Records.update('AgentImmo', b.id, { emails: [...new Set([...(b.emails || []), mail])] });
+    return { ok: true, vers: `agent:${b.id}` };
+  }
+  if (!a || a.id === b.id) return { ok: false, error: 'Agent introuvable.' };
+  Records.update('AgentImmo', b.id, {
+    emails: [...new Set([...(b.emails || []), ...(a.emails || [])].map(bas2).filter(Boolean))],
+    telephones: [...new Set([...(b.telephones || []), ...(a.telephones || [])].filter(Boolean))],
+    agence: b.agence || a.agence || null, ville: b.ville || a.ville || null, referent: b.referent || a.referent || null,
+  });
+  Records.update('AgentImmo', a.id, { fusionne_dans: b.id, fusionne_le: new Date().toISOString() });
+  return { ok: true, vers: `agent:${b.id}` };
+}
+
+/** À qui est cet agent : son référent dans le carnet (un agent = un analyste). `email` vide : plus de référent. */
+export async function poserReferent({ ref, email = null, nom = null, agence = null, ville = null } = {}) {
+  const { Records } = await import('./db.js');
+  const { EQUIPE } = await import('./prospection/equipe.js');
+  const e = bas2(email);
+  if (e && !EQUIPE.some((m) => m.email === e)) return { ok: false, error: "Cette personne n'est pas dans l'équipe." };
+  const a = await ficheDuCarnet(ref, { nom, agence, ville });
+  if (!a) return { ok: false, error: 'Agent introuvable.' };
+  Records.update('AgentImmo', a.id, { referent: e || null });
+  return { ok: true, ref: `agent:${a.id}` };
+}
+
+/** Retirer une ligne de la liste (ou la remettre). */
+export async function retirerAgent({ ref, retire = true } = {}) {
+  const { Records, Meta } = await import('./db.js');
+  if (String(ref).startsWith('agent:')) {
+    const a = Records.get('AgentImmo', String(ref).slice(6));
+    if (!a) return { ok: false, error: 'Agent introuvable.' };
+    Records.update('AgentImmo', a.id, { retire_le: retire ? new Date().toISOString() : null });
+    return { ok: true };
+  }
+  if (!String(ref).startsWith('mail:')) return { ok: false, error: 'Agent introuvable.' };
+  let l = [];
+  try { l = JSON.parse(Meta.get('agents_retires') || '[]'); } catch { l = []; }
+  const s2 = new Set(l);
+  if (retire) s2.add(ref); else s2.delete(ref);
+  Meta.set('agents_retires', JSON.stringify([...s2]));
+  return { ok: true };
+}

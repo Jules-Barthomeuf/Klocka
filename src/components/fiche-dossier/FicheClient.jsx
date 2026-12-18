@@ -264,6 +264,7 @@ function FenetreProjetPresente({ cle, projet, onFermer }) {
     return () => window.removeEventListener("keydown", k);
   }, [onFermer]);
   const it = data?.interactions;
+  const [rdv, setRdv] = useState(null);
   const jour = (iso) => new Date(iso).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
   const heure = (iso) => new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
   return createPortal(
@@ -287,6 +288,18 @@ function FenetreProjetPresente({ cle, projet, onFermer }) {
               <>
                 <section className="flex flex-col gap-3">
                   <TitreChevron>Ce qu'il en a dit en visio</TitreChevron>
+                  {/* Le rendez-vous entier d'un clic (18 déc. 2026, Jules : « pas facile d'y accéder ; je veux voir le résumé à
+                      gauche et la transcription à droite ») : un bouton par visio où il en a parlé. */}
+                  {data.dits.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {[...new Map(data.dits.filter((d) => d.seance_id).map((d) => [d.seance_id, d])).values()].map((d) => (
+                        <button key={d.seance_id} type="button" onClick={() => setRdv(d.seance_id)}
+                          className="inline-flex h-9 items-center gap-1.5 rounded-full bg-encre px-4 text-[13.5px] text-fond transition-opacity hover:opacity-90">
+                          Ouvrir {d.sorte ? `la ${String(d.sorte).toLowerCase()}` : "le rendez-vous"}{d.le ? ` du ${new Date(d.le).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}` : ""}<ChevronRight className="h-3.5 w-3.5" />
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   {data.dits.length ? <div className="rounded-[18px] bg-carte p-4"><CeQuiSestDit dits={data.dits} /></div>
                     : <p className="m-0 text-[14px] leading-[1.55] text-ardoise">
                         {!data.visios ? "Aucune visio avec ce client : aucune transcription possible."
@@ -312,6 +325,7 @@ function FenetreProjetPresente({ cle, projet, onFermer }) {
             )}
         </div>
       </div>
+      {rdv && <FenetreRendezVous id={rdv} onFermer={() => setRdv(null)} />}
     </div>,
     document.body,
   );

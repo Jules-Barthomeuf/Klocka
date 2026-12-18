@@ -37,6 +37,15 @@ export function monterClientsEquipe(app) {
     if (!r.ok) return res.status(r.status || 400).json({ error: r.error });
     ok(res, r);
   }));
+  // Corriger Mes agents (18 déc. 2026, Jules) : fusionner deux lignes, dire à qui est un agent, retirer une ligne.
+  for (const [chemin, fn] of [['fusionner', 'fusionnerAgents'], ['referent', 'poserReferent'], ['retirer', 'retirerAgent']]) {
+    app.post(`/api/dashboard-equipe/agents/${chemin}`, wrap(async (req, res) => {
+      if (!admin(req, res)) return;
+      const r = await (await D())[fn](req.body || {});
+      if (!r.ok) return res.status(400).json({ error: r.error });
+      ok(res, r);
+    }));
+  }
   // La petite carte de France des clients (17 déc. 2026, Jules : « une carte de France avec où sont les clients, ce qu'ils
   // recherchent ») : leurs villes, placées par l'API Géo de l'État (gratuite, sans clé) et gardées (server/carte.js).
   app.get('/api/dashboard-equipe/clients-carte', wrap(async (req, res) => {

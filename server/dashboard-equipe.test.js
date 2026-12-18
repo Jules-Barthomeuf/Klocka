@@ -123,3 +123,29 @@ test('ouvrir un agent connu seulement par ses fiches : trouvé dans Twenty par s
   assert.deepEqual(crees[0], { name: 'Bob Roc', eMail: { primaryEmail: 'bob@y.fr', additionalEmails: [] }, entreprise: 'Roc Immo', fichesRecues: 3 });
   assert.equal((await ouvrirAgentSansFiche({ email: 'bob@y.fr' }, { T })).cree, false, 'pas deux fois');
 });
+
+test('agents : un agent fusionné passe dans l’autre, le même nom fait une ligne, un retiré disparaît', async () => {
+  const { agentsDuCarnet } = await import('./dashboard-equipe.js');
+  const moi = new Set(['jules.b@klocka.immo']);
+  const carnet = [
+    { id: 'a1', nom: 'Paul Durand', agence: 'Barnes', emails: ['p.durand@barnes.fr'] },
+    { id: 'a2', nom: 'P. Durand', agence: 'Barnes', emails: ['paul@gmail.com'], fusionne_dans: 'a1' },
+    { id: 'a3', nom: 'Marie Leroy', agence: 'Orpi', emails: ['m@orpi.fr'] },
+    { id: 'a4', nom: 'Luc Petit', emails: ['luc@x.fr'], retire_le: '2026-12-18' },
+  ];
+  const fiches = [
+    { id: 'f1', jour: '2026-12-10', qui: 'jules.b@klocka.immo', agent_email: 'paul@gmail.com', agent_nom: 'P. Durand' },
+    { id: 'f2', jour: '2026-12-11', qui: 'jules.b@klocka.immo', agent_email: 'marie.leroy@gmail.com', agent_nom: 'Marie Leroy' },
+    { id: 'f3', jour: '2026-12-12', qui: 'jules.b@klocka.immo', agent_email: 'luc@x.fr', agent_nom: 'Luc Petit' },
+    { id: 'f4', jour: '2026-12-12', qui: 'jules.b@klocka.immo', agent_email: 'inconnu@x.fr', agent_nom: 'Anne Roy' },
+  ];
+  const { agents } = agentsDuCarnet({ fiches, carnet, moi, retires: new Set(['mail:inconnu@x.fr']) });
+  const par = Object.fromEntries(agents.map((a) => [a.nom, a]));
+  assert.equal(par['Paul Durand'].fiches, 1);
+  assert.equal(par['P. Durand'], undefined);
+  assert.equal(par['Marie Leroy'].fiches, 1);
+  assert.equal(par['Marie Leroy'].cle, 'agent:a3');
+  assert.equal(agents.filter((a) => a.nom === 'Marie Leroy').length, 1);
+  assert.equal(par['Luc Petit'], undefined);
+  assert.equal(par['Anne Roy'], undefined);
+});

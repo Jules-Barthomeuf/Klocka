@@ -90,6 +90,13 @@ export function monterVisio(app) {
     try { (await import('../dashboard-equipe.js')).oublierClients(); } catch { /* la liste se relira dans deux minutes */ }
     ok(res, { rendez_vous: (await G()).vueRendezVous(r.seance), fiche });
   }));
+  // Les moments forts (18 déc. 2026, server/visio/moments-forts.js) : lus par Haiku à la première ouverture, une fois.
+  app.post('/api/rendez-vous/:id/moments', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const r = await (await import('../visio/moments-forts.js')).lireMomentsForts(req.params.id, user);
+    if (!r.ok) return res.status(404).json({ error: r.error });
+    ok(res, r);
+  }));
   app.get('/api/rendez-vous/:id', wrap(async (req, res) => {
     if (!equipe(req, res)) return;
     const { Records } = await import('../db.js');

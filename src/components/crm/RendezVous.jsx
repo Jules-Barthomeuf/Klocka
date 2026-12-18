@@ -5,6 +5,8 @@ import { ChevronRight, FileText, Loader2, Search, Upload, X } from "lucide-react
 import { base44 } from "@/api/base44Client";
 import { ouvrirFiche } from "@/lib/fiche-dossier";
 import { ouvrirGoogleDrive } from "@/components/ui/ajout-fichier";
+import { BarreMoments, Explication, ListeMoments, Pastille, useFlechesMoments } from "@/components/crm/MomentsForts";
+import { SORTES } from "@/lib/moments-forts";
 
 // Les rendez-vous de l'équipe dans Mes clients (17 déc. 2026, Jules : « un truc sur la plateforme pour avoir accès à
 // toutes les transcriptions des rendez-vous : le résumé d'une présentation, le projet immobilier… comme les notes de
@@ -237,16 +239,58 @@ function Partie({ titre, children }) {
   );
 }
 
+/** Pure : les répliques groupées, chaque moment fort (bornes [début, fin] dans la liste) en un seul bloc encadré. */
+function blocsDe(repliques, bornes) {
+  const out = [];
+  for (let k = 0; k < repliques.length; k++) {
+    const m = bornes.findIndex(([de]) => de === k);
+    if (m < 0) { const der = out[out.length - 1]; if (der && der.k < 0) der.lignes.push(repliques[k]); else out.push({ k: -1, lignes: [repliques[k]] }); continue; }
+    const fin = Math.max(k, bornes[m][1]);
+    out.push({ k: m, lignes: repliques.slice(k, fin + 1) });
+    k = fin;
+  }
+  return out;
+}
+
 /** Un rendez-vous ouvert, comme les notes de Gemini : à gauche les notes, à droite la transcription, chacune défile. */
 export function FenetreRendezVous({ id, onFermer, moment = null }) {
   const { data, isLoading, error } = useQuery({ queryKey: [...CLE, id], queryFn: () => base44.request("GET", `/api/rendez-vous/${id}`), staleTime: 60_000 });
+  const qc = useQueryClient();
   const [cherche, setCherche] = useState("");
+  // Le moment fort choisi (18 déc. 2026, version A de /PlancheMomentsForts) : son explication remplace le résumé.
+  const [actif, setActif] = useState(null);
+  const actifRef = useRef(null);
+  actifRef.current = actif;
   useEffect(() => {
-    const k = (e) => { if (e.key === "Escape") onFermer(); };
+    const k = (e) => { if (e.key !== "Escape") return; if (actifRef.current != null) setActif(null); else onFermer(); };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   }, [onFermer]);
   const r = data?.rendez_vous;
+  // Les moments forts : lus par Haiku à la première ouverture, une seule fois (server/visio/moments-forts.js).
+  const [lecture, setLecture] = useState(false);
+  const demande = useRef(false);
+  useEffect(() => {
+    if (!r || demande.current || Array.isArray(r.moments) || (r.repliques || []).length < 6) return;
+    demande.current = true;
+    setLecture(true);
+    base44.request("POST", `/api/rendez-vous/${id}/moments`)
+      .then((x) => { if (Array.isArray(x?.moments)) qc.setQueryData([...CLE, id], (d) => (d ? { ...d, rendez_vous: { ...d.rendez_vous, moments: x.moments } } : d)); })
+      .catch(() => {})
+      .finally(() => setLecture(false));
+  }, [r, id, qc]);
+  const moments = Array.isArray(r?.moments) ? r.moments : [];
+  useFlechesMoments(moments.length, setActif);
+  const place = new Map((r?.repliques || []).map((x, k) => [x.n, k]));
+  const bornes = moments.map((m) => [place.get(m.de) ?? -1, place.get(m.a) ?? place.get(m.de) ?? -1]);
+  const secondesDe = (m) => r?.repliques?.[place.get(m.de)]?.s;
+  const boite = useRef(null);
+  const blocRefs = useRef({});
+  useEffect(() => {
+    if (actif == null || !boite.current) return;
+    const el = blocRefs.current[actif];
+    if (el) boite.current.scrollTo({ top: el.offsetTop - boite.current.clientHeight / 3, behavior: "smooth" });
+  }, [actif]);
   const cle = r?.client_twenty_id ? `twenty:clients:${r.client_twenty_id}` : r?.client_id ? `client:${r.client_id}` : null;
   const motCherche = sansAccents(cherche.trim());
   const repliques = (r?.repliques || []).filter((x) => !motCherche || sansAccents(x.texte).includes(motCherche));
@@ -276,6 +320,8 @@ export function FenetreRendezVous({ id, onFermer, moment = null }) {
             <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1fr)] max-lg:grid-cols-1 max-lg:overflow-y-auto">
               {/* Les notes. */}
               <div className="flex min-h-0 flex-col gap-7 overflow-y-auto border-r border-trait px-6 py-5 max-lg:overflow-visible max-lg:border-r-0">
+                <BarreMoments nb={moments.length} i={actif} setI={setActif} lecture={lecture} />
+                {actif != null && moments[actif] ? <Explication m={moments[actif]} qui={r.client ? r.client.split(" ")[0] : null} debut={secondesDe(moments[actif])} onResume={() => setActif(null)} /> : <>
                 {r.extrait && <Retenu x={r.extrait} />}
                 <Partie titre="Résumé">
                   {r.accroche && <p className="m-0 text-[15px] leading-[1.55] text-encre">{r.accroche}</p>}
@@ -287,6 +333,7 @@ export function FenetreRendezVous({ id, onFermer, moment = null }) {
                   ))}
                   {!r.accroche && !r.resume_parties.length && <p className="m-0 text-[14px] text-brume">Pas de résumé pour ce rendez-vous.</p>}
                 </Partie>
+                {moments.length > 0 && <ListeMoments moments={moments} i={actif} setI={setActif} secondes={secondesDe} />}
                 {r.decisions.length > 0 && (
                   <Partie titre="Décisions">
                     <ul className="m-0 flex list-disc flex-col gap-1.5 pl-5 text-[14px] leading-[1.6] text-craie">{r.decisions.map((d, i) => <li key={i}>{d}</li>)}</ul>
@@ -307,6 +354,7 @@ export function FenetreRendezVous({ id, onFermer, moment = null }) {
                   </Partie>
                 )}
                 {r.ressenti && <Partie titre="Ressenti"><p className="m-0 text-[14px] leading-[1.6] text-craie">{r.ressenti}</p></Partie>}
+                </>}
               </div>
               {/* La transcription. */}
               <div className="flex min-h-0 flex-col max-lg:border-t max-lg:border-trait">
@@ -320,17 +368,29 @@ export function FenetreRendezVous({ id, onFermer, moment = null }) {
                     </label>
                   )}
                 </div>
-                <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-6 pb-6 pt-2 max-lg:overflow-visible">
+                <div ref={boite} className="relative flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-6 pb-6 pt-2 max-lg:overflow-visible">
                   {!r.repliques.length && <p className="m-0 text-[14px] text-brume">Pas de transcription gardée pour ce rendez-vous.</p>}
-                  {repliques.map((x) => (
-                    <div key={x.n} ref={x.n === vise ? viseRef : undefined} className={`flex flex-col gap-0.5 ${x.n === vise ? "-mx-3 rounded-[12px] bg-carte px-3 py-2" : ""}`}>
-                      <span className="flex items-baseline gap-2 text-[12.5px]">
-                        <span className={x.qui === "client" ? "text-encre" : "text-ardoise"}>{x.nom}</span>
-                        {Number.isFinite(x.s) && <span className="tabular-nums text-brume">{heure(x.s)}</span>}
-                      </span>
-                      <p className="m-0 text-[14px] leading-[1.55] text-craie">{x.texte}</p>
-                    </div>
-                  ))}
+                  {blocsDe(repliques, motCherche ? [] : bornes).map((b) => {
+                    const m = b.k >= 0 ? moments[b.k] : null;
+                    const so = m && (SORTES[m.sorte] || SORTES.question);
+                    const lignes = b.lignes.map((x, j) => (
+                      <div key={x.n} ref={x.n === vise ? viseRef : undefined} className={`flex flex-col gap-0.5 ${x.n === vise && !m ? "-mx-3 rounded-[12px] bg-carte px-3 py-2" : ""}`}>
+                        <span className="flex items-baseline gap-2 text-[12.5px]">
+                          <span className={x.qui === "client" ? "text-encre" : "text-ardoise"}>{x.nom}</span>
+                          {Number.isFinite(x.s) && <span className="tabular-nums text-brume">{heure(x.s)}</span>}
+                          {m && j === 0 && <span className="ml-auto"><Pastille sorte={m.sorte} petite /></span>}
+                        </span>
+                        <p className="m-0 text-[14px] leading-[1.55] text-craie">{x.texte}</p>
+                      </div>
+                    ));
+                    if (!m) return <React.Fragment key={`r${b.lignes[0].n}`}>{lignes}</React.Fragment>;
+                    return (
+                      <div key={`m${b.k}`} ref={(el) => { blocRefs.current[b.k] = el; }} onClick={() => setActif(b.k)}
+                        className={`-mx-3 flex cursor-pointer flex-col gap-3 rounded-[12px] px-3 py-2 transition-colors ${b.k === actif ? `${so.fond} ring-2 ${so.anneau}` : "ring-1 ring-trait hover:bg-carte"}`}>
+                        {lignes}
+                      </div>
+                    );
+                  })}
                   {r.repliques.length > 0 && !repliques.length && <p className="m-0 text-[14px] text-brume">Ce mot n'apparaît pas.</p>}
                 </div>
               </div>

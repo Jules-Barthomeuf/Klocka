@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/components/ui/avis";
-import { ChevronDown, ChevronRight, PanelRightClose, PanelRightOpen, Search } from "lucide-react";
+import { ChevronDown, ChevronRight, MoreHorizontal, PanelRightClose, PanelRightOpen, Search } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import FicheContact from "@/components/prospection/FicheContact";
 import { Filigrane } from "@/components/ui/Filigrane";
@@ -166,6 +166,82 @@ function CarteAgentDashboard({ a, onOuvrir, chiffre }) {
   );
 }
 
+/**
+ * Corriger la liste (18 déc. 2026, Jules : « comment tu sais que ce sont les bons agents de chacun ? on ne peut pas
+ * supprimer ; j'en ai deux qui sont les mêmes ») : les trois points du survol d'un agent. « À qui est-il ? » pose son
+ * référent (un agent = un analyste) ; « C'est le même que… » fusionne deux lignes en une (adresses, appels, fiches) ;
+ * « Retirer de la liste » le cache sans rien supprimer. Côté serveur : server/dashboard-equipe.js.
+ */
+function MenuAgent({ a, agents, equipe, className = "" }) {
+  const qc = useQueryClient();
+  const [ouvert, setOuvert] = useState(null); // null | "menu" | "qui" | "meme" | "retirer"
+  const [q, setQ] = useState("");
+  const [attente, setAttente] = useState(false);
+  const ref = React.useRef(null);
+  useEffect(() => {
+    if (!ouvert) return undefined;
+    const dehors = (e) => { if (ref.current && !ref.current.contains(e.target)) setOuvert(null); };
+    const echap = (e) => { if (e.key === "Escape") setOuvert(null); };
+    document.addEventListener("mousedown", dehors);
+    document.addEventListener("keydown", echap);
+    return () => { document.removeEventListener("mousedown", dehors); document.removeEventListener("keydown", echap); };
+  }, [ouvert]);
+  const faire = async (chemin, corps, message) => {
+    setAttente(true);
+    try {
+      await base44.request("POST", `/api/dashboard-equipe/agents/${chemin}`, { body: corps });
+      toast.success(message);
+      setOuvert(null);
+      qc.invalidateQueries({ queryKey: ["dashboard-equipe-agents"] });
+    } catch (e) { toast.error(e?.message || "Impossible."); } finally { setAttente(false); }
+  };
+  const infos = { nom: a.nom, agence: a.agence || null, ville: a.ville || null };
+  const mots = sansAccents(q).split(/\s+/).filter(Boolean);
+  const autres = mots.length ? agents.filter((x) => x.ref !== a.ref && mots.every((m) => sansAccents([x.nom, x.agence, x.email].filter(Boolean).join(" ")).includes(m))).slice(0, 6) : [];
+  const ligne = "flex w-full items-center rounded-[10px] px-3 py-2 text-left text-[13.5px] text-encre transition-colors hover:bg-ctl disabled:opacity-40";
+  return (
+    <div ref={ref} className={className} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+      <button type="button" onClick={() => setOuvert((o) => (o ? null : "menu"))} aria-label={`Corriger ${nomPropre(a.nom)}`} title="À qui, doublon, retirer"
+        className={`grid h-7 w-7 place-items-center rounded-full text-ardoise transition-opacity hover:bg-encre/[0.08] hover:text-encre focus-visible:opacity-100 max-md:opacity-100 ${ouvert ? "opacity-100" : "opacity-0 group-hover/agent:opacity-100"}`} style={{ background: "transparent" }}>
+        <MoreHorizontal className="h-4 w-4" />
+      </button>
+      {ouvert && (
+        <div className="absolute right-0 top-8 z-40 flex w-[260px] flex-col gap-1 rounded-[16px] border border-bord-doux bg-panel-solid p-2 shadow-[0_24px_60px_-18px_rgb(0_0_0/0.6)]">
+          {ouvert === "menu" && <>
+            <button type="button" className={ligne} style={{ background: "transparent" }} onClick={() => setOuvert("qui")}>À qui est cet agent ?</button>
+            <button type="button" className={ligne} style={{ background: "transparent" }} onClick={() => setOuvert("meme")}>C'est le même que…</button>
+            <button type="button" className={`${ligne} text-alerte`} style={{ background: "transparent" }} onClick={() => setOuvert("retirer")}>Retirer de la liste</button>
+          </>}
+          {ouvert === "qui" && <>
+            <span className="px-3 pb-1 pt-1 text-[12px] text-ardoise">Son analyste : il sera dans ses agents à lui seul.</span>
+            {(equipe || []).map((m) => <button key={m.email} type="button" disabled={attente} className={ligne} style={{ background: "transparent" }} onClick={() => faire("referent", { ref: a.ref, email: m.email, ...infos }, `${nomPropre(a.nom)} est à ${m.prenom}`)}>{m.prenom}</button>)}
+            <button type="button" disabled={attente} className={`${ligne} text-ardoise`} style={{ background: "transparent" }} onClick={() => faire("referent", { ref: a.ref, email: null, ...infos }, "Plus de référent : il suit ses fiches")}>Personne (suivre ses fiches)</button>
+          </>}
+          {ouvert === "meme" && <>
+            <span className="px-3 pb-1 pt-1 text-[12px] text-ardoise">L'autre fiche de la même personne : les deux n'en feront qu'une.</span>
+            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Son nom, son agence…" aria-label="Chercher l'autre agent"
+              className="mx-1 mb-1 h-8 rounded-full border border-trait bg-transparent px-3 text-[13px] text-encre outline-none placeholder:text-brume focus:border-bord-doux max-md:text-[16px]" />
+            {autres.map((x) => (
+              <button key={x.ref} type="button" disabled={attente} className={`${ligne} flex-col items-start`} style={{ background: "transparent" }}
+                onClick={() => faire("fusionner", { de: a.ref, vers: x.ref, nom_de: a.nom, nom_vers: x.nom }, `${nomPropre(a.nom)} et ${nomPropre(x.nom)} ne font plus qu'un`)}>
+                <span className="truncate">{nomPropre(x.nom)}</span><span className="truncate text-[12px] text-brume">{[x.agence, x.email].filter(Boolean).join(" · ")}</span>
+              </button>
+            ))}
+            {mots.length > 0 && !autres.length && <span className="px-3 py-1 text-[12.5px] text-brume">Personne à ce nom dans la liste.</span>}
+          </>}
+          {ouvert === "retirer" && <>
+            <span className="px-3 pb-1 pt-1 text-[12.5px] text-ardoise">Il ne sera plus dans la liste, pour toute l'équipe. Rien n'est supprimé.</span>
+            <div className="flex gap-1.5 px-1 pb-1">
+              <button type="button" disabled={attente} onClick={() => faire("retirer", { ref: a.ref, retire: true }, `${nomPropre(a.nom)} retiré de la liste`)} className="flex-1 rounded-full bg-alerte/15 px-3 py-1.5 text-[13px] text-alerte hover:bg-alerte/25 disabled:opacity-40">Retirer</button>
+              <button type="button" onClick={() => setOuvert(null)} className="flex-1 rounded-full px-3 py-1.5 text-[13px] text-ardoise hover:bg-ctl hover:text-encre" style={{ background: "transparent" }}>Annuler</button>
+            </div>
+          </>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ResumeAgents({ agents, fiches }) {
   const mes = agents.filter((a) => a.mes);
   const ligne = (mot, valeur) => (
@@ -284,7 +360,12 @@ function VueAgents({ alignerSur, entete }) {
           : !lignes.length ? <p className="m-0 py-6 text-[14px] text-ardoise">Aucun agent ici.</p>
           : vue === "cartes" ? (
             <div className={`grid items-start gap-x-3 gap-y-5 max-md:grid-cols-2 max-[480px]:grid-cols-1 ${panneau ? "grid-cols-4 max-2xl:grid-cols-3" : "grid-cols-5 max-2xl:grid-cols-4"}`}>
-              {vues.map((a) => <CarteAgentDashboard key={a.cle || a.id} a={a} chiffre={filtre === "tous" ? a.fiches_equipe : a.fiches} onOuvrir={() => ouvrir(a)} />)}
+              {vues.map((a) => (
+                <div key={a.ref || a.cle || a.id} className="group/agent relative min-w-0">
+                  <CarteAgentDashboard a={a} chiffre={filtre === "tous" ? a.fiches_equipe : a.fiches} onOuvrir={() => ouvrir(a)} />
+                  <MenuAgent a={a} agents={agents} equipe={data?.equipe} className="absolute right-2.5 top-[38px] z-20" />
+                </div>
+              ))}
             </div>
           ) : (
             <div className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -293,14 +374,15 @@ function VueAgents({ alignerSur, entete }) {
                   <span>Agent</span><span>Agence</span><span>Ville</span><span className="text-right">Fiches</span><span>Dernière fiche</span><span>Résumé</span>
                 </div>
                 {vues.map((a) => (
-                  <div key={a.cle || a.id} role="button" tabIndex={0} onClick={() => ouvrir(a)} onKeyDown={(e) => { if (e.key === "Enter") ouvrir(a); }} className="mt-2 grid cursor-pointer items-center gap-5 rounded-[16px] bg-ligne py-3 pl-3 pr-3 text-[15px] leading-[22px] text-encre transition-colors hover:bg-ligne-survol"
+                  <div key={a.ref || a.cle || a.id} role="button" tabIndex={0} onClick={() => ouvrir(a)} onKeyDown={(e) => { if (e.key === "Enter") ouvrir(a); }} className="group/agent mt-2 grid cursor-pointer items-center gap-5 rounded-[16px] bg-ligne py-3 pl-3 pr-3 text-[15px] leading-[22px] text-encre transition-colors hover:bg-ligne-survol"
                     style={{ gridTemplateColumns: GRILLE_AGENTS }}>
                     <span className="min-w-0 truncate">{nomPropre(a.nom)}</span>
                     <span className="min-w-0 truncate">{a.agence || ""}</span>
                     <span className="min-w-0 truncate text-ardoise">{a.ville || ""}</span>
                     <span className="text-right tabular-nums">{(filtre === "tous" ? a.fiches_equipe : a.fiches) || ""}</span>
                     <span className="whitespace-nowrap text-ardoise">{dateCourte(a.dernier_envoi)}</span>
-                    <span className="min-w-0 truncate text-[14px] text-ardoise" title={a.resume || ""}>{a.resume || ""}</span>
+                    <span className="flex min-w-0 items-center gap-2"><span className="min-w-0 flex-1 truncate text-[14px] text-ardoise" title={a.resume || ""}>{a.resume || ""}</span>
+                      <MenuAgent a={a} agents={agents} equipe={data?.equipe} className="relative flex-none" /></span>
                   </div>
                 ))}
               </div>

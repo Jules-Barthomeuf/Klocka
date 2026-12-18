@@ -31,3 +31,20 @@ test('sans rien : ni rendez-vous, ni projet, ni offre ; un budget connu ne s’e
   assert.deepEqual([o.lignes[0], o.lignes[2]], ['Aucun rendez-vous enregistré.', 'Pas d\'offre pour l\'instant.']);
   assert.equal(o.budget_estime, null);
 });
+
+test('etapeClient : où on en est, en un mot, pour le Kanban des clients', async () => {
+  const { etapeClient } = await import('./ou-on-en-est.js');
+  assert.equal(etapeClient({}).etape, 'nouveau');
+  assert.equal(etapeClient({ rdv: 2 }).etape, 'rdv');
+  const p = etapeClient({ rdv: 1, projets: [{ prix: 1_000_000 }, { prix: 2_000_000 }] });
+  assert.equal(p.etape, 'projet');
+  assert.equal(p.budget_estime, 1_500_000);
+  assert.equal(etapeClient({ projets: [{ prix: 1 }], budget: 900_000 }).budget_estime, null);
+  const o = etapeClient({ transactions: [{ statut: 'LOI en cours', bien: 'Nice', en_cours: true }] });
+  assert.equal(o.etape, 'offre');
+  assert.equal(o.offre, 'LOI en cours · Nice');
+  assert.equal(etapeClient({ transactions: [{ statut: 'Compromis', en_cours: true }] }).etape, 'compromis');
+  assert.equal(etapeClient({ transactions: [{ statut: 'Finalisée', finie: true }] }).etape, 'signe');
+  assert.equal(etapeClient({ groupe: 'signes' }).etape, 'signe');
+  assert.equal(etapeClient({ transactions: [{ statut: 'Avortée', arretee: true }], projets: [{ prix: 1 }] }).etape, 'projet');
+});

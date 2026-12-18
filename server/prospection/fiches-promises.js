@@ -1,72 +1,68 @@
 // Les fiches promises et pas reçues (18 déc. 2026, Jules : « à partir des appels qu'on a faits, tous les agents qui ont
 // promis une fiche, ou qui sont intéressés, qui ont dit "je vais regarder ce que j'ai et je vous envoie", et qui n'ont au
-// final rien envoyé : c'est eux qu'on va relancer »). Calculé à chaque lecture, sans IA et sans rien écrire :
-//   - la promesse vient des appels de toute l'équipe : la phrase de l'agent (résumé, phrases citées, transcription
-//     gardée) quand il dit qu'il envoie une fiche ou qu'il regarde ce qu'il a ; sinon, l'issue notée « A un bien
-//     intéressant », « Intéressé » ou « Veut d'abord un mail » le compte comme intéressé ;
+// final rien envoyé : c'est eux qu'on va relancer »). Calculé à chaque lecture, sans IA et sans rien écrire.
+// Revu le même jour (Jules : « c'est l'inverse : tu prends ceux à qui c'est nous qui avons promis le mail ; il faut que
+// ce soit eux qui disent "je vais regarder ce que j'ai et je vous envoie" ; demander un mail décrivant ce que Klocka
+// recherche, c'est normal, ça ne veut pas dire qu'il a des choses ») :
+//   - Promis : une phrase où c'est l'agent qui envoie une fiche, un dossier, un bien, ou qui va regarder ce qu'il a. Une
+//     phrase où l'équipe envoie (un mail, une présentation, nos critères, ce que Klocka recherche) ou où l'agent demande
+//     un mail ne compte jamais ;
+//   - Intéressé : l'appel a noté un bien qu'il a ou qu'il aura (issue « A un bien intéressant », ou un bien cité) ;
+//     demander un mail seul n'en fait pas un intéressé ;
 //   - la fiche reçue vient de la Mémoire (la même règle que le Dashboard : l'adresse ou le nom de l'agent sur le bien)
 //     et de la date de dernière fiche de sa fiche agent ;
 //   - reste sur la liste : sa dernière promesse n'a été suivie d'aucune fiche, et aucun appel plus récent ne l'a fermé
 //     (pas intéressé, que du résidentiel, mauvais numéro), ni « Ne plus appeler ».
 
 import { Records } from '../db.js';
-import { prenomDe } from './equipe.js';
+import { EQUIPE, prenomDe } from './equipe.js';
 import { derniereFicheDe } from './niveaux.js';
 
 const DIACRITIQUES = /[̀-ͯ]/g;
-const normer = (s) => String(s || '').toLowerCase().normalize('NFD').replace(DIACRITIQUES, '').replace(/[’'`]/g, ' ').replace(/\s+/g, ' ').trim();
+const normer = (s) => String(s || '').toLowerCase().normalize('NFD').replace(DIACRITIQUES, '').replace(/[’'`-]/g, ' ').replace(/\s+/g, ' ').trim();
 const nomCle = (s) => normer(s).replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 const jourDe = (iso) => (iso ? String(iso).slice(0, 10) : null);
 
-const ENVOI = '(envoie|envoi|envoies|enverrai|enverrais|envoierai|vais (vous |te |lui )?envoyer|transmets|transmettrai|vais (vous )?transmettre|fais passer|ferai passer|vais (vous )?faire passer|fais parvenir|ferai parvenir)';
-// Ce qu'un agent envoie ; jamais ce que l'équipe envoie (présentation, critères, un mail).
-const OBJET_FICHE = '(fiches?|dossiers?|biens?|infos|informations|elements|documents?|annonces?|photos|plans?|baux|bail|mandats?|affaires?|opportunites?)';
-const OBJET_LARGE = `(${OBJET_FICHE.slice(1, -1)}|tout|ca|cela|le tout|les details)`;
-const DE_L_EQUIPE = /\b(presentation|criteres|activite|notre mail|un mail|un sms|lien|invitation)\b/;
+const ENVOI = '(envoie|envoies|enverrai|enverrais|envoierai|vais (vous |te |lui )?envoyer|transmets|transmettrai|vais (vous )?transmettre|fais passer|ferai passer|vais (vous )?faire passer|fais parvenir|ferai parvenir|fais suivre|ferai suivre)';
+// Ce qu'un agent envoie : un bien et ses pièces ; jamais « tout ça » ni un mail, que l'équipe dit autant que lui.
+const OBJET = '(fiches?|dossiers?|biens?|annonces?|plaquettes?|photos|plans|baux|bail|locaux|local|murs|affaires?|opportunites?)';
+// Une phrase où c'est l'équipe qui envoie, ou l'agent qui demande un mail : jamais une promesse de sa part.
+const COTE_EQUIPE = /\b(presentation|criteres|notre activite|ce que (nous|klocka|on) (recherch|cherch)|ce qu on (recherch|cherch)|nos recherches|nos clients|vos criteres|envoyez moi|envoyez nous|m envoyer (un|vos|votre)|lui envoyer (un|nos|notre)|recevoir (un|nos|vos)|demande (un|qu on|a recevoir|d abord)|veut (d abord )?(un|recevoir)|souhaite (un|recevoir))\b/;
+const PRENOMS = [...new Set([...EQUIPE.map((m) => normer(m.prenom || String(m.email || '').split(/[.@]/)[0])), 'paul', 'hugo', 'klocka'].filter(Boolean))];
+const EQUIPE_ENVOIE = new RegExp(`\\b(${PRENOMS.join('|')})\\b.{0,40}\\b(envoi|envoy|enverr|transmet|promis|propose|fera parvenir)`);
 
 // Les motifs, sur une phrase sans accents. `strict` : ce qui reste sûr dans une transcription brute, où l'analyste parle
-// aussi (« je vais regarder ça » peut y être de lui).
+// aussi et où l'on ne sait pas qui dit quoi.
 const MOTIFS = [
-  { re: new RegExp(`\\b(je|on) (vous |te |lui )?(l |les |la |le )?${ENVOI}\\b(.{0,40})`), objet: OBJET_LARGE, strictObjet: OBJET_FICHE },
-  { re: new RegExp(`\\b${OBJET_FICHE}\\b.{0,30}\\ba (m |me |nous |vous |te )?(envoyer|transmettre|faire passer|faire parvenir)\\b`), strict: true },
-  { re: /\b(regarde|regarder|voir|verifie|verifier) (ce que j ai|ce qu on a|ce que nous avons|ce que j aurais|dans (mon|notre|nos|mes) (portefeuille|stock|mandats|fichier|biens))\b/, strict: true },
-  { re: /\b(je|on) (vais|va) (regarder|checker|verifier|fouiller|jeter un oeil)\b/ },
-  { re: new RegExp(`\\b(il|elle|l agent|l agente|l agence|ils|elles) (va|vont|doit|doivent|devrait|promet|a promis|propose|s engage|compte|prevoit|pense)( de| d| a)? (nous |vous |lui |m |me |nous les |nous la )?(envoyer|transmettre|faire passer|faire parvenir|adresser)\\b(.{0,40})`), objet: OBJET_LARGE },
-  { re: /\b(il|elle|l agent|l agente|l agence) (va|doit|a promis de|promet de|s engage a) (regarder|voir) (ce qu|dans|son|ses|leur|leurs)\b/ },
+  { re: new RegExp(`\\b(je|on) (vous |te |lui )?(l |les |la |le )?${ENVOI}\\b.{0,40}\\b${OBJET}\\b`), strict: true },
+  { re: new RegExp(`\\b${OBJET}\\b.{0,30}\\ba (m |me |nous |vous |te )?(envoyer|transmettre|faire passer|faire parvenir)\\b`), strict: true },
+  { re: /\b(regarde|regarder|voir|verifie|verifier|checke|checker) (ce que j ai|ce que j aurais|si j ai|si j aurais|dans (mon|mes) (portefeuille|stock|mandats|fichier|biens|base))\b(?!.{0,30}\b(clients?|acquereurs?|investisseurs?)\b)/, strict: true },
+  { re: new RegExp(`\\b(l agent|l agente|l agence|le mandataire|son interlocuteur|son interlocutrice|il|elle|ils|elles) (((va|vont|doit|doivent|devrait|promet|a promis|propose|s engage|compte|prevoit|pense)( de| d| a)? (nous |vous |lui |nous les |nous la |lui les |lui la )?(envoyer|transmettre|faire passer|faire parvenir|adresser))|((nous |vous |lui )?(les |la |le )?(enverra|enverront|transmettra|transmettront|envoie|envoient|fera parvenir|fera passer)))\\b.{0,40}\\b${OBJET}\\b`) },
+  { re: /\b(l agent|l agente|l agence|le mandataire|il|elle) (va|doit|compte|a promis de|promet de|propose de|s engage a|prevoit de)? ?(regarder|voir|verifier|checker|regardera|verifiera) (ce qu (il|elle|ils) a|ce qu (il|elle) aurait|s (il|elle) a|dans (son|ses|leur|leurs) (portefeuille|stock|mandats|fichier|biens))\b/ },
   { re: /\b(en attente (de |d )?(la |sa |ses |des )?fiches?|fiches? (promises?|a venir|attendues?))\b/, strict: true },
 ];
 
-/** Pure : la phrase d'une promesse de fiche dans un texte, ou null. `strict` pour une transcription brute. */
+/** Pure : la phrase où l'agent promet une fiche (ou de regarder ce qu'il a), ou null. `strict` pour une transcription brute. */
 export function phrasePromesse(texte, { strict = false } = {}) {
-  const phrases = String(texte || '').split(/(?<=[.!?…])\s+|\n+/).map((p) => p.trim()).filter(Boolean);
+  const phrases = String(texte || '').split(/(?<=[.!?…;])\s+|\n+/).map((p) => p.trim()).filter(Boolean);
   for (const p of phrases) {
-    const n = normer(p);
-    for (const m of MOTIFS) {
-      if (strict && !m.strict && !m.strictObjet) continue;
-      const r = n.match(m.re);
-      if (!r) continue;
-      if (m.objet) {
-        const suite = r[r.length - 1] || '';
-        const objet = strict && m.strictObjet ? m.strictObjet : m.objet;
-        if (!new RegExp(`\\b${objet}\\b`).test(suite)) continue;
-        const avantObjet = suite.split(new RegExp(`\\b${objet}\\b`))[0];
-        if (DE_L_EQUIPE.test(avantObjet)) continue;
-      }
-      return p.length > 260 ? `${p.slice(0, 257)}…` : p;
-    }
+    // Membre par membre (« elle a des fiches à m'envoyer, elle veut un mail » : la première moitié est une promesse).
+    const membres = normer(p).split(/\s*[,:]\s*|\s+mais\s+/);
+    const tenue = membres.some((n) => !COTE_EQUIPE.test(n) && !EQUIPE_ENVOIE.test(n) && MOTIFS.some((m) => (!strict || m.strict) && m.re.test(n)));
+    if (tenue) return p.length > 260 ? `${p.slice(0, 257)}…` : p;
   }
   return null;
 }
 
-const INTERESSE = new Set(['a_des_murs', 'interesse', 'veut_mail']);
 const FERME = new Set(['pas_interesse', 'residentiel', 'invalide']);
 const LIBELLE_ISSUE = { a_des_murs: 'A un bien intéressant', interesse: 'Intéressé', veut_mail: 'Veut d\'abord un mail' };
 
 /** Pure : ce qu'un appel dit d'une fiche à venir : { genre: 'promis' | 'interesse', phrase } ou null. */
 export function promesseDe(x) {
-  if (!x) return null;
+  if (!x || FERME.has(x.issue)) return null;
   const c = x.citations && typeof x.citations === 'object' ? x.citations : {};
-  const sources = [c.prochaine_etape, x.resume, x.passe, c.biens, c.mandat, ...Object.values(c).filter((v) => typeof v === 'string'), x.notes];
+  // Ses mots d'abord (les phrases citées), puis le résumé, puis la transcription.
+  const sources = [c.prochaine_etape, c.biens, c.mandat, c.date, ...Object.values(c).filter((v) => typeof v === 'string'), x.resume, x.passe];
   for (const s of sources) {
     const phrase = typeof s === 'string' ? phrasePromesse(s) : null;
     if (phrase) return { genre: 'promis', phrase };
@@ -74,7 +70,12 @@ export function promesseDe(x) {
   const brute = x.transcription_gardee || x.transcription || x.recit;
   const phrase = typeof brute === 'string' ? phrasePromesse(brute.slice(0, 60000), { strict: true }) : null;
   if (phrase) return { genre: 'promis', phrase };
-  if (INTERESSE.has(x.issue)) return { genre: 'interesse', phrase: String(x.resume || c.prochaine_etape || '').trim().slice(0, 260) || LIBELLE_ISSUE[x.issue] };
+  // Intéressé : il a (ou aura) un bien, dit pendant l'appel. Demander un mail seul ne suffit pas.
+  const biens = (Array.isArray(x.biens) ? x.biens : []).map((b) => (typeof b === 'string' ? b : b?.titre || b?.description || '')).filter((b) => String(b).trim());
+  if (x.issue === 'a_des_murs' || biens.length) {
+    const dit = typeof c.biens === 'string' && c.biens.trim() ? c.biens.trim() : biens[0] || String(x.resume || '').trim();
+    return { genre: 'interesse', phrase: String(dit).slice(0, 260) || LIBELLE_ISSUE[x.issue] || 'A un bien' };
+  }
   return null;
 }
 

@@ -239,7 +239,7 @@ export function lancerRattrapageUneFois() {
 
 // Relier après coup les rendez-vous restés sans client (18 déc. 2026, Jules : « plein de clients pas remplis
 // complètement » ; 39 rendez-vous reliés sur 300) : une fois, en ligne, sans IA. Leur lecture par Haiku (ce qui remplit
-// la fiche) attend l'accord de Jules : rien ne la lance ici.
+// la fiche) : accord de Jules le 18 déc. (plafond 3 $), voir lancerLectureDesReliesUneFois.
 export const CLE_RELIER = 'rendez-vous.relier_18dec';
 
 export function lancerRelienceUneFois() {
@@ -250,5 +250,19 @@ export function lancerRelienceUneFois() {
       .then(({ relies, restes }) => { Meta.set(CLE_RELIER, JSON.stringify({ relies, restes, fini_le: new Date().toISOString() })); console.log('[rendez-vous] reliés', JSON.stringify({ relies, restes })); })
       .catch((e) => console.error('[rendez-vous] reliés', e?.message || e));
   }, 45_000);
+  return true;
+}
+
+// La lecture par Haiku des rendez-vous reliés le 18 déc. (41 en ligne), une fois, plafond 3 $ : accord de Jules le
+// 18 déc. 2026 (« Vas-y »). Même rattrapage que le 17 : seuls les reliés pas encore lus.
+const CLE_LECTURE_RELIES = 'rendez-vous.lecture_relies_18dec';
+export function lancerLectureDesReliesUneFois() {
+  if (process.env.NODE_TEST_CONTEXT || !process.env.RENDER || Meta.get(CLE_LECTURE_RELIES)) return false;
+  Meta.set(CLE_LECTURE_RELIES, JSON.stringify({ lance_le: new Date().toISOString() }));
+  setTimeout(() => {
+    rattraper({ plafond: 3 })
+      .then((r) => { Meta.set(CLE_LECTURE_RELIES, JSON.stringify({ ...r, fini_le: new Date().toISOString() })); console.log('[rendez-vous] lecture des reliés', JSON.stringify(r)); })
+      .catch((e) => console.error('[rendez-vous] lecture des reliés', e?.message || e));
+  }, 90_000);
   return true;
 }

@@ -320,7 +320,8 @@ function Page() {
                   <p className="m-0 mt-1 text-[13.5px] leading-[1.55] text-ardoise">
                     Regardez un bouton, une ligne ou un onglet et tenez Ctrl : ce que vous regardez s'entoure. S'il est à côté,
                     bougez un tout petit peu la tête vers la bonne cible (comme pour la montrer du nez) : le contour la suit.
-                    Lâchez, c'est cliqué. Les yeux approchent, la tête finit : une webcam ne voit le regard qu'à un ou deux
+                    Lâchez, c'est cliqué. Plus sûr encore : en tenant Ctrl, les éléments autour de votre regard reçoivent une
+                    lettre ; tapez-la, c'est celui-là qui est cliqué. Les yeux approchent, la tête ou la lettre finit : une webcam ne voit le regard qu'à un ou deux
                     centimètres près, la tête bien plus finement. Rien de ce qui efface, envoie ou signe n'est
                     cliqué au regard. Le réglage : un point glisse le long de lignes sur tout l'écran, suivez-le des yeux sans
                     bouger la tête (environ 40 secondes), puis regardez 5 points qui disent l'écart vrai. Ensuite, chaque clic de

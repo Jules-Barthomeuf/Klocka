@@ -6,11 +6,11 @@ Ce fichier existe pour qu'une session de travail connaisse l'usage réel avant d
 
 ## Qui travaille
 
-7 personnes, 6 066 pages ouvertes, 0 demandes à l'assistant, 25 actions exécutées.
+7 personnes, 6 061 pages ouvertes, 0 demandes à l'assistant, 25 actions exécutées.
 
 | Personne | Pages | IA | Actions | Vu le |
 | --- | ---: | ---: | ---: | --- |
-| jules.b@klocka.immo (équipe) | 4 653 | 0 | 20 | 18/12/2026 |
+| jules.b@klocka.immo (équipe) | 4 648 | 0 | 20 | 18/12/2026 |
 | admin.stress@test.local (équipe) | 945 | 0 | 2 | 17/12/2026 |
 | admin@klocka.local (équipe) | 298 | 0 | 2 | 16/12/2026 |
 | jules@test.local (équipe) | 74 | 0 | 0 | 17/12/2026 |
@@ -22,28 +22,28 @@ Ce fichier existe pour qu'une session de travail connaisse l'usage réel avant d
 
 L'ordre est celui de l'usage, pas celui du menu. Une page en tête mérite le soin qu'on donne à ce qui sert tous les jours ; une page absente de cette liste n'est pas ouverte.
 
-- **Analyse** — 1 785 (29 %)
-- **Dashboard** — 871 (14 %)
-- **AdminProjets** — 646 (11 %)
-- **CrmTwenty** — 411 (7 %)
-- **DashboardEquipe** — 381 (6 %)
+- **Analyse** — 1 787 (29 %)
+- **Dashboard** — 881 (15 %)
+- **AdminProjets** — 645 (11 %)
+- **DashboardEquipe** — 393 (6 %)
+- **CrmTwenty** — 374 (6 %)
 - **Prospection** — 341 (6 %)
 - **Productivite** — 185 (3 %)
+- **SimulateurRentabilite** — 176 (3 %)
 - **ProjetDetail** — 176 (3 %)
-- **SimulateurRentabilite** — 173 (3 %)
-- **Home** — 115 (2 %)
+- **Home** — 116 (2 %)
+- **Relances** — 95 (2 %)
 - **Statistiques** — 93 (2 %)
-- **Relances** — 93 (2 %)
-- Le reste, sous 1 % : Personnalisation, CoutsIA, Monitoring, PlancheCrm, SuiviTransactions, AdminSuggestions, Formation, SuiviAppels, PlancheCashFlow, Jeux, PlancheDossiers, AdminPresentations, Offres, Emailing, PlancheProjet, MandataireProspection, PlancheRelances, SuiviSimulateur, MesProjets, Outils, MemoireKlocka, MandataireBiens, PlancheJeux, MandataireClients, Tokimo, PlancheFiche, PlancheAppel, PlancheEntonnoir, SuiviExtension, PlancheDossier, PlancheChronologie, KData, Ressources, AdminBanque, Objectifs, AppelFenetre, PlancheRichesse, MesPresentations, PlancheVacance, KPatrimoine, Semaine, PlancheFicheClient, PlancheVisio, Appeler, MonCompte, Productivit%C3%A9, PlancheDataRoom, VisioEssai, Nouveautes, PlancheAttente, PlancheTransactions, Comparateur, AdminClients, PlancheCartesDeal, SuiviAeo, MandatsMandataires, Suggestions, Feedback, Producitivt%C3%A9, Levres, Assistant, ProspectionMandataires, PlancheKanban, Appels, PlancheTableau, L%C3%A8vres, PlancheTransaction, PlancheDashboard, PlancheFicheClients, PlancheClients, planchevisio, planche-visio, PlancheCalendrier, AdminMandataires, PlancheImport, Parametres, AdminModeles, OffMarket, TokimoAdmin, PlancheAutres, PlancheSuiviPieces, PlancheCartes, Users, ALX, SuiviReunion, PlancheCarte
+- Le reste, sous 1 % : Personnalisation, CoutsIA, Monitoring, PlancheCrm, SuiviTransactions, AdminSuggestions, Formation, SuiviAppels, PlancheCashFlow, Jeux, PlancheDossiers, AdminPresentations, Offres, Emailing, PlancheProjet, MandataireProspection, PlancheRelances, SuiviSimulateur, MemoireKlocka, MesProjets, MandataireBiens, Outils, PlancheJeux, MandataireClients, Tokimo, PlancheFiche, PlancheAppel, PlancheEntonnoir, SuiviExtension, PlancheDossier, PlancheChronologie, Levres, KData, Ressources, AdminBanque, Objectifs, AppelFenetre, PlancheRichesse, MesPresentations, PlancheVacance, Semaine, PlancheFicheClient, PlancheVisio, Appeler, MonCompte, Productivit%C3%A9, PlancheDataRoom, VisioEssai, Nouveautes, PlancheAttente, KPatrimoine, PlancheTransactions, Comparateur, AdminClients, PlancheCartesDeal, SuiviAeo, MandatsMandataires, Suggestions, Feedback, Producitivt%C3%A9, Assistant, ProspectionMandataires, PlancheKanban, Appels, PlancheTableau, L%C3%A8vres, PlancheTransaction, PlancheDashboard, PlancheFicheClients, PlancheClients, planchevisio, planche-visio, PlancheCalendrier, AdminMandataires, PlancheImport, Parametres, AdminModeles, OffMarket, TokimoAdmin, PlancheAutres, PlancheSuiviPieces, PlancheCartes, Users, ALX, SuiviReunion, PlancheCarte
 
 ## Ce que l'IA coûte
 
-434,32 € sur la période, 4 787 appels, 220 642 k jetons. 95 % part en tâche de fond, sans que personne clique. 3 % des jetons d'entrée sont servis par le cache, à un dixième du prix.
+355,17 € sur la période, 4 156 appels, 180 404 k jetons. 94 % part en tâche de fond, sans que personne clique. 4 % des jetons d'entrée sont servis par le cache, à un dixième du prix.
 
 | Geste | Prix courant | Volume | Total | Durée |
 | --- | ---: | ---: | ---: | ---: |
-| Non attribué (fond) | 0,10 € par appel | 2 077 | 411,32 € | — |
-| Lire le site d'une agence (et le trouver s'il manque) | 0,0061 € par agence | 850 | 5,55 € | 4 s |
+| Non attribué (fond) | 0,11 € par appel | 1 556 | 332,81 € | — |
+| Lire le site d'une agence (et le trouver s'il manque) | 0,0061 € par agence | 745 | 4,91 € | 4 s |
 | Chercher la page web de la personne appelée | 0,08 € par personne | 43 | 3,74 € | 22 s |
 | Ranger une note sur les fiches | 0,02 € par note | 170 | 3,65 € | 5 s |
 | Demander quelque chose à l'assistant de l'extension | 0,03 € par demande | 42 | 3,46 € | 11 s |
@@ -53,7 +53,7 @@ L'ordre est celui de l'usage, pas celui du menu. Une page en tête mérite le so
 | Trouver les liens du locataire | 0,06 € par dossier | 6 | 0,35 € | 20 s |
 | Suivre le questionnaire pendant une visio | 0,0026 € par relecture | 125 | 0,32 € | 2 s |
 | Lire un appel et proposer la suite | 0,0006 € par appel | 75 | 0,30 € | 3 s |
-| Résumer une agence avant l'appel | 0,0012 € par agence | 190 | 0,22 € | 5 s |
+| Résumer une agence avant l'appel | 0,0012 € par agence | 186 | 0,21 € | 5 s |
 
 Le prix courant est la médiane : un dossier hors norme ne doit pas fausser ce qu'on paie d'habitude.
 
@@ -83,5 +83,5 @@ Pour qui : Jules 20 · Admin 4 · Nora 1.
 
 - L'écran de travail, c'est **Analyse** : 29 % des pages ouvertes. Une régression y coûte plus cher qu'ailleurs.
 - Le geste le plus cher est « lire le site d'une agence (et le trouver s'il manque) » à 0,0061 € par agence : tout ce qui évite de le refaire vaut mieux qu'une optimisation de jetons.
-- 95 % de la dépense part sans personne devant l'écran : la veille et les tâches de fond se règlent, elles ne se surveillent pas.
+- 94 % de la dépense part sans personne devant l'écran : la veille et les tâches de fond se règlent, elles ne se surveillent pas.
 

@@ -73,3 +73,51 @@ export function ouOnEnEstDuClient({ cle = null, twentyId = null, email = null, t
   const f = cle ? Records.findBy('FicheDossier', 'cle', cle) : null;
   return ouOnEnEst({ seances, projets: projetsAssignes(email), dits: f?.dits?.projets || [], transactions, budget });
 }
+
+// Le Kanban des clients (18 déc. 2026, Jules : « mets ça dans un tableau comme le Kanban des transactions du Dashboard ») :
+// une colonne par endroit où on en est avec le client. Écrit par le code, sans IA, à chaque lecture de la liste.
+export const ETAPES_CLIENT = [
+  ['nouveau', 'Pas encore rencontré'], ['rdv', 'Rendez-vous fait'], ['projet', 'Projet présenté'],
+  ['offre', 'Offre en cours'], ['compromis', 'Compromis'], ['signe', 'Signé'],
+];
+
+/** Pure : où on en est avec un client, en un mot, et ce qui le dit. `transactions` : les siennes (transactionLisible). */
+export function etapeClient({ rdv = 0, projets = [], transactions = [], groupe = null, budget = null } = {}) {
+  const enCours = transactions.filter((t) => t.en_cours);
+  const compromis = enCours.find((t) => /compromis/i.test(t.statut || ''));
+  const etape = transactions.some((t) => t.finie) || groupe === 'signes' ? 'signe' : compromis ? 'compromis' : enCours.length ? 'offre'
+    : projets.length ? 'projet' : rdv ? 'rdv' : 'nouveau';
+  const t = compromis || enCours[0] || transactions.find((x) => x.finie) || null;
+  const prix = projets.map((p) => p.prix).filter((x) => x > 0).sort((a, b) => a - b);
+  return {
+    etape, rdv, projets: projets.length,
+    offre: t ? `${t.statut || 'Transaction'}${t.bien || t.nom ? ` · ${t.bien || t.nom}` : ''}` : null,
+    budget_estime: !(Number(budget) > 0) && prix.length ? Math.round((prix[0] + prix[prix.length - 1]) / 2) : null,
+  };
+}
+
+/** Les étapes de tous les clients de la liste du Dashboard ({ id, nom, email, budget, groupe }) : un passage par table. */
+export async function etapesDesClients(clients = [], { transactions = null } = {}) {
+  const rdv = new Map();
+  for (const s of Records.list('SeanceVisio')) if (!s.essai && s.etat !== 'abandonnee' && s.client_twenty_id) rdv.set(s.client_twenty_id, (rdv.get(s.client_twenty_id) || 0) + 1);
+  const projets = new Map();
+  for (const p of Records.list('Project')) {
+    if (p.archived) continue;
+    for (const e of new Set([p.client_email, ...(p.client_emails || [])].map(bas).filter(Boolean))) {
+      if (!projets.has(e)) projets.set(e, []);
+      projets.get(e).push({ id: p.id, prix: prixDuProjet(p) });
+    }
+  }
+  let lignes = transactions;
+  if (!lignes) { try { lignes = await (await import('./transactions-client.js')).toutes(); } catch { lignes = []; } }
+  const { siennes } = await import('./transactions-client.js');
+  const out = new Map();
+  for (const c of clients) {
+    const f = Records.findBy('FicheDossier', 'cle', `twenty:clients:${c.id}`);
+    const dits = (f?.dits?.projets || []).map((d) => ({ id: d.projet_id || `dit:${bas(d.nom)}`, prix: null }));
+    const assignes = projets.get(bas(c.email)) || [];
+    const tous = [...assignes, ...dits.filter((d) => !assignes.some((a) => a.id === d.id))];
+    out.set(c.id, etapeClient({ rdv: rdv.get(c.id) || 0, projets: tous, transactions: siennes(lignes, { twentyId: c.id, nom: c.nom }), groupe: c.groupe, budget: c.budget }));
+  }
+  return out;
+}

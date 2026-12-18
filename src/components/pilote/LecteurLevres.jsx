@@ -10,7 +10,7 @@ import { cliquerTexte, direALaVoix, faireGeste, halo, rectsCliquables } from "@/
 import { RACCOURCIS_DEFAUT, catalogueCamera, contextesIci, motsIci, raccourciDe } from "@/lib/commandes-camera";
 import { MAX_EXEMPLES, MIN_EXEMPLES, boucheABouge, exempleAGarder, reconnaitre } from "@/lib/lecture-levres";
 import { FIN_MS, estUneLettre, normaliserTrace, reconnaitreLettre } from "@/lib/lettres-air";
-import { REGARD_VERSION, cibleProche, creerFiltreRegard, regardAvecClics, estimerRegard, mesuresRecentes, pointMedian, regardRegle, rayonDuRegard, pointAvecTete, teteDe } from "@/lib/regard-ecran";
+import { REGARD_VERSION, cibleProche, creerFiltreRegard, regardAvecClics, estimerRegard, mesuresRecentes, pointMedian, regardRegle, rayonDuRegard, pointAvecTete, teteDe, etiquettesAutour } from "@/lib/regard-ecran";
 import { creerCapteur, ecrireLevres, lireLevres, useCtrlTenue } from "@/lib/levres-camera";
 import { createPageUrl } from "@/utils";
 
@@ -28,7 +28,8 @@ import { createPageUrl } from "@/utils";
 const REPOS_MS = 2 * 60 * 1000; // sans le regard, la caméra s'éteint après deux minutes sans Ctrl
 const MAX_TRACES = 8;
 const BULLE_APRES_MS = 300; // la bulle « Je vous lis » n'apparaît que si Ctrl est tenue (pas pour un clic au regard)
-const REFAIRE_TOUS = 5; // le réglage du regard est refait tous les 5 clics de souris
+const REFAIRE_TOUS = 5;
+const ETIQUETTES_APRES_MS = 250; // un appui bref clique sans montrer de lettres // le réglage du regard est refait tous les 5 clics de souris
 
 export default function LecteurLevres() {
   const user = useUser();
@@ -53,6 +54,7 @@ function Lecture({ levres, lettres, regard }) {
   ici.current = { pathname, search };
   const [bulle, setBulle] = useState(null); // { texte, lit, pasCa }
   const [lettresDites, setLettresDites] = useState("");
+  const [etiquettes, setEtiquettes] = useState([]); // regard + lettres : [{ lettre, x, y }] autour du regard
   const capteur = useRef(null);
   const repos = useRef(null);
   const effacer = useRef(null);
@@ -109,6 +111,13 @@ function Lecture({ levres, lettres, regard }) {
     if (!el || !c) return;
     if (!oeil) { el.style.opacity = "0"; c.style.opacity = "0"; s.cible = null; return; }
     if (!s.ancre || Math.hypot(oeil.x - s.ancre.x, oeil.y - s.ancre.y) > 200) { s.ancre = oeil; s.tete0 = s.tete; }
+    // Après un quart de seconde tenue : une lettre sur chaque élément autour du regard (refaites quand l'ancre saute).
+    if (performance.now() - s.depuis >= ETIQUETTES_APRES_MS && s.etiquetteDe !== s.ancre) {
+      s.etiquetteDe = s.ancre;
+      const e = etiquettesAutour(s.ancre, s.rects, { lies: (a, b) => a.el.contains(b.el) || b.el.contains(a.el) });
+      s.etiquettes = e.length >= 2 ? e.map((x) => ({ lettre: x.lettre, el: x.r.el })) : [];
+      setEtiquettes(e.length >= 2 ? e.map((x) => ({ lettre: x.lettre, x: Math.max(2, x.r.x - 6), y: Math.max(2, x.r.y - 8) })) : []);
+    }
     const p = pointAvecTete(s.ancre, s.tete0, s.tete);
     el.style.opacity = "1";
     el.style.transform = `translate(${p.x - 10}px, ${p.y - 10}px)`;
@@ -118,6 +127,9 @@ function Lecture({ levres, lettres, regard }) {
     Object.assign(c.style, { opacity: "1", left: `${cible.x - 4}px`, top: `${cible.y - 4}px`, width: `${cible.w + 8}px`, height: `${cible.h + 8}px` });
   };
   const cacherRegard = () => {
+    const s = g.current;
+    s.etiquettes = []; s.etiquetteDe = null;
+    setEtiquettes((e) => (e.length ? [] : e));
     if (rond.current) rond.current.style.opacity = "0";
     if (cadreCible.current) cadreCible.current.style.opacity = "0";
   };
@@ -302,7 +314,11 @@ function Lecture({ levres, lettres, regard }) {
       tenue.current = true;
       clearTimeout(effacer.current);
       endormir();
-      if (regard) { g.current.rects = rectsCliquables(); g.current.ancre = null; suivreCible(); }
+      if (regard) {
+        Object.assign(g.current, { rects: rectsCliquables(), ancre: null, depuis: performance.now(), etiquettes: [], etiquetteDe: null });
+        suivreCible();
+        setTimeout(() => { if (tenue.current) suivreCible(); }, ETIQUETTES_APRES_MS + 20);
+      }
       if (!capteur.current) {
         setBulle({ texte: "La caméra s'ouvre…", lit: false });
         if (!(await ouvrirCamera())) return;
@@ -318,6 +334,20 @@ function Lecture({ levres, lettres, regard }) {
           if (tenue.current) setBulle({ texte: levres && lettres ? "Je vous lis…" : lettres ? "Tracez la lettre…" : "Je lis vos lèvres…", lit: true });
         }, regard ? BULLE_APRES_MS : 0);
       }
+    },
+    // Une lettre tapée, Ctrl tenue : l'élément qui la porte est cliqué.
+    touche: (ev) => {
+      if (!regard || !tenue.current) return false;
+      const e = g.current.etiquettes.find((x) => x.lettre === (ev.key || "").toUpperCase());
+      if (!e || !e.el.isConnected) return false;
+      tenue.current = false;
+      clearTimeout(g.current.bulle);
+      cacherRegard();
+      capteur.current?.annuler();
+      setBulle(null);
+      halo(e.el.getBoundingClientRect());
+      e.el.click();
+      return true;
     },
     annule: () => { tenue.current = false; clearTimeout(g.current.bulle); cacherRegard(); capteur.current?.annuler(); setBulle(null); },
     fin: async () => {
@@ -348,6 +378,11 @@ function Lecture({ levres, lettres, regard }) {
     <>
       <div ref={rond} data-camera aria-hidden className="pointer-events-none fixed left-0 top-0 z-[94] h-5 w-5 rounded-full border-2 border-menthe bg-menthe/20 opacity-0 transition-transform duration-150 ease-out" />
       <div ref={cadreCible} data-camera aria-hidden className="pointer-events-none fixed z-[94] rounded-[12px] opacity-0 transition-[left,top,width,height] duration-150 ease-out" style={{ boxShadow: "0 0 0 2px rgb(var(--k-menthe-rgb))", left: 0, top: 0, width: 0, height: 0 }} />
+      {etiquettes.map((e) => (
+        <span key={e.lettre} data-camera aria-hidden className="pointer-events-none fixed z-[95] grid h-5 min-w-5 place-items-center rounded-[6px] bg-menthe px-1 text-[12px] font-semibold leading-none text-sur-menthe shadow-lg" style={{ left: e.x, top: e.y }}>
+          {e.lettre}
+        </span>
+      ))}
       {lettres && (bulle?.lit || lettresDites) && (
         <div data-camera aria-hidden className="pointer-events-none fixed bottom-4 right-4 z-[90] flex items-center gap-2">
           {lettresDites && <span className="k-verre rounded-full border border-bord-doux bg-panel px-3 py-1.5 text-[14px] tracking-[.3em] text-encre shadow-lg">{lettresDites}</span>}

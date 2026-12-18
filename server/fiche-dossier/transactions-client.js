@@ -66,7 +66,7 @@ export function transactionLisible(t, objet) {
 
 let cache = { le: 0, lignes: null };
 /** Toutes les transactions de Twenty, gardées dix minutes. */
-async function toutes() {
+export async function toutes() {
   if (cache.lignes && Date.now() - cache.le < 10 * 60 * 1000) return cache.lignes;
   const { lister, twentyConfigure } = await import('../twenty.js');
   if (!twentyConfigure()) return [];

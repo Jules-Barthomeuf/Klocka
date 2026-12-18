@@ -71,6 +71,56 @@ function Carte({ c, onOuvrir }) {
   );
 }
 
+// Le Kanban des clients (18 déc. 2026, Jules : « mets ça dans un tableau comme le Kanban des transactions du Dashboard ») :
+// une colonne par endroit où on en est (server/fiche-dossier/ou-on-en-est.js, calculé sans IA), au dessin du kanban compact
+// des deals : le titre et le nombre, le budget de la colonne dessous, deux cartes et demie puis on défile dans la colonne.
+const ETAPES_CLIENT = [["nouveau", "Pas encore rencontré"], ["rdv", "Rendez-vous fait"], ["projet", "Projet présenté"], ["offre", "Offre en cours"], ["compromis", "Compromis"], ["signe", "Signé"]];
+const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? "s" : ""}`;
+function KanbanClients({ clients, onOuvrir }) {
+  const de = (k) => clients.filter((c) => (c.ou?.etape || "nouveau") === k);
+  return (
+    <div className="overflow-x-auto pb-2">
+      <div className="flex min-w-full items-stretch">
+        {ETAPES_CLIENT.map(([k, titre], i) => {
+          const l = de(k);
+          const total = l.reduce((t, c) => t + (c.budget || c.ou?.budget_estime || 0), 0);
+          return (
+            <section key={k} aria-label={titre} className={`flex min-w-[190px] flex-1 basis-0 flex-col px-4 ${i ? "border-l border-trait" : "pl-0"}`}>
+              <div className="mb-3 flex flex-col gap-0.5 py-1">
+                <h3 className="k-section-titre flex min-w-0 items-baseline gap-2 whitespace-nowrap"><span className="truncate">{titre}</span><span className="tabular-nums text-brume">{l.length}</span></h3>
+                <span className="whitespace-nowrap text-[13px] tabular-nums text-ardoise">{total ? montant(total) : "Budget ?"}</span>
+              </div>
+              <div className="flex max-h-[520px] min-h-[80px] flex-col gap-2.5 overflow-y-auto overscroll-contain pr-1">
+                {l.map((c) => {
+                  const o = c.ou || {};
+                  const detail = o.offre || [o.rdv ? `${o.rdv} rendez-vous` : null, o.projets ? pluriel(o.projets, "projet") : null].filter(Boolean).join(" · ") || c.lieu || "";
+                  return (
+                    <button key={c.id} type="button" onClick={() => onOuvrir(c)} title="Ouvrir sa fiche"
+                      className="flex min-w-0 flex-col rounded-[18px] bg-carte px-4 py-3.5 text-left transition-colors hover:bg-carte-survol">
+                      <span className="flex min-w-0 items-center gap-2.5">
+                        <Tete photo={c.photo} nom={c.nom} taille="h-7 w-7 text-[11px]" />
+                        <span className="min-w-0 truncate text-[15px] text-encre">{nomPropre(c.nom)}</span>
+                      </span>
+                      <span className="mt-2 flex min-w-0 items-baseline gap-1.5 text-[13px]">
+                        {c.budget ? <span className="flex-none tabular-nums text-encre">{kEuros(c.budget)}</span>
+                          : o.budget_estime ? <span className="flex-none tabular-nums text-ardoise" title="Budget non défini : d'après les projets présentés">≈ {kEuros(o.budget_estime)}</span>
+                          : <span className="flex-none text-brume">Budget ?</span>}
+                        {c.lieu && <span className="truncate text-brume">· {c.lieu}</span>}
+                      </span>
+                      {detail && <span className="mt-1 truncate text-[12.5px] text-ardoise" title={detail}>{detail}</span>}
+                    </button>
+                  );
+                })}
+                {!l.length && <p className="m-0 px-2.5 py-4 text-[12.5px] text-brume">Personne à cette étape.</p>}
+              </div>
+            </section>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 /** Un menu à un choix (17 déc. 2026, Jules : « tableau ou carte dans un menu : on voit juste Cartes, on clique et on
  *  change » ; le statut pareil) : une pastille avec le choix et un chevron ; la liste s'ouvre dessous, un clic à côté la ferme. */
 export function MenuChoix({ label, choix, valeur, onChoisir }) {
@@ -305,7 +355,7 @@ export function VueClients({ onOuvrir = () => {}, activite = true, alignerSur = 
   const [groupe, setGroupe] = useState("en_cours");
   // Les cartes par défaut, et le choix gardé dans le navigateur, d'une visite à l'autre (17 déc. 2026, Jules : « si on va en
   // tableau, qu'on quitte et qu'on revient un jour après, c'est toujours en tableau »).
-  const [vue, setVueBrute] = useState(() => { try { return localStorage.getItem(CLE_VUE) === "tableau" ? "tableau" : "cartes"; } catch { return "cartes"; } });
+  const [vue, setVueBrute] = useState(() => { try { const v = localStorage.getItem(CLE_VUE); return v === "tableau" || v === "kanban" ? v : "cartes"; } catch { return "cartes"; } });
   const setVue = (v) => { setVueBrute(v); try { localStorage.setItem(CLE_VUE, v); } catch { /* navigateur privé : le choix vaut pour la visite */ } };
   const [q, setQ] = useState("");
   const [panneau, setPanneau] = useState(true);
@@ -333,13 +383,14 @@ export function VueClients({ onOuvrir = () => {}, activite = true, alignerSur = 
                 className="w-full border-none bg-transparent text-[14px] text-encre outline-none placeholder:text-brume max-md:text-[16px]" />
             </label>
             <MenuChoix label="Statut des clients" choix={groupes} valeur={groupe} onChoisir={setGroupe} />
-            <MenuChoix label="Vue des clients" choix={[["tableau", "Tableau"], ["cartes", "Cartes"]]} valeur={vue} onChoisir={setVue} />
+            <MenuChoix label="Vue des clients" choix={[["kanban", "Kanban"], ["tableau", "Tableau"], ["cartes", "Cartes"]]} valeur={vue} onChoisir={setVue} />
             <button type="button" onClick={() => setPanneau((o) => !o)} className="k-pastille-ronde k-pastille-ronde--texte max-lg:hidden" title={panneau ? "Fermer la colonne de droite" : "Ouvrir la colonne de droite"} aria-pressed={!panneau}>
               {panneau ? <PanelRightClose /> : <PanelRightOpen />}
             </button>
           </div>
           {isLoading && !data ? <p className="m-0 py-6 text-[14px] text-ardoise">Lecture des clients dans Twenty…</p>
             : !lignes.length ? <p className="m-0 py-6 text-[14px] text-ardoise">Aucun client ici.</p>
+            : vue === "kanban" ? <KanbanClients clients={lignes} onOuvrir={onOuvrir} />
             : vue === "cartes" ? (
               <div className={`grid items-start gap-x-3 gap-y-5 max-md:grid-cols-2 max-[480px]:grid-cols-1 ${panneau ? "grid-cols-4 max-2xl:grid-cols-3" : "grid-cols-5 max-2xl:grid-cols-4"}`}>
                 {lignes.map((c) => <Carte key={c.id} c={c} onOuvrir={() => onOuvrir(c)} />)}

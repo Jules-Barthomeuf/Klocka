@@ -151,7 +151,13 @@ export async function clientsDuDashboard({ maintenant = Date.now(), tous = false
   const clients = nosClientsDe(gardes.lignes, strategiesParClient(), cleNom, tous ? { tous: true, limite: Infinity } : undefined);
   const ids = new Set(clients.map((c) => c.id));
   const photos = new Map(avecPhotos('clients', gardes.lignes.filter((l) => ids.has(l.id))).map((l) => [l.id, l.photo_klocka || null]));
-  return { ok: true, twenty: true, clients: clients.map((c) => ({ ...c, photo: photos.get(c.id) || null })) };
+  // Où on en est avec chacun (18 déc. 2026, Jules : le Kanban des clients) : la liste entière seulement, sans IA.
+  let etapes = new Map();
+  if (tous) {
+    const emails = new Map(gardes.lignes.map((l) => [l.id, l.eMail?.primaryEmail || null]));
+    try { etapes = await (await import('./fiche-dossier/ou-on-en-est.js')).etapesDesClients(clients.map((c) => ({ ...c, email: emails.get(c.id) }))); } catch (e) { console.warn('[dashboard] étapes des clients', e?.message || e); }
+  }
+  return { ok: true, twenty: true, clients: clients.map((c) => ({ ...c, photo: photos.get(c.id) || null, ou: etapes.get(c.id) || null })) };
 }
 
 // La vue Agents du Dashboard (17 déc. 2026, Jules). D'abord : les agents de Twenty qui ont des « Fiches reçues ». Puis, le

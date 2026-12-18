@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { COMMANDES_CAMERA, catalogueCamera, contextesIci, motsIci, raccourciDe, lettresUtiles, lettresPropres, RACCOURCIS_DEFAUT } from '../src/lib/commandes-camera.js';
 import { PAGES_ACTIONS } from '../src/lib/actions-vocales.js';
 import { SITES_VOCAUX } from '../src/lib/commande-vocale.js';
-import { traitsRegard, ajusterRegard, estimerRegard, precisionRegard, cibleProche, pointMedian, GESTE_RISQUE, regardRegle, REGARD_VERSION, ajouterEchantillons, mesuresRecentes, regardLisse, trajetRegard, POINTS_VERIF, ecartPx, regardAvecClics, espacer, MAX_CLICS, creerFiltreRegard, pointAvecTete, teteDe, TETE_MAX_PX } from '../src/lib/regard-ecran.js';
+import { traitsRegard, ajusterRegard, estimerRegard, precisionRegard, cibleProche, pointMedian, GESTE_RISQUE, regardRegle, REGARD_VERSION, ajouterEchantillons, mesuresRecentes, regardLisse, trajetRegard, POINTS_VERIF, ecartPx, regardAvecClics, espacer, MAX_CLICS, creerFiltreRegard, pointAvecTete, teteDe, TETE_MAX_PX, etiquettesAutour } from '../src/lib/regard-ecran.js';
 import { estUneLettre, normaliserTrace, reconnaitreLettre, seuilLettres, distanceTraces } from '../src/lib/lettres-air.js';
 
 test('caméra : chaque commande mène quelque part de connu', () => {
@@ -153,6 +153,18 @@ test('regard : la tête finit ce que les yeux approchent (Ctrl tenue)', () => {
   assert.equal(pointAvecTete(ancre, [0, 0], [-1, 0]).x, ancre.x + TETE_MAX_PX);
   assert.deepEqual(teteDe(traitsRegard(visage(0.5, 0.5))).length, 2);
   assert.equal(teteDe(null), null);
+});
+
+test('regard + lettres : les plus proches du regard reçoivent une lettre, un bouton dans sa ligne une seule fois', () => {
+  const ligne = { x: 0, y: 100, w: 300, h: 40, id: 'ligne' };
+  const bouton = { x: 250, y: 105, w: 40, h: 30, id: 'bouton' };
+  const voisin = { x: 0, y: 150, w: 300, h: 40, id: 'voisin' };
+  const loin = { x: 0, y: 800, w: 300, h: 40, id: 'loin' };
+  const lies = (a, b) => a.id === 'ligne' && b.id === 'bouton' || a.id === 'bouton' && b.id === 'ligne';
+  const e = etiquettesAutour({ x: 100, y: 120 }, [loin, voisin, bouton, ligne], { lies });
+  assert.deepEqual(e.map((x) => `${x.lettre}:${x.r.id}`), ['A:ligne', 'S:voisin']);
+  assert.equal(etiquettesAutour(null, [ligne]).length, 0);
+  assert.equal(etiquettesAutour({ x: 0, y: 0 }, Array.from({ length: 20 }, (_, i) => ({ x: i, y: 0, w: 5, h: 5 }))).length, 9);
 });
 
 test("regard : l'élément visé est le plus proche, jamais trop loin", () => {

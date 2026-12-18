@@ -289,9 +289,8 @@ export const rayonDuRegard = (regard) => Math.min(160, Math.max(60, Math.round((
  * Pendant que Ctrl est tenue : le point = le regard posé à l'appui + le mouvement de la tête depuis l'appui.
  * Tourner la tête vers sa droite avance le nez vers la gauche de l'image (la caméra nous fait face) : x de l'écran
  * monte quand le nez (traits 4) descend ; lever le menton remonte le nez (traits 5) : y de l'écran suit.
- * TETE_PX ≈ 40 px par degré (le nez est à environ 0,4 écart d'yeux devant les coins des yeux).
  */
-export const TETE_PX = 6000;
+export const TETE_PX = 4000; // Jules : « pas précis » : plus doux, environ 27 px par degré
 export const TETE_MAX_PX = 450;
 
 /** La tête de l'image : [nez en x, nez en y] par rapport au milieu des yeux, ou null. */
@@ -303,4 +302,26 @@ export function pointAvecTete(ancre, tete0, tete, gain = TETE_PX) {
   if (!tete0 || !tete) return { ...ancre };
   const borne = (v) => Math.max(-TETE_MAX_PX, Math.min(TETE_MAX_PX, v));
   return { x: ancre.x + borne(-(tete[0] - tete0[0]) * gain), y: ancre.y + borne((tete[1] - tete0[1]) * gain) };
+}
+
+/**
+ * Regard + lettres (Jules, 18 déc. 2026 : « ça va dans le bon sens, juste pas précis ») : Ctrl tenue, les éléments
+ * cliquables autour du regard reçoivent chacun une lettre ; taper la lettre clique celui-là. Le regard n'a qu'à viser
+ * une zone, le clic est toujours juste. Les plus proches d'abord, `max` au plus ; un élément dans un autre déjà
+ * étiqueté (un bouton dans une ligne) est sauté (`lies(a, b)` le dit, fourni par la page).
+ */
+export const LETTRES_ETIQUETTES = "ASDFJKLGH";
+export function etiquettesAutour(point, rects = [], { rayon = 220, max = LETTRES_ETIQUETTES.length, lies = () => false } = {}) {
+  if (!point) return [];
+  const proches = rects
+    .map((r) => ({ r, d: Math.hypot(Math.max(r.x - point.x, 0, point.x - (r.x + r.w)), Math.max(r.y - point.y, 0, point.y - (r.y + r.h))) }))
+    .filter((x) => x.d <= rayon)
+    .sort((a, b) => a.d - b.d || a.r.w * a.r.h - b.r.w * b.r.h);
+  const choisis = [];
+  for (const x of proches) {
+    if (choisis.length >= max) break;
+    if (choisis.some((c) => lies(c.r, x.r))) continue;
+    choisis.push(x);
+  }
+  return choisis.map((x, i) => ({ lettre: LETTRES_ETIQUETTES[i], r: x.r }));
 }

@@ -141,9 +141,11 @@ export function creerCapteur({ toujours = false, cadence = 150, mains = false, s
  * annule() si une autre touche, un clic ou un changement de fenêtre s'en mêle (Ctrl+Tab, Ctrl+clic…). Les fonctions
  * sont relues à chaque appel.
  */
-export function useCtrlTenue({ actif, debut, fin, annule }) {
-  const f = useRef({ debut, fin, annule });
-  f.current = { debut, fin, annule };
+// touche(ev) : une touche tapée pendant que Ctrl est tenue ; si elle rend true, la touche est prise (rien d'autre ne la
+// voit) et l'appui s'arrête là, sans fin ni annulation (regard + lettres).
+export function useCtrlTenue({ actif, debut, fin, annule, touche }) {
+  const f = useRef({ debut, fin, annule, touche });
+  f.current = { debut, fin, annule, touche };
   useEffect(() => {
     if (!actif) return undefined;
     let appui = null;
@@ -156,6 +158,12 @@ export function useCtrlTenue({ actif, debut, fin, annule }) {
       if (ev.key === "Control" && !ev.repeat && !ev.metaKey && !ev.altKey && !ev.shiftKey) {
         appui = Date.now();
         f.current.debut?.();
+        return;
+      }
+      if (appui && f.current.touche?.(ev)) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        appui = null;
         return;
       }
       stop("autre touche");

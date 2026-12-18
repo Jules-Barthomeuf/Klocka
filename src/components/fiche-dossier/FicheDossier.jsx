@@ -19,6 +19,7 @@ import { FicheNouvelle } from "@/components/fiche-dossier/FicheNouvelle";
 import { PhotosFiche } from "@/components/fiche-dossier/PhotoFiche";
 import { Coordonnees, CollaborateursAgence } from "@/components/fiche-dossier/Coordonnees";
 import FondHalo from "@/components/projet/FondHalo";
+import { reglageGarde, styles as stylesFond } from "@/lib/fond-fiche";
 
 // La fiche du dossier (19 nov. 2026, Jules, maquette « Murs de pharmacie ») : trois onglets soulignés, Dossier, Client,
 // Agent ; le nom centré et sa ligne (« Antibes · dossier ») ; puis, sous le nom, les onglets de la fiche (19 nov. 2026,
@@ -1113,18 +1114,28 @@ export function PanneauFlottant({ vue, setVue }) {
   const m = mouvements(useReducedMotion());
   const client = estClient(vue);
   const fiche = estFiche(vue);
+  // Le fond réglé sur la planche /PlancheFondFiche et gardé dans ce navigateur (18 déc. 2026, Jules : « que je puisse moi-même
+  // changer les trucs ») ; sans réglage, le fond de la fiche client ci-dessous.
+  const [regle, setRegle] = useState(() => reglageGarde());
+  useEffect(() => {
+    const relire = () => setRegle(reglageGarde());
+    window.addEventListener("klocka-fond-fiche", relire);
+    window.addEventListener("storage", relire);
+    return () => { window.removeEventListener("klocka-fond-fiche", relire); window.removeEventListener("storage", relire); };
+  }, []);
+  const perso = fiche && regle ? stylesFond(regle) : null;
   // Le halo de la page (Layout, FondHalo) : repris seulement s'il est posé, sinon le fond uni du thème.
   const [halo, setHalo] = useState(false);
   useEffect(() => { if (vue) setHalo(!!document.querySelector(".k-fond-halo")); }, [vue]);
   return createPortal(
     <AnimatePresence>
       {vue && (
-        <motion.div key="ecran" data-crm-dehors className={`fixed inset-0 z-[84] flex items-center justify-center ${fiche ? "bg-fond/50 backdrop-blur-[6px]" : "bg-fond"}`}
-          {...m.ecran} onClick={() => setVue(null)}>
+        <motion.div key="ecran" data-crm-dehors className={`fixed inset-0 z-[84] flex items-center justify-center ${perso ? "" : fiche ? "bg-fond/50 backdrop-blur-[6px]" : "bg-fond"}`}
+          style={perso?.voile} {...m.ecran} onClick={() => setVue(null)}>
           {halo && !fiche && <FondHalo />}
           {!fiche && <div aria-hidden className="k-points pointer-events-none absolute inset-0" data-zone="fond" style={{ "--k-grid-marge": "0px" }} />}
           <motion.aside role="dialog" aria-label="Fiche" onClick={(e) => e.stopPropagation()}
-            {...m.carte}
+            {...m.carte} style={perso?.panneau}
             // Une fiche n'a plus de cadre gris autour (1er déc. 2026, Jules) : le panneau est la fiche, son fond uni et son
             // fin contour (FicheNouvelle) ; une action garde le cadre d'avant.
             // Le fond D (17 déc. 2026, Jules, planche de la fiche client : « noir, la D ») : le noir de la page, un fin contour,
@@ -1132,10 +1143,11 @@ export function PanneauFlottant({ vue, setVue }) {
             className={fiche
               ? `relative z-10 flex h-full w-full flex-col overflow-hidden rounded-[24px] border border-bord-doux bg-fond shadow-[0_30px_80px_rgb(0_0_0/0.45)] max-md:rounded-none max-md:border-0 max-md:pt-[env(safe-area-inset-top)] md:h-[calc(100dvh-48px)] ${client ? "md:w-[min(940px,calc(100vw-48px))]" : "md:w-[min(600px,calc(100vw-48px))]"}`
               : "k-fiche-fond relative z-10 flex h-full w-full flex-col overflow-hidden max-md:!bg-barre max-md:pt-[env(safe-area-inset-top)] md:h-[calc(100dvh-48px)] md:w-[clamp(460px,42vw,640px)] md:rounded-[16px] md:border md:border-bord"}>
-            {fiche && (
+            {fiche && !perso && (
               <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[300px]"
                 style={{ background: "radial-gradient(ellipse 640px 280px at 50% 0%, rgb(var(--k-halo-rgb) / 0.28) 0%, rgb(var(--k-halo-rgb) / 0.13) 45%, rgb(var(--k-halo-rgb) / 0) 100%)" }} />
             )}
+            {perso?.halo && <div aria-hidden className="pointer-events-none absolute" style={perso.halo} />}
             <div className="relative flex min-h-0 flex-auto flex-col"><PanneauNote vue={vue} onVue={setVue} onFermer={() => setVue(null)} /></div>
           </motion.aside>
         </motion.div>

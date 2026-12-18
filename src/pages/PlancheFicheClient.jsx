@@ -61,7 +61,7 @@ function Tuiles({ lignes }) {
 // chaque champ modifiable ; le budget ne s'arrête pas à un chiffre ; certains se signent oui ou non, comme Mandat signé,
 // Suivi par, d'autres ont plus de détails ; complète pour voir ce que ça fait »). Un client INVENTÉ, pour juger de la
 // densité : la valeur courte, son détail, d'où elle vient. Rangée selon les quatre questions d'une fiche client.
-const EXEMPLE_NOM = "Antoine Morel";
+export const EXEMPLE_NOM = "Antoine Morel";
 const EXEMPLE = [
   ["Qui il est", [
     { l: "Profession", v: "Médecin généraliste libéral", d: "Cabinet à Lyon 6e avec deux associés depuis 2009. Pense lever le pied vers 62 ans.", s: "Appel de découverte · 2 déc." },
@@ -189,7 +189,7 @@ function TuileEditable({ x, onChanger, onSupprimer, enEdition = false, onEdition
 }
 
 let NUMERO = 0;
-function FicheDense() {
+export function FicheDense() {
   const [parties, setParties] = useState(() => EXEMPLE.map(([t, tuiles]) => [t, tuiles.map((x) => ({ ...x, id: `t${NUMERO++}` }))]));
   const [edition, setEdition] = useState(null);
   const changer = (i, fn) => setParties((ps) => ps.map((p, k) => (k === i ? [p[0], fn(p[1])] : p)));
@@ -359,7 +359,7 @@ function OngletProjets({ exemple, email }) {
  */
 const repl = (mots) => mots.map(([minute, nom, texte], n) => ({ n, nom, client: nom === "Antoine", minute, texte }));
 const APPEL_EXEMPLE = (resume, mots) => <DetailAppel resume={resume} repliques={repl(mots)} />;
-const HISTORIQUE_EXEMPLE = [
+export const HISTORIQUE_EXEMPLE = [
   { id: "h1", le: "2026-12-17T10:12:00", titre: "Les trois bilans du locataire", sous: "Mail envoyé · Paul", lignes: ["Bilans 2023, 2024 et 2025 de la pharmacie, envoyés avant la visite du 20 décembre.", "Il a répondu : « Merci, je regarde ça ce week-end avec ma femme. »"] },
   { id: "h2", le: "2026-12-15T18:30:00", titre: "Visio de présentation : la pharmacie de Lyon 3e", sous: "Visio · 42 min · Paul",
     detail: APPEL_EXEMPLE(REACTIONS_EXEMPLE[0].avis, REACTIONS_EXEMPLE[0].mots) },
@@ -396,7 +396,7 @@ const HISTORIQUE_EXEMPLE = [
   { id: "h11", le: "2026-11-14T11:02:00", titre: "Mandat de recherche signé", sous: "Yousign · un an" },
 ];
 
-function ResumeExemple() {
+export function ResumeExemple() {
   const { data } = useProjetsProches(BUDGET_EXEMPLE);
   const projets = (data || []).slice(0, 3);
   return (

@@ -437,6 +437,16 @@ function resumeDesAppels(appels = []) {
   return parles.slice(0, 3).map((a) => `Le ${jourLong(a.le)}${a.par ? `, avec ${a.par}` : ""} : ${String(a.resume || a.passe || a.notes).trim()}`).join("\n\n");
 }
 
+/**
+ * Pure : le résumé d'un agent sans résumé ni appel (18 déc. 2026, Jules : « il faut que tout le monde ait un résumé »),
+ * sans IA : qui il est, ses fiches envoyées (la phrase de server/fiche-dossier/fiches-envoyees.js), le dernier échange.
+ */
+function resumeSansAppel(v) {
+  const qui = v.detail ? `Agent, ${v.detail.replace(/ · /g, ", ")}.` : "Agent.";
+  const derniere = v.derniere?.texte ? `Dernier échange le ${jourLong(v.derniere.le)} : ${String(v.derniere.texte).trim()}` : null;
+  return [qui, v.envois?.resume || null, derniere || (v.envois?.resume ? null : "Ni fiche reçue ni appel pour l'instant.")].filter(Boolean).join(" ");
+}
+
 function HistoriqueAgent({ v }) {
   const q = useAppelsAgent(v.cle);
   const appels = q.data?.appels || [];
@@ -695,7 +705,7 @@ function RelancesAgent({ cle }) {
 /** La fiche d'un agent (FicheAgentVue) : un résumé pour chacun, celui de sa fiche, sinon tiré de ses appels. */
 function FicheAgent({ v, d, points, crm, envoyees, onOuvrir, ongletDepart, actions }) {
   const appels = useAppelsAgent(v.cle);
-  const resume = points.data?.points?.length ? points.data.points.map((x) => x.texte).join("\n\n") : v.resume || resumeDesAppels(appels.data?.appels);
+  const resume = points.data?.points?.length ? points.data.points.map((x) => x.texte).join("\n\n") : v.resume || resumeDesAppels(appels.data?.appels) || resumeSansAppel(v);
   return (
     <FicheAgentVue v={v} crm={crm} email={d.email} resume={resume} chargementResume={points.isLoading || appels.isLoading} ongletDepart={ongletDepart}
       envoyees={envoyees} onOuvrir={onOuvrir} relances={<RelancesAgent cle={v.cle} />} historique={<HistoriqueAgent v={v} />} actions={actions} />
@@ -707,7 +717,7 @@ export function NouvelleFiche({ d, onOuvrir, onFermer = null, noteId = null, ong
   // Une seule liste de fiches envoyées (1er déc. 2026 : elle apparaissait deux fois, différente) : celles reçues de lui
   // par mail (v.envois, ce qui fait foi), sinon les dossiers liés à sa fiche.
   const envoyees = v.envois?.lignes?.length
-    ? v.envois.lignes.map((l) => ({ id: l.id, titre: [l.titre, l.ou].filter(Boolean).join(", "), le: l.jour, prixTxt: l.prix || null, loyerTxt: l.loyer || null, rendement: l.rendement ?? null, par: l.qui || null, url: l.fiche?.url || null, cle: l.envoi?.startsWith?.("deal:") ? l.envoi : null }))
+    ? v.envois.lignes.map((l) => ({ id: l.id, titre: [l.titre, l.ou].filter(Boolean).join(", "), le: l.jour, prixTxt: l.prix || null, loyerTxt: l.loyer || null, rendement: l.rendement ?? null, par: l.qui || null, url: l.fiche?.url || l.mail_url || null, memoireId: l.memoire_id || null, cle: l.deal_id ? `deal:${l.deal_id}` : l.envoi?.startsWith?.("deal:") ? l.envoi : null }))
     : (d.envoyees || []).map((f) => ({ id: f.deal_id, titre: f.titre, le: f.le, prixTxt: k(f.prix), loyerTxt: f.loyer ? `${k(f.loyer)} de loyer` : null, rendement: f.rendement, par: f.par, cle: `deal:${f.deal_id}` }));
   const clientCrm = crmDeLaFiche(v);
   // Le dessin de la fiche CRM pour tout client et tout agent ; l'onglet Fiche seulement quand il a sa ligne au CRM.
@@ -806,7 +816,7 @@ export function NouvelleFiche({ d, onOuvrir, onFermer = null, noteId = null, ong
                 <>
                   <h3 className="m-0 -mb-1 mt-1 px-1 text-[20px] font-normal text-encre">Fiches envoyées</h3>
                   <section className={`${CARTE} flex flex-col gap-1 px-2 py-2`}>
-                    {envoyees.map((f) => <FicheEnvoyee key={f.id} f={f} onOuvrir={f.cle ? () => onOuvrir(f.cle) : null} />)}
+                    {envoyees.map((f) => <FicheEnvoyee key={f.id} f={f} onOuvrir={f.cle ? () => onOuvrir(f.cle) : f.url ? () => window.open(f.url, "_blank", "noopener") : null} />)}
                   </section>
                 </>
               )}

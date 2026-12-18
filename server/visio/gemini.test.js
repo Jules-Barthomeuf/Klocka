@@ -131,3 +131,15 @@ test('listeDuDrive et importerDuDrive : un dossier déplié, les comptes rendus 
   assert.equal(telecharges, 1);
   assert.equal((await listeDuDrive(null, [{ drive_id: 'dossier', mime: 'application/vnd.google-apps.folder' }], { G, compte: 'moi' })).fichiers[0].deja, true);
 });
+
+// 18 déc. 2026, Jules : « plein de clients pas remplis complètement » : 39 rendez-vous reliés sur 300.
+test('nomsCandidats et clientDeTwentyPour : le titre découpé, les invités, ceux qui parlent ; jamais l’équipe', async () => {
+  const { nomsCandidats } = await import('./gemini.js');
+  const equipe = ['Paul Zulueta', 'Jules Barthomeuf'];
+  const clients = [{ id: 'c1', name: 'Christophe LEPAS' }, { id: 'c2', name: { firstName: 'Marie', lastName: 'Dubreuil' } }, { id: 'c3', name: 'Paul Martin' }];
+  assert.deepEqual(nomsCandidats({ titre: 'Christophe Lepas et Paul Zulueta' }, equipe), ['Christophe Lepas']);
+  assert.equal(clientDeTwentyPour({ titre: 'Christophe Lepas et Paul Zulueta' }, clients, { equipe }).id, 'c1');
+  assert.equal(clientDeTwentyPour({ titre: 'Présentation projets', repliques: [{ nom: 'Paul Zulueta' }, { nom: 'Marie DUBREUIL' }] }, clients, { equipe }).id, 'c2', 'par celle qui parle');
+  assert.equal(clientDeTwentyPour({ titre: 'Dubreuil x Klocka' }, clients, { equipe }).id, 'c2', 'le nom de famille seul suffit s’il est long');
+  assert.equal(clientDeTwentyPour({ titre: 'Point', emails: ['paul.z@klocka.immo'] }, [{ id: 'x', name: 'Y', personnes: 'paul.z@klocka.immo' }], { equipe }), null, 'une adresse de l’équipe ne relie rien');
+});

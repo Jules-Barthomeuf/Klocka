@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "@/components/ui/avis";
 import { ChevronDown, ChevronRight, PanelRightClose, PanelRightOpen, Search } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import FicheContact from "@/components/prospection/FicheContact";
@@ -184,17 +185,19 @@ function ResumeAgents({ agents, fiches }) {
   );
 }
 
-/** Mes dernières fiches reçues (la Mémoire), la plus récente d'abord : de qui, quoi, quand ; un clic ouvre l'agent. */
+/**
+ * Mes dernières fiches reçues (la Mémoire), la plus récente d'abord : de qui, quoi, quand ; un clic ouvre l'agent. Trois au
+ * plus, sans « Voir plus » (18 déc. 2026, Jules : « on doit en voir au maximum 3 dans le truc de droite »).
+ */
 function DernieresFiches({ fiches, onOuvrir }) {
-  const [tout, setTout] = useState(false);
-  const vus = tout ? fiches.slice(0, 20) : fiches.slice(0, 4);
+  const vus = fiches.slice(0, 3);
   return (
     <div className="flex flex-col rounded-[18px] bg-carte p-4">
       <TitreCarte>Dernières fiches</TitreCarte>
       {!fiches.length ? <span className="mt-2 text-[13.5px] text-brume">Aucune fiche reçue pour l'instant.</span> : (
         <span className="mt-2 flex flex-col">
           {vus.map((f) => (
-            <button key={f.id} type="button" onClick={f.agent_cle ? () => onOuvrir({ cle: f.agent_cle, nom: f.agent_nom }) : undefined} disabled={!f.agent_cle}
+            <button key={f.id} type="button" onClick={() => onOuvrir({ cle: f.agent_cle, nom: f.agent_nom, email: f.agent_email, agence: f.agence })} disabled={!f.agent_cle && !f.agent_email && !f.agent_nom}
               className="flex min-w-0 flex-col gap-0.5 border-t border-trait py-3 text-left first:border-t-0 first:pt-1 disabled:cursor-default" style={{ background: "transparent" }}>
               <span className="flex min-w-0 items-baseline justify-between gap-2">
                 <span className="truncate text-[14px] text-encre">{nomPropre(f.agent_nom || "Agent inconnu")}</span>
@@ -203,11 +206,6 @@ function DernieresFiches({ fiches, onOuvrir }) {
               <span className="truncate text-[12.5px] text-ardoise">{[f.titre, f.ville].filter(Boolean).join(" · ")}</span>
             </button>
           ))}
-          {fiches.length > 4 && (
-            <button type="button" onClick={() => setTout((v) => !v)} className="mt-1 self-start p-0 text-[13px] text-encre hover:underline" style={{ background: "transparent" }}>
-              {tout ? "Moins" : `Voir les ${Math.min(20, fiches.length)} dernières`}
-            </button>
-          )}
         </span>
       )}
     </div>
@@ -244,7 +242,20 @@ function VueAgents({ alignerSur, entete }) {
   const [panneau, setPanneau] = useState(true);
   const [combien, setCombien] = useState(PAR_PAGE);
   useEffect(() => { setCombien(PAR_PAGE); }, [q, filtre]);
-  const ouvrir = (a) => { if (a.cle) ouvrirFiche(a.cle, { nom: nomPropre(a.nom), onglet: "resume" }); };
+  // Un agent connu seulement par ses fiches s'ouvre aussi (18 déc. 2026, Jules : « plein d'agents où je ne peux pas
+  // cliquer ») : sa ligne de Twenty est retrouvée, ou créée, au clic.
+  const queryClient = useQueryClient();
+  const [ouvre, setOuvre] = useState(null);
+  const ouvrir = async (a) => {
+    if (a.cle) { ouvrirFiche(a.cle, { nom: nomPropre(a.nom), onglet: "resume" }); return; }
+    if (ouvre) return;
+    setOuvre(a.id || a.email || a.nom);
+    try {
+      const r = await base44.request("POST", "/api/dashboard-equipe/agents/ouvrir", { body: { email: a.email || null, nom: a.nom || null, agence: a.agence || null, ville: a.ville || null, fiches: a.fiches_equipe || 0 } });
+      ouvrirFiche(r.cle, { nom: nomPropre(r.nom), onglet: "resume" });
+      if (r.cree) { toast.success(`${nomPropre(r.nom)} ajouté à Twenty`); queryClient.invalidateQueries({ queryKey: ["dashboard-equipe-agents"] }); }
+    } catch (e) { toast.error(e?.message || "Cette fiche ne s'ouvre pas."); } finally { setOuvre(null); }
+  };
   const fichesMoi = data?.fiches_moi || [];
   const filtres = FILTRES.map(([k, mot]) => [k, mot, data ? agents.filter(garde(k)).length : null]);
   const mots = sansAccents(q).split(/\s+/).filter(Boolean);
@@ -273,7 +284,7 @@ function VueAgents({ alignerSur, entete }) {
           : !lignes.length ? <p className="m-0 py-6 text-[14px] text-ardoise">Aucun agent ici.</p>
           : vue === "cartes" ? (
             <div className={`grid items-start gap-x-3 gap-y-5 max-md:grid-cols-2 max-[480px]:grid-cols-1 ${panneau ? "grid-cols-4 max-2xl:grid-cols-3" : "grid-cols-5 max-2xl:grid-cols-4"}`}>
-              {vues.map((a) => <CarteAgentDashboard key={a.cle || a.id} a={a} chiffre={filtre === "tous" ? a.fiches_equipe : a.fiches} onOuvrir={a.cle ? () => ouvrir(a) : null} />)}
+              {vues.map((a) => <CarteAgentDashboard key={a.cle || a.id} a={a} chiffre={filtre === "tous" ? a.fiches_equipe : a.fiches} onOuvrir={() => ouvrir(a)} />)}
             </div>
           ) : (
             <div className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">

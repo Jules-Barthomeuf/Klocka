@@ -231,6 +231,20 @@ export function creerEcoute(env) {
 
   return {
     entendre,
+    /**
+     * Une phrase entière, déjà finie, comme si elle venait d'être dite (18 déc. 2026, Jules : les phrases toutes
+     * faites lues sur les lèvres, src/components/pilote/LecteurLevres.jsx). Micro allumé ou non.
+     */
+    async phrase(texte) {
+      const seg = String(texte || "").trim();
+      if (!seg) return;
+      const avant = e.allume;
+      e.allume = true;
+      e.dernier = seg;
+      e.motA = env.maintenant();
+      env.oter(e.silence);
+      try { await finir(seg); } finally { e.allume = avant; }
+    },
     /** Le clic sur une proposition (« Loyer : 12 000 € → 12 500 € ? »). */
     accepter,
     /** Le bouton « Annuler » de la carte. */

@@ -712,7 +712,11 @@ async function vueMandataires(m) {
     dessiner();
   }, { principale });
   const classement = pilule("Voir le classement", () => envoyer("mandataires:classement"));
-  if (r?.etat === "lecture") { m.push(ligne(frise(["Je lis les annonces de la page"], { enCours: true }))); return { ouverte: false, occupe: true }; }
+  if (r?.etat === "lecture") {
+    const mot = r.analyse ? "Je compare avec la base" : r.total ? `Je passe sur chaque annonce, dans une fenêtre à part : ${r.lues || 0} sur ${r.total}` : "Je lis les annonces de la page";
+    m.push(ligne(frise([mot], { enCours: true }), r.total && !r.analyse ? pilules([pilule("Arrêter et garder ce qui est lu", () => envoyer("annonces:arreter"))]) : null));
+    return { ouverte: false, occupe: true };
+  }
   if (!r) {
     m.push(ligne(message("Sur une page de résultats, je relève chaque annonce et son mandataire : le type de bien, le prix, le loyer, et s'il entre dans vos critères. Passe ensuite à la page suivante, à ton rythme."), pilules([analyser(), classement])));
     return { ouverte: false, occupe: false };
@@ -754,9 +758,13 @@ async function vueAnnonces(m) {
     dessiner();
   }, { principale });
   const nouveaux = pilule("Écrire aux nouveaux", () => envoyer("annonces:nouveaux"));
-  if (r?.etat === "lecture") { m.push(ligne(frise(["Je lis les annonces de la page"], { enCours: true }))); return { ouverte: false, occupe: true }; }
+  if (r?.etat === "lecture") {
+    const mot = r.analyse ? "Je compare avec la base" : r.total ? `Je passe sur chaque annonce, dans une fenêtre à part : ${r.lues || 0} sur ${r.total}` : "Je lis les annonces de la page";
+    m.push(ligne(frise([mot], { enCours: true }), r.total && !r.analyse ? pilules([pilule("Arrêter et garder ce qui est lu", () => envoyer("annonces:arreter"))]) : null));
+    return { ouverte: false, occupe: true };
+  }
   if (!r) {
-    m.push(ligne(message("Sur une page de résultats, je relève chaque annonce et qui la publie, puis je regarde si on l'a déjà : téléphone, site web, puis nom et ville. Tu coches, « Ajouter », et le mail s'écrit dans Klocka."), pilules([analyser(), nouveaux])));
+    m.push(ligne(message("Sur une page de résultats, je passe sur chaque annonce dans une fenêtre à part (trente au plus) pour voir qui la publie, puis je regarde si on l'a déjà : téléphone, site web, puis nom et ville. Tu coches, « Ajouter », et le mail s'écrit dans Klocka."), pilules([analyser(), nouveaux])));
     return { ouverte: false, occupe: false };
   }
   if (r.etat === "erreur") { m.push(ligne(message(r.erreur), pilules([analyser("Réessayer")]))); return { ouverte: false, occupe: false }; }
@@ -766,10 +774,13 @@ async function vueAnnonces(m) {
   const ajoutees = new Set(r.ajoutees || []);
   const c = r.compte || {};
   const morceaux = [[c.inconnu, "inconnu", "inconnus"], [c.agence_connue, "agence connue", "agences connues"], [c.en_base, "en base", "en base"], [c.envoie, "envoie déjà", "envoient déjà"]].filter(([n]) => n).map(([n, un, plusieurs]) => `${n} ${n > 1 ? plusieurs : un}`);
-  const cocher = async (cle, oui) => {
+  // Un agent, une carte, ses annonces dessous (17 déc. 2026, Jules : « ça a mis les trois mêmes »).
+  const agents = r.agents || annonces.map((a) => ({ ...a, cles: [a.cle], annonces: [a] }));
+  const nCoches = agents.filter((a) => a.cles.some((x) => coches.has(x))).length;
+  const cocher = async (cles, oui) => {
     const g = (await etats.get(k))[k];
     const s = new Set(g?.coches || []);
-    if (oui) s.add(cle); else s.delete(cle);
+    for (const cle of cles) { if (oui) s.add(cle); else s.delete(cle); }
     await etats.set({ [k]: { ...g, coches: [...s] } });
     dessiner();
   };
@@ -783,23 +794,25 @@ async function vueAnnonces(m) {
     await etats.set({ [k]: { ...apres, ajout_en_cours: false } });
     dessiner();
   };
-  m.push(ligne(message(`${annonces.length} annonce${annonces.length > 1 ? "s" : ""} : ${morceaux.join(", ")}.`),
+  m.push(ligne(r.resume ? message(`${r.resume.titre} ${r.resume.lignes.join(" ; ")}.`) : message(`${annonces.length} annonce${annonces.length > 1 ? "s" : ""}, ${agents.length} agent${agents.length > 1 ? "s" : ""} : ${morceaux.join(", ")}.`),
     r.dernier_ajout ? message(`${r.dernier_ajout} agent${r.dernier_ajout > 1 ? "s" : ""} ajouté${r.dernier_ajout > 1 ? "s" : ""} : leur mail est prêt dans Klocka.`) : null,
     r.erreur_ajout ? message(r.erreur_ajout) : null,
-    pilules([pilule(r.ajout_en_cours ? "J'ajoute…" : coches.size ? `Ajouter ${coches.size}` : "Ajouter", ajouter, { principale: true, desactivee: !coches.size || !!r.ajout_en_cours }), nouveaux, analyser("Analyser de nouveau", false)])));
-  for (const a of annonces) {
+    pilules([pilule(r.ajout_en_cours ? "J'ajoute…" : nCoches ? `Ajouter ${nCoches}` : "Ajouter", ajouter, { principale: true, desactivee: !nCoches || !!r.ajout_en_cours }), nouveaux, analyser("Analyser de nouveau", false)])));
+  for (const a of agents) {
     const qui = a.agent || a.agence || "Annonce";
-    const fait = ajoutees.has(a.cle) || a.ajoute;
+    const fait = a.cles.every((x) => ajoutees.has(x)) || a.ajoute;
     const [mot, action] = ETIQUETTES_ANNONCE[a.etiquette] || ["", ""];
-    const bien = [TYPES_ANNONCE[a.type] || null, prixCourt(a.prix) || null, a.loyer ? `loyer ${prixCourt(a.loyer)} par an` : null, a.rendement ? `${String(a.rendement).replace(".", ",")} %` : null].filter(Boolean).join(" · ");
+    const villes = [...new Set(a.annonces.map((x) => x.ville).filter(Boolean))].join(", ");
     m.push(el("div", { classe: `carte carte-agent carte-annonce${a.etiquette === "inconnu" ? "" : " connu"}` },
       el("label", { classe: "annonce-tete" },
-        fait ? el("span", { classe: "annonce-faite", title: "Déjà ajouté" }, icone(COCHE, 14, 2.4)) : el("input", { type: "checkbox", checked: coches.has(a.cle), "aria-label": `Cocher ${qui}`, onchange: (e) => cocher(a.cle, e.target.checked) }),
-        el("div", { classe: "agent-nom" }, qui, el("span", { classe: "detail" }, [a.agent ? a.agence : null, a.ville].filter(Boolean).join(" · ")))),
-      bien ? el("p", { classe: "annonce-bien" }, bien) : null,
+        fait ? el("span", { classe: "annonce-faite", title: "Déjà ajouté" }, icone(COCHE, 14, 2.4)) : el("input", { type: "checkbox", checked: a.cles.some((x) => coches.has(x)), "aria-label": `Cocher ${qui}`, onchange: (e) => cocher(a.cles, e.target.checked) }),
+        el("div", { classe: "agent-nom" }, qui, el("span", { classe: "detail" }, [a.agent ? a.agence : null, a.annonces.length > 1 ? `${a.annonces.length} annonces` : villes].filter(Boolean).join(" · ")))),
       el("p", { classe: `annonce-etiquette ${a.etiquette}` }, fait ? "Ajouté : son mail est prêt dans Klocka" : `${mot} : ${action}`),
       a.etiquette !== "inconnu" && a.raison && !fait ? el("p", { classe: "message" }, a.raison) : null,
-      a.lien ? pilules([pilule("Ouvrir l'annonce", () => envoyer("annonces:ouvrir", { lien: a.lien }))], true) : null));
+      ...a.annonces.map((x) => {
+        const bien = [x.ville, TYPES_ANNONCE[x.type] || null, prixCourt(x.prix) || null, x.loyer ? `loyer ${prixCourt(x.loyer)} par an` : null, x.rendement ? `${String(x.rendement).replace(".", ",")} %` : null].filter(Boolean).join(" · ");
+        return el("p", { classe: "annonce-bien" }, bien || x.titre || "Annonce", x.lien ? el("a", { href: "#", classe: "annonce-lien", onclick: (e) => { e.preventDefault(); envoyer("annonces:ouvrir", { lien: x.lien }); } }, "Ouvrir") : null);
+      })));
   }
   return { ouverte: false, occupe: false };
 }
@@ -1141,7 +1154,7 @@ $("fermer").addEventListener("click", () => {
   if (dansPage) window.parent.postMessage({ klocka: "fenetre", quoi: "fermer" }, "*");
   else window.close();
 });
-api.storage.onChanged.addListener((changes) => { if (Object.keys(changes).some((k) => (modeCourant === "prospection" && k.startsWith("prospection:")) || k === cleChat() || k === "lieux" || k === "refus" || k === "active" || k === cleMode()) && modeCourant !== "notes") dessiner(); });
+api.storage.onChanged.addListener((changes) => { if (Object.keys(changes).some((k) => (modeCourant === "prospection" && k.startsWith("prospection:")) || (modeCourant === "annonces" && k.startsWith("annonces:")) || k === cleChat() || k === "lieux" || k === "refus" || k === "active" || k === cleMode()) && modeCourant !== "notes") dessiner(); });
 
 // La roue (28 nov. 2026, Jules : « une petite roue de paramètres en haut à gauche, pour zoomer plus ou moins ; et on doit
 // pouvoir élargir, modifier les dimensions et déplacer l'extension comme on veut ») : la taille du texte, et « Ouvrir

@@ -643,12 +643,27 @@ export function monterFicheDossier(app) {
     const entre = Records.findBy('FicheDossier', 'cle', v.cle)?.entre_le;
     if (entre) v.entre_le = entre;
     if (transactions) v.transactions = transactions;
+    // Où on en est, dans le résumé d'un client (18 déc. 2026, Jules) : rendez-vous, projets présentés, offres ; sans IA.
+    if (v.genre === 'client') {
+      try {
+        const twentyId = String(v.cle).startsWith('twenty:clients:') ? String(v.cle).slice('twenty:clients:'.length) : v.crm?.objet === 'clients' ? v.crm.id : null;
+        const email = coordonnees?.email || (twentyId ? Records.findBy('DemandeClient', 'twenty_id', twentyId)?.client_email : null) || null;
+        v.ou_on_en_est = (await import('../fiche-dossier/ou-on-en-est.js')).ouOnEnEstDuClient({ cle: v.cle, twentyId, email, transactions: transactions?.lignes || [] });
+      } catch (e) { console.error('[fiche] où on en est', e?.message || e); }
+    }
     if (v.genre !== 'bien' && coordonnees && Object.keys(coordonnees).length) v.coordonnees = coordonnees;
     if (v.genre === 'agence') v.collaborateurs = collaborateurs || [];
     // À qui le bien a été présenté (27 nov. 2026, Jules) : les clients assignés à ses projets, et s'ils l'ont ouvert.
     if (v.genre === 'bien') { try { const p = (await import('../fiche-dossier/activite-client.js')).presenteA(v.cle); if (p.length) v.presente_a = p; } catch (e) { console.error('[fiche] présenté à', e?.message || e); } }
     // Les fiches qu'il nous a envoyées, une ligne par mail dans l'historique (27 nov. 2026, Jules) ; rien d'autre ne bouge.
-    if (v.genre === 'agent' && (await import('../fiche-dossier/fiches-envoyees.js')).historiqueDesEnvois(v.cle, { nom: v.nom })) v = m.ficheVue(cle);
+    // Retrouvées aussi par l'adresse et le téléphone de sa fiche Twenty (18 déc. 2026), pas seulement par son nom.
+    if (v.genre === 'agent') {
+      const FE = await import('../fiche-dossier/fiches-envoyees.js');
+      const par = { nom: v.nom, emails: [coordonnees?.email], telephones: [coordonnees?.telephone, ...(coordonnees?.autres_telephones || [])] };
+      if (FE.historiqueDesEnvois(v.cle, par)) v = m.ficheVue(cle);
+      const envois = FE.envoisDeLAgent(v.cle, { ...par, prenomDe: m.prenomDe });
+      if (envois) v.envois = envois;
+    }
     // Une fiche ouverte devient une fiche récente de la personne (la pastille « Fiches » de l'accueil).
     m.noterOuverture(v.cle, user);
     ok(res, v);
@@ -761,6 +776,13 @@ export function monterFicheDossier(app) {
   app.put('/api/fiche-dossier/fiche/resume', wrap(async (req, res) => {
     const user = equipe(req, res); if (!user) return;
     const r = (await M()).poserResume({ cle: req.body?.cle, resume: req.body?.resume }, user);
+    if (!r.ok) return refus(res, r);
+    ok(res, r);
+  }));
+  // Renommer la fiche (18 déc. 2026, Jules) ; Twenty, lui, est écrit par l'écran CRM.
+  app.put('/api/fiche-dossier/fiche/nom', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const r = (await M()).poserNom({ cle: req.body?.cle, nom: req.body?.nom }, user);
     if (!r.ok) return refus(res, r);
     ok(res, r);
   }));

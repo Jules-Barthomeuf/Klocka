@@ -14,6 +14,14 @@ bas les listes de sites et d'apps (une par ligne).
   `lsappinfo` (aucune autorisation à donner). À relier une fois : `extensions/point-de-travail/hote/installer.sh`
   (Firefox ; pour Chrome, `installer.sh <id de l'extension>`), puis recharger l'extension. Le navigateur doit être
   ouvert pour que le temps soit compté.
+- La caméra (18 déc. 2026) : `hote/regard` (Swift, Vision d'Apple, sur le Mac, aucune image gardée ni envoyée)
+  regarde 2 à 3 fois par seconde s'il y a un visage devant l'écran et où pointe la tête. Ne pas regarder l'écran plus
+  de 30 s, ou ne plus être devant, c'est la pause ; regarder l'écran sans toucher le clavier (lire), c'est du travail.
+  En visio, regarder ses notes reste du travail, partir non. La fenêtre donne le pourcentage du jour : sur le temps
+  devant l'ordi, la part au travail les yeux sur l'écran. « Régler le regard » : 8 s à balayer l'écran des yeux, qui
+  fixent ce qui compte comme « l'écran » (sans réglage, seule la présence compte). Interrupteur pour couper la caméra ;
+  elle s'éteint aussi mode coupé ou écran verrouillé. `installer.sh` le compile en une petite app, Regard.app, ouverte par l'hôte : macOS demande la caméra pour « Regard »
+  la première fois (Firefox ne transmet pas sa permission aux programmes qu'il lance).
 - Tout reste dans le stockage de l'extension, jour par jour (temps de travail, distraction, pause, et chaque passage
   avec son heure), 60 jours. Rien ne part sur un serveur.
 - Aucun lien avec Klocka : la page Productivité et le bloqueur de sites sont retirés le même jour (Jules : des pauses

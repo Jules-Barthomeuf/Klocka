@@ -177,17 +177,40 @@ export function adressesDe(user, equipe = []) {
   return out;
 }
 
+const jourCourtFr = (j) => (j ? new Date(`${String(j).slice(0, 10)}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : null);
+
+/**
+ * Pure : le résumé d'un agent qui n'en a pas (18 déc. 2026, Jules : « il faut que tout le monde ait un résumé »), écrit
+ * par le code, sans IA : qui il est, ce qu'il nous a envoyé et où, la dernière fiche, le dernier appel.
+ */
+export function resumeSansIa(l) {
+  const qui = [l.agence ? `Agent chez ${l.agence}` : 'Agent', l.ville ? `à ${l.ville}` : null].filter(Boolean).join(' ');
+  const villes = [...new Map((l.villes_fiches || []).filter(Boolean).map((v) => [v.toLowerCase(), v])).values()];
+  const n = l.fiches_equipe || 0;
+  const phrases = [`${qui}.`];
+  if (n) phrases.push(`${n} fiche${n > 1 ? 's' : ''} envoyée${n > 1 ? 's' : ''} à l'équipe${villes.length ? ` (${villes.slice(0, 4).join(', ')}${villes.length > 4 ? '…' : ''})` : ''}${l.dernier_envoi_equipe ? `, la dernière le ${jourCourtFr(l.dernier_envoi_equipe)}` : ''}.`);
+  if (l.appels_equipe) phrases.push(`Appelé ${l.appels_equipe} fois, le dernier appel le ${jourCourtFr(l.dernier_contact)}.`);
+  if (!n && !l.appels_equipe) phrases.push("Ni fiche reçue ni appel pour l'instant.");
+  return phrases.join(' ');
+}
+
 /**
  * Pure : les agents de la vue. `fiches` : [{ id, jour, qui, agent_email, agent_nom, agence, titre, ville }] (la Mémoire) ;
  * `appels` : les vrais appels ({ agent_id, par, le, issue, resume }) ; `carnet` : les agents de Klocka ({ id, nom, agence,
  * ville, emails, resume_fiche }) ; `moi` : un Set d'adresses. Rend { agents, fiches_moi }.
  */
-export function agentsDuCarnet({ fiches = [], appels = [], carnet = [], moi = new Set(), resumes = new Map() } = {}) {
+export function agentsDuCarnet({ fiches = [], appels = [], carnet = [], moi: moiBrut = new Set(), resumes = new Map(), communes = new Set(['sourcing@klocka.immo']) } = {}) {
+  // La boîte commune n'est à personne (18 déc. 2026, Jules : « j'ai des agents qui ne sont pas à moi ») : une fiche lue dans
+  // sourcing@ sans collègue qui l'y a transférée ne rend pas l'agent « à moi », même connecté sur cette boîte.
+  const moi = new Set([...moiBrut].filter((e) => !communes.has(e)));
+  const prenoms = new Set([...moi].map((e) => e.split('@')[0].split('.')[0]).filter(Boolean));
+  // Son référent (un agent = un analyste, page Relances) : une adresse, parfois un prénom.
+  const aMoi = (ref) => { const r = bas2(ref); return !r ? null : r.includes('@') ? moi.has(r) : prenoms.has(r.split(/\s+/)[0]); };
   const parMail = new Map();
   for (const a of carnet) for (const m of a.emails || []) if (m && !parMail.has(bas2(m))) parMail.set(bas2(m), a);
   const lignes = new Map();
-  const ligne = (cle, base) => { if (!lignes.has(cle)) lignes.set(cle, { fiches: 0, fiches_equipe: 0, appels: 0, appels_equipe: 0, dernier_envoi: null, dernier_contact: null, dernier_par: null, resume_appel: null, ...base }); return lignes.get(cle); };
-  const deCarnet = (a) => ligne(`agent:${a.id}`, { id: a.id, cle: `agent:${a.id}`, nom: titreNom(a.nom) || 'Agent', agence: titreNom(a.agence) || null, ville: titreNom(a.ville) || null, email: bas2((a.emails || [])[0]) || null });
+  const ligne = (cle, base) => { if (!lignes.has(cle)) lignes.set(cle, { fiches: 0, fiches_equipe: 0, appels: 0, appels_equipe: 0, dernier_envoi: null, dernier_envoi_equipe: null, villes_fiches: [], dernier_contact: null, dernier_par: null, resume_appel: null, ...base }); return lignes.get(cle); };
+  const deCarnet = (a) => ligne(`agent:${a.id}`, { id: a.id, cle: `agent:${a.id}`, nom: titreNom(a.nom) || 'Agent', agence: titreNom(a.agence) || null, ville: titreNom(a.ville) || null, email: bas2((a.emails || [])[0]) || null, referent_a_moi: aMoi(a.referent) });
   const fichesMoi = [];
   for (const f of fiches) {
     const mail = bas2(f.agent_email);
@@ -196,6 +219,8 @@ export function agentsDuCarnet({ fiches = [], appels = [], carnet = [], moi = ne
     const l = a ? deCarnet(a) : ligne(`mail:${mail || titreNom(f.agent_nom).toLowerCase()}`, { id: mail || titreNom(f.agent_nom), cle: null, nom: titreNom(f.agent_nom) || mail, agence: titreNom(f.agence) || null, ville: null, email: mail || null });
     if (!l.ville && f.ville) l.ville = titreNom(f.ville);
     l.fiches_equipe += 1;
+    if (f.ville) l.villes_fiches.push(titreNom(f.ville));
+    if (!l.dernier_envoi_equipe || String(f.jour) > l.dernier_envoi_equipe) l.dernier_envoi_equipe = String(f.jour);
     if (moi.has(bas2(f.qui))) {
       l.fiches += 1;
       if (!l.dernier_envoi || String(f.jour) > l.dernier_envoi) l.dernier_envoi = String(f.jour);
@@ -212,9 +237,13 @@ export function agentsDuCarnet({ fiches = [], appels = [], carnet = [], moi = ne
     if (mien) l.appels += 1;
     if (!l.dernier_contact || String(x.le) > l.dernier_contact) { l.dernier_contact = String(x.le); l.dernier_par = bas2(x.par) || null; if (x.resume) l.resume_appel = x.resume; }
   }
-  const agents = [...lignes.values()].map((l) => ({
-    ...l, mes: l.fiches > 0, prospecte: l.fiches === 0 && l.appels > 0,
-    resume: resumes.get(l.cle) || l.resume_appel || null,
+  // À moi : son référent, quand il en a un ; sinon, comme avant, une fiche reçue par moi (ou un appel de moi, prospecté).
+  const agents = [...lignes.values()].map(({ villes_fiches, dernier_envoi_equipe, referent_a_moi: ref, ...l }) => ({
+    ...l,
+    ...(ref === true ? { fiches: l.fiches_equipe, dernier_envoi: l.dernier_envoi || dernier_envoi_equipe } : {}),
+    mes: ref == null ? l.fiches > 0 : ref && l.fiches_equipe > 0,
+    prospecte: ref == null ? l.fiches === 0 && l.appels > 0 : ref && l.fiches_equipe === 0 && l.appels_equipe > 0,
+    resume: resumes.get(l.cle) || l.resume_appel || resumeSansIa({ ...l, villes_fiches, dernier_envoi_equipe }),
   })).sort((x, y) => (y.mes - x.mes) || (y.prospecte - x.prospecte) || String(y.dernier_envoi || '').localeCompare(String(x.dernier_envoi || ''))
     || String(y.dernier_contact || '').localeCompare(String(x.dernier_contact || '')) || x.nom.localeCompare(y.nom, 'fr'));
   fichesMoi.sort((x, y) => String(y.jour).localeCompare(String(x.jour)));
@@ -246,3 +275,34 @@ export async function agentsDuDashboard({ user = null } = {}) {
 }
 
 // Le plateau (qui travaille sur quoi, en direct) vit dans server/plateau.js depuis le 13 déc. 2026.
+
+/**
+ * Ouvrir un agent qui n'est connu que par ses fiches (18 déc. 2026, Jules : « plein d'agents où je ne peux pas aller
+ * dessus et cliquer ») : sa ligne d'Agent immobilier dans Twenty, retrouvée par son adresse, sinon par son nom ; créée
+ * au clic quand il n'y est pas (il nous a envoyé une fiche : sa place est dans Mes agents). Rend la clé de sa fiche.
+ */
+export async function ouvrirAgentSansFiche({ email = null, nom = null, agence = null, ville = null, fiches = 0 } = {}, { T = null } = {}) {
+  const mail = bas2(email);
+  const propre = String(nom || '').replace(/\s+/g, ' ').trim().slice(0, 160);
+  if (!mail && !propre) return { ok: false, status: 400, error: 'Ni adresse ni nom pour cet agent.' };
+  const tw = T || (await import('./twenty.js'));
+  if (!tw.twentyConfigure()) return { ok: false, status: 503, error: 'Twenty n’est pas joignable.' };
+  const PL = 'agentImmobilierListe';
+  let ligne = mail ? await tw.trouver(PL, { 'eMail.primaryEmail': mail }) : null;
+  if (!ligne && propre) ligne = await tw.trouver(PL, { name: propre });
+  let cree = false;
+  if (!ligne) {
+    ligne = await tw.creer(PL, {
+      name: propre || mail, ...(mail ? { eMail: { primaryEmail: mail, additionalEmails: [] } } : {}),
+      ...(agence ? { entreprise: String(agence).slice(0, 160) } : {}), ...(ville ? { ville: String(ville).slice(0, 80) } : {}),
+      fichesRecues: Math.max(1, Number(fiches) || 0),
+    });
+    cree = true;
+  }
+  if (!ligne?.id) return { ok: false, status: 502, error: 'Twenty n’a pas répondu.' };
+  const cle = `twenty:agentImmobilier:${ligne.id}`;
+  const { fiche } = await import('./fiche-dossier/modele.js');
+  fiche(cle, { genre: 'agent', nom: ligne.name || propre || mail });
+  return { ok: true, cle, nom: ligne.name || propre || mail, cree };
+}
+

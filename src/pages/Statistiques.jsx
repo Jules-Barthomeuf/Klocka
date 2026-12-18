@@ -12,6 +12,7 @@ import OngletsSuivi from "@/components/OngletsSuivi";
 import { useUser } from "@/components/providers/UserProvider";
 import { useSearchParams } from "react-router-dom";
 import Entonnoir from "@/components/statistiques/Entonnoir";
+import CercleMemoire from "@/components/memoire/CercleMemoire";
 import Monitoring from "@/pages/Monitoring";
 import SuiviAppels from "@/pages/SuiviAppels";
 
@@ -31,7 +32,10 @@ const PERIODES = [[7, "7 jours"], [30, "30 jours"], [90, "90 jours"], [365, "Un 
 // taux qu'on devrait avoir à chaque étape et où se focus d'abord ; mettre dedans usage et appels » ; « reprends ce qu'on
 // a mis dans la page Statistiques, Suivi ») : quatre parties, `?partie=`. L'Entonnoir d'abord ; Fiches, la page
 // d'avant ; Usage et Appels, les pages du Suivi rangées ici (/Suivi et /SuiviAppels y mènent), pour qui a le Suivi ouvert.
-const PARTIES = [["entonnoir", "Entonnoir"], ["fiches", "Fiches"], ["usage", "Usage"], ["appels", "Appels"]];
+// Fiches d'abord (17 déc. 2026, Jules : « le truc de fiche dans Mémoire, j'adore le design ; on arrive sur Fiches et on voit
+// exactement le truc ») : le cercle de la Mémoire, le même composant. L'ancienne page Fiches (record, chiffres, par analyste)
+// devient « Par analyste ».
+const PARTIES = [["fiches", "Fiches"], ["entonnoir", "Entonnoir"], ["analystes", "Par analyste"], ["usage", "Usage"], ["appels", "Appels"]];
 
 // `integre` : le contenu seul, dans le Dashboard (13 déc. 2026, Jules) ; Appels y a son propre mot, il quitte les parties.
 export default function Statistiques({ integre = false }) {
@@ -40,12 +44,12 @@ export default function Statistiques({ integre = false }) {
   const suiviOuvert = !(user?.pages_fermees || []).includes("Monitoring");
   const parties = PARTIES.filter(([k]) => (suiviOuvert || (k !== "usage" && k !== "appels")) && !(integre && k === "appels"));
   const demandee = params.get("partie");
-  const partie = parties.some(([k]) => k === demandee) ? demandee : "entonnoir";
+  const partie = parties.some(([k]) => k === demandee) ? demandee : "fiches";
   // Trente jours d'office pour l'entonnoir : sur une semaine, les taux ne disent presque rien.
   const [joursEntonnoir, setJoursEntonnoir] = useState(30);
   const choisir = (k) => setParams((p) => {
     const n = new URLSearchParams(p);
-    if (k === "entonnoir") n.delete("partie"); else n.set("partie", k);
+    if (k === "fiches") n.delete("partie"); else n.set("partie", k);
     return n;
   }, { replace: true });
   return (
@@ -53,12 +57,14 @@ export default function Statistiques({ integre = false }) {
       <div className={integre ? "" : "mx-auto max-w-[1500px] px-5 py-[22px] md:px-8"}>
         {!integre && <TitrePage titre="Statistiques" className="mb-3" />}
         {!integre && <OngletsSuivi className="mb-4" />}
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-2.5">
+        {/* Sur Fiches, les parties montent dans la ligne du cercle, à gauche de sa recherche et de son zoom (17 déc. 2026, Jules). */}
+        {partie !== "fiches" && <div className="mb-6 flex flex-wrap items-center justify-between gap-2.5">
           <FiltresSuivi label="Les parties des statistiques" valeur={partie} onChange={choisir} options={parties} />
           {partie === "entonnoir" && <FiltresSuivi label="Période" valeur={joursEntonnoir} onChange={setJoursEntonnoir} options={PERIODES} />}
-        </div>
+        </div>}
         {partie === "entonnoir" && <Entonnoir jours={joursEntonnoir} />}
-        {partie === "fiches" && <Fiches user={user} />}
+        {partie === "fiches" && <div className="flex h-[calc(100dvh-170px)] min-h-[560px] flex-col max-md:h-auto"><CercleMemoire entete={<FiltresSuivi label="Les parties des statistiques" valeur={partie} onChange={choisir} options={parties} />} /></div>}
+        {partie === "analystes" && <Fiches user={user} />}
         {partie === "usage" && <Monitoring integre />}
         {partie === "appels" && <SuiviAppels integre />}
       </div>

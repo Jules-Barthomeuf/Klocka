@@ -26,3 +26,9 @@ test('creerCarte : crée un champ texte dans le vrai tableau', async () => {
   assert.equal(crees[0].objectMetadataId, 'o1');
   assert.equal((await creerCarte('agentImmobilier', '  ', { twenty })).ok, false);
 });
+
+test('libellés des cartes : gardés propres, un libellé vide rend celui d’origine', async () => {
+  const { libellesPropres } = await import('./fiche-cartes.js');
+  assert.deepEqual(libellesPropres({ budget: '  Budget max ', fondPropre: '', 'mauvais nom': 'x' }), { budget: 'Budget max' });
+  assert.equal(libellesPropres(['x']), null);
+});

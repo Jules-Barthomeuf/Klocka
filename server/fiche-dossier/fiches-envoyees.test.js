@@ -75,3 +75,38 @@ test("l'historique : une ligne par mail reçu, datée de sa réception, écrite 
   assert.match(entrees.find((x) => x.envoi_cle).texte, /^Mail reçu par Maxime : une fiche, Local commercial à LE CRES \(178 k€, 10 k€ de loyer\)$/);
   assert.equal(Records.get('EntreeDossier', mienne.id).texte, 'Fiable, répond vite.');
 });
+
+// 18 déc. 2026, Jules : « des agents dont j'ai reçu plein de fiches, ça ne me les met pas » : l'agent de Twenty seul
+// (sans fiche de Prospection) se retrouve par l'id de sa ligne et par l'adresse de Twenty, pas seulement par son nom.
+test("un agent connu de Twenty seul : ses fiches par l'id de sa ligne et par son adresse de Twenty", () => {
+  Records.create('BienMemoire', bien({ agent_email: 'jean@korn-immo.fr', ville: 'Lyon', prix: 300000, recu_le: '2026-12-11T09:00:00Z', mail_recu_id: 'k1', cle_adresse: 'k1' }));
+  Records.create('BienMemoire', bien({ twenty_agent_id: 'tw-korn', agent: { nom: 'J. K.' }, ville: 'Lyon', prix: 410000, recu_le: '2026-12-05T09:00:00Z', mail_recu_id: 'k2', cle_adresse: 'k2' }));
+  const cle = 'twenty:agentImmobilier:tw-korn';
+  // Son nom dans Twenty est son adresse : par le nom, rien ne se trouve.
+  const parNom = E.envoisDeLAgent(cle, { nom: 'jean@korn-immo.fr' });
+  assert.equal(parNom.total, 1, 'la fiche liée à sa ligne de Twenty');
+  const complet = E.envoisDeLAgent(cle, { nom: 'jean@korn-immo.fr', emails: ['jean@korn-immo.fr'] });
+  assert.equal(complet.total, 2);
+  assert.equal(complet.lignes[0].jour, '2026-12-11', 'la plus récente d’abord');
+});
+
+// 18 déc. 2026, Jules : « pas possible de cliquer sur certaines, pas possible de supprimer ».
+test('chaque fiche dit de quoi l’ouvrir (dossier, ou mail dans Gmail) et son id dans la Mémoire', () => {
+  const id = E.identiteAgent({ emails: ['ana@x.fr'] });
+  const mails = new Map([['m9', { compte: 'nora.l@klocka.immo', gmail_message_id: '18c2f' }]]);
+  const r = E.fichesDeLAgent([bien({ id: 'z1', agent_email: 'ana@x.fr', mail_recu_id: 'm9', deal_id: 'D7' }), bien({ id: 'z2', agent_email: 'ana@x.fr', mail_recu_id: 'm9', cle_adresse: 'autre', recu_le: '2026-11-17T09:00:00Z' })], id, { mails });
+  const z1 = r.lignes.find((l) => l.id === 'z1');
+  assert.equal(z1.deal_id, 'D7');
+  assert.equal(z1.memoire_id, 'z1');
+  assert.equal(z1.mail_url, 'https://mail.google.com/mail/u/nora.l%40klocka.immo/#all/18c2f');
+});
+
+// 18 déc. 2026, Jules : « on doit pouvoir tout modifier, même le nom ».
+test('renommer une fiche : son nom, et celui de l’agent du carnet', () => {
+  const a = Records.create('AgentImmo', { nom: 'jean@korn-immo.fr', emails: ['jean@korn-immo.fr'] });
+  const r = M.poserNom({ cle: `agent:${a.id}`, nom: '  Jean   Korn ' });
+  assert.equal(r.ok, true);
+  assert.equal(Records.get('AgentImmo', a.id).nom_crm, 'Jean Korn');
+  assert.equal(M.ficheVue(`agent:${a.id}`).nom, 'Jean Korn');
+  assert.equal(M.poserNom({ cle: `agent:${a.id}`, nom: ' ' }).ok, false);
+});

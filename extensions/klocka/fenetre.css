@@ -352,6 +352,8 @@ body.carte-ff .entete { border-bottom-color: transparent; }
 .annonce-tete input { flex: none; width: 16px; height: 16px; margin: 3px 0 0; accent-color: var(--pervenche); }
 .annonce-faite { flex: none; display: grid; place-items: center; width: 16px; height: 16px; margin-top: 3px; color: var(--vert); }
 .annonce-bien { margin: 6px 0 0 26px; font-size: 13px; color: var(--craie); }
+.annonce-lien { margin-left: 8px; color: inherit; text-decoration: underline; text-underline-offset: 2px; opacity: .75; }
+.annonce-lien:hover { opacity: 1; }
 .annonce-etiquette { margin: 4px 0 0 26px; font-size: 12.5px; color: var(--brume); }
 .annonce-etiquette.inconnu { color: var(--vert); }
 .annonce-etiquette.agence_connue { color: var(--or); }

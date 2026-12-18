@@ -30,6 +30,13 @@ export function monterClientsEquipe(app) {
     const user = admin(req, res); if (!user) return;
     ok(res, await (await D()).agentsDuDashboard({ user }));
   }));
+  // Un agent connu seulement par ses fiches : sa ligne de Twenty, trouvée ou créée au clic, et la clé de sa fiche (18 déc. 2026).
+  app.post('/api/dashboard-equipe/agents/ouvrir', wrap(async (req, res) => {
+    if (!admin(req, res)) return;
+    const r = await (await D()).ouvrirAgentSansFiche(req.body || {});
+    if (!r.ok) return res.status(r.status || 400).json({ error: r.error });
+    ok(res, r);
+  }));
   // La petite carte de France des clients (17 déc. 2026, Jules : « une carte de France avec où sont les clients, ce qu'ils
   // recherchent ») : leurs villes, placées par l'API Géo de l'État (gratuite, sans clé) et gardées (server/carte.js).
   app.get('/api/dashboard-equipe/clients-carte', wrap(async (req, res) => {

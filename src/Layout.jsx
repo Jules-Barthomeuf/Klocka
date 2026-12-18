@@ -61,6 +61,7 @@ import VeilleAlx from "@/components/alx/VeilleAlx";
 import AgentProjet from "@/components/projet/AgentProjet";
 import Pilote from "@/components/pilote/Pilote";
 import CommandeVocale from "@/components/pilote/CommandeVocale";
+import LecteurLevres from "@/components/pilote/LecteurLevres";
 import Signature from "@/components/offres/Signature";
 import AssistantFlottant from "@/components/AssistantFlottant";
 import FeedbackSurvol from "@/components/FeedbackSurvol";
@@ -955,6 +956,7 @@ export default function Layout(props) {
       <Pilote />
       {/* Option maintenue, on parle : la page ou le projet s'ouvre (16 déc. 2026, Jules). */}
       <CommandeVocale />
+      <LecteurLevres />
       {/* « Envoyer à Yousign » : qui signe, puis l'extension prépare (8 déc. 2026, Jules). */}
       <Signature />
     </UserProvider>

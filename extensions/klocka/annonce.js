@@ -74,6 +74,24 @@
       await viser(e);
     }
   }
+  /**
+   * La tournée des annonces (17 déc. 2026, Jules : « que ça prenne le contrôle, que ça aille sur chaque annonce ») : dans la
+   * fenêtre à part, sur chaque fiche, « Annonce 3 sur 20 », le prix puis qui la publie. La page est déjà lue quand ceci passe.
+   */
+  async function visiter({ n = 1, total = 1 }) {
+    fermer();
+    marche = true;
+    C = await globalThis.klockaCalque.poser({ surArret: () => { marche = false; api.runtime.sendMessage({ quoi: "annonces:arreter" }).catch(() => {}); fermer(); } });
+    C.dire(`Annonce ${n} sur ${total}`);
+    if (n === 1) await C.annoncer(dodo);
+    for (const [mot, re] of [REPERES[0], ["Qui la publie", REPERES[4][1]]]) {
+      if (!marche || !C) return;
+      const e = trouver(re);
+      if (!e) continue;
+      C.dire(`Annonce ${n} sur ${total} · ${mot.toLowerCase()}`);
+      await viser(e);
+    }
+  }
   function fermer() { marche = false; if (C) { C.fermer(); C = null; } }
 
   async function finir({ texte = "", erreur = false, tache = null }) {
@@ -92,6 +110,7 @@
   api.runtime.onMessage.addListener((msg, _de, repondre) => {
     if (msg?.quoi === "annonce:lire") { lire().catch(() => fermer()); repondre({ ok: true }); }
     else if (msg?.quoi === "annonce:chercher") { chercher(msg.qui).catch(() => fermer()); repondre({ ok: true }); }
+    else if (msg?.quoi === "annonce:visiter") { visiter(msg).catch(() => fermer()); repondre({ ok: true }); }
     else if (msg?.quoi === "annonce:fermer") { fermer(); repondre({ ok: true }); }
     else if (msg?.quoi === "annonce:fin") { finir(msg).catch(() => {}); repondre({ ok: true }); }
     return false;

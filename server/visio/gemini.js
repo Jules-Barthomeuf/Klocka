@@ -6,6 +6,7 @@
 // ses appels, comme une visio enregistrée par l'extension. Le client est reconnu par son nom (ou son adresse) dans Twenty.
 
 import { Records } from '../db.js';
+import { motsDuNom, rapprocher } from '../fiche-dossier/drive-clients.js';
 
 const ENTITE = 'SeanceVisio';
 const norme = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9@._ -]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -178,25 +179,73 @@ function animateur(n, equipe) {
   return equipe.find((u) => { const mots = norme(u.full_name).split(' ').filter((m) => m.length > 2); return mots.length && noms.some((x) => mots.every((m) => x.includes(m)) || mots.slice(-1).every((m) => x.includes(m))); }) || null;
 }
 
-/** Pure : le client de Twenty d'un rendez-vous, par une adresse invitée puis par le nom. */
-export function clientDeTwentyPour(n, clients = []) {
-  const emails = new Set(n?.emails || []);
-  const parMail = emails.size ? clients.find((c) => [...emails].some((e) => JSON.stringify(c).toLowerCase().includes(e))) : null;
-  if (parMail) return parMail;
-  const cible = norme(n?.client);
-  if (!cible) return null;
-  const nomDe = (c) => norme(typeof c.name === 'string' ? c.name : [c.name?.firstName, c.name?.lastName].filter(Boolean).join(' '));
-  const egal = clients.filter((c) => nomDe(c) === cible);
-  if (egal.length === 1) return egal[0];
-  const mots = cible.split(' ').filter((m) => m.length > 2);
-  const proches = clients.filter((c) => { const x = nomDe(c); return mots.length >= 2 && mots.every((m) => x.includes(m)); });
-  return proches.length === 1 ? proches[0] : null;
+const MOTS_PAS_UN_NOM = /klocka|visio|r[ée]union|appel|pr[ée]sentation|call|meet|point|rendez-vous|rdv|notes?\b|gemini|strat[ée]gie|d[ée]couverte|projets?|transcri|enregistr/i;
+
+/**
+ * Pure : les noms possibles du client d'un rendez-vous, du plus sûr au moins sûr (18 déc. 2026, Jules : « plein de clients
+ * pas remplis complètement » : seuls 39 rendez-vous sur 300 s'étaient reliés) : le nom lu au titre, chaque morceau du
+ * titre (« Christophe Lepas et Paul Zulueta », « Lepas x Klocka »), les invités, puis ceux qui parlent dans la
+ * transcription. Jamais un nom de l'équipe (`equipe` : les noms complets des admins).
+ */
+export function nomsCandidats(n, equipe = []) {
+  const familles = equipe.flatMap((nom) => motsDuNom(nom).slice(1)).filter((m) => m.length >= 4);
+  const deLEquipe = (nom) => { const m = motsDuNom(nom); return !m.length || m.some((x) => familles.includes(x) || x === 'zulueta'); };
+  const morceaux = String(n?.titre || '').split(/\s+(?:[-–|&x+]|et|and|<>|avec|with)\s+|\s*[/:,()]\s*/i);
+  const tous = [n?.client, ...morceaux, ...(n?.invites || []), ...new Set((n?.repliques || []).map((r) => r.nom))]
+    .map((x) => String(x || '').replace(/\s+/g, ' ').trim())
+    .filter((x) => x && !MOTS_PAS_UN_NOM.test(x) && x.split(' ').length <= 4 && !deLEquipe(x));
+  return [...new Map(tous.map((x) => [motsDuNom(x).join(' '), x])).values()];
+}
+
+/**
+ * Pure : le client de Twenty d'un rendez-vous : par une adresse invitée (hors équipe), puis par chacun de ses noms
+ * possibles, rapprochés comme ceux du Drive (drive-clients.js, `rapprocher` : un seul client doit répondre).
+ */
+export function clientDeTwentyPour(n, clients = [], { equipe = [] } = {}) {
+  const emails = new Set((n?.emails || []).map((e) => String(e).toLowerCase()).filter((e) => e && !/@klocka\.immo$/.test(e)));
+  // L'adresse où qu'elle soit sur la ligne (son mail, une note) ; celles de l'équipe sont déjà écartées.
+  const parMail = emails.size ? clients.filter((c) => { const t = JSON.stringify(c).toLowerCase(); return [...emails].some((e) => t.includes(e)); }) : [];
+  if (parMail.length === 1) return parMail[0];
+  for (const nom of nomsCandidats(n, equipe)) {
+    const { client } = rapprocher(nom, clients);
+    if (client) return client;
+  }
+  return null;
+}
+
+/** Une séance de Gemini relue comme des notes, pour la relier après coup. */
+const notesDeLaSeance = (s) => ({ titre: s.titre_visio, client: s.client_nom, invites: s.notes?.invites || [], emails: s.notes?.emails || [], repliques: s.repliques || [] });
+
+/**
+ * Relie à leur client de Twenty les rendez-vous de Gemini restés sans client, sans IA ; leurs répliques disent qui est
+ * le client. Rend { relies, restes, ids }.
+ */
+export async function relierRendezVous({ clients = null, equipe = null } = {}) {
+  const lus = clients || await (await import('../twenty.js')).lister('clientsListe', { limite: 2000 });
+  const noms = equipe || Records.list('User').filter((u) => u.role === 'admin' && u.full_name).map((u) => u.full_name);
+  const seules = Records.filter(ENTITE, { source: 'gemini' }).filter((s) => !s.client_twenty_id && !s.essai);
+  const ids = [];
+  for (const s of seules) {
+    const c = clientDeTwentyPour(notesDeLaSeance(s), lus, { equipe: noms });
+    if (!c) continue;
+    const nomClient = (typeof c.name === 'string' ? c.name : [c.name?.firstName, c.name?.lastName].filter(Boolean).join(' ')) || s.client_nom;
+    const motsClient = motsDuNom(nomClient);
+    const estClient = (nom) => motsDuNom(nom).some((m) => motsClient.includes(m));
+    Records.update(ENTITE, s.id, {
+      client_twenty_id: c.id, client_nom: nomClient, client_id: Records.filter('DemandeClient', { twenty_id: c.id })[0]?.id || s.client_id || null,
+      repliques: (s.repliques || []).map((r) => ({ ...r, qui: estClient(r.nom) ? 'client' : 'paul' })),
+    });
+    ids.push(s.id);
+  }
+  return { relies: ids.length, restes: seules.length - ids.length, ids };
 }
 
 /**
  * Un compte rendu de Gemini rangé : une séance de visio née « rangée », datée du rendez-vous, avec les notes de Gemini
  * et la transcription. Le même compte rendu importé deux fois n'en fait qu'une (`source_cle`). Aucune IA.
  */
+const nomsEquipe = () => Records.list('User').filter((u) => u.role === 'admin' && u.full_name).map((u) => u.full_name);
+
 export async function importerNotes(user, fichier, { clients = null, maintenant = new Date() } = {}) {
   const texte = await texteDuFichier(fichier);
   const n = lireNotesGemini(texte, { fichier: fichier?.nom });
@@ -207,12 +256,12 @@ export async function importerNotes(user, fichier, { clients = null, maintenant 
   const deja = Records.filter(ENTITE, { source_cle })[0];
   if (deja) {
     // Déjà là : relié à Twenty s'il ne l'était pas (le client a pu y entrer depuis).
-    const c = deja.client_twenty_id ? null : clientDeTwentyPour(n, await twenty());
+    const c = deja.client_twenty_id ? null : clientDeTwentyPour(n, await twenty(), { equipe: nomsEquipe() });
     const s = c ? Records.update(ENTITE, deja.id, { client_twenty_id: c.id, client_id: Records.filter('DemandeClient', { twenty_id: c.id })[0]?.id || deja.client_id || null }) : deja;
     return { ok: true, deja: true, seance: vueRendezVous(s) };
   }
-  const c = clientDeTwentyPour(n, await twenty());
   const equipe = Records.list('User').filter((u) => u.role === 'admin' && u.full_name);
+  const c = clientDeTwentyPour(n, await twenty(), { equipe: equipe.map((u) => u.full_name) });
   const anim = animateur(n, equipe);
   const debut = n.date ? heureDeParis(n.date, n.heure || '09:00') : maintenant;
   const fin = new Date(debut.getTime() + (n.duree_min || 30) * 60000);

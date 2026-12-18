@@ -47,6 +47,12 @@ export function monterMandataires(app) {
       url: String(p.url || '').slice(0, 600), titre: String(p.titre || '').slice(0, 300), texte: String(p.texte || '').slice(0, 24000),
       telephones: Array.isArray(p.telephones) ? p.telephones.slice(0, 30) : [], mails: Array.isArray(p.mails) ? p.mails.slice(0, 30) : [],
       donnees: String(p.donnees || '').slice(0, 4000), liens: Array.isArray(p.liens) ? p.liens.slice(0, 200) : [],
+      // Les annonces ouvertes une à une par l'extension (17 déc. 2026) : l'agence et l'agent y sont.
+      fiches: (Array.isArray(req.body?.fiches) ? req.body.fiches : []).slice(0, 30).filter((f) => f && typeof f === 'object' && /^https?:\/\//.test(String(f.url || ''))).map((f) => ({
+        url: String(f.url).slice(0, 600), titre: String(f.titre || '').slice(0, 300), texte: String(f.texte || '').slice(0, 9000),
+        telephones: Array.isArray(f.telephones) ? f.telephones.slice(0, 10).map(String) : [], mails: Array.isArray(f.mails) ? f.mails.slice(0, 10).map(String) : [],
+        donnees: String(f.donnees || '').slice(0, 1500),
+      })),
     };
     const { mesurer } = await import('../llm-couts.js');
     const { resultat } = await mesurer({ operation: "page d'annonces", par: user.email }, async () => (await N()).analyserPage(user, page));

@@ -372,10 +372,11 @@ export function VueClients({ onOuvrir = () => {}, activite = true, alignerSur = 
         {panneau && (
           <ColonneCollante alignerSur={alignerSur} defile>
             <Portefeuille clients={tous} />
+            {/* Cette semaine sous le portefeuille, au-dessus des nouveaux clients (18 déc. 2026, Jules). */}
+            {activite && <Activite onOuvrir={() => setVoirActivite(true)} />}
             <Nouveaux clients={tous} onOuvrir={onOuvrir} />
             {/* Les rendez-vous et leurs transcriptions (17 déc. 2026, Jules), notes de Gemini comprises. */}
             <CarteRendezVous />
-            {activite && <Activite onOuvrir={() => setVoirActivite(true)} />}
           </ColonneCollante>
         )}
       </div>

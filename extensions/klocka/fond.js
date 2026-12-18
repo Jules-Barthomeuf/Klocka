@@ -546,7 +546,7 @@ async function extraireToutesLesFrames(tabId) {
 }
 
 /** Les liens des fiches d'une liste d'annonces : les « voir plus », sinon les liens des cartes qui portent un prix. Lu dans la page. */
-function liensDesFiches() {
+function liensDesFiches(max = 10) {
   const ici = location.href.split("#")[0];
   const visible = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
   const adresse = (a) => { try { const u = new URL(a.getAttribute("href"), location.href); const h = u.href.split("#")[0]; return /^https?:$/.test(u.protocol) && h !== ici ? h : null; } catch { return null; } };
@@ -554,13 +554,13 @@ function liensDesFiches() {
   const liens = [...document.querySelectorAll("a[href]")].filter(visible);
   const VOIR = /voir (plus|le bien|l.annonce|la fiche|le d[ée]tail|d[ée]tails?|l.offre)|en savoir plus|plus d.infos?|^\s*d[ée]tails?\s*$|consulter|d[ée]couvrir (le bien|l.offre|l.annonce)/i;
   const voir = uniques(liens.filter((a) => VOIR.test(`${a.innerText || ""} ${a.getAttribute("aria-label") || ""} ${a.getAttribute("title") || ""}`)).map(adresse));
-  if (voir.length >= 2) return voir.slice(0, 10);
+  if (voir.length >= 2) return voir.slice(0, max);
   const PRIX = /\d[\d\s.\u00a0\u202f]{2,}\s?€/;
   const cartes = uniques(liens.map((a) => {
     for (let e = a, i = 0; e && i < 6; e = e.parentElement, i += 1) { const t = e.innerText || ""; if (t.length > 1500) break; if (PRIX.test(t)) return adresse(a); }
     return null;
   }));
-  return (cartes.length >= 2 ? cartes : voir).slice(0, 10);
+  return (cartes.length >= 2 ? cartes : voir).slice(0, max);
 }
 
 /** Une fiche ouverte à part, sans la montrer : chargée, lue, refermée. */
@@ -698,6 +698,53 @@ async function pourMandataires(msg) {
 // --- Les annonces (17 déc. 2026, Jules : « cibler les personnes qu'on n'a pas encore en contact ») : « Analyser » lit une page
 // de résultats, au clic seulement ; chaque annonce revient avec son étiquette (posée par le code) ; « Ajouter » met les agents
 // cochés au carnet ; le premier mail s'écrit dans Klocka (Agents > Nouveaux).
+let tourneeArretee = false;
+/** Les annonces, une à une, dans une fenêtre à part : chargée, lue (avant le calque), montrée, puis la suivante. */
+async function tournee(liens, k) {
+  tourneeArretee = false;
+  const fiches = [];
+  let w = null;
+  try {
+    w = await api.windows.create({ url: liens[0], type: "normal", focused: true, width: 1180, height: 820 });
+    const t = (w.tabs || [])[0] || (await api.tabs.query({ windowId: w.id }))[0];
+    for (let n = 0; n < liens.length && !tourneeArretee; n += 1) {
+      await etats.set({ [k]: { etat: "lecture", lues: n, total: liens.length } });
+      if (n > 0) await api.tabs.update(t.id, { url: liens[n] }).catch(() => null);
+      await pause(400);
+      for (let i = 0; i < 48; i += 1) { const x = await api.tabs.get(t.id).catch(() => null); if (!x) { tourneeArretee = true; break; } if (x.status === "complete") break; await pause(250); }
+      if (tourneeArretee) break;
+      await pause(700);
+      const f = await extraireToutesLesFrames(t.id).catch(() => null);
+      if (f?.texte) fiches.push({ url: liens[n], titre: f.titre, texte: f.texte.slice(0, 9000), telephones: f.telephones || [], mails: f.mails || [], donnees: String(f.donnees || "").slice(0, 1500) });
+      try {
+        await api.scripting.executeScript({ target: { tabId: t.id }, files: ["apparence.js", "calque.js", "annonce.js"] });
+        await page(t.id, { quoi: "annonce:visiter", n: n + 1, total: liens.length });
+        await pause(n === 0 ? 3200 : 2200);
+      } catch { /* sans le calque, la lecture suffit */ }
+    }
+    await etats.set({ [k]: { etat: "lecture", lues: liens.length, total: liens.length, analyse: true } });
+  } finally {
+    if (w) api.windows.remove(w.id).catch(() => {});
+  }
+  return fiches;
+}
+/** Le résumé de fin de tournée, fait par le code. */
+function resumeTournee(r, { lues, total }) {
+  const c = r.compte || {};
+  const n = (r.annonces || []).length;
+  const agents = (r.agents || r.annonces || []).length;
+  const pluriel = (x, un, plusieurs) => `${x} ${x > 1 ? plusieurs : un}`;
+  const titre = `${total ? `J'ai lu ${lues} annonce${lues > 1 ? "s" : ""} sur ${total}` : pluriel(n, "annonce relevée", "annonces relevées")}, publiée${n > 1 ? "s" : ""} par ${pluriel(agents, "agent", "agents")}.`;
+  const lignes = [
+    c.inconnu ? `${pluriel(c.inconnu, "inconnu", "inconnus")} : à ajouter` : null,
+    c.agence_connue ? `${pluriel(c.agence_connue, "agence connue, autre agent", "agences connues, autre agent")} : à vérifier` : null,
+    c.en_base ? `${pluriel(c.en_base, "en base sans fiche", "en base sans fiche")} : à relancer` : null,
+    c.envoie ? `${pluriel(c.envoie, "envoie déjà des fiches", "envoient déjà des fiches")} : à laisser` : null,
+    total && lues - n > 0 ? `${pluriel(lues - n, "annonce sans agent ni agence lisible", "annonces sans agent ni agence lisible")}` : null,
+  ].filter(Boolean);
+  return { titre, lignes };
+}
+
 const cleAnnonces = (url) => `annonces:${String(url || "").split("#")[0]}`;
 async function pourAnnonces(msg) {
   const tabId = msg.tabId;
@@ -726,10 +773,24 @@ async function pourAnnonces(msg) {
     const [p] = await api.scripting.executeScript({ target: { tabId }, func: extraireLaPage });
     const [l] = await api.scripting.executeScript({ target: { tabId }, func: liensDeLaPage });
     if (!p?.result?.texte) throw new Error("Je ne lis rien sur cette page : elle est vide, ou pas encore chargée.");
-    const r = await klocka("/api/extension/annonces/page", { methode: "POST", corps: { page: { ...p.result, liens: l?.result || [] } } });
+    // La tournée (17 déc. 2026, Jules : « dans toutes les annonces on voit simplement murs commerciaux loués à Lyon » ; puis « sans
+    // que ça les ouvre sur ma fenêtre, que ça prenne le contrôle, que ça aille sur chaque annonce et fasse un résumé une fois
+    // fini ») : une fenêtre à part, un seul onglet qui passe d'une annonce à l'autre, trente au plus ; « Arrêter » garde ce qui
+    // est lu. La fenêtre se referme, le résumé se pose sur la page de résultats.
+    let liens = [];
+    try { liens = (await api.scripting.executeScript({ target: { tabId }, func: liensDesFiches, args: [30] }))[0]?.result || []; } catch { /* la liste seule */ }
+    const fiches = liens.length >= 2 ? await tournee(liens, k) : [];
+    if (liens.length >= 2 && !fiches.length) throw new Error("Les annonces de cette page ne se laissent pas ouvrir une à une. Ouvre-en une pour voir, puis réessaie.");
+    const r = await klocka("/api/extension/annonces/page", { methode: "POST", corps: { page: { ...p.result, liens: l?.result || [] }, fiches: fiches.filter(Boolean) } });
     // Les inconnus pas encore ajoutés sont cochés d'office ; le reste se coche à la main.
-    const coches = (r.annonces || []).filter((a) => a.etiquette === "inconnu" && !a.ajoute).map((a) => a.cle);
-    await etats.set({ [k]: { etat: "fait", ...r, coches, ajoutees: [] } });
+    const coches = (r.agents || r.annonces || []).filter((a) => a.etiquette === "inconnu" && !a.ajoute).flatMap((a) => a.cles || [a.cle]);
+    const resume = resumeTournee(r, { lues: fiches.length, total: liens.length >= 2 ? liens.length : 0 });
+    await etats.set({ [k]: { etat: "fait", ...r, coches, ajoutees: [], resume } });
+    await api.tabs.update(tabId, { active: true }).catch(() => {});
+    try {
+      await api.scripting.executeScript({ target: { tabId }, files: ["apparence.js", "calque.js", "annonce.js"] });
+      await page(tabId, { quoi: "annonce:fin", tache: "annonce", texte: [resume.titre, ...resume.lignes.map((x) => `- ${x}`), "Coche dans le panneau, puis « Ajouter »."].join("\n") });
+    } catch { /* le résumé reste dans le panneau */ }
     return r;
   } catch (e) {
     await etats.set({ [k]: { etat: "erreur", erreur: e?.message || String(e) } });
@@ -1163,6 +1224,7 @@ api.runtime.onMessage.addListener((msg, de, rendre) => {
     return true;
   }
   if (msg?.quoi === "annonce:arreter") { enCours.get(de?.tab?.id)?.abort(); return undefined; }
+  if (msg?.quoi === "annonces:arreter") { tourneeArretee = true; return undefined; }
   // La carte des fiches de Gmail (9 déc. 2026, gmail-fiche.js) : seulement depuis Gmail, pour une boîte que l'extension lit.
   if (typeof msg?.quoi === "string" && msg.quoi.startsWith("fiche-mail:")) {
     if (!/^https:\/\/mail\.google\.com\//.test(de?.url || "")) { rendre({ error: "Refusé." }); return false; }

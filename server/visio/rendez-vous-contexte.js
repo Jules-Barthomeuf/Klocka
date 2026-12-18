@@ -236,3 +236,19 @@ export function lancerRattrapageUneFois() {
   }, 60_000);
   return true;
 }
+
+// Relier après coup les rendez-vous restés sans client (18 déc. 2026, Jules : « plein de clients pas remplis
+// complètement » ; 39 rendez-vous reliés sur 300) : une fois, en ligne, sans IA. Leur lecture par Haiku (ce qui remplit
+// la fiche) attend l'accord de Jules : rien ne la lance ici.
+export const CLE_RELIER = 'rendez-vous.relier_18dec';
+
+export function lancerRelienceUneFois() {
+  if (process.env.NODE_TEST_CONTEXT || !process.env.RENDER || Meta.get(CLE_RELIER)) return false;
+  Meta.set(CLE_RELIER, JSON.stringify({ lance_le: new Date().toISOString() }));
+  setTimeout(() => {
+    import('./gemini.js').then((g) => g.relierRendezVous())
+      .then(({ relies, restes }) => { Meta.set(CLE_RELIER, JSON.stringify({ relies, restes, fini_le: new Date().toISOString() })); console.log('[rendez-vous] reliés', JSON.stringify({ relies, restes })); })
+      .catch((e) => console.error('[rendez-vous] reliés', e?.message || e));
+  }, 45_000);
+  return true;
+}

@@ -159,11 +159,46 @@ export async function assurerDossier(token, nom, parentId = null, driveId = null
 export async function assurerDossierProjets(token) {
   const partage = await trouverDrivePartage(token);
   if (partage) {
-    const dossier = await assurerDossier(token, DOSSIER_PROJETS, null, partage.id);
+    const dossier = await dossierALaRacine(token, DOSSIER_PROJETS, partage.id);
     return { dossier, driveId: partage.id, chemin: `${partage.name}/${DOSSIER_PROJETS}` };
   }
-  const dossier = await assurerDossier(token, DOSSIER_RACINE);
+  const dossier = await dossierALaRacine(token, DOSSIER_RACINE, null);
   return { dossier, driveId: null, chemin: DOSSIER_RACINE };
+}
+
+/**
+ * Le dossier d'accueil, cherché à la racine du Drive (17 déc. 2026, Jules : la Data Room se rangeait dans « KLOCKA >
+ * COMMUNICATION > Motion Design > projets ») : cherché sans parent, « PROJETS » trouvait n'importe quel dossier de ce nom,
+ * Drive ne tenant pas compte des majuscules. À la racine d'abord ; sinon le seul dossier qui porte exactement ce nom ;
+ * sinon il est créé à la racine.
+ */
+async function dossierALaRacine(token, nom, driveId) {
+  const portee = driveId ? `&corpora=drive&driveId=${encodeURIComponent(driveId)}&includeItemsFromAllDrives=true&supportsAllDrives=true` : '';
+  const chercher = (clauses) => driveFetch(token, `${DRIVE_API}/files?q=${encodeURIComponent(clauses.join(' and '))}&fields=files(id,name,webViewLink,parents)&pageSize=50${portee}`).then((r) => r.files || []);
+  const base = [`name='${q(nom)}'`, "mimeType='application/vnd.google-apps.folder'", 'trashed=false'];
+  const aLaRacine = await chercher([...base, `'${q(driveId || 'root')}' in parents`]);
+  const exact = aLaRacine.find((f) => f.name === nom) || aLaRacine[0];
+  if (exact) return exact;
+  const ailleurs = (await chercher(base)).filter((f) => f.name === nom);
+  if (ailleurs.length === 1) return ailleurs[0];
+  return assurerDossier(token, nom, null, driveId);
+}
+
+/**
+ * Un dossier de deal posé sous un autre « projets » que le dossier d'accueil (le rangement d'avant le 17 déc. 2026) :
+ * déplacé dans le bon, son lien ne change pas. Rien d'autre ne bouge.
+ */
+async function remettreSousProjets(token, dossier, racine) {
+  const parents = dossier?.parents || [];
+  if (!parents.length || parents.includes(racine.id)) return dossier;
+  let parent = null;
+  try { parent = await driveFetch(token, `${DRIVE_API}/files/${encodeURIComponent(parents[0])}?fields=id,name&supportsAllDrives=true`); } catch { return dossier; }
+  if (String(parent?.name || '').toLowerCase() !== String(racine.name || '').toLowerCase()) return dossier;
+  try {
+    await driveFetch(token, `${DRIVE_API}/files/${encodeURIComponent(dossier.id)}?addParents=${encodeURIComponent(racine.id)}&removeParents=${encodeURIComponent(parents.join(','))}&supportsAllDrives=true&fields=id`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    console.log(`[drive] dossier « ${dossier.name} » remis dans ${racine.name}`);
+  } catch (e) { console.warn(`[drive] dossier « ${dossier.name} » pas déplacé : ${e?.message || e}`); }
+  return dossier;
 }
 
 /**
@@ -565,8 +600,9 @@ export async function rangerDataRoom(compteEmail, { titre, dossierId = null, gro
   const { dossier: racine, driveId } = await assurerDossierProjets(token);
   let dossier = null;
   if (dossierId) {
-    try { dossier = await driveFetch(token, `${DRIVE_API}/files/${encodeURIComponent(dossierId)}?fields=id,name,webViewLink,trashed&supportsAllDrives=true`); } catch { dossier = null; }
+    try { dossier = await driveFetch(token, `${DRIVE_API}/files/${encodeURIComponent(dossierId)}?fields=id,name,webViewLink,trashed,parents&supportsAllDrives=true`); } catch { dossier = null; }
     if (dossier?.trashed) dossier = null;
+    if (dossier) dossier = await remettreSousProjets(token, dossier, racine);
   }
   if (!dossier) dossier = await assurerDossier(token, titre || 'Deal sans titre', racine.id, driveId);
   const portee = driveId ? `&corpora=drive&driveId=${encodeURIComponent(driveId)}&includeItemsFromAllDrives=true&supportsAllDrives=true` : '';

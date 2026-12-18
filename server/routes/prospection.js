@@ -337,6 +337,12 @@ export function monterProspection(app) {
     if (!admin(req, res)) return;
     ok(res, (await import('../prospection/niveaux.js')).vueAgents());
   }));
+  // Fiches promises (18 déc. 2026, Jules) : les agents qui ont promis une fiche (ou se sont montrés intéressés) dans un
+  // appel de l'équipe, et dont la Mémoire n'a rien reçu depuis. Lu à chaque appel, sans IA.
+  app.get('/api/prospection/fiches-promises', wrap(async (req, res) => {
+    if (!admin(req, res)) return;
+    ok(res, await (await import('../prospection/fiches-promises.js')).fichesPromisesEnDirect());
+  }));
   // Relances (11 déc. 2026, Jules) : la vue d'ensemble en calendrier, et Aujourd'hui en cartes (appel et mail de chaque agent).
   app.get('/api/prospection/relances/calendrier', wrap(async (req, res) => {
     const user = admin(req, res);

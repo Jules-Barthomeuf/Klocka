@@ -1673,7 +1673,7 @@ import('./emailing/schema.js').then(({ migrer }) => {
 if (process.env.RENDER) {
   import('./fiche-dossier/resumes-agents.js').then((m) => m.lancerUneFois()).catch((e) => console.warn('[resumes-agents]', e?.message || e));
   // La lecture complète des rendez-vous déjà importés (17 déc. 2026, Jules ; plafond 3 $ ; server/visio/rendez-vous-contexte.js).
-  import('./visio/rendez-vous-contexte.js').then((m) => m.lancerRattrapageUneFois()).catch((e) => console.warn('[rendez-vous]', e?.message || e));
+  import('./visio/rendez-vous-contexte.js').then((m) => { m.lancerRattrapageUneFois(); m.lancerRelienceUneFois(); }).catch((e) => console.warn('[rendez-vous]', e?.message || e));
 }
 
 // La file de l'emailing : chaque minute, les réponses reçues sortent leurs

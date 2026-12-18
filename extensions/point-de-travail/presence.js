@@ -5,6 +5,10 @@
 // - Pause : 3 minutes sans clavier ni souris sur l'ordi, ou l'écran verrouillé. Rouge, sans notification.
 //   Une visio (Meet, Teams, Zoom…) au premier plan reste du travail même sans rien toucher.
 // - Travail : tout le reste, mode allumé.
+// - La caméra (18 déc. 2026, Jules) : si elle est allumée, ne plus regarder l'écran pendant 30 s, ou ne plus être
+//   devant, c'est la pause ; regarder l'écran sans toucher le clavier (lire), c'est du travail. En visio, regarder
+//   ailleurs (prendre des notes) reste du travail, partir non. Le pourcentage du jour : sur le temps passé devant
+//   l'ordi, la part où il travaille les yeux sur l'écran.
 
 export const INACTIF_SECONDES = 180;
 // Au-delà, l'ordi dormait ou l'extension était arrêtée : le trou compte en pause, jamais en travail.
@@ -53,12 +57,83 @@ export function lireContexte({ app = null, url = null } = {}, { sites = SITES_DE
 }
 
 /** 'off' | 'travail' | 'distraction' | 'pause'. inactivite : 'active' | 'idle' | 'locked' (API idle du navigateur). */
-export function classer({ mode = true, contexte, inactivite = "active" }) {
+export function classer({ mode = true, contexte, inactivite = "active", vue = null }) {
   if (!mode) return "off";
   if (inactivite === "locked") return "pause";
   if (contexte?.distraction) return "distraction";
+  if (vue) {
+    if (vue.absent) return "pause";
+    if (vue.ailleurs && !contexte?.visio) return "pause";
+    if (!vue.ailleurs) return "travail";
+  }
   if (inactivite === "idle" && !contexte?.visio) return "pause";
   return "travail";
+}
+
+/** Ce qui s'affiche sous l'état : la raison d'une pause, sinon ce qui est devant. */
+export function motif({ etat, contexte, inactivite = "active", vue = null }) {
+  if (etat !== "pause") return contexte?.quoi ?? "";
+  if (inactivite === "locked") return "Écran verrouillé";
+  if (vue?.absent) return "Personne devant l'ordi";
+  if (vue?.ailleurs) return "Tu ne regardes pas l'écran";
+  return "Ni clavier ni souris depuis 3 min";
+}
+
+// --- La caméra -------------------------------------------------------------------------------------------------------
+// hote/regard (Vision d'Apple) envoie 2 à 3 mesures par seconde : { visage, lacet, tangage, yeux }.
+export const REGARD_MAX_MS = 30_000; // ne pas regarder l'écran plus de 30 s : plus au travail
+export const REGARD_LISSAGE_MS = 1_500; // un clignement ou une mesure ratée ne compte pas
+export const REGARD_FRAIS_MS = 10_000; // plus de mesure depuis 10 s : caméra coupée ou muette, on fait sans
+const MARGE_CADRE = 0.06;
+
+/** Le réglage : les mesures prises pendant qu'il balaie l'écran des yeux → le cadre du regard, ou null si trop peu. */
+export function cadreDuRegard(echantillons = []) {
+  const ok = echantillons.filter((e) => e?.visage && Number.isFinite(e.lacet) && Number.isFinite(e.tangage));
+  if (ok.length < 8) return null;
+  const quantile = (valeurs, p) => {
+    const v = [...valeurs].sort((a, b) => a - b);
+    return v[Math.min(v.length - 1, Math.max(0, Math.round(p * (v.length - 1))))];
+  };
+  const borne = (cle) => {
+    const v = ok.map((e) => e[cle]);
+    return [quantile(v, 0.05) - MARGE_CADRE, quantile(v, 0.95) + MARGE_CADRE];
+  };
+  const yeux = ok.map((e) => e.yeux).filter(Number.isFinite);
+  return {
+    lacet: borne("lacet"),
+    tangage: borne("tangage"),
+    yeuxMin: yeux.length ? quantile(yeux, 0.1) * 0.5 : 0,
+  };
+}
+
+/** Une mesure : regarde-t-il l'écran ? Sans réglage, un visage devant suffit. */
+export function regardeLEcran(e, cadre = null) {
+  if (!e?.visage) return false;
+  if (!cadre) return true;
+  const dans = (x, [min, max]) => Number.isFinite(x) && x >= min && x <= max;
+  if (!dans(e.lacet, cadre.lacet) || !dans(e.tangage, cadre.tangage)) return false;
+  return !(Number.isFinite(e.yeux) && e.yeux < (cadre.yeuxMin || 0));
+}
+
+/**
+ * Ce que voit la caméra à l'instant t, d'après les dernières fois où elle a vu un visage et un regard sur l'écran.
+ * null : caméra coupée ou sans mesure récente (on revient au clavier et à la souris).
+ */
+export function lireVue({ derniereMesure, dernierVisage, dernierRegard, t }) {
+  if (!derniereMesure || t - derniereMesure > REGARD_FRAIS_MS) return null;
+  return {
+    visage: t - (dernierVisage || 0) <= REGARD_LISSAGE_MS,
+    regard: t - (dernierRegard || 0) <= REGARD_LISSAGE_MS,
+    absent: t - (dernierVisage || 0) > REGARD_MAX_MS,
+    ailleurs: t - (dernierRegard || 0) > REGARD_MAX_MS,
+  };
+}
+
+/** Le pourcentage du jour : part du temps devant l'ordi passée au travail les yeux sur l'écran. null sans mesure. */
+export function pourcentageDuJour(jour) {
+  const devant = jour?.devant || 0;
+  if (devant < 60_000) return null;
+  return Math.round((100 * Math.min(jour.concentre || 0, devant)) / devant);
 }
 
 export const cleDuJour = (t) => {
@@ -66,15 +141,17 @@ export const cleDuJour = (t) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
-export const jourVide = () => ({ travail: 0, distraction: 0, pause: 0, distractions: 0, segments: [] });
+// devant : visage devant la caméra ; concentre : au travail et les yeux sur l'écran (pour le pourcentage).
+export const jourVide = () => ({ travail: 0, distraction: 0, pause: 0, distractions: 0, devant: 0, concentre: 0, segments: [] });
 
 /**
  * Un pas du compteur. `suivi` = { t, etat, quoi, candidat } du pas d'avant (ou null), `jours` = { 'AAAA-MM-JJ': jour }.
  * Le temps écoulé depuis le pas d'avant va à l'état d'avant ; un trou de plus de 90 s va en pause.
  * Une distraction n'est confirmée (comptée, notifiée) qu'après 3 s : `notifier` dit quand la notification part.
+ * `vue` (caméra, ou null) est gardée dans le suivi : le temps écoulé va à « devant » et « concentre » d'après la vue d'avant.
  * Rend { suivi, jours, notifier }. Ne modifie pas ses entrées.
  */
-export function avancer({ suivi, jours, etat, quoi, t }) {
+export function avancer({ suivi, jours, etat, quoi, t, vue = null }) {
   const copie = { ...jours };
   const cle = cleDuJour(t);
   const jour = { ...(copie[cle] || jourVide()) };
@@ -91,6 +168,10 @@ export function avancer({ suivi, jours, etat, quoi, t }) {
       if (dernier && dernier.etat === etatAvant && dernier.quoi === quoiAvant && dernier.fin === suivi.t) dernier.fin = t;
       else jour.segments.push({ etat: etatAvant, quoi: quoiAvant, debut: suivi.t, fin: t });
       if (jour.segments.length > 3000) jour.segments.splice(0, jour.segments.length - 3000);
+      if (dt <= TROU_MAX_MS && suivi.vue?.visage) {
+        jour.devant = (jour.devant || 0) + dt;
+        if (suivi.vue.regard && etatAvant === "travail") jour.concentre = (jour.concentre || 0) + dt;
+      }
     }
   }
 
@@ -116,7 +197,8 @@ export function avancer({ suivi, jours, etat, quoi, t }) {
   const cles = Object.keys(copie).sort();
   for (const c of cles.slice(0, Math.max(0, cles.length - 60))) delete copie[c];
 
-  return { suivi: { t, etat: etatRetenu, quoi: candidat ? suivi?.quoi ?? quoi : quoi, candidat }, jours: copie, notifier };
+  const vueGardee = vue ? { visage: !!vue.visage, regard: !!vue.regard } : null;
+  return { suivi: { t, etat: etatRetenu, quoi: candidat ? suivi?.quoi ?? quoi : quoi, candidat, vue: vueGardee }, jours: copie, notifier };
 }
 
 /** 4 h 12, 37 min, 0 min. */

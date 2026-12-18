@@ -77,6 +77,49 @@ test('agentsDuCarnet : mes agents = une fiche reçue par moi (Mémoire) ; prospe
   assert.equal(par.b.prospecte, true); assert.equal(par.b.resume, 'Rien en ce moment');
   assert.equal(par.c.mes || par.c.prospecte, false);
   assert.equal(par.d.mes, false); assert.equal(par.d.fiches_equipe, 1);
+  // 18 déc. 2026, Jules : « il faut que tout le monde ait un résumé » : sans résumé écrit ni appel résumé, celui du code.
+  assert.equal(par.d.resume, "Agent. 1 fiche envoyée à l'équipe, la dernière le 12 décembre 2026.");
+  assert.equal(par.c.resume, 'Agent. Appelé 1 fois, le dernier appel le 2 décembre 2026.');
   assert.deepEqual(fiches_moi.map((f) => f.id), ['f1']);
   assert.equal(agents[0].id, 'a');
+});
+
+// 18 déc. 2026, Jules : « j'ai des agents qui ne sont pas à moi » : le référent décide ; la boîte commune n'est à personne.
+test('agentsDuCarnet : mes agents = ceux dont je suis le référent ; sourcing@ ne rend personne « à moi »', async () => {
+  const { agentsDuCarnet } = await import('./dashboard-equipe.js');
+  const moi = new Set(['sourcing@klocka.immo', 'jules.b@klocka.immo']);
+  const carnet = [
+    { id: 'n', nom: 'Chez Nora', emails: ['n@x.fr'], referent: 'nora.l@klocka.immo' },
+    { id: 'j', nom: 'Chez Jules', emails: ['j@x.fr'], referent: 'jules.b@klocka.immo' },
+    { id: 's', nom: 'Sans référent', emails: ['s@x.fr'] },
+  ];
+  const { agents } = agentsDuCarnet({ carnet, moi, fiches: [
+    { id: 'f1', jour: '2026-12-10', qui: 'jules.b@klocka.immo', agent_email: 'n@x.fr' },
+    { id: 'f2', jour: '2026-12-11', qui: 'nora.l@klocka.immo', agent_email: 'j@x.fr' },
+    { id: 'f3', jour: '2026-12-12', qui: 'sourcing@klocka.immo', agent_email: 's@x.fr' },
+  ] });
+  const par = Object.fromEntries(agents.map((x) => [x.id, x]));
+  assert.equal(par.n.mes, false, 'agent de Nora, même si j’ai transféré sa fiche');
+  assert.equal(par.j.mes, true, 'mon agent, même si Nora a transféré sa fiche');
+  assert.equal(par.j.fiches, 1);
+  assert.equal(par.s.mes, false, 'lu dans sourcing@ seulement');
+});
+
+
+// 18 déc. 2026, Jules : « plein d'agents où je ne peux pas aller dessus et cliquer ».
+test('ouvrir un agent connu seulement par ses fiches : trouvé dans Twenty par son adresse, sinon créé', async () => {
+  const { ouvrirAgentSansFiche } = await import('./dashboard-equipe.js');
+  const lignes = [{ id: 'tw1', name: 'Ana Lys', eMail: { primaryEmail: 'ana@x.fr' } }];
+  const crees = [];
+  const T = {
+    twentyConfigure: () => true,
+    trouver: async (pl, eg) => lignes.find((l) => (eg['eMail.primaryEmail'] && l.eMail?.primaryEmail === eg['eMail.primaryEmail']) || (eg.name && l.name === eg.name)) || null,
+    creer: async (pl, v) => { const l = { id: `tw${lignes.length + 1}`, ...v }; lignes.push(l); crees.push(v); return l; },
+  };
+  const a = await ouvrirAgentSansFiche({ email: 'ANA@x.fr', nom: 'Ana' }, { T });
+  assert.equal(a.cle, 'twenty:agentImmobilier:tw1'); assert.equal(a.cree, false);
+  const b = await ouvrirAgentSansFiche({ email: 'bob@y.fr', nom: 'Bob Roc', agence: 'Roc Immo', fiches: 3 }, { T });
+  assert.equal(b.cree, true);
+  assert.deepEqual(crees[0], { name: 'Bob Roc', eMail: { primaryEmail: 'bob@y.fr', additionalEmails: [] }, entreprise: 'Roc Immo', fichesRecues: 3 });
+  assert.equal((await ouvrirAgentSansFiche({ email: 'bob@y.fr' }, { T })).cree, false, 'pas deux fois');
 });

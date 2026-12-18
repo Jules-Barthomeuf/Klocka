@@ -24,9 +24,10 @@ const estEquipe = (e) => /@klocka\.immo$/.test(e);
 const VIDES = new Set(['immobilier', 'immo', 'agence', 'groupe', 'commerce', 'commerces', 'conseil', 'transaction', 'transactions', 'entreprise', 'entreprises', 'sas', 'sarl', 'the', 'les', 'des', 'and']);
 
 /** Pure : ce qui reconnaît un agent : ses adresses, ses téléphones, son nom en mots triés, les mots de son agence. */
-export function identiteAgent({ nom = null, emails = [], telephones = [], agence = null } = {}) {
+export function identiteAgent({ nom = null, emails = [], telephones = [], agence = null, twentyIds = [] } = {}) {
   const m = mots(nom);
   return {
+    twentyIds: new Set(twentyIds.filter(Boolean)),
     emails: new Set(emails.map(min).filter((e) => e && !estEquipe(e))),
     telephones: new Set(telephones.map(tel).filter(Boolean)),
     nom: m.length >= 2 ? [...m].sort().join(' ') : null,
@@ -37,6 +38,8 @@ export function identiteAgent({ nom = null, emails = [], telephones = [], agence
 /** Pure : ce bien de la Mémoire vient-il de cet agent ? `par` : comment on l'a reconnu, ou null. */
 export function venuDe(b, id) {
   const ag = b?.agent || {};
+  // Le lien posé par la Mémoire vers sa ligne d'Agent immobilier (memoire/twenty.js) : le plus sûr.
+  if (b?.twenty_agent_id && id.twentyIds?.has(b.twenty_agent_id)) return 'twenty';
   const e = min(b?.agent_email || ag.email);
   if (e && id.emails.has(e)) return 'adresse';
   const t = tel(ag.telephone);
@@ -74,6 +77,8 @@ export function resumeDesEnvois(lignes = [], { prenomDe = (e) => e } = {}) {
   return `${phrase.join(' : ')} ; ${fin.join(' ; ')}.`;
 }
 
+const lienGmail = (m) => (m?.gmail_message_id ? `https://mail.google.com/mail/u/${encodeURIComponent(m.compte || 0)}/#all/${m.gmail_message_id}` : null);
+
 /** Pure : les fiches de l'agent, de la plus récente à la plus ancienne, et ses coordonnées lues dessus. */
 export function fichesDeLAgent(biens = [], id, ctx = {}) {
   const siennes = biens.filter((b) => !b.supprime_le && venuDe(b, id));
@@ -87,6 +92,9 @@ export function fichesDeLAgent(biens = [], id, ctx = {}) {
       // Le rendement brut, à droite de chaque fiche dans la nouvelle fiche (1er déc. 2026, Jules).
       rendement: Number(b.prix) > 0 && Number(b.loyer_annuel) > 0 ? Math.round((Number(b.loyer_annuel) / Number(b.prix)) * 1000) / 10 : null,
       fiche: b.fiche?.url ? { url: b.fiche.url, nom: b.fiche.nom || null } : null, par: venuDe(b, id),
+      // De quoi ouvrir chaque fiche et la supprimer (18 déc. 2026, Jules : « pas possible de cliquer sur certaines, pas
+      // possible de supprimer ») : son dossier, sinon le mail qui l'a apportée dans Gmail ; son id dans la Mémoire.
+      memoire_id: b.id, deal_id: b.deal_id || null, mail_url: lienGmail(ctx.mails?.get?.(b.mail_recu_id)),
       // Pour l'historique : l'envoi qui l'a apportée (un mail en porte parfois plusieurs), quand et par où.
       envoi: b.mail_recu_id || b.envoi_id || (b.deal_id ? `deal:${b.deal_id}` : `id:${b.id}`), recu_le: b.recu_le || b.created_date || null, origine: b.origine || null,
     };
@@ -114,11 +122,19 @@ function agentDe(cle) {
  * Les fiches reçues d'un agent, pour sa fiche : `{ lignes, resume, contact }`, ou null s'il n'en a envoyé aucune.
  * `nom` : le nom de la fiche, quand l'agent n'est connu que de Twenty.
  */
-export function envoisDeLAgent(cle, { nom = null, prenomDe = (e) => e, toutes = false } = {}) {
-  const a = agentDe(String(cle || ''));
-  if (!a && !nom) return null;
-  const id = identiteAgent({ nom: a?.nom_crm || a?.nom || nom, emails: a?.emails || [], telephones: a?.telephones || [], agence: a?.agence || null });
-  if (!id.emails.size && !id.telephones.size && !id.nom) return null;
+export function envoisDeLAgent(cle, { nom = null, prenomDe = (e) => e, toutes = false, emails = [], telephones = [] } = {}) {
+  const c = String(cle || '');
+  const a = agentDe(c);
+  // L'agent connu de Twenty seul (18 déc. 2026, Jules : « des agents dont j'ai reçu plein de fiches, ça ne me les met
+  // pas ») : son adresse et son téléphone de Twenty (`emails`, `telephones`, lus par la route) et l'id de sa ligne, pas
+  // seulement son nom ; Twenty, lui, les compte par l'adresse.
+  const twentyIds = [a?.twenty_id, c.startsWith('twenty:agentImmobilier:') ? c.slice(23) : null].filter(Boolean);
+  if (!a && !nom && !twentyIds.length && !emails.length) return null;
+  const id = identiteAgent({
+    nom: a?.nom_crm || a?.nom || nom, emails: [...(a?.emails || []), ...emails.filter(Boolean)],
+    telephones: [...(a?.telephones || []), ...telephones.filter(Boolean)], agence: a?.agence || null, twentyIds,
+  });
+  if (!id.emails.size && !id.telephones.size && !id.nom && !id.twentyIds.size) return null;
   const biens = db.prepare(`SELECT id, data FROM records WHERE entity = ? AND json_extract(data, '$.origine') IN (${ORIGINES.map(() => '?').join(',')}) AND json_extract(data, '$.supprime_le') IS NULL`)
     .all(ENTITE, ...ORIGINES).map((r) => ({ ...JSON.parse(r.data), id: r.id }));
   const candidats = biens.filter((b) => venuDe(b, id));
@@ -178,11 +194,11 @@ export function lignesDesEnvois(lignes = []) {
  * Écrit dans l'historique d'une fiche d'agent les envois qui n'y sont pas encore ; la fiche doit exister. Rend le nombre
  * de lignes écrites.
  */
-export function historiqueDesEnvois(cle, { nom = null } = {}) {
+export function historiqueDesEnvois(cle, { nom = null, emails = [], telephones = [] } = {}) {
   const c = String(cle || '');
   if (!Records.findBy('FicheDossier', 'cle', c)) return 0;
   // `qui` reste l'adresse de l'analyste (prenomDe par défaut la rend telle quelle) : `par` de la ligne.
-  const e = envoisDeLAgent(c, { nom, toutes: true });
+  const e = envoisDeLAgent(c, { nom, toutes: true, emails, telephones });
   if (!e) return 0;
   let n = 0;
   for (const l of lignesDesEnvois(e.lignes)) {

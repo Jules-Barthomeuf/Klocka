@@ -1,7 +1,9 @@
 // Le point de travail de l'extension (extensions/point-de-travail/presence.js, 17 déc. 2026, Jules).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lireContexte, classer, avancer, travailEnCours, formaterDuree, cleDuJour } from '../extensions/point-de-travail/presence.js';
+import {
+  lireContexte, classer, avancer, travailEnCours, formaterDuree, cleDuJour, motif, lireVue, regardeLEcran, cadreDuRegard, pourcentageDuJour,
+} from '../extensions/point-de-travail/presence.js';
 
 test('point de travail : site, app du Mac, visio', () => {
   assert.deepEqual(lireContexte({ url: 'https://www.youtube.com/watch?v=1' }), { quoi: 'youtube.com', distraction: true, visio: false });
@@ -61,4 +63,61 @@ test('point de travail : le compteur, les distractions confirmées après 3 s, l
   assert.equal(travailEnCours(j[cle], s, t0 + 750_000), j[cle].travail + 10_000);
   assert.equal(formaterDuree(252 * 60_000), '4 h 12');
   assert.equal(formaterDuree(37 * 60_000 + 59_000), '37 min');
+});
+
+test("point de travail : la caméra, 30 s sans regarder l'écran", () => {
+  const t = 1_000_000;
+  // Pas de mesure récente : la caméra ne décide rien.
+  assert.equal(lireVue({ derniereMesure: t - 11_000, dernierVisage: t, dernierRegard: t, t }), null);
+  const vue = (visage, regard) => lireVue({ derniereMesure: t, dernierVisage: t - visage, dernierRegard: t - regard, t });
+  assert.deepEqual(vue(0, 0), { visage: true, regard: true, absent: false, ailleurs: false });
+  // Un clignement (1 s) reste un regard.
+  assert.equal(vue(0, 1_000).regard, true);
+  const code = lireContexte({ app: 'Code' });
+  // Il lit sans toucher le clavier : travail.
+  assert.equal(classer({ contexte: code, inactivite: 'idle', vue: vue(0, 0) }), 'travail');
+  // Il regarde ailleurs depuis 20 s : encore du travail ; depuis 31 s : pause.
+  assert.equal(classer({ contexte: code, vue: vue(0, 20_000) }), 'travail');
+  assert.equal(classer({ contexte: code, vue: vue(0, 31_000) }), 'pause');
+  assert.equal(motif({ etat: 'pause', contexte: code, vue: vue(0, 31_000) }), "Tu ne regardes pas l'écran");
+  // Parti depuis 31 s : pause, même en visio ; en visio, regarder ses notes reste du travail.
+  const visio = lireContexte({ url: 'https://meet.google.com/x' });
+  assert.equal(classer({ contexte: visio, vue: vue(31_000, 31_000) }), 'pause');
+  assert.equal(motif({ etat: 'pause', contexte: visio, vue: vue(31_000, 31_000) }), "Personne devant l'ordi");
+  assert.equal(classer({ contexte: visio, vue: vue(0, 60_000) }), 'travail');
+  // YouTube regardé les yeux sur l'écran reste une distraction.
+  assert.equal(classer({ contexte: lireContexte({ url: 'https://youtube.com/' }), vue: vue(0, 0) }), 'distraction');
+});
+
+test('point de travail : le réglage du regard', () => {
+  assert.equal(cadreDuRegard([{ visage: true, lacet: 0, tangage: 0.6, yeux: 0.3 }]), null);
+  const mesures = [];
+  for (let i = 0; i < 20; i++) mesures.push({ visage: true, lacet: -0.1 + i * 0.01, tangage: 0.55 + (i % 5) * 0.02, yeux: 0.3 });
+  const cadre = cadreDuRegard(mesures);
+  assert.ok(regardeLEcran({ visage: true, lacet: 0, tangage: 0.6, yeux: 0.3 }, cadre));
+  // Tête tournée, tête baissée vers le téléphone, yeux fermés : non.
+  assert.equal(regardeLEcran({ visage: true, lacet: 0.35, tangage: 0.6, yeux: 0.3 }, cadre), false);
+  assert.equal(regardeLEcran({ visage: true, lacet: 0, tangage: 0.95, yeux: 0.3 }, cadre), false);
+  assert.equal(regardeLEcran({ visage: true, lacet: 0, tangage: 0.6, yeux: 0.05 }, cadre), false);
+  // Sans réglage, un visage suffit.
+  assert.equal(regardeLEcran({ visage: true, lacet: 0.9 }), true);
+  assert.equal(regardeLEcran({ visage: false }), false);
+});
+
+test('point de travail : le pourcentage du jour', () => {
+  const t0 = new Date(2026, 11, 18, 9, 0, 0).getTime();
+  const cle = cleDuJour(t0);
+  let s = null; let j = {};
+  const pas = (etat, vue, dt) => { const r = avancer({ suivi: s, jours: j, etat, quoi: 'Code', t: t0 + dt, vue }); s = r.suivi; j = r.jours; };
+  const ecran = { visage: true, regard: true };
+  const ailleurs = { visage: true, regard: false };
+  pas('travail', ecran, 0);
+  pas('travail', ailleurs, 60_000); // 60 s les yeux sur l'écran
+  pas('pause', ailleurs, 80_000); // 20 s ailleurs (encore « travail » pendant les 30 s, mais pas concentré)
+  pas('travail', null, 100_000); // 20 s de pause devant l'ordi ; puis caméra coupée
+  pas('travail', null, 160_000);
+  assert.equal(j[cle].devant, 100_000);
+  assert.equal(j[cle].concentre, 60_000);
+  assert.equal(pourcentageDuJour(j[cle]), 60);
+  assert.equal(pourcentageDuJour({ devant: 30_000, concentre: 30_000 }), null);
 });

@@ -64,7 +64,7 @@ test('« Analyser » puis « Ajouter » puis le premier mail, une seule fois', a
   ] });
   const r = await N.analyserPage(JULES, page, { lire, base: { crm: [], carnet: [], agences: [], ficheEnvoyee: () => false } });
   assert.equal(r.annonces.length, 2, 'une annonce sans agence ni agent ne sert à rien');
-  assert.deepEqual(r.compte, { inconnu: 2, agence_connue: 0, en_base: 0, envoie: 0 });
+  assert.deepEqual(r.compte, { inconnu: 1, agence_connue: 0, en_base: 0, envoie: 0 }, 'compté par agent : Claire Dubois, deux annonces');
   assert.equal(r.annonces[0].lien, 'https://www.bureauxlocaux.com/annonce/123456');
   assert.equal(r.annonces[0].rendement, 5.6);
 
@@ -105,4 +105,43 @@ test('le premier mail refuse un canevas pas fini et une adresse manquante', asyn
   assert.equal((await N.envoyerPremier(JULES, { agent_id: f.id, a: '', objet: 'o', corps: 'c' })).ok, false);
   const r = await N.envoyerPremier(JULES, { agent_id: f.id, a: 'marc@test.fr', objet: 'o', corps: 'Bonjour {prenom}' });
   assert.match(r.error, /À compléter/);
+});
+
+test("les fiches ouvertes une à une : un seul appel, l'extrait garde qui publie, le lien est celui de la fiche", async () => {
+  const bavard = Array.from({ length: 200 }, (_, i) => `Paragraphe de description numéro ${i} sur le quartier et ses commerces de bouche.`).join('\n');
+  const texte = `Murs commerciaux loués à Lyon\n420 000 €\n${bavard}\nAnnonce publiée par\nCabinet Rhône Commerces\nPaul Girard, négociateur\nVoir les annonces similaires`;
+  const extrait = N.extraitDeFiche(texte);
+  assert.ok(extrait.length <= 4000);
+  assert.match(extrait, /Murs commerciaux loués à Lyon/);
+  assert.match(extrait, /Cabinet Rhône Commerces/);
+  assert.match(extrait, /Paul Girard/);
+  let appels = 0; let vu = '';
+  const lire = async ({ prompt }) => { appels += 1; vu = prompt; return { annonces: [
+    { fiche: 1, titre: 'Murs loués Lyon 3e', ville: 'Lyon 3e', type: 'murs_loues', prix: 420000, loyer: 25000, agence: 'Cabinet Rhône Commerces', agent: 'Paul Girard' },
+    { fiche: 2, titre: 'Murs loués Lyon 7e', ville: 'Lyon 7e', type: 'murs_loues', prix: 310000, loyer: 0, agence: 'Rhône Immo Pro', agent: '' },
+  ] }; };
+  const page = { url: 'https://annonces.exemple.test/lyon', texte: 'Murs commerciaux loués à Lyon\nMurs commerciaux loués à Lyon', liens: [],
+    fiches: [{ url: 'https://annonces.exemple.test/a/1', texte }, { url: 'https://annonces.exemple.test/a/2', texte: 'Murs loués Lyon 7e\nRhône Immo Pro' }] };
+  const r = await N.analyserPage(JULES, page, { lire, base: { crm: [], carnet: [], agences: [], ficheEnvoyee: () => false } });
+  assert.equal(appels, 1);
+  assert.match(vu, /=== FICHE 2 \(https:\/\/annonces\.exemple\.test\/a\/2\)/);
+  assert.equal(r.annonces.length, 2);
+  const paul = r.annonces.find((a) => a.agent === 'Paul Girard');
+  assert.equal(paul.lien, 'https://annonces.exemple.test/a/1');
+  assert.equal(paul.etiquette, 'inconnu');
+});
+
+test("un agent, une carte : les trois annonces d'Arthur Huyghe font un seul agent, même si une seule porte son numéro", async () => {
+  const lire = async () => ({ annonces: [
+    { fiche: 1, titre: 'Murs Lyon 2e', ville: 'Lyon (2e)', type: 'murs_loues', prix: 500000, agence: 'Huyghe Immobilier', agent: 'Arthur Huyghe', telephone: '06 12 34 56 78' },
+    { fiche: 2, titre: 'Murs Lyon 6e', ville: 'Lyon (6e)', type: 'murs_loues', prix: 600000, agence: 'Huyghe Immobilier', agent: 'Arthur Huyghe' },
+    { fiche: 3, titre: 'Murs Lyon 1er', ville: 'Lyon (1er)', type: 'murs_loues', prix: 700000, agence: 'Huyghe Immobilier', agent: 'Arthur Huyghe' },
+  ] });
+  const fiches = [1, 2, 3].map((n) => ({ url: `https://huyghe.exemple.test/a/${n}`, texte: `Annonce ${n}\nArthur Huyghe` }));
+  const r = await N.analyserPage(JULES, { url: 'https://huyghe.exemple.test/liste', texte: 'Liste', liens: [], fiches }, { lire, base: { crm: [], carnet: [], agences: [], ficheEnvoyee: () => false } });
+  assert.equal(r.annonces.length, 3);
+  assert.equal(r.agents.length, 1);
+  assert.equal(r.agents[0].cles.length, 3);
+  assert.equal(r.agents[0].telephone, '06 12 34 56 78');
+  assert.equal(r.compte.inconnu, 1);
 });

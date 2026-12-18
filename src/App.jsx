@@ -81,6 +81,8 @@ const SuiviCorrections = lazy(() => import('@/pages/SuiviCorrections'));
 const SuiviSimulateur = lazy(() => import('@/pages/SuiviSimulateur'));
 const SuiviAeo = lazy(() => import('@/pages/SuiviAeo'));
 const Statistiques = lazy(() => import('@/pages/Statistiques'));
+// La lecture sur les lèvres (18 déc. 2026, Jules) : apprendre ses mots et les essayer ; hors du menu.
+const Levres = lazy(() => import('@/pages/Levres'));
 // La planche de la carte des transactions (24 nov. 2026), pour l'équipe, hors menu.
 const PlancheCarte = lazy(() => import('@/pages/PlancheCarte'));
 const PlancheVacance = lazy(() => import('@/pages/PlancheVacance'));
@@ -216,7 +218,7 @@ const PAGES_PUBLIQUES = {
 };
 
 // Les pages déclarées à la main, hors de pages.config.
-const PAGES_MANUELLES = { DashboardEquipe, Automatismes, AdminModeles, AdminAccesCrm, SauvegardeMonday, AdminPortail, AdminBrouillons, AdminBanque, Banque, Analyse, Monitoring, CoutsIA, SuiviAppels, SuiviExtension, VisioEssai, SuiviMandataires, SuiviActivite, MandataireTableauDeBord, SuiviTesteur, SuiviChat, AValider, SuiviHaka, SuiviReunion, SuiviCorrections, SuiviSimulateur, SuiviAeo, Statistiques, PlancheCarte, PlancheVacance, PlancheRichesse, PlancheCashFlow, PlancheTableau, PlancheCartes, PlancheVisio, PlancheRelances, PlancheClients, PlancheFicheClient, PlancheTransactions, PlancheEntonnoir, PlancheSuiviPieces, PlancheDataRoom, PlancheAutres, PlancheFiche, PlancheCalendrier, PlancheDossier, PlancheProjet, AppelFenetre, Appeler, ProspectionMandataires, Jeux, Formation, PlanPatrimoine, Semaine, Alexis, AdminPresentations, AdminModeleZone };
+const PAGES_MANUELLES = { DashboardEquipe, Automatismes, AdminModeles, AdminAccesCrm, SauvegardeMonday, AdminPortail, AdminBrouillons, AdminBanque, Banque, Analyse, Monitoring, CoutsIA, SuiviAppels, SuiviExtension, VisioEssai, SuiviMandataires, SuiviActivite, MandataireTableauDeBord, SuiviTesteur, SuiviChat, AValider, SuiviHaka, SuiviReunion, SuiviCorrections, SuiviSimulateur, SuiviAeo, Statistiques, PlancheCarte, PlancheVacance, PlancheRichesse, PlancheCashFlow, PlancheTableau, PlancheCartes, PlancheVisio, PlancheRelances, PlancheClients, PlancheFicheClient, PlancheTransactions, PlancheEntonnoir, PlancheSuiviPieces, PlancheDataRoom, PlancheAutres, PlancheFiche, PlancheCalendrier, PlancheDossier, PlancheProjet, AppelFenetre, Appeler, ProspectionMandataires, Jeux, Formation, PlanPatrimoine, Semaine, Alexis, AdminPresentations, AdminModeleZone, Levres };
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, isAuthenticated, navigateToLogin, checkAppState } = useAuth();

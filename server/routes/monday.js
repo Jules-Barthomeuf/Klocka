@@ -44,8 +44,9 @@ export function monterMonday(app) {
   // (un champ texte de Twenty). server/crm/fiche-cartes.js.
   const FC = () => import('../crm/fiche-cartes.js');
   const refusFC = (r) => { const e = new Error(r.error || 'Impossible.'); e.status = r.status || 400; throw e; };
-  app.get('/api/crm/fiche-rangement/:objet', equipe(async (u, req) => ({ parties: (await FC()).rangementFiche(req.params.objet) })));
-  app.put('/api/crm/fiche-rangement/:objet', equipe(async (u, req) => { const r = (await FC()).poserRangementFiche(req.params.objet, req.body?.parties, u); return r.ok ? r : refusFC(r); }));
+  app.get('/api/crm/fiche-rangement/:objet', equipe(async (u, req) => { const F = await FC(); return { parties: F.rangementFiche(req.params.objet), libelles: F.libellesFiche(req.params.objet) }; }));
+  // Le rangement, et les libellés donnés aux cartes (18 déc. 2026) : l'un ou l'autre, ce qui n'est pas envoyé reste.
+  app.put('/api/crm/fiche-rangement/:objet', equipe(async (u, req) => { const r = (await FC()).poserRangementFiche(req.params.objet, req.body?.parties, u, { libelles: req.body?.libelles }); return r.ok ? r : refusFC(r); }));
   app.post('/api/crm/fiche-cartes/:objet', equipe(async (u, req) => { const r = await (await FC()).creerCarte(req.params.objet, req.body?.libelle); return r.ok ? r : refusFC(r); }));
   app.get('/api/crm/klocka/carte', equipe(async (u, req) => (await import('../crm/klocka.js')).carteClients({ frais: req.query.frais === '1' })));
   app.get('/api/crm/klocka/:objet/:id', equipe(async (u, req) => ({ fiche: await (await import('../crm/klocka.js')).ficheKlocka((await ecran()).reel(req.params.objet), req.params.id) })));

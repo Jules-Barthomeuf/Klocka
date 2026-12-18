@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Klocka, point de travail",
-  "version": "2.0.0",
-  "description": "Un point vert quand vous travaillez, rouge sur un site ou une app qui distrait. Le temps de travail et les distractions du jour. Ne bloque rien.",
+  "version": "2.1.0",
+  "description": "Un point vert quand vous travaillez, rouge sur un site ou une app qui distrait. Le temps de travail et les distractions du jour. Avec la caméra : le regard sur l'écran. Ne bloque rien.",
   "permissions": [
     "storage",
     "alarms",

@@ -252,18 +252,31 @@ function Ecoute() {
 
   useEffect(() => () => clearTimeout(effacer.current), []);
 
+  // La caméra parle à la voix (18 déc. 2026, src/components/pilote/LecteurLevres.jsx) : une phrase lue sur les lèvres
+  // est traitée comme dite ; « Micro » allume ou coupe le micro.
+  useEffect(() => {
+    const dire = (ev) => { ecoute.current.phrase(ev.detail?.texte); };
+    const micro = () => { if (ecoute.current.allume) eteindreRef.current("Micro coupé."); else allumerRef.current(); };
+    window.addEventListener("klocka-dire", dire);
+    window.addEventListener("klocka-micro", micro);
+    return () => { window.removeEventListener("klocka-dire", dire); window.removeEventListener("klocka-micro", micro); };
+  }, []);
+
   if (!allume && !reponse) return null;
+  // La bulle du micro : micro allumé, ou « Micro coupé » ; une phrase lue sur les lèvres n'a que sa carte.
   return createPortal(
     <div data-voix role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 top-4 z-[90] flex flex-col items-center gap-2 px-4">
-      <div className="k-verre flex max-w-[640px] items-center gap-3 rounded-full border border-bord-doux bg-panel px-4 py-2.5 text-[14px] text-encre shadow-lg duration-300 animate-in fade-in slide-in-from-top-2">
-        <span className={`grid h-7 w-7 flex-none place-items-center rounded-full ${allume ? "animate-pulse bg-menthe text-fond" : "bg-ctl text-ardoise"}`}>
-          <Mic className="h-3.5 w-3.5" strokeWidth={2.4} />
-        </span>
-        <span className={`min-w-0 truncate ${entendu ? "" : "text-ardoise"}`}>
-          {entendu || (allume ? (dictee.erreur || "Je vous écoute") : "Micro coupé")}
-        </span>
-        {allume && !entendu && <span className="flex-none text-[12px] text-ardoise">Option pour couper</span>}
-      </div>
+      {(allume || !reponse?.texte) && (
+        <div className="k-verre flex max-w-[640px] items-center gap-3 rounded-full border border-bord-doux bg-panel px-4 py-2.5 text-[14px] text-encre shadow-lg duration-300 animate-in fade-in slide-in-from-top-2">
+          <span className={`grid h-7 w-7 flex-none place-items-center rounded-full ${allume ? "animate-pulse bg-menthe text-fond" : "bg-ctl text-ardoise"}`}>
+            <Mic className="h-3.5 w-3.5" strokeWidth={2.4} />
+          </span>
+          <span className={`min-w-0 truncate ${entendu ? "" : "text-ardoise"}`}>
+            {entendu || (allume ? (dictee.erreur || "Je vous écoute") : "Micro coupé")}
+          </span>
+          {allume && !entendu && <span className="flex-none text-[12px] text-ardoise">Option pour couper</span>}
+        </div>
+      )}
       {(reponse?.texte || reponse?.choix) && (
         <div className="k-verre w-full max-w-[440px] rounded-[16px] border border-bord-doux bg-panel px-4 py-3 text-[14px] leading-5 text-encre shadow-lg duration-300 animate-in fade-in slide-in-from-top-1">
           <p className="m-0">

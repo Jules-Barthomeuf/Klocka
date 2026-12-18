@@ -22,6 +22,19 @@ body {
 .chiffres > div { background: var(--barre); border-radius: 14px; padding: 12px; }
 .grand { font-size: 24px; font-weight: 600; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
 .legende { font-size: 12.5px; color: var(--ardoise); }
+.camera { margin-top: 8px; background: var(--barre); border-radius: 14px; padding: 12px; }
+.camera .ligne { display: flex; align-items: center; gap: 10px; }
+.barre { height: 6px; margin: 10px 0 12px; border-radius: 999px; background: var(--barre-relief); overflow: hidden; }
+.barre span { display: block; height: 100%; width: 0; background: var(--vert); border-radius: inherit; transition: width .4s; }
+.point.petit { width: 8px; height: 8px; }
+.point.petit.travail, .point.petit.pause { box-shadow: none; }
+.etat-camera { flex: 1; min-width: 0; font-size: 12.5px; color: var(--craie); }
+.bouton {
+  display: block; width: 100%; margin-top: 10px; padding: 8px 10px; border: 1px solid var(--trait); border-radius: 10px;
+  background: var(--barre-relief); color: var(--encre); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
+}
+.bouton:disabled { opacity: .5; cursor: default; }
+.camera .note { margin-top: 8px; color: var(--ardoise); }
 .note { margin: 12px 0 0; font-size: 12.5px; color: var(--craie); }
 .note code { font-size: 11.5px; color: var(--encre); word-break: break-all; }
 .listes { margin-top: 12px; font-size: 12.5px; color: var(--ardoise); }

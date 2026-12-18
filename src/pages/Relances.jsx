@@ -728,6 +728,57 @@ function Aujourdhui() {
   );
 }
 
+/**
+ * Fiches promises (18 déc. 2026, Jules : « je veux voir tous les agents qui ont promis une fiche, ou qui sont intéressés,
+ * et qui n'ont au final rien envoyé : c'est eux qu'on va relancer »). Les appels de toute l'équipe contre la Mémoire,
+ * relus chaque minute, sans IA (server/prospection/fiches-promises.js). Un nom ouvre la fiche de l'agent.
+ */
+function FichesPromises() {
+  const [filtre, setFiltre] = useState("tous");
+  const { data, isLoading, error } = useQuery({
+    queryKey: ["fiches-promises"],
+    queryFn: () => base44.request("GET", "/api/prospection/fiches-promises"),
+    refetchInterval: 60000,
+  });
+  if (isLoading) return <div className="flex items-center gap-2 py-10 text-[14px] text-ardoise"><Loader2 className="h-4 w-4 animate-spin" /> Lecture des appels et de la Mémoire…</div>;
+  if (error) return <p className="py-10 text-[14px] text-ardoise">La liste n'a pas pu être lue.</p>;
+  const lignes = (data?.lignes || []).filter((l) => filtre === "tous" || l.genre === filtre);
+  return (
+    <div className="mx-auto w-full max-w-[1100px]">
+      <p className="m-0 pb-4 text-[14px] text-ardoise">
+        {pluriel(data?.promis || 0, "agent a promis une fiche", "agents ont promis une fiche")}, {pluriel(data?.interesses || 0, "s'est montré intéressé", "se sont montrés intéressés")}, et rien n'est arrivé dans la Mémoire depuis.
+      </p>
+      <span className="flex gap-1.5 pb-4" role="tablist" aria-label="Filtre">
+        {[["tous", "Tous"], ["promis", "Promis"], ["interesse", "Intéressés"]].map(([f, mot]) => (
+          <button key={f} type="button" role="tab" aria-selected={filtre === f} onClick={() => setFiltre(f)}
+            className={`k-pastille-ronde ${filtre === f ? "" : "!text-ardoise hover:!text-encre"}`}>{mot}</button>
+        ))}
+      </span>
+      {lignes.length === 0 && <p className="py-6 text-[14px] text-ardoise">Personne pour l'instant.</p>}
+      <ul className="m-0 flex list-none flex-col gap-1 p-0">
+        {lignes.map((l, i) => (
+          <li key={l.cle || `${l.nom}-${i}`} className="flex flex-col gap-1 rounded-[14px] px-4 py-3 hover:bg-surface">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className={`rounded-full px-2 py-[1px] text-[12.5px] ${l.genre === "promis" ? "bg-menthe text-sur-menthe" : "bg-relief text-encre"}`}>{l.genre === "promis" ? "Promis" : "Intéressé"}</span>
+              <NomCliquable x={{ ...l, agent_id: l.agent_id }} />
+              {l.ville && <span className="text-[13px] text-ardoise">{l.ville}</span>}
+              <span className="ml-auto text-[13px] tabular-nums text-ardoise">
+                {jourCourt(l.le)} · il y a {pluriel(l.jours, "jour", "jours")}{l.par ? ` · ${l.par}` : ""}
+              </span>
+            </div>
+            <p className="m-0 text-[13.5px] text-craie">« {l.phrase} »</p>
+            <p className="m-0 text-[12.5px] text-ardoise">
+              {l.derniere_fiche ? `Dernière fiche reçue le ${jourCourt(l.derniere_fiche)}` : "Aucune fiche reçue"}
+              {l.dernier_appel && l.dernier_appel !== l.le ? ` · rappelé le ${jourCourt(l.dernier_appel)}` : ""}
+              {l.telephone ? ` · ${l.telephone}` : ""}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export default function Relances() {
   // Relances (le travail du jour) ou Nouveaux, choisis par les titres de l'entrée « Agents ». Le calendrier (?vue=tableau)
   // est retiré le 17 déc. 2026 (Jules : « on s'en sert pas trop en vrai ») : à sa place, Nouveaux, les agents ajoutés
@@ -739,9 +790,9 @@ export default function Relances() {
   // Deux modes en haut, Appels et Mails (13 déc. 2026, Jules : « on doit presque avoir deux modes ; le mode des appels,
   // c'est comme l'onglet Relances de la Prospection, le même layout avec l'historique ; les mails, c'est ce qu'on a
   // actuellement dans Relances ») ; ?mode=mails pour le second.
-  const mode = q.get("mode") === "mails" ? "mails" : "appels";
+  const mode = ["mails", "promesses"].includes(q.get("mode")) ? q.get("mode") : "appels";
   const [courante, setCourante] = useState(null);
-  const changerMode = (m) => navigate(m === "mails" ? "/Relances?mode=mails" : "/Relances", { replace: true });
+  const changerMode = (m) => navigate(m === "appels" ? "/Relances" : `/Relances?mode=${m}`, { replace: true });
   return (
     <div className="w-full px-5 pb-16 pt-5 md:px-8">
       <div className="flex flex-wrap items-center gap-3 pb-10 pt-2">
@@ -751,7 +802,7 @@ export default function Relances() {
           <span className="ml-2 flex gap-1.5" role="tablist" aria-label="Mode des relances">
             {/* La page s'appelle « Relation » dans le menu ; dedans, on fait soit des appels, soit des mails (14 déc. 2026,
                 Jules : « renomme relation en appels »). */}
-            {[["appels", "Appels"], ["mails", "Mails"]].map(([m, mot]) => (
+            {[["appels", "Appels"], ["mails", "Mails"], ["promesses", "Fiches promises"]].map(([m, mot]) => (
               <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => changerMode(m)}
                 className={`k-pastille-ronde ${mode === m ? "" : "!text-ardoise hover:!text-encre"}`}>{mot}</button>
             ))}
@@ -769,6 +820,7 @@ export default function Relances() {
         </div>
       )}
       {vue === "relances" && mode === "mails" && <Aujourdhui />}
+      {vue === "relances" && mode === "promesses" && <FichesPromises />}
       {/* Garder le contact RETIRÉ (14 déc. 2026, Jules : « je ne veux plus de cette pop-up ») : plus rien ne
           l'ouvre ; le composant et le serveur sont gardés (src/components/dashboard/GarderContact.jsx). */}
       {/* La fiche (agent, client, bien), au centre, comme dans le CRM. */}

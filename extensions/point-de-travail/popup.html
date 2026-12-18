@@ -17,6 +17,21 @@
     <div><div id="temps" class="grand">0 min</div><div class="legende">travaillées aujourd'hui</div></div>
     <div><div id="distractions" class="grand">0</div><div class="legende">distractions</div></div>
   </section>
+  <section class="camera">
+    <div class="ligne">
+      <div><div id="pourcent" class="grand">–</div><div class="legende">du temps devant l'ordi, au travail les yeux sur l'écran</div></div>
+    </div>
+    <div class="barre"><span id="jauge"></span></div>
+    <div class="ligne regard">
+      <span id="oeil" class="point petit"></span>
+      <div id="regard" class="etat-camera">Caméra coupée</div>
+      <label class="interrupteur" title="Allumer ou couper la caméra">
+        <input type="checkbox" id="cam"><span></span>
+      </label>
+    </div>
+    <button id="regler" class="bouton" type="button">Régler le regard</button>
+    <p id="aide-reglage" class="note" hidden></p>
+  </section>
   <p id="hote" class="note" hidden>Les apps du Mac ne sont pas vues. Dans un terminal :<br><code>extensions/point-de-travail/hote/installer.sh</code>, puis recharger l'extension.</p>
   <details class="listes">
     <summary>Sites et apps qui distraient</summary>

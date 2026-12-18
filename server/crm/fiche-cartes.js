@@ -32,14 +32,36 @@ export function rangementFiche(singulier) {
   return Records.findBy(REGLAGE, 'cle', cleDe(singulier))?.parties || null;
 }
 
-export function poserRangementFiche(singulier, parties, user = null) {
+/**
+ * Pure : les libellés donnés aux cartes (18 déc. 2026, Jules : « on doit pouvoir tout modifier, même le nom du truc ») :
+ * { nom du champ: libellé }, un libellé vide rend celui d'origine. Gardés dans Klocka avec le rangement ; le champ de
+ * Twenty garde son nom.
+ */
+export function libellesPropres(libelles) {
+  if (!libelles || typeof libelles !== 'object' || Array.isArray(libelles)) return null;
+  const out = {};
+  for (const [k, v] of Object.entries(libelles).slice(0, 200)) {
+    const t = String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 60);
+    if (nomSur(k) && t) out[k] = t;
+  }
+  return out;
+}
+
+export function libellesFiche(singulier) {
+  if (!nomSur(singulier)) return {};
+  return Records.findBy(REGLAGE, 'cle', cleDe(singulier))?.libelles || {};
+}
+
+export function poserRangementFiche(singulier, parties, user = null, { libelles = undefined } = {}) {
   if (!nomSur(singulier)) return { ok: false, status: 400, error: 'Tableau inconnu.' };
-  const propres = rangementPropre(parties);
-  if (!propres) return { ok: false, status: 400, error: 'Rangement illisible.' };
   const r = Records.findBy(REGLAGE, 'cle', cleDe(singulier));
-  const valeur = { cle: cleDe(singulier), parties: propres, maj_le: new Date().toISOString(), maj_par: user?.email || null };
+  const propres = parties === undefined ? r?.parties || null : rangementPropre(parties);
+  if (parties !== undefined && !propres) return { ok: false, status: 400, error: 'Rangement illisible.' };
+  const noms = libelles === undefined ? r?.libelles || {} : libellesPropres(libelles);
+  if (!noms) return { ok: false, status: 400, error: 'Libellés illisibles.' };
+  const valeur = { cle: cleDe(singulier), parties: propres, libelles: noms, maj_le: new Date().toISOString(), maj_par: user?.email || null };
   if (r) Records.update(REGLAGE, r.id, valeur); else Records.create(REGLAGE, valeur);
-  return { ok: true, parties: propres };
+  return { ok: true, parties: propres, libelles: noms };
 }
 
 /** Pure : le nom technique d'une carte d'après son libellé (« Ses motivations » → carteSesMotivations), libre parmi `pris`. */

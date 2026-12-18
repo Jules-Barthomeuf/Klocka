@@ -254,6 +254,33 @@ const AILLEURS = new Set(['ressenti', 'profil']);
  * ouverte). Rend `avant` pour Annuler.
  */
 /**
+ * Renommer une fiche (18 déc. 2026, Jules : « on doit pouvoir tout modifier, même le nom ») : son nom sur la fiche, et
+ * celui que la plateforme montre d'abord (nom_crm de l'agent du carnet ou de la demande du client). Twenty est écrit par
+ * l'écran CRM (PATCH du champ principal), pas ici.
+ */
+export function poserNom({ cle, nom } = {}, user = null) {
+  const propre = String(nom || '').replace(/\s+/g, ' ').trim().slice(0, 160);
+  if (!propre) return { ok: false, status: 400, error: 'Donnez un nom.' };
+  const c = cleUnique(String(cle || ''));
+  const o = objetDe(c);
+  if (!o && !Records.findBy('FicheDossier', 'cle', c)) return { ok: false, status: 404, error: 'Fiche introuvable.' };
+  const f = fiche(c, { nom: propre });
+  Records.update('FicheDossier', f.id, { nom: propre, maj_le: new Date().toISOString(), maj_par: user?.email || null });
+  const [type, ...reste] = c.split(':');
+  const id = reste.join(':');
+  if (type === 'agent' && Records.get('AgentImmo', id)) Records.update('AgentImmo', id, { nom_crm: propre });
+  if (type === 'client' && Records.get('DemandeClient', id)) Records.update('DemandeClient', id, { nom_crm: propre });
+  if (type === 'twenty') {
+    const tid = reste.slice(1).join(':');
+    const a = reste[0] === 'agentImmobilier' ? Records.findBy('AgentImmo', 'twenty_id', tid) : null;
+    if (a) Records.update('AgentImmo', a.id, { nom_crm: propre });
+    const d = reste[0] === 'clients' ? Records.findBy('DemandeClient', 'twenty_id', tid) : null;
+    if (d) Records.update('DemandeClient', d.id, { nom_crm: propre });
+  }
+  return { ok: true, cle: c, nom: propre };
+}
+
+/**
  * Le résumé écrit à la main sur la fiche (17 déc. 2026, Jules : « je veux pouvoir modifier le résumé ») : il remplace le
  * résumé, ses points s'effacent et ne se réécrivent pas par l'IA tant qu'il est de la main (planche.js, resumeEnPoints).
  */

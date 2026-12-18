@@ -125,3 +125,29 @@ test("la fiche d'un agent du carnet retrouve sa ligne du CRM par son mail, puis 
   assert.equal(await relierAgentAuCrm(b.id, { requete: vide, maintenant: t0 + 8 * 86400000 }), null);
   assert.equal(lectures, 3);
 });
+
+test("mettre un agent au CRM : sa ligne retrouvée par son nom, sinon créée ; un essai n'est pas mis", async () => {
+  const { Records } = await import('../db.js');
+  const { mettreAgentAuCrm } = await import('./klocka.js');
+  const crees = [];
+  const T = (lignes) => ({
+    twentyConfigure: () => true,
+    trouver: async (pl, eg) => lignes.find((l) => (eg.name && l.name === eg.name) || (eg['eMail.primaryEmail'] && l.eMail?.primaryEmail === eg['eMail.primaryEmail'])) || null,
+    creer: async (pl, v) => { const l = { id: `tw-cree-${crees.length + 1}`, ...v }; crees.push(l); return l; },
+  });
+  const a = Records.create('AgentImmo', { nom: 'Lucie Ferrand', emails: ['lucie@agence-test.fr'], agence: 'Agence Test', essai: false });
+  const r1 = await mettreAgentAuCrm(a.id, { T: T([{ id: 'tw-lucie', name: 'Lucie Ferrand' }]) });
+  assert.deepEqual([r1.ok, r1.twenty_id, r1.cree], [true, 'tw-lucie', false]);
+  assert.equal(Records.get('AgentImmo', a.id).twenty_id, 'tw-lucie');
+
+  const b = Records.create('AgentImmo', { nom: 'Hugo Merle', emails: ['hugo@merle-test.fr'], agence: 'Merle Immo', ville: 'Lyon' });
+  const r2 = await mettreAgentAuCrm(b.id, { T: T([{ id: 'tw-autre', name: 'Paul Autre', eMail: { primaryEmail: 'hugo@merle-test.fr' } }]) });
+  assert.equal(r2.cree, true);
+  assert.equal(crees[0].name, 'Hugo Merle');
+  assert.equal(crees[0].eMail.primaryEmail, 'hugo@merle-test.fr');
+  assert.equal(r2.cle, `twenty:agentImmobilier:${crees[0].id}`);
+
+  const c = Records.create('AgentImmo', { nom: 'Essai Seul', essai: true });
+  assert.equal((await mettreAgentAuCrm(c.id, { T: T([]) })).ok, false);
+  for (const x of [a, b]) Records.update('AgentImmo', x.id, { essai: true });
+});

@@ -51,7 +51,13 @@ export async function marquerFait(id) {
 }
 
 /** Claude écrit sa proposition ; une remarque n'a qu'une proposition ouverte à la fois (la nouvelle remplace l'ancienne). */
-export function proposer({ remarque_id = null, remarque = null, auteur = null, probleme, proposition, question = null, fichiers = [] } = {}) {
+// `attente` (18 déc. 2026, Jules : « ça arrive longtemps après ») : posée par la veille dès qu'une remarque arrive, avant
+// que Claude l'ait lue ; la carte dit « je regarde », sans boutons ; la vraie proposition la remplace.
+export function proposer({ remarque_id = null, remarque = null, auteur = null, probleme, proposition, question = null, fichiers = [], attente = false } = {}) {
+  if (attente) {
+    if (remarque_id && Records.filter(PROPOSITIONS, { remarque_id }).length) return { ok: true, deja: true };
+    return { ok: true, proposition: Records.create(PROPOSITIONS, { remarque_id, remarque: court(remarque, 600) || null, auteur: auteur || null, attente: true, etat: 'a_valider', le: new Date().toISOString(), reponse: null }) };
+  }
   if (!String(probleme || '').trim() || !String(proposition || '').trim()) return { ok: false, error: 'Le problème et la proposition sont nécessaires.' };
   if (remarque_id) {
     for (const p of Records.filter(PROPOSITIONS, { remarque_id })) if (p.etat === 'a_valider') Records.update(PROPOSITIONS, p.id, { etat: 'abandon', remplacee_le: new Date().toISOString() });
@@ -70,6 +76,7 @@ export function repondre(id, { decision, texte = '' } = {}, user) {
   const p = Records.get(PROPOSITIONS, id);
   if (!p) return { ok: false, error: 'Proposition introuvable.' };
   if (p.etat !== 'a_valider') return { ok: false, error: 'Déjà répondue.' };
+  if (p.attente) return { ok: false, error: 'La proposition arrive.' };
   const d = ['oui', 'non', 'autre'].includes(decision) ? decision : null;
   const t = court(texte, 2000);
   if (!d || (d === 'autre' && !t)) return { ok: false, error: 'Oui, non, ou ce que tu veux à la place.' };

@@ -8,7 +8,7 @@ import { FicheVue } from "@/components/fiche-dossier/FicheDossier";
 import { toast } from "@/components/ui/avis";
 import { EtoileAgent } from "@/components/fiche-dossier/EtoileAgent";
 import OngletStrategie from "@/components/fiche-dossier/OngletStrategie";
-import { DetailAppel, FicheAgentVue, FicheClientVue, Historique } from "@/components/fiche-dossier/FicheClient";
+import { DetailAppel, FicheAgentVue, FicheClientVue, Historique, TitreChevron } from "@/components/fiche-dossier/FicheClient";
 
 // La fiche d'un dossier, d'un agent, d'un client ou d'une agence, au nouveau dessin (1er déc. 2026, Jules : la planche
 // /PlancheFiche, puis « en termes de design c'est bon, mets ça dans la vraie plateforme »). C'est elle qui s'ouvre dès
@@ -450,12 +450,18 @@ function resumeSansAppel(v) {
 function HistoriqueAgent({ v }) {
   const q = useAppelsAgent(v.cle);
   const appels = q.data?.appels || [];
-  const journal = (v.journal || []).filter((j) => !(appels.length && j.source === "appel"));
+  // Un appel une seule fois (18 déc. 2026, Jules) : la note « Appel de Maxime · À rappeler : … » écrite le même jour que
+  // l'appel en est la recopie ; elle quitte la liste et son texte devient le résumé de l'appel quand il n'en a pas.
+  const jourDe = (iso) => String(iso || "").slice(0, 10);
+  const jours = new Set(appels.map((a) => jourDe(a.le)));
+  const texteDe = (j) => [j.titre, ...(j.lignes || []).map((l) => l.texte)].filter(Boolean).join("\n");
+  const recopies = (v.journal || []).filter((j) => appels.length && (j.source === "appel" || (/^appel\b/i.test(String(j.titre || "")) && jours.has(jourDe(j.le)))));
+  const journal = (v.journal || []).filter((j) => !recopies.includes(j));
   const entrees = [
     ...appels.map((a) => ({
       id: `appel-${a.id}`, le: a.le, titre: a.issue ? `${a.sens || "Appel"} : ${a.issue}` : a.sens || "Appel",
       sous: [a.sens || "Appel", dureeCourte(a.duree_s), a.par].filter(Boolean).join(" · "),
-      detail: <DetailAppel resume={a.resume || a.passe || a.notes || ""} repliques={String(a.transcription || "").split(/\n+/).map((t) => t.trim()).filter(Boolean).map((texte, n) => ({ n, nom: "", client: false, texte }))} />,
+      detail: <DetailAppel resume={a.resume || a.passe || a.notes || recopies.filter((j) => jourDe(j.le) === jourDe(a.le)).map(texteDe).join("\n\n") || ""} repliques={String(a.transcription || "").split(/\n+/).map((t) => t.trim()).filter(Boolean).map((texte, n) => ({ n, nom: "", client: false, texte }))} />,
     })),
     ...journal.map((j) => ({
       id: j.id, le: j.le, titre: j.titre || j.lignes?.[0]?.texte || "Note",
@@ -702,13 +708,33 @@ function RelancesAgent({ cle }) {
   );
 }
 
+/**
+ * Où on en est avec un agent, en une ligne sous son résumé (18 déc. 2026, Jules) : son niveau et le prochain appel, lus
+ * comme RelancesAgent (même requête, sans IA) ; le détail reste dans Détails.
+ */
+function OuOnEnEstAgent({ cle }) {
+  const id = String(cle || "").startsWith("agent:") ? String(cle).slice("agent:".length) : null;
+  const q = useQuery({ queryKey: ["fiche-relances-agent", id], queryFn: () => base44.request("GET", `/api/prospection/relances/agent?agent=${encodeURIComponent(id)}`), enabled: !!id, staleTime: 60_000, retry: false });
+  const r = q.data?.relances;
+  if (!r) return null;
+  const p = r.prochain_appel;
+  const prochain = p ? (p.en_retard ? "À rappeler aujourd'hui, en retard" : `Prochain appel le ${jourFiche(p.le)}`) : "Aucun appel prévu";
+  const niveau = r.niveau === "N" ? "jamais appelé" : r.niveau ? `agent ${r.niveau}` : null;
+  return (
+    <div className="flex flex-col">
+      <TitreChevron sansChevron>Où on en est</TitreChevron>
+      <p className={`m-0 mt-2.5 text-[15px] leading-[1.65] ${p?.en_retard ? "text-alerte" : "text-encre"}`}>{[prochain, niveau].filter(Boolean).join(" · ")}</p>
+    </div>
+  );
+}
+
 /** La fiche d'un agent (FicheAgentVue) : un résumé pour chacun, celui de sa fiche, sinon tiré de ses appels. */
 function FicheAgent({ v, d, points, crm, envoyees, onOuvrir, ongletDepart, actions }) {
   const appels = useAppelsAgent(v.cle);
   const resume = points.data?.points?.length ? points.data.points.map((x) => x.texte).join("\n\n") : v.resume || resumeDesAppels(appels.data?.appels) || resumeSansAppel(v);
   return (
     <FicheAgentVue v={v} crm={crm} email={d.email} resume={resume} chargementResume={points.isLoading || appels.isLoading} ongletDepart={ongletDepart}
-      envoyees={envoyees} projets={v.envois?.projets || []} devenir={v.envois?.devenir || null} onOuvrir={onOuvrir} relances={<RelancesAgent cle={v.cle} />} historique={<HistoriqueAgent v={v} />} actions={actions} />
+      envoyees={envoyees} projets={v.envois?.projets || []} devenir={v.envois?.devenir || null} onOuvrir={onOuvrir} relances={<RelancesAgent cle={v.cle} />} ouOnEnEst={idDuCarnet(v.cle) ? <OuOnEnEstAgent cle={v.cle} /> : null} historique={<HistoriqueAgent v={v} />} actions={actions} />
   );
 }
 

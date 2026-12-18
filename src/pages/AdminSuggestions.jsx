@@ -1,13 +1,10 @@
-import React, { useRef, useState } from "react";
+import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useUser } from "@/components/providers/UserProvider";
-import { ChevronDown, Image as ImageIcon, Loader2, Mic, Pencil, Square, Trash2, X } from "lucide-react";
-import { useDictee } from "@/lib/dictee";
+import { useLocation } from "react-router-dom";
+import { ChevronDown, Loader2, Pencil, Trash2 } from "lucide-react";
 import { toast } from "@/components/ui/avis";
-import BoiteSaisie, { BoutonBarre } from "@/components/BoiteSaisie";
-import BordureEcoute from "@/components/BordureEcoute";
-import { TitrePage } from "@/components/mandataire/elements";
+import FeedbackKlock from "@/components/klock/FeedbackKlock";
 
 // Le feedback : un chat, une capture d'écran si on veut, rien d'autre. Chaque
 // remarque a un état qu'on change d'un clic : à faire, en cours, fait, refusé.
@@ -73,52 +70,23 @@ function PromptCorrection({ r }) {
 }
 
 export default function AdminSuggestions() {
-  const user = useUser();
+  // La page n'est plus que Klock (18 déc. 2026, Jules : « enlève les remarques en bas ») ; la liste, ses états et les
+  // réponses restent à l'adresse /Feedback?remarques=1, pour les changer à la main.
+  const voirListe = new URLSearchParams(useLocation().search).get("remarques") === "1";
   const queryClient = useQueryClient();
-  const [texte, setTexte] = useState("");
-  const [capture, setCapture] = useState(null); // File
-  const [apercu, setApercu] = useState(null); // URL locale
   const [filtre, setFiltre] = useState("tous");
   const [zoom, setZoom] = useState(null);
   const [edition, setEdition] = useState(null); // { id, texte }
   // Répondre à une remarque (12 déc. 2026, Jules) : l'auteur la voit en avis dans son app, et sur son portable s'il est relié.
   const [reponse, setReponse] = useState(null); // { id, texte }
-  const fichierRef = useRef(null);
-  // Le micro : la dictée remplit le champ, on relit, on envoie.
-  const { supporte: dicteeOk, ecoute, demarrer, arreter } = useDictee({ onTexte: (t) => setTexte(t) });
 
   const { data: remarques = [], isLoading } = useQuery({
     queryKey: ["all-suggestions"],
     queryFn: () => base44.entities.Suggestion.list("-created_date"),
+    enabled: voirListe,
     initialData: [],
   });
   const rafraichir = () => queryClient.invalidateQueries({ queryKey: ["all-suggestions"] });
-
-  const choisirCapture = (f) => {
-    if (!f || !f.type.startsWith("image/")) return;
-    setCapture(f);
-    setApercu(URL.createObjectURL(f));
-  };
-  const retirerCapture = () => { setCapture(null); if (apercu) URL.revokeObjectURL(apercu); setApercu(null); };
-
-  const envoyer = useMutation({
-    mutationFn: async () => {
-      let capture_url = null;
-      if (capture) {
-        const r = await base44.integrations.Core.UploadFile({ file: capture });
-        capture_url = r?.file_url || null;
-      }
-      return base44.entities.Suggestion.create({
-        contenu: texte.trim(),
-        capture_url,
-        statut: "nouveau",
-        client_email: user?.email || "admin@klocka.fr",
-        client_name: user?.full_name || user?.email || "Admin Klocka",
-      });
-    },
-    onSuccess: () => { setTexte(""); retirerCapture(); rafraichir(); },
-    onError: (e) => toast.error(e?.message || "Envoi impossible"),
-  });
 
   const changerStatut = useMutation({
     mutationFn: ({ id, statut }) => base44.entities.Suggestion.update(id, { statut }),
@@ -152,51 +120,16 @@ export default function AdminSuggestions() {
     .sort(parDate);
 
   return (
-    <div className="min-h-screen bg-fond text-encre px-5 md:px-10 py-8 md:py-12">
-      <div className="max-w-[1100px] mx-auto">
-        <TitrePage titre="Feedback" className="mb-3.5 md:!pr-[112px]" />
+    // Klock seul : centré au milieu de l'écran, en hauteur comme en largeur (18 déc. 2026, Jules).
+    <div className={`min-h-screen bg-fond text-encre px-5 md:px-10 py-8 md:py-12 ${voirListe ? "" : "flex flex-col justify-center"}`}>
+      <div className="max-w-[1100px] mx-auto w-full">
+        {/* Sans titre (18 déc. 2026, Jules : « enlève le titre Feedback ») : Klock suffit. */}
 
-        <BordureEcoute actif={ecoute} radius="20px">
-        <BoiteSaisie
-          compact
-          voile
-          conteneur={{
-            onPaste: (e) => { const f = [...(e.clipboardData?.files || [])].find((x) => x.type.startsWith("image/")); if (f) { e.preventDefault(); choisirCapture(f); } },
-            onDragOver: (e) => e.preventDefault(),
-            onDrop: (e) => { e.preventDefault(); choisirCapture(e.dataTransfer?.files?.[0]); },
-          }}
-          valeur={texte}
-          onChange={setTexte}
-          rows={2}
-          maxLignes={5}
-          placeholder="Une remarque, un bug, une idée… Collez une capture d'écran directement ici."
-          onEnvoyer={() => envoyer.mutate()}
-          peutEnvoyer={!!texte.trim() || !!capture}
-          enCours={envoyer.isPending}
-          libelle="Envoyer"
-          sous={
-            <>
-              {apercu && (
-                <div className="relative inline-block mb-3">
-                  <img src={apercu} alt="Capture" className="max-h-[160px] rounded-[10px] bg-ctl" />
-                  <button type="button" onClick={retirerCapture} className="k-btn k-btn--verre absolute -right-2 -top-2 !h-6 !w-6 !p-0 text-ardoise hover:text-encre" aria-label="Retirer la capture"><X className="h-3.5 w-3.5" /></button>
-                </div>
-              )}
-              {/* La boîte de saisie n'a pas de marge sous son contenu : cet espace l'écarte du filet de la barre du bas. */}
-              <div aria-hidden className="h-4" />
-            </>
-          }
-          gauche={
-            <>
-              <input ref={fichierRef} type="file" accept="image/*" className="hidden" onChange={(e) => { choisirCapture(e.target.files?.[0]); e.target.value = ""; }} />
-              <BoutonBarre onClick={() => fichierRef.current?.click()} actif={!!capture} title="Joindre une capture d'écran"><ImageIcon className="w-4 h-4" /></BoutonBarre>
-              <BoutonBarre onClick={() => (dicteeOk ? (ecoute ? arreter() : demarrer()) : toast.error("La dictée n'est pas prise en charge par ce navigateur", { description: "Chrome ou Edge la proposent." }))} alerte={ecoute} title={ecoute ? "Arrêter la dictée" : "Dicter votre remarque"}>{ecoute ? <Square className="w-4 h-4" /> : <Mic className="w-4 h-4" />}</BoutonBarre>
-              <span className="text-[11px] text-brume ml-1 max-md:hidden">{ecoute ? "Je vous écoute…" : "Ctrl+V colle une capture"}</span>
-            </>
-          }
-        />
-        </BordureEcoute>
+        {/* Klock reçoit la remarque (18 déc. 2026, Jules, KLOCK.md) : il écoute, demande une précision si c'est flou,
+            puis l'enregistre ici comme avant. */}
+        <FeedbackKlock onEnvoye={rafraichir} />
 
+        {voirListe && (<>
         {/* Les remarques au dessin des tableaux de l'Analyse (6 déc. 2026, Jules : « redesigne la partie Feedback ») : le titre
             en DM Sans 17, les états en pastilles rondes séparées comme Graphiques / Revente, puis des lignes sans carte, un
             filet `divider` entre elles, l'en-tête en `ardoise`, le survol `encre/0.05`. */}
@@ -301,6 +234,8 @@ export default function AdminSuggestions() {
             })}
           </div>
         )}
+
+        </>)}
 
         {zoom && (
           <div onClick={() => setZoom(null)} className="fixed inset-0 z-[80] flex cursor-zoom-out items-center justify-center bg-fond/90 p-8 backdrop-blur-sm duration-200 animate-in fade-in max-md:p-3">

@@ -12,7 +12,7 @@ import { toast } from "@/components/ui/avis";
  */
 export default function QuestionsDuClone() {
   const queryClient = useQueryClient();
-  const q = useQuery({ queryKey: ["clone-propositions"], queryFn: () => base44.request("GET", "/api/clone/propositions?ouvertes=1"), refetchInterval: 30_000, staleTime: 20_000, retry: false });
+  const q = useQuery({ queryKey: ["clone-propositions"], queryFn: () => base44.request("GET", "/api/clone/propositions?ouvertes=1"), refetchInterval: 5_000, staleTime: 4_000, retry: false });
   const liste = q.data?.propositions || [];
   const [cachee, setCachee] = useState(null);
   const [autre, setAutre] = useState(false);
@@ -38,6 +38,7 @@ export default function QuestionsDuClone() {
         </button>
       </div>
       {p.remarque && <p className="m-0 text-[13px] leading-[1.5] text-ardoise">« {p.remarque} »{p.auteur ? ` · ${p.auteur}` : ""}</p>}
+      {p.attente ? <p className="m-0 text-[14px] leading-[1.5] text-ardoise">Je regarde, ma proposition arrive dans une minute ou deux.</p> : <>
       <div className="flex flex-col gap-1">
         <span className="text-[12.5px] text-brume">Le problème</span>
         <p className="m-0 text-[14px] leading-[1.5]">{p.probleme}</p>
@@ -47,7 +48,8 @@ export default function QuestionsDuClone() {
         <p className="m-0 whitespace-pre-line text-[14px] leading-[1.5]">{p.proposition}</p>
       </div>
       {p.question && <p className="m-0 text-[14px] leading-[1.5] text-encre">{p.question}</p>}
-      {autre ? (
+      </>}
+      {p.attente ? null : autre ? (
         <div className="flex flex-col gap-2">
           <textarea value={texte} onChange={(e) => setTexte(e.target.value)} rows={3} autoFocus placeholder="Ce que tu veux à la place…"
             className="w-full resize-none rounded-[12px] border border-trait bg-transparent px-3 py-2 text-[14px] text-encre outline-none placeholder:text-brume focus:border-bord-doux" />

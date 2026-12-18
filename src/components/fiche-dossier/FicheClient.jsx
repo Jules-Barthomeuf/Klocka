@@ -1,7 +1,6 @@
 import React, { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
 import { toast } from "@/components/ui/avis";
 import { cleBarreCrm, lireBarreCrm } from "@/lib/crm-barre";
 import { ChevronRight, Pencil, Plus, Trash2, X } from "lucide-react";
@@ -403,6 +402,7 @@ export const ONGLETS_CLIENT = ["Résumé", "Détails", "Projets", "Historique"];
  * le crayon du survol ; Entrée ou un clic ailleurs garde, Échap annule. Gardé sur la fiche et, quand elle a sa ligne,
  * dans le champ principal de Twenty.
  */
+const nomLisible = (nom) => String(nom || "").split(/(\s+|-)/).map((m) => (m.length > 1 && m === m.toUpperCase() && /[A-ZÀ-Ý]/.test(m) ? m[0] + m.slice(1).toLowerCase() : m)).join("");
 function NomDeLaFiche({ v, crm, principal }) {
   const queryClient = useQueryClient();
   const [edition, setEdition] = useState(false);
@@ -422,6 +422,8 @@ function NomDeLaFiche({ v, crm, principal }) {
     onError: (e) => { setPose(null); toast.error(e?.message || "Le nom n'a pas été changé."); },
   });
   const nom = pose || v.nom;
+  // « Bruno THIRIET » → « Bruno Thiriet », comme sur les cartes (18 déc. 2026, Jules) ; le nom gardé ne change pas.
+  const nomVu = nomLisible(nom);
   if (edition) {
     const garder = () => { setEdition(false); const t = saisie.replace(/\s+/g, " ").trim(); if (t && t !== nom) m.mutate(t); };
     return (
@@ -433,8 +435,8 @@ function NomDeLaFiche({ v, crm, principal }) {
   return (
     <div className="group/nom flex min-w-0 items-center gap-1.5">
       {/* Plus petit (18 déc. 2026, Jules : « le nom en haut à gauche de la carte, plus petit ») : 22 px au lieu de 30. */}
-      <h2 className="m-0 truncate font-titre text-[22px] font-medium leading-tight text-encre">{nom}</h2>
-      <button type="button" onClick={() => { setSaisie(nom || ""); setEdition(true); }} aria-label="Renommer la fiche" title="Renommer"
+      <h2 className="m-0 truncate font-titre text-[22px] font-medium leading-tight text-encre">{nomVu}</h2>
+      <button type="button" onClick={() => { setSaisie(nomVu || ""); setEdition(true); }} aria-label="Renommer la fiche" title="Renommer"
         className="grid h-8 w-8 flex-none place-items-center rounded-full text-ardoise opacity-0 transition-[opacity,background-color,color] duration-200 hover:bg-encre/[0.08] hover:text-encre focus-visible:opacity-100 group-hover/nom:opacity-100 max-md:opacity-100" style={{ background: "transparent" }}>
         <Pencil className="h-4 w-4" />
       </button>
@@ -442,8 +444,33 @@ function NomDeLaFiche({ v, crm, principal }) {
   );
 }
 
+/**
+ * Un agent du carnet sans ligne dans le CRM (18 déc. 2026, Jules : « le Détails d'un agent comme celui d'un client,
+ * synchronisé avec le CRM ») : un clic la retrouve dans Twenty (adresse, puis nom), sinon la crée ; la fiche se relit
+ * alors avec ses champs de Twenty, modifiables. Jamais d'office.
+ */
+function MettreAuCrm({ cle }) {
+  const queryClient = useQueryClient();
+  const m = useMutation({
+    mutationFn: () => base44.request("POST", "/api/fiche-dossier/agent/au-crm", { body: { cle } }),
+    onSuccess: (r) => {
+      for (const k of [["planche-fiche"], ["fiche-dossier"], ["dashboard-equipe-agents"], ["crm-page"]]) queryClient.invalidateQueries({ queryKey: k });
+      toast.success(r.cree ? "Agent ajouté au CRM" : "Agent relié à sa ligne du CRM");
+    },
+    onError: (e) => toast.error(e?.message || "L'agent n'a pas été mis au CRM."),
+  });
+  return (
+    <div className="flex flex-col items-start gap-3 px-1">
+      <p className="m-0 text-[14px] text-ardoise">Cet agent n'a pas encore de ligne dans le CRM.</p>
+      <button type="button" onClick={() => m.mutate()} disabled={m.isPending} className="k-pastille-ronde k-pastille-ronde--texte flex-none disabled:opacity-60">
+        {m.isPending ? "Recherche dans le CRM…" : "Mettre au CRM"}
+      </button>
+    </div>
+  );
+}
+
 export function FicheClientVue({ v, crm, email, resume, chargementResume, actions, historique, ongletDepart = null,
-  onglets = ONGLETS_CLIENT, resumeContenu = null, autres = {}, rangement = null, detailsAvant = null }) {
+  onglets = ONGLETS_CLIENT, resumeContenu = null, autres = {}, rangement = null, detailsAvant = null, detailsApres = null, estimations: estimationsEnPlus = {} }) {
   // `onglets`, `resumeContenu`, `autres` (un onglet de plus par nom) et `rangement` (les parties des tuiles) : la fiche d'un
   // agent reprend celle d'un client avec les siens (FicheAgentVue, plus bas ; 17 déc. 2026, Jules).
   // Une fiche s'ouvre sur le Résumé (17 déc. 2026, Jules : « quand on ouvre une carte, ça doit ouvrir le résumé »).
@@ -477,8 +504,10 @@ export function FicheClientVue({ v, crm, email, resume, chargementResume, action
         {onglet === "Résumé" && (resumeContenu || <OngletResumeClient texte={resume} budget={budget} chargement={chargementResume} onResume={onResume} ouOnEnEst={v.ou_on_en_est || null} cle={v.cle} />)}
         {onglet === "Détails" && detailsAvant}
         {onglet === "Détails" && (crm
-          ? <Suspense fallback={<p className="m-0 text-[13.5px] text-brume">Lecture de la fiche du CRM…</p>}><TuilesCrm crm={crm} objet={objetCrm} rangement={rangement} estimations={v.ou_on_en_est?.budget_estime ? { budget: `${v.ou_on_en_est.budget_estime.texte}, d'après ${v.ou_on_en_est.budget_estime.projets > 1 ? "les projets présentés" : "le projet présenté"}` } : {}} /></Suspense>
-          : <p className="m-0 text-[14px] text-ardoise">{v.genre === "agent" ? "Cet agent" : "Ce client"} n'a pas encore de ligne dans le CRM.</p>)}
+          ? <Suspense fallback={<p className="m-0 text-[13.5px] text-brume">Lecture de la fiche du CRM…</p>}><TuilesCrm crm={crm} objet={objetCrm} rangement={rangement} estimations={{ ...estimationsEnPlus, ...(v.ou_on_en_est?.budget_estime ? { budget: `${v.ou_on_en_est.budget_estime.texte}, d'après ${v.ou_on_en_est.budget_estime.projets > 1 ? "les projets présentés" : "le projet présenté"}` } : {}) }} /></Suspense>
+          : v.genre === "agent" && String(v.cle || "").startsWith("agent:") ? <MettreAuCrm cle={v.cle} />
+            : <p className="m-0 text-[14px] text-ardoise">{v.genre === "agent" ? "Cet agent" : "Ce client"} n'a pas encore de ligne dans le CRM.</p>)}
+        {onglet === "Détails" && detailsApres}
         {onglet === "Projets" && !autres.Projets && <OngletProjetsClient email={mail} twentyId={crm?.singulier === "clients" ? crm.id : null} />}
         {autres[onglet]}
         {onglet === "Historique" && historique}
@@ -851,7 +880,8 @@ export function FicheTuilesCrm({ crm, objet, affiche, brut, rangement = null, es
   const queryClient = useQueryClient();
   const cle = ["crm-fiche", crm.singulier, crm.id];
   const cleRangement = ["crm-fiche-rangement", crm.singulier];
-  const q = useQuery({ queryKey: cle, queryFn: () => base44.request("GET", `/api/crm/ecran/${crm.singulier}/${crm.id}`), staleTime: 30_000 });
+  // Relue à chaque ouverture du Détails et au retour sur l'onglet : ce qui a changé dans le CRM s'y voit (18 déc. 2026).
+  const q = useQuery({ queryKey: cle, queryFn: () => base44.request("GET", `/api/crm/ecran/${crm.singulier}/${crm.id}`), staleTime: 30_000, refetchOnMount: "always", refetchOnWindowFocus: "always" });
   const rq = useQuery({ queryKey: cleRangement, queryFn: () => base44.request("GET", `/api/crm/fiche-rangement/${crm.singulier}`), staleTime: 5 * 60_000, retry: false });
   const dq = useDitsClient(crm.singulier === "clients" ? crm.id : null);
   const dits = dq.data?.champs || {};
@@ -985,12 +1015,14 @@ function TuileFicheEnvoyee({ f, onOuvrir }) {
     <div className="group relative flex min-w-0" onMouseLeave={() => setAConfirmer(false)}>
       <button type="button" onClick={ouvrir || undefined} disabled={!ouvrir} title={ouvrir ? undefined : "Ni dossier, ni pièce, ni mail à ouvrir"}
         className="flex min-w-0 flex-1 flex-col rounded-[18px] bg-carte p-4 text-left transition-colors duration-300 enabled:hover:bg-carte-survol">
-        <span className="flex items-baseline justify-between gap-3 pr-8">
-          <span className="text-[12.5px] tabular-nums text-ardoise">{jourMoisCourt(f.le)}</span>
-          {f.rendement != null && <span className="text-[15px] tabular-nums text-menthe">{pourcentCourt(f.rendement)}</span>}
-        </span>
+        {/* La date seule en haut (la poubelle du survol à sa droite) ; le prix et le loyer en pied, le rendement au bout à
+            droite (18 déc. 2026 : il flottait au milieu, poussé par la place de la poubelle). */}
+        <span className="pr-8 text-[12.5px] tabular-nums text-ardoise">{jourMoisCourt(f.le)}</span>
         <span className="mt-1 line-clamp-2 min-h-[44px] text-[15.5px] leading-[1.4] text-encre">{f.titre || "Fiche sans adresse"}</span>
-        <span className="mt-2 truncate text-[13px] text-ardoise">{[f.prixTxt, f.loyerTxt].filter(Boolean).join(" · ") || "Prix et loyer à lire"}</span>
+        <span className="mt-2 flex items-baseline justify-between gap-3">
+          <span className="min-w-0 truncate text-[13px] text-ardoise">{[f.prixTxt, f.loyerTxt].filter(Boolean).join(" · ") || "Prix et loyer à lire"}</span>
+          {f.rendement != null && <span className="flex-none text-[15px] tabular-nums text-menthe">{pourcentCourt(f.rendement)}</span>}
+        </span>
         {f.devenuProjet && <span className="mt-2 text-[12.5px] text-menthe">Devenue un projet</span>}
       </button>
       {f.memoireId && (aConfirmer ? (
@@ -1057,33 +1089,28 @@ function DevenirFiches({ devenir, promesses }) {
 }
 
 /**
- * Les projets faits avec un agent (18 déc. 2026, Jules : « on doit aussi voir les projets qu'on a faits avec cette
- * personne ; dans Fiches, un peu les deux ») : en tuiles comme ses fiches, la fiche d'où chacun vient dessous ; un clic
- * ouvre le projet.
+ * Les projets nés des fiches d'un agent (18 déc. 2026, Jules : « on doit voir la carte projet, comme dans les projets
+ * d'un client, avec la photo ») : la même CarteProjet, le projet entier lu par son identifiant ; un clic l'ouvre.
  */
-function TuileProjetAgent({ p }) {
-  const navigate = useNavigate();
+function ProjetsNesDesFiches({ projets }) {
+  const ids = projets.map((p) => p.id);
+  const q = useQuery({ queryKey: ["projets-de-l-agent", ids.join(",")], queryFn: () => Promise.all(ids.map((id) => base44.entities.Project.get(id).catch(() => null))), enabled: ids.length > 0, staleTime: 60_000 });
+  const entiers = (q.data || []).filter(Boolean);
+  if (q.isLoading) return <p className="m-0 mt-3 text-[14px] text-ardoise">Lecture des projets…</p>;
   return (
-    <button type="button" onClick={() => navigate(`/Projet?id=${p.id}`)}
-      className="flex min-w-0 flex-col rounded-[18px] bg-carte p-4 text-left transition-colors duration-300 hover:bg-carte-survol">
-      <span className="flex items-baseline justify-between gap-3">
-        <span className="text-[12.5px] tabular-nums text-ardoise">{p.le ? jourMoisCourt(p.le) : "Projet"}</span>
-        {p.prix && <span className="text-[15px] tabular-nums text-encre">{p.prix}</span>}
-      </span>
-      <span className="mt-1 line-clamp-2 min-h-[44px] text-[15.5px] leading-[1.4] text-encre">{p.titre}</span>
-      <span className="mt-2 truncate text-[13px] text-ardoise">{p.ou || "Adresse à venir"}</span>
-      {p.fiche && <span className="mt-2 truncate text-[12.5px] text-brume">De sa fiche du {jourMoisCourt(p.fiche.jour)}</span>}
-    </button>
+    <div className="mt-3 grid grid-cols-3 items-start gap-4 max-lg:grid-cols-2 max-md:grid-cols-1">
+      {entiers.map((p) => <CarteProjet key={p.id} project={p} compacte onOuvrir={() => ouvrirProjet(p.id)} />)}
+    </div>
   );
 }
 
-export function FicheAgentVue({ envoyees = [], projets = [], devenir = null, relances = null, onOuvrir, resume, chargementResume, ...props }) {
+export function FicheAgentVue({ envoyees = [], projets = [], devenir = null, relances = null, ouOnEnEst = null, onOuvrir, resume, chargementResume, ...props }) {
   const onResume = useEnregistrerResume(props.v?.cle);
   const triees = [...envoyees].sort((a, b) => String(b.le || "").localeCompare(String(a.le || "")));
   const resumeContenu = (
     <div className="flex flex-col gap-8">
       {chargementResume && !resume ? <p className="m-0 text-[14px] text-brume">Le résumé se prépare…</p>
-        : <CarteTexte nu toujoursOuverte titre="Résumé" initial={resume || "Pas encore de résumé."} onEnregistrer={onResume} />}
+        : <CarteTexte nu toujoursOuverte titre="Résumé" initial={resume || "Pas encore de résumé."} onEnregistrer={onResume} suite={ouOnEnEst} />}
       <section>
         <TitreChevron>Ses dernières fiches</TitreChevron>
         {!triees.length ? <p className="m-0 mt-3 text-[14px] text-ardoise">Il ne nous a encore envoyé aucune fiche.</p>
@@ -1094,8 +1121,10 @@ export function FicheAgentVue({ envoyees = [], projets = [], devenir = null, rel
   // Le résumé allégé (18 déc. 2026, Jules : « dans le résumé, un peu trop d'infos ») : les relances (niveau, dernier et
   // prochain appel, prochain mail) et ce que sont devenues ses fiches passent en tête de Détails ; les promesses ne se
   // montrent plus.
-  const detailsAvant = (relances || devenir?.fiches) ? (
-    <div className="mb-8 flex flex-col gap-8">
+  // Le Détails comme celui d'un client (18 déc. 2026, Jules) : les champs du CRM d'abord, les relances et le devenir de
+  // ses fiches dessous.
+  const detailsApres = (relances || devenir?.fiches) ? (
+    <div className="mt-10 flex flex-col gap-8">
       {relances}
       <DevenirFiches devenir={devenir} promesses={null} />
     </div>
@@ -1105,7 +1134,7 @@ export function FicheAgentVue({ envoyees = [], projets = [], devenir = null, rel
       <section>
         <TitreChevron sansChevron>{projets.length ? `${projets.length} projet${projets.length > 1 ? "s" : ""} né${projets.length > 1 ? "s" : ""} de ses fiches` : "Projets nés de ses fiches"}</TitreChevron>
         {!projets.length ? <p className="m-0 mt-3 text-[14px] text-ardoise">Aucune de ses fiches n'est encore devenue un projet.</p>
-          : <div className="mt-3 grid grid-cols-3 gap-4 max-lg:grid-cols-2 max-md:grid-cols-1">{projets.map((p) => <TuileProjetAgent key={p.id} p={p} />)}</div>}
+          : <ProjetsNesDesFiches projets={projets} />}
       </section>
       <section>
         <TitreChevron sansChevron>{titreFiches(triees.length)}</TitreChevron>
@@ -1114,6 +1143,9 @@ export function FicheAgentVue({ envoyees = [], projets = [], devenir = null, rel
       </section>
     </div>
   );
-  return <FicheClientVue {...props} resume={resume} chargementResume={chargementResume} onglets={ONGLETS_AGENT}
-    resumeContenu={resumeContenu} autres={{ Fiches: fiches }} rangement={RANGEMENT_AGENT} detailsAvant={detailsAvant} />;
+  // Le prénom tiré du nom quand Twenty ne l'a pas (18 déc. 2026, Jules) : en gris, « ≈ Camille », rien n'est écrit.
+  const mots = nomLisible(props.v?.nom).trim().split(/\s+/);
+  const estimations = mots.length > 1 && !/@/.test(mots[0]) ? { prenom: mots[0] } : {};
+  return <FicheClientVue {...props} estimations={estimations} resume={resume} chargementResume={chargementResume} onglets={ONGLETS_AGENT}
+    resumeContenu={resumeContenu} autres={{ Fiches: fiches }} rangement={RANGEMENT_AGENT} detailsApres={detailsApres} />;
 }

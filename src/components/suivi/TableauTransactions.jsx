@@ -88,9 +88,12 @@ function VarianteC({ colonnes, cartesDe, parColonne, survol, zone, onGlisser, on
           const l = cartesDe(col.cle);
           const T = TEINTES[col.cle] || TEINTES.sans;
           const finie = col.cle === "FINALISEE";
+          // Une étape vide se replie en bande étroite sur le Dashboard (18 déc. 2026, Jules) : son nom et son 0, sans « Rien à
+          // cette étape. », pour laisser la place aux étapes qui ont des deals.
+          const replie = compact && !entier && !l.length;
           return (
             <section key={col.cle} aria-label={col.titre} {...zone(col.cle)}
-              className={`flex flex-col px-4 transition-colors ${compact ? "min-w-[200px] flex-1 basis-0" : "w-[306px] flex-none"} ${i ? "border-l border-trait" : "pl-0"} ${survol === col.cle ? "bg-menthe/[0.06]" : ""}`}>
+              className={`flex flex-col px-4 transition-colors ${replie ? "w-[170px] flex-none" : compact ? "min-w-[200px] flex-1 basis-0" : "w-[306px] flex-none"} ${i ? "border-l border-trait" : "pl-0"} ${survol === col.cle ? "bg-menthe/[0.06]" : ""}`}>
               {compact ? (
                 // Le Dashboard (13 déc. 2026, Jules : « enlève "Les deals", mets LOI en cours, Offre acceptée… en plus gros, de la
                 // même police ») : l'étape au corps des titres de section, le montant dessous.
@@ -104,7 +107,7 @@ function VarianteC({ colonnes, cartesDe, parColonne, survol, zone, onGlisser, on
                   <span className="flex-none whitespace-nowrap text-[13.5px] tabular-nums text-encre">{euros(parColonne[col.cle]?.honoraires)}</span>
                 </div>
               )}
-              <div className={`flex min-h-[80px] flex-col gap-2.5 ${compact && !entier ? "max-h-[332px] overflow-y-auto overscroll-contain pr-1" : ""}`}>
+              {!replie && <div className={`flex min-h-[80px] flex-col gap-2.5 ${compact && !entier ? "max-h-[332px] overflow-y-auto overscroll-contain pr-1" : ""}`}>
                 {l.map((c) => {
                   const j = joursDepuis(c.depuis);
                   const rang = ORDRE.indexOf(c.statut);
@@ -150,7 +153,7 @@ function VarianteC({ colonnes, cartesDe, parColonne, survol, zone, onGlisser, on
                     <Plus className="h-4 w-4" />Nouvelle
                   </button>
                 )}
-              </div>
+              </div>}
             </section>
           );
         })}

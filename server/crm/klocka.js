@@ -235,3 +235,44 @@ export async function carteClients({ frais = false } = {}) {
   garde = { le: Date.now(), valeur: { clients: points, sans_lieu: sans } };
   return garde.valeur;
 }
+
+/**
+ * Mettre un agent du carnet au CRM (18 déc. 2026, Jules : « le Détails d'un agent comme celui d'un client, synchronisé
+ * avec le CRM dans les deux sens ») : sa ligne d'Agent immobilier cherchée par ses adresses, puis par son nom (la même
+ * personne seulement), sinon créée avec son nom, son adresse, son agence et sa ville. Au clic, jamais d'office. Rend
+ * `{ ok, twenty_id, cle, cree }`. Sans IA.
+ */
+export async function mettreAgentAuCrm(agentId, { T = null } = {}) {
+  const a = Records.get('AgentImmo', String(agentId || ''));
+  if (!a || a.essai) return { ok: false, status: 404, error: 'Agent introuvable.' };
+  const cleDe = (id) => `twenty:agentImmobilier:${id}`;
+  if (a.twenty_id) return { ok: true, twenty_id: a.twenty_id, cle: cleDe(a.twenty_id), cree: false };
+  const tw = T || (await import('../twenty.js'));
+  if (!tw.twentyConfigure()) return { ok: false, status: 503, error: 'Twenty n’est pas joignable.' };
+  const mails = [...new Set((a.emails || []).map(bas).filter(Boolean))];
+  const nomEntier = String(a.nom_crm || a.nom || [a.prenom, a.nom_famille].filter(Boolean).join(' ')).replace(/\s+/g, ' ').trim();
+  const nomVrai = nomEntier && !nomEntier.includes('@') ? nomEntier : '';
+  let t = null;
+  for (const m of mails.slice(0, 5)) {
+    const x = await tw.trouver(AGENTS, { 'eMail.primaryEmail': m });
+    if (x && agentPour(x, [a])) { t = x; break; }
+  }
+  for (const n of [nomVrai, a.nom_famille].filter(Boolean)) {
+    if (t) break;
+    const x = await tw.trouver(AGENTS, { name: n });
+    if (x && agentPour(x, [a])) t = x;
+  }
+  let cree = false;
+  if (!t) {
+    t = await tw.creer(AGENTS, {
+      name: nomVrai || mails[0] || 'Agent',
+      ...(mails[0] ? { eMail: { primaryEmail: mails[0], additionalEmails: mails.slice(1, 4) } } : {}),
+      ...(a.agence ? { entreprise: String(a.agence).slice(0, 160) } : {}),
+      ...(a.ville ? { ville: String(a.ville).slice(0, 80) } : {}),
+    });
+    cree = true;
+  }
+  if (!t?.id) return { ok: false, status: 502, error: 'Twenty n’a pas répondu.' };
+  retenirNomCrm('AgentImmo', a, t);
+  return { ok: true, twenty_id: t.id, cle: cleDe(t.id), cree };
+}

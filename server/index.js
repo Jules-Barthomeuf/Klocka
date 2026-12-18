@@ -1477,6 +1477,8 @@ if (!process.env.NODE_TEST_CONTEXT) setTimeout(() => import('./couts-anthropic.j
 // première personne à ouvrir après un déploiement attendait ces lectures.
 if (!process.env.NODE_TEST_CONTEXT) {
   setTimeout(() => import('./dashboard-equipe.js').then((m) => m.prechaufferClients()).catch(() => {}), 8_000).unref?.();
+  // La vue d'ensemble du Dashboard prête avant la première ouverture (18 déc. 2026) : les deals de Twenty et le plateau.
+  setTimeout(() => Promise.all([import('./suivi-transactions.js').then((m) => m.suiviTransactions()), import('./plateau.js').then((m) => m.plateauEnDirect())]).catch(() => {}), 12_000).unref?.();
   setTimeout(() => { try { for (const e of ['VisitePage', 'VisiteSession']) Records.idsParChamp(e, 'par', ''); } catch { /* lu à la première fiche */ } }, 90_000).unref?.();
 }
 // Les gels du serveur et leur coupable, au journal (« [gel] »), sur Render (22 nov. 2026).

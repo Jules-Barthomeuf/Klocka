@@ -318,6 +318,13 @@ function VueAgents({ alignerSur, entete }) {
   const [panneau, setPanneau] = useState(true);
   const [combien, setCombien] = useState(PAR_PAGE);
   useEffect(() => { setCombien(PAR_PAGE); }, [q, filtre]);
+  // Personne à son nom : on ouvre d'office sur tous les agents, une fois (18 déc. 2026, Jules : la vue vide n'aidait pas).
+  const [bascule, setBascule] = useState(false);
+  useEffect(() => {
+    if (bascule || !data) return;
+    setBascule(true);
+    if (!agents.some(garde("mes")) && agents.length) setFiltre("tous");
+  }, [data, agents, bascule]);
   // Un agent connu seulement par ses fiches s'ouvre aussi (18 déc. 2026, Jules : « plein d'agents où je ne peux pas
   // cliquer ») : sa ligne de Twenty est retrouvée, ou créée, au clic.
   const queryClient = useQueryClient();
@@ -357,7 +364,16 @@ function VueAgents({ alignerSur, entete }) {
         </div>
         {error ? <p className="m-0 py-6 text-[14px] text-ardoise">{error.message || "Lecture des agents impossible."}</p>
           : isLoading && !data ? <p className="m-0 py-6 text-[14px] text-ardoise">Lecture des agents dans Twenty…</p>
-          : !lignes.length ? <p className="m-0 py-6 text-[14px] text-ardoise">Aucun agent ici.</p>
+          : !lignes.length ? (
+            <div className="flex flex-col items-start gap-3 py-6">
+              <p className="m-0 text-[14px] text-ardoise">
+                {mots.length ? "Aucun agent ne correspond à cette recherche."
+                  : filtre === "mes" ? "Aucun agent ne t'a encore envoyé de fiche. Tes agents arrivent ici dès leur première fiche."
+                  : filtre === "prospectes" ? "Aucun agent prospecté pour l'instant." : "Aucun agent dans Twenty pour l'instant."}
+              </p>
+              {filtre !== "tous" && agents.length > 0 && <button type="button" onClick={() => setFiltre("tous")} className="k-btn k-btn--secondaire">Voir tous les agents ({agents.length})</button>}
+            </div>
+          )
           : vue === "cartes" ? (
             // Les cartes arrivent l'une après l'autre (18 déc. 2026, Jules : « des effets soft premium partout »).
             <div key={`cartes-${filtre}`} className={`k-doux-cascade grid items-start gap-x-3 gap-y-5 max-md:grid-cols-2 max-[480px]:grid-cols-1 ${panneau ? "grid-cols-4 max-2xl:grid-cols-3" : "grid-cols-5 max-2xl:grid-cols-4"}`}>

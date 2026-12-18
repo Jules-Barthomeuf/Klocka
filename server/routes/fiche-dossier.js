@@ -595,6 +595,15 @@ export function monterFicheDossier(app) {
     const cle = (await import('../fiche-dossier/une-cle.js')).cleUnique(req.query.cle);
     ok(res, (await import('../visio/strategie-client.js')).strategieDuClient(cle, { nom: String(req.query.nom || '').trim().slice(0, 120) || null, id: String(req.query.id || '').trim().slice(0, 80) || null }));
   }));
+  // Mettre un agent du carnet au CRM, au clic sur son Détails (18 déc. 2026) : sa ligne retrouvée, sinon créée.
+  app.post('/api/fiche-dossier/agent/au-crm', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const cle = String(req.body?.cle || '');
+    if (!/^agent:/.test(cle)) return res.status(400).json({ error: 'Seul un agent du carnet se met au CRM ici.' });
+    const r = await (await import('../crm/klocka.js')).mettreAgentAuCrm(cle.slice(6));
+    if (!r.ok) return res.status(r.status || 500).json({ error: r.error });
+    ok(res, r);
+  }));
   app.get('/api/fiche-dossier/fiche', wrap(async (req, res) => {
     const user = equipe(req, res); if (!user) return;
     const m = await M();

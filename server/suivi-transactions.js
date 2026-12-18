@@ -16,7 +16,8 @@
 // avortée), comme dans le CRM.
 
 import fs from 'node:fs';
-import { Records } from './db.js';
+import path from 'node:path';
+import { Records, DATA_DIR } from './db.js';
 import { PRIMES } from './primes.js';
 import { dossiersLegers, projetsLegers } from './lectures-legeres.js';
 
@@ -302,10 +303,14 @@ export function saisirHonoraires({ nom, detail, par = null }) {
 // modification faite dans Twenty même se voit donc à l'ouverture suivante) ; une seule lecture à la fois par liste.
 const listesGardees = new Map(); // pluriel → { le, version, lignes }
 const listesEnRoute = new Map(); // pluriel → promesse
+// Les listes aussi sur le disque (18 déc. 2026, Jules, par son clone : « la vue d'ensemble charge lentement ») : après
+// un redémarrage (chaque mise en ligne), la première ouverture n'attend plus Twenty, elle relit en fond.
+const fichierListe = (pluriel) => path.join(DATA_DIR, `cache-${pluriel.replace(/[^a-zA-Z0-9]/g, '')}.json`);
+const listeDuDisque = (pluriel) => { try { const l = JSON.parse(fs.readFileSync(fichierListe(pluriel), 'utf8')); return Array.isArray(l) ? l : null; } catch { return null; } };
 function relireListe(pluriel, lister, version) {
   if (!listesEnRoute.has(pluriel)) {
     listesEnRoute.set(pluriel, lister(pluriel, { limite: 2000 })
-      .then((lignes) => { listesGardees.set(pluriel, { le: Date.now(), version, lignes }); return lignes; })
+      .then((lignes) => { listesGardees.set(pluriel, { le: Date.now(), version, lignes }); fs.promises.writeFile(fichierListe(pluriel), JSON.stringify(lignes)).catch(() => {}); return lignes; })
       .finally(() => listesEnRoute.delete(pluriel)));
   }
   return listesEnRoute.get(pluriel);
@@ -314,6 +319,7 @@ async function listerTransactions(pluriel) {
   const { lister, versionTwenty } = await import('./twenty.js');
   if (process.env.NODE_TEST_CONTEXT) return lister(pluriel, { limite: 2000 });
   const version = versionTwenty();
+  if (!listesGardees.has(pluriel)) { const l = listeDuDisque(pluriel); if (l) listesGardees.set(pluriel, { le: 0, version, lignes: l }); }
   const g = listesGardees.get(pluriel);
   if (g && g.version === version) {
     if (Date.now() - g.le > 30_000) relireListe(pluriel, lister, version).catch(() => {});

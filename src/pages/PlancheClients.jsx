@@ -367,6 +367,17 @@ export function VueClients({ onOuvrir = () => {}, activite = true, alignerSur = 
   const mots = sansAccents(q).split(/\s+/).filter(Boolean);
   const lignes = tous.filter((c) => groupe === "tous" || c.groupe === groupe)
     .filter((c) => !mots.length || mots.every((m) => sansAccents([c.nom, c.lieu, c.statut].join(" ")).includes(m)));
+  // Les clients dont on sait quelque chose d'abord (18 déc. 2026, Jules) : ceux sans résumé passent derrière
+  // « Voir les autres », sauf pendant une recherche ; l'ordre reste celui de Twenty dans chaque partie.
+  const [voirAutres, setVoirAutres] = useState(false);
+  const renseigne = (c) => !!(c.strategie?.resume || c.information);
+  const autres = mots.length || vue === "kanban" ? [] : lignes.filter((c) => !renseigne(c));
+  const montres = autres.length && !voirAutres ? lignes.filter(renseigne) : autres.length ? [...lignes.filter(renseigne), ...autres] : lignes;
+  const boutonAutres = autres.length > 0 && (
+    <button type="button" onClick={() => setVoirAutres((v) => !v)} className="k-btn k-btn--secondaire self-center">
+      {voirAutres ? "Masquer les clients sans résumé" : `Voir les autres (${autres.length}) : pas encore de résumé`}
+    </button>
+  );
 
   return (
     <>
@@ -395,7 +406,7 @@ export function VueClients({ onOuvrir = () => {}, activite = true, alignerSur = 
             : vue === "cartes" ? (
               // Les cartes arrivent l'une après l'autre (18 déc. 2026, Jules : « des effets soft premium partout »).
               <div key={`cartes-${groupe}`} className={`k-doux-cascade grid items-start gap-x-3 gap-y-5 max-md:grid-cols-2 max-[480px]:grid-cols-1 ${panneau ? "grid-cols-4 max-2xl:grid-cols-3" : "grid-cols-5 max-2xl:grid-cols-4"}`}>
-                {lignes.map((c) => <Carte key={c.id} c={c} onOuvrir={() => onOuvrir(c)} />)}
+                {montres.map((c) => <Carte key={c.id} c={c} onOuvrir={() => onOuvrir(c)} />)}
               </div>
             ) : (
               <div key={`tableau-${groupe}`} className="k-doux overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -403,7 +414,7 @@ export function VueClients({ onOuvrir = () => {}, activite = true, alignerSur = 
                   <div className="grid items-center gap-5 py-2.5 pl-3 text-[15px] text-ardoise" style={{ gridTemplateColumns: GRILLE }}>
                     <span>Client</span><span className="text-right">Budget</span><span className="text-right">Apport</span><span>Ville</span><span>Résumé</span>
                   </div>
-                  {lignes.map((c) => {
+                  {montres.map((c) => {
                     const resume = c.strategie?.resume || c.information || "";
                     return (
                       <div key={c.id} role="button" tabIndex={0} onClick={() => onOuvrir(c)} onKeyDown={(e) => { if (e.key === "Enter") onOuvrir(c); }} className="mt-2 grid cursor-pointer items-center gap-5 rounded-[16px] bg-ligne py-3 pl-3 pr-3 text-[15px] leading-[22px] text-encre transition-colors hover:bg-ligne-survol"
@@ -419,6 +430,7 @@ export function VueClients({ onOuvrir = () => {}, activite = true, alignerSur = 
                 </div>
               </div>
             )}
+          {!(isLoading && !data) && lignes.length > 0 && boutonAutres}
         </section>
 
         {/* Le trait, puis la colonne de droite, qui se ferme : le portefeuille, les nouveaux clients, l'activité de la semaine. */}

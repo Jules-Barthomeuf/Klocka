@@ -6,14 +6,14 @@ Ce fichier existe pour qu'une session de travail connaisse l'usage réel avant d
 
 ## Qui travaille
 
-8 personnes, 6 230 pages ouvertes, 0 demandes à l'assistant, 25 actions exécutées.
+8 personnes, 6 261 pages ouvertes, 0 demandes à l'assistant, 25 actions exécutées.
 
 | Personne | Pages | IA | Actions | Vu le |
 | --- | ---: | ---: | ---: | --- |
-| jules.b@klocka.immo (équipe) | 4 707 | 0 | 20 | 18/12/2026 |
+| jules.b@klocka.immo (équipe) | 4 726 | 0 | 20 | 18/12/2026 |
 | admin.stress@test.local (équipe) | 944 | 0 | 2 | 17/12/2026 |
 | admin@klocka.local (équipe) | 295 | 0 | 2 | 16/12/2026 |
-| jules.btmf@gmail.com (équipe) | 106 | 0 | 0 | 18/12/2026 |
+| jules.btmf@gmail.com (équipe) | 118 | 0 | 0 | 18/12/2026 |
 | jules@test.local (équipe) | 82 | 0 | 0 | 18/12/2026 |
 | client.stress@test.local | 55 | 0 | 0 | 14/12/2026 |
 | test.mandataire@kpartners.fr | 41 | 0 | 0 | 03/12/2026 |
@@ -23,10 +23,10 @@ Ce fichier existe pour qu'une session de travail connaisse l'usage réel avant d
 
 L'ordre est celui de l'usage, pas celui du menu. Une page en tête mérite le soin qu'on donne à ce qui sert tous les jours ; une page absente de cette liste n'est pas ouverte.
 
-- **Analyse** — 1 805 (29 %)
-- **Dashboard** — 899 (14 %)
-- **AdminProjets** — 663 (11 %)
-- **DashboardEquipe** — 512 (8 %)
+- **Analyse** — 1 810 (29 %)
+- **Dashboard** — 903 (14 %)
+- **AdminProjets** — 672 (11 %)
+- **DashboardEquipe** — 521 (8 %)
 - **CrmTwenty** — 357 (6 %)
 - **Prospection** — 334 (5 %)
 - **Productivite** — 185 (3 %)

@@ -17,8 +17,9 @@ const lirePlusTard = () => { try { return JSON.parse(localStorage.getItem(CLE) |
 
 export default function PopupFicheRecue() {
   const actif = !!useCompteHaka().data?.actif;
-  const moi = usePropositions("moi");
-  const commun = usePropositions("commun");
+  // Sans la file de Haka (drapeau éteint), rien à lire : plus de 404 à chaque page (18 déc. 2026).
+  const moi = usePropositions("moi", { enabled: actif });
+  const commun = usePropositions("commun", { enabled: actif });
   const qc = useQueryClient();
   const [plusTard, setPlusTard] = useState(lirePlusTard);
   const [faites, setFaites] = useState(() => new Set());

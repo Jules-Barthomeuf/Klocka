@@ -1,4 +1,4 @@
-// La veille du clone (18 déc. 2026, Jules) : sans IA, toutes les minutes. Chaque ligne écrite réveille Claude Code ouvert
+// La veille du clone (18 déc. 2026, Jules) : sans IA, toutes les 10 secondes. Chaque ligne écrite réveille Claude Code ouvert
 // dans VS Code (outil Monitor) ; tant qu'elle n'écrit rien, rien n'est consommé.
 //   FEEDBACK <id> · <auteur> · <remarque>   une remarque nouvelle dans le Feedback en ligne
 //   REPONSE <id> · <oui|non|autre> · <texte> Jules a répondu à une proposition dans la plateforme
@@ -22,8 +22,8 @@ const HEURES = ['13:00', '20:00'];
 const lire = () => { try { return JSON.parse(fs.readFileSync(ETAT, 'utf8')); } catch { return {}; } };
 const ecrire = (e) => fs.writeFileSync(ETAT, JSON.stringify(e, null, 2));
 const court = (t, n = 220) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); return s.length > n ? `${s.slice(0, n - 1)}…` : s; };
-const demander = async (url) => {
-  const r = await fetch(url, { headers: { 'x-klocka-clone': cle } });
+const demander = async (url, corps = null) => {
+  const r = await fetch(url, corps ? { method: 'POST', headers: { 'x-klocka-clone': cle, 'Content-Type': 'application/json' }, body: JSON.stringify(corps) } : { headers: { 'x-klocka-clone': cle } });
   if (!r.ok) throw new Error(`${r.status}`);
   const j = await r.json();
   return j.data || j;
@@ -41,6 +41,8 @@ for (;;) {
   try {
     const { remarques = [] } = await demander(`${SOURCE}/api/clone/feedbacks?depuis=${encodeURIComponent(etat.depuis)}`);
     for (const r of remarques) {
+      // La carte « je regarde » tout de suite dans la plateforme, avant que Claude ait lu (18 déc. 2026, Jules).
+      await demander(`${LOCAL}/api/clone/propositions`, { attente: true, remarque_id: r.id, remarque: r.contenu, auteur: r.nom || r.par || null }).catch(() => {});
       console.log(`FEEDBACK ${r.id} · ${r.nom || r.par || 'anonyme'} · ${court(r.contenu)}${r.page ? ` · page ${r.page}` : ''}${r.capture ? ' · capture' : ''}`);
       if (String(r.le) > etat.depuis) etat.depuis = String(r.le);
     }
@@ -69,5 +71,5 @@ for (;;) {
       if (pretes.length) console.log(`MISE_EN_LIGNE ${pretes.length}`);
     }
   } catch { /* le serveur local redémarre : on réessaie à la minute suivante */ }
-  await new Promise((r) => setTimeout(r, 60_000));
+  await new Promise((r) => setTimeout(r, 10_000)); // toutes les 10 s : une lecture légère, sans IA
 }

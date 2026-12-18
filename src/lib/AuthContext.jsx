@@ -1,6 +1,7 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { appParams } from '@/lib/app-params';
+import { queryClientInstance } from '@/lib/query-client';
 import { createAxiosClient } from '@base44/sdk/dist/utils/axios-client';
 
 const AuthContext = createContext();
@@ -118,6 +119,9 @@ export const AuthProvider = ({ children }) => {
       const r = dejaLancee ? await dejaLancee : null;
       if (r?.e) throw r.e;
       const currentUser = r ? r.u : await avecReprises(() => base44.auth.me());
+      // Le compte lu ici sert aussi aux autres lectures du compte (useCurrentUser) : plus de second et troisième
+      // aller-retour au démarrage de chaque page et de chaque aperçu (18 déc. 2026, Jules, par son clone).
+      queryClientInstance.setQueryData(['current-user'], currentUser);
       setUser(currentUser);
       setIsAuthenticated(true);
       setIsLoadingAuth(false);

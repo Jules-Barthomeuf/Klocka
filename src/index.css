@@ -376,6 +376,8 @@ h2, h3 { font-weight: 500; }
 /* Le réglage du halo (5 déc. 2026, Jules : « une page où je peux modifier la couleur du halo et copier les paramètres ») :
    src/components/ReglageHalo.jsx pose ces variables sur la racine, à l'essai ; sans elles, les valeurs ci-dessus. */
 html.k-sobre .k-halo-haut { display: none; }
+/* La bulle de Klock à l'échelle de Klock dézoomé (240 px au lieu de 300). */
+.k-klock-compact .klock-bulle { padding: 11px 20px; border-radius: 20px; font-size: 17px; line-height: 24px; }
 
 /* Les briques du design system, en classes, pour les écrans qui ne passent pas par Tailwind. */
 @layer components {

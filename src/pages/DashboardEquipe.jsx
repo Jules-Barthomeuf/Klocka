@@ -443,6 +443,8 @@ function Chiffres({ transactions, onDeal, qui }) {
   );
 }
 
+const VIDE_DEALS = { en_cours: "Aucun deal en cours.", finalisees: "Aucun deal finalisé.", abandonnees: "Aucun deal abandonné." };
+
 /** Les deals de la Vue d'ensemble (12 déc. 2026, Jules : « à la place de Maintenant, le kanban »). Le 17 déc. 2026, après
  * plusieurs essais, revenu à l'ancienne version (kanban compact en colonnes, ou Tableau), sans le grand écran. */
 function Deals({ transactions, onDeal, qui = "equipe" }) {
@@ -487,6 +489,8 @@ function Deals({ transactions, onDeal, qui = "equipe" }) {
         : vue === "tableau" ? <div key={`t-${etat}-${annee}-${qui}`} className="k-doux"><ListeTransactions annee={annee} etat={etat} cartes={cartes} onOuvrir={ouvrir} /></div>
         // Le kanban en colonnes, comme avant (17 déc. 2026, Jules : « reviens à l'ancienne version ») : deux cartes par
         // colonne, la suite en faisant défiler la colonne ; les couloirs restent sur la planche /PlancheTransactions.
+        // Aucun deal à cet état : une ligne au lieu de quatre colonnes vides (18 déc. 2026, Jules).
+        : !cartesKanban.length ? <p key={`v-${etat}-${annee}-${qui}`} className="k-doux m-0 py-3 text-[14px] text-ardoise">{VIDE_DEALS[etat] || "Aucun deal ici."}</p>
         : <div key={`k-${etat}-${annee}-${qui}`} className="k-doux"><TableauTransactions compact colonnes={colonnesKanban} cartes={cartesKanban} parColonne={totauxKanban} survol={null} zone={() => ({})} onGlisser={() => {}}
             onOuvrir={ouvrir} onNouvelle={() => {}} onSupprimer={supprimer} /></div>}
     </section>
@@ -510,10 +514,9 @@ function CarteClient({ c, onOuvrir }) {
   return (
     <button type="button" onClick={onOuvrir} title="Ouvrir sa fiche"
       className="group flex min-w-0 flex-col rounded-[18px] bg-carte p-4 text-left transition-[background-color,transform] duration-200 hover:-translate-y-0.5 hover:bg-carte-survol">
-      <span className="flex items-start justify-between gap-2">
-        <span className="line-clamp-2 text-[16px] font-medium leading-[1.25] text-encre">{nom}</span>
-        {c.statut && <span className="max-w-[50%] flex-none truncate rounded-full bg-encre/[0.06] px-2.5 py-0.5 text-[11.5px] text-craie">{c.statut}</span>}
-      </span>
+      {/* L'étape sous le nom, en entier (18 déc. 2026, Jules : « Stratégie en … » coupé à côté du nom). */}
+      <span className="line-clamp-2 text-[16px] font-medium leading-[1.25] text-encre">{nom}</span>
+      {c.statut && <span className="mt-1.5 self-start whitespace-nowrap rounded-full bg-encre/[0.06] px-2.5 py-0.5 text-[11.5px] text-craie">{c.statut}</span>}
       {(c.budget || c.lieu) && (
         <span className="mt-1 flex min-w-0 items-baseline gap-1.5">
           {c.budget ? <span className="flex-none font-[family-name:var(--k-police-titre)] text-[15px] text-encre">{kEuros(c.budget)}</span> : null}
@@ -548,7 +551,7 @@ function NosClients() {
       {data?.ok && data.twenty === false && <p className="m-0 py-4 text-[14px] text-ardoise">Twenty ne répond pas : les clients ne se lisent pas.</p>}
       {data?.ok && data.twenty !== false && !clients.length && <p className="m-0 py-4 text-[14px] text-ardoise">Aucun client en cours dans Twenty.</p>}
       {clients.length > 0 && (
-        <div className="grid grid-cols-5 gap-3 max-xl:grid-cols-4 max-lg:grid-cols-3 max-md:grid-cols-2 max-[480px]:grid-cols-1">
+        <div className="grid grid-cols-4 gap-3 max-lg:grid-cols-3 max-md:grid-cols-2 max-[480px]:grid-cols-1">
           {clients.map((c) => <CarteClient key={c.id} c={c} onOuvrir={() => ouvrirFiche(c.cle, { nom: c.nom, crm: { objet: "clients", id: c.id }, onglet: "resume" })} />)}
         </div>
       )}
@@ -927,7 +930,8 @@ export default function DashboardEquipe() {
       {vue === "agents" && <div key="agents" className="k-doux"><Agents integre entete={entete} alignerSur='[aria-label="Les vues du Dashboard"]' /></div>}
       {ruche ? <div key="ruche" className="k-doux"><Ruche titre={titre} /></div> : vue ? null : <div key="ensemble" className="k-doux-cascade flex flex-col gap-9 max-md:gap-7">
         {/* « Parties » (Jules seul) : cacher des parties à toute l'équipe (18 déc. 2026). */}
-        <div className="-mb-5 flex items-center justify-end gap-2"><ReglagesParties /><ChoixQui qui={qui} onQui={choisirQui} /></div>
+        {/* Moi / Équipe à gauche, juste au-dessus des chiffres qu'il change (18 déc. 2026, Jules). */}
+        <div className="-mb-5 flex items-center gap-2"><ChoixQui qui={qui} onQui={choisirQui} /><span className="flex-1" /><ReglagesParties /></div>
         {/* Moi / Équipe : les chiffres se lèvent de nouveau (la clé `qui`). */}
         <div key={`chiffres-${qui}`}><Chiffres transactions={transactions} onDeal={setDeal} qui={qui} /></div>
         {!cachee("dashboard.deals") && <Deals transactions={transactions} onDeal={setDeal} qui={qui} />}

@@ -53,6 +53,8 @@ export function Apercu({ dealId, avance = [], projet = false, donnees = null }) 
   // Chaque cadre : son adresse de départ (fixée une fois), le dossier qu'il montre, s'il est prêt.
   const [cadres, setCadres] = useState([{ src: null, id: null, pret: false }, { src: null, id: null, pret: false }]);
   const [visible, setVisible] = useState(0);
+  const cadresVus = useRef(cadres);
+  cadresVus.current = cadres;
   const voulu = useRef(dealId);
   voulu.current = dealId;
   useLayoutEffect(() => {
@@ -65,15 +67,34 @@ export function Apercu({ dealId, avance = [], projet = false, donnees = null }) 
     return () => ro.disconnect();
   }, []);
   const adresse = (id) => (projet ? `${createPageUrl("ProjetDetail")}?id=${encodeURIComponent(id)}&apercu=1` : `${window.location.pathname}?deal_id=${encodeURIComponent(id)}&apercu=1`);
+  const donneesVues = useRef(donnees);
+  donneesVues.current = donnees;
+  const aller = (i, id) => refs[i].current?.contentWindow?.postMessage({ klocka: "apercu-aller", deal_id: id, projet, donnees: donneesVues.current?.(id) || null }, window.location.origin);
   const envoyer = (i, id) => {
     setCadres((c) => c.map((x, k) => (k !== i ? x : x.src ? { ...x, id, pret: false } : { src: adresse(id), id, pret: false })));
-    const w = refs[i].current?.contentWindow;
-    if (w && cadres[i].src) w.postMessage({ klocka: "apercu-aller", deal_id: id, projet, donnees: donnees?.(id) || null }, window.location.origin);
+    // Un cadre réveillé d'avance qui n'écoute pas encore recevra le projet à son « je t'écoute » (plus bas).
+    if (cadres[i].src && cadres[i].ecoute !== false) aller(i, id);
   };
+  // Les projets (18 déc. 2026, Jules, par son clone : « les projets chargent pas vite ») : le premier cadre démarre dès
+  // l'ouverture de la page, sans projet, pendant que la liste se lit ; il dit quand il écoute, et le projet choisi lui
+  // est envoyé sans redémarrer. Avant, il ne démarrait qu'une fois la liste lue.
+  useEffect(() => {
+    if (!projet || !taille.l || cadres[0].src || cadres[1].src) return;
+    setCadres((c) => [{ src: `${createPageUrl("ProjetDetail")}?apercu=1&veille=1`, id: null, pret: false, ecoute: false }, c[1]]);
+  }, [projet, taille.l, cadres]);
   // « Prêt » : le message du cadre ; le cadre qui montre le dossier voulu passe devant.
   useEffect(() => {
     const recu = (e) => {
-      if (e.origin !== window.location.origin || e.data?.klocka !== "apercu-pret") return;
+      if (e.origin !== window.location.origin) return;
+      if (e.data?.klocka === "apercu-veille") {
+        const i = refs.findIndex((r) => r.current?.contentWindow === e.source);
+        if (i < 0) return;
+        const x = cadresVus.current[i];
+        setCadres((c) => c.map((y, k) => (k === i ? { ...y, ecoute: true } : y)));
+        if (x?.id) aller(i, x.id);
+        return;
+      }
+      if (e.data?.klocka !== "apercu-pret") return;
       const i = refs.findIndex((r) => r.current?.contentWindow === e.source);
       if (i < 0) return;
       setCadres((c) => c.map((x, k) => (k === i && x.id === e.data.deal_id ? { ...x, pret: true } : x)));
@@ -86,7 +107,9 @@ export function Apercu({ dealId, avance = [], projet = false, donnees = null }) 
     if (!dealId || !taille.l) return;
     const i = cadres.findIndex((x) => x.id === dealId);
     if (i >= 0) { if (cadres[i].pret && i !== visible) setVisible(i); return; }
-    const libre = cadres[visible].src ? 1 - visible : visible;
+    // Le cadre réveillé d'avance, encore sans projet, d'abord.
+    const enVeille = cadres.findIndex((x) => x.src && !x.id);
+    const libre = enVeille >= 0 ? enVeille : cadres[visible].src ? 1 - visible : visible;
     envoyer(libre, dealId);
   }, [dealId, taille.l, cadres, visible]);
   // Au repos, le cadre caché va au voisin (la souris y passe ensuite).

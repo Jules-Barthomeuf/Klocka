@@ -309,6 +309,11 @@ function LayoutContent({ children, currentPageName }) {
   const isAdmin = user?.role === "admin";
   const [reglageHalo, setReglageHalo] = useState(false);
   useEffect(() => { if (reglageHaloOuvert(location.search)) setReglageHalo(true); }, [location.search]);
+  // La dernière page avant le Feedback : Klock la joint à la remarque, et ne demande plus « C'est sur quelle page ? » (18 déc. 2026).
+  useEffect(() => {
+    if (/^\/(feedback|adminsuggestions)/i.test(location.pathname)) return;
+    try { sessionStorage.setItem("klocka-page-avant-feedback", location.pathname + location.search); } catch { /* navigation privée */ }
+  }, [location.pathname, location.search]);
   // Les pages que Jules n'a pas ouvertes à ce compte (acces-pages.js côté serveur).
   // Un mandataire aussi, depuis le 3 déc. 2026 : les pages que Jules lui a fermées dans Accès de l'équipe.
   const pagesFermees = isAdmin || user?.role === "mandataire" ? user?.pages_fermees || [] : [];

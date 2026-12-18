@@ -234,10 +234,14 @@ let plateauGarde = null;
 export async function plateauEnDirect({ maintenant = Date.now() } = {}) {
   if (Math.abs(maintenant - Date.now()) > 5000) return calculerPlateau({ maintenant });
   if (plateauGarde && Date.now() - plateauGarde.le < GARDE_PLATEAU_MS) return plateauGarde.p;
+  // Servi tout de suite s'il a moins de cinq minutes, recalculé en fond (18 déc. 2026, Jules, par son clone : « la vue
+  // d'ensemble charge lentement » : il se recalculait, 0,7 s, à presque chaque ouverture).
+  const ancien = plateauGarde?.pret && Date.now() - plateauGarde.le < 5 * 60_000 ? plateauGarde.pret : null;
   const p = calculerPlateau({ maintenant });
-  plateauGarde = { le: Date.now(), p };
-  p.catch(() => { if (plateauGarde?.p === p) plateauGarde = null; });
-  return p;
+  const garde = { le: Date.now(), p, pret: ancien };
+  plateauGarde = garde;
+  p.then((v) => { garde.pret = v; }, () => { if (plateauGarde === garde) plateauGarde = ancien ? { le: 0, p: Promise.resolve(ancien), pret: ancien } : null; });
+  return ancien || p;
 }
 
 async function calculerPlateau({ maintenant = Date.now() } = {}) {

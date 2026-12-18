@@ -341,6 +341,8 @@ function PiloteApercu() {
       direPret(e.data.deal_id, 700);
     };
     window.addEventListener("message", recu);
+    // Réveillé d'avance par la page Projets (`veille`, 18 déc. 2026) : il dit qu'il écoute, la page lui envoie le projet.
+    if (window.parent !== window && new URLSearchParams(window.location.search).has("veille")) window.parent.postMessage({ klocka: "apercu-veille" }, window.location.origin);
     return () => window.removeEventListener("message", recu);
   }, [naviguer]);
   return null;

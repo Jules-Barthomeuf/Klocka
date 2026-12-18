@@ -12,6 +12,12 @@ export function monterFeedback(app) {
     if (!r.ok) return res.status(r.error === 'Remarque introuvable.' ? 404 : 403).json({ error: r.error });
     ok(res, r);
   }));
+  // Klock (18 déc. 2026) : la remarque est-elle assez claire ? Des règles, sans IA (server/feedback-klock.js).
+  app.post('/api/feedback/analyse', wrap(async (req, res) => {
+    if (!currentUser(req)) return res.status(401).json({ error: 'Not authenticated' });
+    const { texte, precisions, questions, page } = req.body || {};
+    ok(res, (await import('../feedback-klock.js')).analyser({ texte: String(texte || '').slice(0, 4000), precisions, questions, page: page ? String(page) : null }));
+  }));
   // Ce que l'auteur n'a pas encore vu ; jamais pendant une session « en tant que » (rien ne se marque à sa place).
   app.get('/api/feedback/reponses', wrap(async (req, res) => {
     const user = currentUser(req);

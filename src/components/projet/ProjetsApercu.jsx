@@ -76,7 +76,8 @@ export default function ProjetsApercu({ projets, carte, entete = null, pied = nu
         </div>
       </div>
       <div className="min-h-0 max-lg:hidden">
-        {choisi && <Apercu projet dealId={choisi} avance={avance} donnees={(id) => projets.find((p) => p.id === id)} />}
+        {/* Monté dès l'ouverture, même sans projet encore lu : son cadre démarre pendant que la liste se lit (18 déc. 2026). */}
+        <Apercu projet dealId={choisi || null} avance={avance} donnees={(id) => projets.find((p) => p.id === id)} />
       </div>
     </div>
   );

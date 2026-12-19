@@ -34,6 +34,7 @@ export function ficheCourte(b, qui) {
     recu: jourIso(b.recu_le) || String(b.created_date || '').slice(0, 10) || null,
     url: b.fiche?.url || null,
     deal_id: b.deal_id || null,
+    pris_par: b.pris_par || null,
   };
 }
 

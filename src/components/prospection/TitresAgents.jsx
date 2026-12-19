@@ -8,8 +8,9 @@ import { Link } from "react-router-dom";
  * La petite maison (le calendrier des relances) est retirée le 17 déc. 2026 (Jules : « on s'en sert pas trop en vrai ») :
  * à sa place, Nouveaux, les agents ajoutés depuis l'extension et leur premier mail. Un ancien lien ?vue=tableau y mène.
  */
+// Nouveaux caché le 19 déc. 2026 (Jules : « le truc Nouveaux, cache-le pour l'instant ») : la page reste à
+// /Relances?vue=nouveaux, seul son titre quitte la tête.
 export const VUES_AGENTS = [
-  ["nouveaux", "Nouveaux", "/Relances?vue=nouveaux"],
   ["prospection", "Prospection", "/Prospection"],
   ["relances", "Relances", "/Relances"],
 ];

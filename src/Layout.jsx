@@ -279,8 +279,10 @@ function LayoutContent({ children, currentPageName }) {
   const surSimulateur = etatBarre.vue === "analyse" && etatBarre.partie === "simulateur";
   // Le CRM aussi (7 déc. 2026, Jules, sur sa maquette) : les icônes seules, sans l'étoile.
   // La page Relances aussi (11 déc. 2026, Jules : « comme le simulateur, les icônes deviennent plus petites, plus d'espace »).
-  const surCrm = currentPageName === "CrmTwenty" || currentPageName === "Relances";
-  const railIcones = barreNue && !nueOuverte && (surCrm || (dossierCompact && !surSimulateur));
+  const surCrm = currentPageName === "CrmTwenty" || currentPageName === "Relances" || currentPageName === "Prospection";
+  const surRelation = currentPageName === "Prospection" || currentPageName === "Relances";
+  // Prospection et Relances : le rail d'icônes seul, sans texte, comme le simulateur (19 déc. 2026, Jules).
+  const railIcones = barreNue && !nueOuverte && (surCrm || surRelation || (dossierCompact && !surSimulateur));
   const largeurRail = barreNue ? (nueOuverte ? "228px" : railIcones ? "56px" : "88px") : sidebarCollapsed ? "64px" : "228px";
   // Les étapes d'un dossier ouvert sont dans la page, sous son en-tête (même maquette) : la barre du dossier fixe ne reste
   // qu'au projet d'un dossier, où elle compte dans la navigation, 208 px de plus (24 + 184).

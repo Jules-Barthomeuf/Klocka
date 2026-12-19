@@ -343,6 +343,43 @@ export function monterProspection(app) {
     if (!admin(req, res)) return;
     ok(res, await (await import('../prospection/fiches-promises.js')).fichesPromisesEnDirect());
   }));
+  // La boîte des fiches promises (19 déc. 2026, Jules) : les cartes à gauche, le mail préparé à droite, envoyé d'un clic
+  // depuis la boîte Gmail de qui clique (server/prospection/boite-promesses.js).
+  const BP = () => import('../prospection/boite-promesses.js');
+  app.get('/api/prospection/fiches-promises/boite', wrap(async (req, res) => {
+    if (!admin(req, res)) return;
+    ok(res, await (await BP()).boiteEnDirect());
+  }));
+  app.get('/api/prospection/fiches-promises/appels', wrap(async (req, res) => {
+    if (!admin(req, res)) return;
+    const agent = String(req.query.agent || '');
+    if (!agent) return res.status(400).json({ error: 'Agent manquant.' });
+    ok(res, { appels: (await BP()).appelsDeLAgent(agent) });
+  }));
+  app.post('/api/prospection/fiches-promises/envoyer', wrap(async (req, res) => {
+    const user = admin(req, res);
+    if (!user) return;
+    const b = req.body || {};
+    const r = await (await BP()).envoyerPromesse({ agent_id: b.agent_id, appel_id: b.appel_id || null, a: b.a, objet: b.objet, corps: b.corps }, user);
+    if (!r.ok) return res.status(r.status || 400).json({ error: r.error });
+    ok(res, r);
+  }));
+  // Réécrire le mail en disant ce qu'on veut (19 déc. 2026, accord de Jules : Haiku 5.5, au clic, moins d'un centime).
+  app.post('/api/prospection/fiches-promises/reecrire', wrap(async (req, res) => {
+    const user = admin(req, res);
+    if (!user) return;
+    const b = req.body || {};
+    const r = await (await BP()).reecrireMail({ agent_id: b.agent_id, appel_id: b.appel_id || null, objet: b.objet, corps: b.corps, demande: b.demande }, user);
+    if (!r.ok) return res.status(r.status || 400).json({ error: r.error });
+    ok(res, r);
+  }));
+  app.post('/api/prospection/fiches-promises/ecarter', wrap(async (req, res) => {
+    const user = admin(req, res);
+    if (!user) return;
+    const r = (await BP()).ecarterPromesse({ agent_id: req.body?.agent_id, appel_id: req.body?.appel_id || null }, user);
+    if (!r.ok) return res.status(r.status || 400).json({ error: r.error });
+    ok(res, r);
+  }));
   // Relances (11 déc. 2026, Jules) : la vue d'ensemble en calendrier, et Aujourd'hui en cartes (appel et mail de chaque agent).
   app.get('/api/prospection/relances/calendrier', wrap(async (req, res) => {
     const user = admin(req, res);

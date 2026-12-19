@@ -13,6 +13,11 @@ const MAX = 'maxime.p@klocka.immo';
 const mails = new Map([['m1', { id: 'm1', compte: 'sourcing@klocka.immo', de_email: MAX }], ['m2', { id: 'm2', compte: 'sourcing@klocka.immo', de_email: 'jules.b@klocka.immo' }]]);
 const deals = new Map([['d1', { deal_id: 'd1', responsable_email: 'nora.l@klocka.immo' }]]);
 
+test('une fiche prise depuis « Autres » est à celui qui l\'a prise, quelle que soit son origine', () => {
+  assert.equal(R.quiDuBien({ origine: 'scraper', compte: 'sourcing@klocka.immo', pris_par: 'Nora.L@klocka.immo' }, { mails, deals }), 'nora.l@klocka.immo');
+  assert.equal(R.quiDuBien({ origine: 'transfert', par: MAX, pris_par: null }, { mails, deals }), MAX);
+});
+
 test('qui a envoyé : le collègue du transfert, le titulaire de la boîte, le responsable du dossier', () => {
   assert.equal(R.quiDuBien({ origine: 'transfert', compte: 'sourcing@klocka.immo', par: MAX }, { mails, deals }), MAX);
   assert.equal(R.quiDuBien({ origine: 'transfert', compte: 'sourcing@klocka.immo', mail_recu_id: 'm1' }, { mails, deals }), MAX);

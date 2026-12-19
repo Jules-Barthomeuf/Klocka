@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  lireContexte, classer, avancer, travailEnCours, formaterDuree, cleDuJour, motif, lireVue, regardeLEcran, cadreDuRegard, pourcentageDuJour,
+  lireContexte, classer, avancer, travailEnCours, formaterDuree, cleDuJour, motif, lireVue, regardeLEcran, cadreDuRegard, pourcentageDuJour, departDepuis,
 } from '../extensions/point-de-travail/presence.js';
 
 test('point de travail : site, app du Mac, visio', () => {
@@ -70,7 +70,7 @@ test("point de travail : la caméra, 30 s sans regarder l'écran", () => {
   // Pas de mesure récente : la caméra ne décide rien.
   assert.equal(lireVue({ derniereMesure: t - 11_000, dernierVisage: t, dernierRegard: t, t }), null);
   const vue = (visage, regard) => lireVue({ derniereMesure: t, dernierVisage: t - visage, dernierRegard: t - regard, t });
-  assert.deepEqual(vue(0, 0), { visage: true, regard: true, absent: false, ailleurs: false });
+  assert.deepEqual(vue(0, 0), { visage: true, regard: true, absent: false, ailleurs: false, vuA: t, regardaitA: t });
   // Un clignement (1 s) reste un regard.
   assert.equal(vue(0, 1_000).regard, true);
   const code = lireContexte({ app: 'Code' });
@@ -80,6 +80,8 @@ test("point de travail : la caméra, 30 s sans regarder l'écran", () => {
   assert.equal(classer({ contexte: code, vue: vue(0, 20_000) }), 'travail');
   assert.equal(classer({ contexte: code, vue: vue(0, 31_000) }), 'pause');
   assert.equal(motif({ etat: 'pause', contexte: code, vue: vue(0, 31_000) }), "Tu ne regardes pas l'écran");
+  // Parti depuis 11 s : déjà la pause.
+  assert.equal(classer({ contexte: code, vue: vue(11_000, 11_000) }), 'pause');
   // Parti depuis 31 s : pause, même en visio ; en visio, regarder ses notes reste du travail.
   const visio = lireContexte({ url: 'https://meet.google.com/x' });
   assert.equal(classer({ contexte: visio, vue: vue(31_000, 31_000) }), 'pause');
@@ -120,4 +122,30 @@ test('point de travail : le pourcentage du jour', () => {
   assert.equal(j[cle].concentre, 60_000);
   assert.equal(pourcentageDuJour(j[cle]), 60);
   assert.equal(pourcentageDuJour({ devant: 30_000, concentre: 30_000 }), null);
+});
+
+test("point de travail : parti de devant la caméra, le temps depuis son départ repasse en pause", () => {
+  const t0 = new Date(2026, 11, 18, 10, 0, 0).getTime();
+  const code = lireContexte({ app: 'Code' });
+  let suivi = null, jours = {};
+  // Au travail 2 minutes, vu par la caméra, puis il part à 10 h 02 : 10 s plus tard la caméra le dit parti.
+  for (let t = t0; t <= t0 + 120_000; t += 5_000) {
+    const vue = lireVue({ derniereMesure: t, dernierVisage: t, dernierRegard: t, t });
+    ({ suivi, jours } = avancer({ suivi, jours, etat: 'travail', quoi: 'Code', t, vue }));
+  }
+  const depart = t0 + 120_000;
+  for (let t = depart + 5_000; t <= depart + 30_000; t += 5_000) {
+    const vue = lireVue({ derniereMesure: t, dernierVisage: depart, dernierRegard: depart, t });
+    const etat = classer({ contexte: code, vue });
+    const quoi = motif({ etat, contexte: code, vue });
+    ({ suivi, jours } = avancer({ suivi, jours, etat, quoi, t, vue, parti: departDepuis({ etat, vue, contexte: code }) }));
+  }
+  const jour = jours[cleDuJour(t0)];
+  assert.equal(jour.travail, 120_000);
+  assert.equal(jour.pause, 30_000);
+  assert.deepEqual(jour.segments.map((s) => [s.etat, s.fin - s.debut]), [['travail', 120_000], ['pause', 30_000]]);
+  assert.equal(jour.segments[1].quoi, "Personne devant l'ordi");
+  // En visio, regarder ailleurs n'enlève rien.
+  const v = lireVue({ derniereMesure: depart, dernierVisage: depart, dernierRegard: depart - 40_000, t: depart });
+  assert.equal(departDepuis({ etat: 'travail', vue: v, contexte: lireContexte({ url: 'https://meet.google.com/x' }) }), null);
 });

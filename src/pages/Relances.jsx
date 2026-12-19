@@ -5,7 +5,6 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { createPageUrl } from "@/utils";
 import { toast } from "@/components/ui/avis";
-import TitresAgents from "@/components/prospection/TitresAgents";
 import NouveauxAgents from "@/components/prospection/NouveauxAgents";
 import { FicheDossierHote } from "@/components/fiche-dossier/FicheDossier";
 import { ouvrirFiche } from "@/lib/fiche-dossier";
@@ -16,6 +15,8 @@ import AccoladesAFinir from "@/components/prospection/AccoladesAFinir";
 import SesDerniersMails from "@/components/prospection/SesDerniersMails";
 import { useAuth } from "@/lib/AuthContext";
 import BoutonPersonnaliserRelances, { useCanevas } from "@/components/prospection/PersonnaliserRelances";
+import { EQUIPE, prenomDe } from "../../server/prospection/equipe.js";
+import OngletsRelation from "@/components/prospection/NavRelances";
 
 // L'onglet Relances (10 déc. 2026, refait le 11 déc., Jules ; Aujourd'hui en boîte de réception le 13 déc., voir plus bas) :
 //   - Vue d'ensemble : le mois en calendrier (version A de la planche), chaque jour avec ses relances par couleur et les
@@ -729,52 +730,209 @@ function Aujourdhui() {
 }
 
 /**
- * Fiches promises (18 déc. 2026, Jules : « je veux voir tous les agents qui ont promis une fiche, ou qui sont intéressés,
- * et qui n'ont au final rien envoyé : c'est eux qu'on va relancer »). Les appels de toute l'équipe contre la Mémoire,
- * relus chaque minute, sans IA (server/prospection/fiches-promises.js). Un nom ouvre la fiche de l'agent.
+ * Fiches promises, en boîte (19 déc. 2026, Jules : « ce tableau-là, avec des cartes pleines, à la place de ce qu'on a ; à
+ * gauche comme une boîte mail, le contexte ; à droite le mail ; et on doit pouvoir envoyer directement »). À gauche, une
+ * carte par agent qui a promis une fiche, cité un bien, ou dit en avoir peut-être, sans rien envoyer depuis, appelé il y a
+ * au moins sept jours : le groupe, la date et qui a vraiment appelé (lu dans la transcription), l'agence, le téléphone, ce
+ * qu'il a dit, et ses appels avec leur transcription au clic. À droite, le mail préparé sur le modèle de Jules, corrigé sur
+ * place, qui part de la boîte Gmail de qui clique. Sans IA (server/prospection/boite-promesses.js).
  */
-function FichesPromises() {
-  const [filtre, setFiltre] = useState("tous");
+const GROUPES_PROMESSE = [["tous", "Tous"], ["bien", "Bien cité"], ["promis", "A promis"], ["peut_etre", "Peut-être"]];
+const LIBELLE_GROUPE = { bien: "Bien précis cité, rien reçu", promis: "A promis d'envoyer, rien reçu", peut_etre: "Peut-être, envoyez-moi un mail" };
+const sansGuillemets = (t) => String(t || "").trim().replace(/^«\s*|\s*»$/g, "");
+const COMMENT_APPELANT = { transcription: "lu dans la transcription", "résumé": "lu dans le résumé", douteux: "plusieurs noms, à vérifier", compte: "aucun nom dans l'appel", pas_enregistre: "appel non enregistré", "aucun indice": "aucun nom dans la transcription : compte", "pas d'enregistrement": "pas enregistré : compte" };
+const ISSUES_LIBELLES = { a_des_murs: "A un bien", veut_mail: "Veut un mail", interesse: "Intéressé", a_rappeler: "À rappeler", autre: "Autre", pas_de_murs: "Pas de bien", repondeur: "Répondeur", pas_de_reponse: "Pas de réponse", pas_interesse: "Pas intéressé" };
+
+function AppelsDeLaCarte({ agentId, appelId = null }) {
   const { data, isLoading, error } = useQuery({
-    queryKey: ["fiches-promises"],
-    queryFn: () => base44.request("GET", "/api/prospection/fiches-promises"),
-    refetchInterval: 60000,
+    queryKey: ["fiches-promises-appels", agentId],
+    queryFn: () => base44.request("GET", `/api/prospection/fiches-promises/appels?agent=${encodeURIComponent(agentId)}`),
+    staleTime: 60_000,
   });
-  if (isLoading) return <div className="flex items-center gap-2 py-10 text-[14px] text-ardoise"><Loader2 className="h-4 w-4 animate-spin" /> Lecture des appels et de la Mémoire…</div>;
-  if (error) return <p className="py-10 text-[14px] text-ardoise">La liste n'a pas pu être lue.</p>;
-  const lignes = (data?.lignes || []).filter((l) => filtre === "tous" || l.genre === filtre);
+  if (isLoading) return <p className="m-0 flex items-center gap-2 text-[13px] text-ardoise"><Loader2 className="h-3.5 w-3.5 animate-spin" />Lecture des appels…</p>;
+  if (error) return <p className="m-0 text-[13px] text-ardoise">Les appels ne se lisent pas.</p>;
+  const appels = data?.appels || [];
+  if (!appels.length) return <p className="m-0 text-[13px] text-ardoise">Aucun appel gardé.</p>;
   return (
-    <div className="mx-auto w-full max-w-[1100px]">
-      <p className="m-0 pb-4 text-[14px] text-ardoise">
-        {pluriel(data?.promis || 0, "agent a promis une fiche", "agents ont promis une fiche")}, {pluriel(data?.interesses || 0, "s'est montré intéressé", "se sont montrés intéressés")}, et rien n'est arrivé dans la Mémoire depuis.
-      </p>
-      <span className="flex gap-1.5 pb-4" role="tablist" aria-label="Filtre">
-        {[["tous", "Tous"], ["promis", "Promis"], ["interesse", "Intéressés"]].map(([f, mot]) => (
-          <button key={f} type="button" role="tab" aria-selected={filtre === f} onClick={() => setFiltre(f)}
-            className={`k-pastille-ronde ${filtre === f ? "" : "!text-ardoise hover:!text-encre"}`}>{mot}</button>
-        ))}
+    <div className="flex flex-col">
+      {appels.map((x) => (
+        <div key={x.id} className="flex flex-col gap-1.5 border-t border-trait py-3 first:border-t-0 first:pt-0">
+          <span className="text-[12px] text-brume">{jourCourt(x.le)} · {x.appelant?.qui || "?"} · {ISSUES_LIBELLES[x.issue] || x.issue || "—"}{x.id === appelId ? " · l'appel de la ligne" : ""}</span>
+          {x.resume && <p className="m-0 text-[13px] leading-[1.5] text-craie">{x.resume}</p>}
+          {x.notes && <p className="m-0 text-[12.5px] text-ardoise">Notes : {x.notes}</p>}
+          {x.transcription
+            ? <p className="m-0 max-h-[320px] overflow-y-auto whitespace-pre-wrap rounded-[12px] bg-relief px-3 py-2 text-[13px] leading-[1.55] text-encre">{x.transcription}</p>
+            : x.citations.length
+              ? <div className="flex flex-col gap-1"><span className="text-[12px] text-brume">Transcription non gardée. Ses phrases :</span>{x.citations.map((c, i) => <span key={i} className="text-[13px] text-encre">« {c} »</span>)}</div>
+              : <span className="text-[12px] text-brume">Ni transcription ni phrase gardée.</span>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function CartePromesse({ c, ici, onChoisir }) {
+  const [ouverte, setOuverte] = useState(false);
+  const ap = c.appelant || {};
+  return (
+    <li className={`flex flex-col gap-2 border-b border-bord-doux px-3 py-4 transition-colors ${ici ? "bg-relief/60" : "hover:bg-relief/30"}`}>
+      <button type="button" onClick={() => onChoisir(c)} aria-current={ici ? "true" : undefined} className="flex flex-col gap-2 p-0 text-left" style={TRANSPARENT}>
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          {c.rang && <span className="text-[12px] tabular-nums text-brume">{c.rang}</span>}
+          <span className={`rounded-full px-2 py-[1px] text-[12px] ${c.genre === "promis" || c.genre === "bien" ? "bg-menthe text-sur-menthe" : "bg-ctl text-encre"}`}>{LIBELLE_GROUPE[c.genre] || c.groupe}</span>
+          <span className="text-[12.5px] tabular-nums text-ardoise">{jourCourt(c.le)} · {ap.qui}</span>
+          {ap.compte && ap.qui !== ap.compte && <span className="rounded-full bg-alerte/10 px-2 py-[1px] text-[11.5px] text-alerte">enregistré au nom de {ap.compte}</span>}
+          {c.envoye_le && <span className="ml-auto flex items-center gap-1 text-[12.5px] text-menthe-texte"><Check className="h-3.5 w-3.5" />Mail parti le {jourCourt(c.envoye_le)}</span>}
+          {c.ecarte_le && <span className="ml-auto text-[12.5px] text-brume">Écarté</span>}
+        </span>
+        <span className={`text-[15px] ${c.envoye_le || c.ecarte_le ? "text-brume line-through" : "font-medium text-encre"}`}>{c.nom}</span>
+        <span className="text-[13px] text-ardoise">{[c.agence, c.ville, c.telephone].filter(Boolean).join(" · ") || "—"}</span>
+        <span className="text-[13.5px] leading-[1.5] text-craie">« {sansGuillemets(c.phrase)} »</span>
+      </button>
+      <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px]">
+        <button type="button" onClick={() => setOuverte((v) => !v)} aria-expanded={ouverte} className="inline-flex items-center gap-1 p-0 text-encre underline-offset-2 hover:underline" style={TRANSPARENT}>
+          <ChevronRight className={`h-3.5 w-3.5 transition-transform ${ouverte ? "rotate-90" : ""}`} />Transcription
+        </button>
+        <button type="button" onClick={() => voirFiche(c)} className="p-0 text-ardoise underline-offset-2 hover:text-encre hover:underline" style={TRANSPARENT}>Sa fiche</button>
+        <span className="text-brume" title={ap.preuve || ""}>{COMMENT_APPELANT[ap.comment] || ""}</span>
       </span>
-      {lignes.length === 0 && <p className="py-6 text-[14px] text-ardoise">Personne pour l'instant.</p>}
-      <ul className="m-0 flex list-none flex-col gap-1 p-0">
-        {lignes.map((l, i) => (
-          <li key={l.cle || `${l.nom}-${i}`} className="flex flex-col gap-1 rounded-[14px] px-4 py-3 hover:bg-surface">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className={`rounded-full px-2 py-[1px] text-[12.5px] ${l.genre === "promis" ? "bg-menthe text-sur-menthe" : "bg-relief text-encre"}`}>{l.genre === "promis" ? "Promis" : "Intéressé"}</span>
-              <NomCliquable x={{ ...l, agent_id: l.agent_id }} />
-              {l.ville && <span className="text-[13px] text-ardoise">{l.ville}</span>}
-              <span className="ml-auto text-[13px] tabular-nums text-ardoise">
-                {jourCourt(l.le)} · il y a {pluriel(l.jours, "jour", "jours")}{l.par ? ` · ${l.par}` : ""}
-              </span>
-            </div>
-            <p className="m-0 text-[13.5px] text-craie">« {l.phrase} »</p>
-            <p className="m-0 text-[12.5px] text-ardoise">
-              {l.derniere_fiche ? `Dernière fiche reçue le ${jourCourt(l.derniere_fiche)}` : "Aucune fiche reçue"}
-              {l.dernier_appel && l.dernier_appel !== l.le ? ` · rappelé le ${jourCourt(l.dernier_appel)}` : ""}
-              {l.telephone ? ` · ${l.telephone}` : ""}
-            </p>
-          </li>
-        ))}
-      </ul>
+      {ap.preuve && <span className="text-[12px] leading-[1.45] text-brume">« {String(ap.preuve).slice(0, 140)} »</span>}
+      {ouverte && <div className="pt-1"><AppelsDeLaCarte agentId={c.agent_id} appelId={c.appel_id} /></div>}
+    </li>
+  );
+}
+
+function MailPromesse({ c, onFini, onPasser }) {
+  const queryClient = useQueryClient();
+  const [t, setT] = useState(c.mail);
+  useEffect(() => { setT(c.mail); }, [c.cle]);
+  const envoyer = useMutation({
+    mutationFn: () => base44.request("POST", "/api/prospection/fiches-promises/envoyer", { body: { agent_id: c.agent_id, appel_id: c.appel_id, a: t.a, objet: t.objet, corps: t.corps } }),
+    onSuccess: () => { toast.success(`Mail parti à ${t.a}`); queryClient.invalidateQueries({ queryKey: ["fiches-promises-boite"] }); onFini?.(); },
+    onError: (e) => toast.error(e?.message || "Le mail n'est pas parti."),
+  });
+  const [demande, setDemande] = useState("");
+  const reecrire = useMutation({
+    mutationFn: () => base44.request("POST", "/api/prospection/fiches-promises/reecrire", { body: { agent_id: c.agent_id, appel_id: c.appel_id, objet: t.objet, corps: t.corps, demande } }),
+    onSuccess: (r) => { setT({ ...t, objet: r.objet || t.objet, corps: r.corps }); setDemande(""); },
+    onError: (e) => toast.error(e?.message || "Le mail n'a pas pu être réécrit."),
+  });
+  const champ = (k) => (e) => setT({ ...t, [k]: e.target.value });
+  const CARTE = "rounded-[18px] bg-surface px-6 py-3 pb-5";
+  if (c.envoye_le) return <p className="m-0 rounded-[18px] bg-surface px-6 py-5 flex items-center gap-2 text-[14px] text-ardoise"><Check className="h-4 w-4 text-menthe-texte" />Mail parti le {jourCourt(c.envoye_le)}{c.envoye_par ? ` par ${prenomDe(c.envoye_par)}` : ""}.</p>;
+  if (c.ecarte_le) return <p className="m-0 rounded-[18px] bg-surface px-6 py-5 text-[14px] text-ardoise">Écarté le {jourCourt(c.ecarte_le)}.</p>;
+  const ligne = "flex items-center gap-3 border-b border-trait py-2.5";
+  const etiquette = "w-12 shrink-0 text-[13.5px] text-brume";
+  const saisie = "min-w-0 flex-1 border-0 bg-transparent p-0 text-[14.5px] text-encre outline-none max-md:text-[16px]";
+  return (
+    <div className="flex flex-col gap-3">
+     <div className={`flex flex-col ${CARTE}`}>
+      <label className={ligne}><span className={etiquette}>À</span><input value={t.a} onChange={champ("a")} className={saisie} /></label>
+      <label className={ligne}><span className={etiquette}>Objet</span><input value={t.objet} onChange={champ("objet")} className={saisie} /></label>
+      <textarea value={t.corps} onChange={champ("corps")} aria-label="Le mail" rows={Math.min(20, Math.max(12, String(t.corps).split("\n").length + 3))}
+        className="w-full resize-y border-0 bg-transparent p-0 pt-4 text-[14.5px] leading-[1.65] text-craie outline-none max-md:text-[16px]" />
+      <div className="flex items-center justify-end gap-2 pt-4">
+        {onPasser && <button type="button" onClick={onPasser} disabled={envoyer.isPending} className="k-btn k-btn--secondaire inline-flex h-10 items-center px-4 disabled:opacity-40">Passer</button>}
+        <button type="button" onClick={() => envoyer.mutate()} disabled={envoyer.isPending || !t.a || !t.objet || !t.corps} className="k-btn k-btn--principal inline-flex h-10 items-center gap-1.5 px-5 disabled:opacity-40">
+          {envoyer.isPending && <Loader2 className="h-4 w-4 animate-spin" />}Envoyer
+        </button>
+      </div>
+     </div>
+      <form onSubmit={(e) => { e.preventDefault(); if (demande.trim() && !reecrire.isPending) reecrire.mutate(); }}
+        className="flex items-center gap-2 rounded-full bg-surface py-1.5 pl-4 pr-1.5">
+        <input value={demande} onChange={(e) => setDemande(e.target.value)} disabled={reecrire.isPending} aria-label="Ce que tu veux changer"
+          placeholder="Dis ce que tu veux changer : plus court, parle de son local…" className="min-w-0 flex-1 border-0 bg-transparent p-0 text-[14px] text-encre outline-none placeholder:text-brume max-md:text-[16px]" />
+        <button type="submit" disabled={!demande.trim() || reecrire.isPending} className="k-btn k-btn--secondaire inline-flex h-8 items-center gap-1.5 px-3.5 text-[13px] disabled:opacity-40">
+          {reecrire.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}Modifier
+        </button>
+      </form>
+    </div>
+  );
+}
+
+// Le filtre de la boîte : un seul menu déroulant (groupe, puis mes appels ou toute l'équipe).
+function ChoixPromesses({ groupe, setGroupe, qui, setQui }) {
+  const [ouvert, setOuvert] = useState(false);
+  const ref = React.useRef(null);
+  useEffect(() => {
+    if (!ouvert) return undefined;
+    const fermer = (e) => { if (!ref.current?.contains(e.target)) setOuvert(false); };
+    const echap = (e) => { if (e.key === "Escape") setOuvert(false); };
+    document.addEventListener("mousedown", fermer);
+    document.addEventListener("keydown", echap);
+    return () => { document.removeEventListener("mousedown", fermer); document.removeEventListener("keydown", echap); };
+  }, [ouvert]);
+  const APPELS = [["moi", "Mes appels"], ["tous", "Toute l'équipe"]];
+  const mot = [GROUPES_PROMESSE.find(([g]) => g === groupe)?.[1], qui && APPELS.find(([k]) => k === qui)?.[1]].filter(Boolean).join(" · ");
+  const choix = (actif, texte, faire) => (
+    <button key={texte} type="button" role="menuitemradio" aria-checked={actif} onClick={() => { faire(); setOuvert(false); }}
+      className="flex w-full items-center justify-between gap-6 rounded-[10px] px-3 py-2 text-left text-[13.5px] text-craie hover:bg-relief" style={TRANSPARENT}>
+      {texte}{actif && <Check className="h-3.5 w-3.5 text-encre" />}
+    </button>
+  );
+  return (
+    <span ref={ref} className="relative">
+      <button type="button" onClick={() => setOuvert((v) => !v)} aria-haspopup="menu" aria-expanded={ouvert}
+        className="inline-flex h-9 items-center gap-1.5 rounded-full border border-trait bg-transparent px-3.5 text-[13.5px] text-craie hover:text-encre">
+        {mot}<ChevronRight className={`h-3.5 w-3.5 transition-transform ${ouvert ? "-rotate-90" : "rotate-90"}`} />
+      </button>
+      {ouvert && (
+        <div role="menu" className="absolute left-0 top-11 z-30 flex min-w-[220px] flex-col rounded-[14px] bg-surface p-1.5 shadow-lg">
+          {GROUPES_PROMESSE.map(([g, t]) => choix(groupe === g, t, () => setGroupe(g)))}
+          {qui && <div className="mx-2 my-1 h-px bg-bord-doux" />}
+          {qui && APPELS.map(([k, t]) => choix(qui === k, t, () => setQui(k)))}
+        </div>
+      )}
+    </span>
+  );
+}
+
+function FichesPromises() {
+  const etroit = useEtroit();
+  const { user } = useAuth();
+  const moi = EQUIPE.find((m) => m.email === String(user?.email || "").toLowerCase())?.prenom || null;
+  const [groupe, setGroupe] = useState("tous");
+  const [qui, setQui] = useState(null);
+  const [choisie, setChoisie] = useState(null);
+  const { data, isLoading, error } = useQuery({
+    queryKey: ["fiches-promises-boite"],
+    queryFn: () => base44.request("GET", "/api/prospection/fiches-promises/boite"),
+    refetchInterval: 120_000,
+  });
+  const toutes = data?.cartes || [];
+  // Mes appels d'abord, quand j'en ai ; sinon toute l'équipe.
+  const filtreQui = qui || "tous";
+  const cartes = toutes.filter((c) => (groupe === "tous" || c.genre === groupe) && (filtreQui === "tous" || c.appelant?.qui === moi));
+  const carte = choisie === "__aucune" && etroit ? null : cartes.find((c) => c.cle === choisie) || cartes.find((c) => !c.envoye_le && !c.ecarte_le) || null;
+  const suivante = () => {
+    const i = cartes.findIndex((c) => c.cle === carte?.cle);
+    const prochaine = [...cartes.slice(i + 1), ...cartes.slice(0, Math.max(i, 0))].find((c) => !c.envoye_le && !c.ecarte_le && c.cle !== carte?.cle);
+    setChoisie(prochaine?.cle || null);
+  };
+  if (isLoading) return <div className="flex items-center gap-2 py-10 text-[14px] text-ardoise"><Loader2 className="h-4 w-4 animate-spin" /> Lecture des appels et de la Mémoire…</div>;
+  if (error || !data?.ok) return <p className="py-10 text-[14px] text-ardoise">La liste n'a pas pu être lue.</p>;
+  const restants = cartes.filter((c) => !c.envoye_le && !c.ecarte_le).length;
+  const mail = carte && <MailPromesse key={carte.cle} c={carte} onFini={suivante} onPasser={suivante} />;
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <ChoixPromesses groupe={groupe} setGroupe={setGroupe} qui={moi ? filtreQui : null} setQui={setQui} />
+        <span className="text-[13.5px] text-ardoise">{cartes.length} personnes · {pluriel(restants, "mail à envoyer", "mails à envoyer")}{data.figee ? ` · liste du ${jourCourt(data.fige_le)}` : ""}</span>
+      </div>
+      {!cartes.length && <p className="py-6 text-[14px] text-ardoise">Personne pour l'instant.</p>}
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:grid-cols-[minmax(0,560px)_minmax(0,1fr)]">
+        <ul className="m-0 flex list-none flex-col border-t border-bord-doux p-0 lg:max-h-[calc(100vh-220px)] lg:overflow-y-auto [scrollbar-width:thin]">
+          {cartes.map((c) => (
+            <React.Fragment key={c.cle}>
+              <CartePromesse c={c} ici={carte?.cle === c.cle} onChoisir={(x) => setChoisie(etroit && carte?.cle === x.cle ? "__aucune" : x.cle)} />
+              {etroit && carte?.cle === c.cle && <li className="border-b border-bord-doux px-3 py-4">{mail}</li>}
+            </React.Fragment>
+          ))}
+        </ul>
+        {carte && !etroit && (
+          <div className="min-w-0 lg:sticky lg:top-4">{mail}</div>
+        )}
+      </div>
     </div>
   );
 }
@@ -795,21 +953,12 @@ export default function Relances() {
   const changerMode = (m) => navigate(m === "appels" ? "/Relances" : `/Relances?mode=${m}`, { replace: true });
   return (
     <div className="w-full px-5 pb-16 pt-5 md:px-8">
-      <div className="flex flex-wrap items-center gap-3 pb-10 pt-2">
-        <TitresAgents ici={vue} />
-        {vue === "relances" && (
-          // Les mêmes pastilles que « Personnaliser mes relances » (13 déc. 2026, Jules : « la même taille, pile pareil »).
-          <span className="ml-2 flex gap-1.5" role="tablist" aria-label="Mode des relances">
-            {/* La page s'appelle « Relation » dans le menu ; dedans, on fait soit des appels, soit des mails (14 déc. 2026,
-                Jules : « renomme relation en appels »). */}
-            {[["appels", "Appels"], ["mails", "Mails"], ["promesses", "Fiches promises"]].map(([m, mot]) => (
-              <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => changerMode(m)}
-                className={`k-pastille-ronde ${mode === m ? "" : "!text-ardoise hover:!text-encre"}`}>{mot}</button>
-            ))}
-          </span>
-        )}
+      <div className="mb-8 flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-trait pt-2 md:pr-[72px]">
+        {/* Prospection et Relances en onglets, Appels, Mails, Fiches promises sur la même ligne (19 déc. 2026, Jules :
+            version E de /PlancheOngletsRelation). */}
+        <OngletsRelation ici={vue} mode={mode} onChoisir={changerMode} />
         {/* « Personnaliser mes relances », à gauche de la tête (13 déc. 2026, Jules), dans les deux modes. */}
-        {vue === "relances" && <BoutonPersonnaliserRelances className="ml-auto md:mr-[64px]" />}
+        {vue === "relances" && <BoutonPersonnaliserRelances className="mb-2 ml-auto" />}
         {/* Le rond qui ouvre ou ferme la colonne de droite du mode appel s'y pose, comme dans la Prospection. */}
         {vue === "relances" && mode === "appels" && <div id="prospection-droite" className="contents" />}
       </div>

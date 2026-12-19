@@ -149,3 +149,39 @@ test('agents : un agent fusionné passe dans l’autre, le même nom fait une li
   assert.equal(par['Luc Petit'], undefined);
   assert.equal(par['Anne Roy'], undefined);
 });
+
+// 18 déc. 2026, Jules : un agent, un analyste. Le premier de l'équipe (appel ou fiche reçue) devient son référent pour
+// de bon ; un agent d'un ancien de l'équipe est à personne ; « Pas à moi » est respecté.
+test('agentsDuCarnet : le premier de l’équipe devient référent, un ancien laisse l’agent à personne', async () => {
+  const { agentsDuCarnet } = await import('./dashboard-equipe.js');
+  const equipe = new Set(['jules.b@klocka.immo', 'nora.l@klocka.immo', 'maxime.p@klocka.immo']);
+  const carnet = [
+    { id: 'p', nom: 'Premier Nora', emails: ['p@x.fr'] },
+    { id: 'x', nom: 'Chez Alexis', emails: ['x@x.fr'], referent: 'alexis.p@klocka.immo' },
+    { id: 'r', nom: 'Refusé Nora', emails: ['r@x.fr'], pas_a_moi: ['nora.l@klocka.immo'] },
+    { id: 'c', nom: 'Commune seule', emails: ['c@x.fr'] },
+  ];
+  const appels = [
+    { agent_id: 'p', par: 'jules.b@klocka.immo', le: '2026-12-05' },
+    { agent_id: 'x', par: 'jules.b@klocka.immo', le: '2026-12-05' },
+  ];
+  const fiches = [
+    { id: 'f1', jour: '2026-12-01', qui: 'nora.l@klocka.immo', agent_email: 'p@x.fr' },
+    { id: 'f2', jour: '2026-12-02', qui: 'jules.b@klocka.immo', agent_email: 'x@x.fr' },
+    { id: 'f3', jour: '2026-12-01', qui: 'nora.l@klocka.immo', agent_email: 'r@x.fr' },
+    { id: 'f4', jour: '2026-12-03', qui: 'maxime.p@klocka.immo', agent_email: 'r@x.fr' },
+    { id: 'f5', jour: '2026-12-03', qui: 'sourcing@klocka.immo', agent_email: 'c@x.fr' },
+  ];
+  const { agents, a_poser } = agentsDuCarnet({ carnet, appels, fiches, moi: new Set(['jules.b@klocka.immo']), equipe });
+  const par = Object.fromEntries(agents.map((a) => [a.id, a]));
+  assert.equal(par.p.suivi_par, 'nora.l@klocka.immo', 'sa première fiche est arrivée chez Nora, avant l’appel de Jules');
+  assert.equal(par.p.mes, false);
+  assert.equal(par.x.suivi_par, null, 'agent d’Alexis : à personne, même rappelé par Jules');
+  assert.equal(par.x.mes || par.x.prospecte, false);
+  assert.equal(par.r.suivi_par, 'maxime.p@klocka.immo', 'Nora a dit « Pas à moi »');
+  assert.equal(par.c.suivi_par, null, 'lu dans sourcing@ seulement');
+  assert.deepEqual(a_poser.sort((a, b) => a.id.localeCompare(b.id)), [
+    { id: 'p', referent: 'nora.l@klocka.immo', le: '2026-12-01' },
+    { id: 'r', referent: 'maxime.p@klocka.immo', le: '2026-12-03' },
+  ]);
+});

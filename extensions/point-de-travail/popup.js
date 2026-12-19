@@ -1,7 +1,7 @@
 // La fenêtre de l'icône : l'état, le temps travaillé aujourd'hui, le nombre de distractions, l'interrupteur du mode.
 // Les listes de sites et d'apps se changent en bas, repliées.
 // 18 déc. 2026 : le pourcentage de la caméra, l'interrupteur de la caméra et le réglage du regard.
-import { cleDuJour, formaterDuree, travailEnCours, pourcentageDuJour, REGARD_MAX_MS, SITES_DEFAUT, APPS_DEFAUT } from "./presence.js";
+import { cleDuJour, formaterDuree, travailEnCours, pourcentageDuJour, REGARD_MAX_MS, ABSENT_MS, SITES_DEFAUT, APPS_DEFAUT } from "./presence.js";
 
 const api = globalThis.browser ?? globalThis.chrome;
 const $ = (id) => document.getElementById(id);
@@ -42,7 +42,7 @@ function afficherCamera(cam = {}, reglage = {}, jour) {
   else if (cam.vue.regard) { texte = "Tu regardes l'écran"; classe = "travail"; }
   else if (!cam.vue.visage) {
     const s = Math.round((t - (cam.dernierVisage || t)) / 1000);
-    texte = cam.vue.absent ? "Personne devant l'ordi" : `Personne devant (${s} s sur 30)`;
+    texte = cam.vue.absent ? "Personne devant l'ordi : le temps ne compte plus" : `Personne devant (${s} s sur ${ABSENT_MS / 1000})`;
     classe = "pause";
   } else {
     const s = Math.round((t - (cam.dernierRegard || t)) / 1000);

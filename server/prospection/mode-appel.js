@@ -1490,7 +1490,16 @@ export async function ecrireMonday({ appel_id, cible, donnees, ligne_id = null, 
   } else if (deja) Records.update(ATTENTE, deja.id, { fait_le: maintenant() });
   // La ligne de l'agent, gardée sur sa fiche : une relance annulée la videra.
   const ap = Records.get(APPEL, appel_id);
-  if (r.etat === 'ok' && r.item_id && ap?.agent_id) Records.update('AgentImmo', ap.agent_id, { monday_ligne_id: r.item_id });
+  if (r.etat === 'ok' && r.item_id && ap?.agent_id) {
+    // Sa ligne de Twenty gardée aussi comme telle (19 déc. 2026, Jules : « est-ce que ça update bien la fiche agent et
+    // Twenty ? ») : sans `twenty_id`, le Détails de sa fiche ne trouvait pas la ligne que l'appel venait d'écrire.
+    const a = Records.get('AgentImmo', ap.agent_id);
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(r.item_id));
+    const patch = { monday_ligne_id: r.item_id, ...(uuid && a && !a.twenty_id ? { twenty_id: String(r.item_id) } : {}) };
+    Records.update('AgentImmo', ap.agent_id, patch);
+    if (patch.twenty_id) (await import('../fiche-dossier/une-cle.js')).fondre(`twenty:agentImmobilier:${patch.twenty_id}`, `agent:${ap.agent_id}`);
+    else if (uuid && a?.twenty_id && a.twenty_id !== String(r.item_id)) console.warn(`[mode appel] l'agent ${ap.agent_id} a écrit sur la ligne ${r.item_id}, sa fiche garde ${a.twenty_id}`);
+  }
   const monday = r.etat === 'ok'
     ? { etat: 'ok', texte: r.texte, lien: r.lien, relu_le: r.relu_le }
     : r.etat === 'doute' ? { etat: 'doute', texte: "C'est bien cette ligne ?", candidates: r.candidates }

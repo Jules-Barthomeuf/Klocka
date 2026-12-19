@@ -105,6 +105,27 @@ export function monterMemoire(app) {
     if (b.twenty_klocka_id) import('../memoire/twenty.js').then((m) => m.synchroniserKlocka({ max: 50 })).catch((e) => console.warn('[mémoire] Propriétés Klocka :', e?.message || e));
     ok(res, { ok: true });
   }));
+  // Prendre une fiche d'« Autres » (19 déc. 2026, Jules) : elle passe chez celui qui la prend et compte pour lui partout
+  // (cercle, record, Statistiques) ; `rendre` la remet dans Autres, seulement par celui qui l'a prise. Une fiche déjà
+  // rangée chez quelqu'un ne se prend pas.
+  app.post('/api/memoire/:id/prendre', wrap(async (req, res) => {
+    const user = equipe(req, res);
+    if (!user) return;
+    const moi = String(user.email || '').toLowerCase();
+    const b = Records.get(ENTITE, req.params.id);
+    if (!b || b.supprime_le) return res.status(404).json({ error: 'Fiche introuvable.' });
+    if (req.body?.rendre) {
+      if (String(b.pris_par || '').toLowerCase() !== moi) return res.status(403).json({ error: "Seul celui qui l'a prise peut la rendre." });
+      Records.update(ENTITE, b.id, { pris_par: null, pris_le: null });
+      return ok(res, { ok: true, pris_par: null });
+    }
+    const { quiDuBien } = await import('../memoire/record-memoire.js');
+    const { ORDRE } = await import('../memoire/cercle.js');
+    const ctx = { mails: new Map(Records.list('MailRecu').map((m) => [m.id, m])), deals: new Map(Records.list('Deal').map((d) => [d.deal_id, d])) };
+    if (ORDRE.includes(String(quiDuBien(b, ctx) || '').toLowerCase())) return res.status(409).json({ error: "Cette fiche est déjà rangée chez quelqu'un." });
+    Records.update(ENTITE, b.id, { pris_par: moi, pris_le: new Date().toISOString() });
+    ok(res, { ok: true, pris_par: moi });
+  }));
   app.get('/api/memoire/:id', wrap((req, res) => {
     if (!equipe(req, res)) return;
     const b = Records.get(ENTITE, req.params.id);

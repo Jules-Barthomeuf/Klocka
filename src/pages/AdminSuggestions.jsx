@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useLocation } from "react-router-dom";
 import { ChevronDown, Loader2, Pencil, Trash2 } from "lucide-react";
 import { toast } from "@/components/ui/avis";
 import FeedbackKlock from "@/components/klock/FeedbackKlock";
@@ -20,6 +19,16 @@ const STATUTS = [
   { id: "termine", label: "Fait", texte: "text-pos" },
   { id: "refuse", label: "Refusé", texte: "text-neg" },
 ];
+// Où en est le clone sur une remarque (server/clone.js, ETATS) : « non » et « abandon » sont à reprendre par Jules.
+const CLONE = {
+  a_valider: { label: "Clone : attend ta réponse", texte: "text-ambre" },
+  oui: { label: "Clone : validé", texte: "text-encre" },
+  en_cours: { label: "Clone : en cours", texte: "text-ambre" },
+  fait: { label: "Clone : fait, part à la prochaine mise en ligne", texte: "text-pos" },
+  en_ligne: { label: "Clone : en ligne", texte: "text-pos" },
+  non: { label: "Clone : tu as dit non, à reprendre", texte: "text-neg" },
+  abandon: { label: "Clone : ne le fera pas, à reprendre", texte: "text-neg" },
+};
 // Les anciens états « accepté » se lisent comme « en cours ».
 const normaliser = (s) => (STATUTS.some((x) => x.id === s) ? s : s === "accepte" ? "en_cours" : "nouveau");
 
@@ -70,9 +79,18 @@ function PromptCorrection({ r }) {
 }
 
 export default function AdminSuggestions() {
-  // La page n'est plus que Klock (18 déc. 2026, Jules : « enlève les remarques en bas ») ; la liste, ses états et les
-  // réponses restent à l'adresse /Feedback?remarques=1, pour les changer à la main.
-  const voirListe = new URLSearchParams(useLocation().search).get("remarques") === "1";
+  // Les remarques revenues en bas, sous Klock, avec leur état (18 déc. 2026, Jules : « mets les trucs en bas, comme
+  // avant […] il y en a que Klocka va pas faire, il faut que j'aie accès à ça pour les reprendre »).
+  // Ce que le clone en a fait, remarque par remarque (sa dernière proposition) ; vide pour qui n'est pas Jules.
+  const { data: clone } = useQuery({
+    queryKey: ["clone-toutes"],
+    queryFn: () => base44.request("GET", "/api/clone/propositions"),
+    staleTime: 30_000,
+    retry: false,
+  });
+  const parRemarque = {};
+  for (const p of clone?.propositions || []) if (p.remarque_id && !parRemarque[p.remarque_id] && !p.attente) parRemarque[p.remarque_id] = p;
+  const clonees = Object.values(parRemarque);
   const queryClient = useQueryClient();
   const [filtre, setFiltre] = useState("tous");
   const [zoom, setZoom] = useState(null);
@@ -83,7 +101,6 @@ export default function AdminSuggestions() {
   const { data: remarques = [], isLoading } = useQuery({
     queryKey: ["all-suggestions"],
     queryFn: () => base44.entities.Suggestion.list("-created_date"),
-    enabled: voirListe,
     initialData: [],
   });
   const rafraichir = () => queryClient.invalidateQueries({ queryKey: ["all-suggestions"] });
@@ -120,8 +137,7 @@ export default function AdminSuggestions() {
     .sort(parDate);
 
   return (
-    // Klock seul : centré au milieu de l'écran, en hauteur comme en largeur (18 déc. 2026, Jules).
-    <div className={`min-h-screen bg-fond text-encre px-5 md:px-10 py-8 md:py-12 ${voirListe ? "" : "flex flex-col justify-center"}`}>
+    <div className="min-h-screen bg-fond text-encre px-5 md:px-10 py-8 md:py-12">
       <div className="max-w-[1100px] mx-auto w-full">
         {/* Sans titre (18 déc. 2026, Jules : « enlève le titre Feedback ») : Klock suffit. */}
 
@@ -129,10 +145,31 @@ export default function AdminSuggestions() {
             puis l'enregistre ici comme avant. */}
         <FeedbackKlock onEnvoye={rafraichir} />
 
-        {voirListe && (<>
         {/* Les remarques au dessin des tableaux de l'Analyse (6 déc. 2026, Jules : « redesigne la partie Feedback ») : le titre
             en DM Sans 17, les états en pastilles rondes séparées comme Graphiques / Revente, puis des lignes sans carte, un
             filet `divider` entre elles, l'en-tête en `ardoise`, le survol `encre/0.05`. */}
+        {/* Les remarques que le clone a lues, avec où il en est (sur l'app locale de Jules seulement : ses propositions y
+            vivent). « Non » et « ne le fera pas » sont à reprendre à la main. */}
+        {clonees.length > 0 && (
+          <>
+            <div className="mt-10 flex items-center gap-3 px-1 pb-3">
+              <h2 className="m-0 font-titre text-[17px] font-medium leading-6 text-encre">Vues par le clone</h2>
+              <span className="text-[15px] tabular-nums text-ardoise">{clonees.length}</span>
+            </div>
+            {clonees.map((p) => (
+              <div key={p.id} className="flex gap-5 border-t border-divider py-[13px] pl-2 pr-2 max-md:flex-wrap max-md:gap-1">
+                <div className="min-w-0 flex-1">
+                  <p className="m-0 whitespace-pre-wrap text-[15px] leading-[22px] text-encre">{p.remarque}</p>
+                  {p.proposition && <p className="m-0 mt-1 text-[13.5px] leading-[20px] text-ardoise">Proposé : {p.proposition}</p>}
+                  {p.note && <p className="m-0 mt-1 text-[13.5px] leading-[20px] text-ardoise">Note : {p.note}</p>}
+                  <p className="m-0 mt-1 text-[13.5px] text-ardoise">{p.auteur}{p.le ? ` · ${quand(p.le)}` : ""}</p>
+                </div>
+                <span className={`w-[372px] flex-none text-[14px] max-md:w-full ${CLONE[p.etat]?.texte || "text-ardoise"}`}>{(CLONE[p.etat]?.label || p.etat || "").replace(/^Clone : /, "")}</span>
+              </div>
+            ))}
+          </>
+        )}
+
         <div className="mt-10 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-1 pb-3">
           <h2 className="m-0 font-titre text-[17px] font-medium leading-6 text-encre">Remarques</h2>
           <div role="group" aria-label="Filtrer par état" className="flex flex-wrap items-center gap-1.5">
@@ -202,6 +239,12 @@ export default function AdminSuggestions() {
                     )}
                     <p className="m-0 mt-1.5 flex flex-wrap items-center gap-x-2 text-[13.5px] text-ardoise">
                       <span>{r.client_name || r.client_email}{r.created_date ? ` · ${quand(r.created_date)}` : ""}</span>
+                      {parRemarque[r.id] && (
+                        <>
+                          <span className="text-brume">·</span>
+                          <span className={CLONE[parRemarque[r.id].etat]?.texte || "text-ardoise"} title={parRemarque[r.id].proposition || ""}>{CLONE[parRemarque[r.id].etat]?.label || "Clone"}</span>
+                        </>
+                      )}
                       {/* D'où part la remarque : « ça ne marche pas » ne dit
                           pas où, l'adresse de la page le dit. */}
                       {r.page && (
@@ -235,7 +278,6 @@ export default function AdminSuggestions() {
           </div>
         )}
 
-        </>)}
 
         {zoom && (
           <div onClick={() => setZoom(null)} className="fixed inset-0 z-[80] flex cursor-zoom-out items-center justify-center bg-fond/90 p-8 backdrop-blur-sm duration-200 animate-in fade-in max-md:p-3">

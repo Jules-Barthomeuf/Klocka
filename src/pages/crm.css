@@ -59,3 +59,17 @@ html.k-page-crm .k-crm-defile[data-defile] .k-tableau-crm thead th { background:
 .k-crm-plus:hover, .k-crm-plus:focus-visible { background: rgb(var(--k-encre-rgb) / .065); color: rgb(var(--k-encre-rgb)); }
 .k-crm-plus > span { position: sticky; left: 0; display: inline-flex; align-items: center; gap: 20px; padding-left: 12px; }
 @media (prefers-reduced-motion: reduce) { html.k-page-crm .k-tableau-crm td { transition: none; } }
+
+/* Les agents au dessin des tableaux de l'Analyse (19 déc. 2026, Jules : « la page agents du CRM doit être un tableau comme
+   dans l'analyse ») : un cadre `rail` de rayon 16, les noms des colonnes en 13 px `ardoise`, une ligne séparée de la
+   suivante par un trait, sans traits verticaux, sans ligne sur deux voilée ni dégradé de statut (le mot garde sa couleur). */
+html.k-page-crm .k-tableau-crm[data-dessin="analyse"] { background: rgb(var(--k-rail-rgb)); border-radius: 16px; overflow: clip; }
+html.k-page-crm .k-tableau-crm[data-dessin="analyse"] tr > :nth-child(n + 3) { border-left: 0; }
+html.k-page-crm .k-tableau-crm[data-dessin="analyse"] thead th { border-bottom: 1px solid var(--k-trait); background: rgb(var(--k-rail-rgb)); font-size: 13px; color: rgb(var(--k-ardoise-rgb)); }
+html.k-page-crm .k-tableau-crm[data-dessin="analyse"] tbody tr + tr > td { border-top: 1px solid var(--k-trait); }
+html.k-page-crm .k-tableau-crm[data-dessin="analyse"] tbody tr:nth-child(even) > td { background-color: transparent; }
+html.k-page-crm .k-tableau-crm[data-dessin="analyse"] tbody tr:nth-child(n):hover > td { background-color: rgb(var(--k-encre-rgb) / .03); }
+html.k-page-crm .k-tableau-crm[data-dessin="analyse"] tbody tr[data-choisie]:nth-child(n) > td { background-color: rgb(var(--k-encre-rgb) / .07); }
+html.k-page-crm .k-tableau-crm[data-dessin="analyse"] td[data-case] { background-image: none; }
+html.k-page-crm .k-tableau-crm[data-dessin="analyse"] td:first-child,
+html.k-page-crm .k-tableau-crm[data-dessin="analyse"] td:last-child { border-radius: 0; }

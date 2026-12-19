@@ -241,7 +241,7 @@ export function resumeSansIa(l) {
  * `appels` : les vrais appels ({ agent_id, par, le, issue, resume }) ; `carnet` : les agents de Klocka ({ id, nom, agence,
  * ville, emails, resume_fiche }) ; `moi` : un Set d'adresses. Rend { agents, fiches_moi }.
  */
-export function agentsDuCarnet({ fiches = [], appels = [], carnet: carnetBrut = [], moi: moiBrut = new Set(), resumes = new Map(), communes = new Set(['sourcing@klocka.immo']), retires = new Set() } = {}) {
+export function agentsDuCarnet({ fiches = [], appels = [], carnet: carnetBrut = [], moi: moiBrut = new Set(), resumes = new Map(), communes = new Set(['sourcing@klocka.immo']), retires = new Set(), equipe = null, mois = new Date().toISOString().slice(0, 7) } = {}) {
   // Les doublons (18 déc. 2026, Jules : « j'en ai deux qui sont les mêmes ; comment je fais ? ») : un agent fusionné dans un
   // autre (AgentImmo.fusionne_dans) lui donne ses adresses, ses appels et ses fiches ; il n'a plus de ligne à lui.
   const parIdBrut = new Map(carnetBrut.map((a) => [a.id, a]));
@@ -250,6 +250,10 @@ export function agentsDuCarnet({ fiches = [], appels = [], carnet: carnetBrut = 
   // La boîte commune n'est à personne (18 déc. 2026, Jules : « j'ai des agents qui ne sont pas à moi ») : une fiche lue dans
   // sourcing@ sans collègue qui l'y a transférée ne rend pas l'agent « à moi », même connecté sur cette boîte.
   const moi = new Set([...moiBrut].filter((e) => !communes.has(e)));
+  // Un agent, un analyste (18 déc. 2026, Jules) : celui de l'équipe qui l'a appelé le premier ou a reçu sa première fiche,
+  // pour de bon. `equipe` : les adresses de l'équipe (EQUIPE) ; sans elle, toute adresse @klocka.immo hors boîte commune.
+  const deLEquipe = (e) => { const x = bas2(e); return !!x && !communes.has(x) && (equipe ? equipe.has(x) : /@klocka\.immo$/.test(x)); };
+  const premierContact = (l, qui, le) => { if (!deLEquipe(qui) || !le || (l.pas_a_moi || []).includes(bas2(qui))) return; if (!l.premier || String(le) < l.premier.le) l.premier = { qui: bas2(qui), le: String(le) }; };
   const prenoms = new Set([...moi].map((e) => e.split('@')[0].split('.')[0]).filter(Boolean));
   // Son référent (un agent = un analyste, page Relances) : une adresse, parfois un prénom.
   const aMoi = (ref) => { const r = bas2(ref); return !r ? null : r.includes('@') ? moi.has(r) : prenoms.has(r.split(/\s+/)[0]); };
@@ -265,8 +269,8 @@ export function agentsDuCarnet({ fiches = [], appels = [], carnet: carnetBrut = 
     return a && (!a.agence || !agence || String(a.agence).toLowerCase() === String(agence).toLowerCase()) ? a : null;
   };
   const lignes = new Map();
-  const ligne = (cle, base) => { if (!lignes.has(cle)) lignes.set(cle, { fiches: 0, fiches_equipe: 0, appels: 0, appels_equipe: 0, dernier_envoi: null, dernier_envoi_equipe: null, villes_fiches: [], dernier_contact: null, dernier_par: null, resume_appel: null, ...base }); return lignes.get(cle); };
-  const deCarnet = (a) => ligne(`agent:${a.id}`, { id: a.id, cle: `agent:${a.id}`, nom: titreNom(a.nom) || 'Agent', agence: titreNom(a.agence) || null, ville: titreNom(a.ville) || null, email: bas2((a.emails || [])[0]) || null, referent_a_moi: aMoi(a.referent) });
+  const ligne = (cle, base) => { if (!lignes.has(cle)) lignes.set(cle, { fiches: 0, fiches_equipe: 0, fiches_mois: 0, fiches_mois_equipe: 0, appels: 0, appels_equipe: 0, dernier_envoi: null, dernier_envoi_equipe: null, villes_fiches: [], dernier_contact: null, dernier_par: null, resume_appel: null, ...base }); return lignes.get(cle); };
+  const deCarnet = (a) => ligne(`agent:${a.id}`, { id: a.id, cle: `agent:${a.id}`, nom: titreNom(a.nom) || 'Agent', agence: titreNom(a.agence) || null, ville: titreNom(a.ville) || null, email: bas2((a.emails || [])[0]) || null, referent: bas2(a.referent) || null, a_personne: !!a.a_personne, pas_a_moi: (a.pas_a_moi || []).map(bas2) });
   const fichesMoi = [];
   for (const f of fiches) {
     const mail = bas2(f.agent_email);
@@ -274,11 +278,15 @@ export function agentsDuCarnet({ fiches = [], appels = [], carnet: carnetBrut = 
     const a = (mail ? parMail.get(mail) : null) || parNomCarnet(f.agent_nom, f.agence);
     const l = a ? deCarnet(a) : ligne(`mail:${mail || titreNom(f.agent_nom).toLowerCase()}`, { id: mail || titreNom(f.agent_nom), cle: null, nom: titreNom(f.agent_nom) || mail, agence: titreNom(f.agence) || null, ville: null, email: mail || null });
     if (!l.ville && f.ville) l.ville = titreNom(f.ville);
+    premierContact(l, f.qui, f.jour);
     l.fiches_equipe += 1;
+    const duMois = String(f.jour || '').startsWith(mois);
+    if (duMois) l.fiches_mois_equipe += 1;
     if (f.ville) l.villes_fiches.push(titreNom(f.ville));
     if (!l.dernier_envoi_equipe || String(f.jour) > l.dernier_envoi_equipe) l.dernier_envoi_equipe = String(f.jour);
     if (moi.has(bas2(f.qui))) {
       l.fiches += 1;
+      if (duMois) l.fiches_mois += 1;
       if (!l.dernier_envoi || String(f.jour) > l.dernier_envoi) l.dernier_envoi = String(f.jour);
       fichesMoi.push({ ...f, agent_cle: l.cle, agent_nom: l.nom });
     }
@@ -289,6 +297,7 @@ export function agentsDuCarnet({ fiches = [], appels = [], carnet: carnetBrut = 
     if (!a) continue;
     const l = deCarnet(a);
     l.appels_equipe += 1;
+    premierContact(l, x.par, x.le);
     const mien = moi.has(bas2(x.par));
     if (mien) l.appels += 1;
     if (!l.dernier_contact || String(x.le) > l.dernier_contact) { l.dernier_contact = String(x.le); l.dernier_par = bas2(x.par) || null; if (x.resume) l.resume_appel = x.resume; }
@@ -302,29 +311,43 @@ export function agentsDuCarnet({ fiches = [], appels = [], carnet: carnetBrut = 
     const g = parNom.get(n);
     const memeAgence = !g || !g.agence || !l.agence || g.agence.toLowerCase() === l.agence.toLowerCase();
     if (!g || !memeAgence) { if (!g) parNom.set(n, l); continue; }
-    for (const c of ['fiches', 'fiches_equipe', 'appels', 'appels_equipe']) g[c] += l[c];
+    for (const c of ['fiches', 'fiches_equipe', 'fiches_mois', 'fiches_mois_equipe', 'appels', 'appels_equipe']) g[c] += l[c];
     for (const c of ['dernier_envoi', 'dernier_envoi_equipe', 'dernier_contact']) if (l[c] && (!g[c] || l[c] > g[c])) { g[c] = l[c]; if (c === 'dernier_contact') { g.dernier_par = l.dernier_par; g.resume_appel = l.resume_appel || g.resume_appel; } }
     g.villes_fiches.push(...l.villes_fiches);
     g.agence ||= l.agence; g.ville ||= l.ville; g.email ||= l.email;
-    if (g.referent_a_moi == null) g.referent_a_moi = l.referent_a_moi;
+    g.referent ||= l.referent;
+    if (l.premier && (!g.premier || l.premier.le < g.premier.le)) g.premier = l.premier;
     for (const f of fichesMoi) if ((f.agent_cle || null) === (l.cle || null) && f.agent_nom === l.nom) { f.agent_cle = g.cle; f.agent_nom = g.nom; }
     lignes.delete(k);
   }
   // Retirés de la liste (18 déc. 2026) : ni supprimés ni oubliés, seulement plus montrés.
   const retiresCarnet = new Set(carnetBrut.filter((a) => a.retire_le).map((a) => `agent:${a.id}`));
   for (const [k, l] of lignes) if (retires.has(l.cle || `mail:${l.id}`) || retiresCarnet.has(l.cle)) lignes.delete(k);
-  // À moi : son référent, quand il en a un ; sinon, comme avant, une fiche reçue par moi (ou un appel de moi, prospecté).
-  const agents = [...lignes.values()].map(({ villes_fiches, dernier_envoi_equipe, referent_a_moi: ref, ...l }) => ({
-    ...l,
-    ...(ref === true ? { fiches: l.fiches_equipe, dernier_envoi: l.dernier_envoi || dernier_envoi_equipe } : {}),
-    mes: ref == null ? l.fiches > 0 : ref && l.fiches_equipe > 0,
-    prospecte: ref == null ? l.fiches === 0 && l.appels > 0 : ref && l.fiches_equipe === 0 && l.appels_equipe > 0,
-    resume: resumes.get(l.cle) || l.resume_appel || resumeSansIa({ ...l, villes_fiches, dernier_envoi_equipe }),
-    ref: l.cle || `mail:${l.id}`,
-  })).sort((x, y) => (y.mes - x.mes) || (y.prospecte - x.prospecte) || String(y.dernier_envoi || '').localeCompare(String(x.dernier_envoi || ''))
+  // À qui il est (18 déc. 2026, Jules) : son référent quand il en a un, même un ancien de l'équipe (alors à personne :
+  // ni réparti ni repris d'office) ; sinon celui de l'équipe qui l'a eu le premier (appel ou fiche reçue), sauf s'il a dit
+  // « Pas à moi ». Ce premier devient son référent pour de bon : `a_poser`, écrit par agentsDuDashboard.
+  const aPoser = [];
+  // Un référent noté par son prénom (« nora ») retrouve son adresse dans l'équipe.
+  const deLEquipeQui = (qui) => { const x = bas2(qui); if (!x) return null; if (x.includes('@')) return deLEquipe(x) ? x : null; return [...(equipe || [])].find((e) => e.split('@')[0].split('.')[0] === x.split(/\s+/)[0]) || null; };
+  const agents = [...lignes.values()].map(({ villes_fiches, dernier_envoi_equipe, referent, a_personne, pas_a_moi: _pas, premier, ...l }) => {
+    const nouveau = !referent && !a_personne && premier ? premier.qui : null;
+    if (nouveau && l.cle) aPoser.push({ id: l.id, referent: nouveau, le: premier.le });
+    const qui = referent || nouveau || null;
+    const aMoiLui = qui ? aMoi(qui) : false;
+    return {
+      ...l,
+      ...(aMoiLui ? { fiches: l.fiches_equipe, fiches_mois: l.fiches_mois_equipe, dernier_envoi: l.dernier_envoi || dernier_envoi_equipe } : {}),
+      mes: aMoiLui && l.fiches_equipe > 0,
+      prospecte: aMoiLui && l.fiches_equipe === 0 && l.appels_equipe > 0,
+      // Qui le suit, pour voir d'un coup d'œil une erreur : une adresse de l'équipe, ou rien (à personne).
+      suivi_par: deLEquipeQui(qui),
+      resume: resumes.get(l.cle) || l.resume_appel || resumeSansIa({ ...l, villes_fiches, dernier_envoi_equipe }),
+      ref: l.cle || `mail:${l.id}`,
+    };
+  }).sort((x, y) => (y.mes - x.mes) || (y.prospecte - x.prospecte) || String(y.dernier_envoi || '').localeCompare(String(x.dernier_envoi || ''))
     || String(y.dernier_contact || '').localeCompare(String(x.dernier_contact || '')) || x.nom.localeCompare(y.nom, 'fr'));
   fichesMoi.sort((x, y) => String(y.jour).localeCompare(String(x.jour)));
-  return { agents, fiches_moi: fichesMoi };
+  return { agents, fiches_moi: fichesMoi, a_poser: aPoser };
 }
 
 export async function agentsDuDashboard({ user = null } = {}) {
@@ -351,7 +374,12 @@ export async function agentsDuDashboard({ user = null } = {}) {
   const { Meta } = await import('./db.js');
   let retires = new Set();
   try { retires = new Set(JSON.parse(Meta.get('agents_retires') || '[]')); } catch { /* liste illisible : rien de retiré */ }
-  const r = agentsDuCarnet({ fiches, appels, carnet, moi, resumes, retires });
+  const r = agentsDuCarnet({ fiches, appels, carnet, moi, resumes, retires, equipe: new Set(EQUIPE.map((m) => m.email)) });
+  // Le premier de l'équipe devient son référent pour de bon (18 déc. 2026, Jules) : écrit une fois, la page Relances le lit
+  // aussi (un référent de l'équipe y fait foi) ; « À qui est cet agent ? » le change à la main.
+  const maintenant = new Date().toISOString();
+  for (const x of r.a_poser) { try { Records.update('AgentImmo', x.id, { referent: x.referent, referent_le: maintenant, referent_par: 'premier_contact' }); } catch (e) { console.warn('[dashboard agents] référent :', e?.message || e); } }
+  delete r.a_poser;
   return { ok: true, ...r, fiches_total: r.fiches_moi.length, fiches_moi: r.fiches_moi.slice(0, 60), equipe: EQUIPE.map((m) => ({ prenom: m.prenom, email: m.email })) };
 }
 
@@ -435,7 +463,8 @@ export async function poserReferent({ ref, email = null, nom = null, agence = nu
   if (e && !EQUIPE.some((m) => m.email === e)) return { ok: false, error: "Cette personne n'est pas dans l'équipe." };
   const a = await ficheDuCarnet(ref, { nom, agence, ville });
   if (!a) return { ok: false, error: 'Agent introuvable.' };
-  Records.update('AgentImmo', a.id, { referent: e || null });
+  // « Personne », choisi à la main, reste à personne : le premier contact ne le reprend pas (18 déc. 2026).
+  Records.update('AgentImmo', a.id, { referent: e || null, a_personne: !e, referent_le: new Date().toISOString(), referent_par: 'main' });
   return { ok: true, ref: `agent:${a.id}` };
 }
 

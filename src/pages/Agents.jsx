@@ -132,7 +132,7 @@ const PAR_PAGE = 60;
 // Mes agents, Agents prospectés, Fiches au total ») : les agents de Twenty (GET /api/dashboard-equipe/agents), Mes agents
 // d'abord ; un clic ouvre la fiche de l'agent, ses fiches envoyées dans le Résumé.
 const CLE_VUE_AGENTS = "dashboard-agents-vue";
-const GRILLE_AGENTS = "minmax(200px,1.3fr) minmax(160px,1fr) 140px 80px 130px minmax(220px,2fr)";
+const GRILLE_AGENTS = "minmax(200px,1.3fr) minmax(160px,1fr) 140px 80px 130px 110px minmax(220px,2fr)";
 // Mes agents : une fiche reçue par moi (la Mémoire) ; prospectés : appelés par moi, sans fiche ; Tous : toute l'équipe.
 const FILTRES = [["mes", "Mes agents"], ["prospectes", "Agents prospectés"], ["tous", "Tous"]];
 const garde = (k) => (a) => k === "tous" || (k === "mes" ? a.mes : a.prospecte);
@@ -146,6 +146,8 @@ const dateCourte = (iso) => (iso ? new Date(iso).toLocaleDateString("fr-FR", { d
 // sur deux chiffres (01, 02… 09) ; par-dessus, « Résumé › » puis le résumé, à la taille des lignes de la colonne de droite.
 // Sans résumé, l'agence et la ville en gris.
 const deuxChiffres = (n) => String(n || 0).padStart(2, "0");
+// Qui le suit, d'après son adresse (« nora.l@klocka.immo » → « Nora ») ; rien : à personne (18 déc. 2026, Jules).
+const prenomSuivi = (e) => { const p = String(e || "").split("@")[0].split(".")[0]; return p ? p.charAt(0).toUpperCase() + p.slice(1) : null; };
 function CarteAgentDashboard({ a, onOuvrir, chiffre }) {
   const repli = [a.agence, a.ville].filter(Boolean).join(" · ");
   return (
@@ -153,6 +155,7 @@ function CarteAgentDashboard({ a, onOuvrir, chiffre }) {
       <span className="mb-2 flex min-w-0 items-baseline gap-2 px-1">
         <span className="truncate text-[15px] font-medium text-encre">{nomPropre(a.nom)}</span>
         {a.dernier_envoi && Date.now() - Date.parse(a.dernier_envoi) < 7 * 86400000 && <span className="flex-none text-[12.5px] text-pos">Nouvelle fiche</span>}
+        <span className="ml-auto flex-none text-[12.5px] text-brume" title={a.suivi_par ? `Suivi par ${prenomSuivi(a.suivi_par)}` : "Suivi par personne"}>{prenomSuivi(a.suivi_par) || "À personne"}</span>
       </span>
       <span className="relative flex h-[170px] w-full flex-col overflow-hidden rounded-[18px] bg-carte p-4 transition-colors duration-200 group-hover:bg-carte-survol">
         <Filigrane className="bottom-[-6px] left-1/2 -translate-x-1/2 text-[128px]" style={{ lineHeight: 0.8 }}>{deuxChiffres(chiffre)}</Filigrane>
@@ -213,9 +216,9 @@ function MenuAgent({ a, agents, equipe, className = "" }) {
             <button type="button" className={`${ligne} text-alerte`} style={{ background: "transparent" }} onClick={() => setOuvert("retirer")}>Retirer de la liste</button>
           </>}
           {ouvert === "qui" && <>
-            <span className="px-3 pb-1 pt-1 text-[12px] text-ardoise">Son analyste : il sera dans ses agents à lui seul.</span>
+            <span className="px-3 pb-1 pt-1 text-[12px] text-ardoise">Son analyste : il sera dans ses agents à lui seul, ses relances aussi.</span>
             {(equipe || []).map((m) => <button key={m.email} type="button" disabled={attente} className={ligne} style={{ background: "transparent" }} onClick={() => faire("referent", { ref: a.ref, email: m.email, ...infos }, `${nomPropre(a.nom)} est à ${m.prenom}`)}>{m.prenom}</button>)}
-            <button type="button" disabled={attente} className={`${ligne} text-ardoise`} style={{ background: "transparent" }} onClick={() => faire("referent", { ref: a.ref, email: null, ...infos }, "Plus de référent : il suit ses fiches")}>Personne (suivre ses fiches)</button>
+            <button type="button" disabled={attente} className={`${ligne} text-ardoise`} style={{ background: "transparent" }} onClick={() => faire("referent", { ref: a.ref, email: null, ...infos }, "Il n'est à personne de l'équipe")}>Personne</button>
           </>}
           {ouvert === "meme" && <>
             <span className="px-3 pb-1 pt-1 text-[12px] text-ardoise">L'autre fiche de la même personne : les deux n'en feront qu'une.</span>
@@ -242,21 +245,26 @@ function MenuAgent({ a, agents, equipe, className = "" }) {
   );
 }
 
-function ResumeAgents({ agents, fiches }) {
-  const mes = agents.filter((a) => a.mes);
-  const ligne = (mot, valeur) => (
-    <span className="flex items-baseline justify-between gap-3 border-t border-trait py-2 text-[13.5px]">
-      <span className="text-ardoise">{mot}</span><span className="tabular-nums text-encre">{valeur}</span>
+/**
+ * Les chiffres en tête de la colonne, au dessin de ceux des clients (Portefeuille, 18 déc. 2026, Jules : « plus le
+ * résumé ; les chiffres comme dans la partie client ») : les agents du filtre choisi, leurs fiches du mois, toutes leurs
+ * fiches. Sans carte derrière, un trait fin entre les chiffres.
+ */
+function ChiffresAgents({ agents, tous }) {
+  const somme = (k) => agents.reduce((t, a) => t + (a[k] || 0), 0);
+  const fiches = somme(tous ? "fiches_equipe" : "fiches");
+  const duMois = somme(tous ? "fiches_mois_equipe" : "fiches_mois");
+  const chiffre = (valeur, mot) => (
+    <span className="flex flex-none flex-col items-center gap-1 px-5 text-center">
+      <span className="whitespace-nowrap text-[28px] font-medium tabular-nums leading-[1.1] tracking-[-0.01em] text-encre">{valeur}</span>
+      <span className="whitespace-nowrap text-[13px] text-ardoise">{mot}</span>
     </span>
   );
   return (
-    <div className="flex flex-col rounded-[18px] bg-carte p-4">
-      <TitreCarte>Résumé</TitreCarte>
-      <span className="mt-2 flex flex-col [&>span:first-child]:border-t-0">
-        {ligne("Mes agents", mes.length)}
-        {ligne("Agents prospectés", agents.filter((a) => a.prospecte).length)}
-        {ligne("Fiches au total", fiches)}
-      </span>
+    <div className="flex justify-center divide-x divide-trait py-1">
+      {chiffre(agents.length, agents.length > 1 ? "agents" : "agent")}
+      {chiffre(duMois ? `+${duMois}` : "0", "fiches ce mois-ci")}
+      {chiffre(fiches, fiches > 1 ? "fiches au total" : "fiche au total")}
     </div>
   );
 }
@@ -386,9 +394,9 @@ function VueAgents({ alignerSur, entete }) {
             </div>
           ) : (
             <div key={`tableau-${filtre}`} className="k-doux overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              <div style={{ minWidth: 960 }}>
+              <div style={{ minWidth: 1080 }}>
                 <div className="grid items-center gap-5 py-2.5 pl-3 text-[15px] text-ardoise" style={{ gridTemplateColumns: GRILLE_AGENTS }}>
-                  <span>Agent</span><span>Agence</span><span>Ville</span><span className="text-right">Fiches</span><span>Dernière fiche</span><span>Résumé</span>
+                  <span>Agent</span><span>Agence</span><span>Ville</span><span className="text-right">Fiches</span><span>Dernière fiche</span><span>Suivi par</span><span>Résumé</span>
                 </div>
                 {vues.map((a) => (
                   <div key={a.ref || a.cle || a.id} role="button" tabIndex={0} onClick={() => ouvrir(a)} onKeyDown={(e) => { if (e.key === "Enter") ouvrir(a); }} className="group/agent mt-2 grid cursor-pointer items-center gap-5 rounded-[16px] bg-ligne py-3 pl-3 pr-3 text-[15px] leading-[22px] text-encre transition-colors hover:bg-ligne-survol"
@@ -398,6 +406,7 @@ function VueAgents({ alignerSur, entete }) {
                     <span className="min-w-0 truncate text-ardoise">{a.ville || ""}</span>
                     <span className="text-right tabular-nums">{(filtre === "tous" ? a.fiches_equipe : a.fiches) || ""}</span>
                     <span className="whitespace-nowrap text-ardoise">{dateCourte(a.dernier_envoi)}</span>
+                    <span className={`whitespace-nowrap ${a.suivi_par ? "text-encre" : "text-brume"}`}>{prenomSuivi(a.suivi_par) || "À personne"}</span>
                     <span className="flex min-w-0 items-center gap-2"><span className="min-w-0 flex-1 truncate text-[14px] text-ardoise" title={a.resume || ""}>{a.resume || ""}</span>
                       <MenuAgent a={a} agents={agents} equipe={data?.equipe} className="relative flex-none" /></span>
                   </div>
@@ -413,7 +422,7 @@ function VueAgents({ alignerSur, entete }) {
       </section>
       {panneau && (
         <ColonneCollante alignerSur={alignerSur}>
-          <ResumeAgents agents={agents} fiches={data?.fiches_total ?? fichesMoi.length} />
+          <ChiffresAgents agents={agents.filter(garde(filtre))} tous={filtre === "tous"} />
           <DernieresFiches fiches={fichesMoi} onOuvrir={ouvrir} />
           <SemaineAgents fiches={fichesMoi} />
         </ColonneCollante>

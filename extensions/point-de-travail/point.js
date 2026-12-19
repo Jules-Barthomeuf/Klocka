@@ -3,7 +3,7 @@
 // rouge : distraction ou pause, gris : mode coupé) et on ajoute le temps au bon compteur. Une distraction confirmée
 // envoie une notification. Tout reste dans le stockage de l'extension : rien ne part sur un serveur.
 import {
-  avancer, classer, cleDuJour, lireContexte, jourVide, motif, lireVue, regardeLEcran, cadreDuRegard,
+  avancer, classer, cleDuJour, lireContexte, jourVide, motif, lireVue, regardeLEcran, cadreDuRegard, departDepuis,
   INACTIF_SECONDES, SITES_DEFAUT, APPS_DEFAUT, DISTRACTION_MIN_MS,
 } from "./presence.js";
 
@@ -148,7 +148,7 @@ async function unPas() {
   const vue = cameraVoulue ? lireVue({ ...vu, t }) : null;
   const etat = classer({ mode, contexte, inactivite, vue });
   // Un pas d'hier ne s'écrit pas dans aujourd'hui : le temps d'avant minuit reste à hier (au pas près).
-  const res = avancer({ suivi, jours: { [cle]: jour }, etat, quoi: motif({ etat, contexte, inactivite, vue }), t, vue });
+  const res = avancer({ suivi, jours: { [cle]: jour }, etat, quoi: motif({ etat, contexte, inactivite, vue }), t, vue, parti: departDepuis({ etat, vue, contexte }) });
   await api.storage.local.set({
     presence_suivi: res.suivi,
     [CLE_JOUR(cle)]: res.jours[cle],

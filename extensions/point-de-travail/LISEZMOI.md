@@ -16,7 +16,8 @@ bas les listes de sites et d'apps (une par ligne).
   ouvert pour que le temps soit compté.
 - La caméra (18 déc. 2026) : `hote/regard` (Swift, Vision d'Apple, sur le Mac, aucune image gardée ni envoyée)
   regarde 2 à 3 fois par seconde s'il y a un visage devant l'écran et où pointe la tête. Ne pas regarder l'écran plus
-  de 30 s, ou ne plus être devant, c'est la pause ; regarder l'écran sans toucher le clavier (lire), c'est du travail.
+  de 30 s, ou ne plus être devant depuis 10 s, c'est la pause, et le temps depuis le départ repasse du travail à la
+  pause (on ne travaillait plus) ; regarder l'écran sans toucher le clavier (lire), c'est du travail.
   En visio, regarder ses notes reste du travail, partir non. La fenêtre donne le pourcentage du jour : sur le temps
   devant l'ordi, la part au travail les yeux sur l'écran. « Régler le regard » : 8 s à balayer l'écran des yeux, qui
   fixent ce qui compte comme « l'écran » (sans réglage, seule la présence compte). Interrupteur pour couper la caméra ;

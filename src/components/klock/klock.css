@@ -25,6 +25,13 @@
   --k-z: #A6ABF2;
 }
 .klock svg { display: block; overflow: visible; }
+/* En sombre, le rond foncé des yeux grossi pour peser comme l'œil noir du mode clair (18 déc. 2026, Jules) ; 9 (« plus encore »). */
+.klock[data-theme="sombre"] .k-pup { r: 9px; }
+.klock[data-theme="sombre"] .k-lentille .k-pup { r: 16px; }
+/* L'œil grossi dans les deux thèmes (18 déc. 2026, Jules : « idem pour le clair ») : 19,5 au lieu de 14, assez pour
+   que le rond foncé du sombre y reste quand Klock regarde de côté ; le reflet blanc du clair ne change pas. */
+.klock .k-oeil > circle:not(.k-pup) { r: 19.5px; }
+.klock .k-lentille .k-oeil > circle:not(.k-pup) { r: 32px; }
 
 .klock .k-v { display: none; }
 .klock[data-action="ennui"] .k-v-ennui,

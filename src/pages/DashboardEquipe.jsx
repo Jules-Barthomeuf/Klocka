@@ -10,6 +10,7 @@ import { ReglagesParties, usePartiesCachees } from "@/components/ReglagesParties
 import { base44 } from "@/api/base44Client";
 import { createPageUrl } from "@/utils";
 import { ouvrirFiche } from "@/lib/fiche-dossier";
+import { avecGarde } from "@/lib/garde-navigateur";
 import { FicheDossierHote } from "@/components/fiche-dossier/FicheDossier";
 import { VueClients } from "@/pages/PlancheClients";
 import Ruche from "@/components/dashboard/Ruche";
@@ -73,7 +74,7 @@ function useSupprimerTransaction() {
   };
 }
 
-const useTransactions = () => useQuery({ queryKey: ["suivi-transactions", ""], queryFn: () => base44.request("GET", "/api/suivi-transactions"), staleTime: 60_000, retry: false });
+const useTransactions = () => useQuery({ queryKey: ["suivi-transactions", ""], ...avecGarde("transactions", () => base44.request("GET", "/api/suivi-transactions")), staleTime: 60_000, retry: false });
 
 /** Une fenêtre par-dessus la page, au dessin de la fiche d'une transaction ; Échap ou un clic à côté la ferme. */
 // `noir` : sur le fond de la page, sans verre (16 déc. 2026, Jules : « l'activité des clients, pas grise : noire »).
@@ -375,7 +376,7 @@ function enCoursGlissant(cartes, n = 30) {
 const cumule = (l) => { let t = 0; return l ? l.map((v) => (v == null ? null : (t += v))) : null; };
 /** Les deals d'une personne : ceux où l'un de ses noms (equipe.json du CRM) est dans « Suivi par ». */
 const sontAMoi = (cartes, noms) => { const n = new Set((noms || []).map(sansAccentsBas)); return cartes.filter((x) => (x.suivi_par || []).some((y) => n.has(sansAccentsBas(y)))); };
-const useChiffresEquipe = () => useQuery({ queryKey: ["dashboard-equipe-chiffres"], queryFn: () => base44.request("GET", "/api/dashboard-equipe/chiffres"), staleTime: 60_000 });
+const useChiffresEquipe = () => useQuery({ queryKey: ["dashboard-equipe-chiffres"], ...avecGarde("chiffres-equipe", () => base44.request("GET", "/api/dashboard-equipe/chiffres")), staleTime: 60_000 });
 
 /** Moi / Équipe, une fois pour toute la Vue d'ensemble (17 déc. 2026, Jules : « un moyen de changer, quelque part, pour voir
  * les stats de l'équipe ou les siennes ; ça vaut aussi pour les transactions »). */
@@ -537,7 +538,7 @@ function CarteClient({ c, onOuvrir }) {
 
 function NosClients() {
   const navigate = useNavigate();
-  const { data, isLoading } = useQuery({ queryKey: ["dashboard-equipe-clients"], queryFn: () => base44.request("GET", "/api/dashboard-equipe/clients"), staleTime: 60_000 });
+  const { data, isLoading } = useQuery({ queryKey: ["dashboard-equipe-clients"], ...avecGarde("clients-equipe", () => base44.request("GET", "/api/dashboard-equipe/clients")), staleTime: 60_000 });
   const clients = data?.clients || [];
   return (
     <section className="flex flex-col gap-3">

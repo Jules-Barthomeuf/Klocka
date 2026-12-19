@@ -9,6 +9,9 @@
 //   devant, c'est la pause ; regarder l'écran sans toucher le clavier (lire), c'est du travail. En visio, regarder
 //   ailleurs (prendre des notes) reste du travail, partir non. Le pourcentage du jour : sur le temps passé devant
 //   l'ordi, la part où il travaille les yeux sur l'écran.
+// - Même jour, Jules : « quand je ne suis plus devant la caméra, ça enlève le temps ». Personne devant depuis 10 s,
+//   c'est la pause ; et le temps écoulé depuis la dernière fois qu'il a été vu (ou qu'il regardait l'écran, pour les
+//   30 s ailleurs) repasse du travail à la pause : on n'a pas travaillé pendant qu'on partait.
 
 export const INACTIF_SECONDES = 180;
 // Au-delà, l'ordi dormait ou l'extension était arrêtée : le trou compte en pause, jamais en travail.
@@ -82,6 +85,7 @@ export function motif({ etat, contexte, inactivite = "active", vue = null }) {
 // --- La caméra -------------------------------------------------------------------------------------------------------
 // hote/regard (Vision d'Apple) envoie 2 à 3 mesures par seconde : { visage, lacet, tangage, yeux }.
 export const REGARD_MAX_MS = 30_000; // ne pas regarder l'écran plus de 30 s : plus au travail
+export const ABSENT_MS = 10_000; // plus personne devant la caméra depuis 10 s : parti
 export const REGARD_LISSAGE_MS = 1_500; // un clignement ou une mesure ratée ne compte pas
 export const REGARD_FRAIS_MS = 10_000; // plus de mesure depuis 10 s : caméra coupée ou muette, on fait sans
 const MARGE_CADRE = 0.06;
@@ -124,9 +128,44 @@ export function lireVue({ derniereMesure, dernierVisage, dernierRegard, t }) {
   return {
     visage: t - (dernierVisage || 0) <= REGARD_LISSAGE_MS,
     regard: t - (dernierRegard || 0) <= REGARD_LISSAGE_MS,
-    absent: t - (dernierVisage || 0) > REGARD_MAX_MS,
+    absent: t - (dernierVisage || 0) > ABSENT_MS,
     ailleurs: t - (dernierRegard || 0) > REGARD_MAX_MS,
+    vuA: dernierVisage || 0,
+    regardaitA: dernierRegard || 0,
   };
+}
+
+/** Une pause due à la caméra : depuis quand il était parti (vu pour la dernière fois, ou yeux sur l'écran), sinon null. */
+export function departDepuis({ etat, vue, contexte }) {
+  if (etat !== "pause" || !vue) return null;
+  if (vue.absent) return vue.vuA || null;
+  if (vue.ailleurs && !contexte?.visio) return vue.regardaitA || null;
+  return null;
+}
+
+/** Le travail entre `debut` et `fin` repasse en pause (« quoi »), totaux et segments compris. Modifie `jour`. */
+export function retirerTravail(jour, debut, fin, quoi) {
+  if (!(fin > debut)) return 0;
+  let retire = 0;
+  const segments = [];
+  for (const s of jour.segments) {
+    const a = Math.max(s.debut, debut), b = Math.min(s.fin, fin);
+    if (s.etat !== "travail" || b <= a) { segments.push(s); continue; }
+    if (s.debut < a) segments.push({ ...s, fin: a });
+    segments.push({ etat: "pause", quoi, debut: a, fin: b });
+    if (b < s.fin) segments.push({ ...s, debut: b });
+    retire += b - a;
+  }
+  // Deux pauses qui se touchent, avec la même raison, n'en font qu'une.
+  jour.segments = segments.reduce((l, s) => {
+    const d = l[l.length - 1];
+    if (d && d.etat === s.etat && d.quoi === s.quoi && d.fin === s.debut) d.fin = s.fin;
+    else l.push({ ...s });
+    return l;
+  }, []);
+  jour.travail -= retire;
+  jour.pause += retire;
+  return retire;
 }
 
 /** Le pourcentage du jour : part du temps devant l'ordi passée au travail les yeux sur l'écran. null sans mesure. */
@@ -151,7 +190,7 @@ export const jourVide = () => ({ travail: 0, distraction: 0, pause: 0, distracti
  * `vue` (caméra, ou null) est gardée dans le suivi : le temps écoulé va à « devant » et « concentre » d'après la vue d'avant.
  * Rend { suivi, jours, notifier }. Ne modifie pas ses entrées.
  */
-export function avancer({ suivi, jours, etat, quoi, t, vue = null }) {
+export function avancer({ suivi, jours, etat, quoi, t, vue = null, parti = null }) {
   const copie = { ...jours };
   const cle = cleDuJour(t);
   const jour = { ...(copie[cle] || jourVide()) };
@@ -174,6 +213,9 @@ export function avancer({ suivi, jours, etat, quoi, t, vue = null }) {
       }
     }
   }
+
+  // Il vient d'être vu parti (caméra) : le travail depuis son départ repasse en pause. `parti` = departDepuis(...).
+  if (parti && etat === "pause" && suivi?.etat === "travail") retirerTravail(jour, Math.max(parti, new Date(t).setHours(0, 0, 0, 0)), t, quoi);
 
   // La distraction attend 3 s avant d'être confirmée ; d'ici là, l'état reste celui d'avant.
   let notifier = false;

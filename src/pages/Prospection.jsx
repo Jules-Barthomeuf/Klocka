@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import FicheContact from "@/components/prospection/FicheContact";
-import TitresAgents from "@/components/prospection/TitresAgents";
+import OngletsRelation from "@/components/prospection/NavRelances";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { appelMicro } from "@/lib/appel-micro";
 import { usePanneauEpingle } from "@/components/dashboard/CadreEpingle";
@@ -1030,14 +1030,15 @@ function PageProspection() {
           appel ; les panneaux fixes et les fenêtres flottantes gardent leur taille. */}
       <header className={`k-entete mb-3.5 flex flex-col gap-3 ${apresAppel ? "hidden" : ""}`} style={{ zoom: ZOOM_PAGE }}>
         {/* Le menu des villes sur la ligne du titre (17 nov. 2026, Jules) : le mode appel s'y pose (#prospection-ville). */}
-        <LigneTitre className="relative flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2 md:pr-[112px]">
+        <LigneTitre className="relative flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2 border-b border-trait md:pr-[112px]">
           {/* Refonte « tableau de bord » (4 déc. 2026, maquette Klocka-page-prospection) : « Prospection » et « Relances »
               côte à côte au titre de page (.k-titre-page), la vue ouverte en blanc, l'autre en gris et cliquable ; en
               dégradé depuis le 6 déc. 2026, comme Dossiers / Projets (.k-titre-degrade). */}
           {/* Prospection, Relances, Tableau de bord (11 déc. 2026, Jules) : Relances mène à la page des relances du jour. */}
           {/* Les titres à leur taille, hors du zoom de la page (11 déc. 2026, Jules : « les titres de page toujours pareils ») :
               ceux de Relances ne sont pas zoomés. */}
-          <TitresAgents ici={courante || mesRelances ? "relances" : "prospection"} className="mr-1.5" style={{ zoom: 1 / ZOOM_PAGE }} />
+          {/* En onglets soulignés depuis le 19 déc. 2026 (Jules : version E de /PlancheOngletsRelation). */}
+          <OngletsRelation ici={courante || mesRelances ? "relances" : "prospection"} style={{ zoom: 1 / ZOOM_PAGE }} />
           {partie === "appels" && <div id="prospection-ville" className="flex min-w-0 flex-1 items-center" />}
           {/* Le micro (dicter une note à l'assistant) et Notes, comme l'en-tête de Dossiers (4 déc. 2026, maquette). */}
           <button type="button" onClick={appelMicro} aria-label="Dicter une note" title="Dicter une note à l'assistant" className="k-btn k-btn--verre k-btn--rond relative flex-none text-encre"><Mic className="h-[18px] w-[18px]" strokeWidth={1.7} /></button>

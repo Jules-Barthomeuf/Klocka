@@ -73,7 +73,7 @@ const NUMERIQUES = ["NUMBER", "CURRENCY", "DATE", "DATE_TIME", "RATING"];
 const SANS_NOM = { type: "TEXT" };
 // Le dessin du tableau (7 déc. 2026, Jules, sa maquette de la page Clients) : des noms de colonnes courts, les montants en
 // euros à droite, les choix en pastilles, la personne avec ses initiales et son mail sous son nom.
-const LIBELLES = { clients: { name: "Client", statutClient: "Statut", mandatSigne: "Mandat", fondPropre: "Fonds propres" } };
+const LIBELLES = { clients: { name: "Client", statutClient: "Statut", mandatSigne: "Mandat", fondPropre: "Fonds propres" }, agentImmobilier: { prochaineRelance: "Relance", fichesRecues: "Fiches" } };
 const EUROS = new Set(["prix", "loyer", "budget", "revenu", "fondPropre", "fondsPropre", "prixNegocie", "prixAffiche", "honoraires", "retrocession"]);
 const enEuros = (c) => c.type === "CURRENCY" || (c.type === "NUMBER" && EUROS.has(c.nom));
 const aDroite = (c) => c.type === "NUMBER" || c.type === "CURRENCY";
@@ -1021,6 +1021,11 @@ function Kanban({ objet, champ, fiches, liens, colonnes, onOuvrir, onChanger }) 
 // du Suivi : ses initiales et son nom, les choix de la vue (statut, mandat) en pastilles, quatre champs remplis de la vue
 // (libellé `ardoise`, valeur `encre`), les têtes de qui le suit. Un clic ouvre sa fiche du CRM, à droite, où tout se modifie.
 const EN_CARTES = new Set(["clients"]);
+// Les agents (19 déc. 2026, Jules : « un tableau comme dans l'analyse et le tableau en cartes ; juste les infos
+// essentielles, et on peut modifier ces valeurs sans avoir à cliquer sur la fiche ») : Tableau ou Cartes au choix (gardé
+// dans le navigateur), et seulement ces colonnes, chacune modifiable dans sa case ; le reste est dans la fiche (Détails).
+const ESSENTIELS_AGENTS = ["name", "entreprise", "ville", "telephone", "statut", "prochaineRelance", "fichesRecues"];
+const CARTES_AGENTS = ["entreprise", "ville", "telephone", "prochaineRelance", "fichesRecues"];
 // Même jour (Jules : « la tête de la personne en haut à gauche, un arc de cercle qui prend le coin ; un truc plus joli ;
 // juste en dessous le statut, puis revenu et fonds propres, et tu gardes qui le suit ») : un halo en quart de cercle dans
 // le coin, la tête ronde de 56 px dessus, le nom, le statut en pastille, revenus et fonds propres, les têtes de qui suit.
@@ -1036,14 +1041,14 @@ function TeteClient({ photo, nom }) {
   );
 }
 const CHAMPS_CARTE = { statut: ["statutClient", "statut"], montants: ["revenu", "fondPropre", "fondsPropre"] };
-function CartesFiches({ objet, fiches: brutes, liens, colonnes, onOuvrir }) {
+function CartesFiches({ objet, fiches: brutes, liens, colonnes, onOuvrir, champsCartes = null }) {
   const titre = objet.champs.find((x) => x.nom === objet.principal) || SANS_NOM;
   const champ = (nom) => objet.champs.find((c) => c.nom === nom);
   const statut = CHAMPS_CARTE.statut.map(champ).find(Boolean);
   const montants = CHAMPS_CARTE.montants.map(champ).filter(Boolean);
   const suiveurs = objet.champs.filter((c) => c.personnes);
   // Sans ces champs (un autre tableau), les colonnes de la vue.
-  const autres = statut || montants.length ? [] : colonnes.filter((c) => c.nom !== objet.principal && c.type !== "SELECT" && !c.personnes).slice(0, 3);
+  const autres = champsCartes ? champsCartes.map(champ).filter(Boolean) : statut || montants.length ? [] : colonnes.filter((c) => c.nom !== objet.principal && c.type !== "SELECT" && !c.personnes).slice(0, 3);
   // Ceux qui sont en recherche d'abord (11 déc. 2026, Jules : « voir directement ceux qui sont en recherche en haut de la
   // liste ») ; les autres gardent l'ordre de la vue.
   const enRecherche = (f) => !!statut && /recherche/i.test(`${f[statut.nom] ?? ""} ${affiche(statut, f[statut.nom]) ?? ""}`);
@@ -1394,6 +1399,8 @@ export default function CrmTwenty() {
   const ecrireLocal = (cle, v) => { try { localStorage.setItem(cle, JSON.stringify(v)); } catch { /* sans stockage */ } };
   const [espaceChoisi, setEspaceChoisi] = useState(() => lireLocal(`crm-espace-${ESPACE() || "equipe"}`, null));
   const [panneauReplie, setPanneauReplie] = useState(() => lireLocal("crm-panneau-replie", false));
+  const [dessinAgents, setDessinAgents] = useState(() => lireLocal("crm-agents-dessin", "tableau"));
+  const choisirDessinAgents = (d) => { setDessinAgents(d); ecrireLocal("crm-agents-dessin", d); };
   const [choixEspace, setChoixEspace] = useState(false);
   const [parametres, setParametres] = useState(false);
   const [glisse, setGlisse] = useState(null);
@@ -1490,7 +1497,8 @@ export default function CrmTwenty() {
       const r = await queryClient.fetchQuery({ queryKey: ["crm-klocka", singulier, id], queryFn: () => req("GET", `/api/crm/klocka/${singulier}/${id}`), staleTime: 5 * 60_000 });
       if (r?.fiche?.type && r.fiche.id) cle = `${r.fiche.type}:${r.fiche.id}`;
     } catch { /* la fiche de sa ligne du CRM */ }
-    ouvrirFiche(cle, { nom, crm: { objet: singulier, id, ...(singulier === "agence" ? { genre: ligne?.genre === "MANDATAIRE" ? "agent" : "agence" } : {}) } });
+    // Un agent s'ouvre sur son Résumé, comme dans Mes agents du Dashboard (19 déc. 2026, Jules : « une seule fiche pour tout »).
+    ouvrirFiche(cle, { nom, ...(singulier === "agentImmobilier" ? { onglet: "resume" } : {}), crm: { objet: singulier, id, ...(singulier === "agence" ? { genre: ligne?.genre === "MANDATAIRE" ? "agent" : "agence" } : {}) } });
   };
   const versCrm = () => { const k = klocka; setKlocka(null); if (k) aller({ t: k.singulier, v: null, f: k.twenty, ft: null }); };
   const kanban = vue?.kanban || null;
@@ -1675,7 +1683,8 @@ export default function CrmTwenty() {
   const champMail = colonnesVue.slice(1).find(estMail) || null;
   const personnes = !!objet?.champs.some((c) => estMail(c) || c.type === "PHONES");
   const colonnes = (() => {
-    const restent = colonnesVue.filter((c) => c.nom !== champGroupe?.nom && !(sansGroupes && c.nom === "groupe") && c !== champMail).map((c) => ({ ...c, court: LIBELLES[vrai(objet.singulier)]?.[c.nom] || (c.personnes ? "Suivi" : null) }));
+    const restent = colonnesVue.filter((c) => c.nom !== champGroupe?.nom && !(sansGroupes && c.nom === "groupe") && c !== champMail && (!sansGroupes || c.personnes || ESSENTIELS_AGENTS.includes(c.nom)))
+      .sort((a, b) => (sansGroupes ? ESSENTIELS_AGENTS.indexOf(a.nom) - ESSENTIELS_AGENTS.indexOf(b.nom) : 0)).map((c) => ({ ...c, court: LIBELLES[vrai(objet.singulier)]?.[c.nom] || (c.personnes ? "Suivi" : null) }));
     const spoc = restent.find((c, i) => i > 0 && c.personnes) || (champPersonne && !restent.some((c) => c.nom === champPersonne.nom) ? { ...champPersonne, court: "Suivi" } : null);
     if (!spoc || !restent.length) return restent;
     return [restent[0], spoc, ...restent.slice(1).filter((c) => c.nom !== spoc.nom)];
@@ -1717,7 +1726,9 @@ export default function CrmTwenty() {
   // Les réglages des colonnes de ce tableau (alignement, largeur) ; une colonne sans largeur partage la place qui reste.
   const reglagesTableau = reglagesColonnes[objet?.singulier] || {};
   const reglageDe = (c) => reglagesTableau[c.nom] || {};
-  const largeurDe = (c, i) => reglageDe(c).largeur || largeurDefaut(c, i === 0);
+  // Les agents tiennent dans la page (19 déc. 2026) : le nom et le suivi ont leur largeur, les autres colonnes partagent le reste.
+  const largeurAgent = (c, i) => (i === 0 ? 240 : c.personnes ? 64 : { fichesRecues: 90, telephone: 150, ville: 110 }[c.nom] || null);
+  const largeurDe = (c, i) => reglageDe(c).largeur || (sansGroupes ? largeurAgent(c, i) : largeurDefaut(c, i === 0));
   const alignementDefaut = (c) => (aDroite(c) ? "droite" : c.personnes ? "centre" : "gauche");
   const regler = (c, change) => {
     const r = { ...reglageDe(c), ...change };
@@ -1737,9 +1748,9 @@ export default function CrmTwenty() {
     poserColonnes.mutate(cols);
   };
   const retirerColonne = (c) => vue && poserColonnes.mutate((vue.colonnes || []).filter((n) => n !== c.nom));
-  const colonnesAjoutables = objet && vue ? objet.champs.filter((c) => !(vue.colonnes || []).includes(c.nom) && !masqueesTableau.has(c.nom)) : [];
+  const colonnesAjoutables = objet && vue && !sansGroupes ? objet.champs.filter((c) => !(vue.colonnes || []).includes(c.nom) && !masqueesTableau.has(c.nom)) : [];
   const toutesReglees = colonnes.length > 0 && colonnes.every((c) => reglageDe(c).largeur);
-  const largeurMini = 40 + colonnes.reduce((s, c, i) => s + largeurDe(c, i), 0) + (colonnesAjoutables.length > 0 && !objet?.local ? 40 : 0);
+  const largeurMini = 40 + colonnes.reduce((s, c, i) => s + (largeurDe(c, i) || 110), 0) + (colonnesAjoutables.length > 0 && !objet?.local ? 40 : 0);
   // Une ligne neuve naît avec ce que la vue demande (son groupe, « SPOC contient JulesB », un statut filtré) : sans cela, elle
   // disparaîtrait de la vue à la relecture.
   const departDe = (cleGroupe) => {
@@ -1773,9 +1784,9 @@ export default function CrmTwenty() {
       id: n.id || n.cle, neuve: n,
     }))];
   };
-  const enCartes = EN_CARTES.has(vrai(objet?.singulier));
+  const enCartes = EN_CARTES.has(vrai(objet?.singulier)) || (sansGroupes && dessinAgents === "cartes");
   const tableau = (lues, liensLus = liens, cleGroupe = null) => {
-    if (enCartes) return <CartesFiches objet={objet} fiches={lues} liens={liensLus} colonnes={colonnes} onOuvrir={(id) => { const x = lues.find((y) => y.id === id); ouvrirLigne(objet.singulier, id, x ? nomDeFiche(x) : null, x || null); }} />;
+    if (enCartes) return <CartesFiches objet={objet} fiches={lues} liens={liensLus} colonnes={colonnes} champsCartes={sansGroupes ? CARTES_AGENTS : null} onOuvrir={(id) => { const x = lues.find((y) => y.id === id); ouvrirLigne(objet.singulier, id, x ? nomDeFiche(x) : null, x || null); }} />;
     const lignes = avecNeuves(lues, cleGroupe);
     const cochables = lignes.filter((f) => !f.neuve || f.neuve.id);
     const toutCoche = cochables.length > 0 && cochables.every((f) => choisies.includes(f.id));
@@ -1796,8 +1807,8 @@ export default function CrmTwenty() {
           </th>
           {colonnes.map((c, i) => (
             <EnTeteColonne key={c.nom} c={c} premiere={i === 0} tri={triVu} reglage={reglageDe(c)} alignementDefaut={alignementDefaut(c)} onReglage={(change) => regler(c, change)}
-              onDeplacer={i > 0 && vue && !objet.local ? Object.assign((sens) => deplacerColonne(c, sens), { gauche: i > 1, droite: i < colonnes.length - 1 }) : null}
-              onRetirer={i > 0 && vue && !objet.local && c.nom !== champGroupe?.nom ? () => retirerColonne(c) : null}
+              onDeplacer={i > 0 && vue && !objet.local && !sansGroupes ? Object.assign((sens) => deplacerColonne(c, sens), { gauche: i > 1, droite: i < colonnes.length - 1 }) : null}
+              onRetirer={i > 0 && vue && !objet.local && !sansGroupes && c.nom !== champGroupe?.nom ? () => retirerColonne(c) : null}
               onTri={(sens) => setTri((t) => (sens ? { champ: c.nom, sens } : t?.champ === c.nom ? (t.sens === "asc" ? { champ: c.nom, sens: "desc" } : null) : { champ: c.nom, sens: "asc" }))} />
           ))}
           {toutesReglees && <th />}
@@ -2089,8 +2100,17 @@ export default function CrmTwenty() {
                   // Un tableau encore vide montre ses colonnes et son « + », même quand il se groupe.
                   : !champGroupe || !fiches.length ? (
                     <section className="mt-4">
-                      <h2 className="k-section-titre mb-2.5 flex items-center gap-2">{vue && vue !== vueDefaut ? vue.nom : objet.nom}<span className="font-sans text-[13px] font-normal tracking-normal tabular-nums text-ardoise">{(total || 0) + enPlus(neuves, fiches)}</span></h2>
-                      <div className="k-tableau-crm">{tableau(fiches, liens, premierGroupe)}</div>
+                      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-3">
+                        <h2 className="k-section-titre m-0 flex items-center gap-2">{vue && vue !== vueDefaut ? vue.nom : objet.nom}<span className="font-sans text-[13px] font-normal tracking-normal tabular-nums text-ardoise">{(total || 0) + enPlus(neuves, fiches)}</span></h2>
+                        {sansGroupes && (
+                          <div role="group" aria-label="Tableau ou cartes" className="flex items-center gap-1.5">
+                            {[["tableau", "Tableau"], ["cartes", "Cartes"]].map(([d, mot]) => (
+                              <button key={d} type="button" onClick={() => choisirDessinAgents(d)} aria-pressed={dessinAgents === d} className="k-pastille-ronde k-pastille-ronde--texte">{mot}</button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                      <div className="k-tableau-crm" data-dessin={sansGroupes && !enCartes ? "analyse" : undefined}>{tableau(fiches, liens, premierGroupe)}</div>
                     </section>
                   )
                   // Groupé : chaque groupe lit ses fiches à part, 50 par 50, avec son « Voir plus » (8 nov. 2026, Jules).

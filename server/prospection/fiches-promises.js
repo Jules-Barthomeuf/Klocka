@@ -28,6 +28,7 @@ const ENVOI = '(envoie|envoies|enverrai|enverrais|envoierai|vais (vous |te |lui 
 const OBJET = '(fiches?|dossiers?|biens?|annonces?|plaquettes?|photos|plans|baux|bail|locaux|local|murs|affaires?|opportunites?)';
 // Une phrase où c'est l'équipe qui envoie, ou l'agent qui demande un mail : jamais une promesse de sa part.
 const COTE_EQUIPE = /\b(presentation|criteres|notre activite|ce que (nous|klocka|on) (recherch|cherch)|ce qu on (recherch|cherch)|nos recherches|nos clients|vos criteres|envoyez moi|envoyez nous|m envoyer (un|vos|votre)|lui envoyer (un|nos|notre)|recevoir (un|nos|vos)|demande (un|qu on|a recevoir|d abord)|veut (d abord )?(un|recevoir)|souhaite (un|recevoir))\b/;
+const CONTACT = /\b(fiches? (de )?contact|carte de visite|ma carte|mes coordonnees|ses coordonnees|vos coordonnees)\b/;
 const PRENOMS = [...new Set([...EQUIPE.map((m) => normer(m.prenom || String(m.email || '').split(/[.@]/)[0])), 'paul', 'hugo', 'klocka'].filter(Boolean))];
 const EQUIPE_ENVOIE = new RegExp(`\\b(${PRENOMS.join('|')})\\b.{0,40}\\b(envoi|envoy|enverr|transmet|promis|propose|fera parvenir)`);
 
@@ -48,7 +49,8 @@ export function phrasePromesse(texte, { strict = false } = {}) {
   for (const p of phrases) {
     // Membre par membre (« elle a des fiches à m'envoyer, elle veut un mail » : la première moitié est une promesse).
     const membres = normer(p).split(/\s*[,:]\s*|\s+mais\s+/);
-    const tenue = membres.some((n) => !COTE_EQUIPE.test(n) && !EQUIPE_ENVOIE.test(n) && MOTIFS.some((m) => (!strict || m.strict) && m.re.test(n)));
+    // Sa fiche contact, sa carte ou ses coordonnées ne sont pas une fiche de bien (19 déc. 2026, Jules).
+    const tenue = membres.some((n) => !COTE_EQUIPE.test(n) && !EQUIPE_ENVOIE.test(n) && !CONTACT.test(n) && MOTIFS.some((m) => (!strict || m.strict) && m.re.test(n)));
     if (tenue) return p.length > 260 ? `${p.slice(0, 257)}…` : p;
   }
   return null;
@@ -79,6 +81,30 @@ export function promesseDe(x) {
   return null;
 }
 
+// « Peut-être » (19 déc. 2026, Jules : « il te dit "oui, j'ai peut-être des murs, envoyez-moi un mail et je vous envoie ce
+// que j'ai" ; on envoie le mail et au final on n'a rien : des cibles faciles ») : l'appel s'est fini sur « Veut d'abord un
+// mail », « À rappeler » ou « Autre », mais l'agent y dit en avoir, en avoir de temps en temps, ou aller regarder. Une
+// phrase de l'équipe (« Maxime a présenté… », « notre portefeuille d'investisseurs ») ne compte pas. Seulement dans la boîte
+// des fiches promises (`avecPeutEtre`) : la liste et la fiche de l'agent gardent leur règle.
+const EN_A = /\b(j en ai|on en a|nous en avons|j en rentre|on en rentre|de temps en temps|regulierement|ponctuel\w*|occasionnellement|parfois des (locaux|murs)|si un bien (correspondant )?rentre|il faut que je regarde|il faudrait que je regarde|je (vais )?regarde(r)? (ce que j|si j|dans)|va regarder|doit regarder|fai\w* le tour|quelques (dossiers|opportunites|biens|locaux|produits)|plusieurs (biens|locaux|dossiers)|a des dossiers|dispose de dossiers|connait quelqu un qui vend|fai\w* (de la vente de |des )murs|propose(r)? ses biens|ca nous arrive d en avoir|portefeuille(?! (de clients|d investisseurs?|d investissement|investisseurs?)))\b/;
+const PAS_LUI = /\b(clients?|acquereurs?|investisseurs?) (qui )?(cherch|recherch)|\bne connait pas\b/;
+const ISSUES_PEUT_ETRE = new Set(['veut_mail', 'autre', 'a_rappeler', 'interesse']);
+
+/** Pure : l'appel dit-il qu'il a peut-être quelque chose ? `{ genre: 'peut_etre', phrase }` ou null. */
+export function peutEtreDe(x) {
+  if (!x || !ISSUES_PEUT_ETRE.has(x.issue)) return null;
+  const c = x.citations && typeof x.citations === 'object' ? x.citations : {};
+  const equipe = new RegExp(`^(${PRENOMS.join('|')})\\b`);
+  for (const s of [...Object.values(c).filter((v) => typeof v === 'string'), x.resume, x.passe]) {
+    if (typeof s !== 'string') continue;
+    for (const p of s.split(/(?<=[.!?…;])\s+|\n+/)) {
+      const n = normer(p);
+      if (EN_A.test(n) && !equipe.test(n) && !PAS_LUI.test(n)) return { genre: 'peut_etre', phrase: p.trim().slice(0, 260) };
+    }
+  }
+  return null;
+}
+
 const reel = (x) => !x.essai && !x.essai_archive && !x.faux && !x.simulation && x.etat !== 'remplace' && !x.annule_le && x.le;
 const prenomMaj = (e) => { const p = String(prenomDe(e) || e || '').split(/[._@-]/)[0]; return p ? p.charAt(0).toUpperCase() + p.slice(1) : null; };
 
@@ -86,7 +112,7 @@ const prenomMaj = (e) => { const p = String(prenomDe(e) || e || '').split(/[._@-
  * Pure : la liste. `appels` : AppelAgent ; `carnet` : AgentImmo ; `fiches` : [{ jour, agent_email, agent_nom }] (la
  * Mémoire). Rend les agents dont la dernière promesse (ou marque d'intérêt) n'a été suivie d'aucune fiche.
  */
-export function fichesPromises({ appels = [], carnet = [], fiches = [], jour = new Date().toISOString().slice(0, 10) } = {}) {
+export function fichesPromises({ appels = [], carnet = [], fiches = [], jour = new Date().toISOString().slice(0, 10), avecPeutEtre = false } = {}) {
   const parId = new Map(carnet.map((a) => [a.id, a]));
   const parNom = new Map();
   for (const a of carnet) { const k = nomCle(a.nom); if (k && !parNom.has(k)) parNom.set(k, a); }
@@ -123,12 +149,12 @@ export function fichesPromises({ appels = [], carnet = [], fiches = [], jour = n
     const depuis = [];
     for (const x of les) {
       if (FERME.has(x.issue) || (derniere && derniere >= jourDe(x.le))) break;
-      const p = promesseDe(x);
+      const p = promesseDe(x) || (avecPeutEtre ? peutEtreDe(x) : null);
       if (p) depuis.push({ p, x });
     }
     if (!depuis.length) continue;
     // La phrase la plus récente où il promet ; sinon sa dernière marque d'intérêt.
-    const choisie = depuis.find((d) => d.p.genre === 'promis') || depuis[0];
+    const choisie = depuis.find((d) => d.p.genre === 'promis') || depuis.find((d) => d.p.genre === 'interesse') || depuis[0];
     const promesse = choisie.p;
     const appel = choisie.x;
     const le = jourDe(appel.le);
@@ -138,10 +164,15 @@ export function fichesPromises({ appels = [], carnet = [], fiches = [], jour = n
       telephone: (a?.telephones || [])[0] || null, genre: promesse.genre, phrase: promesse.phrase, issue: LIBELLE_ISSUE[appel.issue] || null,
       le, jours: Math.max(0, Math.round((Date.parse(`${jour}T12:00:00Z`) - Date.parse(`${le}T12:00:00Z`)) / 86400000)),
       par: prenomMaj(appel.par), derniere_fiche: derniere, dernier_appel: jourDe(les[0].le), appels: les.length,
+      appel_id: appel.id || null,
     });
   }
-  lignes.sort((x, y) => (x.genre === y.genre ? 0 : x.genre === 'promis' ? -1 : 1) || y.le.localeCompare(x.le) || x.nom.localeCompare(y.nom, 'fr'));
-  return { promis: lignes.filter((l) => l.genre === 'promis').length, interesses: lignes.filter((l) => l.genre === 'interesse').length, lignes };
+  const rang = { promis: 0, interesse: 1, peut_etre: 2 };
+  lignes.sort((x, y) => (rang[x.genre] - rang[y.genre]) || y.le.localeCompare(x.le) || x.nom.localeCompare(y.nom, 'fr'));
+  return {
+    promis: lignes.filter((l) => l.genre === 'promis').length, interesses: lignes.filter((l) => l.genre === 'interesse').length,
+    ...(avecPeutEtre ? { peut_etre: lignes.filter((l) => l.genre === 'peut_etre').length } : {}), lignes,
+  };
 }
 
 /** La liste en direct, d'après la base. */

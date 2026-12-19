@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Search } from "lucide-react";
 import { base44 } from "@/api/base44Client";
+import { useCurrentUser } from "@/components/hooks/useCurrentUser";
 import { toast } from "@/components/ui/avis";
 import { kEuros as montant } from "@/lib/clients-commerces";
 
@@ -192,6 +193,15 @@ function PanneauPersonne({ p, fiches, maintenant, onFiche }) {
 
 function PanneauFiche({ f, personne, maintenant, exemple, onPersonne, onSupprimee }) {
   const queryClient = useQueryClient();
+  const moi = String(useCurrentUser().data?.email || "").toLowerCase();
+  // Prendre une fiche d'« Autres » pour soi, ou la rendre (19 déc. 2026, Jules : « on doit pouvoir claim des fiches »).
+  const prendre = useMutation({
+    mutationFn: (rendre) => base44.request("POST", `/api/memoire/${encodeURIComponent(f.id)}/prendre`, { body: { rendre } }),
+    onSuccess: (_r, rendre) => { queryClient.invalidateQueries({ queryKey: ["memoire"] }); queryClient.invalidateQueries({ queryKey: ["memoire-cercle"] }); toast.success(rendre ? "Fiche remise dans Autres" : "Fiche ajoutée à tes fiches"); },
+    onError: (e) => toast.error(e?.message || "Impossible"),
+  });
+  const peutPrendre = !exemple && f.qui === "autres" && !f.pris_par;
+  const peutRendre = !exemple && !!moi && f.pris_par === moi;
   const [confirmer, setConfirmer] = useState(false);
   const supprimer = useMutation({
     mutationFn: () => base44.request("DELETE", `/api/memoire/${encodeURIComponent(f.id)}`),
@@ -223,6 +233,8 @@ function PanneauFiche({ f, personne, maintenant, exemple, onPersonne, onSupprime
       <div className="flex flex-wrap items-center gap-2">
         {f.url && <a href={f.url} target="_blank" rel="noreferrer" className={BOUTON}>Fiche</a>}
         {f.deal_id && f.statut === "dossier" && <Link to={`/Dossiers?dossier=${encodeURIComponent(f.deal_id)}`} className={BOUTON}>Dossier</Link>}
+        {peutPrendre && <button type="button" disabled={prendre.isPending} onClick={() => prendre.mutate(false)} className={`${BOUTON} disabled:opacity-50`}>C'est la mienne</button>}
+        {peutRendre && <button type="button" disabled={prendre.isPending} onClick={() => prendre.mutate(true)} className={`${BOUTON} disabled:opacity-50`}>Rendre</button>}
         <span className="flex-1" />
         {exemple ? null : confirmer ? (
           <span className="inline-flex items-center gap-3">

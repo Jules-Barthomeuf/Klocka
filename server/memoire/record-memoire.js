@@ -48,6 +48,9 @@ export function quiDuBien(b, { mails = new Map(), deals = new Map(), estEquipe =
   const mail = b.mail_recu_id ? mails.get(b.mail_recu_id) : null;
   const deDuMail = mail && estEquipe(min(mail.de_email)) ? min(mail.de_email) : null;
   const boite = min(b.compte || mail?.compte);
+  // Prise depuis « Autres » de la Mémoire (19 déc. 2026, Jules : « on doit pouvoir claim des fiches, ça va dans nos
+  // fiches ») : celui qui l'a prise l'emporte sur toute autre règle, partout où l'on compte.
+  if (b.pris_par) return min(b.pris_par);
   if (b.origine === 'transfert' || b.origine === 'whatsapp') return min(b.par) || deDuMail || null;
   if (b.origine === 'scraper' || b.origine === 'veille') {
     // Lu dans la boîte commune : c'est le collègue qui l'y a transféré ; lu dans une boîte personnelle : son titulaire.

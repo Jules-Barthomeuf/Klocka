@@ -10,6 +10,7 @@ import { fondre } from '../fiche-dossier/une-cle.js';
 import { ceder } from '../priorite.js';
 
 const AGENTS = 'agentImmobilierListe';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CLIENTS = 'clientsListe';
 const bas = (t) => String(t || '').trim().toLowerCase();
 const norm = (t) => bas(t).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -128,6 +129,12 @@ const RECHERCHE_AGENT_MS = 7 * 86400000;
 export async function relierAgentAuCrm(agentId, { requete = null, maintenant = Date.now() } = {}) {
   const a = Records.get('AgentImmo', String(agentId || ''));
   if (!a || a.twenty_id) return a?.twenty_id || null;
+  // La ligne qu'un appel a écrite (monday_ligne_id, un id de Twenty depuis la bascule) passe avant toute recherche.
+  if (UUID.test(String(a.monday_ligne_id || ''))) {
+    const lire = requete ? null : (await import('../twenty.js')).lire;
+    const t = lire ? await lire(AGENTS, a.monday_ligne_id).catch(() => null) : null;
+    if (t?.id && !t.deletedAt) { retenirNomCrm('AgentImmo', a, t); return t.id; }
+  }
   const mails = [...new Set((a.emails || []).map(bas).filter(Boolean))].slice(0, 10);
   if (!mails.length) return null;
   if (a.twenty_cherche_le && maintenant - new Date(a.twenty_cherche_le).getTime() < RECHERCHE_AGENT_MS) return null;
@@ -249,6 +256,10 @@ export async function mettreAgentAuCrm(agentId, { T = null } = {}) {
   if (a.twenty_id) return { ok: true, twenty_id: a.twenty_id, cle: cleDe(a.twenty_id), cree: false };
   const tw = T || (await import('../twenty.js'));
   if (!tw.twentyConfigure()) return { ok: false, status: 503, error: 'Twenty n’est pas joignable.' };
+  if (UUID.test(String(a.monday_ligne_id || ''))) {
+    const x = tw.lire ? await tw.lire(AGENTS, a.monday_ligne_id).catch(() => null) : null;
+    if (x?.id && !x.deletedAt) { retenirNomCrm('AgentImmo', a, x); return { ok: true, twenty_id: x.id, cle: cleDe(x.id), cree: false }; }
+  }
   const mails = [...new Set((a.emails || []).map(bas).filter(Boolean))];
   const nomEntier = String(a.nom_crm || a.nom || [a.prenom, a.nom_famille].filter(Boolean).join(' ')).replace(/\s+/g, ' ').trim();
   const nomVrai = nomEntier && !nomEntier.includes('@') ? nomEntier : '';

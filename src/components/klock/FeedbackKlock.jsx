@@ -19,7 +19,7 @@ const QUESTIONS_MAX = 2;
 const pageAvant = () => { try { return sessionStorage.getItem("klocka-page-avant-feedback"); } catch { return null; } };
 
 // Le thème de l'app (attribut data-theme de <html>, posé par personnalisation.js), suivi s'il change.
-function useThemeApp() {
+export function useThemeApp() {
   const lire = () => (document.documentElement.getAttribute("data-theme") === "clair" ? "clair" : "sombre");
   const [theme, setTheme] = useState(lire);
   useEffect(() => {
@@ -32,7 +32,8 @@ function useThemeApp() {
 
 // Un peu dézoomé (18 déc. 2026, Jules : « c'est trop zoomé ») : 240 px au lieu de 300, 200 sur un petit écran ; la marge
 // basse garde le rapport de la spec (−38 pour 300).
-function useTaille() {
+// En fenêtre, depuis le petit Klock du coin (19 déc. 2026, Jules) : 170 px, la marge au même rapport.
+function useTaille(compact) {
   const petit = () => window.matchMedia("(max-width: 640px)").matches;
   const [p, setP] = useState(petit);
   useEffect(() => {
@@ -41,16 +42,17 @@ function useTaille() {
     m.addEventListener("change", f);
     return () => m.removeEventListener("change", f);
   }, []);
+  if (compact) return { taille: 170, marge: -21 };
   return p ? { taille: 200, marge: -25 } : { taille: 240, marge: -30 };
 }
 
 const BOUTON = "k-btn !h-11 !rounded-full !px-5 !text-[14.5px] font-medium";
 
-export default function FeedbackKlock({ onEnvoye }) {
+export default function FeedbackKlock({ onEnvoye, compact = false }) {
   const user = useUser();
   const klock = useKlock();
   const theme = useThemeApp();
-  const { taille, marge } = useTaille();
+  const { taille, marge } = useTaille(compact);
   const [texte, setTexte] = useState("");
   const [reponse, setReponse] = useState("");
   const [curseur, setCurseur] = useState(null);

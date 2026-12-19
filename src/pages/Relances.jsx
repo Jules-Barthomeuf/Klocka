@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronLeft, ChevronRight, Loader2, Mail, MoreHorizontal, Phone, Search } from "lucide-react";
+import { ArrowRight, Check, ChevronLeft, ChevronRight, Loader2, Mail, MoreHorizontal, Pencil, Phone, Search, Send } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { createPageUrl } from "@/utils";
@@ -8,15 +9,19 @@ import { toast } from "@/components/ui/avis";
 import NouveauxAgents from "@/components/prospection/NouveauxAgents";
 import { FicheDossierHote } from "@/components/fiche-dossier/FicheDossier";
 import { ouvrirFiche } from "@/lib/fiche-dossier";
-import ModeAppel from "@/components/prospection/ModeAppel";
-import { ModeAppelUnique } from "@/components/prospection/FileRelances";
+import ModeAppel, { EnteteAgence, MenuPlus, PASTILLE_AGENCE } from "@/components/prospection/ModeAppel";
+import ActionRonde from "@/components/prospection/ActionRonde";
+import { ModeAppelUnique, lacher, prendre } from "@/components/prospection/FileRelances";
+import { BlocsResume, FriseHistorique, TeteResumeHisto, ligneColonne } from "@/components/prospection/JourneeAppel";
 import { accoladesRestantes, remplirModele, variablesRelance } from "../../server/prospection/modele-relance.js";
 import AccoladesAFinir from "@/components/prospection/AccoladesAFinir";
 import SesDerniersMails from "@/components/prospection/SesDerniersMails";
 import { useAuth } from "@/lib/AuthContext";
 import BoutonPersonnaliserRelances, { useCanevas } from "@/components/prospection/PersonnaliserRelances";
 import { EQUIPE, prenomDe } from "../../server/prospection/equipe.js";
-import OngletsRelation from "@/components/prospection/NavRelances";
+import OngletsRelation, { LIGNE_RELATION } from "@/components/prospection/NavRelances";
+import BoutonPasser from "@/components/prospection/PasserRelance";
+import { filtrerLaFile } from "../../server/prospection/file-relances-regles.js";
 
 // L'onglet Relances (10 déc. 2026, refait le 11 déc., Jules ; Aujourd'hui en boîte de réception le 13 déc., voir plus bas) :
 //   - Vue d'ensemble : le mois en calendrier (version A de la planche), chaque jour avec ses relances par couleur et les
@@ -628,12 +633,23 @@ function useEtroit() {
   return etroit;
 }
 
-function Aujourdhui() {
+/** Une relance ouverte depuis la vue d'ensemble : sa ligne vient à l'écran dans la liste, une fois les données lues. */
+function useLigneAuDepart(depart, pret) {
+  const fait = React.useRef(false);
+  useEffect(() => {
+    if (!depart || !pret || fait.current) return;
+    fait.current = true;
+    requestAnimationFrame(() => document.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "nearest" }));
+  }, [depart, pret]);
+}
+
+function Aujourdhui({ depart = null }) {
   const queryClient = useQueryClient();
   const etroit = useEtroit();
   const { data, isLoading, error } = useQuery({ queryKey: ["relances-aujourdhui"], queryFn: () => base44.request("GET", "/api/prospection/relances/aujourdhui"), staleTime: 30_000, refetchInterval: 120_000 });
-  const [choisie, setChoisie] = useState(null);
+  const [choisie, setChoisie] = useState(depart);
   const [orphelins, setOrphelins] = useState(false);
+  useLigneAuDepart(depart, !!data);
   // L'appel lancé depuis la page : le mode appel d'aujourd'hui prend toute la largeur (11 déc. 2026, Jules : « exactement
   // le même layout que l'onglet Relances du mode appel »), puis on revient à la boîte.
   const [appel, setAppel] = useState(null);
@@ -887,18 +903,19 @@ function ChoixPromesses({ groupe, setGroupe, qui, setQui }) {
   );
 }
 
-function FichesPromises() {
+function FichesPromises({ depart = null }) {
   const etroit = useEtroit();
   const { user } = useAuth();
   const moi = EQUIPE.find((m) => m.email === String(user?.email || "").toLowerCase())?.prenom || null;
   const [groupe, setGroupe] = useState("tous");
   const [qui, setQui] = useState(null);
-  const [choisie, setChoisie] = useState(null);
+  const [choisie, setChoisie] = useState(depart);
   const { data, isLoading, error } = useQuery({
     queryKey: ["fiches-promises-boite"],
     queryFn: () => base44.request("GET", "/api/prospection/fiches-promises/boite"),
     refetchInterval: 120_000,
   });
+  useLigneAuDepart(depart, !!data);
   const toutes = data?.cartes || [];
   // Mes appels d'abord, quand j'en ai ; sinon toute l'équipe.
   const filtreQui = qui || "tous";
@@ -937,6 +954,405 @@ function FichesPromises() {
   );
 }
 
+/**
+ * La file des relances (19 déc. 2026, Jules : « on arrive sur l'écran Relances : soit l'écran d'appel à gauche, avec à
+ * droite Relances restantes et Historique ; soit, si ça commence par un mail, à gauche juste le mail, et à droite toujours
+ * Relances restantes et Historique »). Une seule file, appels et mails mêlés : les fiches promises de mes appels, puis
+ * les appels du jour (dans l'ordre du lot), puis les autres fiches promises, puis les mails du jour. Un appel s'ouvre dans
+ * le mode appel (la relance est prise, puis lâchée) ; un mail à sa place, au même endroit. Mêmes lectures que les vues.
+ */
+const mailsDuJour = (cartes = []) => cartes.flatMap((x) => (!x.appel ? [x] : x.mail ? [{ ...x, cle: `mail:${x.mail.id}`, appel: false, fait: false }] : []));
+
+function ListeDeLaFile({ file, ici, onOuvrir }) {
+  const fondu = { maskImage: "linear-gradient(#000 calc(100% - 36px), transparent)", WebkitMaskImage: "linear-gradient(#000 calc(100% - 36px), transparent)" };
+  return (
+    // Toute la hauteur de la colonne (19 déc. 2026, Jules : « toutes les relances restantes à droite ») : la liste défile
+    // dans la place qu'elle a, sans allonger la page.
+    <section className="relative flex min-h-0 flex-auto flex-col" aria-label="Relances restantes">
+      <div className="flex items-baseline justify-between gap-3 px-1 pb-3">
+        <h3 className="k-section-titre k-titre-degrade">Relances restantes</h3>
+        <span className="k-section-info tabular-nums">{file.length}</span>
+      </div>
+      <div className="relative min-h-[420px] flex-auto">
+      <div className="absolute inset-0 overflow-y-auto overscroll-contain pb-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={fondu}>
+        {file.length ? (
+          <ul className="m-0 list-none p-0">
+            {file.map((f, k) => {
+              const enCours = f.cle === ici;
+              const Icone = f.type === "appel" ? Phone : Mail;
+              const contenu = (
+                <>
+                  <span className="w-6 flex-none font-titre tabular-nums text-ardoise">{k + 1}</span>
+                  <Icone className="h-3.5 w-3.5 flex-none self-center text-brume" strokeWidth={1.8} />
+                  <span className="min-w-0 flex-1 truncate text-encre">{f.x.nom || f.x.agence || "Agent"}</span>
+                  {enCours ? <span className="flex-none text-[13px] text-ardoise">En cours</span> : f.type === "promesse" ? <span className="flex-none text-[12.5px] text-brume">fiche promise</span> : null}
+                </>
+              );
+              return (
+                <li key={f.cle} aria-current={enCours || undefined}>
+                  {enCours ? <div className={ligneColonne(k)}>{contenu}</div> : <button type="button" onClick={() => onOuvrir(f.cle)} className={ligneColonne(k)} style={TRANSPARENT}>{contenu}</button>}
+                </li>
+              );
+            })}
+          </ul>
+        ) : <p className="m-0 border-t border-divider px-3 py-2.5 text-[14px] text-ardoise">Toutes les relances du jour sont faites.</p>}
+      </div>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * La fenêtre du crayon, à droite de « Le mail » (19 déc. 2026, Jules : « une pop-up avec à droite le mail et à gauche les
+ * différents modèles qu'on a déjà enregistrés et les mails classiques »). À gauche, les mails classiques (le mail préparé,
+ * les modèles proposés de Personnaliser mes relances) puis nos modèles (ceux qu'on a créés) ; à droite, le mail tel qu'il
+ * partira, modifiable, et la réécriture en disant ce qu'on veut (Haiku, au clic). Rien ne change sur l'écran tant qu'on
+ * n'a pas cliqué « Utiliser ce mail ». Échap ou un clic sur le fond la ferme.
+ */
+function FenetreModeles({ classiques, siens, type, mailPour, depart, x, onUtiliser, onFermer }) {
+  const [k, setK] = useState(type);
+  const [m, setM] = useState(depart);
+  const [demande, setDemande] = useState("");
+  useEffect(() => {
+    const echap = (e) => { if (e.key === "Escape") onFermer(); };
+    document.addEventListener("keydown", echap);
+    const avant = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.removeEventListener("keydown", echap); document.body.style.overflow = avant; };
+  }, [onFermer]);
+  const reecrire = useMutation({
+    mutationFn: () => base44.request("POST", "/api/prospection/fiches-promises/reecrire", { body: { agent_id: x.agent_id, appel_id: x.appel_id || null, objet: m.objet, corps: m.corps, demande } }),
+    onSuccess: (r) => { setM({ ...m, objet: r.objet || m.objet, corps: r.corps }); setDemande(""); },
+    onError: (e) => toast.error(e?.message || "Le mail n'a pas pu être réécrit."),
+  });
+  const choisir = (cle) => { setK(cle); setM({ ...mailPour(cle), a: m.a }); };
+  const signe = /\{signature\}/.test(String(m.corps || ""));
+  const visible = String(m.corps || "").replace(/\s*\{signature\}\s*$/, "");
+  const champ = (c) => (e) => setM({ ...m, [c]: c === "corps" && signe ? `${e.target.value.replace(/\s+$/, "")}\n{signature}` : e.target.value });
+  const ligne = ([cle, mot]) => (
+    <button key={cle} type="button" onClick={() => choisir(cle)} disabled={reecrire.isPending} aria-pressed={k === cle}
+      className={`flex w-full items-center justify-between gap-3 rounded-[12px] px-3 py-2.5 text-left text-[15px] transition-colors disabled:opacity-40 ${k === cle ? "bg-relief text-encre" : "text-ardoise hover:bg-ctl hover:text-encre"}`} style={k === cle ? undefined : TRANSPARENT}>
+      <span className="min-w-0 truncate">{mot}</span>{k === cle && <Check className="h-4 w-4 flex-none" />}
+    </button>
+  );
+  return createPortal(
+    <div className="fixed inset-0 z-[80] grid place-items-center bg-black/55 p-4 duration-150 animate-in fade-in-0" onMouseDown={(e) => { if (e.target === e.currentTarget) onFermer(); }}>
+      <div role="dialog" aria-modal="true" aria-label="Modifier le mail"
+        className="grid h-[min(660px,90vh)] w-[min(1000px,96vw)] grid-cols-1 grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-[24px] border border-card-border bg-panel-solid shadow-[0_24px_60px_rgb(0_0_0/0.55)] md:grid-cols-[280px_minmax(0,1fr)] md:grid-rows-1">
+        <nav className="flex min-h-0 flex-col gap-1 overflow-y-auto border-trait p-3 max-md:max-h-[34vh] max-md:border-b md:border-r" aria-label="Les modèles">
+          <span className="px-3 pb-1 pt-2 text-[12px] text-ardoise">Mails classiques</span>
+          {classiques.map(ligne)}
+          <div className="mx-3 my-2 h-px bg-divider" />
+          <span className="px-3 pb-1 text-[12px] text-ardoise">Nos modèles</span>
+          {siens.length ? siens.map(ligne) : <p className="m-0 px-3 py-1 text-[13.5px] leading-5 text-brume">Aucun pour l'instant : on les crée dans Personnaliser mes relances.</p>}
+        </nav>
+        <section className="flex min-h-0 flex-col" aria-label="Le mail">
+          <div className="flex items-center justify-between gap-3 px-6 pb-1 pt-5">
+            <h3 className="k-section-titre m-0">Le mail</h3>
+            {reecrire.isPending && <span className="inline-flex items-center gap-1.5 text-[12.5px] text-ardoise"><Loader2 className="h-3.5 w-3.5 animate-spin" />Réécriture…</span>}
+          </div>
+          <div className="flex min-h-0 flex-auto flex-col overflow-y-auto px-6">
+            <label className="flex items-center gap-4 border-b border-trait py-3 text-[15px]"><span className="w-14 flex-none text-ardoise">À</span><input value={m.a} onChange={champ("a")} className="min-w-0 flex-1 border-0 bg-transparent p-0 text-encre outline-none max-md:text-[16px]" /></label>
+            <label className="flex items-center gap-4 border-b border-trait py-3 text-[15px]"><span className="w-14 flex-none text-ardoise">Objet</span><input value={m.objet} onChange={champ("objet")} className="min-w-0 flex-1 border-0 bg-transparent p-0 text-encre outline-none max-md:text-[16px]" /></label>
+            <textarea value={visible} onChange={champ("corps")} aria-label="Le texte du mail" disabled={reecrire.isPending}
+              className="mt-3 min-h-[200px] w-full flex-auto resize-none border-0 bg-transparent p-0 text-[15px] leading-[23px] text-encre outline-none max-md:text-[16px]" />
+            {signe && <span className="pb-2 pt-1 text-[12.5px] text-brume">+ ta signature</span>}
+          </div>
+          <div className="flex flex-col gap-3 border-t border-trait px-6 pb-5 pt-4">
+            <form onSubmit={(e) => { e.preventDefault(); if (demande.trim() && !reecrire.isPending) reecrire.mutate(); }} className="flex items-center gap-2">
+              <input value={demande} onChange={(e) => setDemande(e.target.value)} disabled={reecrire.isPending} aria-label="Ce que tu veux changer"
+                placeholder="Le réécrire : plus court, parle de son local…" className="h-10 min-w-0 flex-1 rounded-full border-0 bg-relief px-4 text-[14px] text-encre outline-none placeholder:text-brume max-md:text-[16px]" />
+              <button type="submit" disabled={!demande.trim() || reecrire.isPending} className="k-btn k-btn--secondaire inline-flex h-10 items-center gap-1.5 px-4 text-[13.5px] disabled:opacity-40">
+                {reecrire.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}Réécrire
+              </button>
+            </form>
+            <div className="flex items-center justify-end gap-2">
+              <button type="button" onClick={onFermer} className="inline-flex h-10 items-center rounded-full px-4 text-[14px] text-ardoise hover:text-encre" style={TRANSPARENT}>Annuler</button>
+              <button type="button" onClick={() => onUtiliser(k, m)} disabled={reecrire.isPending || !m.corps} className="k-btn k-btn--principal inline-flex h-10 items-center px-5 text-[14px] disabled:opacity-40">Utiliser ce mail</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+/**
+ * L'écran du mail dans la file (19 déc. 2026, Jules : version A de /PlancheMailRelance, « le plus possible comme le truc
+ * d'appel ») : la grande carte de l'appel (EnteteAgence) avec ses ronds, Envoyer à la place d'Appeler, Passer et Plus
+ * (écarter, ne plus le contacter) ; dessous, la carte Résumé IA, qui montre aussi l'historique, et le mail à la place des
+ * collaborateurs ; le crayon à droite de « Le mail » ouvre l'éditeur (nos modèles, la réécriture). À droite, seulement
+ * Relances restantes.
+ */
+function EcranMail({ item, rang, total, restantes, onFini, onPasserRaison }) {
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const canevas = useCanevas();
+  const x = item.x;
+  const promesse = item.type === "promesse";
+  const ap = x.appelant || {};
+  const brouillon = promesse
+    ? { a: x.mail?.a || x.email || "", objet: x.mail?.objet || "", corps: x.mail?.corps || "" }
+    : { id: x.mail?.id, a: x.mail?.a || x.email || "", objet: x.mail?.objet || "", corps: x.mail?.corps || "" };
+  const [t, setT] = useState(brouillon);
+  const [change, setChange] = useState(false);
+  const [type, setType] = useState("prepare");
+  const [vue, setVue] = useState("resume");
+  const [plus, setPlus] = useState(false);
+  const [passerOuvert, setPasserOuvert] = useState(false);
+  const [confirmerStop, setConfirmerStop] = useState(false);
+  const [editeur, setEditeur] = useState(false);
+  const fil = useQuery({ queryKey: ["relances-fil", x.agent_id], queryFn: () => base44.request("GET", `/api/prospection/relances/fil?agent=${encodeURIComponent(x.agent_id)}`), enabled: !!x.agent_id, retry: false });
+  const accolades = accoladesRestantes(t.objet, t.corps);
+  const finir = (mot) => { toast.success(mot); queryClient.invalidateQueries({ queryKey: ["relances-fil", x.agent_id] }); onFini(); };
+  const envoyer = useMutation({
+    mutationFn: async () => {
+      if (promesse) return base44.request("POST", "/api/prospection/fiches-promises/envoyer", { body: { agent_id: x.agent_id, appel_id: x.appel_id, a: t.a, objet: t.objet, corps: t.corps } });
+      if (change) await base44.request("POST", `/api/prospection/relances/mails/${t.id}`, { body: { a: t.a, objet: t.objet, corps: t.corps } });
+      return base44.request("POST", `/api/prospection/relances/mails/${t.id}/envoyer`);
+    },
+    onSuccess: () => finir(`Mail parti à ${t.a}`),
+    onError: (e) => toast.error(e?.message || "Le mail n'est pas parti."),
+  });
+  const ecarter = useMutation({
+    mutationFn: () => (promesse
+      ? base44.request("POST", "/api/prospection/fiches-promises/ecarter", { body: { agent_id: x.agent_id, appel_id: x.appel_id } })
+      : base44.request("POST", `/api/prospection/relances/mails/${t.id}/ignorer`)),
+    onSuccess: () => finir("Mail écarté"),
+    onError: (e) => toast.error(e?.message || "Le mail n'a pas été écarté."),
+  });
+  const stop = useMutation({
+    mutationFn: () => base44.request("POST", "/api/prospection/relances/ne-plus-contacter", { body: { agent_id: x.agent_id, mail_id: t.id || null } }),
+    onSuccess: () => { setConfirmerStop(false); finir(`${x.nom || "L'agent"} ne sera plus contacté`); },
+    onError: (e) => toast.error(e?.message || "Ce n'est pas enregistré."),
+  });
+  const occupe = envoyer.isPending || ecarter.isPending || stop.isPending;
+  const peutEnvoyer = !occupe && !!t.a && !!t.objet && !!t.corps && !accolades.length;
+  // Entrée envoie, P ouvre les raisons de passer, hors d'un champ ; rien tant que la fenêtre du crayon est ouverte.
+  useEffect(() => {
+    const clavier = (e) => {
+      if (editeur || dansUnChamp(e) || e.metaKey || e.ctrlKey || e.altKey || occupe) return;
+      if (e.key === "Enter") { e.preventDefault(); if (peutEnvoyer) envoyer.mutate(); }
+      if (e.key.toLowerCase() === "p") { e.preventDefault(); setPasserOuvert(true); }
+    };
+    window.addEventListener("keydown", clavier);
+    return () => window.removeEventListener("keydown", clavier);
+  }, [editeur, occupe, peutEnvoyer, t, change]);
+  // Les modèles (Personnaliser mes relances) : les proposés, gardés ou modifiés, sont les mails classiques avec le mail
+  // préparé ; ceux qu'on a créés sont « nos modèles ». Le choix et la réécriture se font dans la fenêtre du crayon.
+  const cleCanevas = (m) => m.id || `p:${m.cle}`;
+  const classiques = [["prepare", promesse ? "La fiche promise" : x.motif?.libelle || "Mail préparé"], ...canevas.filter((m) => m.propose || m.modifie).map((m) => [cleCanevas(m), m.nom])];
+  const siens = canevas.filter((m) => !m.propose && !m.modifie).map((m) => [cleCanevas(m), m.nom]);
+  const mailPour = (k) => {
+    if (k === "prepare") return brouillon;
+    const m = canevas.find((y) => cleCanevas(y) === k);
+    return m ? mailDuModele(m, x, brouillon, user?.full_name || "") : brouillon;
+  };
+  const utiliser = (k, m) => { setType(k); setT({ ...t, a: m.a, objet: m.objet, corps: m.corps }); setChange(true); setEditeur(false); };
+  // {signature} devient le nom de qui envoie (prospection/mails.js) : caché du texte, rappelé dessous.
+  const signe = /\{signature\}/.test(String(t.corps || ""));
+  const visible = String(t.corps || "").replace(/\s*\{signature\}\s*$/, "");
+  const champ = (k) => (e) => { setT({ ...t, [k]: k === "corps" && signe ? `${e.target.value.replace(/\s+$/, "")}\n{signature}` : e.target.value }); setChange(true); };
+
+  const blocs = promesse
+    ? [[`A promis une fiche${ap.qui ? ` à ${ap.qui}` : ""}${x.le ? ` le ${jourCourt(x.le)}` : ""}`.replace(/\.?$/, "."), x.phrase ? `« ${sansGuillemets(x.phrase)} »` : null],
+       ["Rien reçu depuis.", null]]
+    : [[x.raison || x.motif?.libelle || "Relance par mail.", null],
+       x.dernier_appel ? [`Dernier appel le ${jourCourt(x.dernier_appel.le)}`.replace(/\.?$/, "."), x.dernier_appel.resume || null] : ["Pas encore d'appel noté.", null]];
+  const prenom = String(x.nom || "").trim().split(/\s+/)[0] || "Lui";
+  const lignes = (fil.data?.fil || []).map((e) => ({
+    quand: e.le ? jourCourt(e.le) : null,
+    qui: e.type === "reponse" ? prenom : e.par,
+    quoi: e.type === "reponse" ? "mail reçu" : e.type === "fiche" ? "fiche" : e.type,
+    texte: [e.objet, e.texte].filter(Boolean).join("\n"),
+  }));
+  const choixPlus = [
+    ["Écarter ce mail", () => ecarter.mutate()],
+    x.agent_id ? ["Ne plus le contacter", () => setConfirmerStop(true), true] : null,
+  ].filter(Boolean);
+  const actions = (
+    <>
+      <ActionRonde icone={Send} mot="Envoyer" accent onClick={() => envoyer.mutate()} disabled={!peutEnvoyer} titre="Il part de ta boîte Gmail (Entrée)" />
+      <BoutonPasser onChoisir={onPasserRaison} disabled={occupe} ouvert={passerOuvert} setOuvert={setPasserOuvert} />
+      <div className="relative">
+        <ActionRonde icone={MoreHorizontal} mot="Plus" onClick={() => setPlus((v) => !v)} pressed={plus} />
+        {plus && <MenuPlus choix={choixPlus} onFermer={() => setPlus(false)} />}
+      </div>
+    </>
+  );
+  const ville = x.ville || null;
+  const agence = { id: x.agent_id || item.cle, titre: x.nom || x.agence, nom: x.agence || x.nom || "", ville };
+  const motif = promesse ? "Fiche promise" : x.motif?.libelle || null;
+  return (
+    <div className="grid grid-cols-1 items-stretch gap-x-5 gap-y-8 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="flex min-w-0 flex-col gap-8">
+        {/* Le numéro de la relance en filigrane, au milieu de la carte, sur deux chiffres : 01, 02… (19 déc. 2026, Jules : « il
+            manque un truc au milieu » ; « le chiffre vraiment au milieu, et 01, 02 »). */}
+        <EnteteAgence compacte a={agence} rang={{ n: rang, total, filigrane: String(rang).padStart(2, "0") }} sur={[`Relance ${rang} sur ${total}`, "Mail", ville].filter(Boolean).join(" · ")} actions={actions} sansPastilles dernierAppel={null}
+          pastillesFin={<>{motif && <span className={PASTILLE_AGENCE}>{motif}</span>}{t.a && <span className="select-all font-titre text-[18px] leading-9 text-ardoise">{t.a}</span>}</>}
+          />
+        {confirmerStop && (
+          <div className="-mt-4 flex flex-wrap items-center gap-2 px-1 text-[14px] text-ardoise">
+            Ne plus contacter {x.nom || "cet agent"} : ni relance, ni mail ensuite ?
+            <button type="button" onClick={() => stop.mutate()} disabled={occupe} className="inline-flex h-9 items-center rounded-full px-3 text-alerte" style={TRANSPARENT}>{stop.isPending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}Oui</button>
+            <button type="button" onClick={() => setConfirmerStop(false)} className="inline-flex h-9 items-center rounded-full px-3 hover:text-encre" style={TRANSPARENT}>Non</button>
+          </div>
+        )}
+        {/* La carte Résumé IA monte jusqu'au titre « Le mail » et descend jusqu'au bas de la carte du mail (19 déc. 2026,
+            Jules : « elle monte jusqu'en haut de le mail ; le bas aligné, pas le haut »). */}
+        <div className="grid grid-cols-1 items-stretch gap-x-4 gap-y-3 lg:grid-cols-[minmax(0,35fr)_minmax(0,65fr)] lg:grid-rows-[auto_1fr]">
+          <div className="relative flex items-center justify-between gap-3 px-1 lg:col-start-2 lg:row-start-1">
+            <h3 className="k-section-titre m-0">Le mail</h3>
+            <span className="flex items-center gap-3">
+              <span className="k-section-info">part de ta boîte Gmail</span>
+              <button type="button" onClick={() => setEditeur(true)} aria-haspopup="dialog" aria-label="Modifier le mail" title="Modifier le mail : nos modèles, ou dire ce qu'on veut changer"
+                className={`grid h-8 w-8 place-items-center rounded-full transition-colors ${editeur ? "bg-ctl text-encre" : "text-ardoise hover:bg-ctl hover:text-encre"}`} style={editeur ? undefined : TRANSPARENT}>
+                <Pencil className="h-4 w-4" strokeWidth={1.8} />
+              </button>
+            </span>
+            {editeur && (
+              <FenetreModeles classiques={classiques} siens={siens} type={type} mailPour={mailPour} depart={t} x={x}
+                onUtiliser={utiliser} onFermer={() => setEditeur(false)} />
+            )}
+          </div>
+          <section className="relative min-w-0 max-lg:order-last max-lg:min-h-[260px] lg:col-start-1 lg:row-span-2 lg:row-start-1" aria-label="Résumé IA">
+            <div className="k-card flex flex-col lg:absolute lg:inset-0">
+              <TeteResumeHisto vue={vue} setVue={setVue} nb={lignes.length} />
+              <div className="min-h-0 flex-auto overflow-y-auto overscroll-contain px-[22px] pb-5 pt-1 [scrollbar-width:none]">
+                {vue === "resume" ? <BlocsResume blocs={blocs} />
+                  : <>
+                    {fil.isLoading ? <p className="m-0 text-[14px] text-ardoise">Lecture de l'historique…</p> : <FriseHistorique lignes={lignes} />}
+                    {promesse && x.agent_id && <div className="border-t border-trait pt-3"><AppelsDeLaCarte agentId={x.agent_id} appelId={x.appel_id} /></div>}
+                  </>}
+              </div>
+            </div>
+          </section>
+          <section className="flex min-w-0 flex-col gap-3 lg:col-start-2 lg:row-start-2" aria-label="Le mail">
+            <div className="k-card relative flex flex-col px-[22px] pb-4 pt-2">
+              <label className="flex items-center gap-4 border-b border-trait py-3 text-[15px]"><span className="w-14 flex-none text-ardoise">À</span><input value={t.a} onChange={champ("a")} className="min-w-0 flex-1 border-0 bg-transparent p-0 text-encre outline-none max-md:text-[16px]" /></label>
+              <label className="flex items-center gap-4 border-b border-trait py-3 text-[15px]"><span className="w-14 flex-none text-ardoise">Objet</span><input value={t.objet} onChange={champ("objet")} className="min-w-0 flex-1 border-0 bg-transparent p-0 text-encre outline-none max-md:text-[16px]" /></label>
+              <textarea value={visible} onChange={champ("corps")} aria-label="Le texte du mail" rows={Math.min(20, Math.max(12, visible.split("\n").length + 2))}
+                className="mt-3 w-full resize-y border-0 bg-transparent p-0 text-[15px] leading-[23px] text-encre outline-none max-md:text-[16px]" />
+              {signe && <span className="pt-1 text-[12.5px] text-brume">+ ta signature</span>}
+            </div>
+            <AccoladesAFinir restantes={accolades} appel={x.dernier_appel} />
+          </section>
+        </div>
+      </div>
+      <aside className="flex min-w-0 flex-col gap-8">{restantes}</aside>
+    </div>
+  );
+}
+
+function FileDesRelances({ depart = null, onType = null, demande = null, onObjectif = null }) {
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const moi = EQUIPE.find((m) => m.email === String(user?.email || "").toLowerCase())?.prenom || null;
+  const jour = useQuery({ queryKey: ["relances-aujourdhui"], queryFn: () => base44.request("GET", "/api/prospection/relances/aujourdhui"), staleTime: 30_000, refetchInterval: 120_000 });
+  const boite = useQuery({ queryKey: ["fiches-promises-boite"], queryFn: () => base44.request("GET", "/api/prospection/fiches-promises/boite"), refetchInterval: 120_000 });
+  const [ici, setIci] = useState(depart ? `a:${depart}` : null);
+  const [courante, setCourante] = useState(null);
+  const [prise, setPrise] = useState(null);
+  // Ce qui est fait pendant la séance sort de la file tout de suite, sans attendre la relecture.
+  const [faites, setFaites] = useState(() => new Set());
+  const cartes = jour.data?.cartes || [];
+  const promesses = (boite.data?.cartes || []).filter((c) => !c.envoye_le && !c.ecarte_le).map((c) => ({ cle: `p:${c.cle}`, type: "promesse", x: c }));
+  // Les garde-fous (19 déc. 2026, Jules) : quand s'arrêter, une ligne par agent (la plus urgente : la file est dans
+  // l'ordre), pas d'agence qu'un collègue a touchée aujourd'hui, les « Passer » (server/prospection/file-relances-regles.js).
+  const brute = [
+    ...promesses.filter((f) => moi && f.x.appelant?.qui === moi),
+    ...cartes.filter((x) => x.appel && !x.fait).map((x) => ({ cle: `a:${x.cle}`, type: "appel", x })),
+    ...promesses.filter((f) => !moi || f.x.appelant?.qui !== moi),
+    ...mailsDuJour(cartes).filter((x) => !x.fait && x.mail).map((x) => ({ cle: `m:${x.cle}`, type: "mail", x })),
+  ];
+  const file = filtrerLaFile(brute, jour.data?.garde_fous, { jour: jour.data?.jour }).file.filter((f) => !faites.has(f.cle));
+  const item = file.find((f) => f.cle === ici) || file[0] || null;
+
+  const rafraichir = () => { for (const k of [["relances-aujourdhui"], ["mes-relances"], ["fiches-promises-boite"], ["relances-calendrier"]]) queryClient.invalidateQueries({ queryKey: k }); };
+  // Le menu de la tête (Appels, Mails) s'allume sur ce qu'il faut faire ; un clic va au prochain de ce genre.
+  const genre = item ? (item.type === "appel" ? "appel" : "mail") : null;
+  useEffect(() => { onType?.(genre); }, [genre]);
+  const objectif = jour.data?.objectif || null;
+  useEffect(() => { if (objectif) onObjectif?.(objectif); }, [objectif?.faites, objectif?.cible]);
+  // « Passer » avec sa raison : gardée, puis la suivante.
+  const passer = async (raison, jourChoisi = null) => {
+    if (!item) return;
+    try {
+      const r = await base44.request("POST", "/api/prospection/relances/passer", { body: {
+        cle_file: item.cle, cle: item.x.cle || null, type: item.type, agent_id: item.x.agent_id || null, motif: item.type === "promesse" ? "promesse" : item.x.motif?.cle || null,
+        raison, jour: jourChoisi, mail_id: item.type === "mail" ? item.x.mail?.id || null : null, appel_id: item.x.appel_id || null,
+      } });
+      toast.success(raison === "pas_maintenant" ? `Il revient le ${new Date(`${r.jusqu_au}T12:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}` : raison === "deja_envoye" ? "Notée comme déjà faite" : "Notée : mauvais agent");
+      suivante({ fait: true });
+    } catch (e) { toast.error(e?.message || "Ce n'est pas enregistré."); }
+  };
+  useEffect(() => {
+    if (!demande?.n || !file.length) return;
+    const i = Math.max(0, file.findIndex((f) => f.cle === item?.cle));
+    const tour = [...file.slice(i + 1), ...file.slice(0, i + 1)];
+    const cible = tour.find((f) => (f.type === "appel" ? "appel" : "mail") === demande.type);
+    if (cible) setIci(cible.cle);
+  }, [demande?.n]);
+  const suivante = ({ fait = false } = {}) => {
+    if (!item) return;
+    const i = file.findIndex((f) => f.cle === item.cle);
+    const prochaine = file[i + 1] || file.find((f) => f.cle !== item.cle) || null;
+    if (fait) setFaites((s) => new Set(s).add(item.cle));
+    setIci(prochaine?.cle || null);
+    rafraichir();
+  };
+
+  // Un appel : la relance est prise pour l'ouvrir dans le mode appel, et lâchée en passant à une autre.
+  const cleAppel = item?.type === "appel" ? item.x.cle : null;
+  useEffect(() => {
+    if (!cleAppel || courante?.cle === cleAppel) return undefined;
+    let fini = false;
+    setPrise(cleAppel);
+    (async () => {
+      if (courante) await lacher(courante.cle);
+      try {
+        const c = await prendre(item.x);
+        if (!fini) setCourante(c);
+      } catch {
+        // Ouverte par quelqu'un d'autre : la suivante.
+        if (!fini) { setCourante(null); setFaites((s) => new Set(s).add(`a:${cleAppel}`)); }
+      }
+    })();
+    return () => { fini = true; };
+  }, [cleAppel]);
+  const ref = React.useRef(null);
+  useEffect(() => { ref.current = courante; }, [courante]);
+  useEffect(() => () => { if (ref.current) lacher(ref.current.cle); }, []);
+  useEffect(() => {
+    if (!cleAppel && courante) { lacher(courante.cle); setCourante(null); }
+  }, [cleAppel]);
+
+  if (jour.isLoading || boite.isLoading) return <p className="py-10 text-center text-[14px] text-ardoise">Chargement des relances du jour…</p>;
+  if (jour.error && boite.error) return <p className="py-10 text-center text-[14px] text-ardoise">Les relances ne se chargent pas. Réessayez dans un instant.</p>;
+  const restantes = <ListeDeLaFile file={file} ici={item?.cle} onOuvrir={setIci} />;
+  if (!item) return <div className="mx-auto max-w-[420px] py-16 text-center text-[15px] text-ardoise">Toutes les relances du jour sont faites.</div>;
+
+  if (item.type === "appel") {
+    if (courante?.cle !== item.x.cle) return <p className="py-10 text-center text-[14px] text-ardoise">{prise ? "Ouverture de la relance…" : ""}</p>;
+    return (
+      <div className="k-cartes-carrees w-full duration-300 animate-in fade-in-0" style={{ zoom: 0.9 }}>
+        <ModeAppel key={courante.cle} relances relance={courante} restantes={restantes}
+          onSuivante={() => suivante({ fait: true })} onRetour={() => suivante()} onPasserRaison={passer}
+          onSupprimerRelance={async () => { await base44.request("POST", "/api/prospection/mes-relances/supprimer", { body: { cle: courante.cle } }).catch(() => {}); suivante({ fait: true }); }} />
+      </div>
+    );
+  }
+
+  // Un mail : à la place de l'écran d'appel, au même dessin (EcranMail) ; à droite la même colonne.
+  return (
+    <div className="k-cartes-carrees w-full duration-300 animate-in fade-in-0" style={{ zoom: 0.9 }}>
+      <EcranMail key={item.cle} item={item} rang={file.findIndex((f) => f.cle === item.cle) + 1} total={file.length} restantes={restantes}
+        onFini={() => suivante({ fait: true })} onPasserRaison={passer} />
+    </div>
+  );
+}
+
 export default function Relances() {
   // Relances (le travail du jour) ou Nouveaux, choisis par les titres de l'entrée « Agents ». Le calendrier (?vue=tableau)
   // est retiré le 17 déc. 2026 (Jules : « on s'en sert pas trop en vrai ») : à sa place, Nouveaux, les agents ajoutés
@@ -948,28 +1364,59 @@ export default function Relances() {
   // Deux modes en haut, Appels et Mails (13 déc. 2026, Jules : « on doit presque avoir deux modes ; le mode des appels,
   // c'est comme l'onglet Relances de la Prospection, le même layout avec l'historique ; les mails, c'est ce qu'on a
   // actuellement dans Relances ») ; ?mode=mails pour le second.
-  const mode = ["mails", "promesses"].includes(q.get("mode")) ? q.get("mode") : "appels";
+  // Depuis le 19 déc. 2026, /Relances ouvre la file des relances (FileDesRelances : appels et mails mêlés, l'écran
+  // d'appel ou le mail à gauche, Relances restantes et Historique à droite) ; ?cle=… (Relances restantes, « À faire »)
+  // l'ouvre sur cet appel. Les anciennes vues restent à ?mode=appels|mails|promesses.
+  const mode = ["appels", "mails", "promesses"].includes(q.get("mode")) ? q.get("mode") : "tout";
+  const cle = q.get("cle");
   const [courante, setCourante] = useState(null);
-  const changerMode = (m) => navigate(m === "appels" ? "/Relances" : `/Relances?mode=${m}`, { replace: true });
+  const versTout = () => navigate("/Relances");
+  const [genreIci, setGenreIci] = useState(null);
+  const [demande, setDemande] = useState({ type: null, n: 0 });
+  const aller = (type) => setDemande((d) => ({ type, n: d.n + 1 }));
+  // L'objectif du jour (19 déc. 2026, Jules : « cinq par jour ; une fois atteint, on peut continuer, ce n'est pas
+  // obligatoire ») : « 3 / 5 aujourd'hui » après Appels · Mails, puis « Objectif atteint », dit une fois en passant le cap.
+  const [objectif, setObjectif] = useState(null);
+  const avantObjectif = React.useRef(null);
+  useEffect(() => {
+    if (!objectif) return;
+    if (avantObjectif.current !== null && avantObjectif.current < objectif.cible && objectif.faites >= objectif.cible) toast.success(`Objectif du jour atteint : ${objectif.cible} relances. Tu peux continuer, rien ne t'y oblige.`);
+    avantObjectif.current = objectif.faites;
+  }, [objectif?.faites, objectif?.cible]);
+  const atteint = objectif && objectif.faites >= objectif.cible;
   return (
-    <div className="w-full px-5 pb-16 pt-5 md:px-8">
-      <div className="mb-8 flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-trait pt-2 md:pr-[72px]">
-        {/* Prospection et Relances en onglets, Appels, Mails, Fiches promises sur la même ligne (19 déc. 2026, Jules :
-            version E de /PlancheOngletsRelation). */}
-        <OngletsRelation ici={vue} mode={mode} onChoisir={changerMode} />
+    <div className="mx-auto w-full max-w-[1500px] px-5 pb-16 pt-[22px] md:px-8">
+      {/* La même tête que la Prospection (LIGNE_RELATION : 19 déc. 2026, Jules). */}
+      <div className={`k-entete mb-6 ${LIGNE_RELATION}`}>
+        {/* Prospection et Relances en onglets (19 déc. 2026, Jules : version E de /PlancheOngletsRelation). */}
+        <OngletsRelation ici={vue} retour={vue === "relances" && mode !== "tout" ? versTout : null}
+          modes={vue === "relances" && mode === "tout" ? [{ cle: "appel", mot: "Appels", actif: genreIci === "appel", onClick: () => aller("appel") }, { cle: "mail", mot: "Mails", actif: genreIci === "mail", onClick: () => aller("mail") }] : null}>
+          {vue === "relances" && mode === "tout" && objectif ? (
+            <span className="ml-5 whitespace-nowrap text-[14px] text-ardoise" title={`Objectif : ${objectif.cible} relances par jour ; on peut continuer après`}>
+              {atteint
+                ? <><Check className="mr-1.5 inline h-4 w-4 align-[-3px] text-encre" strokeWidth={2} /><span className="text-encre">Objectif atteint</span> · <span className="tabular-nums">{objectif.faites}</span> aujourd'hui</>
+                : <><span className="font-titre tabular-nums text-encre">{objectif.faites}</span> / {objectif.cible} aujourd'hui</>}
+            </span>
+          ) : null}
+        </OngletsRelation>
         {/* « Personnaliser mes relances », à gauche de la tête (13 déc. 2026, Jules), dans les deux modes. */}
-        {vue === "relances" && <BoutonPersonnaliserRelances className="mb-2 ml-auto" />}
-        {/* Le rond qui ouvre ou ferme la colonne de droite du mode appel s'y pose, comme dans la Prospection. */}
-        {vue === "relances" && mode === "appels" && <div id="prospection-droite" className="contents" />}
+        {vue === "relances" && (
+          <div className="ml-auto flex flex-none items-center gap-2.5 pl-2.5">
+            <BoutonPersonnaliserRelances />
+            {/* Le rond qui ouvre ou ferme la colonne de droite du mode appel s'y pose, comme dans la Prospection. */}
+            {(mode === "appels" || mode === "tout") && <div id="prospection-droite" className="contents" />}
+          </div>
+        )}
       </div>
       {vue === "nouveaux" && <NouveauxAgents />}
+      {vue === "relances" && mode === "tout" && <FileDesRelances key={cle || "file"} depart={cle} onType={setGenreIci} demande={demande} onObjectif={setObjectif} />}
       {vue === "relances" && mode === "appels" && (
-        <div className="k-cartes-carrees mx-auto w-full max-w-[1500px] duration-300 animate-in fade-in-0" style={{ zoom: 0.9 }}>
-          <ModeAppelUnique key={q.get("cle") || "appels"} courante={courante} setCourante={setCourante} mesRelances seulRelances cleDepart={q.get("cle")} />
+        <div className="k-cartes-carrees w-full duration-300 animate-in fade-in-0" style={{ zoom: 0.9 }}>
+          <ModeAppelUnique key={cle || "appels"} courante={courante} setCourante={setCourante} mesRelances seulRelances cleDepart={cle} />
         </div>
       )}
-      {vue === "relances" && mode === "mails" && <Aujourdhui />}
-      {vue === "relances" && mode === "promesses" && <FichesPromises />}
+      {vue === "relances" && mode === "mails" && <Aujourdhui key={cle || "mails"} depart={cle} />}
+      {vue === "relances" && mode === "promesses" && <FichesPromises key={cle || "promesses"} depart={cle} />}
       {/* Garder le contact RETIRÉ (14 déc. 2026, Jules : « je ne veux plus de cette pop-up ») : plus rien ne
           l'ouvre ; le composant et le serveur sont gardés (src/components/dashboard/GarderContact.jsx). */}
       {/* La fiche (agent, client, bien), au centre, comme dans le CRM. */}

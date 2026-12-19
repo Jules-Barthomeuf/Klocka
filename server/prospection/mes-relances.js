@@ -653,7 +653,12 @@ export async function aujourdhui(user, { maintenantD = new Date() } = {}) {
     if (x.agent_id) vus.add(x.agent_id);
   }
   const sansAnalyste = orphelins.filter((x) => !x.agent_id || !vus.has(x.agent_id)).map(carteMail);
-  return { ok: true, jour: m.jour, par_jour: m.par_jour, faites: m.faites, restantes: m.restantes, terminees: m.terminees, cartes: cartes.map(avecAppel), sans_analyste: sansAnalyste.map(avecAppel), recap: recapDuJour(moi, m, fiches, maintenantD) };
+  // Les garde-fous de la file (19 déc. 2026, Jules : quand s'arrêter, une ligne par agent, une agence par jour, l'objectif
+  // de cinq) : la page filtre sa file avec (server/prospection/file-relances-regles.js).
+  const { gardeFous } = await import('./garde-fous-relances.js');
+  const { OBJECTIF_JOUR } = await import('./file-relances-regles.js');
+  const gardes = await gardeFous(user, { maintenantD, lot: m.lot || [] });
+  return { ok: true, jour: m.jour, par_jour: m.par_jour, faites: m.faites, restantes: m.restantes, terminees: m.terminees, cartes: cartes.map(avecAppel), sans_analyste: sansAnalyste.map(avecAppel), recap: recapDuJour(moi, m, fiches, maintenantD), garde_fous: gardes, objectif: { cible: OBJECTIF_JOUR, faites: gardes.faits_jour } };
 }
 
 const objetNu = (o) => { let t = String(o || '').trim().toLowerCase(); for (;;) { const u = t.replace(/^(re|tr|fwd?|fw)\s*:\s*/i, ''); if (u === t) return t; t = u; } };

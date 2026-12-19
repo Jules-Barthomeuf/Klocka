@@ -1,0 +1,46 @@
+/* Le brief avant une présentation (19 déc. 2026) : un document imprimé, donc sa propre palette, figée (design system,
+   « Les documents imprimés ») ; une page A4 mesurée en mm et pt. À l'impression, seule la feuille sort. */
+
+.brief-feuille {
+  --brief-encre: #16181d;
+  --brief-gris: #5b6170;
+  --brief-brume: #8d93a1;
+  --brief-trait: #e3e5ea;
+  --brief-fond: #ffffff;
+  --brief-accent: #2f8f6b;
+  --brief-encart: #f3f5f4;
+  width: 210mm;
+  min-height: 297mm;
+  box-sizing: border-box;
+  padding: 16mm 17mm 14mm;
+  background: var(--brief-fond);
+  color: var(--brief-encre);
+  font-size: 9.6pt;
+  line-height: 1.45;
+  border-radius: 6px;
+  box-shadow: 0 18px 48px rgb(0 0 0 / 0.28);
+}
+.brief-feuille h1 { margin: 0; font-size: 18pt; font-weight: 500; letter-spacing: -0.01em; line-height: 1.2; }
+.brief-feuille h2 { margin: 0 0 2.2mm; font-size: 8.4pt; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--brief-accent); }
+.brief-feuille p { margin: 0; }
+.brief-feuille .brief-sous { color: var(--brief-gris); font-size: 9.4pt; }
+.brief-feuille .brief-petit { color: var(--brief-brume); font-size: 8.2pt; }
+.brief-feuille .brief-filet { border-top: 0.6pt solid var(--brief-trait); margin: 5mm 0; }
+.brief-feuille .brief-deux { display: grid; grid-template-columns: 1fr 1fr; gap: 7mm; }
+.brief-feuille .brief-chiffres { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3mm; }
+.brief-feuille .brief-chiffre { display: flex; flex-direction: column; gap: 0.6mm; }
+.brief-feuille .brief-chiffre b { font-size: 12.5pt; font-weight: 500; font-variant-numeric: tabular-nums; }
+.brief-feuille .brief-encart { background: var(--brief-encart); border-radius: 3mm; padding: 4mm 5mm; }
+.brief-feuille ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 1.6mm; }
+.brief-feuille li { position: relative; padding-left: 4mm; }
+.brief-feuille li::before { content: ""; position: absolute; left: 0; top: 1.9mm; width: 1.5mm; height: 1.5mm; border-radius: 50%; background: var(--brief-accent); }
+.brief-feuille .brief-citation { color: var(--brief-gris); font-style: italic; }
+.brief-feuille .brief-sorte { color: var(--brief-gris); font-size: 8pt; text-transform: uppercase; letter-spacing: 0.05em; margin-right: 1.5mm; }
+.brief-feuille .brief-pied { margin-top: 6mm; display: flex; justify-content: space-between; color: var(--brief-brume); font-size: 7.6pt; }
+
+@page { size: A4; margin: 0; }
+@media print {
+  body * { visibility: hidden !important; }
+  .brief-feuille, .brief-feuille * { visibility: visible !important; }
+  .brief-feuille { position: absolute; left: 0; top: 0; box-shadow: none; border-radius: 0; min-height: auto; height: 297mm; overflow: hidden; }
+}

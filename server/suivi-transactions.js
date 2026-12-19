@@ -328,6 +328,21 @@ async function listerTransactions(pluriel) {
   return relireListe(pluriel, lister, version);
 }
 
+/**
+ * Les transactions des deux années, en quelques champs, lues dans la liste gardée (mémoire, puis disque) : rien n'est
+ * écrit (pas de jour d'étape retenu). Pour la carte du Cerveau (19 déc. 2026). Vide si Twenty n'est pas branché.
+ */
+export async function transactionsGardees() {
+  const { twentyConfigure } = await import('./twenty.js');
+  if (!twentyConfigure()) return [];
+  const listes = await Promise.all(OBJETS.map((o) => listerTransactions(o.pluriel).catch(() => [])));
+  return OBJETS.flatMap((o, i) => (listes[i] || []).filter((t) => !t.deletedAt).map((t) => ({
+    id: `${o.singulier}:${t.id}`, nom: t.name || 'Sans nom', bien: String(t.proprietes || '').trim() || null,
+    suivi_par: suiveurs(t.personne), clients: String(t.clients || '').trim() || null,
+    statut: STATUTS.has(t.statut) ? t.statut : null, etape: [...ETAPES, ...ARRETS].find((e) => e.cle === t.statut)?.titre || null,
+  })));
+}
+
 /** Le tableau : les cartes des deux années (ou d'une seule), les colonnes et les totaux. */
 export async function suiviTransactions({ annee = null, email = null } = {}) {
   const { twentyConfigure } = await import('./twenty.js');

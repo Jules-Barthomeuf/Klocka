@@ -1123,12 +1123,12 @@ export function FicheAgentVue({ envoyees = [], projets = [], devenir = null, rel
   // montrent plus.
   // Le Détails comme celui d'un client (18 déc. 2026, Jules) : les champs du CRM d'abord, les relances et le devenir de
   // ses fiches dessous.
-  // Le graphique de ce que deviennent ses fiches reste en tête du Détails (18 déc. 2026, Jules : « c'était pas mal le
-  // graphique ») ; les relances sous les champs du CRM.
-  const detailsAvant = devenir?.fiches ? <div className="mb-8"><DevenirFiches devenir={devenir} promesses={null} /></div> : null;
+  // Le graphique de ce que deviennent ses fiches passe en tête de l'onglet Fiches (19 déc. 2026, Jules) ; les relances
+  // sous les champs du CRM, dans Détails.
   const detailsApres = relances ? <div className="mt-10">{relances}</div> : null;
   const fiches = (
     <div className="flex flex-col gap-8">
+      <DevenirFiches devenir={devenir} promesses={null} />
       <section>
         <TitreChevron sansChevron>{projets.length ? `${projets.length} projet${projets.length > 1 ? "s" : ""} né${projets.length > 1 ? "s" : ""} de ses fiches` : "Projets nés de ses fiches"}</TitreChevron>
         {!projets.length ? <p className="m-0 mt-3 text-[14px] text-ardoise">Aucune de ses fiches n'est encore devenue un projet.</p>
@@ -1145,5 +1145,5 @@ export function FicheAgentVue({ envoyees = [], projets = [], devenir = null, rel
   const mots = nomLisible(props.v?.nom).trim().split(/\s+/);
   const estimations = mots.length > 1 && !/@/.test(mots[0]) ? { prenom: mots[0] } : {};
   return <FicheClientVue {...props} estimations={estimations} resume={resume} chargementResume={chargementResume} onglets={ONGLETS_AGENT}
-    resumeContenu={resumeContenu} autres={{ Fiches: fiches }} rangement={RANGEMENT_AGENT} detailsAvant={detailsAvant} detailsApres={detailsApres} />;
+    resumeContenu={resumeContenu} autres={{ Fiches: fiches }} rangement={RANGEMENT_AGENT} detailsApres={detailsApres} />;
 }

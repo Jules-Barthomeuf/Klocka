@@ -12,12 +12,14 @@ const CLE = ["parties-cachees"];
 export function usePartiesCachees() {
   const q = useQuery({ queryKey: CLE, queryFn: () => base44.request("GET", "/api/parties-cachees"), staleTime: 30_000, refetchInterval: 60_000, retry: false });
   const cachees = new Set(q.data?.cachees || []);
-  return { cachee: (id) => cachees.has(id), peutModifier: !!q.data?.peut_modifier, parties: q.data?.parties || [], cachees };
+  // L'accès aux vues par personne (19 déc. 2026, Paul AI) : `acces.paul` pour soi ; pour Jules, l'équipe et ses accès.
+  return { cachee: (id) => cachees.has(id), peutModifier: !!q.data?.peut_modifier, parties: q.data?.parties || [], cachees,
+    acces: q.data?.acces || {}, vuesAcces: q.data?.vues_acces || [], equipe: q.data?.equipe || [], charge: !!q.data };
 }
 
 /** Le bouton « Parties » et sa liste : un interrupteur par partie, Visible ou Cachée. Rien pour qui n'est pas super admin. */
 export function ReglagesParties() {
-  const { peutModifier, parties, cachees } = usePartiesCachees();
+  const { peutModifier, parties, cachees, vuesAcces, equipe } = usePartiesCachees();
   const qc = useQueryClient();
   const [ouvert, setOuvert] = useState(false);
   const [erreur, setErreur] = useState(null);
@@ -37,6 +39,13 @@ export function ReglagesParties() {
     qc.setQueryData(CLE, (d) => d && { ...d, cachees: cachee ? [...d.cachees, id] : d.cachees.filter((x) => x !== id) });
     try { const r = await base44.request("PUT", "/api/parties-cachees", { body: { id, cachee } }); qc.setQueryData(CLE, (d) => d && { ...d, cachees: r.cachees }); }
     catch (e) { setErreur(e?.message || "Impossible."); qc.invalidateQueries({ queryKey: CLE }); }
+  };
+  const donnerAcces = async (vue, email, oui) => {
+    setErreur(null);
+    qc.setQueryData(CLE, (d) => d && { ...d, equipe: d.equipe.map((m) => (m.email === email ? { ...m, acces: { ...m.acces, [vue]: oui } } : m)) });
+    try { await base44.request("PUT", "/api/parties-cachees/acces", { body: { vue, email, oui } }); }
+    catch (e) { setErreur(e?.message || "Impossible."); }
+    qc.invalidateQueries({ queryKey: CLE });
   };
   const groupes = [...new Set(parties.map((p) => p.groupe))];
   return (
@@ -59,6 +68,26 @@ export function ReglagesParties() {
                     <span className={`flex min-w-0 items-center gap-2 ${cachee ? "text-brume" : "text-encre"}`}>{cachee && <EyeOff className="h-3.5 w-3.5 flex-none" />}<span className="truncate">{p.mot}</span></span>
                     <span aria-hidden className={`relative h-5 w-9 flex-none rounded-full transition-colors ${cachee ? "bg-encre/[0.14]" : "bg-menthe"}`}>
                       <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-fond transition-[left] ${cachee ? "left-0.5" : "left-[18px]"}`} />
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+          {/* L'accès par personne (19 déc. 2026, Jules : « mettre l'accès ou pas aux différentes personnes ») : un super admin
+              a toujours accès, son interrupteur est figé. */}
+          {vuesAcces.map((v) => (
+            <div key={v.id} className="flex flex-col">
+              <span className="mb-1 text-[12px] text-brume">Accès à {v.mot}</span>
+              {equipe.map((m) => {
+                const oui = !!m.acces?.[v.id];
+                return (
+                  <button key={m.email} type="button" role="switch" aria-checked={oui} disabled={m.super_admin} onClick={() => donnerAcces(v.id, m.email, !oui)}
+                    title={m.super_admin ? "Toujours accès (super admin)" : undefined}
+                    className="flex items-center justify-between gap-3 rounded-[10px] px-2 py-2 text-left text-[13.5px] transition-colors enabled:hover:bg-ctl disabled:cursor-default" style={{ background: "transparent" }}>
+                    <span className={`min-w-0 truncate ${oui ? "text-encre" : "text-brume"}`}>{m.nom}</span>
+                    <span aria-hidden className={`relative h-5 w-9 flex-none rounded-full transition-colors ${oui ? "bg-menthe" : "bg-encre/[0.14]"} ${m.super_admin ? "opacity-50" : ""}`}>
+                      <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-fond transition-[left] ${oui ? "left-[18px]" : "left-0.5"}`} />
                     </span>
                   </button>
                 );

@@ -52,7 +52,7 @@ import ShadowEditorDialog from "../components/admin/ShadowEditorDialog";
 import { FField, FInput, FTextarea } from "../components/admin/FormField";
 
 import { travauxDuProjet, travauxParDefautListe } from "@/components/simulator/CalculFinancier";
-import TitreDossiersProjets from "@/components/preanalyse/TitreDossiersProjets";
+import TitreDossiersProjets, { LIGNE_DOSSIERS } from "@/components/preanalyse/TitreDossiersProjets";
 import ChoixVue from "@/components/socle/ChoixVue";
 import ProjetsApercu from "@/components/projet/ProjetsApercu";
 import MenuProfil from "@/components/MenuProfil";
@@ -2057,7 +2057,7 @@ export default function AdminProjets() {
     // deux parties depuis le 7 déc. 2026 (ProjetsApercu) : les cartes à gauche, l'aperçu du projet survolé à droite.
     <div className="relative px-5 pt-6 text-encre md:px-10 md:pt-5">
       <div className="relative mx-auto max-w-[1720px]">
-        <header className="k-entete k-entree flex flex-wrap items-center gap-2.5">
+        <header className={`k-entete k-entree flex flex-wrap items-center gap-2.5 ${LIGNE_DOSSIERS}`}>
           <TitreDossiersProjets actif="AdminProjets" />
           <label className="flex h-11 min-w-[220px] flex-[0_1_380px] items-center gap-2.5 rounded-full bg-panel px-[18px] text-ardoise shadow-[inset_0_0_0_1px_var(--k-bord-doux)] backdrop-blur-[18px] max-md:min-w-0 max-md:flex-1">
             <Search className="h-[17px] w-[17px] flex-none" strokeWidth={1.8} />

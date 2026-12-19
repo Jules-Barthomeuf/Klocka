@@ -406,6 +406,14 @@ export function monterProspection(app) {
     if (!user) return;
     ok(res, await (await MR()).aujourdhui(user));
   }));
+  // « Passer » avec sa raison (19 déc. 2026, Jules : déjà envoyé, pas maintenant avec une date, mauvais agent).
+  app.post('/api/prospection/relances/passer', wrap(async (req, res) => {
+    const user = admin(req, res);
+    if (!user) return;
+    const r = await (await import('../prospection/garde-fous-relances.js')).passerRelance(req.body || {}, user);
+    if (!r.ok) return res.status(400).json({ error: r.error });
+    ok(res, r);
+  }));
   app.get('/api/prospection/relances/fil', wrap(async (req, res) => {
     if (!admin(req, res)) return;
     const r = await (await MR()).filAgent(String(req.query.agent || ''), { frais: req.query.frais === '1' });

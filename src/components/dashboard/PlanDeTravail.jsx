@@ -12,7 +12,8 @@ import { J, alpha } from "@/design/jetons";
 
 // L'Accueil (17 oct. 2026, Jules) : `apresChat` (raccourcis et cartes de Haka) se pose sous la saisie,
 // `bas` (À valider, Fait par Haka) se pose sous la saisie.
-export default function PlanDeTravail({ chat = null, conversation = false, historique = null, apresChat = null, bas = null }) {
+// `question` (19 déc. 2026, Paul AI) : ce que le salut demande, à la place de « Que puis-je faire pour vous ? ».
+export default function PlanDeTravail({ chat = null, conversation = false, historique = null, apresChat = null, bas = null, question = "Que puis-je faire pour vous ?" }) {
   const utilisateur = useUser();
   const brut = (utilisateur?.full_name || utilisateur?.email || "").split(/[ @]/)[0] || "";
   const prenom = brut ? brut.charAt(0).toUpperCase() + brut.slice(1) : "";
@@ -30,7 +31,7 @@ export default function PlanDeTravail({ chat = null, conversation = false, histo
             (FondHalo, Layout) suffit, le même que sur Projets (18 oct. 2026, Jules). */}
         {!conversation && (
           <motion.h1 initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }} className="k-titre-page k-balayage relative m-0 text-encre">
-            Bonjour{prenom ? ` ${prenom}` : ""}. Que puis-je faire pour vous ?
+            Bonjour{prenom ? ` ${prenom}` : ""}. {question}
           </motion.h1>
         )}
         {chat && <div className={conversation ? "h-full w-full" : `relative mt-9 w-full max-md:mt-6 ${apresChat ? "max-w-[820px]" : "max-w-[660px]"}`}>{chat}</div>}

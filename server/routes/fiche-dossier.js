@@ -595,6 +595,22 @@ export function monterFicheDossier(app) {
     const cle = (await import('../fiche-dossier/une-cle.js')).cleUnique(req.query.cle);
     ok(res, (await import('../visio/strategie-client.js')).strategieDuClient(cle, { nom: String(req.query.nom || '').trim().slice(0, 120) || null, id: String(req.query.id || '').trim().slice(0, 80) || null }));
   }));
+  // Le brief avant une présentation (19 déc. 2026, server/brief-presentation.js) : ceux à lire, un brief, « Plus tard ».
+  const B = () => import('../brief-presentation.js');
+  app.get('/api/briefs/a-lire', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    ok(res, { briefs: (await B()).briefsALire(user.email) });
+  }));
+  app.get('/api/briefs/:id', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const b = await (await B()).ouvrirBrief(req.params.id, user);
+    if (!b) return res.status(404).json({ error: 'Brief introuvable.' });
+    ok(res, { brief: b });
+  }));
+  app.post('/api/briefs/:id/plus-tard', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    ok(res, { ok: (await B()).mettreDeCote(req.params.id, user) });
+  }));
   // Mettre un agent du carnet au CRM, au clic sur son Détails (18 déc. 2026) : sa ligne retrouvée, sinon créée.
   app.post('/api/fiche-dossier/agent/au-crm', wrap(async (req, res) => {
     const user = equipe(req, res); if (!user) return;

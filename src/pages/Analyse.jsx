@@ -26,7 +26,7 @@ import PenseeIA from "@/components/PenseeIA";
 import Chargement from "@/components/ui/Chargement";
 import { estEcarte, etapeEnCours } from "@/lib/dossiers-architecture";
 import { useLettres } from "@/components/preanalyse/ArchitectureDossier";
-import TitreDossiersProjets from "@/components/preanalyse/TitreDossiersProjets";
+import TitreDossiersProjets, { LIGNE_DOSSIERS } from "@/components/preanalyse/TitreDossiersProjets";
 import CarteChiffresDossier, { ListeDossiers } from "@/components/preanalyse/CarteChiffresDossier";
 import ChoixVue from "@/components/socle/ChoixVue";
 import DossiersApercu from "@/components/preanalyse/DossiersApercu";
@@ -807,7 +807,7 @@ export default function Analyse() {
             {/* L'en-tête de la maquette Dossiers (4 déc. 2026, Jules, Klocka-page-dossiers.html) : Dossiers et Projets en DM Sans
                 30 ; à droite la recherche en verre, Mémoire, « Nouveau dossier » en blanc, Mandats (gardé : sa seule entrée),
                 le micro (dicter une note) et Notes ; l'avatar est celui du Layout. */}
-            <header className="k-entete k-entree flex flex-wrap items-center gap-2.5">
+            <header className={`k-entete k-entree flex flex-wrap items-center gap-2.5 ${LIGNE_DOSSIERS}`}>
               <TitreDossiersProjets actif="Analyse" />
               <label className="flex h-11 min-w-[220px] flex-[0_1_380px] items-center gap-2.5 rounded-full bg-panel px-[18px] text-ardoise shadow-[inset_0_0_0_1px_var(--k-bord-doux)] backdrop-blur-[18px] max-md:min-w-0 max-md:flex-1">
                 <Search className="h-[17px] w-[17px] flex-none" strokeWidth={1.8} />

@@ -154,6 +154,8 @@ const ESPACES = {
   presentation_client: { api: "/api/client/ak", client: true, modesAGauche: true, modes: [], commandes: [], fichier: false, boiteEnvoi: false, avis: null, mailsTypes: false, placeholder: "Que voulez-vous changer ? « Raccourcissez le texte de la couverture », « mettez le titre plus simplement »…" },
   // Après un appel de prospection (9 nov. 2026, Jules) : le même chat, branché par `repondre` sur l'assistant de cet appel ; rien ne se garde en conversation.
   appel: { api: "/api/assistant", modesAGauche: true, modes: [], commandes: [], fichier: false, boiteEnvoi: false, avis: null, mailsTypes: false, placeholder: "« Mail plus court », « relance lundi », « valide »" },
+  // Paul AI (19 déc. 2026, Jules : « vraiment même layout que l'assistant ») : branché par `repondre` sur /api/paul-ai ; rien ne se garde en conversation.
+  paul: { api: "/api/assistant", modesAGauche: true, modes: [], commandes: [], fichier: false, boiteEnvoi: false, avis: null, mailsTypes: false, placeholder: "Que dirait Paul ?" },
   prospection: { api: "/api/mandataire", qs: "?espace=prospection", modesAGauche: true, modeParDefaut: "libre", modes: MODES_PROSPECTION, commandes: COMMANDES_PROSPECTION, fichier: false, boiteEnvoi: false, avis: null, mailsTypes: false, placeholder: "Quelle zone prospectez-vous ? « Mâcon », « la rue Carnot », « les boulangeries indépendantes à Charnay »" },
 };
 
@@ -1116,7 +1118,7 @@ function MessageAvecPiece({ m }) {
       {pieces && <div className="flex max-w-[80%] flex-wrap justify-end gap-2">{pieces.map((p, i) => <CartePiece key={p.pid || i} piece={p} />)}</div>}
       {/* La couleur de la barre de navigation (6 nov. 2026, Jules) : « barre » se confondait avec le fond des fiches. */}
       {/* La bulle de ce qu'on a envoyé, de la couleur de la barre de saisie (bg-barre), sans bord : 19 nov. 2026, Jules. */}
-      {texte && <div className="max-w-[80%] whitespace-pre-wrap rounded-[22px] rounded-br-[6px] bg-barre px-6 py-4 text-[16px] leading-[1.6] text-encre">{texte}</div>}
+      {texte && <div className="max-w-[80%] whitespace-pre-wrap rounded-[22px] rounded-br-[6px] px-6 py-4 text-[16px] leading-[1.6] text-encre backdrop-blur-[18px]" style={{ background: "var(--k-panel)", border: "var(--k-card-border)" }}>{texte}</div>}
     </>
   );
 }
@@ -1131,7 +1133,7 @@ function LigneDefilante({ actif, children }) {
   return <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:flex-none">{children}</div>;
 }
 
-export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAura = false, espace = "admin", onRecherche = null, onConversation = null, onHistorique = null, onOuvrirResultats = null, prospectionId = null, embarque = false, onMode = null, onReponse = null, avisACote = false, selectionAvis = null, onEffacerSelection = null, barreApercu = false, onTravail = null, contexte = null, onConversationId = null, sansBarreHaut = false, filVide = null, lireEcran = null, retour = null, cible = null, compact = false , libelleAccueil = null, sansSkills = false, choixDossier = false, lienNote = false, onDossier = null, placeholderAccueil = null, reglages = null, menusVersLeHaut = false, proprietaireId = null, contour = null, epure = false, sousSaisie = null, placeholderFil = null, dossierVenteId = null, marcheId = null, avantRetour = null, ouverture = null, onOuverture = null, reprendre = false, onReprise = null, enTeteFil = null, finBarre = null, finFil = null, repondre = null, annonce = null, debutFil = null, auDessusSaisie = null, propositions = null, lierProjet = false }) {
+export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAura = false, espace = "admin", onRecherche = null, onConversation = null, onHistorique = null, onOuvrirResultats = null, prospectionId = null, embarque = false, onMode = null, onReponse = null, avisACote = false, selectionAvis = null, onEffacerSelection = null, barreApercu = false, onTravail = null, contexte = null, onConversationId = null, sansBarreHaut = false, filVide = null, lireEcran = null, retour = null, cible = null, compact = false , libelleAccueil = null, sansSkills = false, choixDossier = false, lienNote = false, onDossier = null, placeholderAccueil = null, reglages = null, menusVersLeHaut = false, proprietaireId = null, contour = null, epure = false, sousSaisie = null, placeholderFil = null, dossierVenteId = null, marcheId = null, avantRetour = null, ouverture = null, onOuverture = null, reprendre = false, onReprise = null, enTeteFil = null, finBarre = null, finFil = null, repondre = null, annonce = null, debutFil = null, auDessusSaisie = null, propositions = null, lierProjet = false, avatar = null, saisieAssistant = false }) {
   const E = ESPACES[espace] || ESPACES.admin;
   // Le chat d'une fiche du mandataire garde ses conversations à elle (31 oct. 2026) ; depuis le 1er nov. 2026 (Jules : « un
   // fil par bien »), l'Avis de valeur et le Mandat d'un bien aussi : un seul fil, seul le moteur qui répond change.
@@ -2807,6 +2809,7 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
 
   // Plus de rangée « Lorient : MACSF · Nox », « Client ? : … » au-dessus de la saisie (19 nov. 2026, Jules : « juste
   // quand on clique sur Lier on a les trucs proposés ») : les propositions vivent dans Lier, groupe « Proposés ».
+  // `saisieAssistant` (19 déc. 2026, Paul AI, Jules : « le style pur du chat, sans mode ») : la saisie de l'assistant (calme, 3 lignes), sans Lier ni dossier.
   const barre = (
         <>
         {/* L'aura de la maquette de Jules (25 oct. 2026) : un halo flou qui tourne derrière la saisie, et un filet net sur
@@ -2819,12 +2822,12 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
           // Écrire se voit (26 oct. 2026, Jules : « on clique, on a rien ») : un clic n'importe où dans le cadre (hors boutons)
           // met le curseur dans le champ, et le cadre s'éclaire tant qu'on écrit.
           onMouseDown={(e) => { if (!e.target.closest("button, a, input, select, textarea, [role=menu], [role=listbox]")) { e.preventDefault(); champRef.current?.focus(); } }}
-          className={`${aura ? "k-aura-filet relative " : ""}k-saisie-chat ${lienNote ? "k-saisie-calme " : ""}cursor-text rounded-[20px] border ${contour || "border-trait"} ${E.saisieTransparente ? "bg-transparent" : "bg-barre"} px-5 pb-3 pt-4 max-md:px-4 max-md:pt-4 ${(choixDossier || lierProjet) && !conversation ? "shadow-[0_18px_40px_rgb(0_0_0/0.18)]" : "shadow-[0_12px_32px_rgb(0_0_0/0.07)]"}`}
+          className={`${aura ? "k-aura-filet relative " : ""}k-saisie-chat ${lienNote || saisieAssistant ? "k-saisie-calme " : ""}cursor-text rounded-[20px] border ${contour || "border-trait"} ${E.saisieTransparente ? "bg-transparent" : "bg-barre"} px-5 pb-3 pt-4 max-md:px-4 max-md:pt-4 ${(choixDossier || lierProjet) && !conversation ? "shadow-[0_18px_40px_rgb(0_0_0/0.18)]" : "shadow-[0_12px_32px_rgb(0_0_0/0.07)]"}`}
           style={glisse ? { boxShadow: `0 0 0 1px ${J["menthe"]}` } : undefined}
         >
           <textarea
             ref={champRef}
-            rows={(choixDossier || lierProjet) && !conversation ? 3 : 2}
+            rows={(choixDossier || lierProjet || saisieAssistant) && !conversation ? 3 : 2}
             value={texte}
             onChange={(e) => setTexte(e.target.value)}
             onKeyDown={(e) => { if (entreeEnvoie(e) && (texte.trim() || jointes.length || reglages?.competence) && !enCours) { e.preventDefault(); lancer(); } }}
@@ -3172,7 +3175,7 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
               </motion.div>
             ) : m.role === "bloc" && m.type === "choix_suite" ? (
               <motion.div key={i} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="flex gap-4">
-                {!compact && <AvatarAK />}
+                {!compact && (avatar || <AvatarAK />)}
                 <div className={`min-w-0 flex-1 ${compact ? "" : "pt-1.5"}`}>
                   <p className="m-0 text-[15px] leading-[1.6] text-encre">{m.donnees?.choisi ? "Suite choisie :" : "Que veux-tu que je fasse ?"}</p>
                   <div className="mt-3 flex flex-col items-start gap-2">
@@ -3192,7 +3195,7 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
               </motion.div>
             ) : m.role === "bloc" && m.type === "recap" ? (
               <motion.div key={i} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="flex gap-4">
-                {!compact && <AvatarAK />}
+                {!compact && (avatar || <AvatarAK />)}
                 <div className={`min-w-0 flex-1 ${compact ? "" : "pt-1.5"}`}>
                   <BlocRecap donnees={m.donnees} actif={!!recap && i === fil.map((x) => x.role === "bloc" && x.type === "recap").lastIndexOf(true)}
                     onEtape={(etape) => setFil((f) => f.map((x, k) => (k === i ? { ...x, donnees: { ...x.donnees, etape } } : x)))}
@@ -3201,7 +3204,7 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
               </motion.div>
             ) : m.role === "bloc" && m.type === "note_dossier" ? (
               <motion.div key={i} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="flex gap-4">
-                {!compact && <AvatarAK />}
+                {!compact && (avatar || <AvatarAK />)}
                 <div className={`min-w-0 flex-1 ${compact ? "" : "pt-1.5"}`}>
                   <Etapes etapes={m.etapes} />
                   <CarteNote donnees={m.donnees} />
@@ -3217,7 +3220,7 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
               </div>
             ) : (
               <motion.div key={i} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="flex gap-4">
-                {!compact && <AvatarAK />}
+                {!compact && (avatar || <AvatarAK />)}
                 <div className={`min-w-0 flex-1 text-[16px] ${compact ? "" : "pt-1.5"}`}>
                   <Etapes etapes={m.etapes} />
                   <Message m={m} question={[...fil].slice(0, i).reverse().find((x) => x.role === "user")?.contenu || null} surface={E.avis} heure={compact ? heureDe(m) : null} />
@@ -3234,7 +3237,7 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
           ])}
           {(travaille || cloture) && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }} className="flex gap-4">
-              {!compact && <AvatarAK />}
+              {!compact && (avatar || <AvatarAK />)}
               <div className="min-w-0 flex-1 pt-2">
                 {fluxVif
                   ? <Etapes etapes={etapesVives.length ? etapesVives : enFlux ? ["Réflexion…"] : etapesPrevues.slice(0, 1)} courante={Math.max(0, etapesVives.length - 1)} />

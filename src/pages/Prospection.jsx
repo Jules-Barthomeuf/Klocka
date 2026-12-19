@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import FicheContact from "@/components/prospection/FicheContact";
-import OngletsRelation from "@/components/prospection/NavRelances";
+import OngletsRelation, { LIGNE_RELATION } from "@/components/prospection/NavRelances";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { appelMicro } from "@/lib/appel-micro";
 import { usePanneauEpingle } from "@/components/dashboard/CadreEpingle";
@@ -14,7 +14,6 @@ import { useDictee, versWav } from "@/lib/dictee";
 import MaJournee from "@/components/prospection/MaJournee";
 import { ModeAppelUnique } from "@/components/prospection/FileRelances";
 import AvatarAK from "@/components/AvatarAK";
-import { LigneTitre } from "@/components/mandataire/elements";
 import Chargement from "@/components/ui/Chargement";
 
 // La prospection, avec l'alternant. La liste du jour est prête ; on choisit
@@ -1028,9 +1027,11 @@ function PageProspection() {
     <div className={`mx-auto w-full max-w-[1500px] px-5 md:px-8 ${apresAppel ? "pt-[22px]" : "py-[22px]"}`}>
       {/* La page à 90 % (4 déc. 2026, Jules : « la page est trop zoomée, passe de 100 à 90 % ») : l'en-tête et le mode
           appel ; les panneaux fixes et les fenêtres flottantes gardent leur taille. */}
-      <header className={`k-entete mb-3.5 flex flex-col gap-3 ${apresAppel ? "hidden" : ""}`} style={{ zoom: ZOOM_PAGE }}>
+      {/* La ligne de tête à 100 %, comme celle de Relances (19 déc. 2026, Jules : « pas les mêmes espaces partout ») ; le
+          reste de l'en-tête garde le zoom de la page. */}
+      <header className={`k-entete mb-3.5 flex flex-col gap-3 ${apresAppel ? "hidden" : ""}`}>
         {/* Le menu des villes sur la ligne du titre (17 nov. 2026, Jules) : le mode appel s'y pose (#prospection-ville). */}
-        <LigneTitre className="relative flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2 border-b border-trait md:pr-[112px]">
+        <div className={LIGNE_RELATION}>
           {/* Refonte « tableau de bord » (4 déc. 2026, maquette Klocka-page-prospection) : « Prospection » et « Relances »
               côte à côte au titre de page (.k-titre-page), la vue ouverte en blanc, l'autre en gris et cliquable ; en
               dégradé depuis le 6 déc. 2026, comme Dossiers / Projets (.k-titre-degrade). */}
@@ -1038,15 +1039,19 @@ function PageProspection() {
           {/* Les titres à leur taille, hors du zoom de la page (11 déc. 2026, Jules : « les titres de page toujours pareils ») :
               ceux de Relances ne sont pas zoomés. */}
           {/* En onglets soulignés depuis le 19 déc. 2026 (Jules : version E de /PlancheOngletsRelation). */}
-          <OngletsRelation ici={courante || mesRelances ? "relances" : "prospection"} style={{ zoom: 1 / ZOOM_PAGE }} />
-          {partie === "appels" && <div id="prospection-ville" className="flex min-w-0 flex-1 items-center" />}
-          {/* Le micro (dicter une note à l'assistant) et Notes, comme l'en-tête de Dossiers (4 déc. 2026, maquette). */}
-          <button type="button" onClick={appelMicro} aria-label="Dicter une note" title="Dicter une note à l'assistant" className="k-btn k-btn--verre k-btn--rond relative flex-none text-encre"><Mic className="h-[18px] w-[18px]" strokeWidth={1.7} /></button>
-          <BoutonNotes />
-          {/* Ouvrir ou fermer la colonne de droite (7 déc. 2026, Jules) : la carte d'avant l'appel y pose son rond (ModeAppel, BoutonDroite). */}
-          <div id="prospection-droite" className="contents" />
-        </LigneTitre>
-        {partie === "prospecter" && <nav className="inline-flex max-w-full gap-0.5 self-start overflow-x-auto rounded-full border border-trait p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Onglets de la prospection">
+          <OngletsRelation ici={courante || mesRelances ? "relances" : "prospection"}>
+            {partie === "appels" ? <div id="prospection-ville" className="flex min-w-0 flex-1 items-center max-md:min-w-[180px]" /> : null}
+          </OngletsRelation>
+          {/* Le micro (dicter une note à l'assistant) et Notes, comme l'en-tête de Dossiers (4 déc. 2026, maquette) ; la
+              recherche et ces ronds à 10 px l'un de l'autre. */}
+          <div className="ml-auto flex flex-none items-center gap-2.5 pl-2.5">
+            <button type="button" onClick={appelMicro} aria-label="Dicter une note" title="Dicter une note à l'assistant" className="k-btn k-btn--verre k-btn--rond relative flex-none text-encre"><Mic className="h-[18px] w-[18px]" strokeWidth={1.7} /></button>
+            <BoutonNotes />
+            {/* Ouvrir ou fermer la colonne de droite (7 déc. 2026, Jules) : la carte d'avant l'appel y pose son rond (ModeAppel, BoutonDroite). */}
+            <div id="prospection-droite" className="contents" />
+          </div>
+        </div>
+        {partie === "prospecter" && <nav style={{ zoom: ZOOM_PAGE }} className="inline-flex max-w-full gap-0.5 self-start overflow-x-auto rounded-full border border-trait p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Onglets de la prospection">
           {onglets.map(([cle, mot, n]) => (
             <button key={cle} type="button" onClick={() => setOnglet(cle)}
               className={`inline-flex h-8 flex-none items-center gap-1.5 rounded-full border-0 px-3.5 text-[13px] transition-colors ${onglet === cle ? "bg-encre/90 text-fond" : "text-craie hover:text-encre"}`}

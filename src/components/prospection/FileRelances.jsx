@@ -18,8 +18,8 @@ import ModeAppel from "@/components/prospection/ModeAppel";
 const API = "/api/prospection/relances";
 const pl = (n, mot, mots = `${mot}s`) => `${n} ${n > 1 ? mots : mot}`;
 
-const lacher = (cle) => base44.request("POST", `${API}/lacher`, { body: { cle } }).catch(() => {});
-const prendre = async (x) => {
+export const lacher = (cle) => base44.request("POST", `${API}/lacher`, { body: { cle } }).catch(() => {});
+export const prendre = async (x) => {
   const r = await base44.request("POST", `${API}/prendre`, { body: { cle: x.cle } });
   // Le nom de l'agent de la ligne, pour le titre de la carte (11 déc. 2026, Jules : « vaut pour toutes les relances »).
   return { cle: x.cle, agence_id: r.agence_id, nom: x.nom || null, niveau: x.niveau || null };

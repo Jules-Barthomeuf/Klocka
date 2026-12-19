@@ -60,12 +60,14 @@ import { UserProvider, useUser } from "@/components/providers/UserProvider";
 import VeilleAlx from "@/components/alx/VeilleAlx";
 import AgentProjet from "@/components/projet/AgentProjet";
 import QuestionsDuClone from "@/components/QuestionsDuClone";
+import BriefsRecus from "@/components/BriefsRecus";
 import Pilote from "@/components/pilote/Pilote";
 import CommandeVocale from "@/components/pilote/CommandeVocale";
 import LecteurLevres from "@/components/pilote/LecteurLevres";
 import Signature from "@/components/offres/Signature";
 import AssistantFlottant from "@/components/AssistantFlottant";
 import FeedbackSurvol from "@/components/FeedbackSurvol";
+import KlockDuCoin from "@/components/klock/KlockDuCoin";
 import RecordEquipe from "@/components/RecordEquipe";
 import CarteRecevoirAppels from "@/components/RecevoirAppels";
 import TourDuJour from "@/components/TourDuJour";
@@ -495,8 +497,8 @@ function LayoutContent({ children, currentPageName }) {
     Analyse: { to: "/Dossiers", icon: Folder, actif: isActivePage("Analyse") || isActivePage("AdminProjets") || isActivePage("ConversationsMandataires") || isActivePage("MandatsMandataires") || isActivePage("MemoireKlocka"), badge: nonLusKlocka || null, badgeColor: "bg-menthe text-sur-menthe" },
     // « Agents » reste allumé sur les Relances et le Tableau de bord (11 déc. 2026, Jules).
     // « Agents » ouvre Nouveaux (17 déc. 2026, Jules : le calendrier retiré, « à la place, juste le mailing ») ; Prospection
-    // et Relances sont à côté, dans les titres.
-    Prospection: { to: `${createPageUrl("Relances")}?vue=nouveaux`, icon: Phone, actif: isActivePage("Prospection") || isActivePage("Relances") },
+    // et Relances sont à côté, dans les titres. Depuis le 19 déc. 2026, Nouveaux caché, il ouvre la vue d'ensemble des Relances.
+    Prospection: { to: createPageUrl("Relances"), icon: Phone, actif: isActivePage("Prospection") || isActivePage("Relances") },
     // Relances (10 déc. 2026, Jules) : la liste du jour, la vue Agents (A, B, C) et les mails des B et des C.
     Relances: { to: createPageUrl("Relances"), icon: ListChecks, actif: isActivePage("Relances") },
     OffMarket: { to: createPageUrl("OffMarket"), icon: Radar, actif: isActivePage("OffMarket") },
@@ -770,6 +772,8 @@ function LayoutContent({ children, currentPageName }) {
       {isAdmin && !showClientView && !EN_APERCU && currentPageName !== "Tokimo" && <NotificationsSimulateur />}
       {/* Les questions du clone (18 déc. 2026, Jules) : pour Jules seul, le serveur ne rend rien aux autres. */}
       {isAdmin && !showClientView && !EN_APERCU && !PRESENTATION && <QuestionsDuClone />}
+      {/* Le brief avant une présentation, à celui qui vient d'assigner un projet à un client (19 déc. 2026, Jules). */}
+      {isAdmin && !showClientView && !EN_APERCU && !PRESENTATION && <BriefsRecus />}
       {apercuTelephone && <ApercuTelephone departInitial={typeof apercuTelephone === "string" ? apercuTelephone : null} onFermer={() => setApercuTelephone(false)} />}
 
       {modoKData || EN_APERCU ? null : (
@@ -883,6 +887,11 @@ function LayoutContent({ children, currentPageName }) {
       {/* La page Note est déjà l'assistant, en grand : pas de pilule en double. */}
       {/* La pilule flottante se tait sur le dashboard : le chat y est déjà. */}
       {vueAdmin && !hideNavbar && !enKData && !["Dashboard", "Analyse"].includes(currentPageName) && <AssistantFlottant />}
+      {/* Le petit Klock du coin (19 déc. 2026, Jules) : le Feedback sans quitter la page, aux admins sauf Paul ; pas sur la
+          page Feedback, où Klock est déjà en grand. */}
+      {vueAdmin && !hideNavbar && !PRESENTATION && !EN_APERCU && user?.email !== "paul.dz@klocka.immo" && !["AdminSuggestions", "Feedback"].includes(currentPageName) && (
+        <KlockDuCoin assistantVisible={!enKData && !["Dashboard", "Analyse"].includes(currentPageName)} />
+      )}
       {/* Dès l'arrivée, sur n'importe quelle page de l'équipe (16 oct. 2026, Jules) : l'annonce d'AK, une fois ; puis « Quoi de neuf », une fois par jour. */}
       {/* « Quoi de neuf » n'est plus une fenêtre (18 oct. 2026, Jules) : les nouveautés arrivent dans le mail « Ma journée ». */}
       {/* Les messages d'AK, en bas à gauche (16 oct. 2026, Jules) : la fiche pré-analysée, et la discussion. */}

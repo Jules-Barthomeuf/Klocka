@@ -5,7 +5,7 @@ import { J } from "@/design/jetons";
 import { createPortal } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowRight, ChartNoAxesColumnIncreasing, Check, ChevronDown, ChevronUp, Contact, LayoutDashboard, Orbit, Users, X } from "lucide-react";
+import { ArrowRight, Brain, ChartNoAxesColumnIncreasing, Check, ChevronDown, ChevronUp, Contact, LayoutDashboard, MessagesSquare, Orbit, Users, X } from "lucide-react";
 import { ReglagesParties, usePartiesCachees } from "@/components/ReglagesParties";
 import { base44 } from "@/api/base44Client";
 import { createPageUrl } from "@/utils";
@@ -14,6 +14,8 @@ import { avecGarde } from "@/lib/garde-navigateur";
 import { FicheDossierHote } from "@/components/fiche-dossier/FicheDossier";
 import { VueClients } from "@/pages/PlancheClients";
 import Ruche from "@/components/dashboard/Ruche";
+import CarteCerveau from "@/components/dashboard/CarteCerveau";
+import PaulAI from "@/components/dashboard/PaulAI";
 import Statistiques from "@/pages/Statistiques";
 import Agents from "@/pages/Agents";
 import { useUser } from "@/components/providers/UserProvider";
@@ -867,11 +869,16 @@ export default function DashboardEquipe() {
   // Puis (16 déc. 2026, Jules : « le Dashboard, c'est le nouveau CRM de l'équipe ; Twenty, le back-end ») : Vue d'ensemble,
   // Statistiques, Clients, Agents ; la Ruche en dernier, sa place à trouver ; Appels sort du menu (Suivi > Appels le garde).
   // L'ordre du 17 déc. 2026 (Jules) : Vue d'ensemble, Clients, Agents, Statistiques, Ruche.
-  const { cachee } = usePartiesCachees();
+  const { cachee, acces } = usePartiesCachees();
   const VUES = [["", "Vue d'ensemble", LayoutDashboard],
     ["clients", "Clients", Users],
     ...(fermees.includes("Agents") ? [] : [["agents", "Agents", Contact]]),
     ...(fermees.includes("Statistiques") ? [] : [["statistiques", "Statistiques", ChartNoAxesColumnIncreasing]]),
+    // Le Cerveau (19 déc. 2026, Jules : « une map entière de l'entreprise ») : components/dashboard/CarteCerveau.jsx.
+    ["cerveau", "Cerveau", Brain],
+    // Paul AI (19 déc. 2026, Jules : « un clone de Paul ») : components/dashboard/PaulAI.jsx.
+    // L'onglet se montre à qui en a l'accès (réglages du Dashboard, « Parties » > Accès à Paul AI).
+    ...(acces.paul ? [["paul", "Paul AI", MessagesSquare]] : []),
     ["ruche", "Ruche", Orbit]].filter(([k]) => !k || !cachee(`vue.${k}`));
   const vue = VUES.some(([k]) => k === params.get("vue")) ? params.get("vue") : "";
   // La Ruche quitte le menu (18 déc. 2026, Jules, planche /PlancheChoix, choix A) : les têtes de qui est là, à droite du
@@ -905,7 +912,7 @@ export default function DashboardEquipe() {
   // Sur la Ruche, le titre et le menu restent l'un sous l'autre, dans son en-tête.
   // Le titre suit la vue (17 déc. 2026, Jules : « Vue d'ensemble, c'est Dashboard ; Clients, Mes clients ; Agents, Mes
   // agents ; Statistiques, Statistiques »).
-  const TITRES = { "": "Dashboard", clients: "Mes clients", agents: "Mes agents", statistiques: "Statistiques", ruche: "Ruche" };
+  const TITRES = { "": "Dashboard", clients: "Mes clients", agents: "Mes agents", statistiques: "Statistiques", cerveau: "Cerveau", paul: "Paul AI", ruche: "Ruche" };
   const titre = (
     <div className="flex min-w-0 flex-col items-center gap-4">
       <span className="relative">
@@ -915,10 +922,22 @@ export default function DashboardEquipe() {
       {menu}
     </div>
   );
+  // Le Cerveau en plein écran (19 déc. 2026, Jules : « quand on arrive sur Cerveau, ça ouvre en grand écran ; le titre et le
+  // menu, tu les enlèves ; juste un Retour en haut à gauche »). La fiche d'un client s'ouvre par-dessus.
+  if (vue === "cerveau") {
+    return (
+      <>
+        {createPortal(<div className="k-doux fixed inset-0 z-[60] flex bg-fond"><CarteCerveau onRetour={() => aller("")} /></div>, document.body)}
+        <FicheDossierHote />
+      </>
+    );
+  }
+  // Paul AI (19 déc. 2026, Jules : « enlève les menus du haut, juste Paul AI en haut ») : le chat seul, sans titre ni menu.
+  if (vue === "paul") return <div key="paul" className="k-doux"><PaulAI /></div>;
   const aGauche = vue === "clients" || vue === "agents";
   const entete = <header className="mb-2 flex justify-center">{titre}</header>;
   return (
-    <div className={`mx-auto flex w-full flex-col gap-9 px-6 py-6 max-md:gap-7 max-md:px-4 ${ruche || vue === "clients" || vue === "agents" ? "" : vue ? "k-cartes-dashboard max-w-[1500px]" : "max-w-[1200px]"}`}>
+    <div className={`mx-auto flex w-full flex-col gap-9 px-6 py-6 max-md:gap-7 max-md:px-4 ${ruche || vue === "clients" || vue === "agents" || vue === "cerveau" ? "" : vue ? "k-cartes-dashboard max-w-[1500px]" : "max-w-[1200px]"}`}>
       {/* Sur la Ruche, le titre et ses pastilles passent dans son en-tête, entre qui est là et les commandes. */}
       {/* Le titre au centre et le menu dessous, sur toutes les vues (17 déc. 2026, Jules). */}
       {/* Sur Clients et Agents, le titre et le menu passent au milieu de la partie de gauche (17 déc. 2026, Jules). */}
@@ -928,6 +947,7 @@ export default function DashboardEquipe() {
       {vue === "statistiques" && <div key="statistiques" className="k-doux"><Statistiques integre /></div>}
       {/* La vue Clients de la planche (17 déc. 2026) : toute la largeur ; un clic ouvre la fiche, ses champs modifiables. */}
       {vue === "clients" && <div key="clients" className="k-doux"><VueClients entete={entete} alignerSur='[aria-label="Les vues du Dashboard"]' activite={!fermees.includes("Monitoring")} onOuvrir={(c) => ouvrirFiche(c.cle, { nom: c.nom, crm: { objet: "clients", id: c.id }, onglet: "resume" })} /></div>}
+      {vue === "cerveau" && <div key="cerveau" className="k-doux"><CarteCerveau /></div>}
       {vue === "agents" && <div key="agents" className="k-doux"><Agents integre entete={entete} alignerSur='[aria-label="Les vues du Dashboard"]' /></div>}
       {ruche ? <div key="ruche" className="k-doux"><Ruche titre={titre} /></div> : vue ? null : <div key="ensemble" className="k-doux-cascade flex flex-col gap-9 max-md:gap-7">
         {/* « Parties » (Jules seul) : cacher des parties à toute l'équipe (18 déc. 2026). */}

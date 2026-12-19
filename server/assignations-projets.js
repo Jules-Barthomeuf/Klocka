@@ -13,6 +13,7 @@
 
 import db, { Records, ecouterProjets } from './db.js';
 import { projetsLegers } from './lectures-legeres.js';
+import { noterBriefs } from './brief-presentation.js';
 
 const bas = (t) => String(t || '').trim().toLowerCase();
 const JOUR = 86400000;
@@ -51,6 +52,8 @@ export function noterAssignations(avant, apres, par = auteur, { le = new Date().
     const { ajoutes, retires } = difference(avant, apres, equipeSelonLesComptes());
     for (const email of ajoutes) Records.create('AssignationProjet', { projet_id: apres.id, email, action: 'ajoute', par: par || null, le });
     for (const email of retires) Records.create('AssignationProjet', { projet_id: apres.id, email, action: 'retire', par: par || null, le });
+    // Le brief avant la présentation, pour celui qui assigne (19 déc. 2026, Jules) : server/brief-presentation.js.
+    if (ajoutes.length) noterBriefs(apres, ajoutes, par, { le });
     return ajoutes.length + retires.length;
   } catch (e) {
     console.warn('[assignations] note impossible :', e?.message || e);
@@ -121,7 +124,7 @@ export function assignationsDeLaPeriode({ du, au, maintenant = new Date() } = {}
 // Toutes les assignations, toutes dates, gardées tant qu'aucun projet, assignation ni compte n'est écrit, dix minutes au
 // plus pour les premières visites (18 déc. 2026, Jules : « lecture des projets, beaucoup trop long ») : la fiche d'un client
 // les demande toutes, et chaque appel décodait tous les projets entiers et relisait toutes les visites (1 s en local).
-const toutesLesAssignations = () => Records.garde('assignations:toutes', ['Project', 'AssignationProjet', 'User'], calculerAssignations);
+export const toutesLesAssignations = () => Records.garde('assignations:toutes', ['Project', 'AssignationProjet', 'User'], calculerAssignations);
 
 function calculerAssignations() {
   const estEquipe = equipeSelonLesComptes();

@@ -82,6 +82,11 @@ export function monterClientsEquipe(app) {
     ok(res, r);
   }));
   // Le plateau : qui travaille sur quoi, toute l'équipe le voit (12 déc. 2026).
+  // La carte du Cerveau (19 déc. 2026, server/cerveau-carte.js) : Klocka, l'équipe, ses projets, ses fiches, leurs clients.
+  app.get('/api/dashboard-equipe/cerveau', wrap(async (req, res) => {
+    if (!admin(req, res)) return;
+    ok(res, await (await import('../cerveau-carte.js')).carteCerveauGardee());
+  }));
   app.get('/api/dashboard-equipe/plateau', wrap(async (req, res) => {
     if (!admin(req, res)) return;
     ok(res, await (await import('../plateau.js')).plateauEnDirect());

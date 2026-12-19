@@ -43,6 +43,12 @@ export function monterFeedback(app) {
     if (!r.ok) return res.status(404).json({ error: r.error });
     ok(res, r);
   }));
+  // Paul AI (19 déc. 2026) : les transcriptions des rendez-vous, en lecture seule, à la clé du clone seule.
+  app.get('/api/clone/rendez-vous', wrap(async (req, res) => {
+    const c = await C(); if (!c.parLeClone(req)) return refuse(res);
+    const { rendezVousPour } = await import('../paul-ai/corpus.js');
+    ok(res, rendezVousPour({ offset: req.query.offset, limite: req.query.limite, paul: req.query.paul === '1' }));
+  }));
   // Les propositions : écrites et avancées par Claude (la clé), lues et répondues par Jules (super admin).
   app.get('/api/clone/propositions', wrap(async (req, res) => {
     const c = await C();

@@ -31,9 +31,10 @@ import { ouvrirTranscriptionDirecte, enPhrases } from "@/lib/transcription-direc
 import { objectionEntendue } from "@/lib/objections";
 import TranscriptionParVoix from "@/components/prospection/TranscriptionParVoix";
 import ActionRonde from "@/components/prospection/ActionRonde";
+import BoutonPasser from "@/components/prospection/PasserRelance";
 import RechercheAgence from "@/components/prospection/RechercheAgence";
 import MaSession from "@/components/prospection/MaSession";
-import { BlocsResume, blocsDuResume, ColonneDroite, Ensuite, HistoriqueRelance, RelancesRestantes, TitreDeCarte } from "@/components/prospection/JourneeAppel";
+import { BlocsResume, blocsDuResume, ColonneDroite, Ensuite, FriseHistorique, HistoriqueRelance, RelancesRestantes, TeteResumeHisto, TitreDeCarte } from "@/components/prospection/JourneeAppel";
 import { useMesRelances } from "@/components/dashboard/RelancesDuJour";
 import { useActivite } from "@/lib/activite";
 
@@ -203,8 +204,10 @@ function PourReprendre({ a }) {
  * résumé IA). Les deux sur le fond pervenche du résumé de la fiche, leur titre au-dessus ; en pied du résumé, le
  * standard et le dernier appel.
  */
-function ResumeEtReprise({ a, resume }) {
+// `historique` (19 déc. 2026, page Relances) : la carte porte aussi l'historique, Résumé IA ou Historique en tête.
+function ResumeEtReprise({ a, resume, historique = null }) {
   const [enGrand, setEnGrand] = useState(false);
+  const [vue, setVue] = useState("resume");
   const r = a.relance;
   const essai = String(r?.phrase || "").startsWith("Essai");
   // Pour une relance, un seul texte qui dit où on en est (1er déc. 2026, Jules : « au lieu de tout ça, un texte qui
@@ -239,13 +242,17 @@ function ResumeEtReprise({ a, resume }) {
     : !blocs.length ? <p className="k-entree m-0 whitespace-pre-line text-[15px] leading-[22px] text-encre [text-wrap:pretty]">{texte}</p>
       : <BlocsResume blocs={blocs} />;
   return (
-    // Hors du flux à partir de md : ce sont les collaborateurs qui donnent la hauteur.
-    <section className="relative min-w-0 flex-[35_1_0] max-md:min-w-full md:min-h-[260px] md:min-w-[250px]" aria-label="Résumé IA">
+    // Hors du flux à partir de md : ce sont les collaborateurs qui donnent la hauteur. Dans la file de Relances (la carte
+    // porte l'historique), la même hauteur que dans l'écran du mail (19 déc. 2026, Jules : « le résumé IA tout le temps la
+    // même taille ; dans un mail, c'est la taille parfaite ») : 408 px à l'écran, la page de l'appel étant à 90 %.
+    <section className={`relative min-w-0 flex-[35_1_0] max-md:min-w-full md:min-w-[250px] ${historique ? "md:min-h-[453px]" : "md:min-h-[260px]"}`} aria-label="Résumé IA">
       <div className="k-card flex flex-col md:absolute md:inset-0">
-        <TitreDeCarte onClick={() => setEnGrand(true)}>Résumé IA</TitreDeCarte>
-        <div className="min-h-0 flex-auto overflow-y-auto overscroll-contain px-[22px] pb-5 pt-1 [scrollbar-width:none]">{contenu}</div>
+        {historique
+          ? <TeteResumeHisto vue={vue} setVue={setVue} nb={historique.length} onAgrandir={() => setEnGrand(true)} />
+          : <TitreDeCarte onClick={() => setEnGrand(true)}>Résumé IA</TitreDeCarte>}
+        <div className="min-h-0 flex-auto overflow-y-auto overscroll-contain px-[22px] pb-5 pt-1 [scrollbar-width:none]">{historique && vue === "historique" ? <FriseHistorique lignes={historique} /> : contenu}</div>
       </div>
-      {enGrand && <FenetreResume nom={nomLisible(a.nom)} onFermer={() => setEnGrand(false)}>{contenu}</FenetreResume>}
+      {enGrand && <FenetreResume nom={nomLisible(a.nom)} onFermer={() => setEnGrand(false)}>{historique && vue === "historique" ? <FriseHistorique lignes={historique} /> : contenu}</FenetreResume>}
     </section>
   );
 }
@@ -720,7 +727,9 @@ const dateLisible = (q) => { const m = /^(\d{1,2})\/(\d{1,2})/.exec(String(q || 
  */
 // `onFermer` : la croix en haut à droite pendant l'appel (4 déc. 2026, Jules : « comme avant ») : l'appel s'annule, rien
 // n'est noté, on revient à la carte d'avant l'appel.
-export function EnteteAgence({ a, standard = null, nbContacts = 0, rang = null, sur = null, actions, pastillesEnPlus = null, pastillesFin = null, dernierAppel = undefined, sansPastilles = false, alertes = [], onFermer = null }) {
+// `compacte` (19 déc. 2026, page Relances, Jules : « la carte est trop haute, un peu trop grosse ») : moins de marge, le nom
+// à 34 px, et pas de ligne vide sous le nom quand il n'y a pas de standard.
+export function EnteteAgence({ a, standard = null, nbContacts = 0, rang = null, sur = null, actions, pastillesEnPlus = null, pastillesFin = null, dernierAppel = undefined, sansPastilles = false, alertes = [], onFermer = null, compacte = false }) {
   const [nomAgence, ...activite] = String(nomLisible(a.nom) || "").split(/\s+-\s+/);
   // Une relance porte le nom de l'agent qu'on appelle, pas celui de son agence (11 déc. 2026, Jules : « j'ai cliqué sur
   // François et la carte titre c'est son agence ; on appelle des agents ») ; l'agence passe dans la ligne du haut.
@@ -740,7 +749,7 @@ export function EnteteAgence({ a, standard = null, nbContacts = 0, rang = null, 
   const specialite = activite.join(" - ") || null;
   const ligneHaut = [sur || (rang ? `Agence ${rang.n} sur ${rang.total}` : null), sur ? null : ville, sur ? null : specialite, agenceEnPlus].filter(Boolean).join(" · ");
   return (
-    <section aria-label="Agence en cours" className="k-entree relative z-[5] flex flex-wrap items-center justify-between gap-7 rounded-carte border border-card-border bg-panel px-8 py-[34px] max-md:px-5 max-md:py-6">
+    <section aria-label="Agence en cours" className={`k-entree relative z-[5] flex flex-wrap items-center justify-between rounded-carte border border-card-border bg-panel max-md:px-5 max-md:py-6 ${compacte ? "gap-5 px-7 py-[22px]" : "gap-7 px-8 py-[34px]"}`}>
       {onFermer && (
         <button type="button" onClick={onFermer} aria-label="Annuler l'appel" title="Annuler : rien n'est noté, retour à la carte"
           className="absolute right-4 top-4 z-[2] grid h-9 w-9 place-items-center rounded-full text-ardoise transition-colors hover:bg-ctl hover:text-encre" style={{ background: "transparent" }}>
@@ -749,17 +758,17 @@ export function EnteteAgence({ a, standard = null, nbContacts = 0, rang = null, 
       )}
       <div className="relative z-[1] min-w-0 flex-1">
         {ligneHaut && <div className="text-[14px] text-ardoise">{ligneHaut}</div>}
-        <div className="mt-2 flex flex-wrap items-center gap-3.5">
-          <h2 className="m-0 min-w-0 break-words font-titre text-[46px] font-medium leading-[52px] tracking-[-0.03em] text-encre max-md:text-[32px] max-md:leading-[38px]">{nom}</h2>
+        <div className={`flex flex-wrap items-center gap-3.5 ${compacte ? "mt-1" : "mt-2"}`}>
+          <h2 className={`m-0 min-w-0 break-words font-titre font-medium tracking-[-0.03em] text-encre max-md:text-[28px] max-md:leading-[34px] ${compacte ? "text-[34px] leading-[40px]" : "text-[46px] leading-[52px]"}`}>{nom}</h2>
           {/* Le standard en simple texte, à droite des icônes et à leur taille (6 déc. 2026, Jules : « pas dans une
               pastille ; un chiffre normal, à droite du lien et du bâtiment ») ; les autres pastilles prennent sa place. Toujours
               sous le nom (7 déc. 2026) : ouvrir ou fermer la colonne de droite ne le fait pas sauter de ligne. */}
-          <span className="flex flex-none items-center gap-2.5 md:basis-full">
+          {(!compacte || standard) && <span className="flex flex-none items-center gap-2.5 md:basis-full">
             <LiensAgence a={a} />
             {standard && <span title="Le standard de l'agence" className="select-all whitespace-nowrap font-titre text-[20px] leading-8 tabular-nums text-encre">{standard}</span>}
-          </span>
+          </span>}
         </div>
-        <div className="mt-3.5 flex flex-wrap gap-2 whitespace-nowrap empty:hidden">
+        <div className={`flex flex-wrap gap-2 whitespace-nowrap empty:hidden ${compacte ? "mt-2.5" : "mt-3.5"}`}>
           {pastillesEnPlus}
           {!sansPastilles && pastilles.map((p) => <span key={p} className={PASTILLE_AGENCE}>{p}</span>)}
           {pastillesFin}
@@ -771,7 +780,7 @@ export function EnteteAgence({ a, standard = null, nbContacts = 0, rang = null, 
       {/* Toute la hauteur de la carte (6 déc. 2026, Jules : « le chiffre prend toute la hauteur de sa carte ») : la carte
           est un conteneur, le corps fait 143 % de sa hauteur et l'interligne 0,7 (la hauteur d'un chiffre en DM Sans), si
           bien que le chiffre va du haut au bas de la carte. */}
-      {(niveau || rang) && <span aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden rounded-carte max-md:hidden" style={{ containerType: "size" }}><Filigrane className="left-[40%] top-0" style={{ fontSize: "143cqh", lineHeight: 0.7 }}>{niveau || rang.filigrane || rang.n}</Filigrane></span>}
+      {(niveau || rang) && <span aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden rounded-carte max-md:hidden" style={{ containerType: "size" }}><Filigrane className={compacte ? "left-1/2 top-0 -translate-x-1/2" : "left-[40%] top-0"} style={{ fontSize: "143cqh", lineHeight: 0.7 }}>{niveau || rang.filigrane || rang.n}</Filigrane></span>}
       <div className="relative z-[1] flex flex-wrap items-end gap-2.5 max-md:w-full max-md:flex-nowrap max-md:justify-between max-md:gap-0">{actions}</div>
     </section>
   );
@@ -820,7 +829,10 @@ function EnteteEtCorps({ a, contacts, standard, choisi, onChoisir, histo, essai,
     <>
       <ActionRonde icone={Phone} mot="Appeler" accent onClick={onMicro} titre={essai ? "Simuler l'appel" : "Composez le numéro sur votre téléphone : l'écoute démarre"} />
       {relance && onFait && <ActionRonde icone={Check} mot="Fait" onClick={onFait} disabled={occupe} titre="Faite autrement qu'au téléphone : elle compte, la suivante s'ouvre" />}
-      <ActionRonde icone={ArrowRight} mot="Passer" onClick={() => onPasser("plus_tard")} disabled={passerEnCours} titre={relance ? "La relance suivante" : "L'agence suivante ; celle-ci revient demain"} />
+      {/* Dans la file de Relances, Passer demande pourquoi (19 déc. 2026, Jules : déjà envoyé, pas maintenant, mauvais agent). */}
+      {relance && droite?.passer
+        ? <BoutonPasser onChoisir={droite.passer} disabled={passerEnCours} />
+        : <ActionRonde icone={ArrowRight} mot="Passer" onClick={() => onPasser("plus_tard")} disabled={passerEnCours} titre={relance ? "La relance suivante" : "L'agence suivante ; celle-ci revient demain"} />}
       {!relance && onSansConversation && <ActionRonde icone={PhoneMissed} mot="Absent" titre="Pas de réponse : il n'a pas décroché" onClick={() => onSansConversation("pas_de_reponse")} disabled={occupe} />}
       {choixPlus.length > 0 && (
         <div className="relative">
@@ -833,12 +845,12 @@ function EnteteEtCorps({ a, contacts, standard, choisi, onChoisir, histo, essai,
   // Une relance : « Relance 1 sur 4 · Toulon » en haut, le standard puis le motif en pastilles.
   const surRelance = relance ? [rang ? `Relance ${rang.n} sur ${rang.total}` : "Relance", a.ville || String(a.lieu || "").split(" · ")[0] || null].filter(Boolean).join(" · ") : null;
   const motif = relance ? a.relance?.motif?.libelle || null : null;
-  const entete = <EnteteAgence a={a} standard={standard} nbContacts={contacts.length} rang={rang} sur={surRelance} actions={actions}
+  const entete = <EnteteAgence a={a} standard={standard} nbContacts={contacts.length} rang={rang} sur={surRelance} actions={actions} compacte={!!droite?.compacte}
     sansPastilles={relance} pastillesFin={motif ? <span className={PASTILLE_AGENCE}>{motif}</span> : null} />;
   // Le corps prend toute la hauteur qui reste : le bas de Résumé et de Collaborateurs tombe sur celui de Relances du jour.
   const corps = (
     <div className="flex flex-auto flex-col gap-4">
-      <CorpsAgence a={a} contacts={contacts} standard={standard} choisi={choisi} onChoisir={onChoisir} histo={histo} essai={essai} occupe={occupe} siteLe={siteLe} sansLiens historiqueACote={droite?.historiqueACote || null} />
+      <CorpsAgence a={a} contacts={contacts} standard={standard} choisi={choisi} onChoisir={onChoisir} histo={histo} essai={essai} occupe={occupe} siteLe={siteLe} sansLiens historiqueACote={droite?.historiqueACote || null} historiqueDansResume={droite?.historiqueDansResume || null} />
     </div>
   );
   if (!droite || droite.historiqueACote) return <div className="flex flex-col gap-8">{entete}{corps}</div>;
@@ -861,7 +873,7 @@ function EnteteEtCorps({ a, contacts, standard, choisi, onChoisir, histo, essai,
       <div className="flex min-w-0 flex-col gap-8">{entete}{corps}</div>
       <aside className={`gap-8 ${voletDroit(ferme)}`}>
         {droite.haut}
-        <div className="flex flex-auto flex-col">{droite.bas}</div>
+        {droite.bas && <div className="flex flex-auto flex-col">{droite.bas}</div>}
       </aside>
     </div>
   );
@@ -1026,7 +1038,7 @@ export function LiensAgence({ a, avecMots = false }) {
  * à la planche de la nouvelle page Prospection (Jules : « résumé IA et collaborateurs dans la même carte, présentés
  * comme dans la prospection actuellement »).
  */
-export function CorpsAgence({ a, contacts, standard = null, choisi = null, onChoisir = () => {}, histo = [], essai = false, onSansConversation = null, occupe = false, siteLe = null, sansLiens = false, resumeRemplace = null, historiqueACote = null }) {
+export function CorpsAgence({ a, contacts, standard = null, choisi = null, onChoisir = () => {}, histo = [], essai = false, onSansConversation = null, occupe = false, siteLe = null, sansLiens = false, resumeRemplace = null, historiqueACote = null, historiqueDansResume = null }) {
   const resume = useQuery({
     // Relu quand le site de l'agence vient d'être lu : le résumé dit alors ses villes, sa taille, ses offres.
     ...requeteResume(a.id, siteLe),
@@ -1116,7 +1128,7 @@ export function CorpsAgence({ a, contacts, standard = null, choisi = null, onCho
     }
     return (
       <div className="flex flex-auto flex-wrap items-stretch gap-4">
-        <ResumeEtReprise a={a} resume={resume} />
+        <ResumeEtReprise a={a} resume={resume} historique={historiqueDansResume} />
         {collaborateurs}
       </div>
     );
@@ -1348,7 +1360,10 @@ function FenetreSupprimer({ nom, onFermer, onConfirmer }) {
   );
 }
 
-export default function ModeAppel({ relances = false, relance = null, onSuivante = null, onRetour = null, onSupprimerRelance = null, essaiSeul = false, entete = null, listeInitiale = null, relancesDues = null, onApresAppel = null, aRelancer = null, pageRelances = false, onEcran = null, demarrer = false }) {
+// `restantes` (19 déc. 2026, page Relances) : la colonne de droite n'a plus que cette liste (la file qui mêle appels et
+// mails, FileDesRelances) ; l'historique passe dans la carte Résumé IA (Jules : « juste Résumé IA, et on change sur la
+// même carte pour voir l'historique ; toutes les relances restantes à droite »).
+export default function ModeAppel({ relances = false, relance = null, onSuivante = null, onRetour = null, onSupprimerRelance = null, essaiSeul = false, entete = null, listeInitiale = null, relancesDues = null, onApresAppel = null, aRelancer = null, pageRelances = false, onEcran = null, demarrer = false, restantes = null, onPasserRaison = null }) {
   // `essaiSeul` (page Relances, 8 oct. 2026) : seulement le mode Essai, sans les villes, les relances d'abord.
   const [scenario, setScenario] = useState(null);
   // En essai, écrire pour de vrai dans Monday (8 oct. 2026) : oui par défaut, retenu dans le navigateur.
@@ -2335,7 +2350,7 @@ export default function ModeAppel({ relances = false, relance = null, onSuivante
                 partagée des relances dues ; un clic sur une ligne ouvre l'appel. */}
             {aRelancer && (
               <button type="button" onClick={() => (aRelancer.actif ? aRelancer.fermer() : aRelancer.ouvrir())} aria-pressed={aRelancer.actif}
-                className={`ml-2 inline-flex h-9 items-center gap-2 rounded-full border px-4 text-[14px] transition-colors max-md:h-10 ${aRelancer.actif ? "border-bord-vif bg-relief text-encre" : "border-bord-doux text-craie hover:border-bord-vif hover:text-encre"}`}
+                className={`ml-2.5 inline-flex h-9 items-center gap-2 rounded-full border px-4 text-[14px] transition-colors max-md:h-10 ${aRelancer.actif ? "border-bord-vif bg-relief text-encre" : "border-bord-doux text-craie hover:border-bord-vif hover:text-encre"}`}
                 style={aRelancer.actif ? undefined : { background: "transparent" }}>
                 À relancer{nbDues ? <span className="tabular-nums text-ambre">{nbDues}</span> : null}
               </button>
@@ -2343,7 +2358,7 @@ export default function ModeAppel({ relances = false, relance = null, onSuivante
             {/* L'avancement de la ville, à côté de son nom : on le voit monter en appelant. */}
             {/* Refonte du 4 déc. 2026 : une barre de 100 px, puis « 33 / 207 · 16 % », le compte en blanc. */}
             {c && !aRelancer?.actif && onglet !== ESSAI && onglet !== DUES && (
-              <span className="ml-4 inline-flex items-center gap-2.5 max-md:hidden" title={`${c.appelees} agences appelées sur ${c.agences - c.mortes}`}>
+              <span className="ml-5 inline-flex items-center gap-2.5 max-md:hidden" title={`${c.appelees} agences appelées sur ${c.agences - c.mortes}`}>
                 <span className="h-1.5 w-[100px] overflow-hidden rounded-full bg-ctl"><span className="block h-full rounded-full bg-encre" style={{ width: `${Math.min(100, c.fait_pourcent || 0)}%` }} /></span>
                 <span className="whitespace-nowrap text-[14px] text-ardoise"><span className="font-titre tabular-nums text-encre">{c.appelees}</span> / {c.agences - c.mortes} · {c.fait_pourcent} %</span>
               </span>
@@ -2370,7 +2385,7 @@ export default function ModeAppel({ relances = false, relance = null, onSuivante
       {relances && !apresAppel && placeVille && createPortal(
         <span className="flex w-full flex-wrap items-center gap-y-2">
           {lotRel.length > 0 && (
-            <span className="ml-1 inline-flex items-center gap-2.5 max-md:hidden" title={`${faitesRel} relances faites sur ${lotRel.length}`}>
+            <span className="inline-flex items-center gap-2.5 max-md:hidden" title={`${faitesRel} relances faites sur ${lotRel.length}`}>
               <span className="h-1.5 w-[100px] overflow-hidden rounded-full bg-ctl"><span className="block h-full rounded-full bg-pos transition-[width] duration-500" style={{ width: `${Math.round((faitesRel / lotRel.length) * 100)}%` }} /></span>
               <span className="whitespace-nowrap text-[14px] text-ardoise"><span className="font-titre tabular-nums text-encre">{faitesRel}</span> / {lotRel.length} faites</span>
             </span>
@@ -2438,7 +2453,7 @@ export default function ModeAppel({ relances = false, relance = null, onSuivante
                       onFait={relances && onSupprimerRelance && !session.essai ? faitRelance : null}
                       onSansConversation={session.essai && scenario !== LIBRE ? null : sansConversation}
                       rang={relances ? rangRelance : !rappel && c && onglet !== ESSAI ? { n: c.appelees + 1, total: c.agences - c.mortes } : null}
-                      droite={relances && pageRelances ? { historiqueACote: <HistoriqueRelance lignes={lignesHisto(a)} enCarte nom={nomLisible(a.nom)} /> } : relances ? { haut: <RelancesRestantes courante={relance?.cle || null} />, bas: <HistoriqueRelance lignes={lignesHisto(a)} /> } : { seule: <ColonneDroite agences={agences} rang={c && onglet !== ESSAI && !rappel ? c.appelees + 1 : null} restantes={c && onglet !== ESSAI && !rappel ? Math.max(0, c.agences - c.mortes - c.appelees - 1) : null} /> }} />
+                      droite={relances && restantes ? { haut: restantes, bas: null, historiqueDansResume: lignesHisto(a), compacte: true, passer: onPasserRaison } : relances && pageRelances ? { historiqueACote: <HistoriqueRelance lignes={lignesHisto(a)} enCarte nom={nomLisible(a.nom)} /> } : relances ? { haut: <RelancesRestantes courante={relance?.cle || null} />, bas: <HistoriqueRelance lignes={lignesHisto(a)} /> } : { seule: <ColonneDroite agences={agences} rang={c && onglet !== ESSAI && !rappel ? c.appelees + 1 : null} restantes={c && onglet !== ESSAI && !rappel ? Math.max(0, c.agences - c.mortes - c.appelees - 1) : null} /> }} />
                   )}
                   {/* Le paquet de cartes (17 nov. 2026) laisse la place à « Ensuite », à droite (1er déc. 2026). */}
                 </div>

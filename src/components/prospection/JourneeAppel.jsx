@@ -457,9 +457,9 @@ export function FenetreCarte({ titre, nom, onFermer, children }) {
  * `enCarte` (11 déc. 2026, Jules : « historique, le même design que résumé IA, dans la carte
  * avec le petit chevron ») : le titre dans la carte, le nombre d'échanges à droite, le chevron l'ouvre en grand.
  */
-export function HistoriqueRelance({ lignes = [], sansTitre = false, enCarte = false, nom = "" }) {
-  const [enGrand, setEnGrand] = useState(false);
-  const liste = lignes.length ? (
+/** La frise de l'historique (appels, mails, fiches), seule : la carte Historique et l'onglet Historique de la carte Résumé IA. */
+export function FriseHistorique({ lignes = [] }) {
+  return lignes.length ? (
     <ol className="m-0 list-none p-0">
       {lignes.map((h, k) => {
         const { titre, suite } = enTitre(h.texte);
@@ -478,6 +478,35 @@ export function HistoriqueRelance({ lignes = [], sansTitre = false, enCarte = fa
       })}
     </ol>
   ) : <p className="m-0 pb-3 text-[14px] text-ardoise">Premier échange : rien de noté avant.</p>;
+}
+
+/**
+ * La tête de la carte Résumé IA quand elle porte aussi l'historique (19 déc. 2026, Jules : « à quoi ça sert d'avoir
+ * l'historique et le résumé IA ? Juste Résumé IA, et on change sur la même carte pour voir l'historique ») : deux mots,
+ * celui qu'on lit en `encre`, l'autre en `ardoise`.
+ */
+export function TeteResumeHisto({ vue, setVue, nb = 0, onAgrandir = null }) {
+  const mot = (k, texte) => (
+    <button type="button" aria-pressed={vue === k} onClick={() => setVue(k)}
+      className={`text-[17px] font-normal leading-6 transition-colors ${vue === k ? "text-encre" : "text-ardoise hover:text-encre"}`} style={{ background: "transparent" }}>{texte}</button>
+  );
+  return (
+    <div className="flex flex-none items-center justify-between gap-3 px-[22px] pb-3 pt-4">
+      <div className="flex items-center gap-5" role="group" aria-label="Résumé ou historique">
+        {mot("resume", "Résumé IA")}
+        {mot("historique", "Historique")}
+      </div>
+      <span className="flex items-center gap-2">
+        {vue === "historique" && <span className="k-section-info tabular-nums">{nb} échange{nb > 1 ? "s" : ""}</span>}
+        {onAgrandir && <button type="button" onClick={onAgrandir} aria-label="Voir en grand" className="grid h-7 w-7 place-items-center rounded-full text-ardoise hover:text-encre" style={{ background: "transparent" }}><ChevronRight className="h-4 w-4" strokeWidth={2.4} /></button>}
+      </span>
+    </div>
+  );
+}
+
+export function HistoriqueRelance({ lignes = [], sansTitre = false, enCarte = false, nom = "" }) {
+  const [enGrand, setEnGrand] = useState(false);
+  const liste = <FriseHistorique lignes={lignes} />;
   if (enCarte) {
     return (
       <section className="relative min-w-0 flex-auto max-md:min-w-full md:min-h-[260px]" aria-label="Historique">

@@ -39,3 +39,37 @@ export function poserPartie(id, cachee) {
   Meta.set(CLE, JSON.stringify([...l]));
   return { ok: true, cachees: [...l] };
 }
+
+// L'accès aux vues par personne (19 déc. 2026, Jules : « dans les réglages du Dashboard, je puisse mettre l'accès ou pas aux
+// différentes personnes », pour Paul AI). Une liste d'adresses par vue, gardée en base (Meta) ; tant qu'elle n'a jamais été
+// posée, seuls Paul et les super admins y ont accès. Un super admin y a toujours accès (Jules ne peut pas s'enfermer dehors).
+const CLE_ACCES = 'acces_vues';
+export const VUES_ACCES = [['paul', 'Paul AI']];
+const VUES_IDS = new Set(VUES_ACCES.map(([id]) => id));
+
+export function accesVues() {
+  try { const o = JSON.parse(Meta.get(CLE_ACCES) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch { return {}; }
+}
+
+const norme = (e) => String(e || '').trim().toLowerCase();
+
+/** La personne a-t-elle accès à la vue ? `superAdmin` et `parDefaut` viennent de l'appelant (pas de dépendance ici). */
+export function aAcces(user, vue, { superAdmin = false, parDefaut = () => false } = {}) {
+  if (!user || !VUES_IDS.has(vue)) return false;
+  if (superAdmin) return true;
+  const liste = accesVues()[vue];
+  return Array.isArray(liste) ? liste.map(norme).includes(norme(user.email)) : !!parDefaut(user);
+}
+
+/** Donne ou retire l'accès d'une personne à une vue ; `depart` : la liste à prendre si rien n'a encore été posé. */
+export function poserAcces(vue, email, oui, { depart = [] } = {}) {
+  if (!VUES_IDS.has(vue)) return { ok: false, error: 'Vue inconnue.' };
+  const e = norme(email);
+  if (!e.includes('@')) return { ok: false, error: 'Adresse invalide.' };
+  const tout = accesVues();
+  const l = new Set((Array.isArray(tout[vue]) ? tout[vue] : depart).map(norme));
+  if (oui) l.add(e); else l.delete(e);
+  tout[vue] = [...l];
+  Meta.set(CLE_ACCES, JSON.stringify(tout));
+  return { ok: true, acces_vues: tout };
+}

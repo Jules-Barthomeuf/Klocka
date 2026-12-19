@@ -106,7 +106,7 @@ export default function EcranDirect({ session, nom = "Le client", onFermer }) {
 
   const vue = present?.vue ? VUES_SIMULATEUR_MOTS[present.vue] || present.vue : null;
   return createPortal(
-    <div className="fixed inset-0 z-[80] grid place-items-center bg-fond/80 p-4 backdrop-blur-sm" onMouseDown={onFermer}>
+    <div className="fixed inset-0 z-[100] grid place-items-center bg-fond/80 p-4 backdrop-blur-sm" onMouseDown={onFermer}>
       <div className="flex h-[94vh] w-full max-w-[1500px] flex-col overflow-hidden rounded-[14px] border border-bord-vif bg-surface-pleine shadow-[0_18px_40px_rgb(0_0_0/0.18)]" onMouseDown={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between gap-3 border-b border-trait px-5 py-3.5">
           <div className="min-w-0">

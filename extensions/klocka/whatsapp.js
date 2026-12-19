@@ -90,6 +90,25 @@ function dernier() {
   return { nom: nomDe(dernierRecu), aToi: !!tous.length && tous[tous.length - 1] === dernierRecu };
 }
 
+// Poser un texte dans la case de réponse (la carte des demandes, demandes.js, s'en sert aussi). La case du bas ; si WhatsApp
+// la sort de son pied de page, la dernière zone d'écriture de la conversation. Posé, on guette le message que la personne
+// enverra, pour apprendre de sa version.
+async function ecrireDansLaCase(texte) {
+  const champ = document.querySelector('#main footer [contenteditable="true"]') || [...document.querySelectorAll('#main [contenteditable="true"][role="textbox"]')].pop();
+  if (!champ) return false;
+  const ici = titre();
+  const ok = await globalThis.klockaPoser(champ, texte);
+  if (ok && ici) {
+    globalThis.klockaGuetter({
+      envoyes: () => [...document.querySelectorAll("#main [data-pre-plain-text]")].filter(deSoi).map((el) => (el.querySelector("span.selectable-text") || el).innerText.trim()),
+      memeLieu: () => titre() === ici, brouillon: texte, canal: "whatsapp", pour: dernier().nom || ici, cle: `whatsapp:${ici}`,
+    });
+  }
+  return ok;
+}
+// Pour la carte des demandes (demandes.js, 19 déc. 2026) : lire la conversation et écrire dans la case, sans rien dupliquer.
+globalThis.klockaWhatsApp = { titre, lire, deSoi, dernier, ecrire: ecrireDansLaCase };
+
 api.runtime.onMessage.addListener((msg, _de, repondre) => {
   if (msg?.quoi === "ou") {
     const t = titre();
@@ -101,20 +120,7 @@ api.runtime.onMessage.addListener((msg, _de, repondre) => {
     lireAutre(String(msg.nom || "")).then(repondre);
     return true;
   } else if (msg?.quoi === "ecrire") {
-    // La case du bas ; si WhatsApp la sort de son pied de page, la dernière zone d'écriture de la conversation.
-    const champ = document.querySelector('#main footer [contenteditable="true"]') || [...document.querySelectorAll('#main [contenteditable="true"][role="textbox"]')].pop();
-    if (!champ) { repondre({ ok: false }); return false; }
-    const ici = titre();
-    globalThis.klockaPoser(champ, msg.texte).then((ok) => {
-      // Posé : on guette le message que la personne enverra, pour apprendre de sa version.
-      if (ok && ici) {
-        globalThis.klockaGuetter({
-          envoyes: () => [...document.querySelectorAll("#main [data-pre-plain-text]")].filter(deSoi).map((el) => (el.querySelector("span.selectable-text") || el).innerText.trim()),
-          memeLieu: () => titre() === ici, brouillon: msg.texte, canal: "whatsapp", pour: dernier().nom || ici, cle: `whatsapp:${ici}`,
-        });
-      }
-      repondre({ ok });
-    });
+    ecrireDansLaCase(msg.texte).then((ok) => repondre({ ok }));
     return true;
   }
   return false;

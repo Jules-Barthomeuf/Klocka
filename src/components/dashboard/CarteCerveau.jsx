@@ -7,6 +7,7 @@ import { base44 } from "@/api/base44Client";
 import { createPageUrl } from "@/utils";
 import { ouvrirFiche } from "@/lib/fiche-dossier";
 import { kEuros as montant } from "@/lib/clients-commerces";
+import { REGIONS, angleRegion, departementDuCode, distanceKm, regionDe } from "@/lib/departements";
 
 /*
  * Le Cerveau, la carte de l'entreprise (19 déc. 2026, Jules : « au centre Klocka, ensuite autour nous ; on clique sur une
@@ -31,32 +32,132 @@ const pluriel = (n, mot, motP = `${mot}s`) => `${(n || 0).toLocaleString("fr-FR"
 const dateCourte = (j) => (j ? new Date(String(j).length > 10 ? j : `${j}T12:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "2-digit" }) : "");
 // Le nom d'un projet sans son adresse (« Sugar by Emma - 35 Bd Maréchal Juin » → « Sugar by Emma »).
 const nomCourt = (t) => { const s = String(t || "").split(" - ")[0].trim(); return s.length >= 3 ? s : String(t || "").trim(); };
+// Une ville lisible (« FRÉJUS » → « Fréjus ») ; rien pour une adresse ou un arrondissement.
+const villePropre = (v) => {
+  let t = String(v || "").replace(/^[\s\-–]+|[\s\-–]+$/g, "").trim();
+  if (/^paris\b/i.test(t)) return "Paris";
+  t = t.replace(/^([^\d,]{3,}?)\s+\d{1,2}\s*(?:e|è|ème|eme|er|ᵉ)?$/i, "$1");
+  if (!t || /\d/.test(t) || t.length > 28) return null;
+  return t === t.toUpperCase() ? t.toLowerCase().replace(/(^|[\s\-'])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()) : t;
+};
 const court = (t, n = 26) => { const s = String(t || "").trim(); return s.length > n ? `${s.slice(0, n - 1)}…` : s; };
 
 // ———————————————————————————————————————— les dispositions, une par niveau
-/** Une personne : ses projets en anneaux (le plus récent en haut), puis ses fiches. */
-function planPersonne(projets, fiches) {
+/**
+ * Une personne (19 déc. 2026, Jules : « les projets tout autour, liés entre eux en fonction de leur emplacement, et
+ * autour des projets toutes les fiches, chacune accessible »). Chaque région (tirée du code postal) a sa part du cercle,
+ * à peu près là où elle est sur la carte de France (le nord en haut) ; ses projets en rangées, rangés par département
+ * puis par ville, puis ses fiches au-delà. Les projets d'une région sont reliés au plus proche (même ville : trait plus
+ * marqué) ; deux régions voisines (deux départements à moins de 160 km, et de quoi relier toutes les régions) par leurs
+ * projets les plus proches, en pointillé.
+ */
+function planPersonne(projets, fiches, depDeVille = new Map()) {
+  const SANS = "?";
+  const groupes = new Map();
+  const groupe = (cle) => { if (!groupes.has(cle)) groupes.set(cle, { cle, projets: [], fiches: [], villes: new Map(), deps: new Set() }); return groupes.get(cle); };
+  const compte = (g, v) => { if (v) g.villes.set(v, (g.villes.get(v) || 0) + 1); };
+  const depDe = new Map();
+  // Sans code postal, la ville dit le département quand un autre bien de la même ville l'a donné.
+  const parVille = (v) => depDeVille.get(villePropre(v)) || null;
+  for (const x of projets) { const dep = departementDuCode(x.adresse) || departementDuCode(x.ville) || parVille(x.ville); depDe.set(x.id, dep || ""); const g = groupe(regionDe(dep) || SANS); g.projets.push(x); if (dep) g.deps.add(dep); compte(g, villePropre(x.ville)); }
+  for (const f of fiches) { const g = groupe(regionDe(departementDuCode(f.cp) || departementDuCode(f.ville) || parVille(f.ville)) || SANS); g.fiches.push(f); compte(g, villePropre(f.ville)); }
+  const liste = [...groupes.values()].map((g) => ({ ...g, angle: g.cle === SANS ? null : angleRegion(g.cle) }));
+  liste.sort((a, b) => (a.angle ?? 99) - (b.angle ?? 99));
+  const vide = { places: new Map(), points: [], groupes: [], liens: [], rMax: 160 };
+  if (!liste.length) return vide;
+
+  // La part de chacune : de quoi poser au moins un projet au premier rang, puis selon ses projets et un peu ses fiches.
+  const PAS = 140, CASE = 150;
+  const n = liste.length;
+  const ecart = Math.min(0.08, 0.8 / n);
+  const utile = 2 * Math.PI - ecart * n;
+  const R0 = Math.max(300, (1.6 * n * CASE) / utile);
+  const minA = Math.min(utile / n, (CASE * 1.05) / R0);
+  const poids = (g) => g.projets.length + g.fiches.length / 6;
+  const total = liste.reduce((s, g) => s + poids(g), 0) || 1;
+  const reste = utile - n * minA;
+  const largeur = (g) => minA + (reste * poids(g)) / total;
+  let a = (liste[0].angle ?? -Math.PI / 2) - largeur(liste[0]) / 2;
+  for (const g of liste) { g.large = largeur(g); g.de = a + ecart / 2; a += g.large + ecart; g.milieu = g.de + g.large / 2; }
+
+  // Les projets, en rangées depuis le centre, rangés par département puis par ville dans leur région.
   const places = new Map();
-  let r = 250, i = 0, anneau = 0;
-  while (i < projets.length) {
-    const place = Math.max(6, Math.floor((2 * Math.PI * r) / 150));
-    const k = Math.min(place, projets.length - i);
-    for (let j = 0; j < k; j += 1) places.set(projets[i + j].id, polaire(r, -Math.PI / 2 + ((j + (anneau % 2) * 0.5) * 2 * Math.PI) / k));
-    i += k; anneau += 1;
-    if (i < projets.length) r += 150;
+  let rP = R0;
+  for (const g of liste) {
+    const tries = [...g.projets].sort((p, q) => depDe.get(p.id).localeCompare(depDe.get(q.id)) || String(villePropre(p.ville) || "").localeCompare(String(villePropre(q.ville) || "")) || String(q.cree_le || "").localeCompare(String(p.cree_le || "")));
+    let i = 0, rang = 0;
+    while (i < tries.length) {
+      const r = R0 + rang * PAS;
+      const k = Math.min(tries.length - i, Math.max(1, Math.floor((g.large * r) / CASE)));
+      const pas = Math.min(g.large / k, CASE / r);
+      for (let j = 0; j < k; j += 1) places.set(tries[i + j].id, { ...polaire(r, g.milieu + (j - (k - 1) / 2) * pas), g: g.cle, ville: villePropre(tries[i + j].ville) });
+      i += k; rP = Math.max(rP, r); g.bord = r; rang += 1;
+    }
   }
-  const rProjets = projets.length ? r : 120;
+  if (!projets.length) rP = 140;
+
+  // Les fiches, au-delà des projets de leur région, dans sa part.
+  const PASF = 26;
   const points = [];
-  let rang = 0, j = 0;
-  for (const f of fiches) {
-    let rf = rProjets + 120 + rang * 15;
-    let cases = Math.max(1, Math.floor((2 * Math.PI * rf) / 15));
-    if (j >= cases) { rang += 1; j = 0; rf = rProjets + 120 + rang * 15; cases = Math.max(1, Math.floor((2 * Math.PI * rf) / 15)); }
-    points.push({ id: f.id, ...polaire(rf, -Math.PI / 2 + ((j + 0.5) * 2 * Math.PI) / cases), rang });
-    j += 1;
+  let rMax = rP + 120;
+  for (const g of liste) {
+    let i = 0, rang = 0;
+    const tries = [...g.fiches].sort((p, q) => String(q.recu || "").localeCompare(String(p.recu || "")));
+    while (i < tries.length) {
+      const r = (g.bord ?? R0 - PAS) + 225 + rang * PASF;
+      const k = Math.min(tries.length - i, Math.max(1, Math.floor((g.large * r) / PASF)));
+      const pas = Math.min(g.large / k, PASF / r);
+      for (let j = 0; j < k; j += 1) points.push({ id: tries[i + j].id, ...polaire(r, g.milieu + (j - (k - 1) / 2) * pas), rang });
+      i += k; rMax = Math.max(rMax, r + 40); rang += 1;
+    }
   }
-  const rMax = points.length ? rProjets + 120 + rang * 15 : rProjets + 70;
-  return { places, points, rMax };
+
+  // Les liens : dans un lieu, chaque projet à son plus proche (arbre couvrant) ; entre lieux voisins, les deux plus proches.
+  const liens = [];
+  const d2 = (p, q) => (p.x - q.x) ** 2 + (p.y - q.y) ** 2;
+  for (const g of liste) {
+    if (g.cle === SANS) continue;
+    const ps = g.projets.map((x) => ({ id: x.id, ...places.get(x.id) }));
+    const dans = new Set(ps.length ? [0] : []);
+    while (dans.size < ps.length) {
+      let best = null;
+      for (const i of dans) for (let j = 0; j < ps.length; j += 1) if (!dans.has(j) && (!best || d2(ps[i], ps[j]) < best.d)) best = { i, j, d: d2(ps[i], ps[j]) };
+      dans.add(best.j);
+      const p = ps[best.i], q = ps[best.j];
+      liens.push({ a: p.id, b: q.id, genre: p.ville && p.ville === q.ville ? "ville" : "lieu" });
+    }
+  }
+  const lieux = liste.filter((g) => g.cle !== SANS && g.projets.length);
+  const relies = new Set();
+  const relier = (g, h) => {
+    const k = [g.cle, h.cle].sort().join("|");
+    if (relies.has(k)) return;
+    relies.add(k);
+    let best = null;
+    for (const x of g.projets) for (const y of h.projets) { const d = d2(places.get(x.id), places.get(y.id)); if (!best || d < best.d) best = { a: x.id, b: y.id, d }; }
+    if (best) liens.push({ a: best.a, b: best.b, genre: "voisin" });
+  };
+  // La distance de deux régions : celle de leurs deux départements (avec des projets) les plus proches.
+  const loin = (g, h) => { let m = Infinity; for (const x of g.deps) for (const y of h.deps) m = Math.min(m, distanceKm(x, y)); return m; };
+  for (let i = 0; i < lieux.length; i += 1) for (let j = i + 1; j < lieux.length; j += 1) if (loin(lieux[i], lieux[j]) < 160) relier(lieux[i], lieux[j]);
+  // De quoi relier toutes les régions : l'arbre le plus court.
+  if (lieux.length > 1) {
+    const dans = new Set([0]);
+    while (dans.size < lieux.length) {
+      let best = null;
+      for (const i of dans) for (let j = 0; j < lieux.length; j += 1) if (!dans.has(j)) { const d = loin(lieux[i], lieux[j]); if (!best || d < best.d) best = { i, j, d }; }
+      dans.add(best.j);
+      relier(lieux[best.i], lieux[best.j]);
+    }
+  }
+
+  // Le nom de chaque région, juste au-delà de ses projets, avec ses villes les plus présentes.
+  const noms = liste.map((g) => {
+    const rL = (g.bord ?? R0 - PAS) + 150;
+    const villes = [...g.villes.entries()].sort((p, q) => q[1] - p[1]).slice(0, 3).map(([v]) => v);
+    return { cle: g.cle, ...polaire(rL, g.milieu), nom: g.cle === SANS ? "Sans adresse" : REGIONS.get(g.cle)?.nom || g.cle, sous: g.cle === SANS ? "" : villes.join(", "), n: g.projets.length, place: g.large * rL };
+  });
+  return { places, points, groupes: noms, liens, rMax };
 }
 
 /** Un projet : l'équipe en haut, les clients en bas. */
@@ -304,7 +405,12 @@ export default function CarteCerveau({ onRetour = null }) {
   const glisse = useRef(null);
   const [vue, setVue] = useState({ x: 0, y: 0, k: 0.8 });
   const plan = useMemo(() => {
-    if (personne) return { genre: "personne", ...planPersonne(projets.filter((x) => x.qui === personne.email), fiches.filter((f) => f.qui === personne.email)) };
+    if (personne) {
+      const depDeVille = new Map();
+      for (const x of projets) { const dep = departementDuCode(x.adresse); const v = villePropre(x.ville); if (dep && v && !depDeVille.has(v)) depDeVille.set(v, dep); }
+      for (const f of fiches) { const dep = departementDuCode(f.cp); const v = villePropre(f.ville); if (dep && v && !depDeVille.has(v)) depDeVille.set(v, dep); }
+      return { genre: "personne", ...planPersonne(projets.filter((x) => x.qui === personne.email), fiches.filter((f) => f.qui === personne.email), depDeVille) };
+    }
     if (projet) return { genre: "projet", ...planProjet(projet.equipe, projet.clients) };
     return { genre: "klocka", ...scene({ personnes, projets, fiches }) };
   }, [personne, projet, personnes, projets, fiches]);
@@ -352,10 +458,30 @@ export default function CarteCerveau({ onRetour = null }) {
     const siens = projets.filter((x) => x.qui === personne.email);
     const siennes = fiches.filter((f) => f.qui === personne.email);
     const focus = survol?.projet || null;
+    const ficheSurvol = survol?.fiche ? parFiche.get(survol.fiche) : null;
+    const ptSurvol = ficheSurvol ? plan.points.find((pt) => pt.id === ficheSurvol.id) : null;
+    const pointDe = new Map(plan.points.map((pt) => [pt.id, pt]));
+    // Chaque lieu part du centre : un rayon vers son projet le plus proche.
+    const premiers = new Map();
+    for (const x of siens) { const p = plan.places.get(x.id); if (p && (!premiers.has(p.g) || p.x ** 2 + p.y ** 2 < premiers.get(p.g).x ** 2 + premiers.get(p.g).y ** 2)) premiers.set(p.g, p); }
+    const STYLE_LIEN = { ville: [pervenche(0.55), 2, null], lieu: [pervenche(0.32), 1.6, null], voisin: [pervenche(0.26), 1.4, "5 7"] };
     svg = (
       <>
-        {siens.map((x) => { const p = plan.places.get(x.id); return p ? <line key={x.id} x1={p.x * 0.3} y1={p.y * 0.3} x2={p.x} y2={p.y} stroke={pervenche(focus === x.id ? 0.7 : 0.16)} className="cerveau-trait" /> : null; })}
-        {plan.points.map((pt) => <circle key={pt.id} data-fiche={pt.id} cx={pt.x} cy={pt.y} r="3.6" fill={miel(fiche === pt.id ? 1 : 0.7)} stroke={fiche === pt.id ? encre(1) : "none"} strokeWidth="1.5" className="cerveau-point" style={{ animationDelay: `${Math.min(1, pt.rang * 0.05)}s`, cursor: "pointer" }} />)}
+        {[...premiers.values()].map((p, i) => { const n = Math.hypot(p.x, p.y) || 1; return <line key={`r${i}`} x1={(p.x / n) * 70} y1={(p.y / n) * 70} x2={p.x} y2={p.y} stroke={pervenche(0.12)} className="cerveau-trait" />; })}
+        {plan.liens.map((l, i) => {
+          const p = plan.places.get(l.a), q = plan.places.get(l.b);
+          if (!p || !q) return null;
+          const [c, w, tirets] = STYLE_LIEN[l.genre];
+          const allume = focus && (l.a === focus || l.b === focus);
+          return <line key={`l${i}`} x1={p.x} y1={p.y} x2={q.x} y2={q.y} stroke={allume ? pervenche(0.9) : c} strokeWidth={allume ? w + 1 : w} strokeDasharray={tirets || undefined} strokeLinecap="round" className="cerveau-trait" />;
+        })}
+        {siens.map((x) => { const p = plan.places.get(x.id), f = x.fiche_id && pointDe.get(x.fiche_id); return p && f ? <line key={`f${x.id}`} x1={p.x} y1={p.y} x2={f.x} y2={f.y} stroke={miel(focus === x.id || survol?.fiche === x.fiche_id ? 0.9 : 0.35)} strokeDasharray="2 5" className="cerveau-trait" /> : null; })}
+        {plan.points.map((pt) => (
+          <circle key={pt.id} data-fiche={pt.id} cx={pt.x} cy={pt.y} r={survol?.fiche === pt.id || fiche === pt.id ? 9 : 6.5}
+            fill={miel(fiche === pt.id || survol?.fiche === pt.id ? 1 : 0.75)} stroke={fiche === pt.id ? encre(1) : "none"} strokeWidth="2"
+            className="cerveau-point" style={{ animationDelay: `${Math.min(1, pt.rang * 0.05)}s`, cursor: "pointer" }}
+            onPointerEnter={() => setSurvol({ fiche: pt.id })} onPointerLeave={() => setSurvol(null)} />
+        ))}
       </>
     );
     noeuds = (
@@ -364,6 +490,12 @@ export default function CarteCerveau({ onRetour = null }) {
           <Tete p={personne} taille={84} anneau />
           <span className="flex flex-col items-center leading-tight"><span className="font-titre text-[22px] text-encre">{personne.prenom}</span><span className="whitespace-nowrap text-[12.5px] tabular-nums text-ardoise">{pluriel(siens.length, "projet")} · {pluriel(siennes.length, "fiche")}</span></span>
         </div>
+        {plan.groupes.filter((g) => g.place >= 70).map((g) => (
+          <span key={g.cle} className="pointer-events-none absolute flex flex-col items-center whitespace-nowrap text-center leading-tight" style={{ left: g.x, top: g.y, transform: `translate(-50%, -50%) scale(${loupe})` }}>
+            <span className="text-[14px] font-medium text-craie">{g.nom}</span>
+            {g.sous && <span className="text-[11.5px] text-brume">{g.sous}</span>}
+          </span>
+        ))}
         {siens.map((x, i) => {
           const p = plan.places.get(x.id);
           if (!p) return null;
@@ -376,11 +508,17 @@ export default function CarteCerveau({ onRetour = null }) {
                 {x.clients.length > 0 && <span className="absolute -right-2 -top-2 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-menthe px-1 text-[11px] font-medium tabular-nums text-fond">{x.clients.length}</span>}
               </span>
               <span className="w-full truncate text-[12.5px] leading-[15px] text-encre" title={x.titre}>{nomCourt(x.titre)}</span>
-              {x.ville && <span className="-mt-0.5 w-full truncate text-[11.5px] leading-[14px] text-brume">{x.ville}</span>}
+              {x.ville && <span className="-mt-0.5 w-full truncate text-[11.5px] leading-[14px] text-brume">{villePropre(x.ville) || x.ville}</span>}
               {avec.length > 0 && <span className="flex -space-x-1.5">{avec.slice(0, 3).map((e) => <Tete key={e} p={parEmail.get(e)} taille={18} />)}</span>}
             </button>
           );
         })}
+        {ficheSurvol && ptSurvol && (
+          <span className="pointer-events-none absolute flex flex-col gap-0.5 whitespace-nowrap rounded-[12px] bg-surface-pleine px-3 py-2 shadow-lg ring-1 ring-encre/[0.1]" style={{ left: ptSurvol.x, top: ptSurvol.y, transform: `translate(-50%, calc(-100% - 14px)) scale(${loupe})`, transformOrigin: "50% 100%" }}>
+            <span className="text-[13.5px] text-encre">{ficheSurvol.rue || ficheSurvol.locataire || "Fiche"}</span>
+            <span className="text-[12px] text-ardoise">{[ficheSurvol.ville, montant(ficheSurvol.prix), dateCourte(ficheSurvol.recu)].filter(Boolean).join(" · ")}</span>
+          </span>
+        )}
         {!siens.length && !siennes.length && <span className="absolute w-[260px] -translate-x-1/2 pt-[90px] text-center text-[14px] text-ardoise">Ni projet ni fiche pour l'instant.</span>}
       </>
     );
@@ -508,7 +646,7 @@ export default function CarteCerveau({ onRetour = null }) {
         </div>
         <p className="pointer-events-none absolute bottom-4 left-5 m-0 text-[12.5px] text-brume">
           {plan.genre === "klocka" ? "Une boutique : un projet rentré ; un pion blanc : un client à qui il a été présenté ; pointillé jaune : présentation à confirmer. Un clic sur quelqu'un ouvre tout ce qu'il a fait."
-            : plan.genre === "personne" ? "Le chiffre vert : les clients à qui le projet a été présenté ; les têtes : qui y travaille aussi."
+            : plan.genre === "personne" ? "Les projets rangés par lieu, reliés à leurs voisins (pointillé : lieux proches) ; les points jaunes autour : toutes ses fiches, un clic en ouvre une. Le chiffre vert : les clients."
               : "En haut, qui y travaille ; en bas, les clients assignés."}
         </p>
       </div>

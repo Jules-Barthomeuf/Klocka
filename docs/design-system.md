@@ -3297,3 +3297,8 @@ Fond D : le noir de la page (`bg-fond`), un fin contour `bord-doux`, rayon 24, u
   Pas de flou d'entrée sur la scène SVG : il coupait les noms.
 
 - 19 déc. 2026 (Jules : « mets les menus Projets et Dossiers comme dans le nouvel endroit Relation ») : **Dossiers et Projets en onglets soulignés**, du même dessin que Prospection / Relances (`NavRelances`) : 20 px, 28 px entre eux, l'onglet ouvert en `encre` souligné de 2 px, l'autre en `ardoise` ; le soulignement se pose sur le filet `trait` de la ligne d'en-tête (`LIGNE_DOSSIERS`, 54 px au moins). La recherche, les boutons et la photo restent sur la ligne. Au téléphone, les onglets ont leur ligne et leur filet. Remplace les deux mots en dégradé au corps du titre (`TitreDossiersProjets`).
+
+### Cerveau : la vue d'une personne par lieu (19 déc. 2026, Jules)
+- Ses projets autour d'elle, chaque région (tirée du code postal, sinon de la ville) à sa place sur la carte de France, le nord en haut ; nom de la région et ses trois villes juste au-delà de ses projets.
+- Les projets d'une région reliés au plus proche (même ville : trait plus marqué) ; deux régions voisines (moins de 160 km) et de quoi les relier toutes, en pointillé.
+- Toutes ses fiches en points jaunes au-delà des projets de leur région ; survol : adresse, ville, prix, date ; clic : la fiche dans le panneau. Pointillé jaune d'une fiche au projet qui en est né.

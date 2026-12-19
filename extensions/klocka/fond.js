@@ -1206,6 +1206,17 @@ const files = new Map();
 const suite = (tabId, faire) => files.set(tabId, (files.get(tabId) || Promise.resolve()).then(faire).catch((e) => console.warn("[mission]", e?.message || e)));
 
 api.runtime.onMessage.addListener((msg, de, rendre) => {
+  // Les demandes reçues sur WhatsApp (demandes.js, 19 déc. 2026) : seulement depuis WhatsApp Web, extension allumée et
+  // conversation activée. « permis » ne coûte rien ; « traiter » appelle Klocka (un appel d'IA, au clic de « Oui »).
+  if (msg?.quoi === "demande:permis" || msg?.quoi === "demande:traiter") {
+    if (!String(de?.url || "").startsWith("https://web.whatsapp.com/")) { rendre({ error: "Refusé." }); return false; }
+    reglages().then(async ({ active, lieux }) => {
+      if (!active || !msg.cle || !lieux[msg.cle]) return msg.quoi === "demande:permis" ? { ok: false } : { error: "Active d'abord l'extension pour cette conversation." };
+      if (msg.quoi === "demande:permis") return { ok: true };
+      return klocka("/api/extension/demande", { methode: "POST", corps: msg.corps || {} });
+    }).then(rendre, (e) => rendre({ error: e?.message || String(e) }));
+    return true;
+  }
   if (typeof msg?.quoi === "string" && msg.quoi.startsWith("drive:")) { pourDrive(msg, de?.tab?.id).then(rendre, (e) => rendre({ error: e?.message || String(e) })); return true; }
   if (["mission:etape", "mission:fin"].includes(msg?.quoi)) { if (de?.tab?.id != null) suite(de.tab.id, () => pourMission(msg, de.tab.id)); return undefined; }
   if (typeof msg?.quoi === "string" && msg.quoi.startsWith("annonces:")) {

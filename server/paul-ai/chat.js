@@ -47,7 +47,7 @@ export function rendezVousClient(nom) {
 
 const court = (t, n) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); return s.length > n ? `${s.slice(0, n - 1)}…` : s; };
 
-function profil() {
+export function profil() {
   try { return fs.readFileSync(path.join(ICI, 'profil.md'), 'utf8'); } catch { return ''; }
 }
 

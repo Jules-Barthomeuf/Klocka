@@ -17,6 +17,17 @@ export function monterPaulAI(app) {
     if (!aAcces(user, 'paul', { superAdmin: estSuperAdmin(user), parDefaut: estPaul })) { res.status(403).json({ error: "Pas d'accès à Paul AI." }); return null; }
     return user;
   };
+  // Les demandes reçues sur WhatsApp, traitées au « Oui » de l'extension (server/paul-ai/demande.js) : toute l'équipe.
+  app.post('/api/extension/demande', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const b = req.body || {};
+    const r = await (await import('../paul-ai/demande.js')).traiterDemande(user, {
+      titre: String(b.titre || ''), fil: String(b.fil || '').slice(-30000), auteur: String(b.auteur || ''), demande: String(b.demande || ''),
+      precedent: b.precedent && typeof b.precedent === 'object' ? b.precedent : null, consigne: b.consigne ? String(b.consigne) : null,
+    });
+    if (!r.ok) return res.status(400).json({ error: r.error });
+    ok(res, r);
+  }));
   app.post('/api/paul-ai/demander', wrap(async (req, res) => {
     const user = await autorise(req, res); if (!user) return;
     const r = await (await P()).demander(user, req.body || {});

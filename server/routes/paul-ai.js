@@ -28,6 +28,13 @@ export function monterPaulAI(app) {
     if (!r.ok) return res.status(400).json({ error: r.error });
     ok(res, r);
   }));
+  // Le « Oui » de la carte : les changements proposés (modifier le loyer, une note…) appliqués par la voie de l'assistant.
+  app.post('/api/extension/demande/appliquer', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const r = await (await import('../paul-ai/demande.js')).appliquerActions(user, req.body?.actions_id);
+    if (!r.ok) return res.status(400).json({ error: r.error });
+    ok(res, r);
+  }));
   app.post('/api/paul-ai/demander', wrap(async (req, res) => {
     const user = await autorise(req, res); if (!user) return;
     const r = await (await P()).demander(user, req.body || {});

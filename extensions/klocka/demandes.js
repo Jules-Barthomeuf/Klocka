@@ -86,7 +86,7 @@ function dessiner() {
   const corps = el("div", {});
   const boite = el("div", {});
   corps.append(el("div", { class: "haut" }, el("span", { class: "marque" }, "Klocka"), bouton("×", () => fermer(), "croix")));
-  corps.append(el("div", { class: "qui" }, `${d.auteur || "On"} te demande :`), el("div", { class: "cite" }, d.demande));
+  corps.append(el("div", { class: "qui" }, d.auteur === "Vous" ? "Ton message :" : `${d.auteur || "Le message"} :`), el("div", { class: "cite" }, d.demande));
   if (d.etat === "propose") {
     corps.append(el("p", { class: "texte" }, "Je m'en occupe ?"));
     boite.append(el("div", { class: "boutons" },
@@ -106,11 +106,14 @@ function dessiner() {
         ...(r.choix || []).map((c) => bouton(c, () => traiter({ consigne: c, precedent: r }))),
         bouton("Autre", () => zoneAutre(boite, (t) => traiter({ consigne: t, precedent: r }), "Ta réponse…"))));
     } else {
-      if (r.brouillon) corps.append(el("div", { class: "brouillon" }, r.brouillon));
+      // Les changements proposés dans Klocka (modifier le loyer, une note…) : faits au Oui, avant de poser le message.
+      if (r.actions?.length) corps.append(el("div", { class: "qui" }, "À modifier dans Klocka :"), el("div", { class: "brouillon" }, r.actions.join("\n")));
+      if (d.faits) corps.append(el("p", { class: d.faits.some((f) => !f.ok) ? "erreur" : "suite" }, d.faits.map((f) => (f.ok ? `Fait : ${f.libelle}` : `Pas fait : ${f.libelle} (${f.error})`)).join("\n")));
+      if (r.brouillon) corps.append(el("div", { class: "qui" }, "Message :"), el("div", { class: "brouillon" }, r.brouillon));
       if (r.suite) corps.append(el("p", { class: "suite" }, `Ensuite : ${r.suite}`));
       boite.append(el("div", { class: "boutons" },
-        r.brouillon ? bouton("Oui", () => poser(r.brouillon), "b oui") : null,
-        bouton("Non", () => fermer()),
+        r.brouillon || r.actions_id ? bouton(r.actions_id && r.brouillon ? "Oui, modifier et écrire" : r.actions_id ? "Oui, modifier" : "Oui", () => accepter(r), "b oui") : null,
+        bouton(d.faits && !r.brouillon ? "Fermer" : "Non", () => fermer()),
         bouton("Autre", () => zoneAutre(boite, (t) => traiter({ consigne: t, precedent: r }), "Comment le refaire (« non, va dans la data room et… »)…"))));
     }
   }
@@ -122,6 +125,7 @@ async function traiter({ consigne = null, precedent = null } = {}) {
   if (!enCours) return;
   const d = enCours;
   d.etat = "travail";
+  d.faits = null;
   dessiner();
   const lu = globalThis.klockaWhatsApp.lire();
   const r = await apiDemandes.runtime.sendMessage({ quoi: "demande:traiter", cle: `whatsapp:${d.titre}`,
@@ -129,6 +133,25 @@ async function traiter({ consigne = null, precedent = null } = {}) {
   if (enCours !== d) return;
   if (r?.error) { d.etat = "erreur"; d.erreur = r.error; } else { d.etat = "resultat"; d.resultat = r; }
   dessiner();
+}
+
+// Oui : les changements d'abord (s'il y en a), puis le message dans la case. Un changement refusé : la carte le dit et
+// le message n'est pas posé (il annoncerait peut-être une modification qui n'a pas eu lieu).
+async function accepter(r) {
+  const d = enCours;
+  if (!d) return;
+  if (r.actions_id) {
+    d.etat = "travail";
+    dessiner();
+    const a = await apiDemandes.runtime.sendMessage({ quoi: "demande:appliquer", cle: `whatsapp:${d.titre}`, actions_id: r.actions_id }).catch((e) => ({ error: e?.message || String(e) }));
+    if (enCours !== d) return;
+    if (a?.error) { d.etat = "erreur"; d.erreur = a.error; dessiner(); return; }
+    d.faits = a.faits || [];
+    d.etat = "resultat";
+    d.resultat = { ...r, actions: [], actions_id: null };
+    if (d.faits.some((f) => !f.ok) || !r.brouillon) { dessiner(); return; }
+  }
+  if (r.brouillon) poser(r.brouillon);
 }
 
 async function poser(texte) {
@@ -162,5 +185,102 @@ async function guetter() {
   enCours = { id, titre, auteur, demande, etat: "propose" };
   dessiner();
 }
-setInterval(() => { guetter().catch(() => {}); }, 2000);
+// Sur n'importe quel message, au choix (20 déc. 2026, Jules : « il faut que je puisse cliquer ou entourer un message et
+// qu'à partir de ce message, ça me propose ce qu'il faut faire selon lui ; comme ça je peux le tester sans attendre qu'on
+// m'écrive ») : au survol d'un message, un petit bouton « Que faire ? » à côté de la bulle ; un passage surligné, le même
+// bouton sous la sélection. Un clic = Klocka lit et propose tout de suite (un appel d'IA, au clic seulement). Le bouton
+// ne se montre que si l'extension est allumée ; la conversation doit être activée, sinon la carte le dit.
+let actif = false;
+let actifPour = null;
+let pastille = null; // { hote, bouton, cible: { auteur, demande, id } }
+let cacher = null;
+
+const texteDe = (x) => (x.querySelector("span.selectable-text") || x).innerText.trim();
+const auteurDuMessage = (x) => {
+  const W = globalThis.klockaWhatsApp;
+  if (W.deSoi(x)) return "Vous";
+  return /^\[[^\]]+\]\s*(.*?):\s*$/.exec(x.getAttribute("data-pre-plain-text") || "")?.[1]?.replace(/^~\s*/, "").trim() || W.titre() || "";
+};
+
+function montrerPastille(rect, cible, { dessous = false, aGauche = false } = {}) {
+  if (!pastille) {
+    const h = document.createElement("div");
+    h.id = "klocka-que-faire";
+    const o = h.attachShadow({ mode: "closed" });
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = "Que faire ?";
+    b.title = "Klocka lit le dossier et te dit ce que Paul ferait";
+    const st = document.createElement("style");
+    st.textContent = `button { position: fixed; z-index: 2147482999; height: 26px; padding: 0 10px; border-radius: 999px; border: 1px solid rgba(242,243,245,.16);
+      background: #1c1e1d; color: #f2f2f0; font: 600 12px/1 Inter, system-ui, -apple-system, sans-serif; cursor: pointer; box-shadow: 0 8px 24px -10px rgba(0,0,0,.6); }
+      button:hover { background: #96c0b8; color: #0b1412; border-color: transparent; }`;
+    o.append(st, b);
+    document.body.appendChild(h);
+    pastille = { hote: h, bouton: b, cible: null };
+    // mousedown : garder la sélection, que le clic effacerait.
+    b.addEventListener("mousedown", (e) => e.preventDefault());
+    b.addEventListener("mouseenter", () => clearTimeout(cacher));
+    b.addEventListener("mouseleave", () => programmerCacher());
+    b.addEventListener("click", () => { const c = pastille?.cible; retirerPastille(); if (c) demanderSur(c); });
+  }
+  clearTimeout(cacher);
+  pastille.cible = cible;
+  const larg = 96;
+  const x = aGauche ? rect.left - larg - 8 : dessous ? rect.left : rect.right + 8;
+  const y = dessous ? rect.bottom + 6 : rect.top;
+  pastille.bouton.style.left = `${Math.max(8, Math.min(window.innerWidth - larg - 8, x))}px`;
+  pastille.bouton.style.top = `${Math.max(8, Math.min(window.innerHeight - 34, y))}px`;
+}
+function retirerPastille() { clearTimeout(cacher); pastille?.hote.remove(); pastille = null; }
+function programmerCacher() { clearTimeout(cacher); cacher = setTimeout(retirerPastille, 350); }
+
+async function demanderSur({ auteur, demande, id }) {
+  const W = globalThis.klockaWhatsApp;
+  const titre = W?.titre();
+  if (!titre || !demande) return;
+  if (id) marquerVue(id);
+  enCours = { id: id || `${titre}|manuel|${Date.now()}`, titre, auteur, demande, etat: "travail" };
+  const permis = await apiDemandes.runtime.sendMessage({ quoi: "demande:permis", cle: `whatsapp:${titre}` }).catch(() => null);
+  if (!permis?.ok) { enCours.etat = "erreur"; enCours.erreur = "Active d'abord l'extension pour cette conversation (le bouton de l'extension, en haut du navigateur)."; dessiner(); return; }
+  traiter();
+}
+
+document.addEventListener("mouseover", (e) => {
+  if (!actif || enCours || window.getSelection()?.toString().trim()) return;
+  const ligne = e.target?.closest?.("#main [data-id]");
+  const msg = ligne?.querySelector("[data-pre-plain-text]");
+  if (!msg) { if (pastille) programmerCacher(); return; }
+  const demande = texteDe(msg);
+  if (!demande) return;
+  const bulle = msg.parentElement?.getBoundingClientRect() || msg.getBoundingClientRect();
+  const W = globalThis.klockaWhatsApp;
+  const id = `${W.titre()}|${ligne.getAttribute("data-id")}`;
+  montrerPastille(bulle, { auteur: auteurDuMessage(msg), demande, id }, { aGauche: W.deSoi(msg) });
+}, true);
+
+document.addEventListener("mouseup", (e) => {
+  if (!actif || enCours) return;
+  if (pastille && e.composedPath().includes(pastille.hote)) return;
+  setTimeout(() => {
+    const sel = window.getSelection();
+    const demande = sel?.toString().trim() || "";
+    if (demande.length < 3 || !sel.rangeCount) return;
+    const noeud = sel.anchorNode?.nodeType === 1 ? sel.anchorNode : sel.anchorNode?.parentElement;
+    if (!noeud?.closest?.("#main")) return;
+    const msg = noeud.closest("[data-id]")?.querySelector("[data-pre-plain-text]");
+    montrerPastille(sel.getRangeAt(0).getBoundingClientRect(), { auteur: msg ? auteurDuMessage(msg) : "", demande: demande.slice(0, 3000) }, { dessous: true });
+  }, 0);
+}, true);
+
+async function suivreEtat() {
+  const titre = globalThis.klockaWhatsApp?.titre();
+  if (titre === actifPour && actif) return;
+  const r = await apiDemandes.runtime.sendMessage({ quoi: "demande:permis", cle: `whatsapp:${titre || ""}` }).catch(() => null);
+  actif = !!r?.active;
+  actifPour = titre;
+  if (!actif) retirerPastille();
+}
+
+setInterval(() => { suivreEtat().catch(() => {}); guetter().catch(() => {}); }, 2000);
 })();

@@ -40,3 +40,19 @@ test('traiter : une réponse du modèle devient le résultat', async () => {
   assert.equal(r.brouillon, 'b');
   assert.equal((await D.traiterDemande(jules, { demande: ' ' })).ok, false);
 });
+
+test('modifier : une écriture est proposée, pas faite ; appliquée au Oui de la même personne seulement', async () => {
+  assert.match(D.libelleAction({ name: 'modifier_projet', input: { projet_id: 'p', changements: [{ champ: 'sim_loyer_initial_ht', valeur: 28000, raison: 'le client hésite' }] } }), /Loyer du simulateur.*28.000/);
+  assert.match(D.refusAvant({ name: 'modifier_projet', input: { changements: [{ champ: 'sim_loyer_initial_ht', valeur: 28000 }] } }), /Source manquante/);
+  let tour = 0;
+  L.brancherClientAgentPourTests({ messages: { create: async () => {
+    tour += 1;
+    if (tour === 1) return { usage: { input_tokens: 1, output_tokens: 1 }, stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 't1', name: 'noter_bien', input: { projet_id: 'introuvable', texte: 'le client hésite' } }] };
+    return { usage: { input_tokens: 1, output_tokens: 1 }, stop_reason: 'end_turn', content: [{ type: 'text', text: '<resultat>{"statut":"fait","constat":"c","brouillon":"C\'est noté.","choix":[]}</resultat>' }] };
+  } } });
+  const r = await D.traiterDemande(jules, { titre: 'Paul', fil: 'x', auteur: 'Paul', demande: 'Note que le client hésite' });
+  assert.deepEqual(r.actions, ['Note sur le bien : « le client hésite »']);
+  assert.ok(r.actions_id);
+  assert.equal((await D.appliquerActions({ email: 'autre@klocka.immo', role: 'admin' }, r.actions_id)).ok, false, "pas la sienne");
+  assert.equal((await D.appliquerActions(jules, 'inconnu')).ok, false);
+});

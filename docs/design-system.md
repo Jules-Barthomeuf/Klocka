@@ -3301,4 +3301,4 @@ Fond D : le noir de la page (`bg-fond`), un fin contour `bord-doux`, rayon 24, u
 ### Cerveau : la vue d'une personne par lieu (19 déc. 2026, Jules)
 - Ses projets autour d'elle, chaque région (tirée du code postal, sinon de la ville) à sa place sur la carte de France, le nord en haut ; nom de la région et ses trois villes juste au-delà de ses projets.
 - Les projets d'une région reliés au plus proche (même ville : trait plus marqué) ; deux régions voisines (moins de 160 km) et de quoi les relier toutes, en pointillé.
-- Toutes ses fiches en points jaunes au-delà des projets de leur région ; survol : adresse, ville, prix, date ; clic : la fiche dans le panneau. Pointillé jaune d'une fiche au projet qui en est né.
+- Toutes ses fiches en cartes (locataire, adresse, ville, prix ; liseré jaune), pas en points, au-delà des projets de leur région ; clic : la fiche dans le panneau. La vue s'ouvre de près (zoom 0,62), Recentrer montre tout. Pointillé jaune d'une fiche au projet qui en est né.

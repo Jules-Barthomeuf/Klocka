@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Building2, ChevronRight, PanelRight } from "lucide-react";
+import { ArrowLeft, Building2, ChevronRight, FileText, PanelRight } from "lucide-react";
 import CerveauIso, { scene } from "@/components/dashboard/CerveauIso";
 import { base44 } from "@/api/base44Client";
 import { createPageUrl } from "@/utils";
@@ -73,7 +73,7 @@ function planPersonne(projets, fiches, depDeVille = new Map()) {
   const utile = 2 * Math.PI - ecart * n;
   const R0 = Math.max(300, (1.6 * n * CASE) / utile);
   const minA = Math.min(utile / n, (CASE * 1.05) / R0);
-  const poids = (g) => g.projets.length + g.fiches.length / 6;
+  const poids = (g) => g.projets.length + g.fiches.length * 1.1;
   const total = liste.reduce((s, g) => s + poids(g), 0) || 1;
   const reste = utile - n * minA;
   const largeur = (g) => minA + (reste * poids(g)) / total;
@@ -96,19 +96,20 @@ function planPersonne(projets, fiches, depDeVille = new Map()) {
   }
   if (!projets.length) rP = 140;
 
-  // Les fiches, au-delà des projets de leur région, dans sa part.
-  const PASF = 26;
+  // Les fiches, en cartes lisibles (19 déc. 2026, Jules : « qu'on voie réellement toutes les fiches, pas des petits
+  // points »), en rangées au-delà des projets de leur région, dans sa part.
+  const PASF = 100, CASEF = 176;
   const points = [];
   let rMax = rP + 120;
   for (const g of liste) {
     let i = 0, rang = 0;
     const tries = [...g.fiches].sort((p, q) => String(q.recu || "").localeCompare(String(p.recu || "")));
     while (i < tries.length) {
-      const r = (g.bord ?? R0 - PAS) + 225 + rang * PASF;
-      const k = Math.min(tries.length - i, Math.max(1, Math.floor((g.large * r) / PASF)));
-      const pas = Math.min(g.large / k, PASF / r);
+      const r = (g.bord ?? R0 - PAS) + 240 + rang * PASF;
+      const k = Math.min(tries.length - i, Math.max(1, Math.floor((g.large * r) / CASEF)));
+      const pas = Math.min(g.large / k, CASEF / r);
       for (let j = 0; j < k; j += 1) points.push({ id: tries[i + j].id, ...polaire(r, g.milieu + (j - (k - 1) / 2) * pas), rang });
-      i += k; rMax = Math.max(rMax, r + 40); rang += 1;
+      i += k; rMax = Math.max(rMax, r + 60); rang += 1;
     }
   }
 
@@ -415,11 +416,12 @@ export default function CarteCerveau({ onRetour = null }) {
     return { genre: "klocka", ...scene({ personnes, projets, fiches }) };
   }, [personne, projet, personnes, projets, fiches]);
   const ext = plan.ext || { x: plan.rMax, y: plan.rMax };
-  const cadrage = () => {
+  const cadrage = (tout = false) => {
     const el = cadre.current;
     if (!el) return { x: 0, y: 0, k: 0.8 };
     const k = Math.min((el.clientWidth / 2 - 40) / (ext.x + 30), (el.clientHeight / 2 - 70) / (ext.y + 30));
-    const kk = Math.max(0.18, Math.min(1.1, k));
+    // Une personne s'ouvre d'assez près pour lire ses projets et ses fiches ; Recentrer et la molette pour le reste.
+    const kk = Math.max(niveau.genre === "personne" && !tout ? 0.62 : 0.18, Math.min(1.1, k));
     return { x: -(ext.cx || 0) * kk, y: -(ext.cy || 0) * kk + 10, k: kk };
   };
   useEffect(() => { if (d) setVue(cadrage()); }, [!!d, niveau.genre, niveau.email, niveau.id, ext.x, ext.y, ouvert]);
@@ -458,8 +460,6 @@ export default function CarteCerveau({ onRetour = null }) {
     const siens = projets.filter((x) => x.qui === personne.email);
     const siennes = fiches.filter((f) => f.qui === personne.email);
     const focus = survol?.projet || null;
-    const ficheSurvol = survol?.fiche ? parFiche.get(survol.fiche) : null;
-    const ptSurvol = ficheSurvol ? plan.points.find((pt) => pt.id === ficheSurvol.id) : null;
     const pointDe = new Map(plan.points.map((pt) => [pt.id, pt]));
     // Chaque lieu part du centre : un rayon vers son projet le plus proche.
     const premiers = new Map();
@@ -476,12 +476,6 @@ export default function CarteCerveau({ onRetour = null }) {
           return <line key={`l${i}`} x1={p.x} y1={p.y} x2={q.x} y2={q.y} stroke={allume ? pervenche(0.9) : c} strokeWidth={allume ? w + 1 : w} strokeDasharray={tirets || undefined} strokeLinecap="round" className="cerveau-trait" />;
         })}
         {siens.map((x) => { const p = plan.places.get(x.id), f = x.fiche_id && pointDe.get(x.fiche_id); return p && f ? <line key={`f${x.id}`} x1={p.x} y1={p.y} x2={f.x} y2={f.y} stroke={miel(focus === x.id || survol?.fiche === x.fiche_id ? 0.9 : 0.35)} strokeDasharray="2 5" className="cerveau-trait" /> : null; })}
-        {plan.points.map((pt) => (
-          <circle key={pt.id} data-fiche={pt.id} cx={pt.x} cy={pt.y} r={survol?.fiche === pt.id || fiche === pt.id ? 9 : 6.5}
-            fill={miel(fiche === pt.id || survol?.fiche === pt.id ? 1 : 0.75)} stroke={fiche === pt.id ? encre(1) : "none"} strokeWidth="2"
-            className="cerveau-point" style={{ animationDelay: `${Math.min(1, pt.rang * 0.05)}s`, cursor: "pointer" }}
-            onPointerEnter={() => setSurvol({ fiche: pt.id })} onPointerLeave={() => setSurvol(null)} />
-        ))}
       </>
     );
     noeuds = (
@@ -513,12 +507,23 @@ export default function CarteCerveau({ onRetour = null }) {
             </button>
           );
         })}
-        {ficheSurvol && ptSurvol && (
-          <span className="pointer-events-none absolute flex flex-col gap-0.5 whitespace-nowrap rounded-[12px] bg-surface-pleine px-3 py-2 shadow-lg ring-1 ring-encre/[0.1]" style={{ left: ptSurvol.x, top: ptSurvol.y, transform: `translate(-50%, calc(-100% - 14px)) scale(${loupe})`, transformOrigin: "50% 100%" }}>
-            <span className="text-[13.5px] text-encre">{ficheSurvol.rue || ficheSurvol.locataire || "Fiche"}</span>
-            <span className="text-[12px] text-ardoise">{[ficheSurvol.ville, montant(ficheSurvol.prix), dateCourte(ficheSurvol.recu)].filter(Boolean).join(" · ")}</span>
-          </span>
-        )}
+        {plan.points.map((pt) => {
+          const f = parFiche.get(pt.id);
+          if (!f) return null;
+          const choisie = fiche === pt.id || survol?.fiche === pt.id;
+          return (
+            <button key={pt.id} type="button" onClick={() => { setFiche(pt.id); setOuvert(true); }} onPointerEnter={() => setSurvol({ fiche: pt.id })} onPointerLeave={() => setSurvol(null)}
+              className="cerveau-noeud absolute flex w-[160px] items-start gap-2 rounded-[12px] bg-surface-pleine px-2.5 py-2 text-left ring-1 transition-shadow"
+              style={{ left: pt.x, top: pt.y, transform: "translate(-50%, -50%)", animationDelay: `${Math.min(1, pt.rang * 0.05)}s`, "--tw-ring-color": miel(choisie ? 0.9 : 0.35), boxShadow: choisie ? `0 0 0 4px ${miel(0.16)}, 0 0 22px 2px ${miel(0.35)}` : "none" }}>
+              <FileText className="mt-0.5 h-4 w-4 flex-none" style={{ color: miel(0.95) }} strokeWidth={2} />
+              <span className="flex min-w-0 flex-1 flex-col leading-tight">
+                <span className="truncate text-[14px] text-encre" title={f.locataire || f.rue}>{court(String(f.locataire || f.rue || "Fiche").split(" · ")[0], 22)}</span>
+                {f.locataire && f.rue && <span className="truncate text-[12.5px] text-ardoise" title={f.rue}>{f.rue}</span>}
+                <span className="truncate text-[12.5px] text-brume">{[villePropre(f.ville) || f.ville, montant(f.prix)].filter(Boolean).join(" · ")}</span>
+              </span>
+            </button>
+          );
+        })}
         {!siens.length && !siennes.length && <span className="absolute w-[260px] -translate-x-1/2 pt-[90px] text-center text-[14px] text-ardoise">Ni projet ni fiche pour l'instant.</span>}
       </>
     );
@@ -640,13 +645,13 @@ export default function CarteCerveau({ onRetour = null }) {
             {import.meta.env.DEV && <button type="button" onClick={() => { setExemple((x) => !x); allerKlocka(); }} className="k-pastille-ronde k-pastille-ronde--texte">{exemple ? "Revenir au vrai" : "Voir un exemple"}</button>}
             <button type="button" onClick={() => setVue((v) => ({ ...v, k: Math.max(0.12, v.k / 1.25), x: v.x / 1.25, y: v.y / 1.25 }))} className="k-pastille-ronde !px-3 text-[17px]" aria-label="Dézoomer">−</button>
             <button type="button" onClick={() => setVue((v) => ({ ...v, k: Math.min(3, v.k * 1.25), x: v.x * 1.25, y: v.y * 1.25 }))} className="k-pastille-ronde !px-3 text-[17px]" aria-label="Zoomer">+</button>
-            <button type="button" onClick={() => setVue(cadrage())} className="k-pastille-ronde">Recentrer</button>
+            <button type="button" onClick={() => setVue(cadrage(true))} className="k-pastille-ronde">Recentrer</button>
             <button type="button" onClick={() => setOuvert((o) => !o)} aria-pressed={ouvert} aria-label={ouvert ? "Fermer le panneau" : "Ouvrir le panneau"} title={ouvert ? "Fermer le panneau" : "Ouvrir le panneau"} className="k-pastille-ronde !px-3"><PanelRight strokeWidth={2.2} /></button>
           </div>
         </div>
         <p className="pointer-events-none absolute bottom-4 left-5 m-0 text-[12.5px] text-brume">
           {plan.genre === "klocka" ? "Une boutique : un projet rentré ; un pion blanc : un client à qui il a été présenté ; pointillé jaune : présentation à confirmer. Un clic sur quelqu'un ouvre tout ce qu'il a fait."
-            : plan.genre === "personne" ? "Les projets rangés par lieu, reliés à leurs voisins (pointillé : lieux proches) ; les points jaunes autour : toutes ses fiches, un clic en ouvre une. Le chiffre vert : les clients."
+            : plan.genre === "personne" ? "Les projets rangés par lieu, reliés à leurs voisins (pointillé : lieux proches) ; autour : toutes ses fiches, un clic en ouvre une. Le chiffre vert : les clients."
               : "En haut, qui y travaille ; en bas, les clients assignés."}
         </p>
       </div>

@@ -186,6 +186,9 @@ export function dossierTrouve(adresseTransaction, dossiers) {
 /** Pure : le nom du dossier d'une transaction, ou null. */
 export const dossierDe = (adresseTransaction, dossiers) => dossierTrouve(adresseTransaction, dossiers)?.nom || null;
 
+// Les étapes déjà passées, gardées pour l'historique de la fiche (21 déc. 2026) : celle qu'on quitte s'ajoute.
+const passagesApres = (vu) => [...(vu.passages || []), { statut: vu.statut, depuis: vu.depuis }].slice(-20);
+
 /** Le jour d'entrée dans l'étape, retenu par Klocka ; posé ou déplacé quand le statut change. */
 function depuisRetenu(t, objet, aujourdhui) {
   const cle = `${objet.singulier}:${t.id}`;
@@ -193,7 +196,7 @@ function depuisRetenu(t, objet, aujourdhui) {
   const statut = t.statut || null;
   if (vu && vu.statut === statut) return vu.depuis;
   const depuis = vu ? aujourdhui : (dateDeLEtape(t) || jour(t.mondayCreeLe) || jour(t.createdAt) || aujourdhui);
-  if (vu) Records.update('SuiviTransactionEtape', vu.id, { statut, depuis });
+  if (vu) Records.update('SuiviTransactionEtape', vu.id, { statut, depuis, passages: passagesApres(vu) });
   else Records.create('SuiviTransactionEtape', { cle, statut, depuis });
   return depuis;
 }
@@ -382,7 +385,7 @@ const retenirDepuis = (cle, statut) => {
   const depuis = new Date().toISOString().slice(0, 10);
   const vu = Records.findBy('SuiviTransactionEtape', 'cle', cle);
   if (vu && vu.statut === statut) return vu.depuis;
-  if (vu) Records.update('SuiviTransactionEtape', vu.id, { statut, depuis });
+  if (vu) Records.update('SuiviTransactionEtape', vu.id, { statut, depuis, passages: passagesApres(vu) });
   else Records.create('SuiviTransactionEtape', { cle, statut, depuis });
   return depuis;
 };
@@ -508,7 +511,7 @@ export function proprieteDe(t, proprietes) {
   return proprietes.find((p) => [p.name, p.adresse?.addressStreet1].some((x) => { const b = cleAdresse(x); return b && b.num === a.num && [...b.rue].some((m) => a.rue.has(m)); })) || null;
 }
 
-export async function ficheTransaction({ objet, id }) {
+export async function ficheTransaction({ objet, id, synchro: aSynchroniser = true }) {
   const o = OBJETS.find((x) => x.singulier === objet);
   if (!o) throw Object.assign(new Error('Objet inconnu.'), { status: 400 });
   const { lire, lister, modifier } = await import('./twenty.js');
@@ -533,7 +536,7 @@ export async function ficheTransaction({ objet, id }) {
   if (p && vide('proprietes')) synchro.proprietes = adresseTexte(p.adresse) || p.name;
   if (p?.agentImmobilier && vide('agentImmobilier')) synchro.agentImmobilier = p.agentImmobilier;
   if (p?.prix && vide('prixAffiche')) synchro.prixAffiche = String(p.prix);
-  if (Object.keys(synchro).length) {
+  if (aSynchroniser && Object.keys(synchro).length) {
     try { t = { ...t, ...(await modifier(o.pluriel, id, synchro)) }; } catch (e) { console.error('[suivi] synchro :', e?.message || e); }
   }
 
@@ -542,7 +545,7 @@ export async function ficheTransaction({ objet, id }) {
   const prix = Number(t.prixNegocie) || Number(p?.prix) || null;
   return {
     carte: { ...carte(t, o, depuisRetenu(t, o, new Date().toISOString().slice(0, 10))), dossier: dossier?.nom || null },
-    synchronise: Object.keys(synchro),
+    synchronise: aSynchroniser ? Object.keys(synchro) : [],
     client: c && {
       id: c.id, sur: !!ct.sur, nom: c.name, telephone: tel(c.telephone), email: mail(c.eMail), ville: c.localisation?.addressCity || null,
       budget: Number(c.budget) || null, fonds_propres: Number(c.fondPropre) || null, revenu: Number(c.revenu) || null,

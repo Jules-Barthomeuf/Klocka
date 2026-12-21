@@ -26,6 +26,8 @@ export const ENTITES_INTERDITES = new Set([
   'LienPublic',
   // Les cartes de la page Secrets (21 déc. 2026) : par /api/secrets seulement, qui n'en rend que le texte.
   'Secret',
+  // Les notes libres de chacun (21 déc. 2026) : par /api/notes et /api/fiche-dossier/brouillon seulement, qui ne rendent que les siennes.
+  'BrouillonPerso',
 ]);
 
 /**

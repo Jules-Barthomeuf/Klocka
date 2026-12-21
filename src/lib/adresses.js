@@ -38,6 +38,8 @@ export const ADRESSES = {
   Jeux: "Jeux",
   // Les textes de l'équipe, sans auteur (21 déc. 2026, Jules).
   Secrets: "Secrets",
+  // Les notes libres de chacun (21 déc. 2026, Jules).
+  Notes: "Notes",
   // La page Semaine s'appelle Agenda depuis le 16 oct. 2026 (Jules) ; /Semaine y mène.
   Semaine: "Agenda",
   ImpressionPresentation: "ImpressionPresentation",
@@ -154,6 +156,7 @@ for (const page of Object.keys(ADRESSES)) {
 PAR_ADRESSE.set("preanalyse", "Analyse");
 // La première adresse du Dashboard de l'équipe (12 déc. 2026).
 PAR_ADRESSE.set("aujourdhui", "DashboardEquipe");
+PAR_ADRESSE.set("note", "Notes");
 // Le Suivi des transactions, supprimé le 13 déc. 2026 : ses liens mènent au Dashboard.
 PAR_ADRESSE.set("suivitransactions", "DashboardEquipe");
 

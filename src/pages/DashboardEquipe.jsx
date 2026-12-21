@@ -978,7 +978,7 @@ export default function DashboardEquipe() {
   const aGauche = vue === "clients" || vue === "agents";
   const entete = <header className="mb-2 flex justify-center">{titre}</header>;
   return (
-    <div className={`mx-auto flex w-full flex-col gap-9 px-6 py-6 max-md:gap-7 max-md:px-4 ${ruche || vue === "clients" || vue === "agents" || vue === "cerveau" ? "" : vue === "transactions" && carteOuverte ? "lg:pr-[calc(clamp(420px,34vw,540px)+24px)]" : vue && vue !== "transactions" ? "k-cartes-dashboard max-w-[1500px]" : "max-w-[1200px]"}`}>
+    <div className={`mx-auto flex w-full flex-col gap-9 px-6 py-6 max-md:gap-7 max-md:px-4 ${ruche || vue === "clients" || vue === "agents" || vue === "cerveau" ? "" : vue === "transactions" && carteOuverte ? "lg:pr-[calc(clamp(440px,38vw,540px)+24px)]" : vue && vue !== "transactions" ? "k-cartes-dashboard max-w-[1500px]" : "max-w-[1200px]"}`}>
       {/* Sur la Ruche, le titre et ses pastilles passent dans son en-tête, entre qui est là et les commandes. */}
       {/* Le titre au centre et le menu dessous, sur toutes les vues (17 déc. 2026, Jules). */}
       {/* Sur Clients et Agents, le titre et le menu passent au milieu de la partie de gauche (17 déc. 2026, Jules). */}
@@ -995,8 +995,8 @@ export default function DashboardEquipe() {
       {/* La fiche d'un deal sur toute la hauteur, collée au bord droit (20 déc. 2026, Jules : « toute la hauteur de la page ») ;
           la page se resserre à sa gauche. Sous 1024 px, par-dessus tout l'écran. */}
       {vue === "transactions" && carteOuverte && createPortal(
-        <div className="k-volet-droit fixed inset-y-0 right-0 z-[45] w-[clamp(420px,34vw,540px)] max-lg:inset-0 max-lg:z-[66] max-lg:w-full">
-          <PanneauDeal key={ouvertCle} carte={carteOuverte} onFermer={fermerPanneau} onDetail={() => setDeal(ouvertCle)} onSupprimer={supprimerDeal} />
+        <div className="k-volet-droit fixed inset-y-0 right-0 z-[45] w-[clamp(440px,38vw,540px)] max-lg:inset-0 max-lg:z-[66] max-lg:w-full">
+          <PanneauDeal key={ouvertCle} carte={carteOuverte} onFermer={fermerPanneau} onDetail={() => setDeal(ouvertCle)} />
         </div>, document.body)}
       {/* La vue Clients de la planche (17 déc. 2026) : toute la largeur ; un clic ouvre la fiche, ses champs modifiables. */}
       {vue === "clients" && <div key="clients" className="k-doux"><VueClients entete={entete} alignerSur='[aria-label="Les vues du Dashboard"]' activite={!fermees.includes("Monitoring")} onOuvrir={(c) => ouvrirFiche(c.cle, { nom: c.nom, crm: { objet: "clients", id: c.id }, onglet: "resume" })} /></div>}

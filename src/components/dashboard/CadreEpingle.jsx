@@ -34,6 +34,8 @@ export function useLargeurEpingle() {
   }, []);
   return [largeur, changer];
 }
+/** La note montrée dans la colonne, choisie sur la page Notes (21 déc. 2026). */
+export const NOTE_A_COTE = "klocka:note-a-cote";
 export const PANNEAUX = ["brouillon", "fiches", "afaire"];
 const CLE = "klocka:liste-epinglee";
 const EVENEMENT = "klocka:liste-epinglee";

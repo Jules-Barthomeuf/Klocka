@@ -14,8 +14,10 @@ const SORTE = { crainte: "Crainte", objection: "Objection", interet: "Intérêt"
 const court = (t, n) => (t && t.length > n ? `${t.slice(0, n).replace(/\s+\S*$/, "")}…` : t);
 
 export default function Brief() {
-  const id = new URLSearchParams(window.location.search).get("id");
-  const q = useQuery({ queryKey: ["brief", id], queryFn: () => base44.request("GET", `/api/briefs/${encodeURIComponent(id)}`), enabled: !!id, retry: false });
+  // Depuis la carte « Brief prêt » : ?id= ; depuis la fiche client (21 déc. 2026) : ?projet= et sa clé ou son adresse.
+  const params = new URLSearchParams(window.location.search);
+  const id = params.get("id") || (params.get("projet") ? `du-projet?${new URLSearchParams(["projet", "cle", "email"].filter((k) => params.get(k)).map((k) => [k, params.get(k)]))}` : null);
+  const q = useQuery({ queryKey: ["brief", id], queryFn: () => base44.request("GET", `/api/briefs/${params.get("id") ? encodeURIComponent(id) : id}`), enabled: !!id, retry: false });
   const b = q.data?.brief;
   const barre = (
     <div className="mb-5 flex w-[210mm] max-w-full items-center justify-between print:hidden">

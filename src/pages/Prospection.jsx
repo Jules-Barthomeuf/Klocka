@@ -4,7 +4,6 @@ import FicheContact from "@/components/prospection/FicheContact";
 import OngletsRelation, { LIGNE_RELATION } from "@/components/prospection/NavRelances";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { appelMicro } from "@/lib/appel-micro";
-import { usePanneauEpingle } from "@/components/dashboard/CadreEpingle";
 import { base44 } from "@/api/base44Client";
 import { createPageUrl } from "@/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -952,12 +951,11 @@ function CarteAppel({ carte: initiale, onFermer }) {
   );
 }
 
-/** Notes (maquette Prospection, 4 déc. 2026) : ouvre la Note de l'assistant, épinglée à droite de sa page. */
+/** Notes (maquette Prospection, 4 déc. 2026) : ouvre la page Notes (21 déc. 2026, Jules). */
 function BoutonNotes() {
-  const [, choisir] = usePanneauEpingle();
   const naviguer = useNavigate();
   return (
-    <button type="button" onClick={() => { choisir("brouillon"); naviguer(createPageUrl("Dashboard")); }} className="k-btn k-btn--verre k-btn--rond relative flex-none text-encre" aria-label="Notes" title="Ouvrir mes notes">
+    <button type="button" onClick={() => naviguer(createPageUrl("Notes"))} className="k-btn k-btn--verre k-btn--rond relative flex-none text-encre" aria-label="Notes" title="Ouvrir mes notes">
       <NotepadText className="h-[18px] w-[18px]" strokeWidth={1.7} />
     </button>
   );

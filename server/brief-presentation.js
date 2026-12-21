@@ -40,20 +40,25 @@ export function noterBriefs(projet, emails = [], par = null, { le = new Date().t
   }
 }
 
-/** La fiche d'un client derrière une adresse : son compte relié, sa demande, sinon sa ligne de Twenty (une lecture). */
-async function ficheDuClient(email, { lire = null } = {}) {
-  const e = bas(email);
-  let f = Records.findBy('FicheDossier', 'compte_email', e);
-  const d = Records.list('DemandeClient').find((x) => bas(x.client_email) === e && !x.essai) || null;
-  let twentyId = f?.cle?.startsWith('twenty:clients:') ? f.cle.slice('twenty:clients:'.length) : d?.twenty_id || null;
+/**
+ * La fiche d'un client derrière une adresse : son compte relié, sa demande, sinon sa ligne de Twenty (une lecture). `cle` :
+ * la clé de sa fiche (`twenty:clients:…`), quand on part d'elle ; l'adresse est alors facultative.
+ */
+async function ficheDuClient(email, { lire = null, cle = null } = {}) {
+  let f = cle ? Records.findBy('FicheDossier', 'cle', cle) : null;
+  const e = bas(email) || bas(f?.compte_email);
+  if (!f && e) f = Records.findBy('FicheDossier', 'compte_email', e);
+  const deLaCle = cle?.startsWith('twenty:clients:') ? cle.slice('twenty:clients:'.length) : null;
+  const d = Records.list('DemandeClient').find((x) => !x.essai && ((e && bas(x.client_email) === e) || (deLaCle && x.twenty_id === deLaCle))) || null;
+  let twentyId = deLaCle || (f?.cle?.startsWith('twenty:clients:') ? f.cle.slice('twenty:clients:'.length) : d?.twenty_id || null);
   let ligne = null;
   const tw = lire || await import('./twenty.js').catch(() => null);
   if (tw?.twentyConfigure?.()) {
-    ligne = twentyId ? await tw.lire('clientsListe', twentyId).catch(() => null) : await tw.trouver('clientsListe', { 'eMail.primaryEmail': e }).catch(() => null);
+    ligne = twentyId ? await tw.lire('clientsListe', twentyId).catch(() => null) : e ? await tw.trouver('clientsListe', { 'eMail.primaryEmail': e }).catch(() => null) : null;
     if (!twentyId && ligne?.id) twentyId = ligne.id;
   }
   if (!f && twentyId) f = Records.findBy('FicheDossier', 'cle', `twenty:clients:${twentyId}`);
-  return { f, d, twentyId, ligne };
+  return { f, d, twentyId, ligne, email: e || bas(ligne?.eMail?.primaryEmail) || bas(d?.client_email) || null };
 }
 
 /**
@@ -81,8 +86,8 @@ export function pointsAPreparer({ prix = null, budget = null, moments = [], deja
 /** Le contenu d'un brief, lu à l'ouverture. */
 export async function contenuDuBrief(b, { lire = null } = {}) {
   const p = Records.get('Project', b.projet_id);
-  const { f, d, twentyId, ligne } = await ficheDuClient(b.email, { lire });
-  const u = Records.findBy('User', 'email', b.email);
+  const { f, d, twentyId, ligne, email } = await ficheDuClient(b.email, { lire, cle: b.cle || null });
+  const u = email ? Records.findBy('User', 'email', email) : null;
   const nomLigne = typeof ligne?.name === 'string' ? ligne.name : [ligne?.name?.firstName, ligne?.name?.lastName].filter(Boolean).join(' ');
   const budget = nombre(ligne?.budget) || nombre(d?.budget) || nombre(d?.budget_max);
   const seances = twentyId ? Records.filter('SeanceVisio', { client_twenty_id: twentyId }).filter((s) => !s.essai && s.etat !== 'abandonnee')
@@ -102,7 +107,7 @@ export async function contenuDuBrief(b, { lire = null } = {}) {
   return {
     id: b.id, le: b.le, pour: b.pour, lu_le: b.lu_le || null,
     client: {
-      nom: nomLigne || f?.nom || u?.full_name || d?.client_nom || b.email, email: b.email, cle: f?.cle || (twentyId ? `twenty:clients:${twentyId}` : null),
+      nom: nomLigne || f?.nom || u?.full_name || d?.client_nom || email || 'Client', email, cle: f?.cle || (twentyId ? `twenty:clients:${twentyId}` : null),
       budget: budget ? montant(budget) : null, apport: nombre(ligne?.fondPropre) ? montant(nombre(ligne.fondPropre)) : nombre(d?.apport) ? montant(nombre(d.apport)) : null,
       resume: f?.resume || d?.information || d?.remarque || null, comment_parler: f?.comment_parler || null,
       rdv: seances.length, dernier_rdv: seances[0]?.debut ? jourLong(seances[0].debut) : null,
@@ -139,6 +144,15 @@ export async function ouvrirBrief(id, user, { lire = null } = {}) {
   if (!b) return null;
   if (!b.lu_le && bas(user?.email) === b.pour) Records.update(ENTITE, b.id, { lu_le: new Date().toISOString() });
   return contenuDuBrief(b, { lire });
+}
+
+/**
+ * Le bouton « Brief » de la fiche client (21 déc. 2026, oui de Jules : « on le rouvre quand on veut, juste avant l'appel ») :
+ * le même brief, pour un projet et un client, écrit à la demande. Rien n'est enregistré : ni carte « Brief prêt », ni lecture.
+ */
+export async function briefDuProjet({ projet_id, email = null, cle = null, pour = null } = {}, { lire = null } = {}) {
+  if (!projet_id || !(email || cle) || !Records.get('Project', String(projet_id))) return null;
+  return contenuDuBrief({ id: null, projet_id: String(projet_id), email: bas(email) || null, cle: cle || null, pour, le: new Date().toISOString() }, { lire });
 }
 
 /** « Plus tard » : la carte se ferme sans ouvrir le brief, qui reste lisible depuis sa page. */

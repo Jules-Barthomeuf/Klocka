@@ -46,7 +46,8 @@ export function entreesDuMenu({ user, vue }) {
     equipe && !fermees.includes("Monitoring") && ["suivi", "Suivi", "Monitoring", null],
     // La Note dans la carte (14 déc. 2026, Jules : « truc notes dans la carte profil ») : la même note que la colonne
     // épinglée de l'assistant (/api/fiche-dossier/brouillon), réservée à l'équipe comme elle.
-    equipe && ["notes", "Notes", null, null],
+    // Le clic ouvre la page Notes, le survol garde le petit champ (21 déc. 2026, Jules).
+    equipe && ["notes", "Notes", "Notes", null],
     // Toujours là : le champ s'ouvre dans la carte et envoie la remarque, sans passer par la page des remarques.
     ["feedback", "Feedback", equipe ? "AdminSuggestions" : "Feedback", null],
   ].filter(Boolean);

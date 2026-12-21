@@ -15,6 +15,7 @@
 // Les échéances d'un deal : celles retouchées à la main, sinon celles de la LOI rédigée dans Klocka à la même adresse,
 // sinon la règle de la maison comptée depuis la création de la transaction (dite « estimées »).
 
+import { randomUUID } from 'node:crypto';
 import { Records } from './db.js';
 import { ARRETS, ETAPES, cleAdresse, memeAdresse } from './suivi-transactions.js';
 import { echeances as echeancesDeLaMaison } from './ak/loi.js';
@@ -261,16 +262,44 @@ export function valeursDuSuivi(v = {}) {
   if ('replace' in v) out.replace_le = v.replace ? new Date().toISOString().slice(0, 10) : null;
   if ('echeances' in v) {
     const e = v.echeances || {};
-    out.echeances = { validite: jourIso(e.validite), documents: jourIso(e.documents), exclusivite: jourIso(e.exclusivite) };
+    out.echeances = { validite: jourIso(e.validite), documents: jourIso(e.documents), exclusivite: jourIso(e.exclusivite), ...('pret' in e ? { pret: jourIso(e.pret) } : {}) };
   }
+  // Le financement de la fiche d'un deal (21 déc. 2026) : le prêt demandé et l'apport vérifié, en euros.
+  for (const k of ['pret', 'apport']) if (k in v) out[k] = Math.max(0, Math.round(Number(String(v[k] ?? '').replace(/[\s\u00a0\u202f€]/g, '').replace(',', '.')) || 0)) || null;
   return out;
+}
+
+/** Où en est une banque consultée (21 déc. 2026). */
+export const STATUTS_BANQUE = ['consultee', 'dossier', 'accord', 'offre', 'refus'];
+const ROLES_PERSONNE = ['vendeur', 'notaire_acheteur', 'notaire_vendeur', 'banque', 'autre'];
+const court = (t, n = 120) => String(t || '').trim().slice(0, n);
+
+/**
+ * Pure : une ligne d'une liste gardée sur le deal (`banques`, `personnes`), ajoutée ou changée par son `id`. Une ligne à
+ * la fois : deux personnes sur le même deal ne s'effacent pas l'une l'autre. `retire` : marquée, jamais effacée.
+ */
+export function ligneChangee(liste, recue, { quoi, neufId }) {
+  const l = Array.isArray(liste) ? liste : [];
+  const vu = recue.id ? l.find((x) => x.id === recue.id) : null;
+  if (recue.id && !vu) throw Object.assign(new Error('Ligne introuvable.'), { status: 404 });
+  const x = { ...(vu || { id: neufId }) };
+  if (!vu || 'nom' in recue) x.nom = court(recue.nom);
+  if (!x.nom) throw Object.assign(new Error('Écrivez un nom.'), { status: 400 });
+  if (quoi === 'banque') {
+    if (!vu || 'statut' in recue) x.statut = STATUTS_BANQUE.includes(recue.statut) ? recue.statut : 'consultee';
+  } else {
+    if (!vu || 'role' in recue) x.role = ROLES_PERSONNE.includes(recue.role) ? recue.role : 'autre';
+    for (const k of ['telephone', 'email']) if (!vu || k in recue) x[k] = court(recue[k]) || null;
+  }
+  if ('retire' in recue) x.retire = !!recue.retire;
+  return vu ? l.map((y) => (y.id === vu.id ? x : y)) : [...l, x];
 }
 
 /** Ce qu'on retient d'un deal, écrit dans Klocka (pas dans Twenty). */
 export function modifierSuiviDeal({ objet, id, valeurs, par = null }) {
   if (!objet || !id) throw Object.assign(new Error('Transaction inconnue.'), { status: 400 });
   const v = valeursDuSuivi(valeurs);
-  if (!Object.keys(v).length) throw Object.assign(new Error('Rien à écrire.'), { status: 400 });
+  if (!Object.keys(v).length && !valeurs?.banque && !valeurs?.personne) throw Object.assign(new Error('Rien à écrire.'), { status: 400 });
   const cle = `${objet}:${id}`;
   const vu = Records.findBy(ENTITE, 'cle', cle);
   const tout = { ...v, cle, par, maj_le: new Date().toISOString() };
@@ -279,6 +308,8 @@ export function modifierSuiviDeal({ objet, id, valeurs, par = null }) {
     const recues = Object.keys(valeurs.echeances || {}).filter((k) => k in v.echeances);
     tout.echeances = { ...(vu?.echeances || {}), ...Object.fromEntries(recues.map((k) => [k, v.echeances[k] ?? null])) };
   }
+  if (valeurs.banque) tout.banques = ligneChangee(vu?.banques, valeurs.banque, { quoi: 'banque', neufId: randomUUID() });
+  if (valeurs.personne) tout.personnes = ligneChangee(vu?.personnes, valeurs.personne, { quoi: 'personne', neufId: randomUUID() });
   const r = vu ? Records.update(ENTITE, vu.id, tout) : Records.create(ENTITE, tout);
   return { ok: true, suivi: r };
 }

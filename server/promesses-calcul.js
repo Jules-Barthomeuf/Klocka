@@ -20,12 +20,23 @@ const dateCourte = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('fr-
 
 export const ouverte = (p) => !p.faite_le && !p.annulee;
 
-/** Pure : les promesses ouvertes dans l'ordre où elles pressent : les datées d'abord, la plus ancienne date en tête. */
+// Le jour où une promesse demande quelque chose : sa date, sinon le jour où la relancer (21 déc. 2026, la fiche du deal).
+export const quandDe = (p) => p.echeance || p.relance_le || null;
+
+/**
+ * Pure : les promesses ouvertes dans l'ordre où elles pressent : les datées d'abord, la plus ancienne date en tête ;
+ * celles qui attendent qu'une autre soit tenue (`apres_id`, encore ouverte) en dernier.
+ */
 export function ordonner(promesses) {
-  return promesses.filter(ouverte).slice().sort((a, b) => {
-    if (a.echeance && b.echeance) return a.echeance.localeCompare(b.echeance);
-    if (a.echeance) return -1;
-    if (b.echeance) return 1;
+  const l = promesses.filter(ouverte);
+  const ids = new Set(l.map((p) => p.id));
+  const bloquee = (p) => !!p.apres_id && ids.has(p.apres_id);
+  return l.slice().sort((a, b) => {
+    const [qa, qb] = [quandDe(a), quandDe(b)];
+    if (qa && qb) return qa.localeCompare(qb);
+    if (qa) return -1;
+    if (qb) return 1;
+    if (bloquee(a) !== bloquee(b)) return bloquee(a) ? 1 : -1;
     return String(a.created_date || '').localeCompare(String(b.created_date || ''));
   });
 }
@@ -41,13 +52,15 @@ export function prioriteDe(promesses, aujourdhui) {
   const l = ordonner(promesses || []);
   if (!l.length) return { groupe: 'rien_de_prevu', balle: null, prochaine: null, raison: 'Rien de prévu : poser la prochaine promesse', ouvertes: 0 };
   const p = l[0];
-  const retard = p.echeance ? Math.max(0, ecart(p.echeance, aujourdhui)) : 0;
-  const prochaine = { id: p.id, cote: p.cote, texte: p.texte, qui: p.qui || null, echeance: p.echeance || null, retard };
+  const date = quandDe(p);
+  const relance = !p.echeance && !!date;
+  const retard = date ? Math.max(0, ecart(date, aujourdhui)) : 0;
+  const prochaine = { id: p.id, cote: p.cote, texte: p.texte, qui: p.qui || null, echeance: date, retard, ...(relance ? { relance: true } : {}) };
   if (retard > 0) {
     const jours = retard === 1 ? '1 jour' : `${retard} jours`;
-    return { groupe: 'a_sauver', balle: p.cote, prochaine, ouvertes: l.length, raison: `${COTE_MOT[p.cote]}${qui(p)} : ${p.texte}, promis le ${dateCourte(p.echeance)}, ${jours} de retard` };
+    return { groupe: 'a_sauver', balle: p.cote, prochaine, ouvertes: l.length, raison: `${COTE_MOT[p.cote]}${qui(p)} : ${p.texte}, ${relance ? 'à relancer depuis le' : 'promis le'} ${dateCourte(date)}${relance ? '' : `, ${jours} de retard`}` };
   }
-  const quand = p.echeance ? (ecart(aujourdhui, p.echeance) === 0 ? "aujourd'hui" : `le ${dateCourte(p.echeance)}`) : 'sans date';
+  const quand = date ? `${relance ? 'à relancer ' : ''}${ecart(aujourdhui, date) === 0 ? "aujourd'hui" : `le ${dateCourte(date)}`}` : 'sans date';
   return p.cote === 'eux'
     ? { groupe: 'on_attend', balle: 'eux', prochaine, ouvertes: l.length, raison: `Eux${qui(p)} : ${p.texte}, ${quand}` }
     : { groupe: 'dans_les_temps', balle: 'nous', prochaine, ouvertes: l.length, raison: `Nous${qui(p)} : ${p.texte}, ${quand}` };

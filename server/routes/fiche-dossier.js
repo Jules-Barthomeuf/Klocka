@@ -426,7 +426,7 @@ export function monterFicheDossier(app) {
     const user = equipe(req, res); if (!user) return;
     const { estSuperAdmin } = await import('../acces-pages.js');
     // `voir_tous` : l'écran montre le choix « Tout le monde » (1er déc. 2026, Jules seul, comme l'Historique).
-    ok(res, { ...(await import('../fiche-dossier/brouillon.js')).lire(user), voir_tous: estSuperAdmin(user) });
+    ok(res, { ...(await import('../fiche-dossier/brouillon.js')).lire(user, req.query.id ? String(req.query.id) : null), voir_tous: estSuperAdmin(user) });
   }));
   // Les notes de tout le monde, en lecture (1er déc. 2026, Jules) : pour qui gère les accès seulement.
   app.get('/api/fiche-dossier/brouillon/tous', wrap(async (req, res) => {
@@ -439,6 +439,37 @@ export function monterFicheDossier(app) {
   app.put('/api/fiche-dossier/brouillon', wrap(async (req, res) => {
     const user = equipe(req, res); if (!user) return;
     const r = (await import('../fiche-dossier/brouillon.js')).ecrire(user, req.body || {});
+    if (!r.ok) return refus(res, r);
+    ok(res, r);
+  }));
+  // La page Notes (21 déc. 2026, Jules) : les notes libres de la personne, autant qu'elle veut.
+  const NOTES = () => import('../fiche-dossier/brouillon.js');
+  app.get('/api/notes', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const { estSuperAdmin } = await import('../acces-pages.js');
+    ok(res, { notes: (await NOTES()).mesNotes(user), voir_tous: estSuperAdmin(user) });
+  }));
+  app.post('/api/notes', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const r = (await NOTES()).creer(user, req.body || {});
+    if (!r.ok) return refus(res, r);
+    ok(res, r);
+  }));
+  app.put('/api/notes/:id', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const r = (await NOTES()).ecrire(user, { titre: req.body?.titre, texte: req.body?.texte, id: req.params.id });
+    if (!r.ok) return refus(res, r);
+    ok(res, r);
+  }));
+  app.delete('/api/notes/:id', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const r = (await NOTES()).supprimer(user, req.params.id);
+    if (!r.ok) return refus(res, r);
+    ok(res, r);
+  }));
+  app.post('/api/notes/:id/remettre', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const r = (await NOTES()).supprimer(user, req.params.id, { remettre: true });
     if (!r.ok) return refus(res, r);
     ok(res, r);
   }));
@@ -600,6 +631,14 @@ export function monterFicheDossier(app) {
   app.get('/api/briefs/a-lire', wrap(async (req, res) => {
     const user = equipe(req, res); if (!user) return;
     ok(res, { briefs: (await B()).briefsALire(user.email) });
+  }));
+  // Avant « :id » : le brief d'un projet pour un client, depuis sa fiche (21 déc. 2026).
+  app.get('/api/briefs/du-projet', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const cle = req.query.cle ? (await import('../fiche-dossier/une-cle.js')).cleUnique(req.query.cle) : null;
+    const b = await (await B()).briefDuProjet({ projet_id: req.query.projet, email: req.query.email || null, cle, pour: user.email });
+    if (!b) return res.status(404).json({ error: 'Brief introuvable.' });
+    ok(res, { brief: b });
   }));
   app.get('/api/briefs/:id', wrap(async (req, res) => {
     const user = equipe(req, res); if (!user) return;

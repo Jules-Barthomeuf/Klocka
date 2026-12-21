@@ -2171,6 +2171,7 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
   // Ce qu'on range depuis le Brouillon (27 nov. 2026, Jules) : une note libre, comme un texte collé dans la saisie ; un
   // message copié puis dit envoyé entre dans l'historique de sa fiche à l'accord.
   useEffect(() => {
+    if (duCoin) return undefined;
     const surBrouillon = (e) => {
       const t = String(e.detail?.texte || "").trim();
       if (!t || rangerNote.isPending) return;
@@ -2679,6 +2680,8 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
   const envoiFait = useRef(false);
   // Ce qui était déjà tapé au moment du clic reste en tête : la dictée s'y ajoute.
   const avantDictee = useRef("");
+  // La fenêtre de Klock fermée pendant une dictée : le micro s'arrête, le texte reste, rien ne part.
+  const coinFerme = useRef(false);
   // Une dictée annulée (la croix du mode micro, Échap) : son texte ne revient pas.
   const dicteeAnnulee = useRef(false);
   const { supporte, ecoute, demarrer, arreter, erreur, finalisation, niveau } = useDictee({
@@ -2689,6 +2692,7 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
       // Le texte final (ponctué) remplace celui des mots au fil de l'eau.
       const plein = [avantDictee.current, t].filter(Boolean).join(" ");
       setTexte(plein);
+      if (coinFerme.current) return; // la fenêtre s'est fermée : le texte attend dans la saisie
       if (envoiApresDictee.current) return; // la flèche a déjà été cliquée : il part ci-dessous
       // Une note d'appel dictée part seule (admin) ; le reste attend d'être relu.
       // Elle part sans étiquette (1.8) : AK reconnaît lui-même une note d'appel.
@@ -2776,9 +2780,17 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
     if (!supporte) { toast.error("La dictée n'est pas prise en charge par ce navigateur", { description: "Chrome ou Edge la proposent." }); return; }
     if (ecoute) { arreter(); return; }
     dicteeAnnulee.current = false;
+    coinFerme.current = false;
     avantDictee.current = texte.trim();
     demarrer();
   };
+  // La fenêtre de Klock se ferme (KlockDuCoin) : ni micro ouvert ni voix derrière une fenêtre qu'on ne voit plus.
+  useEffect(() => {
+    if (!duCoin) return undefined;
+    const surFermeture = () => { taire(); if (ecouteRef.current) { coinFerme.current = true; arreter(); } };
+    window.addEventListener("klocka:coin-ferme", surFermeture);
+    return () => window.removeEventListener("klocka:coin-ferme", surFermeture);
+  }, [duCoin, arreter]);
   // La souris s'approche du micro (à 100 px) : la connexion de la dictée en temps réel s'ouvre d'avance, pour que le premier
   // mot s'écrive dès qu'on parle (28 nov. 2026, Jules : « le temps que la souris s'approche du micro et qu'on clique »).
   const micRef = useRef(null);

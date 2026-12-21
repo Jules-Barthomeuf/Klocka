@@ -27,6 +27,7 @@ export const PAGES_VOCALES = [
   { cle: "SimulateurRentabilite", nom: "le simulateur", mots: ["simulateur"] },
   { cle: "KData", nom: "les outils", mots: ["outils"] },
   { cle: "CrmTwenty", nom: "le CRM", mots: ["crm", "twenty"] },
+  { cle: "Notes", nom: "les notes", mots: ["notes", "mes notes"] },
   { cle: "Semaine", nom: "l'agenda", mots: ["agenda", "semaine"] },
   { cle: "Offres", nom: "les offres", mots: ["offres"] },
   { cle: "Statistiques", nom: "les statistiques", mots: ["statistiques", "stats"] },

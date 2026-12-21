@@ -13,6 +13,7 @@
 
 import { Records } from './db.js';
 import { COTES, jourIso, ordonner, prioriteDe } from './promesses-calcul.js';
+import { derniersContacts, joursPerdusParNous } from './fiche-deal-calcul.js';
 
 export const PROMESSE = 'PromesseDeal';
 export const ECHANGE = 'EchangeDeal';
@@ -53,6 +54,9 @@ export function valeursPromesse(v = {}, { neuve = false } = {}) {
   }
   if ('qui' in v) out.qui = String(v.qui || '').trim().slice(0, 80) || null;
   if ('echeance' in v) out.echeance = jourIso(v.echeance);
+  // Sans date (21 déc. 2026) : le jour où relancer, ou la promesse à attendre avant de commencer celle-ci.
+  if ('relance_le' in v) out.relance_le = jourIso(v.relance_le);
+  if ('apres_id' in v) out.apres_id = String(v.apres_id || '').trim().slice(0, 60) || null;
   if ('faite' in v) out.faite_le = v.faite ? new Date().toISOString().slice(0, 10) : null;
   if ('annulee' in v) out.annulee = !!v.annulee;
   return out;
@@ -75,14 +79,39 @@ export function appelsDuClient(nom) {
     .map((a) => ({ id: a.id, le: a.le, par: a.par || null, source: a.source || null, duree_s: a.duree_s || null, resume: a.resume || null, transcription: a.transcription || a.resume_colle || null }));
 }
 
-/** La fiche de suite d'un deal : ses promesses (ouvertes d'abord), ses derniers échanges et les appels de son client. */
-export function suiteDuDeal({ objet, id, client = null, aujourdhui = new Date().toISOString().slice(0, 10) }) {
+/** Le dernier appel passé à l'agent d'un deal (mode appel de la Prospection), par son nom ; sans les essais. */
+export function dernierAppelAgent(nom) {
+  const n = sansAccents(nom);
+  if (!n) return null;
+  return Records.list('AppelAgent').filter((a) => !a.essai && !a.annule_le && a.le && sansAccents(a.agent) === n)
+    .map((a) => String(a.le)).sort().pop() || null;
+}
+
+/**
+ * La fiche de suite d'un deal : ses promesses (ouvertes d'abord), ses derniers échanges, les appels de son client, les
+ * étapes passées, et ce que Klocka retient (prêt, apport, banques, personnes : SuiviDeal, jamais écrit dans Twenty).
+ */
+export function suiteDuDeal({ objet, id, client = null, agent = null, aujourdhui = new Date().toISOString().slice(0, 10) }) {
   const cle = cleDeal(objet, id);
   const promesses = Records.filter(PROMESSE, { cle }).filter((p) => !p.annulee);
   const ouvertes = ordonner(promesses);
   const tenues = promesses.filter((p) => p.faite_le).sort((a, b) => String(b.faite_le).localeCompare(String(a.faite_le))).slice(0, 10);
-  const echanges = Records.filter(ECHANGE, { cle }).sort((a, b) => String(b.le || b.created_date).localeCompare(String(a.le || a.created_date))).slice(0, 10);
-  return { cle, ouvertes, tenues, echanges, appels: appelsDuClient(client), priorite: prioriteDe(promesses, aujourdhui) };
+  const tous = Records.filter(ECHANGE, { cle }).sort((a, b) => String(b.le || b.created_date).localeCompare(String(a.le || a.created_date)));
+  const appels = appelsDuClient(client);
+  const etape = Records.findBy('SuiviTransactionEtape', 'cle', cle);
+  const suivi = Records.findBy('SuiviDeal', 'cle', cle);
+  const vivants = (l) => (Array.isArray(l) ? l.filter((x) => !x.retire) : []);
+  return {
+    cle, ouvertes, tenues, echanges: tous.slice(0, 20), appels, priorite: prioriteDe(promesses, aujourdhui),
+    perdus_par_nous: joursPerdusParNous(promesses, aujourdhui),
+    dernier_echange: [tous[0]?.le || tous[0]?.created_date, appels[0]?.le].filter(Boolean).sort().pop() || null,
+    contacts: derniersContacts({ echanges: tous, appels, agent: dernierAppelAgent(agent) }),
+    etapes: etape ? [...(etape.passages || []), { statut: etape.statut, depuis: etape.depuis }] : [],
+    suivi: {
+      pret: suivi?.pret || null, apport: suivi?.apport || null, financement: suivi?.financement || null,
+      limite_pret: suivi?.echeances?.pret || null, banques: vivants(suivi?.banques), personnes: vivants(suivi?.personnes),
+    },
+  };
 }
 
 /** Une promesse posée sur un deal (à la main, ou par la carte de fin d'appel : `source`). */

@@ -23,7 +23,7 @@ export function monterSuiviTransactions(app) {
     ok(res, (await S()).saisirHonoraires({ nom: req.body?.nom, detail: req.body?.detail, par: user.email }));
   }));
   // Ce que Klocka retient d'un deal (server/suivi-deals.js), pas écrit dans Twenty : { valeurs: { raison_arret,
-  // raison_note, financement, pieces_copro, echeances, replace } }.
+  // raison_note, financement, pieces_copro, echeances, replace, pret, apport, banque, personne } }.
   app.patch('/api/suivi-transactions/deal/:objet/:id', wrap(async (req, res) => {
     const user = equipe(req, res);
     if (!user) return;
@@ -35,7 +35,7 @@ export function monterSuiviTransactions(app) {
   const P = () => import('../promesses-deals.js');
   app.get('/api/suivi-transactions/deal/:objet/:id/suite', wrap(async (req, res) => {
     if (!equipe(req, res)) return;
-    ok(res, (await P()).suiteDuDeal({ objet: req.params.objet, id: req.params.id, client: typeof req.query.client === 'string' ? req.query.client : null }));
+    ok(res, (await P()).suiteDuDeal({ objet: req.params.objet, id: req.params.id, client: typeof req.query.client === 'string' ? req.query.client : null, agent: typeof req.query.agent === 'string' ? req.query.agent : null }));
   }));
   // Une promesse : { valeurs: { cote: 'nous' | 'eux', texte, qui, echeance } }.
   app.post('/api/suivi-transactions/deal/:objet/:id/promesses', wrap(async (req, res) => {
@@ -61,10 +61,11 @@ export function monterSuiviTransactions(app) {
     if (!user) return;
     ok(res, (await P()).ajouterEchange({ objet: req.params.objet, id: req.params.id, texte: req.body?.texte, par: user.email }));
   }));
-  // La fiche entière d'une transaction : elle, ses fiches liées et son dossier.
+  // La fiche entière d'une transaction : elle, ses fiches liées et son dossier. `?lecture=1` (la fiche du deal, qui montre
+  // seulement les coordonnées) : rien n'est écrit dans Twenty.
   app.get('/api/suivi-transactions/:objet/:id', wrap(async (req, res) => {
     if (!equipe(req, res)) return;
-    ok(res, await (await S()).ficheTransaction({ objet: req.params.objet, id: req.params.id }));
+    ok(res, await (await S()).ficheTransaction({ objet: req.params.objet, id: req.params.id, synchro: req.query.lecture !== '1' }));
   }));
   // Un champ d'une fiche liée (client, bien, agent) : { valeur }.
   app.patch('/api/suivi-transactions/liee/:fiche/:id/:cle', wrap(async (req, res) => {

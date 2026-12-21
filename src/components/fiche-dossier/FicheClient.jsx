@@ -139,10 +139,22 @@ export function useProjetsProches(budget) {
 export const ouvrirProjet = (id) => window.open(`/AdminProjets?id=${id}`, "_blank");
 export const jourCourt = (iso) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
 
-export function PiedPresente({ le, estimee, ouvert, onBasculer }) {
+// « Brief » à côté d'un projet présenté (21 déc. 2026, oui de Jules) : la feuille à lire juste avant l'appel, rouverte
+// quand on veut dans un onglet, écrite par le code (server/brief-presentation.js, sans IA).
+export function LienBrief({ projetId, cle = null, email = null }) {
+  if (!projetId || !(cle || email)) return null;
+  const params = new URLSearchParams({ projet: projetId, ...(cle ? { cle } : { email }) });
+  return (
+    <a href={`/Brief?${params}`} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} title="Le brief à lire avant l'appel"
+      className="flex-none rounded-full border border-trait px-2.5 py-0.5 text-[13px] text-ardoise no-underline hover:border-bord-vif hover:text-encre">Brief</a>
+  );
+}
+
+export function PiedPresente({ le, estimee, ouvert, onBasculer, brief = null }) {
   return (
     <span className="flex min-w-0 items-center justify-between gap-2">
-      <span className="truncate text-[13px] text-ardoise">Présenté le {jourCourt(le)}{estimee ? " (estimée)" : ""}</span>
+      <span className="mr-auto truncate text-[13px] text-ardoise">Présenté le {jourCourt(le)}{estimee ? " (estimée)" : ""}</span>
+      {brief}
       {onBasculer && (
         <button type="button" onClick={onBasculer} aria-expanded={ouvert} aria-label={ouvert ? "Fermer ce qu'il en a pensé" : "Voir ce qu'il en a pensé"} title="Ce qu'il en a pensé"
           className="grid h-7 w-7 flex-none place-items-center rounded-full text-ardoise transition-colors hover:bg-ctl hover:text-encre" style={{ background: "transparent" }}>
@@ -173,14 +185,14 @@ const titrePresentes = (n) => (n ? `${n} projet${n > 1 ? "s" : ""} présenté${n
 /** L'onglet Projets d'un vrai client : les cartes de la page Projets et la date de présentation sous chacune. */
 // Le « + » sous un projet ouvre ce qui s'en est dit en présentation (17 déc. 2026, Jules : « sur chaque projet présenté,
 // je ne sais pas ce qui est dit ») ; les biens dont on a parlé sans projet dans Klocka suivent, sous la grille.
-function ProjetAvecDits({ x, dits, cle = null }) {
+function ProjetAvecDits({ x, dits, cle = null, email = null }) {
   const [ouvert, setOuvert] = useState(false);
   const [vu, setVu] = useState(false);
   return (
     <>
     {vu && <OuvrirPresente cle={cle} projet={{ id: x.p.id, nom: x.p.titre || x.p.nom || "Projet", dits }} onFermer={() => setVu(false)} />}
     <CarteProjet project={x.p} compacte onOuvrir={() => setVu(true)}
-      pied={<PiedPresente le={x.le} estimee={x.estimee} ouvert={ouvert} onBasculer={dits.length ? () => setOuvert((o) => !o) : null} />}
+      pied={<PiedPresente le={x.le} estimee={x.estimee} ouvert={ouvert} brief={<LienBrief projetId={x.p.id} cle={cle} email={email} />} onBasculer={dits.length ? () => setOuvert((o) => !o) : null} />}
       dessous={dits.length > 0 ? <Depli ouvert={ouvert}><div role="menu" className="cursor-auto px-[18px] pb-4 pt-1"><CeQuiSestDit dits={dits} /></div></Depli> : null} />
     </>
   );
@@ -216,7 +228,7 @@ function OngletProjetsClient({ email, twentyId = null }) {
           : !liste.length ? <p className="m-0 mt-3 text-[14px] text-ardoise">Aucun projet ne lui a encore été présenté.</p>
           : (
             <div className="mt-3 grid grid-cols-3 items-start gap-4 max-lg:grid-cols-2 max-md:grid-cols-1">
-              {liste.map((x) => <ProjetAvecDits key={x.p.id} x={x} cle={twentyId ? `twenty:clients:${twentyId}` : null} dits={projetsDits.filter((d) => d.projet_id === x.p.id)} />)}
+              {liste.map((x) => <ProjetAvecDits key={x.p.id} x={x} email={email} cle={twentyId ? `twenty:clients:${twentyId}` : null} dits={projetsDits.filter((d) => d.projet_id === x.p.id)} />)}
             </div>
           )}
       </div>
@@ -263,13 +275,16 @@ function OuOnEnEst({ o, cle = null }) {
         {/* Un clic ouvre le projet présenté (18 déc. 2026, Jules) : ce qu'il en a dit en visio, puis ses interactions sur
             la plateforme et leur résumé (FenetreProjetPresente). */}
         {montres.map((p, i) => (
-          <button key={`${p.id || p.nom}-${i}`} type="button" onClick={() => setOuvert(p)}
-            className="group/pp flex w-full min-w-0 items-center gap-3 py-2 text-left" style={{ background: "transparent" }}>
+          <div key={`${p.id || p.nom}-${i}`} className="flex w-full min-w-0 items-center gap-3">
+          <button type="button" onClick={() => setOuvert(p)}
+            className="group/pp flex min-w-0 flex-1 items-center gap-3 py-2 text-left" style={{ background: "transparent" }}>
             {/* Le nom et le chevron seulement (18 déc. 2026, Jules : ni « assigné le … », ni l'avis « réservé », « intéressé »). */}
             <span className="min-w-0 flex-1 truncate text-[14.5px] text-encre group-hover/pp:underline">{p.nom}{p.prix ? <span className="text-ardoise"> · {p.prix}</span> : null}</span>
             {/* Un « + » à la place du chevron (18 déc. 2026, Jules). */}
             <Plus aria-hidden className="h-4 w-4 flex-none text-ardoise" />
           </button>
+          <LienBrief projetId={p.id} cle={cle} />
+          </div>
         ))}
         {projets.length > 3 && (
           <button type="button" onClick={() => setTous((v) => !v)} className="self-start pt-1 text-[13px] text-ardoise hover:text-encre" style={{ background: "transparent" }}>

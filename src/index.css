@@ -1575,6 +1575,9 @@ html.k-cadre-crm:not([data-theme="clair"]) .k-crm-contenu { --k-fond-rgb: var(--
 /* La fiche ouverte au clic sur le même fond que le CRM (28 nov. 2026, Jules : « j'ai mis noir, le fond doit être noir
    aussi ») ; au téléphone elle sort de la page (portail), d'où sa propre règle. */
 html.k-cadre-crm:not([data-theme="clair"]) .k-fiche-crm { --k-fond-rgb: var(--k-fond-perso-rgb); }
+/* L'entrée d'un onglet de la fiche d'un deal (21 déc. 2026, la maquette V9 de Jules). */
+@media (prefers-reduced-motion: no-preference) { .k-onglet-deal { animation: k-onglet-deal .28s cubic-bezier(.2, .7, .2, 1); } }
+@keyframes k-onglet-deal { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 /* Un volet de pièce ouvert à droite (26 nov. 2026, Jules : « on ne peut plus le fermer, il y a la tête du profil ») :
    la photo de profil et les pilules du coin s'effacent tant qu'il est là ; sa croix n'est jamais couverte. */
 body:has(.panneau-source, .k-volet-droit) .k-flottant-haut { display: none !important; }

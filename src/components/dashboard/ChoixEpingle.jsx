@@ -1,4 +1,6 @@
 import React from "react";
+import { useNavigate } from "react-router-dom";
+import { createPageUrl } from "@/utils";
 import { useQuery } from "@tanstack/react-query";
 import { Mic } from "lucide-react";
 import { appelMicro } from "@/lib/appel-micro";
@@ -17,12 +19,13 @@ import ListeAFaire from "@/components/dashboard/PastilleAFaire";
 
 export function ChoixEpingle() {
   const [choisi, choisir] = usePanneauEpingle();
+  const naviguer = useNavigate();
   const actions = useQuery({ queryKey: ["fiche-dossier-mes-actions"], queryFn: () => base44.request("GET", "/api/fiche-dossier/mes-actions"), staleTime: 20_000, refetchInterval: 120_000, retry: false });
   const brouillon = useQuery({ queryKey: ["brouillon"], queryFn: () => base44.request("GET", "/api/fiche-dossier/brouillon"), staleTime: 30_000, retry: false });
   const n = (actions.data?.actions || []).length;
   const plein = String(brouillon.data?.texte || "").trim().length > 0;
   const places = [
-    ["brouillon", "Note", plein ? <span key="p" className="h-1.5 w-1.5 rounded-full bg-menthe" aria-label="pas vide" /> : null],
+    ["brouillon", "Notes", plein ? <span key="p" className="h-1.5 w-1.5 rounded-full bg-menthe" aria-label="pas vide" /> : null],
     ["fiches", "Fiches", null],
     ["afaire", "À faire", n ? <span key="n" className="tabular-nums" style={{ color: "rgb(var(--k-couleur-rgb))" }}>{n}</span> : null],
   ];
@@ -39,7 +42,8 @@ export function ChoixEpingle() {
         <Mic className="h-[17px] w-[17px]" strokeWidth={1.7} />
       </button>
       {places.map(([v, mot, marque]) => (
-        <button key={v} type="button" onClick={() => choisir(choisi === v ? null : v)} aria-pressed={choisi === v}
+        <button key={v} type="button" // « Notes » ouvre sa page entière (21 déc. 2026, Jules) ; la colonne s'ouvre depuis cette page.
+          onClick={() => { if (v === "brouillon") { choisir(null); naviguer(createPageUrl("Notes")); } else choisir(choisi === v ? null : v); }} aria-pressed={choisi === v}
           className={`-mx-1 inline-flex h-7 items-center gap-[7px] rounded-full px-2 text-[14px] text-encre transition-colors duration-200 ${choisi === v ? "bg-ctl" : "hover:bg-ctl"}`}>
           {mot}{marque}
         </button>

@@ -24,6 +24,8 @@ export const ENTITES_INTERDITES = new Set([
   'SauvegardeMonday',
   // Les clés des liens publics des projets (25 nov. 2026) : par /api/projets/:id/lien-public seulement.
   'LienPublic',
+  // Les cartes de la page Secrets (21 déc. 2026) : par /api/secrets seulement, qui n'en rend que le texte.
+  'Secret',
 ]);
 
 /**

@@ -36,6 +36,8 @@ export const ADRESSES = {
   Statistiques: "Statistiques",
   Levres: "Levres",
   Jeux: "Jeux",
+  // Les textes de l'équipe, sans auteur (21 déc. 2026, Jules).
+  Secrets: "Secrets",
   // La page Semaine s'appelle Agenda depuis le 16 oct. 2026 (Jules) ; /Semaine y mène.
   Semaine: "Agenda",
   ImpressionPresentation: "ImpressionPresentation",

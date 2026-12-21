@@ -99,7 +99,7 @@ export function appelEnAttente(user) {
   const k = bas(user?.email);
   const a = ATTENTES.get(k);
   if (!a || Date.now() - a.le > ATTENTE_MS) return null;
-  if (a.notif) return { notif: true, titre: a.titre, corps: a.corps || '', url: a.url || '/' };
+  if (a.notif) return { notif: true, titre: a.titre, corps: a.corps || '', url: a.url || '/', ...(a.tag ? { tag: a.tag } : {}), ...(a.garder ? { garder: true } : {}) };
   return { telephone: a.telephone, affiche: a.affiche, qui: a.qui, ...(a.sms ? { sms: true, texte: a.texte, titre: a.titre || null } : {}) };
 }
 
@@ -116,11 +116,13 @@ export async function notifierEquipe({ titre, corps = '', url = '/' }, { envoyer
 }
 
 /** Une nouvelle pour une personne, sur chacun de ses portables reliés (aucun : rien ne part). */
-export async function notifierPersonne(email, { titre, corps = '', url = '/' }, { envoyer = fetch } = {}) {
+// `tag` et `garder` (20 déc. 2026, l'enregistrement d'un appel depuis le portable) : une notification à elle, qui reste
+// affichée jusqu'au tap (server/enregistrer-appel.js).
+export async function notifierPersonne(email, { titre, corps = '', url = '/', tag = null, garder = false }, { envoyer = fetch } = {}) {
   const user = { email: bas(email) };
   const portables = portablesDe(user);
   if (!user.email || !portables.length) return { ok: true, envoye: 0 };
-  ATTENTES.set(user.email, { notif: true, titre: net(titre, 120), corps: net(corps, 200), url: String(url || '/').slice(0, 300), le: Date.now() });
+  ATTENTES.set(user.email, { notif: true, titre: net(titre, 120), corps: net(corps, 200), url: String(url || '/').slice(0, 300), tag: tag ? net(tag, 40) : null, garder: !!garder, le: Date.now() });
   return pousser(user, portables, envoyer);
 }
 

@@ -34,6 +34,7 @@ import ActionRonde from "@/components/prospection/ActionRonde";
 import BoutonPasser from "@/components/prospection/PasserRelance";
 import RechercheAgence from "@/components/prospection/RechercheAgence";
 import MaSession from "@/components/prospection/MaSession";
+import AppelsTranscrits from "@/components/prospection/AppelsTranscrits";
 import { BlocsResume, blocsDuResume, ColonneDroite, Ensuite, FriseHistorique, HistoriqueRelance, RelancesRestantes, TeteResumeHisto, TitreDeCarte } from "@/components/prospection/JourneeAppel";
 import { useMesRelances } from "@/components/dashboard/RelancesDuJour";
 import { useActivite } from "@/lib/activite";
@@ -241,6 +242,13 @@ function ResumeEtReprise({ a, resume, historique = null }) {
   const contenu = enCours ? chargement : !texte ? <p className="m-0 text-[14px] text-ardoise">Pas encore de résumé pour cette agence.</p>
     : !blocs.length ? <p className="k-entree m-0 whitespace-pre-line text-[15px] leading-[22px] text-encre [text-wrap:pretty]">{texte}</p>
       : <BlocsResume blocs={blocs} />;
+  // Sous l'historique, ses appels : le résumé complet et la transcription au clic (20 déc. 2026, Jules, AppelsTranscrits).
+  const histoEtAppels = historique ? (
+    <>
+      <FriseHistorique lignes={historique} />
+      {a.id && <div className="border-t border-trait pt-3"><AppelsTranscrits agenceId={a.id} /></div>}
+    </>
+  ) : null;
   return (
     // Hors du flux à partir de md : ce sont les collaborateurs qui donnent la hauteur. Dans la file de Relances (la carte
     // porte l'historique), la même hauteur que dans l'écran du mail (19 déc. 2026, Jules : « le résumé IA tout le temps la
@@ -250,9 +258,9 @@ function ResumeEtReprise({ a, resume, historique = null }) {
         {historique
           ? <TeteResumeHisto vue={vue} setVue={setVue} nb={historique.length} onAgrandir={() => setEnGrand(true)} />
           : <TitreDeCarte onClick={() => setEnGrand(true)}>Résumé IA</TitreDeCarte>}
-        <div className="min-h-0 flex-auto overflow-y-auto overscroll-contain px-[22px] pb-5 pt-1 [scrollbar-width:none]">{historique && vue === "historique" ? <FriseHistorique lignes={historique} /> : contenu}</div>
+        <div className="min-h-0 flex-auto overflow-y-auto overscroll-contain px-[22px] pb-5 pt-1 [scrollbar-width:none]">{historique && vue === "historique" ? histoEtAppels : contenu}</div>
       </div>
-      {enGrand && <FenetreResume nom={nomLisible(a.nom)} onFermer={() => setEnGrand(false)}>{historique && vue === "historique" ? <FriseHistorique lignes={historique} /> : contenu}</FenetreResume>}
+      {enGrand && <FenetreResume nom={nomLisible(a.nom)} onFermer={() => setEnGrand(false)}>{historique && vue === "historique" ? histoEtAppels : contenu}</FenetreResume>}
     </section>
   );
 }
@@ -2083,7 +2091,7 @@ export default function ModeAppel({ relances = false, relance = null, onSuivante
       const f = new FormData();
       f.append("audio", clip, "objection.wav");
       return base44.request("POST", `${API}/appels/${ap.id}/objection`, { body: f, isForm: true });
-    }).then((r) => { if (r?.objection && !r.deja) toast("Objection envoyée à l'équipe", { description: `« ${phrase.slice(0, 90)} » : quinze secondes à écouter sur la page Assistant Klocka.` }); }).catch(() => {});
+    }).then((r) => { if (r?.objection && !r.deja) toast("Objection envoyée à l'équipe", { description: `« ${phrase.slice(0, 90)} » : quinze secondes à écouter sur la page Assistant.` }); }).catch(() => {});
   };
   // La part de parole : l'audio entier part après coup, sans rien attendre ; jamais sur un appel simulé ni sans transcription gardée.
   const envoyerParole = (id) => {

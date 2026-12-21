@@ -65,9 +65,9 @@ import Pilote from "@/components/pilote/Pilote";
 import CommandeVocale from "@/components/pilote/CommandeVocale";
 import LecteurLevres from "@/components/pilote/LecteurLevres";
 import Signature from "@/components/offres/Signature";
-import AssistantFlottant from "@/components/AssistantFlottant";
 import FeedbackSurvol from "@/components/FeedbackSurvol";
 import KlockDuCoin from "@/components/klock/KlockDuCoin";
+import { useTelecommandeAppel } from "@/lib/telecommande-appel";
 import RecordEquipe from "@/components/RecordEquipe";
 import CarteRecevoirAppels from "@/components/RecevoirAppels";
 import TourDuJour from "@/components/TourDuJour";
@@ -305,7 +305,7 @@ function LayoutContent({ children, currentPageName }) {
   // Alexis : la page secrète se visite sans barre latérale — rien ne doit y mener.
   // PlancheDossier dessine sa propre barre, réduite aux icônes (1er déc. 2026, Jules).
   // Tokimo (5 déc. 2026, Jules) : la maquette Tokimo Admin dessine sa propre barre, comme une autre plateforme.
-  const pagesWithoutNavbar = ['Questionnaire', 'Home', 'Alexis', 'PlancheDossier', 'AppelFenetre', 'Appeler', 'Tokimo'];
+  const pagesWithoutNavbar = ['Questionnaire', 'Home', 'Alexis', 'PlancheDossier', 'AppelFenetre', 'Appeler', 'Enregistrer', 'Tokimo'];
 
   useEffect(() => { choisirApercu(apercu); }, [apercu]);
   // La vue mandataire est un aperçu : être mandataire se décide sur la page Équipe (10 oct. 2026), plus par ce menu.
@@ -397,6 +397,11 @@ function LayoutContent({ children, currentPageName }) {
   const showClientView = vue !== "admin";
   // Dans le cadre d'aperçu de la page Dossiers (6 déc. 2026), ni barre ni éléments flottants.
   const hideNavbar = pagesWithoutNavbar.includes(currentPageName) || EN_APERCU;
+  // Le portable pilote l'enregistrement d'un appel (20 déc. 2026, Jules) : chaque onglet de l'équipe sur ordinateur écoute
+  // « Enregistrer » et « Terminer » (src/lib/telecommande-appel.js).
+  // Sur ordinateur seulement (pointeur fin) : le portable ne peut pas enregistrer un appel téléphonique.
+  const surOrdinateur = typeof window !== "undefined" && !window.matchMedia?.("(pointer: coarse)").matches;
+  useTelecommandeAppel(vueAdmin && !hideNavbar && surOrdinateur && !PRESENTATION && !EN_APERCU);
   // Le halo : le fond de l'application, posé ici une fois derrière toutes
   // les pages, dont les surfaces sont du verre. La nav s'efface pour le
   // laisser passer, floutant ce qui défile derrière elle.
@@ -886,11 +891,12 @@ function LayoutContent({ children, currentPageName }) {
           K-Data répond à une question de marché, pas à un dossier client. */}
       {/* La page Note est déjà l'assistant, en grand : pas de pilule en double. */}
       {/* La pilule flottante se tait sur le dashboard : le chat y est déjà. */}
-      {vueAdmin && !hideNavbar && !enKData && !["Dashboard", "Analyse"].includes(currentPageName) && <AssistantFlottant />}
+      {/* La bulle ronde de l'assistant en bas à droite RETIRÉE le 20 déc. 2026 (Jules : « enlève le truc assistant, mets
+          Klock à la place ») ; le composant reste dans components/AssistantFlottant.jsx. */}
       {/* Le petit Klock du coin (19 déc. 2026, Jules) : le Feedback sans quitter la page, aux admins sauf Paul ; pas sur la
           page Feedback, où Klock est déjà en grand. */}
       {vueAdmin && !hideNavbar && !PRESENTATION && !EN_APERCU && user?.email !== "paul.dz@klocka.immo" && !["AdminSuggestions", "Feedback"].includes(currentPageName) && (
-        <KlockDuCoin assistantVisible={!enKData && !["Dashboard", "Analyse"].includes(currentPageName)} />
+        <KlockDuCoin />
       )}
       {/* Dès l'arrivée, sur n'importe quelle page de l'équipe (16 oct. 2026, Jules) : l'annonce d'AK, une fois ; puis « Quoi de neuf », une fois par jour. */}
       {/* « Quoi de neuf » n'est plus une fenêtre (18 oct. 2026, Jules) : les nouveautés arrivent dans le mail « Ma journée ». */}

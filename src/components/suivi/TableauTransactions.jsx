@@ -62,18 +62,38 @@ export function Suiveurs({ noms, taille = "h-6 w-6 text-[10px]" }) {
 
 const Vide = () => <p className="m-0 px-2.5 py-4 text-[12.5px] text-brume">Rien à cette étape.</p>;
 
-/** La poubelle d'une carte : au survol, en haut à droite ; « Supprimer ? » Oui / Non, sans ouvrir la fiche. */
-function PoubelleCarte({ onSupprimer }) {
+/** La poubelle d'une carte : au survol, en haut à droite ; « Supprimer ? » Oui / Non, sans ouvrir la fiche. `ligne` : celle
+ * d'une ligne du tableau, à droite du nom du client (21 déc. 2026, Jules : « on doit pouvoir supprimer des transactions »). */
+export function PoubelleCarte({ onSupprimer, ligne = false }) {
   const [demande, setDemande] = useState(false);
   const [attente, setAttente] = useState(false);
   const stop = (e) => { e.stopPropagation(); };
-  if (!demande) return <button type="button" onClick={(e) => { stop(e); setDemande(true); }} onKeyDown={stop} aria-label="Supprimer la transaction" title="Supprimer la transaction" className="absolute right-2.5 top-2.5 grid h-7 w-7 place-items-center rounded-full text-brume opacity-0 transition-opacity hover:bg-encre/[0.06] hover:text-alerte focus-visible:opacity-100 group-hover/deal:opacity-100 max-md:opacity-100" style={{ background: "transparent" }}><Trash2 className="h-3.5 w-3.5" /></button>;
+  if (!demande) return <button type="button" onClick={(e) => { stop(e); setDemande(true); }} onKeyDown={stop} aria-label="Supprimer la transaction" title="Supprimer la transaction" className={`${ligne ? "ml-auto flex-none" : "absolute right-2.5 top-2.5"} grid h-7 w-7 place-items-center rounded-full text-brume opacity-0 transition-opacity hover:bg-encre/[0.06] hover:text-alerte focus-visible:opacity-100 group-hover/deal:opacity-100 max-md:opacity-100`} style={{ background: "transparent" }}><Trash2 className="h-3.5 w-3.5" /></button>;
   return (
-    <span onClick={stop} onKeyDown={stop} className="absolute inset-x-2 top-2 z-10 flex items-center justify-end gap-1.5 rounded-full bg-panel-solid px-2 py-1 text-[12.5px]">
+    <span onClick={stop} onKeyDown={stop} className={`${ligne ? "absolute left-0 top-1/2 -translate-y-1/2 whitespace-nowrap" : "absolute inset-x-2 top-2 justify-end"} z-10 flex items-center gap-1.5 rounded-full bg-panel-solid px-2 py-1 text-[12.5px]`}>
       <span className="text-alerte">Supprimer ?</span>
       <button type="button" disabled={attente} onClick={async () => { setAttente(true); try { await onSupprimer(); } catch { setAttente(false); setDemande(false); } }} className="rounded-full bg-alerte/15 px-2.5 py-0.5 text-alerte hover:bg-alerte/25 disabled:opacity-40">Oui</button>
       <button type="button" onClick={() => setDemande(false)} className="rounded-full px-2.5 py-0.5 text-ardoise hover:text-encre" style={{ background: "transparent" }}>Non</button>
     </span>
+  );
+}
+
+const dateCourte = (d) => new Date(`${d}T12:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }).replace(".", "");
+export const MOT_BALLE = { nous: "Balle chez nous", eux: "Balle chez eux" };
+
+/** Le responsable, qui a la balle et la prochaine date d'un deal en cours (20 déc. 2026). */
+export function Suite({ c }) {
+  const p = c.priorite;
+  const leader = String((c.suivi_par || [])[0] || "").trim().split(/\s+/)[0];
+  const date = p.prochaine?.echeance;
+  return (
+    <div className="mt-2 flex items-center gap-1.5 text-[12.5px]" title={p.raison}>
+      <span className="min-w-0 truncate text-ardoise">
+        {leader || "Sans responsable"}<span className="text-brume"> · </span>
+        <span className={p.balle ? "text-encre" : "text-brume"}>{p.balle ? MOT_BALLE[p.balle] : "Rien de prévu"}</span>
+      </span>
+      {date && <span className={`ml-auto flex-none tabular-nums ${p.prochaine.retard > 0 ? "text-alerte" : "text-ardoise"}`}>{dateCourte(date)}</span>}
+    </div>
   );
 }
 
@@ -107,7 +127,7 @@ function VarianteC({ colonnes, cartesDe, parColonne, survol, zone, onGlisser, on
                   <span className="flex-none whitespace-nowrap text-[13.5px] tabular-nums text-encre">{euros(parColonne[col.cle]?.honoraires)}</span>
                 </div>
               )}
-              {!replie && <div className={`flex min-h-[80px] flex-col gap-2.5 ${compact && !entier ? "max-h-[332px] overflow-y-auto overscroll-contain pr-1" : ""}`}>
+              {!replie && <div className={`flex min-h-[80px] flex-col gap-2.5 ${compact && !entier ? "max-h-[372px] overflow-y-auto overscroll-contain pr-1" : ""}`}>
                 {l.map((c) => {
                   const j = joursDepuis(c.depuis);
                   const rang = ORDRE.indexOf(c.statut);
@@ -135,6 +155,9 @@ function VarianteC({ colonnes, cartesDe, parColonne, survol, zone, onGlisser, on
                         </span>
                         <Suiveurs noms={c.suivi_par} taille="h-5 w-5 text-[9px]" />
                       </div>
+                      {/* Trois choses de plus (20 déc. 2026, Jules) : le responsable, qui a la balle, la prochaine date (rouge
+                          passée), tirées des promesses du deal (server/promesses-calcul.js). */}
+                      {c.priorite && <Suite c={c} />}
                       {/* Ce qui menace le deal (12 déc. 2026, server/suivi-deals.js) : la plus grave, le reste au survol. */}
                       {c.deal?.alertes?.length > 0 && (
                         <div className="mt-2.5 flex items-center gap-1.5 border-t border-trait pt-2 text-[12.5px]" title={c.deal.alertes.map((a) => a.texte).join("\n")}>
@@ -215,7 +238,7 @@ function UneLigne({ ouvert, className = "", children }) {
   );
 }
 
-export function ListeTransactions({ cartes, onOuvrir, entier = false, annee: anneeDehors, etat = null }) {
+export function ListeTransactions({ cartes, onOuvrir, entier = false, annee: anneeDehors, etat = null, ouvert = null, onSupprimer = null }) {
   const [anneeIci, setAnnee] = React.useState(null);
   const dehors = anneeDehors !== undefined;
   const annee = dehors ? anneeDehors : anneeIci;
@@ -244,11 +267,12 @@ export function ListeTransactions({ cartes, onOuvrir, entier = false, annee: ann
           const finie = poidsDe(c) >= 4;
           return (
             <div key={`${c.objet}:${c.id}`} role="button" tabIndex={0} onClick={() => onOuvrir(c)} onMouseEnter={() => entrer(`${c.objet}:${c.id}`)} onMouseLeave={sortir} onKeyDown={(e) => { if (e.key === "Enter") onOuvrir(c); }}
-              className="mt-2 grid cursor-pointer items-start gap-5 rounded-[16px] bg-ligne py-[15px] pl-3 pr-3 text-[15px] leading-[22px] text-encre outline-none transition-colors hover:bg-ligne-survol focus-visible:bg-encre/[0.06]"
+              className={`group/deal mt-2 grid cursor-pointer items-start gap-5 rounded-[16px] ${ouvert === `${c.objet}:${c.id}` ? "bg-ligne-survol" : "bg-ligne"} py-[15px] pl-3 pr-3 text-[15px] leading-[22px] text-encre outline-none transition-colors hover:bg-ligne-survol focus-visible:bg-encre/[0.06]`}
               style={{ gridTemplateColumns: GRILLE }}>
-              <span className="flex min-w-0 items-center gap-2.5">
+              <span className="relative flex min-w-0 items-center gap-2.5">
                 <span aria-hidden className={`h-5 w-[3px] flex-none rounded-full ${pointDe(c)}`} />
                 <span className="min-w-0 truncate" title={c.client_du_nom ? AIDE_CLIENT : c.clients || undefined}>{c.clients || "Client à préciser"}</span>
+                {onSupprimer && <PoubelleCarte ligne onSupprimer={() => onSupprimer(c)} />}
               </span>
               <span className="min-w-0 truncate text-ardoise" title={c.dossier || c.bien || c.nom}>{c.dossier || c.bien || c.nom}</span>
               <span className="truncate">{etapeDe(c)}</span>

@@ -1,11 +1,12 @@
 # Installer les extensions Klocka
 
-Deux extensions, un même code pour Firefox, Chrome (et Arc, Brave, Edge) et Safari :
+Trois extensions, un même code pour Firefox, Chrome (et Arc, Brave, Edge) et Safari :
 
 - `klocka` : écrire la réponse au message ouvert dans Gmail, WhatsApp Web ou Google Chat (chat.google.com), et ranger
   une conversation WhatsApp ou Google Chat sur les fiches de Klocka. Rien ne part sans vous : le brouillon est posé dans la case, vous l'envoyez.
   Pendant une visio Google Meet ou Teams (dans le navigateur, pas l'appli de bureau), le mode visio : le questionnaire
   de découverte dans un panneau à droite, rempli au fil de la conversation (voir `klocka/LISEZMOI.md`).
+- `chat-pixel` : un petit chat en pixels en bas à droite des pages, sans lien avec Klocka (voir son LISEZMOI.md).
 - `point-de-travail` (Jules seul) : un point vert ou rouge qui mesure le temps de travail et les distractions, sans rien bloquer (voir son LISEZMOI.md).
 
 Il faut être connecté à Klocka dans le même navigateur, avec un compte de l'équipe.

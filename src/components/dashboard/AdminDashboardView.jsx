@@ -267,8 +267,8 @@ export default function AdminDashboardView() {
             conversation={conversation}
             historique={historique ? <HistoriqueColonne /> : null}
             chat={<ChatDashboard onConversation={surConversation} onHistorique={setHistorique} onReponse={surReponse} onTravail={surTravail}
-              barreApercu={enConversation} sansSkills choixDossier lienNote onDossier={setDossier} libelleAccueil="Assistant Klocka" reglages={reglages}
-              placeholderAccueil={hakaActif ? "Ta note en vrac, liée à un bien, un agent ou un client, ou une demande à l'Assistant Klocka…" : "Ta note en vrac (lie-la à un bien, un agent ou un client), ou une question…"} />}
+              barreApercu={enConversation} sansSkills choixDossier lienNote onDossier={setDossier} libelleAccueil="Klock" reglages={reglages}
+              placeholderAccueil={hakaActif ? "Ta note en vrac, liée à un bien, un agent ou un client, ou une demande à Klock…" : "Ta note en vrac (lie-la à un bien, un agent ou un client), ou une question…"} />}
             apresChat={(
               <>
                 {/* Les raccourcis remplacent « Connecter un skill » ; les cartes « Ce que Haka sait faire » sont retirées de la page (17 oct. 2026, Jules). */}

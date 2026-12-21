@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { usePersonnalisation } from "@/components/providers/PersonnalisationProvider";
 import { Klock } from "./Klock";
 import FeedbackKlock, { useThemeApp } from "./FeedbackKlock";
 
@@ -15,18 +14,17 @@ import FeedbackKlock, { useThemeApp } from "./FeedbackKlock";
 
 const GRACE_MS = 300;
 
-export default function KlockDuCoin({ assistantVisible = false }) {
+export default function KlockDuCoin() {
   const qc = useQueryClient();
   const theme = useThemeApp();
-  const { prefs } = usePersonnalisation();
   const [ouvert, setOuvert] = useState(false);
   const [monte, setMonte] = useState(false);
   const [tenu, setTenu] = useState(false);
   const zone = useRef(null);
   const fermeture = useRef(0);
 
-  // La pilule de l'assistant occupe déjà le coin sur la plupart des pages : Klock se pose au-dessus.
-  const bas = assistantVisible && !["gauche", "masquee"].includes(prefs?.assistant) ? 84 : 20;
+  // Seul dans le coin depuis le 20 déc. 2026 : la bulle de l'assistant n'y est plus.
+  const bas = 20;
 
   const ouvrir = (garder = false) => {
     clearTimeout(fermeture.current);

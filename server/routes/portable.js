@@ -67,6 +67,57 @@ export function monterPortable(app) {
     res.setHeader('Content-Disposition', `inline; filename="${String(c.nom || 'contact').replace(/[^\w .-]/g, '').trim() || 'contact'}.vcf"`);
     res.send(p.vcard(c));
   }));
+  // Enregistrer un appel depuis le portable (20 déc. 2026, server/enregistrer-appel.js) : les heures de bureau, la
+  // télécommande (portable) et l'écoute de l'ordinateur.
+  const EA = () => import('../enregistrer-appel.js');
+  app.get('/api/appel-distant/heures', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const m = await EA();
+    const heures = m.lireHeures(user);
+    ok(res, { heures, maintenant: m.dansLesHeures(heures), portables: (await P()).portablesDe(user).length });
+  }));
+  app.put('/api/appel-distant/heures', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const r = (await EA()).poserHeures(user, req.body || {});
+    if (!r.ok) return res.status(400).json({ error: r.error });
+    ok(res, r);
+  }));
+  app.post('/api/appel-distant/essai', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    const r = await (await EA()).envoyerMaintenant(user);
+    if (!r.ok) return res.status(400).json({ error: r.error });
+    ok(res, r);
+  }));
+  app.get('/api/appel-distant', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    res.setHeader('Cache-Control', 'no-store');
+    ok(res, (await EA()).etatTelecommande(user));
+  }));
+  app.post('/api/appel-distant/demarrer', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    ok(res, (await EA()).demanderDemarrage(user));
+  }));
+  app.post('/api/appel-distant/terminer', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    ok(res, (await EA()).demanderFin(user));
+  }));
+  app.get('/api/appel-distant/ordre', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    res.setHeader('Cache-Control', 'no-store');
+    let fini = false;
+    req.on('close', () => { fini = true; });
+    const ordre = await (await EA()).attendreOrdre(user, String(req.query.onglet || ''));
+    if (fini && ordre) {
+      // L'onglet est parti pendant l'attente : l'ordre est rendu au suivant.
+      (await EA()).rendreOrdre(user, ordre);
+      return;
+    }
+    if (!fini) ok(res, { ordre });
+  }));
+  app.post('/api/appel-distant/rapport', wrap(async (req, res) => {
+    const user = equipe(req, res); if (!user) return;
+    ok(res, (await EA()).rapportOrdinateur(user, { onglet: String(req.body?.onglet || ''), etat: req.body?.etat, message: req.body?.message || null }));
+  }));
   app.get('/api/portable/attente', wrap(async (req, res) => {
     const user = equipe(req, res); if (!user) return;
     res.setHeader('Cache-Control', 'no-store');

@@ -37,6 +37,8 @@ const CLES_CAUSES = new Set(CAUSES.map(([k]) => k));
 const CAUSE_DU_STATUT = { OFFRE_REFUSEE: 'offre_refusee', FINANCEMENT_OUT: 'financement', PREEMPTION: 'preemption' };
 
 const EN_COURS = new Set(ETAPES.filter((e) => e.cle !== 'FINALISEE').map((e) => e.cle));
+/** Les statuts d'un deal en cours (ni finalisé ni arrêté). */
+export const EN_COURS_STATUTS = EN_COURS;
 const estArret = (statut) => ARRETS.some((a) => a.cle === statut);
 const cleDe = (c) => `${c.objet}:${c.id}`;
 

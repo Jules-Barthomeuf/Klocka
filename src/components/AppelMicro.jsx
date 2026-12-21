@@ -19,7 +19,7 @@ import EcranApresAppel from "@/components/prospection/EcranApresAppel";
 import SequenceActions from "@/components/prospection/SequenceActions";
 import ToutPrepare, { lignesDuRecu } from "@/components/prospection/ToutPrepare";
 import { ChaineEtapes, ChaineRepliee, useEtapesVives } from "@/components/prospection/ChaineEtapes";
-import { EVT_APPEL_MICRO, appelMicroEnAttente } from "@/lib/appel-micro";
+import { EVT_APPEL_MICRO, EVT_APPEL_MICRO_FIN, EVT_APPEL_MICRO_FINI, appelMicroEnAttente } from "@/lib/appel-micro";
 import { SCENARIOS_RAPPEL } from "@/components/prospection/scenarios-rappel";
 
 // L'appel enregistré depuis le micro de l'assistant (2 déc. 2026, Jules : « je veux que ça fonctionne exactement comme le
@@ -295,7 +295,10 @@ export default function AppelMicro({ fenetre = false }) {
   const prevu = fenetre ? new URLSearchParams(location.search) : null;
   // Ou l'agent seul (11 déc. 2026, « Appeler » sur un mail : l'agent du carnet trouvé par son mail ou son numéro).
   const agencePrevue = useRef(prevu?.get("agence") || prevu?.get("agent") ? { agence_id: prevu.get("agence") || null, agent_id: prevu.get("agent") || null } : null);
-  const corpsRappel = () => (essaiRef.current ? { sens: "sortant", essai: true } : { sens: "sortant" });
+  // Le sens de l'appel : « sortant » depuis le micro, « entrant » depuis le portable (20 déc. 2026 : souvent quelqu'un qui
+  // appelle ; les agents appelés sans réponse ces trois derniers jours passent alors en tête des candidats).
+  const sensRef = useRef("sortant");
+  const corpsRappel = () => (essaiRef.current ? { sens: "sortant", essai: true } : { sens: sensRef.current });
   const lancerAppel = ({ scenario = null } = {}) => {
     setEcran("appel");
     debut.current = Date.now();
@@ -313,8 +316,9 @@ export default function AppelMicro({ fenetre = false }) {
         .catch(() => { /* créé au raccrochage */ });
     }
   };
-  const demarrer = () => {
+  const demarrer = ({ sens = null } = {}) => {
     if (ouvert && ecranRef.current) { toast("Un appel est déjà ouvert."); return; }
+    sensRef.current = sens || "sortant";
     reinitialiser();
     setEssai(false); essaiRef.current = false;
     setOuvert(true);
@@ -357,13 +361,29 @@ export default function AppelMicro({ fenetre = false }) {
     if (fenetre) { try { window.close(); } catch { /* la fenêtre reste, avec son message */ } }
   };
   useEffect(() => {
-    const f = () => demarrer();
+    const f = (e) => demarrer(e?.detail || {});
     window.addEventListener(EVT_APPEL_MICRO, f);
-    return () => window.removeEventListener(EVT_APPEL_MICRO, f);
+    // « Terminer » sur le portable (20 déc. 2026) : comme Raccrocher ; sans appel en cours, on le dit tout de suite.
+    const fin = () => {
+      if (ecranRef.current === "appel") { if (!raccrocher.isPending) raccrocher.mutate(); }
+      else window.dispatchEvent(new CustomEvent(EVT_APPEL_MICRO_FINI));
+    };
+    window.addEventListener(EVT_APPEL_MICRO_FIN, fin);
+    return () => { window.removeEventListener(EVT_APPEL_MICRO, f); window.removeEventListener(EVT_APPEL_MICRO_FIN, fin); };
   });
+  // L'enregistrement s'arrête (raccroché, annulé, fermé) : le portable qui le pilotait est prévenu.
+  const ecranAvant = useRef(null);
+  useEffect(() => {
+    if (ecranAvant.current === "appel" && ecran !== "appel") window.dispatchEvent(new CustomEvent(EVT_APPEL_MICRO_FINI));
+    ecranAvant.current = ecran;
+  }, [ecran]);
+  useEffect(() => {
+    if (microKo) window.dispatchEvent(new CustomEvent(EVT_APPEL_MICRO_FINI, { detail: { echec: "Le micro de l'ordinateur n'a pas démarré : autorise-le dans le navigateur." } }));
+  }, [microKo]);
   useEffect(() => {
     window.__klockaAppelMicroPret = true;
-    if (fenetre || appelMicroEnAttente()) demarrer();
+    const attente = appelMicroEnAttente();
+    if (fenetre || attente) demarrer(attente || {});
     return () => { window.__klockaAppelMicroPret = false; couper({ garder: false }); };
   }, []);
   // L'ancienne adresse du micro (?appel=<heure du clic>) : un lien gardé, ou une page déjà ouverte.

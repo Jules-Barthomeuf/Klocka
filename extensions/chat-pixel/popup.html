@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Vénus et Mouchka</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="apercus">
+    <canvas id="venus" title="Vénus"></canvas>
+    <canvas id="mouchka" title="Mouchka"></canvas>
+  </div>
+  <h1>Vénus et Mouchka</h1>
+  <p class="aide">Ils dorment souvent : passez la souris sur l'un pour le caresser et le réveiller. Un clic : il miaule. Deux clics : des croquettes. Attrapez-en un pour déplacer les deux. Avec la plume ou le laser, ils chassent.</p>
+
+  <label class="ligne"><span>Afficher les chats</span><input type="checkbox" id="visible"></label>
+  <label class="ligne"><span id="site-libelle">Cacher sur ce site</span><input type="checkbox" id="site"></label>
+
+  <div class="ligne"><span>Taille</span>
+    <div class="choix" id="taille">
+      <button data-v="1">Petits</button><button data-v="2">Moyens</button><button data-v="3">Grands</button>
+    </div>
+  </div>
+
+  <div class="ligne"><span>Jeu</span>
+    <div class="choix" id="mode">
+      <button data-v="calins">Câlins</button><button data-v="plume">Plume</button><button data-v="laser">Laser</button>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button id="appel" class="principal">Les appeler</button>
+    <button id="croquettes">Des croquettes</button>
+    <button id="coin">Les remettre dans le coin</button>
+  </div>
+
+  <script src="styles/chat-illustration.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

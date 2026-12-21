@@ -362,6 +362,10 @@ export async function suiviTransactions({ annee = null, email = null } = {}) {
   const suivis = D.suivisParCle();
   const lettres = await D.lettresAvecEcheances();
   for (const c of toutes) c.deal = D.infoDeal(c, suivis.get(`${c.objet}:${c.id}`), lettres, aujourdhui);
+  // La priorité des deals en cours, tirée de leurs promesses (20 déc. 2026, server/promesses-deals.js).
+  const P = await import('./promesses-deals.js');
+  const promesses = P.promessesParCle();
+  for (const c of toutes) if (D.EN_COURS_STATUTS.has(c.statut)) c.priorite = P.prioriteDe(promesses.get(`${c.objet}:${c.id}`) || [], aujourdhui);
   marquerDoublons(toutes);
   const cartes = toutes.filter((c) => !annee || c.annee === Number(annee));
   cartes.sort((a, b) => String(a.depuis).localeCompare(String(b.depuis)));
@@ -390,6 +394,10 @@ async function carteFraiche(o, t) {
   const c = { ...carte(t, o, depuis), dossier: dossierDe(t.proprietes, await dossiersDeLaPlateforme()) };
   const D = await import('./suivi-deals.js');
   c.deal = D.infoDeal(c, D.suivisParCle().get(`${o.singulier}:${t.id}`), await D.lettresAvecEcheances(), aujourdhui);
+  if (D.EN_COURS_STATUTS.has(c.statut)) {
+    const P = await import('./promesses-deals.js');
+    c.priorite = P.prioriteDe(P.promessesParCle().get(`${o.singulier}:${t.id}`) || [], aujourdhui);
+  }
   return c;
 }
 

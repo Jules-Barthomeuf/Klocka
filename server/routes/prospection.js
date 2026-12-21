@@ -353,8 +353,9 @@ export function monterProspection(app) {
   app.get('/api/prospection/fiches-promises/appels', wrap(async (req, res) => {
     if (!admin(req, res)) return;
     const agent = String(req.query.agent || '');
-    if (!agent) return res.status(400).json({ error: 'Agent manquant.' });
-    ok(res, { appels: (await BP()).appelsDeLAgent(agent) });
+    const agence = String(req.query.agence || '');
+    if (!agent && !agence) return res.status(400).json({ error: 'Agent manquant.' });
+    ok(res, { appels: (await BP()).appelsDeLAgent(agent || null, { agenceId: agence || null }) });
   }));
   app.post('/api/prospection/fiches-promises/envoyer', wrap(async (req, res) => {
     const user = admin(req, res);

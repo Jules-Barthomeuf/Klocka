@@ -829,7 +829,7 @@ export default function Analyse() {
             {analyserFiche.isPending && (
               <p className="k-entree m-0 mt-4 inline-flex items-center gap-2.5 text-[13px]" role="status">
                 <PenseeIA etat="working" taille={22} />
-                <span className="k-scintille">L'Assistant Klocka analyse la fiche…</span>
+                <span className="k-scintille">Klock analyse la fiche…</span>
               </p>
             )}
 

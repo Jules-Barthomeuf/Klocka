@@ -8,6 +8,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useDictee, prechaufferDictee } from "@/lib/dictee";
+import { lireAVoixHaute, reglerVoix, taire, useVoixHaute, voixPossible } from "@/lib/voix-haute";
 import { demanderNotifications } from "@/lib/notifications";
 import SkillsChat from "@/components/dashboard/SkillsChat";
 import ChoixDossier from "@/components/haka/ChoixDossier";
@@ -26,7 +27,7 @@ import { dateDite } from "@/lib/date-dite";
 import { BasculeSortie, BoutonSources, Depliant } from "@/components/haka/ReglagesDemande";
 import { sourceDe } from "@/lib/sources";
 import { avis, poser, toast } from "@/components/ui/avis";
-import { ArrowLeftRight, ArrowRight, ArrowUp, Bell, CalendarCheck, Check, ChevronDown, ChevronLeft, Copy, FileSignature, FileText, History, Lightbulb, Loader2, Mail, MessageCircle, Mic, Paperclip, Pencil, Phone, Plus, Search, Send, SlidersHorizontal, Sparkles, Square, Trash2, User, X } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, ArrowUp, Bell, CalendarCheck, Check, ChevronDown, ChevronLeft, Copy, FileSignature, FileText, History, Lightbulb, Loader2, Mail, MessageCircle, Mic, Paperclip, Pencil, Phone, Plus, Search, Send, SlidersHorizontal, Sparkles, Square, Trash2, User, X, Volume2, VolumeX } from "lucide-react";
 import BoiteSaisie, { BoutonBarre } from "@/components/BoiteSaisie";
 import BarreEcoute, { useAuraPosee } from "@/components/haka/BarreEcoute";
 import { useAjoutFichier } from "@/components/ui/ajout-fichier";
@@ -1146,6 +1147,9 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
   // Le mandataire, au tableau de bord, en prospection ou en estimation : ses routes, pas celles de l'équipe.
   // L'espace du client parle comme celui d'un mandataire : `${E.api}/chat`, la réponse en `texte`.
   const mandataire = espace === "mandataire" || espace === "affinage" || prospection || estimation || mandatEspace || espace === "presentation_client";
+  // La fenêtre de Klock, en bas à droite (21 déc. 2026, Jules) : un second chat sur la page. Il n'écoute pas ce que la page
+  // envoie au sien (un message à remplir ou à lancer, le micro, le récap) : sinon la même demande partirait deux fois.
+  const duCoin = cible === "coin";
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [texte, setTexte] = useState("");
@@ -1473,6 +1477,7 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
   };
   // Le rail demande l'assistant : ici, c'est le champ qui prend la main.
   useEffect(() => {
+    if (duCoin) return undefined;
     const focaliser = () => champRef.current?.focus();
     window.addEventListener("klocka:assistant", focaliser);
     // Une carte de compétence (Haka, 17 oct. 2026) remplit le champ ; la personne envoie.
@@ -1483,7 +1488,7 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
     const dire = (e) => { const t = e?.detail?.texte; if (t) pousser({ role: "assistant", contenu: t }); };
     window.addEventListener("klocka:dire", dire);
     return () => { window.removeEventListener("klocka:assistant", focaliser); window.removeEventListener("klocka:composer", composer); window.removeEventListener("klocka:dire", dire); };
-  }, [choixDossier]);
+  }, [choixDossier, duCoin]);
 
   const historique = () => fil.filter((m) => m.role === "user" || m.role === "assistant").slice(-12);
   // Les sources cochées et la compétence choisie, pour les chats de l'avis et du mandat (26 oct. 2026).
@@ -2660,6 +2665,7 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
   const lancerRef = useRef(lancer);
   lancerRef.current = lancer;
   useEffect(() => {
+    if (duCoin) return undefined;
     const surLancer = (e) => { const t = e?.detail?.texte; if (t) lancerRef.current(t); };
     window.addEventListener("klocka:lancer", surLancer);
     return () => window.removeEventListener("klocka:lancer", surLancer);
@@ -2699,6 +2705,34 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
     setEnvoiDemande(false);
     if (!dicteeAnnulee.current) lancerRef.current();
   }, [ecoute]);
+
+  // Klock répond à voix haute à ce qu'on lui a dicté (21 déc. 2026, Jules), côté équipe. Le message parti d'une dictée est
+  // retenu ; sa réponse, et elle seule, est lue. Le micro qui s'ouvre, l'envoi suivant ou la page quittée coupent la voix.
+  const { active: voixActive } = useVoixHaute();
+  const aDicte = useRef(false);
+  const questionDictee = useRef(null);
+  const nbMessages = useRef(0);
+  useEffect(() => { if (ecoute) { aDicte.current = true; taire(); } }, [ecoute]);
+  useEffect(() => {
+    const avant = nbMessages.current;
+    nbMessages.current = fil.length;
+    if (mandataire || fil.length <= avant) return;
+    const nouveaux = fil.slice(avant);
+    const envoye = nouveaux.findLast((x) => x.role === "user");
+    if (envoye) {
+      taire();
+      questionDictee.current = aDicte.current ? envoye.contenu : null;
+      aDicte.current = false;
+    }
+    const dernier = nouveaux.findLast((x) => x.role === "assistant");
+    if (!dernier || questionDictee.current === null) return;
+    const pourElle = fil.findLast((x) => x.role === "user")?.contenu === questionDictee.current;
+    questionDictee.current = null;
+    if (pourElle && voixActive && dernier.contenu) lireAVoixHaute(dernier.contenu);
+  }, [fil, mandataire, voixActive]);
+  // Après l'effet du fil, qui lit la marque au moment de l'envoi : un texte dicté puis effacé ne compte plus.
+  useEffect(() => { if (!texte.trim() && !ecoute && !finalisation && !travaille) aDicte.current = false; }, [texte, ecoute, finalisation, travaille]);
+  useEffect(() => () => taire(), []);
 
   const cadreAura = useRef(null);
   // La lumière de la dictée s'éteint dès l'envoi (ou l'arrêt), sans attendre la fin de la transcription.
@@ -2797,11 +2831,13 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
   const commencerRecapRef = useRef(null);
   commencerRecapRef.current = () => { if (!recapRef.current) commencerRecap(); };
   useEffect(() => {
+    if (duCoin) return undefined;
     const surRecap = () => commencerRecapRef.current?.();
     window.addEventListener("klocka:recap", surRecap);
     return () => window.removeEventListener("klocka:recap", surRecap);
   }, []);
   useEffect(() => {
+    if (duCoin) return undefined;
     const ecouterDemande = () => { if (!ecouteRef.current) dicterRef.current(); };
     window.addEventListener("klocka:dicter", ecouterDemande);
     return () => window.removeEventListener("klocka:dicter", ecouterDemande);
@@ -3023,6 +3059,18 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
               </div>
               )}
 
+              {!mandataire && voixPossible() && !(lienNote && modeRdv === "enregistrement") && <button
+                type="button"
+                aria-pressed={voixActive}
+                onClick={() => reglerVoix(!voixActive)}
+                aria-label={voixActive ? "Couper la voix de Klock" : "Remettre la voix de Klock"}
+                title={voixActive ? "Klock répond à voix haute quand on lui parle ; un clic pour couper" : "Voix coupée ; un clic pour la remettre"}
+                className={`grid h-8 w-8 flex-none place-items-center rounded-full transition-colors hover:bg-barre-relief ${voixActive ? "text-craie" : "text-brume"}`}
+                style={{ background: "transparent" }}
+              >
+                {voixActive ? <Volume2 className="h-4 w-4" strokeWidth={1.7} /> : <VolumeX className="h-4 w-4" strokeWidth={1.7} />}
+              </button>}
+
               {!(lienNote && modeRdv === "enregistrement") && <button
                 ref={micRef}
                 type="button"
@@ -3110,7 +3158,7 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
           {avantRetour}
           {/* `retour` (14 oct. 2026, éditeur de projet) : « Retour » ramène à la page d'où l'on vient, au lieu de vider le chat. */}
           <button type="button" onClick={retour ? retour.onClick : nouvelleConversation} className="inline-flex flex-none items-center gap-1 text-[13.5px] text-craie hover:text-encre" style={{ background: "transparent" }}>
-            <ChevronLeft className="h-4 w-4" /> {retour ? retour.libelle || "Retour" : libelleAccueil || (mandataire ? "Assistant KPartners" : "Assistant Klocka")}
+            <ChevronLeft className="h-4 w-4" /> {retour ? retour.libelle || "Retour" : libelleAccueil || (mandataire ? "Assistant KPartners" : "Klock")}
           </button>
           {/* À côté d'un aperçu, pas de titre : il collait à « Dashboard » (3 oct. 2026). */}
           {barreApercu ? <span className="flex-1" /> : titreEdite != null ? (
@@ -3223,7 +3271,7 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
                 {!compact && (avatar || <AvatarAK />)}
                 <div className={`min-w-0 flex-1 text-[16px] ${compact ? "" : "pt-1.5"}`}>
                   <Etapes etapes={m.etapes} />
-                  <Message m={m} question={[...fil].slice(0, i).reverse().find((x) => x.role === "user")?.contenu || null} surface={E.avis} heure={compact ? heureDe(m) : null} />
+                  <Message m={m} question={[...fil].slice(0, i).reverse().find((x) => x.role === "user")?.contenu || null} surface={E.avis} heure={compact ? heureDe(m) : null} voix={!mandataire} />
                   <SourcesLoi sources={m.sources} />
                   {m.photos_ville?.photos?.length > 0 && <PhotosAuChoix choix={m.photos_ville} onChoisie={() => onReponse?.({ estimation_id: m.photos_ville.estimation_id, avis_retouche: true })} />}
                   {/* L'avis affiché à côté du chat : sa carte « Ouvrir l'avis » ne servirait à rien. */}

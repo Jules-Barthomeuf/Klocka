@@ -16,6 +16,7 @@ import Sources from "@/components/socle/Sources";
 import AccesAdmins from "@/components/compte/AccesAdmins";
 import MesMails from "@/components/compte/MesMails";
 import CoordonneesSms from "@/components/compte/CoordonneesSms";
+import HeuresAppels from "@/components/compte/HeuresAppels";
 import { ListeVilles } from "@/components/mandataire/VillesMandataire";
 import { estApercuTelephone } from "@/components/ApercuTelephone";
 import { TitrePage } from "@/components/mandataire/elements";
@@ -252,7 +253,7 @@ export default function Personnalisation() {
   const sections = [
     ["profil", "Profil", true],
     ["agent", "Mes villes", vueMandataire],
-    ["mails", "Mails", admin && !vueClient],
+    ["mails", "Mails et appels", admin && !vueClient],
     ["apparence", "Apparence", true],
     ["haka", "Assistant", HAKA_VISIBLE && !vueClient],
     ["habilitations", "Habilitations", vueMandataire],
@@ -387,6 +388,8 @@ export default function Personnalisation() {
             </Groupe>
             <SignatureMails email={user?.email} />
           </div>
+          {/* Les heures de la notification « Un appel ? Enregistre-le » sur le portable (20 déc. 2026). */}
+          <HeuresAppels />
           {/* Les coordonnées par SMS après un appel (9 déc. 2026). */}
           <CoordonneesSms />
           <MesMails />
@@ -413,7 +416,9 @@ export default function Personnalisation() {
       </div>
       {section === "haka" && (
       <section className="rounded-[16px] border border-trait k-grid px-5 py-2 md:px-6">
-        <Reglage titre="Personnage de l'Assistant Klocka" note="Son portrait dans les chats.">
+        {/* Côté équipe, l'assistant a la tête de Klock (21 déc. 2026) : plus de personnage à choisir. */}
+        {vueDe(user) !== "admin" && <>
+        <Reglage titre="Personnage de l'assistant" note="Son portrait dans les chats.">
           <div className="flex flex-wrap items-center gap-3">
             {OPTIONS.personnage_haka.map(([v, mot]) => {
               const actif = prefs.personnage_haka === v;
@@ -434,7 +439,7 @@ export default function Personnalisation() {
         {/* Les portraits en grand (18 oct. 2026, Jules) : un clic en choisit un. */}
         <Dialog open={portraitsGrands} onOpenChange={setPortraitsGrands}>
           <DialogContent className="max-w-[880px]">
-            <DialogHeader><DialogTitle>Personnage de l'Assistant Klocka</DialogTitle></DialogHeader>
+            <DialogHeader><DialogTitle>Personnage de l'assistant</DialogTitle></DialogHeader>
             <div className="grid grid-cols-3 gap-4 max-md:grid-cols-2">
               {OPTIONS.personnage_haka.map(([v, mot]) => {
                 const actif = prefs.personnage_haka === v;
@@ -450,7 +455,8 @@ export default function Personnalisation() {
             </div>
           </DialogContent>
         </Dialog>
-        <Reglage titre="Longueur des réponses" note="Pour vous seul. Plus c'est court, moins Assistant Klocka coûte.">
+        </>}
+        <Reglage titre="Longueur des réponses" note="Pour vous seul. Plus c'est court, moins Klock coûte.">
           <Pilules valeur={prefs.haka_longueur} options={OPTIONS.haka_longueur} onChoisir={(v) => changer({ haka_longueur: v })} />
         </Reglage>
         <Reglage titre="Tableaux" note="Un petit tableau quand il dit les chiffres plus vite qu'une phrase, ou jamais.">

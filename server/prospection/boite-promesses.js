@@ -198,8 +198,15 @@ export async function boiteEnDirect({ maintenant = new Date() } = {}) {
 }
 
 /** Les appels d'un agent, pour la carte : le plus récent d'abord, avec leur transcription quand elle est gardée. */
-export function appelsDeLAgent(agentId) {
-  return Records.filter('AppelAgent', { agent_id: agentId })
+// Depuis l'écran d'appel des Relances aussi (20 déc. 2026, Jules : « relire la transcription de chaque appel, en tout
+// cas le résumé complet ») : il ne connaît que l'agence de prospection ; on prend son agent du carnet, et les appels
+// notés sur l'agence.
+export function appelsDeLAgent(agentId, { agenceId = null } = {}) {
+  const ag = agenceId ? Records.get('AgenceProspect', agenceId) : null;
+  const agent = agentId || ag?.carnet_id || null;
+  if (!agent && !ag) return [];
+  return Records.list('AppelAgent')
+    .filter((x) => (agent && x.agent_id === agent) || (ag && x.agence_id === ag.id))
     .filter((x) => !x.essai && !x.essai_archive && x.etat !== 'remplace' && !x.annule_le && x.le)
     .sort((a, b) => String(b.le).localeCompare(String(a.le)))
     .map((x) => {

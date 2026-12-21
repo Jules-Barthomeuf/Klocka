@@ -1208,6 +1208,9 @@ const suite = (tabId, faire) => files.set(tabId, (files.get(tabId) || Promise.re
 api.runtime.onMessage.addListener((msg, de, rendre) => {
   // Les demandes reçues sur WhatsApp (demandes.js, 19 déc. 2026) : seulement depuis WhatsApp Web, extension allumée et
   // conversation activée. « permis » ne coûte rien ; « traiter » appelle Klocka (un appel d'IA, au clic de « Oui »).
+  // Firefox endort le fond après 30 s sans événement, même au milieu d'un appel à Klocka (« Could not establish connection.
+  // Receiving end does not exist », 20 déc. 2026) : la carte fait signe toutes les 10 s tant que le travail dure.
+  if (msg?.quoi === "demande:ping") { rendre({ ok: true }); return false; }
   if (msg?.quoi === "demande:permis" || msg?.quoi === "demande:traiter" || msg?.quoi === "demande:appliquer") {
     if (!String(de?.url || "").startsWith("https://web.whatsapp.com/")) { rendre({ error: "Refusé." }); return false; }
     reglages().then(async ({ active, lieux }) => {

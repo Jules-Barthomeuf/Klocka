@@ -2,7 +2,8 @@ import React, { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/avis";
-import { ArrowUpRight, ThumbsDown, ThumbsUp } from "lucide-react";
+import { ArrowUpRight, Square, ThumbsDown, ThumbsUp, Volume2 } from "lucide-react";
+import { lireAVoixHaute, taire, useVoixHaute, voixPossible } from "@/lib/voix-haute";
 import { sansMarkdown } from "@/lib/sans-markdown";
 import { J } from "@/design/jetons";
 import { morceaux } from "@/lib/chiffres-message";
@@ -18,7 +19,21 @@ import { decouperLiens } from "@/lib/liens-message";
 // sans champ ni appel au modèle. Le pouce choisi reste allumé ; un clic sur l'autre le remplace. Chaque pouce
 // crée une remarque dans le Feedback avec l'échange : c'est la matière pour corriger Haka (voir Suivi).
 
-export function AvisReponse({ question, reponse, surface, dealId = undefined, heure = null }) {
+/** Le haut-parleur d'une réponse : la lire à voix haute, ou l'arrêter (21 déc. 2026, Jules). */
+function BoutonEcouter({ contenu }) {
+  const { lu } = useVoixHaute();
+  if (!voixPossible()) return null;
+  const ici = lu === contenu;
+  const titre = ici ? "Arrêter la lecture" : "Écouter la réponse";
+  return (
+    <button type="button" onClick={() => (ici ? taire() : lireAVoixHaute(contenu))} title={titre} aria-label={titre} aria-pressed={ici}
+      className={`flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-encre/[0.05] hover:text-encre max-md:h-9 max-md:w-9 ${ici ? "text-encre" : "text-brume"}`} style={{ background: "transparent" }}>
+      {ici ? <Square className="h-3 w-3" fill="currentColor" /> : <Volume2 className="h-3.5 w-3.5" />}
+    </button>
+  );
+}
+
+export function AvisReponse({ question, reponse, surface, dealId = undefined, heure = null, voix = false }) {
   const [pouce, setPouce] = useState(null);
   const envoyer = useMutation({
     mutationFn: (p) => base44.request("POST", "/api/assistant/avis", { body: { pouce: p, question, reponse, surface, deal_id: dealId || null } }),
@@ -40,6 +55,7 @@ export function AvisReponse({ question, reponse, surface, dealId = undefined, he
       {heure && <span className="mr-2 text-[13px] tabular-nums text-brume">{heure}</span>}
       {bouton("haut", ThumbsUp, "Bonne réponse", "menthe")}
       {bouton("bas", ThumbsDown, "Mauvaise réponse", "alerte")}
+      {voix && <BoutonEcouter contenu={reponse} />}
       {pouce && <span className="text-[12px] text-brume animate-in fade-in duration-200">Noté</span>}
     </div>
   );
@@ -73,7 +89,7 @@ function TexteAvecLiens({ texte }) {
     )));
 }
 
-export default function MessageIA({ m, question = null, surface = null, dealId = null, heure = null }) {
+export default function MessageIA({ m, question = null, surface = null, dealId = null, heure = null, voix = false }) {
   if (m.role === "user") {
     return (
       <div className="flex justify-start">
@@ -86,7 +102,7 @@ export default function MessageIA({ m, question = null, surface = null, dealId =
       {morceaux(m.contenu).map((x, n) => (x.chiffres
         ? <CarteChiffres key={n} chiffres={x.chiffres} />
         : <div key={n} className="text-[15px] leading-[1.75] text-encre whitespace-pre-wrap [&+&]:mt-3"><TexteAvecLiens texte={sansMarkdown(x.texte)} /></div>))}
-      {surface && m.contenu ? <AvisReponse question={question} reponse={m.contenu} surface={surface} dealId={dealId} heure={heure} />
+      {surface && m.contenu ? <AvisReponse question={question} reponse={m.contenu} surface={surface} dealId={dealId} heure={heure} voix={voix} />
         : heure ? <p className="m-0 mt-2.5 text-[13px] tabular-nums text-brume">{heure}</p> : null}
     </div>
   );

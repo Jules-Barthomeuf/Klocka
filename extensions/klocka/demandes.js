@@ -86,7 +86,7 @@ function dessiner() {
   const corps = el("div", {});
   const boite = el("div", {});
   corps.append(el("div", { class: "haut" }, el("span", { class: "marque" }, "Klocka"), bouton("×", () => fermer(), "croix")));
-  corps.append(el("div", { class: "qui" }, d.auteur === "Vous" ? "Ton message :" : `${d.auteur || "Le message"} :`), el("div", { class: "cite" }, d.demande));
+  corps.append(el("div", { class: "qui" }, d.nombre > 1 ? `${d.nombre} messages${d.auteur ? ` de ${d.auteur}` : ""} :` : d.auteur === "Vous" ? "Ton message :" : `${d.auteur || "Le message"} :`), el("div", { class: "cite" }, d.demande));
   if (d.etat === "propose") {
     corps.append(el("p", { class: "texte" }, "Je m'en occupe ?"));
     boite.append(el("div", { class: "boutons" },
@@ -121,6 +121,20 @@ function dessiner() {
   ombre.replaceChildren(el("style", {}, STYLE), el("div", { class: "carte", role: "dialog", "aria-label": "Demande reçue" }, corps));
 }
 
+// Un message au fond qui peut durer (Klocka lit les dossiers : souvent plus de 30 s) : un signe toutes les 10 s le garde
+// éveillé sous Firefox, qui l'endort sinon et perd la réponse.
+async function auFond(message) {
+  const signe = setInterval(() => { apiDemandes.runtime.sendMessage({ quoi: "demande:ping" }).catch(() => {}); }, 10000);
+  try {
+    return await apiDemandes.runtime.sendMessage(message);
+  } catch (e) {
+    const m = e?.message || String(e);
+    return { error: /Receiving end does not exist|establish connection/i.test(m) ? "L'extension a perdu le fil pendant le travail. Réessaie ; si ça recommence, recharge l'onglet." : m };
+  } finally {
+    clearInterval(signe);
+  }
+}
+
 async function traiter({ consigne = null, precedent = null } = {}) {
   if (!enCours) return;
   const d = enCours;
@@ -128,8 +142,8 @@ async function traiter({ consigne = null, precedent = null } = {}) {
   d.faits = null;
   dessiner();
   const lu = globalThis.klockaWhatsApp.lire();
-  const r = await apiDemandes.runtime.sendMessage({ quoi: "demande:traiter", cle: `whatsapp:${d.titre}`,
-    corps: { titre: d.titre, fil: lu.fil, auteur: d.auteur, demande: d.demande, consigne, precedent } }).catch((e) => ({ error: e?.message || String(e) }));
+  const r = await auFond({ quoi: "demande:traiter", cle: `whatsapp:${d.titre}`,
+    corps: { titre: d.titre, fil: lu.fil, auteur: d.auteur, demande: d.demande, consigne, precedent } });
   if (enCours !== d) return;
   if (r?.error) { d.etat = "erreur"; d.erreur = r.error; } else { d.etat = "resultat"; d.resultat = r; }
   dessiner();
@@ -143,7 +157,7 @@ async function accepter(r) {
   if (r.actions_id) {
     d.etat = "travail";
     dessiner();
-    const a = await apiDemandes.runtime.sendMessage({ quoi: "demande:appliquer", cle: `whatsapp:${d.titre}`, actions_id: r.actions_id }).catch((e) => ({ error: e?.message || String(e) }));
+    const a = await auFond({ quoi: "demande:appliquer", cle: `whatsapp:${d.titre}`, actions_id: r.actions_id });
     if (enCours !== d) return;
     if (a?.error) { d.etat = "erreur"; d.erreur = a.error; dessiner(); return; }
     d.faits = a.faits || [];
@@ -202,61 +216,133 @@ const auteurDuMessage = (x) => {
   return /^\[[^\]]+\]\s*(.*?):\s*$/.exec(x.getAttribute("data-pre-plain-text") || "")?.[1]?.replace(/^~\s*/, "").trim() || W.titre() || "";
 };
 
+// Plusieurs messages (20 déc. 2026, Jules : « il met plusieurs messages : le change d'or, puis dans un autre "essaie
+// d'avoir le max d'infos" ; il faut pouvoir le faire pour deux messages ou plusieurs ») : « Que faire ? » prend d'office
+// les messages qui se suivent du même auteur ; « + » ajoute un message de plus (même éloigné), entouré tant qu'il attend.
+const panier = new Set();
+const ENTOURE = "2px solid #96c0b8";
+function basculerPanier(msg) {
+  if (!msg) return;
+  if (panier.has(msg)) { panier.delete(msg); msg.style.outline = ""; } else { panier.add(msg); msg.style.outline = ENTOURE; msg.style.outlineOffset = "4px"; msg.style.borderRadius = "6px"; }
+}
+function viderPanier() { for (const m of panier) m.style.outline = ""; panier.clear(); }
+const dansLOrdre = (liste) => [...liste].sort((x, y) => (x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+
+// Les messages qui se suivent du même auteur autour de celui-ci (six au plus).
+function blocAutour(msg) {
+  const tous = [...document.querySelectorAll("#main [data-pre-plain-text]")];
+  const i = tous.indexOf(msg);
+  if (i < 0) return [msg];
+  const qui = auteurDuMessage(msg);
+  let debut = i;
+  let fin = i;
+  while (debut > 0 && i - debut < 5 && auteurDuMessage(tous[debut - 1]) === qui) debut -= 1;
+  while (fin < tous.length - 1 && fin - debut < 5 && auteurDuMessage(tous[fin + 1]) === qui) fin += 1;
+  return tous.slice(debut, fin + 1);
+}
+
+// La demande faite de plusieurs messages : le texte de chacun, l'auteur devant s'ils sont plusieurs.
+function demandeDe(messages) {
+  const auteurs = [...new Set(messages.map(auteurDuMessage))];
+  const demande = messages.map((m) => (auteurs.length > 1 ? `${auteurDuMessage(m)} : ${texteDe(m)}` : texteDe(m))).filter(Boolean).join("\n");
+  const W = globalThis.klockaWhatsApp;
+  const der = messages[messages.length - 1];
+  const id = `${W.titre()}|${der.closest("[data-id]")?.getAttribute("data-id") || der.getAttribute("data-pre-plain-text")}`;
+  return { auteur: auteurs.join(", "), demande: demande.slice(0, 6000), id, nombre: messages.length };
+}
+
 function montrerPastille(rect, cible, { dessous = false, aGauche = false } = {}) {
   if (!pastille) {
     const h = document.createElement("div");
     h.id = "klocka-que-faire";
     const o = h.attachShadow({ mode: "closed" });
+    const barre = document.createElement("div");
+    const plus = document.createElement("button");
+    plus.type = "button";
+    plus.className = "plus";
     const b = document.createElement("button");
     b.type = "button";
-    b.textContent = "Que faire ?";
     b.title = "Klocka lit le dossier et te dit ce que Paul ferait";
     const st = document.createElement("style");
-    st.textContent = `button { position: fixed; z-index: 2147482999; height: 26px; padding: 0 10px; border-radius: 999px; border: 1px solid rgba(242,243,245,.16);
+    st.textContent = `div { position: fixed; z-index: 2147482999; display: flex; gap: 4px; }
+      button { height: 26px; padding: 0 10px; border-radius: 999px; border: 1px solid rgba(242,243,245,.16);
       background: #1c1e1d; color: #f2f2f0; font: 600 12px/1 Inter, system-ui, -apple-system, sans-serif; cursor: pointer; box-shadow: 0 8px 24px -10px rgba(0,0,0,.6); }
+      button.plus { width: 26px; padding: 0; font-size: 15px; font-weight: 500; }
       button:hover { background: #96c0b8; color: #0b1412; border-color: transparent; }`;
-    o.append(st, b);
+    barre.append(plus, b);
+    o.append(st, barre);
     document.body.appendChild(h);
-    pastille = { hote: h, bouton: b, cible: null };
-    // mousedown : garder la sélection, que le clic effacerait.
-    b.addEventListener("mousedown", (e) => e.preventDefault());
-    b.addEventListener("mouseenter", () => clearTimeout(cacher));
-    b.addEventListener("mouseleave", () => programmerCacher());
-    b.addEventListener("click", () => { const c = pastille?.cible; retirerPastille(); if (c) demanderSur(c); });
+    pastille = { hote: h, barre, bouton: b, plus, cible: null };
+    for (const x of [plus, b]) {
+      // mousedown : garder la sélection, que le clic effacerait.
+      x.addEventListener("mousedown", (e) => e.preventDefault());
+      x.addEventListener("mouseenter", () => clearTimeout(cacher));
+      x.addEventListener("mouseleave", () => programmerCacher());
+    }
+    plus.addEventListener("click", () => { basculerPanier(pastille?.cible?.msg); majPastille(); });
+    b.addEventListener("click", () => {
+      const c = pastille?.cible;
+      retirerPastille();
+      if (!c) return;
+      if (panier.size) { const liste = dansLOrdre(new Set([...panier, ...(c.msg ? [c.msg] : [])])); viderPanier(); demanderSur(demandeDe(liste)); return; }
+      if (c.msg) { demanderSur(demandeDe(blocAutour(c.msg))); return; }
+      demanderSur(c);
+    });
   }
   clearTimeout(cacher);
   pastille.cible = cible;
-  const larg = 96;
+  majPastille();
+  const larg = pastille.barre.getBoundingClientRect().width || 130;
   const x = aGauche ? rect.left - larg - 8 : dessous ? rect.left : rect.right + 8;
   const y = dessous ? rect.bottom + 6 : rect.top;
-  pastille.bouton.style.left = `${Math.max(8, Math.min(window.innerWidth - larg - 8, x))}px`;
-  pastille.bouton.style.top = `${Math.max(8, Math.min(window.innerHeight - 34, y))}px`;
+  pastille.barre.style.left = `${Math.max(8, Math.min(window.innerWidth - larg - 8, x))}px`;
+  pastille.barre.style.top = `${Math.max(8, Math.min(window.innerHeight - 34, y))}px`;
+}
+function majPastille() {
+  if (!pastille) return;
+  const msg = pastille.cible?.msg;
+  pastille.plus.style.display = msg ? "" : "none";
+  pastille.plus.textContent = msg && panier.has(msg) ? "−" : "+";
+  pastille.plus.title = msg && panier.has(msg) ? "Retirer ce message" : "Ajouter ce message, pour en traiter plusieurs ensemble";
+  const n = panier.size + (msg && !panier.has(msg) ? 1 : 0);
+  pastille.bouton.textContent = panier.size && n > 1 ? `Que faire ? (${n} messages)` : "Que faire ?";
 }
 function retirerPastille() { clearTimeout(cacher); pastille?.hote.remove(); pastille = null; }
 function programmerCacher() { clearTimeout(cacher); cacher = setTimeout(retirerPastille, 350); }
 
-async function demanderSur({ auteur, demande, id }) {
+async function demanderSur({ auteur, demande, id, nombre = 1 }) {
   const W = globalThis.klockaWhatsApp;
   const titre = W?.titre();
   if (!titre || !demande) return;
   if (id) marquerVue(id);
-  enCours = { id: id || `${titre}|manuel|${Date.now()}`, titre, auteur, demande, etat: "travail" };
+  enCours = { id: id || `${titre}|manuel|${Date.now()}`, titre, auteur, demande, nombre, etat: "travail" };
   const permis = await apiDemandes.runtime.sendMessage({ quoi: "demande:permis", cle: `whatsapp:${titre}` }).catch(() => null);
   if (!permis?.ok) { enCours.etat = "erreur"; enCours.erreur = "Active d'abord l'extension pour cette conversation (le bouton de l'extension, en haut du navigateur)."; dessiner(); return; }
   traiter();
 }
 
+// Le message sous la souris : le bloc de texte lui-même, sinon en remontant la bulle jusqu'au premier parent qui n'en
+// contient qu'un (l'heure, la marge de la bulle) ; sans dépendre de « data-id », que WhatsApp ne met pas partout.
+function messageSous(cible) {
+  if (!cible?.closest?.("#main")) return null;
+  const direct = cible.closest("[data-pre-plain-text]");
+  if (direct) return direct;
+  let x = cible;
+  for (let i = 0; x && i < 10 && x.id !== "main"; i += 1, x = x.parentElement) {
+    const l = x.querySelectorAll?.("[data-pre-plain-text]");
+    if (l?.length === 1) return l[0];
+    if (l?.length > 1) return null;
+  }
+  return null;
+}
+
 document.addEventListener("mouseover", (e) => {
   if (!actif || enCours || window.getSelection()?.toString().trim()) return;
-  const ligne = e.target?.closest?.("#main [data-id]");
-  const msg = ligne?.querySelector("[data-pre-plain-text]");
+  const msg = messageSous(e.target);
   if (!msg) { if (pastille) programmerCacher(); return; }
-  const demande = texteDe(msg);
-  if (!demande) return;
+  if (!texteDe(msg)) return;
   const bulle = msg.parentElement?.getBoundingClientRect() || msg.getBoundingClientRect();
-  const W = globalThis.klockaWhatsApp;
-  const id = `${W.titre()}|${ligne.getAttribute("data-id")}`;
-  montrerPastille(bulle, { auteur: auteurDuMessage(msg), demande, id }, { aGauche: W.deSoi(msg) });
+  montrerPastille(bulle, { msg }, { aGauche: globalThis.klockaWhatsApp.deSoi(msg) });
 }, true);
 
 document.addEventListener("mouseup", (e) => {
@@ -268,18 +354,34 @@ document.addEventListener("mouseup", (e) => {
     if (demande.length < 3 || !sel.rangeCount) return;
     const noeud = sel.anchorNode?.nodeType === 1 ? sel.anchorNode : sel.anchorNode?.parentElement;
     if (!noeud?.closest?.("#main")) return;
-    const msg = noeud.closest("[data-id]")?.querySelector("[data-pre-plain-text]");
+    const msg = messageSous(noeud);
     montrerPastille(sel.getRangeAt(0).getBoundingClientRect(), { auteur: msg ? auteurDuMessage(msg) : "", demande: demande.slice(0, 3000) }, { dessous: true });
   }, 0);
 }, true);
 
 async function suivreEtat() {
   const titre = globalThis.klockaWhatsApp?.titre();
+  if (titre !== actifPour) viderPanier();
   if (titre === actifPour && actif) return;
   const r = await apiDemandes.runtime.sendMessage({ quoi: "demande:permis", cle: `whatsapp:${titre || ""}` }).catch(() => null);
   actif = !!r?.active;
   actifPour = titre;
   if (!actif) retirerPastille();
+  else signaler();
+}
+
+// Un repère, une fois par onglet : « la nouvelle version tourne » (20 déc. 2026 : Jules ne voyait rien, sans savoir si
+// l'extension rechargée était bien chargée). Quelques secondes en bas à droite, puis plus rien.
+function signaler() {
+  if (sessionStorage.getItem("klocka:repere")) return;
+  sessionStorage.setItem("klocka:repere", "1");
+  const h = document.createElement("div");
+  const o = h.attachShadow({ mode: "closed" });
+  o.innerHTML = `<style>div { position: fixed; right: 24px; bottom: 96px; z-index: 2147483000; max-width: 320px; padding: 10px 14px; border-radius: 14px;
+    background: #1c1e1d; color: #f2f2f0; border: 1px solid rgba(242,243,245,.16); font: 13px/1.45 Inter, system-ui, -apple-system, sans-serif;
+    box-shadow: 0 16px 40px -14px rgba(0,0,0,.6); }</style><div>Klocka : survole un message (ou surligne un passage) puis « Que faire ? ».</div>`;
+  document.body.appendChild(h);
+  setTimeout(() => h.remove(), 6000);
 }
 
 setInterval(() => { suivreEtat().catch(() => {}); guetter().catch(() => {}); }, 2000);

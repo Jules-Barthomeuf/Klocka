@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { useUser } from "@/components/providers/UserProvider";
 import ClientDashboardView from "@/components/dashboard/ClientDashboardView";
-import AdminDashboardView from "@/components/dashboard/AdminDashboardView";
+import AssistantOuPaul from "@/components/dashboard/AssistantOuPaul";
 import MandataireDashboardView from "@/components/mandataire/MandataireDashboardView";
 import { vueDe } from "@/lib/vue";
 import { adresseDuDossier } from "@/lib/famille";
@@ -100,7 +100,8 @@ export default function Dashboard() {
 
   // Admin view
   if (isAdmin && !previewClientMode) {
-    return <AdminDashboardView user={user} />;
+    // L'Assistant, et Paul AI pour qui y a accès (20 déc. 2026).
+    return <AssistantOuPaul user={user} />;
   }
 
   // Client view

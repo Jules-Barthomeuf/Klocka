@@ -586,3 +586,8 @@
 @media (prefers-reduced-motion: reduce) {
   .klock *, .klock-bulle { animation: none !important; transition: none !important; }
 }
+
+/* Klock en portrait de l'assistant dans les chats (AvatarAK, 21 déc. 2026) : à la taille de sa case, sans animation. */
+.klock-avatar .klock, .klock-avatar .klock svg { width: 100% !important; height: 100% !important; }
+.klock-avatar .klock svg { transform: scale(1.28); transform-origin: 50% 51%; }
+.klock-avatar .klock * { animation: none !important; transition: none !important; }

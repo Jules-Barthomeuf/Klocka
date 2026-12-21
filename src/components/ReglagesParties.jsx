@@ -19,7 +19,7 @@ export function usePartiesCachees() {
 
 /** Le bouton « Parties » et sa liste : un interrupteur par partie, Visible ou Cachée. Rien pour qui n'est pas super admin. */
 export function ReglagesParties() {
-  const { peutModifier, parties, cachees, vuesAcces, equipe } = usePartiesCachees();
+  const { peutModifier, parties, cachees } = usePartiesCachees();
   const qc = useQueryClient();
   const [ouvert, setOuvert] = useState(false);
   const [erreur, setErreur] = useState(null);
@@ -39,13 +39,6 @@ export function ReglagesParties() {
     qc.setQueryData(CLE, (d) => d && { ...d, cachees: cachee ? [...d.cachees, id] : d.cachees.filter((x) => x !== id) });
     try { const r = await base44.request("PUT", "/api/parties-cachees", { body: { id, cachee } }); qc.setQueryData(CLE, (d) => d && { ...d, cachees: r.cachees }); }
     catch (e) { setErreur(e?.message || "Impossible."); qc.invalidateQueries({ queryKey: CLE }); }
-  };
-  const donnerAcces = async (vue, email, oui) => {
-    setErreur(null);
-    qc.setQueryData(CLE, (d) => d && { ...d, equipe: d.equipe.map((m) => (m.email === email ? { ...m, acces: { ...m.acces, [vue]: oui } } : m)) });
-    try { await base44.request("PUT", "/api/parties-cachees/acces", { body: { vue, email, oui } }); }
-    catch (e) { setErreur(e?.message || "Impossible."); }
-    qc.invalidateQueries({ queryKey: CLE });
   };
   const groupes = [...new Set(parties.map((p) => p.groupe))];
   return (
@@ -74,27 +67,65 @@ export function ReglagesParties() {
               })}
             </div>
           ))}
-          {/* L'accès par personne (19 déc. 2026, Jules : « mettre l'accès ou pas aux différentes personnes ») : un super admin
-              a toujours accès, son interrupteur est figé. */}
-          {vuesAcces.map((v) => (
-            <div key={v.id} className="flex flex-col">
-              <span className="mb-1 text-[12px] text-brume">Accès à {v.mot}</span>
-              {equipe.map((m) => {
-                const oui = !!m.acces?.[v.id];
-                return (
-                  <button key={m.email} type="button" role="switch" aria-checked={oui} disabled={m.super_admin} onClick={() => donnerAcces(v.id, m.email, !oui)}
-                    title={m.super_admin ? "Toujours accès (super admin)" : undefined}
-                    className="flex items-center justify-between gap-3 rounded-[10px] px-2 py-2 text-left text-[13.5px] transition-colors enabled:hover:bg-ctl disabled:cursor-default" style={{ background: "transparent" }}>
-                    <span className={`min-w-0 truncate ${oui ? "text-encre" : "text-brume"}`}>{m.nom}</span>
-                    <span aria-hidden className={`relative h-5 w-9 flex-none rounded-full transition-colors ${oui ? "bg-menthe" : "bg-encre/[0.14]"} ${m.super_admin ? "opacity-50" : ""}`}>
-                      <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-fond transition-[left] ${oui ? "left-[18px]" : "left-0.5"}`} />
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          ))}
+          {/* L'accès à Paul AI a quitté ce menu pour la page Assistant (20 déc. 2026) : ReglagesAcces, plus bas. */}
           {erreur && <p className="m-0 text-[12.5px] text-alerte">{erreur}</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * L'accès à une vue, personne par personne (19 déc. 2026 dans « Parties » du Dashboard ; sur la page Assistant depuis le
+ * 20 déc. 2026, Jules : « un réglage pour toujours mettre l'accès à certaines personnes ou pas »). Un interrupteur par
+ * membre de l'équipe ; un super admin a toujours accès, son interrupteur est figé. Rien pour qui n'est pas super admin.
+ */
+export function ReglagesAcces({ vue, mot }) {
+  const { peutModifier, equipe } = usePartiesCachees();
+  const qc = useQueryClient();
+  const [ouvert, setOuvert] = useState(false);
+  const [erreur, setErreur] = useState(null);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!ouvert) return undefined;
+    const dehors = (e) => { if (ref.current && !ref.current.contains(e.target)) setOuvert(false); };
+    const echap = (e) => { if (e.key === "Escape") setOuvert(false); };
+    document.addEventListener("mousedown", dehors);
+    document.addEventListener("keydown", echap);
+    return () => { document.removeEventListener("mousedown", dehors); document.removeEventListener("keydown", echap); };
+  }, [ouvert]);
+  if (!peutModifier) return null;
+  const donnerAcces = async (email, oui) => {
+    setErreur(null);
+    qc.setQueryData(CLE, (d) => d && { ...d, equipe: d.equipe.map((m) => (m.email === email ? { ...m, acces: { ...m.acces, [vue]: oui } } : m)) });
+    try { await base44.request("PUT", "/api/parties-cachees/acces", { body: { vue, email, oui } }); }
+    catch (e) { setErreur(e?.message || "Impossible."); }
+    qc.invalidateQueries({ queryKey: CLE });
+  };
+  const avec = equipe.filter((m) => m.acces?.[vue]).length;
+  return (
+    <div ref={ref} className="relative">
+      <button type="button" onClick={() => setOuvert((o) => !o)} aria-expanded={ouvert} title={`Qui a accès à ${mot}`}
+        className="inline-flex h-[30px] items-center gap-1.5 rounded-full px-3 text-[13.5px] text-ardoise transition-colors hover:bg-ctl hover:text-encre" style={{ background: "transparent" }}>
+        <SlidersHorizontal className="h-3.5 w-3.5" />Accès<span className="text-brume"> · {avec}</span>
+      </button>
+      {ouvert && (
+        <div className="absolute left-0 top-10 z-50 flex max-h-[70vh] w-[320px] flex-col overflow-y-auto rounded-[18px] border border-bord-doux bg-panel-solid p-4 shadow-[0_24px_60px_-18px_rgb(0_0_0/0.6)]">
+          <p className="m-0 mb-2 text-[12.5px] leading-[1.5] text-ardoise">Qui voit {mot} sur la page Assistant. Gardé tant que vous ne le changez pas.</p>
+          {equipe.map((m) => {
+            const oui = !!m.acces?.[vue];
+            return (
+              <button key={m.email} type="button" role="switch" aria-checked={oui} disabled={m.super_admin} onClick={() => donnerAcces(m.email, !oui)}
+                title={m.super_admin ? "Toujours accès (super admin)" : undefined}
+                className="flex items-center justify-between gap-3 rounded-[10px] px-2 py-2 text-left text-[13.5px] transition-colors enabled:hover:bg-ctl disabled:cursor-default" style={{ background: "transparent" }}>
+                <span className={`min-w-0 truncate ${oui ? "text-encre" : "text-brume"}`}>{m.nom}</span>
+                <span aria-hidden className={`relative h-5 w-9 flex-none rounded-full transition-colors ${oui ? "bg-menthe" : "bg-encre/[0.14]"} ${m.super_admin ? "opacity-50" : ""}`}>
+                  <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-fond transition-[left] ${oui ? "left-[18px]" : "left-0.5"}`} />
+                </span>
+              </button>
+            );
+          })}
+          {erreur && <p className="m-0 mt-2 text-[12.5px] text-alerte">{erreur}</p>}
         </div>
       )}
     </div>

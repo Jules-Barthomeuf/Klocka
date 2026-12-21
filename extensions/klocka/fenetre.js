@@ -103,7 +103,7 @@ function etoile() {
   s.setAttribute("viewBox", "226 226 572 572");
   s.setAttribute("class", "rond etoile");
   s.setAttribute("role", "img");
-  s.setAttribute("aria-label", "Assistant Klocka");
+  s.setAttribute("aria-label", "Klocka");
   const p = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
   p.setAttribute("points", ETOILE);
   p.setAttribute("fill", "currentColor");
@@ -128,7 +128,28 @@ function ecranCentre(texte, bouton = null, second = null) {
 }
 
 /** Une ligne de l'assistant : l'étoile, puis ce qu'il dit. */
-const ligne = (...corps) => el("div", { classe: "ligne" }, etoile(), el("div", { classe: "corps" }, ...corps));
+// L'assistant a la tête de Klock (21 déc. 2026, demande de Nora, oui de Jules), à la place de l'étoile : le dessin de
+// src/components/klock/Klock.tsx (action « pret »), immobile, aux couleurs du thème.
+function klock() {
+  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  for (const [k, v] of Object.entries({ viewBox: "45 48 310 310", class: "rond klock", role: "img", "aria-label": "Klock" })) s.setAttribute(k, v);
+  const pose = (t, a) => { const n = document.createElementNS("http://www.w3.org/2000/svg", t); for (const [k, v] of Object.entries(a)) n.setAttribute(k, v); s.append(n); };
+  const encre = "currentColor", cadran = "var(--barre-relief)";
+  for (const x of [146, 220]) pose("rect", { x, y: 316, width: 34, height: 32, rx: 13, fill: encre });
+  pose("circle", { cx: 200, cy: 238, r: 98, fill: "#a6abf2" });
+  pose("circle", { cx: 200, cy: 238, r: 80, fill: cadran });
+  for (let i = 0; i < 12; i++) {
+    const long = i % 3 === 0;
+    pose("line", { x1: 200, x2: 200, y1: 168, y2: long ? 180 : 175, transform: `rotate(${i * 30} 200 238)`, stroke: long ? encre : "#8c91c9", "stroke-width": long ? 5 : 3.5, "stroke-linecap": "round" });
+  }
+  for (const cx of [176, 224]) { pose("circle", { cx, cy: 230, r: 19.5, fill: encre }); pose("circle", { cx: cx + 5, cy: 224.5, r: 9, fill: cadran }); }
+  pose("path", { d: "M187 259 Q200 270 213 259", fill: "none", stroke: encre, "stroke-width": 6, "stroke-linecap": "round" });
+  pose("rect", { x: 194, y: 54, width: 12, height: 94, rx: 6, fill: encre, transform: "rotate(30 200 142)" });
+  pose("rect", { x: 191, y: 78, width: 18, height: 70, rx: 9, fill: encre, transform: "rotate(-34 200 142)" });
+  pose("circle", { cx: 200, cy: 142, r: 12, fill: encre });
+  return s;
+}
+const ligne = (...corps) => el("div", { classe: "ligne" }, klock(), el("div", { classe: "corps" }, ...corps));
 const message = (texte) => el("p", { classe: "message" }, texte);
 const pilules = (boutons, enLigne = false) => el("div", { classe: `pilules${enLigne ? " en-ligne" : ""}` }, boutons);
 const pilule = (libelle, faire, { desactivee = false, principale = false } = {}) => el("button", { classe: `pilule${principale ? " principale" : ""}`, type: "button", disabled: desactivee, onclick: faire }, libelle);
@@ -1071,7 +1092,7 @@ async function construire(m, lieu) {
   if (mode === "mandataires") return vueMandataires(m);
   if (mode === "annonces") return vueAnnonces(m);
   if (mode === "assistant") {
-    ou = { site: "libre", cle: "libre", libelle: "Assistant Klocka" };
+    ou = { site: "libre", cle: "libre", libelle: "Klock" };
     const { [cleChat()]: chat } = await etats.get(cleChat());
     // Une nouvelle conversation (l'ancienne reste dans l'Historique de l'Assistant) : le « + » de la barre.
     $("nouveau").hidden = !chat?.messages?.length;

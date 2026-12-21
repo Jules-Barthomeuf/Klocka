@@ -1,0 +1,46 @@
+{
+  "manifest_version": 3,
+  "name": "Vénus et Mouchka",
+  "version": "2.0.0",
+  "description": "Vénus et Mouchka, deux chats dessinés poil par poil, en bas à droite de chaque page. Passez la souris dessus pour les caresser, cliquez pour qu'ils miaulent.",
+  "permissions": [
+    "storage",
+    "activeTab"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "styles/chat-illustration.js",
+        "chat.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Vénus et Mouchka",
+    "default_icon": {
+      "16": "images/chat-16.png",
+      "32": "images/chat-32.png"
+    }
+  },
+  "icons": {
+    "16": "images/chat-16.png",
+    "48": "images/chat-48.png",
+    "128": "images/chat-128.png"
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "chat-pixel@klocka.immo",
+      "strict_min_version": "128.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    }
+  }
+}

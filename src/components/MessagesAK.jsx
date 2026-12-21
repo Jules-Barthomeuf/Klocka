@@ -66,7 +66,7 @@ export default function MessagesAK() {
         {nonLus > 0 && <span className="absolute -right-1.5 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-menthe px-1 text-[10.5px] tabular-nums text-sur-menthe">{nonLus}</span>}
       </span>
       <span className={`flex min-w-0 flex-col leading-tight ${replie ? "hidden" : ""}`}>
-        <span className="truncate text-[14px] text-encre">Assistant Klocka</span>
+        <span className="truncate text-[14px] text-encre">Klock</span>
         <span className="truncate text-[12px] text-ardoise">{nonLus ? `${nonLus} nouveau${nonLus > 1 ? "x" : ""} message${nonLus > 1 ? "s" : ""}` : "Discuter"}</span>
       </span>
     </button>
@@ -94,7 +94,7 @@ export default function MessagesAK() {
   return createPortal(
     <>
       {ouvert && (
-        <div role="dialog" aria-label="Assistant Klocka" style={{ ...position, width: tailleVue.w, height: tailleVue.h }}
+        <div role="dialog" aria-label="Klock" style={{ ...position, width: tailleVue.w, height: tailleVue.h }}
           className="group/fenetre fixed bottom-3 z-[75] flex max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-[20px] border border-trait bg-fond shadow-[0_18px_40px_rgb(0_0_0/0.18)] duration-200 animate-in fade-in-0 slide-in-from-bottom-2 max-md:!left-3">
           {/* Le coin à tirer, en haut à droite : il se montre au survol. */}
           <div role="separator" aria-label="Redimensionner l'assistant" title="Tirer pour agrandir ou réduire" onPointerDown={tirer}
@@ -108,7 +108,7 @@ export default function MessagesAK() {
               <img src="/avatars/ak.png" alt="" className="h-11 w-11 rounded-full object-cover" />
               <span aria-hidden className="absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-2 border-rail bg-menthe" />
             </span>
-            <span className="min-w-0 flex-1 truncate text-[18px] font-medium text-encre">Assistant Klocka</span>
+            <span className="min-w-0 flex-1 truncate text-[18px] font-medium text-encre">Klock</span>
             <button type="button" onClick={() => setOuvert(false)} aria-label="Fermer" className="grid h-9 w-9 place-items-center rounded-full text-ardoise hover:text-encre" style={{ background: "transparent" }}><X className="h-5 w-5" /></button>
           </div>
           <div className="min-h-0 flex-1 px-5">
@@ -119,7 +119,7 @@ export default function MessagesAK() {
       {slot && createPortal(entree, slot)}
       {!ouvert && !slot && (
         <div style={position} className="k-ak-flottant fixed bottom-5 z-[75] flex items-end gap-3 max-md:!left-3">
-          <button type="button" onClick={() => setOuvert(true)} aria-label={nonLus ? `Assistant Klocka, ${nonLus} non lu${nonLus > 1 ? "s" : ""}` : "Assistant Klocka"} title="Assistant Klocka"
+          <button type="button" onClick={() => setOuvert(true)} aria-label={nonLus ? `Klock, ${nonLus} non lu${nonLus > 1 ? "s" : ""}` : "Klock"} title="Klock"
             className="relative grid h-[54px] w-[54px] flex-none place-items-center rounded-full border border-trait bg-fond p-0 shadow-[0_18px_40px_rgb(0_0_0/0.18)] transition-transform hover:scale-105">
             {nonLus > 0 && <span aria-hidden className="k-ak-anneau absolute inset-0 rounded-full" />}
             <img src="/avatars/ak.png" alt="" className="h-[44px] w-[44px] rounded-full object-cover" />
@@ -129,7 +129,7 @@ export default function MessagesAK() {
             <div className="relative mb-1 w-[300px] rounded-[16px] rounded-bl-[4px] border border-trait bg-fond px-4 py-3 shadow-[0_18px_40px_rgb(0_0_0/0.18)] duration-300 animate-in fade-in-0 slide-in-from-left-2">
               <button type="button" onClick={fermerApercu} aria-label="Masquer l'aperçu" className="absolute right-2 top-2 grid h-6 w-6 place-items-center rounded-full text-brume hover:text-encre" style={{ background: "transparent" }}><X className="h-3.5 w-3.5" /></button>
               <button type="button" onClick={() => setOuvert(true)} className="block w-full p-0 pr-5 text-left" style={{ background: "transparent" }}>
-                <span className="text-[12.5px] text-menthe">Assistant Klocka</span>
+                <span className="text-[12.5px] text-menthe">Klock</span>
                 <span className="mt-0.5 line-clamp-3 block text-[14px] leading-[1.45] text-encre">{dernier.contenu}</span>
               </button>
             </div>

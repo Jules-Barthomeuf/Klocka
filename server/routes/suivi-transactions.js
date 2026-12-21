@@ -30,6 +30,37 @@ export function monterSuiviTransactions(app) {
     const { modifierSuiviDeal } = await import('../suivi-deals.js');
     ok(res, modifierSuiviDeal({ objet: req.params.objet, id: req.params.id, valeurs: req.body?.valeurs, par: user.email }));
   }));
+  // Les promesses et les échanges d'un deal (20 déc. 2026, server/promesses-deals.js), pas écrits dans Twenty. Montées
+  // avant les routes « /:objet/:id », qui prendraient sinon « promesses/:pid » pour une transaction.
+  const P = () => import('../promesses-deals.js');
+  app.get('/api/suivi-transactions/deal/:objet/:id/suite', wrap(async (req, res) => {
+    if (!equipe(req, res)) return;
+    ok(res, (await P()).suiteDuDeal({ objet: req.params.objet, id: req.params.id, client: typeof req.query.client === 'string' ? req.query.client : null }));
+  }));
+  // Une promesse : { valeurs: { cote: 'nous' | 'eux', texte, qui, echeance } }.
+  app.post('/api/suivi-transactions/deal/:objet/:id/promesses', wrap(async (req, res) => {
+    const user = equipe(req, res);
+    if (!user) return;
+    ok(res, (await P()).creerPromesse({ objet: req.params.objet, id: req.params.id, valeurs: req.body?.valeurs, par: user.email }));
+  }));
+  // Tenue, redatée, réécrite : { valeurs: { faite, texte, qui, echeance } }.
+  app.patch('/api/suivi-transactions/promesses/:pid', wrap(async (req, res) => {
+    const user = equipe(req, res);
+    if (!user) return;
+    ok(res, (await P()).modifierPromesse({ pid: req.params.pid, valeurs: req.body?.valeurs, par: user.email }));
+  }));
+  // Posée par erreur : marquée annulée, rien n'est effacé.
+  app.delete('/api/suivi-transactions/promesses/:pid', wrap(async (req, res) => {
+    const user = equipe(req, res);
+    if (!user) return;
+    ok(res, (await P()).retirerPromesse({ pid: req.params.pid, par: user.email }));
+  }));
+  // Un échange raconté en une phrase : { texte }.
+  app.post('/api/suivi-transactions/deal/:objet/:id/echanges', wrap(async (req, res) => {
+    const user = equipe(req, res);
+    if (!user) return;
+    ok(res, (await P()).ajouterEchange({ objet: req.params.objet, id: req.params.id, texte: req.body?.texte, par: user.email }));
+  }));
   // La fiche entière d'une transaction : elle, ses fiches liées et son dossier.
   app.get('/api/suivi-transactions/:objet/:id', wrap(async (req, res) => {
     if (!equipe(req, res)) return;

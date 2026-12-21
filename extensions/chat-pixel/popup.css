@@ -1,0 +1,21 @@
+:root { color-scheme: light dark; --fond: #faf8f5; --texte: #2b2427; --doux: #7b7275; --ligne: #e7e1da; --accent: #2b2427; --accent-texte: #faf8f5; }
+@media (prefers-color-scheme: dark) { :root { --fond: #1f1d1e; --texte: #f1ece6; --doux: #a59ca0; --ligne: #3a3537; --accent: #f1ece6; --accent-texte: #1f1d1e; } }
+* { box-sizing: border-box; }
+body { margin: 0; width: 300px; padding: 14px 16px 16px; background: var(--fond); color: var(--texte);
+  font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.apercus { display: flex; justify-content: center; margin: -6px 0 4px; }
+.apercus canvas { width: 140px; height: 100px; cursor: pointer; }
+.apercus canvas + canvas { margin-left: -36px; }
+h1 { margin: 0 0 4px; font-size: 17px; font-weight: 650; }
+.aide { margin: 0 0 10px; color: var(--doux); font-size: 12px; }
+.ligne { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid var(--ligne); }
+.ligne > span { flex: 1; }
+input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); }
+input[type="text"] { width: 140px; padding: 5px 8px; border: 1px solid var(--ligne); border-radius: 8px; background: transparent; color: inherit; font: inherit; }
+.choix { display: flex; border: 1px solid var(--ligne); border-radius: 8px; overflow: hidden; }
+.choix button { border: 0; background: transparent; color: inherit; padding: 5px 9px; font: inherit; cursor: pointer; }
+.choix button + button { border-left: 1px solid var(--ligne); }
+.choix button.actif { background: var(--accent); color: var(--accent-texte); }
+.actions { display: flex; gap: 8px; margin-top: 12px; }
+.actions button { flex: 1; padding: 8px; border-radius: 9px; border: 1px solid var(--ligne); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.actions button.principal { background: var(--accent); color: var(--accent-texte); border-color: var(--accent); font-weight: 600; }

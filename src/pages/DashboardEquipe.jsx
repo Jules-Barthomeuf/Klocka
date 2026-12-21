@@ -1,11 +1,11 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useTourOuvert } from "@/components/TourDuJour";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, XAxis, YAxis } from "recharts";
 import { J } from "@/design/jetons";
 import { createPortal } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowRight, Brain, ChartNoAxesColumnIncreasing, Check, ChevronDown, ChevronUp, Contact, LayoutDashboard, MessagesSquare, Orbit, Users, X } from "lucide-react";
+import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { ArrowRight, Brain, ChartNoAxesColumnIncreasing, Check, ChevronDown, ChevronUp, Contact, Handshake, LayoutDashboard, Orbit, Users, X } from "lucide-react";
 import { ReglagesParties, usePartiesCachees } from "@/components/ReglagesParties";
 import { base44 } from "@/api/base44Client";
 import { createPageUrl } from "@/utils";
@@ -15,12 +15,13 @@ import { FicheDossierHote } from "@/components/fiche-dossier/FicheDossier";
 import { VueClients } from "@/pages/PlancheClients";
 import Ruche from "@/components/dashboard/Ruche";
 import CarteCerveau from "@/components/dashboard/CarteCerveau";
-import PaulAI from "@/components/dashboard/PaulAI";
 import Statistiques from "@/pages/Statistiques";
 import Agents from "@/pages/Agents";
 import { useUser } from "@/components/providers/UserProvider";
 import TableauTransactions, { ChoixSimple, ETATS_TRANSACTION, ListeTransactions, anneesDe, etatTransaction } from "@/components/suivi/TableauTransactions";
 import FicheTransaction from "@/components/suivi/FicheTransaction";
+import PanneauDeal from "@/components/suivi/PanneauDeal";
+import VueTransactions, { ASauver, parPriorite } from "@/components/suivi/VueTransactions";
 import { kEuros } from "@/lib/clients-commerces";
 import { initialesDe } from "@/components/preanalyse/CarteDossier";
 import { montant } from "../../server/montants.js";
@@ -415,7 +416,7 @@ function Chiffres({ transactions, onDeal, qui }) {
     // Le chiffre seul, sans la part qui va à l'acte (17 déc. 2026, Jules) ; le graphique de chaque case sur sa moitié droite,
     // jusqu'au bord, sur le mois glissant (30 jours, aujourd'hui à droite : plus de vide pour les jours à venir), cumulé pour
     // les fiches et les présentations.
-    { id: "dashboard.case_projets", label: "Projets en cours", valeur: t ? dossiersVus.length : attente,
+    { id: "dashboard.case_projets", label: qui === "moi" ? "Mes projets en cours" : "Projets en cours de l'équipe", valeur: t ? dossiersVus.length : attente,
       aide: "Voir les projets en cours : leader, co-leader et deal", ouvrir: () => document.getElementById("projets-en-cours")?.scrollIntoView({ behavior: "smooth", block: "start" }), graphe: t ? enCoursGlissant(dossiersVus) : null },
     // La Mémoire plutôt que Statistiques (13 déc. 2026, Jules : « on va faire un truc de statistiques avancées de toute façon »).
     { id: "dashboard.case_fiches", label: "Fiches reçues", valeur: fichesVues ? fichesVues.cette_semaine : "…", sous: "cette semaine", graphe: cumule(c?.fiches_mois?.[qui === "moi" ? "moi" : "equipe"]),
@@ -450,16 +451,21 @@ const VIDE_DEALS = { en_cours: "Aucun deal en cours.", finalisees: "Aucun deal f
 
 /** Les deals de la Vue d'ensemble (12 déc. 2026, Jules : « à la place de Maintenant, le kanban »). Le 17 déc. 2026, après
  * plusieurs essais, revenu à l'ancienne version (kanban compact en colonnes, ou Tableau), sans le grand écran. */
-function Deals({ transactions, onDeal, qui = "equipe" }) {
+// `reglages` ({ vue, etat, annee }) : posés par l'onglet Transactions, qui a sa propre barre (20 déc. 2026, Jules : « trop
+// de menus ») ; la ligne de choix d'ici disparaît alors.
+function Deals({ transactions, onDeal, qui = "equipe", onQui = null, reglages = null }) {
   const { data, isLoading } = transactions;
   const { data: chiffres } = useChiffresEquipe();
   // Kanban ou Tableau, le choix gardé d'une visite à l'autre. Le Kanban est en couloirs depuis le 17 déc. 2026 (Jules : « le
   // truc couloir dans le Kanban ; Tableau, le tableau actuel ; enlève le grand écran, ça sert à rien »).
-  const [vue, setVue] = useState(() => { try { return localStorage.getItem("dashboard-deals-vue") === "tableau" ? "tableau" : "kanban"; } catch { return "kanban"; } });
+  const [vueLocale, setVue] = useState(() => { try { return localStorage.getItem("dashboard-deals-vue") === "tableau" ? "tableau" : "kanban"; } catch { return "kanban"; } });
   const choisir = (v) => { setVue(v); try { localStorage.setItem("dashboard-deals-vue", v); } catch { /* navigation privée */ } };
-  const [annee, setAnnee] = useState(null);
-  const [etat, setEtat] = useState("en_cours");
-  const pret = data && data.configure !== false;
+  const [anneeLocale, setAnnee] = useState(null);
+  const [etatLocal, setEtat] = useState("en_cours");
+  const vue = reglages?.vue || vueLocale;
+  const annee = reglages ? reglages.annee : anneeLocale;
+  const etat = reglages?.etat || etatLocal;
+  const pret = data && data.configure !== false && !reglages;
   // Moi : seulement les deals où je suis dans « Suivi par » (17 déc. 2026, Jules : « ça vaut aussi pour les transactions »).
   const cartes = qui === "moi" ? sontAMoi(data?.cartes || [], chiffres?.mes_noms) : data?.cartes || [];
   const ouvrir = (c) => onDeal(`${c.objet}:${c.id}`);
@@ -479,6 +485,10 @@ function Deals({ transactions, onDeal, qui = "equipe" }) {
           {/* Les années sur la même ligne que Kanban / Tableau, sans capsule autour (16 déc. 2026, Jules). */}
           {/* Plus de « Toutes » (16 déc. 2026, Jules) : sans année choisie, tout se voit ; un second clic sur l'année la retire. */}
           {/* L'état et l'année sur les deux vues, Kanban et Tableau : seule la vue change (17 déc. 2026, Jules). */}
+          {/* À qui sont les deals, sur leur ligne (20 déc. 2026, Jules : « je dois voir toutes les transactions ; ah, c'est
+              peut-être juste moi ; ça prête à confusion ») : le même choix que Moi / Équipe en haut, dit en clair ici. */}
+          {onQui && <><ChoixSimple label="Les deals de qui" choix={[["moi", "Les miens"], ["equipe", "Toute l'équipe"]]} valeur={qui} onChoisir={onQui} />
+            <span aria-hidden className="mx-1 h-5 w-px bg-trait" /></>}
           <ChoixSimple label="État des transactions" choix={ETATS_TRANSACTION} valeur={etat} onChoisir={setEtat} />
           <span aria-hidden className="mx-1 h-5 w-px bg-trait" />
           <ChoixSimple label="Année des transactions" choix={anneesDe(cartes).map((y) => [y, String(y)])} valeur={annee} onChoisir={(y) => setAnnee((a) => (a === y ? null : y))} />
@@ -489,11 +499,11 @@ function Deals({ transactions, onDeal, qui = "equipe" }) {
       {isLoading && !data ? <p className="m-0 py-6 text-[14px] text-ardoise">Lecture des transactions dans Twenty…</p>
         : !data || data.configure === false ? <p className="m-0 py-6 text-[14px] text-ardoise">Twenty ne répond pas : les deals ne se lisent pas.</p>
         // Kanban / Tableau, l'état, l'année, Moi / Équipe : le contenu se lève en douceur (18 déc. 2026).
-        : vue === "tableau" ? <div key={`t-${etat}-${annee}-${qui}`} className="k-doux"><ListeTransactions annee={annee} etat={etat} cartes={cartes} onOuvrir={ouvrir} /></div>
+        : vue === "tableau" ? <div key={`t-${etat}-${annee}-${qui}`} className="k-doux"><ListeTransactions annee={annee} etat={etat} cartes={cartes} onOuvrir={ouvrir} onSupprimer={supprimer} /></div>
         // Le kanban en colonnes, comme avant (17 déc. 2026, Jules : « reviens à l'ancienne version ») : deux cartes par
         // colonne, la suite en faisant défiler la colonne ; les couloirs restent sur la planche /PlancheTransactions.
         // Aucun deal à cet état : une ligne au lieu de quatre colonnes vides (18 déc. 2026, Jules).
-        : !cartesKanban.length ? <p key={`v-${etat}-${annee}-${qui}`} className="k-doux m-0 py-3 text-[14px] text-ardoise">{VIDE_DEALS[etat] || "Aucun deal ici."}</p>
+        : !cartesKanban.length ? <p key={`v-${etat}-${annee}-${qui}`} className="k-doux m-0 py-3 text-[14px] text-ardoise">{qui === "moi" ? `${(VIDE_DEALS[etat] || "Aucun deal ici.").replace(/\.$/, "")} à ton nom : « Toute l'équipe » montre les autres.` : VIDE_DEALS[etat] || "Aucun deal ici."}</p>
         : <div key={`k-${etat}-${annee}-${qui}`} className="k-doux"><TableauTransactions compact colonnes={colonnesKanban} cartes={cartesKanban} parColonne={totauxKanban} survol={null} zone={() => ({})} onGlisser={() => {}}
             onOuvrir={ouvrir} onNouvelle={() => {}} onSupprimer={supprimer} /></div>}
     </section>
@@ -869,16 +879,17 @@ export default function DashboardEquipe() {
   // Puis (16 déc. 2026, Jules : « le Dashboard, c'est le nouveau CRM de l'équipe ; Twenty, le back-end ») : Vue d'ensemble,
   // Statistiques, Clients, Agents ; la Ruche en dernier, sa place à trouver ; Appels sort du menu (Suivi > Appels le garde).
   // L'ordre du 17 déc. 2026 (Jules) : Vue d'ensemble, Clients, Agents, Statistiques, Ruche.
-  const { cachee, acces } = usePartiesCachees();
+  const { cachee } = usePartiesCachees();
+  // Transactions (20 déc. 2026, Jules : « déplace le Kanban dans un onglet Transactions, mais laisse un petit résumé dans
+  // Vue d'ensemble ») : Priorités ou Étapes, et le panneau d'un deal à droite.
   const VUES = [["", "Vue d'ensemble", LayoutDashboard],
+    ["transactions", "Transactions", Handshake],
     ["clients", "Clients", Users],
     ...(fermees.includes("Agents") ? [] : [["agents", "Agents", Contact]]),
     ...(fermees.includes("Statistiques") ? [] : [["statistiques", "Statistiques", ChartNoAxesColumnIncreasing]]),
     // Le Cerveau (19 déc. 2026, Jules : « une map entière de l'entreprise ») : components/dashboard/CarteCerveau.jsx.
     ["cerveau", "Cerveau", Brain],
-    // Paul AI (19 déc. 2026, Jules : « un clone de Paul ») : components/dashboard/PaulAI.jsx.
-    // L'onglet se montre à qui en a l'accès (réglages du Dashboard, « Parties » > Accès à Paul AI).
-    ...(acces.paul ? [["paul", "Paul AI", MessagesSquare]] : []),
+    // Paul AI a quitté le Dashboard pour la page Assistant (20 déc. 2026, Jules) : components/dashboard/AssistantOuPaul.jsx.
     ["ruche", "Ruche", Orbit]].filter(([k]) => !k || !cachee(`vue.${k}`));
   const vue = VUES.some(([k]) => k === params.get("vue")) ? params.get("vue") : "";
   // La Ruche quitte le menu (18 déc. 2026, Jules, planche /PlancheChoix, choix A) : les têtes de qui est là, à droite du
@@ -886,6 +897,36 @@ export default function DashboardEquipe() {
   const VUES_MENU = VUES.filter(([k]) => k !== "ruche");
   const ruche = vue === "ruche";
   const aller = (v) => setParams(v ? { vue: v } : {}, { replace: true });
+  // Le deal ouvert dans le panneau de droite de Transactions : `?vue=transactions&deal=objet:id` (le résumé de la Vue
+  // d'ensemble y mène d'un clic).
+  const ouvertCle = vue === "transactions" ? params.get("deal") : null;
+  const ouvrirPanneau = (c) => setParams({ vue: "transactions", deal: `${c.objet}:${c.id}` }, { replace: true });
+  const fermerPanneau = () => setParams({ vue: "transactions" }, { replace: true });
+  // Supprimer depuis le Tableau ou la fiche (21 déc. 2026) : la corbeille de Twenty ; la fiche du deal supprimé se ferme.
+  const supprimerTransaction = useSupprimerTransaction();
+  const supprimerDeal = async (c) => {
+    try { await supprimerTransaction(c); } catch (e) { toast.error(e?.message || "Pas supprimée"); throw e; }
+    if (params.get("deal") === `${c.objet}:${c.id}`) setParams({ vue: "transactions" }, { replace: true });
+    toast("Transaction supprimée : elle est dans la corbeille de Twenty");
+  };
+  const carteOuverte = ouvertCle ? (transactions.data?.cartes || []).find((c) => `${c.objet}:${c.id}` === ouvertCle) || null : null;
+  // Moi : les deals où je suis dans « Suivi par », pour Priorités et le résumé, comme le Kanban.
+  const { data: chiffresQui, isFetched: chiffresLus } = useChiffresEquipe();
+  const cartesQui = qui === "moi" ? sontAMoi(transactions.data?.cartes || [], chiffresQui?.mes_noms) : transactions.data?.cartes || [];
+  // À l'arrivée sur Transactions, une fiche déjà ouverte (20 déc. 2026, Jules : « lorsqu'on arrive sur la page, que ce soit
+  // ouvert directement ») : le deal le plus pressant parmi les siens, sinon celui de l'équipe. Une fois par arrivée : la
+  // fiche fermée reste fermée tant qu'on ne quitte pas l'onglet.
+  const ouvertALArrivee = useRef(false);
+  useEffect(() => {
+    if (vue !== "transactions") { ouvertALArrivee.current = false; return; }
+    if (ouvertALArrivee.current) return;
+    if (params.get("deal")) { ouvertALArrivee.current = true; return; }
+    const toutes = transactions.data?.cartes;
+    if (!toutes?.length || !chiffresLus) return;
+    const c = parPriorite(sontAMoi(toutes, chiffresQui?.mes_noms))[0] || parPriorite(toutes)[0];
+    ouvertALArrivee.current = true;
+    if (c) setParams({ vue: "transactions", deal: `${c.objet}:${c.id}` }, { replace: true });
+  }, [vue, params, transactions.data, chiffresLus, chiffresQui, setParams]);
   // Le deal ouvert ; `?fiche=objet:id` (l'ancienne adresse /SuiviTransactions?fiche=… y mène) l'ouvre d'office.
   const [deal, setDeal] = useState(() => params.get("fiche"));
   // La question de l'objectif : d'office tant qu'il n'est pas confirmé (« Plus tard » la remet à la visite suivante),
@@ -912,7 +953,7 @@ export default function DashboardEquipe() {
   // Sur la Ruche, le titre et le menu restent l'un sous l'autre, dans son en-tête.
   // Le titre suit la vue (17 déc. 2026, Jules : « Vue d'ensemble, c'est Dashboard ; Clients, Mes clients ; Agents, Mes
   // agents ; Statistiques, Statistiques »).
-  const TITRES = { "": "Dashboard", clients: "Mes clients", agents: "Mes agents", statistiques: "Statistiques", cerveau: "Cerveau", paul: "Paul AI", ruche: "Ruche" };
+  const TITRES = { "": "Dashboard", transactions: "Transactions", clients: "Mes clients", agents: "Mes agents", statistiques: "Statistiques", cerveau: "Cerveau", ruche: "Ruche" };
   const titre = (
     <div className="flex min-w-0 flex-col items-center gap-4">
       <span className="relative">
@@ -932,12 +973,12 @@ export default function DashboardEquipe() {
       </>
     );
   }
-  // Paul AI (19 déc. 2026, Jules : « enlève les menus du haut, juste Paul AI en haut ») : le chat seul, sans titre ni menu.
-  if (vue === "paul") return <div key="paul" className="k-doux"><PaulAI /></div>;
+  // L'ancienne adresse de Paul AI (`?vue=paul`) mène à la page Assistant, où il vit depuis le 20 déc. 2026.
+  if (params.get("vue") === "paul") return <Navigate to={`${createPageUrl("Dashboard")}?paul=1`} replace />;
   const aGauche = vue === "clients" || vue === "agents";
   const entete = <header className="mb-2 flex justify-center">{titre}</header>;
   return (
-    <div className={`mx-auto flex w-full flex-col gap-9 px-6 py-6 max-md:gap-7 max-md:px-4 ${ruche || vue === "clients" || vue === "agents" || vue === "cerveau" ? "" : vue ? "k-cartes-dashboard max-w-[1500px]" : "max-w-[1200px]"}`}>
+    <div className={`mx-auto flex w-full flex-col gap-9 px-6 py-6 max-md:gap-7 max-md:px-4 ${ruche || vue === "clients" || vue === "agents" || vue === "cerveau" ? "" : vue === "transactions" && carteOuverte ? "lg:pr-[calc(clamp(420px,34vw,540px)+24px)]" : vue && vue !== "transactions" ? "k-cartes-dashboard max-w-[1500px]" : "max-w-[1200px]"}`}>
       {/* Sur la Ruche, le titre et ses pastilles passent dans son en-tête, entre qui est là et les commandes. */}
       {/* Le titre au centre et le menu dessous, sur toutes les vues (17 déc. 2026, Jules). */}
       {/* Sur Clients et Agents, le titre et le menu passent au milieu de la partie de gauche (17 déc. 2026, Jules). */}
@@ -945,6 +986,18 @@ export default function DashboardEquipe() {
       {/* Chaque partie entre en douceur (18 déc. 2026, Jules : « trop brusque, des effets soft premium partout ») : la clé
           `vue` rejoue l'entrée à chaque passage ; la Vue d'ensemble arrive bloc après bloc. */}
       {vue === "statistiques" && <div key="statistiques" className="k-doux"><Statistiques integre /></div>}
+      {/* La fiche d'un deal en colonne à droite, dans la page (20 déc. 2026, Jules : « pas une pop-up ») ; sous 1024 px, par-dessus. */}
+      {vue === "transactions" && <div key="transactions" className="k-doux">
+        {/* Toute l'équipe, sans Moi / Équipe (20 déc. 2026, Jules : « j'aime pas le truc Moi et Équipe, mets juste équipe »). */}
+        <VueTransactions transactions={transactions} cartes={transactions.data?.cartes || []} ouvert={ouvertCle} onOuvrir={ouvrirPanneau} mesNoms={chiffresQui?.mes_noms || []} onSupprimer={supprimerDeal}
+          etapes={(r) => <Deals transactions={transactions} onDeal={(cle) => setParams({ vue: "transactions", deal: cle }, { replace: true })} qui="equipe" reglages={r} />} />
+      </div>}
+      {/* La fiche d'un deal sur toute la hauteur, collée au bord droit (20 déc. 2026, Jules : « toute la hauteur de la page ») ;
+          la page se resserre à sa gauche. Sous 1024 px, par-dessus tout l'écran. */}
+      {vue === "transactions" && carteOuverte && createPortal(
+        <div className="k-volet-droit fixed inset-y-0 right-0 z-[45] w-[clamp(420px,34vw,540px)] max-lg:inset-0 max-lg:z-[66] max-lg:w-full">
+          <PanneauDeal key={ouvertCle} carte={carteOuverte} onFermer={fermerPanneau} onDetail={() => setDeal(ouvertCle)} onSupprimer={supprimerDeal} />
+        </div>, document.body)}
       {/* La vue Clients de la planche (17 déc. 2026) : toute la largeur ; un clic ouvre la fiche, ses champs modifiables. */}
       {vue === "clients" && <div key="clients" className="k-doux"><VueClients entete={entete} alignerSur='[aria-label="Les vues du Dashboard"]' activite={!fermees.includes("Monitoring")} onOuvrir={(c) => ouvrirFiche(c.cle, { nom: c.nom, crm: { objet: "clients", id: c.id }, onglet: "resume" })} /></div>}
       {vue === "cerveau" && <div key="cerveau" className="k-doux"><CarteCerveau /></div>}
@@ -955,7 +1008,8 @@ export default function DashboardEquipe() {
         <div className="-mb-5 flex items-center gap-2"><ChoixQui qui={qui} onQui={choisirQui} /><span className="flex-1" /><ReglagesParties /></div>
         {/* Moi / Équipe : les chiffres se lèvent de nouveau (la clé `qui`). */}
         <div key={`chiffres-${qui}`}><Chiffres transactions={transactions} onDeal={setDeal} qui={qui} /></div>
-        {!cachee("dashboard.deals") && <Deals transactions={transactions} onDeal={setDeal} qui={qui} />}
+        {/* Le Kanban est parti dans Transactions (20 déc. 2026, Jules) ; ici, un seul bloc : les deals à sauver aujourd'hui. */}
+        {!cachee("dashboard.deals") && transactions.data?.configure !== false && transactions.data && <ASauver cartes={cartesQui} onOuvrir={ouvrirPanneau} onTout={() => aller("transactions")} />}
         {!cachee("dashboard.nos_clients") && <NosClients />}
       </div>}
       {/* La fiche d'un client, ouverte d'un clic sur sa carte (sur l'onglet Stratégie). */}

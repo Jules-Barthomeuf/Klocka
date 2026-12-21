@@ -930,17 +930,28 @@
   }
 
   // --- Après l'appel : le chat, les actions, la fiche -------------------------------------------------------------
-  // L'assistant se signe de l'étoile de Klocka, sans fond (29 nov. 2026, Jules), à la place du portrait.
-  const ETOILE = "512.0,228.0 530.0,468.6 618.1,405.9 555.4,494.0 796.0,512.0 555.4,530.0 618.1,618.1 530.0,555.4 512.0,796.0 494.0,555.4 405.9,618.1 468.6,530.0 228.0,512.0 468.6,494.0 405.9,405.9 494.0,468.6";
-  const etoile = () => {
+  // L'assistant a la tête de Klock (21 déc. 2026, demande de Nora, oui de Jules), à la place de l'étoile : le dessin de
+  // src/components/klock/Klock.tsx (action « pret »), immobile, aux couleurs du thème.
+  function klock() {
     const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    for (const [k, v] of Object.entries({ viewBox: "226 226 572 572", class: "rond etoile", role: "img", "aria-label": "Assistant Klocka" })) s.setAttribute(k, v);
-    const p = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
-    p.setAttribute("points", ETOILE); p.setAttribute("fill", "currentColor");
-    s.append(p);
+    for (const [k, v] of Object.entries({ viewBox: "45 48 310 310", class: "rond klock", role: "img", "aria-label": "Klock" })) s.setAttribute(k, v);
+    const pose = (t, a) => { const n = document.createElementNS("http://www.w3.org/2000/svg", t); for (const [k, v] of Object.entries(a)) n.setAttribute(k, v); s.append(n); };
+    const encre = "currentColor", cadran = "var(--barre-relief)";
+    for (const x of [146, 220]) pose("rect", { x, y: 316, width: 34, height: 32, rx: 13, fill: encre });
+    pose("circle", { cx: 200, cy: 238, r: 98, fill: "#a6abf2" });
+    pose("circle", { cx: 200, cy: 238, r: 80, fill: cadran });
+    for (let i = 0; i < 12; i++) {
+      const long = i % 3 === 0;
+      pose("line", { x1: 200, x2: 200, y1: 168, y2: long ? 180 : 175, transform: `rotate(${i * 30} 200 238)`, stroke: long ? encre : "#8c91c9", "stroke-width": long ? 5 : 3.5, "stroke-linecap": "round" });
+    }
+    for (const cx of [176, 224]) { pose("circle", { cx, cy: 230, r: 19.5, fill: encre }); pose("circle", { cx: cx + 5, cy: 224.5, r: 9, fill: cadran }); }
+    pose("path", { d: "M187 259 Q200 270 213 259", fill: "none", stroke: encre, "stroke-width": 6, "stroke-linecap": "round" });
+    pose("rect", { x: 194, y: 54, width: 12, height: 94, rx: 6, fill: encre, transform: "rotate(30 200 142)" });
+    pose("rect", { x: 191, y: 78, width: 18, height: 70, rx: 9, fill: encre, transform: "rotate(-34 200 142)" });
+    pose("circle", { cx: 200, cy: 142, r: 12, fill: encre });
     return s;
-  };
-  const ligneAssistant = (...corps) => el("div", { classe: "msg" }, etoile(), el("div", { classe: "msg-corps" }, ...corps));
+  }
+  const ligneAssistant = (...corps) => el("div", { classe: "msg" }, klock(), el("div", { classe: "msg-corps" }, ...corps));
   const dit = (texte, classe = "") => el("p", { classe: `dit ${classe}` }, texte);
 
   /** La frise de raisonnement : faite (coches blanches), en cours (balayée d'un reflet). */
@@ -1859,6 +1870,7 @@
     .msg { display: flex; gap: 12px; align-items: flex-start; animation: monte .3s ease-out both; }
     .rond { flex: none; width: 30px; height: 30px; border-radius: 50%; object-fit: cover; user-select: none; }
     .rond.etoile { padding: 4px; color: var(--encre); border-radius: 0; }
+    .rond.klock { color: var(--encre); border-radius: 0; overflow: visible; }
     .msg-corps { flex: 1; min-width: 0; padding-top: 4px; }
     .dit { font-size: 15px; line-height: 1.55; color: var(--encre); white-space: pre-wrap; }
     .dit + .trait, .dit + .frise { margin-top: 10px; }

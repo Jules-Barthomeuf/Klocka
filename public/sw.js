@@ -97,8 +97,9 @@ self.addEventListener('push', (event) => {
     } catch { /* la notification part quand même */ }
     // Une simple nouvelle pour l'équipe (11 déc. 2026 : un client se connecte) : son titre, un tap ouvre sa page.
     if (appel?.notif) {
+      // Une notification à elle qui reste jusqu'au tap (20 déc. 2026 : « Un appel ? Enregistre-le », server/enregistrer-appel.js).
       await self.registration.showNotification(appel.titre || 'Klocka', {
-        body: appel.corps || '', tag: 'klocka-nouvelle', renotify: true,
+        body: appel.corps || '', tag: appel.tag || 'klocka-nouvelle', renotify: true, requireInteraction: !!appel.garder,
         icon: '/icones/etoile-192.png?v=3', badge: '/icones/badge-etoile-96.png?v=1', data: { url: appel.url || '/' },
       });
       return;

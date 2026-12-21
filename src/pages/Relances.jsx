@@ -21,6 +21,7 @@ import BoutonPersonnaliserRelances, { useCanevas } from "@/components/prospectio
 import { EQUIPE, prenomDe } from "../../server/prospection/equipe.js";
 import OngletsRelation, { LIGNE_RELATION } from "@/components/prospection/NavRelances";
 import BoutonPasser from "@/components/prospection/PasserRelance";
+import AppelsTranscrits from "@/components/prospection/AppelsTranscrits";
 import { filtrerLaFile } from "../../server/prospection/file-relances-regles.js";
 
 // L'onglet Relances (10 déc. 2026, refait le 11 déc., Jules ; Aujourd'hui en boîte de réception le 13 déc., voir plus bas) :
@@ -963,38 +964,58 @@ function FichesPromises({ depart = null }) {
  */
 const mailsDuJour = (cartes = []) => cartes.flatMap((x) => (!x.appel ? [x] : x.mail ? [{ ...x, cle: `mail:${x.mail.id}`, appel: false, fait: false }] : []));
 
-function ListeDeLaFile({ file, ici, onOuvrir }) {
+// Cinq à faire, pas 94 (20 déc. 2026, Jules : « on garde toute la liste, mais on doit juste voir qu'on en a 5 à faire ») :
+// en tête « Aujourd'hui », ce qui reste de l'objectif du jour (5 moins les faites) ; dessous, « Ensuite », le reste de la
+// file, ouvert, que son titre replie.
+function ListeDeLaFile({ file, ici, onOuvrir, duJour = 5 }) {
   const fondu = { maskImage: "linear-gradient(#000 calc(100% - 36px), transparent)", WebkitMaskImage: "linear-gradient(#000 calc(100% - 36px), transparent)" };
+  const jour = file.slice(0, duJour);
+  const ensuite = file.slice(duJour);
+  const iciEnsuite = ensuite.some((f) => f.cle === ici);
+  // Ouvert de base (20 déc. 2026, Jules : « je veux que ce soit ouvert comme ça de base ») ; le titre le replie.
+  const [voirEnsuite, setVoirEnsuite] = useState(true);
+  const ouvert = voirEnsuite || iciEnsuite || !jour.length;
+  const ligne = (f, k) => {
+    const enCours = f.cle === ici;
+    const Icone = f.type === "appel" ? Phone : Mail;
+    const contenu = (
+      <>
+        <span className="w-6 flex-none font-titre tabular-nums text-ardoise">{k + 1}</span>
+        <Icone className="h-3.5 w-3.5 flex-none self-center text-brume" strokeWidth={1.8} />
+        <span className="min-w-0 flex-1 truncate text-encre">{f.x.nom || f.x.agence || "Agent"}</span>
+        {enCours ? <span className="flex-none text-[13px] text-ardoise">En cours</span> : f.type === "promesse" ? <span className="flex-none text-[12.5px] text-brume">fiche promise</span> : null}
+      </>
+    );
+    return (
+      <li key={f.cle} aria-current={enCours || undefined}>
+        {enCours ? <div className={ligneColonne(k)}>{contenu}</div> : <button type="button" onClick={() => onOuvrir(f.cle)} className={ligneColonne(k)} style={TRANSPARENT}>{contenu}</button>}
+      </li>
+    );
+  };
   return (
     // Toute la hauteur de la colonne (19 déc. 2026, Jules : « toutes les relances restantes à droite ») : la liste défile
     // dans la place qu'elle a, sans allonger la page.
-    <section className="relative flex min-h-0 flex-auto flex-col" aria-label="Relances restantes">
+    <section className="relative flex min-h-0 flex-auto flex-col" aria-label="Relances du jour">
       <div className="flex items-baseline justify-between gap-3 px-1 pb-3">
-        <h3 className="k-section-titre k-titre-degrade">Relances restantes</h3>
-        <span className="k-section-info tabular-nums">{file.length}</span>
+        <h3 className="k-section-titre k-titre-degrade">{jour.length ? "Aujourd'hui" : "Objectif du jour atteint"}</h3>
+        {jour.length > 0 && <span className="k-section-info tabular-nums">{jour.length} à faire</span>}
       </div>
       <div className="relative min-h-[420px] flex-auto">
       <div className="absolute inset-0 overflow-y-auto overscroll-contain pb-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={fondu}>
         {file.length ? (
-          <ul className="m-0 list-none p-0">
-            {file.map((f, k) => {
-              const enCours = f.cle === ici;
-              const Icone = f.type === "appel" ? Phone : Mail;
-              const contenu = (
-                <>
-                  <span className="w-6 flex-none font-titre tabular-nums text-ardoise">{k + 1}</span>
-                  <Icone className="h-3.5 w-3.5 flex-none self-center text-brume" strokeWidth={1.8} />
-                  <span className="min-w-0 flex-1 truncate text-encre">{f.x.nom || f.x.agence || "Agent"}</span>
-                  {enCours ? <span className="flex-none text-[13px] text-ardoise">En cours</span> : f.type === "promesse" ? <span className="flex-none text-[12.5px] text-brume">fiche promise</span> : null}
-                </>
-              );
-              return (
-                <li key={f.cle} aria-current={enCours || undefined}>
-                  {enCours ? <div className={ligneColonne(k)}>{contenu}</div> : <button type="button" onClick={() => onOuvrir(f.cle)} className={ligneColonne(k)} style={TRANSPARENT}>{contenu}</button>}
-                </li>
-              );
-            })}
-          </ul>
+          <>
+            {jour.length > 0 && <ul className="m-0 list-none p-0">{jour.map((f, k) => ligne(f, k))}</ul>}
+            {ensuite.length > 0 && (
+              <>
+                <button type="button" onClick={() => setVoirEnsuite((v) => !v)} aria-expanded={ouvert}
+                  className={`flex w-full items-center gap-1.5 px-1 pb-2 text-left text-[13.5px] text-ardoise transition-colors hover:text-encre ${jour.length ? "mt-6" : ""}`} style={TRANSPARENT}>
+                  {jour.length ? `Ensuite, si tu veux continuer · ${ensuite.length}` : `Tu peux continuer · ${ensuite.length}`}
+                  <ChevronRight className={`h-3.5 w-3.5 transition-transform ${ouvert ? "rotate-90" : ""}`} strokeWidth={2.2} />
+                </button>
+                {ouvert && <ul className="m-0 list-none p-0 opacity-80">{ensuite.map((f, k) => ligne(f, jour.length + k))}</ul>}
+              </>
+            )}
+          </>
         ) : <p className="m-0 border-t border-divider px-3 py-2.5 text-[14px] text-ardoise">Toutes les relances du jour sont faites.</p>}
       </div>
       </div>
@@ -1189,7 +1210,7 @@ function EcranMail({ item, rang, total, restantes, onFini, onPasserRaison }) {
       <div className="flex min-w-0 flex-col gap-8">
         {/* Le numéro de la relance en filigrane, au milieu de la carte, sur deux chiffres : 01, 02… (19 déc. 2026, Jules : « il
             manque un truc au milieu » ; « le chiffre vraiment au milieu, et 01, 02 »). */}
-        <EnteteAgence compacte a={agence} rang={{ n: rang, total, filigrane: String(rang).padStart(2, "0") }} sur={[`Relance ${rang} sur ${total}`, "Mail", ville].filter(Boolean).join(" · ")} actions={actions} sansPastilles dernierAppel={null}
+        <EnteteAgence compacte a={agence} rang={{ n: rang, total, filigrane: String(rang).padStart(2, "0") }} sur={[rang <= total ? `Relance ${rang} sur ${total}` : `Relance ${rang} · en plus de l'objectif`, "Mail", ville].filter(Boolean).join(" · ")} actions={actions} sansPastilles dernierAppel={null}
           pastillesFin={<>{motif && <span className={PASTILLE_AGENCE}>{motif}</span>}{t.a && <span className="select-all font-titre text-[18px] leading-9 text-ardoise">{t.a}</span>}</>}
           />
         {confirmerStop && (
@@ -1223,7 +1244,7 @@ function EcranMail({ item, rang, total, restantes, onFini, onPasserRaison }) {
                 {vue === "resume" ? <BlocsResume blocs={blocs} />
                   : <>
                     {fil.isLoading ? <p className="m-0 text-[14px] text-ardoise">Lecture de l'historique…</p> : <FriseHistorique lignes={lignes} />}
-                    {promesse && x.agent_id && <div className="border-t border-trait pt-3"><AppelsDeLaCarte agentId={x.agent_id} appelId={x.appel_id} /></div>}
+                    {x.agent_id && <div className="border-t border-trait pt-3"><AppelsTranscrits agentId={x.agent_id} appelId={x.appel_id} /></div>}
                   </>}
               </div>
             </div>
@@ -1330,7 +1351,11 @@ function FileDesRelances({ depart = null, onType = null, demande = null, onObjec
 
   if (jour.isLoading || boite.isLoading) return <p className="py-10 text-center text-[14px] text-ardoise">Chargement des relances du jour…</p>;
   if (jour.error && boite.error) return <p className="py-10 text-center text-[14px] text-ardoise">Les relances ne se chargent pas. Réessayez dans un instant.</p>;
-  const restantes = <ListeDeLaFile file={file} ici={item?.cle} onOuvrir={setIci} />;
+  // L'objectif du jour (5) moins les faites : ce qui reste à faire aujourd'hui, en tête de la liste.
+  const cible = objectif?.cible || 5;
+  const faitesJour = objectif?.faites || 0;
+  const duJour = Math.max(0, cible - faitesJour);
+  const restantes = <ListeDeLaFile file={file} ici={item?.cle} onOuvrir={setIci} duJour={duJour} />;
   if (!item) return <div className="mx-auto max-w-[420px] py-16 text-center text-[15px] text-ardoise">Toutes les relances du jour sont faites.</div>;
 
   if (item.type === "appel") {
@@ -1347,7 +1372,7 @@ function FileDesRelances({ depart = null, onType = null, demande = null, onObjec
   // Un mail : à la place de l'écran d'appel, au même dessin (EcranMail) ; à droite la même colonne.
   return (
     <div className="k-cartes-carrees w-full duration-300 animate-in fade-in-0" style={{ zoom: 0.9 }}>
-      <EcranMail key={item.cle} item={item} rang={file.findIndex((f) => f.cle === item.cle) + 1} total={file.length} restantes={restantes}
+      <EcranMail key={item.cle} item={item} rang={faitesJour + file.findIndex((f) => f.cle === item.cle) + 1} total={cible} restantes={restantes}
         onFini={() => suivante({ fait: true })} onPasserRaison={passer} />
     </div>
   );

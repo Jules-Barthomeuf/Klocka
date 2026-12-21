@@ -2,7 +2,7 @@ import React from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, Sparkles } from "lucide-react";
 import { sourceDe } from "@/lib/sources";
-import { useNomAssistant } from "@/lib/nom-assistant";
+import { avecArticle, useNomAssistant } from "@/lib/nom-assistant";
 
 // Les réglages d'une demande à Haka (17 oct. 2026, Jules) : les sources
 // (« Auto », Haka choisit ; ou celles qu'on coche) et la réponse attendue
@@ -49,7 +49,7 @@ export function PastilleSource({ cle, choisie = false, eteinte = false, onClick,
 export function PanneauSources({ sources, onChange, className = "", choix = SOURCES_CHOISISSABLES }) {
   const nom = useNomAssistant();
   const basculer = (cle) => onChange(sources.includes(cle) ? sources.filter((x) => x !== cle) : [...sources, cle]);
-  const phrase = sources.length ? `L'${nom} ne lira que ${sources.length > 1 ? `ces ${sources.length} sources` : "cette source"}.` : `Auto : ${nom} choisit lui-même où chercher. Cochez des sources pour l'en tenir là.`;
+  const phrase = sources.length ? `${avecArticle(nom)} ne lira que ${sources.length > 1 ? `ces ${sources.length} sources` : "cette source"}.` : `Auto : ${nom} choisit lui-même où chercher. Cochez des sources pour l'en tenir là.`;
   return (
     <div className={`flex flex-col items-center gap-3 ${className}`}>
       <AnimatePresence mode="wait" initial={false}>
@@ -89,7 +89,7 @@ export function BoutonSources({ sources, onOuvrir, ouvert }) {
   const libelle = !sources.length ? "Auto" : sources.length === 1 ? sourceDe(sources[0]).nom : String(sources.length);
   return (
     <button type="button" onClick={onOuvrir} aria-expanded={ouvert}
-      title={sources.length ? `L'${nom} ne lira que : ${sources.map((c) => sourceDe(c).nom).join(", ")}` : `L'${nom} choisit lui-même ses sources ; un clic pour les choisir`}
+      title={sources.length ? `${avecArticle(nom)} ne lira que : ${sources.map((c) => sourceDe(c).nom).join(", ")}` : `${avecArticle(nom)} choisit lui-même ses sources ; un clic pour les choisir`}
       aria-label={`Sources : ${libelle}`}
       className={`grid h-8 w-8 flex-none place-items-center rounded-full transition-colors hover:bg-barre-relief ${sources.length ? "text-menthe" : "text-craie"}`}
       style={{ background: "transparent" }}>

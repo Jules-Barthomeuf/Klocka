@@ -104,6 +104,7 @@ const PlancheFicheClient = lazy(() => import('@/pages/PlancheFicheClient'));
 const PlancheFondFiche = lazy(() => import('@/pages/PlancheFondFiche'));
 const PlancheMomentsForts = lazy(() => import('@/pages/PlancheMomentsForts'));
 const Brief = lazy(() => import('@/pages/Brief'));
+const LimitesKlock = lazy(() => import('@/pages/LimitesKlock'));
 const PlancheTransactions = lazy(() => import('@/pages/PlancheTransactions'));
 const PlanchePriorites = lazy(() => import('@/pages/PlanchePriorites'));
 const PlancheEntonnoir = lazy(() => import('@/pages/PlancheEntonnoir'));
@@ -114,6 +115,7 @@ const PlancheFiche = lazy(() => import('@/pages/PlancheFiche'));
 const PlancheCalendrier = lazy(() => import('@/pages/PlancheCalendrier'));
 const PlancheDossier = lazy(() => import('@/pages/PlancheDossier'));
 const PlancheProjet = lazy(() => import('@/pages/PlancheProjet'));
+const PrototypeProjet = lazy(() => import('@/pages/PrototypeProjet'));
 const PlancheChoix = lazy(() => import('@/pages/PlancheChoix'));
 const PlancheContexteClient = lazy(() => import('@/pages/PlancheContexteClient'));
 const AppelFenetre = lazy(() => import('@/pages/AppelFenetre'));
@@ -234,7 +236,7 @@ const PAGES_PUBLIQUES = {
 };
 
 // Les pages déclarées à la main, hors de pages.config.
-const PAGES_MANUELLES = { DashboardEquipe, Automatismes, AdminModeles, AdminAccesCrm, SauvegardeMonday, AdminPortail, AdminBrouillons, AdminBanque, Banque, Analyse, Monitoring, CoutsIA, SuiviAppels, SuiviExtension, VisioEssai, SuiviMandataires, SuiviActivite, MandataireTableauDeBord, SuiviTesteur, SuiviChat, AValider, SuiviHaka, SuiviReunion, SuiviCorrections, SuiviSimulateur, SuiviAeo, Statistiques, PlancheCarte, PlancheVacance, PlancheRichesse, PlancheCashFlow, PlancheTableau, PlancheCartes, PlancheVisio, PlancheRelances, PlancheRelancesUne, PlancheRelation, PlancheRelationLayout, PlancheOngletsRelation, PlancheVueRelances, PlancheMailRelance, PlancheSuivis, PlancheClients, PlancheFicheClient, PlancheFondFiche, PlancheMomentsForts, PlancheTransactions, PlanchePriorites, PlancheEntonnoir, PlancheSuiviPieces, PlancheDataRoom, PlancheAutres, PlancheFiche, PlancheCalendrier, PlancheDossier, PlancheProjet, PlancheChoix, PlancheContexteClient, AppelFenetre, Appeler, Enregistrer, ProspectionMandataires, Jeux, Secrets, Notes, Formation, PlanPatrimoine, Semaine, Alexis, AdminPresentations, AdminModeleZone, Levres, Brief };
+const PAGES_MANUELLES = { DashboardEquipe, Automatismes, AdminModeles, AdminAccesCrm, SauvegardeMonday, AdminPortail, AdminBrouillons, AdminBanque, Banque, Analyse, Monitoring, CoutsIA, SuiviAppels, SuiviExtension, VisioEssai, SuiviMandataires, SuiviActivite, MandataireTableauDeBord, SuiviTesteur, SuiviChat, AValider, SuiviHaka, SuiviReunion, SuiviCorrections, SuiviSimulateur, SuiviAeo, Statistiques, PlancheCarte, PlancheVacance, PlancheRichesse, PlancheCashFlow, PlancheTableau, PlancheCartes, PlancheVisio, PlancheRelances, PlancheRelancesUne, PlancheRelation, PlancheRelationLayout, PlancheOngletsRelation, PlancheVueRelances, PlancheMailRelance, PlancheSuivis, PlancheClients, PlancheFicheClient, PlancheFondFiche, PlancheMomentsForts, PlancheTransactions, PlanchePriorites, PlancheEntonnoir, PlancheSuiviPieces, PlancheDataRoom, PlancheAutres, PlancheFiche, PlancheCalendrier, PlancheDossier, PlancheProjet, PrototypeProjet, PlancheChoix, PlancheContexteClient, AppelFenetre, Appeler, Enregistrer, ProspectionMandataires, Jeux, Secrets, Notes, Formation, PlanPatrimoine, Semaine, Alexis, AdminPresentations, AdminModeleZone, Levres, Brief, LimitesKlock };
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, isAuthenticated, navigateToLogin, checkAppState } = useAuth();

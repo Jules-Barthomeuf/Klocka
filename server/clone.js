@@ -53,7 +53,10 @@ export async function marquerFait(id) {
 /** Claude écrit sa proposition ; une remarque n'a qu'une proposition ouverte à la fois (la nouvelle remplace l'ancienne). */
 // `attente` (18 déc. 2026, Jules : « ça arrive longtemps après ») : posée par la veille dès qu'une remarque arrive, avant
 // que Claude l'ait lue ; la carte dit « je regarde », sans boutons ; la vraie proposition la remplace.
-export function proposer({ remarque_id = null, remarque = null, auteur = null, probleme, proposition, question = null, fichiers = [], attente = false } = {}) {
+// `autonome` (22 déc. 2026, Jules : « complètement autonome ; on le voit travailler, puis il dit c'est bon ») : Claude fait
+// la correction seul, dans les limites cochées par Jules (clone-limites.js) ; la carte montre l'étape en cours, puis
+// « C'est bon » une fois fait en local, sans boutons de choix. Ce qui sort des limites reste une question (a_valider).
+export function proposer({ remarque_id = null, remarque = null, auteur = null, probleme, proposition, question = null, fichiers = [], attente = false, autonome = false, etape = null } = {}) {
   if (attente) {
     if (remarque_id && Records.filter(PROPOSITIONS, { remarque_id }).length) return { ok: true, deja: true };
     return { ok: true, proposition: Records.create(PROPOSITIONS, { remarque_id, remarque: court(remarque, 600) || null, auteur: auteur || null, attente: true, etat: 'a_valider', le: new Date().toISOString(), reponse: null }) };
@@ -62,11 +65,13 @@ export function proposer({ remarque_id = null, remarque = null, auteur = null, p
   if (remarque_id) {
     for (const p of Records.filter(PROPOSITIONS, { remarque_id })) if (p.etat === 'a_valider') Records.update(PROPOSITIONS, p.id, { etat: 'abandon', remplacee_le: new Date().toISOString() });
   }
+  const maintenant = new Date().toISOString();
   const p = Records.create(PROPOSITIONS, {
     remarque_id, remarque: court(remarque, 600) || null, auteur: auteur || null,
     probleme: court(probleme, 1200), proposition: court(proposition, 2000), question: question ? court(question, 600) : null,
     fichiers: (Array.isArray(fichiers) ? fichiers : []).slice(0, 12).map((f) => court(f, 160)),
-    etat: 'a_valider', le: new Date().toISOString(), reponse: null,
+    etat: autonome ? 'en_cours' : 'a_valider', le: maintenant, reponse: null,
+    ...(autonome ? { autonome: true, en_cours_le: maintenant, etape: court(etape || 'Je lis la remarque et le code.', 300) } : {}),
   });
   return { ok: true, proposition: p };
 }
@@ -84,12 +89,13 @@ export function repondre(id, { decision, texte = '' } = {}, user) {
 }
 
 /** Claude avance une proposition (en cours, fait, en ligne…) et peut y laisser un mot. */
-export function avancer(id, { etat, note = null, lue = null } = {}) {
+export function avancer(id, { etat, note = null, lue = null, etape = null } = {}) {
   const p = Records.get(PROPOSITIONS, id);
   if (!p) return { ok: false, error: 'Proposition introuvable.' };
   const patch = {};
   if (etat) { if (!ETATS.includes(etat)) return { ok: false, error: 'État inconnu.' }; patch.etat = etat; patch[`${etat}_le`] = new Date().toISOString(); }
   if (note) patch.note = court(note, 1200);
+  if (etape) patch.etape = court(etape, 300);
   if (lue !== null) patch.lue_par_claude = !!lue;
   return { ok: true, proposition: Records.update(PROPOSITIONS, id, patch) };
 }
@@ -97,6 +103,24 @@ export function avancer(id, { etat, note = null, lue = null } = {}) {
 /** Les propositions, les plus récentes d'abord ; `ouvertes` : celles qui attendent Jules. */
 export function propositions({ ouvertes = false } = {}) {
   return Records.list(PROPOSITIONS).filter((p) => !ouvertes || p.etat === 'a_valider').sort((a, b) => String(b.le).localeCompare(String(a.le)));
+}
+
+/**
+ * Ce que la carte montre à Jules : les questions qui l'attendent, le travail autonome en cours (son étape), et ce qui est
+ * fait sans qu'il l'ait encore vu (« C'est bon »). Les questions d'abord, puis le plus récent.
+ */
+export function aMontrer() {
+  const rang = (p) => (p.etat === 'a_valider' ? 0 : p.etat === 'en_cours' ? 1 : 2);
+  return Records.list(PROPOSITIONS)
+    .filter((p) => p.etat === 'a_valider' || (p.autonome && (p.etat === 'en_cours' || (['fait', 'en_ligne'].includes(p.etat) && !p.vu_par_jules))))
+    .sort((a, b) => rang(a) - rang(b) || String(b.le).localeCompare(String(a.le)));
+}
+
+/** Jules a vu « C'est bon » : la carte ne le montre plus. */
+export function marquerVu(id) {
+  const p = Records.get(PROPOSITIONS, id);
+  if (!p) return { ok: false, error: 'Proposition introuvable.' };
+  return { ok: true, proposition: Records.update(PROPOSITIONS, id, { vu_par_jules: true, vu_le: new Date().toISOString() }) };
 }
 
 /** Les réponses de Jules que Claude n'a pas encore lues. */

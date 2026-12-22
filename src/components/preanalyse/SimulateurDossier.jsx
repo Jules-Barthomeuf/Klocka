@@ -174,6 +174,7 @@ export default function SimulateurDossier({ parametres: duLot, depuisAnalyse = n
 
   const values = { ...etat, prixBienNegocie: etat.prixBienNegocie, apport };
   const advanced = {
+    incentiveModifiable: true,
     loyerSoumisTVA: etat.loyerSoumisTVA, setLoyerSoumisTVA: (v) => maj("loyerSoumisTVA", v),
     chargesCoproRefacturables: etat.chargesCoproRefacturables, setChargesCoproRefacturables: (v) => maj("chargesCoproRefacturables", v),
     taxeFonciereRefacturable: etat.taxeFonciereRefacturable, setTaxeFonciereRefacturable: (v) => maj("taxeFonciereRefacturable", v),

@@ -6,13 +6,13 @@ Ce fichier existe pour qu'une session de travail connaisse l'usage réel avant d
 
 ## Qui travaille
 
-9 personnes, 6 657 pages ouvertes, 0 demandes à l'assistant, 21 actions exécutées.
+9 personnes, 6 652 pages ouvertes, 0 demandes à l'assistant, 21 actions exécutées.
 
 | Personne | Pages | IA | Actions | Vu le |
 | --- | ---: | ---: | ---: | --- |
-| jules.b@klocka.immo (équipe) | 5 010 | 0 | 16 | 22/12/2026 |
+| jules.b@klocka.immo (équipe) | 4 998 | 0 | 16 | 22/12/2026 |
 | admin.stress@test.local (équipe) | 970 | 0 | 2 | 19/12/2026 |
-| admin@klocka.local (équipe) | 352 | 0 | 2 | 22/12/2026 |
+| admin@klocka.local (équipe) | 359 | 0 | 2 | 22/12/2026 |
 | jules.btmf@gmail.com (équipe) | 143 | 0 | 0 | 19/12/2026 |
 | jules@test.local (équipe) | 82 | 0 | 0 | 18/12/2026 |
 | client.stress@test.local | 55 | 0 | 0 | 14/12/2026 |
@@ -24,31 +24,31 @@ Ce fichier existe pour qu'une session de travail connaisse l'usage réel avant d
 
 L'ordre est celui de l'usage, pas celui du menu. Une page en tête mérite le soin qu'on donne à ce qui sert tous les jours ; une page absente de cette liste n'est pas ouverte.
 
-- **Analyse** — 1 835 (28 %)
-- **Dashboard** — 834 (13 %)
-- **DashboardEquipe** — 792 (12 %)
-- **AdminProjets** — 667 (10 %)
-- **Prospection** — 354 (5 %)
-- **CrmTwenty** — 348 (5 %)
+- **Analyse** — 1 826 (27 %)
+- **Dashboard** — 831 (12 %)
+- **DashboardEquipe** — 805 (12 %)
+- **AdminProjets** — 663 (10 %)
+- **Prospection** — 350 (5 %)
+- **CrmTwenty** — 346 (5 %)
 - **Relances** — 224 (3 %)
 - **Productivite** — 185 (3 %)
 - **ProjetDetail** — 176 (3 %)
 - **SimulateurRentabilite** — 174 (3 %)
-- **Statistiques** — 109 (2 %)
-- **Personnalisation** — 83 (1 %)
-- Le reste, sous 1 % : Home, AdminSuggestions, CoutsIA, Monitoring, PlancheCrm, SuiviTransactions, Formation, PlancheCashFlow, SuiviAppels, Jeux, PlancheDossiers, AdminPresentations, Notes, Offres, Emailing, PlancheProjet, MemoireKlocka, MandataireProspection, PlancheRelances, SuiviSimulateur, MesProjets, MandataireBiens, PlancheJeux, MandataireClients, Tokimo, PlancheSuivis, PlancheFiche, PlancheAppel, PlancheEntonnoir, SuiviExtension, PlancheDossier, PlancheChronologie, Secrets, PlancheTransactions, Levres, KData, Ressources, AdminBanque, PlancheRelation, PlancheRelancesUne, Objectifs, AppelFenetre, Outils, PlancheRichesse, MesPresentations, PlancheVacance, PlanchePriorites, PlancheFicheClient, PlancheVisio, Appeler, MonCompte, Productivit%C3%A9, PlancheDataRoom, VisioEssai, Nouveautes, PlancheAttente, Assistant, PlancheRelationLayout, Semaine, Comparateur, AdminClients, PlancheCartesDeal, SuiviAeo, MandatsMandataires, Suggestions, Feedback, Producitivt%C3%A9, Enregistrer, PlancheMailRelance, PlancheOngletsRelation, ProspectionMandataires, PlancheKanban, Appels, PlancheTableau, KPatrimoine, Cerveau, PlancheVueRelances, PlancheContexteClient, PlancheChoix, PlancheMomentsForts, PlancheFondFiche, L%C3%A8vres, PlancheTransaction, PlancheDashboard, PlancheFicheClients, PlancheClients, planchevisio, planche-visio, PlancheCalendrier, AdminMandataires, PlancheImport, Parametres, AdminModeles, OffMarket, TokimoAdmin, PlancheAutres, PlancheSuiviPieces, PlancheCartes, Users, ALX, SuiviReunion, PlancheCarte
+- **Statistiques** — 100 (2 %)
+- **Personnalisation** — 87 (1 %)
+- Le reste, sous 1 % : Home, AdminSuggestions, CoutsIA, Monitoring, PlancheCrm, SuiviTransactions, Formation, PlancheCashFlow, SuiviAppels, Jeux, PlancheDossiers, AdminPresentations, Notes, Offres, Emailing, PlancheProjet, MemoireKlocka, MandataireProspection, PlancheRelances, SuiviSimulateur, MesProjets, MandataireBiens, PlancheJeux, MandataireClients, Tokimo, PlancheSuivis, PlancheFiche, PlancheAppel, PlancheEntonnoir, SuiviExtension, PlancheDossier, PlancheChronologie, Secrets, PlancheTransactions, Levres, KData, Ressources, AdminBanque, PlancheRelation, PlancheRelancesUne, Objectifs, AppelFenetre, Outils, PlancheRichesse, MesPresentations, PlancheVacance, Enregistrer, PlanchePriorites, PlancheFicheClient, PlancheVisio, Appeler, MonCompte, Productivit%C3%A9, PlancheDataRoom, VisioEssai, Nouveautes, PlancheAttente, Assistant, PlancheRelationLayout, Semaine, Comparateur, AdminClients, PlancheCartesDeal, SuiviAeo, MandatsMandataires, Suggestions, Feedback, Producitivt%C3%A9, Cerveau, PlancheMailRelance, PlancheOngletsRelation, ProspectionMandataires, PlancheKanban, Appels, PlancheTableau, KPatrimoine, PrototypeProjet, PlancheVueRelances, PlancheContexteClient, PlancheChoix, PlancheMomentsForts, PlancheFondFiche, L%C3%A8vres, PlancheTransaction, PlancheDashboard, PlancheFicheClients, PlancheClients, planchevisio, planche-visio, PlancheCalendrier, AdminMandataires, PlancheImport, Parametres, AdminModeles, OffMarket, TokimoAdmin, PlancheAutres, PlancheSuiviPieces, PlancheCartes, Users, ALX, SuiviReunion, PlancheCarte
 
 ## Ce que l'IA coûte
 
-17,18 € sur la période, 1 740 appels, 7 670 k jetons. 8 % part en tâche de fond, sans que personne clique. 48 % des jetons d'entrée sont servis par le cache, à un dixième du prix.
+16,47 € sur la période, 1 718 appels, 7 397 k jetons. 8 % part en tâche de fond, sans que personne clique. 49 % des jetons d'entrée sont servis par le cache, à un dixième du prix.
 
 | Geste | Prix courant | Volume | Total | Durée |
 | --- | ---: | ---: | ---: | ---: |
 | Chercher la page web de la personne appelée | 0,08 € par personne | 42 | 3,66 € | 22 s |
 | Demander quelque chose à l'assistant de l'extension | 0,03 € par demande | 42 | 3,46 € | 11 s |
-| Ranger une note sur les fiches | 0,02 € par note | 127 | 3,10 € | 4 s |
+| Ranger une note sur les fiches | 0,02 € par note | 108 | 2,44 € | 4 s |
 | Demander quelque chose à l'Assistant Klocka | 0,11 € par message | 17 | 1,25 € | 7 s |
-| Non attribué (fond) | 0,0072 € par appel | 42 | 1,22 € | — |
+| Non attribué (fond) | 0,0072 € par appel | 41 | 1,18 € | — |
 | Chercher la presse sur un dossier | 0,19 € par dossier | 6 | 1,16 € | 1 min |
 | Analyser une fiche commerciale | 0,01 € par fiche | 41 | 0,42 € | 5 s |
 | Trouver les liens du locataire | 0,06 € par dossier | 6 | 0,35 € | 20 s |
@@ -83,7 +83,7 @@ Pour qui : Jules 16 · Admin 4 · Nora 1.
 
 ## Ce qu'il faut en retenir
 
-- L'écran de travail, c'est **Analyse** : 28 % des pages ouvertes. Une régression y coûte plus cher qu'ailleurs.
+- L'écran de travail, c'est **Analyse** : 27 % des pages ouvertes. Une régression y coûte plus cher qu'ailleurs.
 - Le geste le plus cher est « chercher la page web de la personne appelée » à 0,08 € par personne : tout ce qui évite de le refaire vaut mieux qu'une optimisation de jetons.
 - 8 % de la dépense part sans personne devant l'écran : la veille et les tâches de fond se règlent, elles ne se surveillent pas.
 

@@ -478,6 +478,20 @@ export function commandeSansValeur(texte) {
   return { champ, brut };
 }
 
+// Un champ remis à zéro (22 déc. 2026, Jules : « enlève l'incentive Klocka et boum on voit directement ce que ça donne »).
+const VERBE_RETRAIT = /^(?:enleve|enlevez|enlever|retire|retirez|retirer|supprime|supprimez|supprimer|vire|virez) (?:moi )?/;
+
+/** Pure : { champ, brut } d'après « enlève l'incentive Klocka », sans nombre ; null sinon. Le champ passe à 0. */
+export function commandeRetrait(texte) {
+  const t = normaliser(texte).replace(AVANT, "").replace(POLITESSE, "").trim();
+  if (!VERBE_RETRAIT.test(`${t} `) || /\d/.test(t)) return null;
+  const brut = t.replace(VERBE_RETRAIT, "").trim();
+  if (!ARTICLE_CHAMP.test(`${brut} `)) return null;
+  const champ = brut.replace(ARTICLE_CHAMP, "").trim();
+  if (!champ || champ.split(" ").length > 5) return null;
+  return { champ, brut };
+}
+
 /** Pure : un nombre dit seul (« 50 000 € », « à 4,5 % »), pour le champ qu'on vient d'ouvrir ; null sinon. */
 export function nombreSeul(texte) {
   const m = String(texte || "").trim().replace(/[.!?…]+$/, "").match(/^(?:(?:à|a|euh|alors|mets|met|mais)\s+)?(-?\d[\d\s  .,]*)\s*(k€|k|mille|millions?|m€|€|euros?|%|pour\s?cents?|ans?|mois)?$/i);
@@ -539,6 +553,12 @@ export function aiguiller(phrase, { cibles = [], champs = [], compte = {}, depui
   const t = normaliser(brut);
   if (!t) return { ignorer: true };
   if (demandeAnnulation(brut)) return { code: [{ type: "annuler" }], famille: "annuler" };
+  // « Enlève l'incentive Klocka » : un champ de l'écran, au nom exact et seul, remis à zéro ; sinon la suite (Haiku).
+  const retrait = commandeRetrait(brut);
+  if (retrait) {
+    const c = champExact(retrait.champ, champs);
+    if (c) return { code: [{ type: "modifier_champ", id: c.id, valeur: 0 }], famille: "champ" };
+  }
   if (commenceParOrdre(brut)) {
     // Une tâche pour l'assistant (le Drive, une réponse) et la création d'un dossier : leurs phrases ont une forme fixe.
     if (missionDite(brut)) return { code: [{ type: "confier_a_l_assistant", texte: brut }], famille: "tache" };

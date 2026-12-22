@@ -92,6 +92,9 @@ export default function SimControlRail({ projects = [], selectedProjectId, onSel
         { key: "prixBienFAI", label: "Prix FAI", min: 50000, max: 2000000, step: 1000, unit: " €", disabled: projectLocked },
         { key: "surface", label: "Surface pondérée", min: 10, max: 500, step: 1, unit: " m²", disabled: projectLocked },
         // Plus de « Prix négocié FAI » ici (5 déc. 2026) : il est déjà dans les champs principaux, juste au-dessus.
+        // L'incentive Klocka, pour l'équipe seule (le simulateur d'un dossier, `advanced.incentiveModifiable`) : se règle
+        // ici, ou à la voix, Option tenue : « enlève l'incentive Klocka » (22 déc. 2026, Jules).
+        ...(advanced?.incentiveModifiable ? [{ key: "tauxIncentiveKlocka", label: "Incentive Klocka", min: 0, max: 30, step: 1, unit: "%" }] : []),
       ],
     },
     {

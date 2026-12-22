@@ -31,6 +31,8 @@ import { EnTeteOnglet, Carte } from "./Cartes";
 import { documentsParGroupe } from "@/lib/groupes-documents";
 import BienProjet from "./BienProjet";
 import LocataireProjet from "./LocataireProjet";
+import BandeauSynthese from "./BandeauSynthese";
+import { vueDe } from "@/lib/vue";
 import { quotePartAffichee } from "../../../server/quote-part.js";
 
 // Primitives partagées par les onglets, au registre de la maquette du 28
@@ -538,6 +540,10 @@ export default function ProjetContent({ project, isAdmin = false, showAsClient =
         ? "px-3 py-3"
         : sansBarreOnglets ? "pt-6 pb-[72px]" : "px-[clamp(20px,4vw,56px)] pt-7 pb-[72px] max-md:px-4"}>
         <div className="min-w-0">
+        {/* Le bandeau de synthèse, pour l'équipe seule (22 déc. 2026, Nora) : ni le client, ni le lien public, ni l'aperçu. */}
+        {!isPublic && !apercuOnglet && vueDe(moi) === "admin" && (modeEdition || (isAdmin && !showAsClient)) && (
+          <BandeauSynthese project={project} prix={prixBienFAI} loyer={loyerAnnuel} rendement={rendementLocatifNetCalcule} anneesBail={anneesRestantesBail} formatCurrency={formatCurrency} />
+        )}
         <Tabs value={ongletActif} onValueChange={(v) => { setOngletActif(v); onOngletChange?.(v); }} className="w-full">
           {/* L'éditeur en écran scindé a ses onglets soulignés dans son en-tête (18 oct. 2026) : ici, seul le simulateur reste, sous la photo. */}
           {/* L'éditeur prend la même barre que le projet en ligne (14 nov. 2026, Jules : « dans la création de projet, je
@@ -674,16 +680,21 @@ export default function ProjetContent({ project, isAdmin = false, showAsClient =
                   Jules : « ne mets pas les points, ne mets pas synthèse, juste le tableau »). */}
               {!avecAssemblees && (modeEdition || (cases?.copropriete || []).some((c) => c.valeur)
                 || Object.entries(project?.cases_forcees || {}).some(([cle, f]) => cle.startsWith("copropriete.") && f?.valeur)) && (
+              <>
               <Bloc id="copro-pv" titre="PV d'assemblée générale">
               <Carte className="mb-5 p-7 max-md:p-5">
                 <SectionLabel>PV d'assemblée générale</SectionLabel>
                 <TableauAG cases={cases?.copropriete} project={project} />
-                {/* Les impayés ne sont pas une résolution : ils restent une case. */}
-                <div className="mt-5">
-                  <BandesCases zone="copropriete" cases={(cases?.copropriete || []).filter((c) => c.id === "impayes_copro")} project={project} />
-                </div>
               </Carte>
               </Bloc>
+              {/* Les impayés ne sont pas une résolution : ils restent une case, dans leur propre bloc, qui se masque sans
+                  masquer le PV, et l'inverse (22 déc. 2026, Nora, validé par Jules). */}
+              {(modeEdition || (cases?.copropriete || []).some((c) => c.id === "impayes_copro" && c.valeur) || project?.cases_forcees?.["copropriete.impayes_copro"]?.valeur) && (
+              <Bloc id="copro-impayes" titre="Impayés de la copropriété" className="mb-5">
+                <BandesCases zone="copropriete" cases={(cases?.copropriete || []).filter((c) => c.id === "impayes_copro")} project={project} />
+              </Bloc>
+              )}
+              </>
               )}
 
               <Bloc id="copro-chiffres" titre="Chiffres de la copropriété">

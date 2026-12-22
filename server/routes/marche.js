@@ -176,6 +176,16 @@ export function monterMarche(app) {
     ok(res, lireCases(projet));
   }));
 
+  // L'historique des modifications d'un projet (22 déc. 2026, Nora) : l'équipe seule (server/historique-projet.js).
+  app.get('/api/projets/:id/historique', wrap(async (req, res) => {
+    const user = currentUser(req);
+    if (!user) return res.status(401).json({ error: 'Not authenticated' });
+    if (user.role !== 'admin') return res.status(403).json({ error: 'Accès refusé' });
+    if (!Records.get('Project', req.params.id)) return res.status(404).json({ error: 'Projet introuvable' });
+    const { historiqueDe } = await import('../historique-projet.js');
+    ok(res, { lignes: historiqueDe(req.params.id) });
+  }));
+
   app.get('/api/marche/alex/etat', wrap(async (req, res) => {
     const { etatRechercheMarche } = await import('../alex.js');
     const t = etatRechercheMarche(String(req.query.cle || ''));

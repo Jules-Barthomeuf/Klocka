@@ -1,5 +1,5 @@
 import React from "react";
-import { nf, InfoDot, infoDe } from "./SecteurChiffres";
+import { nf } from "./SecteurChiffres";
 import { useEdition, estMasque, ValeurEditable, ValeurForcee, TexteEditable, forcee, Bloc, dateIso } from "./EditionEnPlace";
 import { Carte, TitreCarte } from "./Cartes";
 import { dureeDepuis, dureeJusque, dateLongue, moisEntre } from "./durees";
@@ -7,9 +7,9 @@ import { friseDuProjet, arriveeDuLocataire } from "@/lib/frise-bail";
 import { lignesQuiExploite } from "@/lib/qui-exploite";
 import { useFicheLocataire } from "./LocataireLiensSociaux";
 
-// Le locataire : le bail en place (loyer, par mois, début et échéance du bail,
-// arrivée du locataire) avec l'anneau du bail restant à courir à sa droite, puis
-// qui exploite (le nom, le profil en texte libre, puis les faits de la société : FaitsSociete).
+// Le locataire : qui exploite (le nom, son arrivée, le profil en texte libre, puis
+// les faits de la société : FaitsSociete), les fiches de la société, puis l'anneau
+// du bail restant à courir, en petit. Le loyer et les dates sont dans l'Analyse du bail.
 //
 // Les cases sont toujours là, remplies ou non : on voit ce qu'il reste à
 // trouver. Chacune se retire de la page d'une croix, depuis le panneau ; la
@@ -71,35 +71,22 @@ const moisAnnee = (iso) => {
 /** Le profil en pastilles : « Indépendant, SARL · 2 associés » en devient deux. */
 export const pastillesProfil = (texte) => String(texte || "").split(/\s*[,;|\n]\s*/).map((p) => p.trim()).filter(Boolean);
 
-function Anneau({ part, texte, children = null, aGauche = false }) {
+// `petit` : en bas de l'onglet Locataire (22 déc. 2026), 120 px.
+function Anneau({ part, texte, children = null, aGauche = false, petit = false }) {
   const r = 46;
   const c = 2 * Math.PI * r;
   const visible = part == null ? 0 : part;
   return (
-    <div className={`relative w-[220px] h-[220px] max-md:w-[180px] max-md:h-[180px] ${aGauche ? "md:mx-0 mx-auto" : "mx-auto"}`}>
+    <div className={`relative flex-none ${petit ? "h-[120px] w-[120px]" : `w-[220px] h-[220px] max-md:w-[180px] max-md:h-[180px] ${aGauche ? "md:mx-0 mx-auto" : "mx-auto"}`}`}>
       <svg viewBox="0 0 110 110" className="w-full h-full -rotate-90">
         <circle cx="55" cy="55" r={r} fill="none" strokeWidth="5" className="stroke-relief" />
         <circle cx="55" cy="55" r={r} fill="none" strokeWidth="5" strokeLinecap="round" className="stroke-menthe transition-[stroke-dashoffset] duration-700"
           strokeDasharray={c} strokeDashoffset={c * (1 - visible)} />
       </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-6">
-        <div className={`text-[22px] max-md:text-[18px] font-medium leading-tight ${texte ? "text-encre" : "text-brume"}`} style={{ fontVariantNumeric: "tabular-nums" }}>{children || texte || "—"}</div>
-        <div className="text-[13px] text-ardoise mt-1.5">restant</div>
+      <div className={`absolute inset-0 flex flex-col items-center justify-center text-center ${petit ? "px-3" : "px-6"}`}>
+        <div className={`${petit ? "text-[15px]" : "text-[22px] max-md:text-[18px]"} font-medium leading-tight ${texte ? "text-encre" : "text-brume"}`} style={{ fontVariantNumeric: "tabular-nums" }}>{children || texte || "—"}</div>
+        <div className={`${petit ? "text-[11.5px] mt-1" : "text-[13px] mt-1.5"} text-ardoise`}>restant</div>
       </div>
-    </div>
-  );
-}
-
-// `champ` : le champ du projet que la case modifie au clic ; `force` : la
-// valeur forcée, pour ce qui se calcule (le loyer par mois).
-function Case({ valeur, label, info, champ = null, type = "number", force = null, cleInfo = null }) {
-  const texte = valeur || "—";
-  return (
-    <div>
-      <div className={`text-[32px] max-md:text-[21px] font-medium tracking-[-0.02em] leading-none max-md:leading-tight ${valeur ? "text-encre" : "text-brume"}`} style={{ fontVariantNumeric: "tabular-nums" }}>
-        {force ? <ValeurForcee cle={force}>{texte}</ValeurForcee> : <ValeurEditable champ={champ} type={type}>{texte}</ValeurEditable>}
-      </div>
-      <div className="text-[13px] text-ardoise mt-2.5 flex items-center gap-1.5">{label}<InfoDot texte={info} cle={cleInfo} /></div>
     </div>
   );
 }
@@ -134,32 +121,25 @@ export default function LocataireProjet({ project, friseLue = null, aDroite = nu
   const arrivee = arriveeDuLocataire(project, friseLue);
   const visible = (cle) => !estMasque(edition, cle);
   const loyer = Number(project.sim_loyer_initial_ht) || Number(project.loyer_annuel_ht) || 0;
-  const parMois = loyer > 0 ? Math.round(loyer / 12) : 0;
-  const parMoisTexte = forcee(project, "loc_par_mois") || (parMois > 0 ? `${nf.format(parMois)} €` : null);
   const restant = forcee(project, "loc_restant") || valeurs["loc.restant"];
-  // Le début du bail, quand le bail le dit (sa date, ou celle lue dans le bail) : pas l'arrivée du locataire, qui a sa case.
-  const frise = friseDuProjet(project, friseLue);
-  const debutBail = frise?.debutVient === "bail" ? dateLongue(frise.debut) : null;
   const { fiche, enLecture } = useFicheLocataire(project, siren, isPublic);
   const faits = visible("loc.profil") || visible("loc.nom") ? lignesQuiExploite(fiche, { loyerAnnuel: loyer }) : [];
 
-  // Deux colonnes : le loyer et ce qu'il fait par mois, puis le début et l'échéance du bail, puis l'arrivée du locataire.
-  // La durée du bail est à leur droite, dans la même carte (22 déc. 2026, demande de Nora, oui de Jules : « la durée du
-  // bail avec les dates de début et d'échéance du bail »).
-  const bail = [
-    visible("loc.loyer") && { valeur: valeurs["loc.loyer"], label: "Loyer annuel HT/HC", champ: "sim_loyer_initial_ht" },
-    visible("loc.loyer") && { valeur: parMoisTexte, label: "Soit par mois", force: "loc_par_mois" },
-    visible("loc.echeance") && { valeur: debutBail, label: "Début du bail", champ: "bail_date_debut", type: "date" },
-    visible("loc.echeance") && { valeur: valeurs["loc.echeance"], label: "Échéance du bail", champ: "echeance_bail", type: "date" },
-    visible("loc.depuis") && { valeur: moisAnnee(arrivee), label: "En place depuis", info: valeurs["loc.depuis"] ? `Soit ${valeurs["loc.depuis"]}.` : null, champ: "locataire_depuis", type: "date" },
-  ].filter(Boolean);
   const anneau = visible("loc.restant");
   const exploite = visible("loc.nom") || visible("loc.profil");
-  if (!bail.length && !anneau && !exploite && !aDroite && !entre) return null;
+  if (!anneau && !exploite && !aDroite && !entre) return null;
+  // L'arrivée du locataire, sous son nom (22 déc. 2026, demande de Nora, oui de Jules) : l'analyse du bail ne la dit pas.
+  const depuis = visible("loc.depuis") && (
+    <div className="mt-1 text-[14px] text-ardoise">
+      En place depuis <ValeurEditable champ="locataire_depuis" type="date">{moisAnnee(arrivee)?.toLowerCase() || "—"}</ValeurEditable>
+      {valeurs["loc.depuis"] ? ` · ${valeurs["loc.depuis"]}` : ""}
+    </div>
+  );
   const nom = visible("loc.nom") && (
     <div>
       <div className={`text-[26px] max-md:text-[20px] font-medium tracking-[-0.01em] leading-tight ${valeurs["loc.nom"] ? "text-encre" : "text-brume"}`}><ValeurEditable champ="nom_locataire" type="text">{valeurs["loc.nom"] || "—"}</ValeurEditable></div>
       <div className="text-[14px] text-ardoise mt-1.5">Nom du locataire</div>
+      {depuis}
     </div>
   );
   // Le profil en texte suivi, plus en pastilles (10 nov. 2026, Jules : « enlève le truc de bulles ») : une phrase coupée à
@@ -172,45 +152,36 @@ export default function LocataireProjet({ project, friseLue = null, aDroite = nu
     </div>
   );
 
-  // À gauche, le bail en place, puis une carte : qui exploite, et la durée du bail à sa droite ; à droite, en haut, la
-  // présence en ligne (26 nov. 2026, Jules : « durée du bail à droite de qui exploite, sur la même carte ; présence en
-  // ligne, tu peux remonter »).
+  // « Le bail en place » quitte l'onglet (22 déc. 2026, demande de Nora, oui de Jules : « déjà dit dans l'analyse du bail ;
+  // plus de place à la présentation du locataire ») : qui exploite d'abord, en grand, puis les fiches de la société
+  // (Pappers, BODACC), et la durée qui reste à courir tout en bas, en petit.
   return (
     <div className={`grid items-start gap-5 ${aDroite ? "lg:grid-cols-3" : ""}`}>
       <div className={`flex min-w-0 flex-col gap-5 ${aDroite ? "lg:col-span-2" : ""}`}>
-        {(bail.length > 0 || anneau) && (
-          <Bloc id="locataire-bail" titre="Le bail en place">
-          <Carte className="p-7 max-md:p-5">
-            <TitreCarte titre="Le bail en place" />
-            <div className={`grid gap-8 pt-6 ${bail.length && anneau ? "md:grid-cols-[minmax(0,1fr)_auto] md:gap-x-10" : ""}`}>
-              {bail.length > 0 && (
-                <div className="grid grid-cols-2 gap-x-10 max-md:gap-x-6 gap-y-8 max-md:gap-y-6">
-                  {/* Chaque chiffre se masque seul (26 nov. 2026, Jules : « juste le loyer annuel »). */}
-                  {bail.map((c) => { const id = `locataire-${c.champ || c.force}`; return <Bloc key={c.label} id={id} titre={c.label}><Case {...c} info={infoDe(project, id, c.info)} cleInfo={id} /></Bloc>; })}
-                </div>
-              )}
-              {anneau && (
-                <Bloc id="locataire-duree" titre="Durée du bail" className="flex min-w-0 flex-col gap-3">
-                  <div className="text-[13px] text-ardoise">Durée du bail · la part qui reste à courir</div>
-                  <Anneau aGauche part={partRestante(project, new Date(), friseLue)} texte={restant}><ValeurForcee cle="loc_restant" type="text">{restant || "—"}</ValeurForcee></Anneau>
-                </Bloc>
-              )}
-            </div>
-          </Carte>
-          </Bloc>
-        )}
-        {/* Entre le bail en place et qui exploite, les fiches de la société (Pappers, BODACC) (26 nov. 2026, Jules). */}
-        {entre}
-        {/* Qui exploite, seul dans sa carte depuis que la durée du bail a rejoint le bail en place (22 déc. 2026). */}
         {exploite && (
           <Bloc id="locataire-exploite-duree" titre="Qui exploite">
           <Carte className="p-7 max-md:p-5">
             <Bloc id="locataire-exploite" titre="Qui exploite" className="min-w-0">
               <div className="mb-4"><TitreCarte titre="Qui exploite" /></div>
               {nom}
+              {!visible("loc.nom") && depuis}
               {profil}
             </Bloc>
             <FaitsSociete lignes={faits} enLecture={enLecture} />
+          </Carte>
+          </Bloc>
+        )}
+        {entre}
+        {anneau && (
+          <Bloc id="locataire-duree" titre="Bail restant à courir">
+          <Carte className="p-6 max-md:p-5">
+            <div className="flex items-center gap-6">
+              <Anneau petit part={partRestante(project, new Date(), friseLue)} texte={restant}><ValeurForcee cle="loc_restant" type="text">{restant || "—"}</ValeurForcee></Anneau>
+              <div className="flex min-w-0 flex-col gap-1">
+                <TitreCarte titre="Bail restant à courir" />
+                {valeurs["loc.echeance"] && <span className="text-[14px] text-ardoise">Échéance le {valeurs["loc.echeance"]}</span>}
+              </div>
+            </div>
           </Carte>
           </Bloc>
         )}

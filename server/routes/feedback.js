@@ -55,6 +55,7 @@ export function monterFeedback(app) {
     const user = currentUser(req);
     if (!c.parLeClone(req) && !(user && estSuperAdmin(user) && !incarnePar(req))) return ok(res, { propositions: [] });
     if (req.query.reponses === '1') return ok(res, { propositions: c.reponsesNonLues() });
+    if (req.query.carte === '1') return ok(res, { propositions: c.aMontrer() });
     ok(res, { propositions: c.propositions({ ouvertes: req.query.ouvertes === '1' }) });
   }));
   app.post('/api/clone/propositions', wrap(async (req, res) => {
@@ -69,6 +70,26 @@ export function monterFeedback(app) {
     const r = (await C()).repondre(req.params.id, req.body || {}, user);
     if (!r.ok) return res.status(400).json({ error: r.error });
     ok(res, r);
+  }));
+  // Jules a vu « C'est bon » sur la carte (22 déc. 2026).
+  app.post('/api/clone/propositions/:id/vu', wrap(async (req, res) => {
+    const user = currentUser(req);
+    if (!user || !estSuperAdmin(user) || incarnePar(req)) return refuse(res);
+    const r = (await C()).marquerVu(req.params.id);
+    if (!r.ok) return res.status(404).json({ error: r.error });
+    ok(res, r);
+  }));
+  // Les limites de Klock (server/clone-limites.js, 22 déc. 2026) : lues par le clone et par Jules, cochées par Jules seul.
+  app.get('/api/clone/limites', wrap(async (req, res) => {
+    const c = await C();
+    const user = currentUser(req);
+    if (!c.parLeClone(req) && !(user && estSuperAdmin(user) && !incarnePar(req))) return refuse(res);
+    ok(res, (await import('../clone-limites.js')).limites());
+  }));
+  app.post('/api/clone/limites', wrap(async (req, res) => {
+    const user = currentUser(req);
+    if (!user || !estSuperAdmin(user) || incarnePar(req)) return refuse(res);
+    ok(res, (await import('../clone-limites.js')).cocher(req.body?.choix || {}, user));
   }));
   app.post('/api/clone/propositions/:id/avancer', wrap(async (req, res) => {
     const c = await C(); if (!c.parLeClone(req)) return refuse(res);

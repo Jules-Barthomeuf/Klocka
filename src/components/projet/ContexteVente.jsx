@@ -5,7 +5,7 @@ import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/avis";
 import { useDictee } from "@/lib/dictee";
 import { J, alpha } from "@/design/jetons";
-import BarreEcoute, { useAuraPosee } from "@/components/haka/BarreEcoute";
+import BarreEcoute from "@/components/haka/BarreEcoute";
 import { useEdition, Bloc } from "./EditionEnPlace";
 import { Carte } from "./Cartes";
 
@@ -117,7 +117,6 @@ function ZoneContexte({ url, initial, apercu = false, note = null, onGarde = nul
     onTexte: (t) => { if (!annulee.current) setTexte([avantDictee.current, t].filter(Boolean).join(" ")); },
     onFin: (t) => { if (!annulee.current) setTexte([avantDictee.current, t].filter(Boolean).join(" ")); },
   });
-  useAuraPosee(cadreAura, dictee.ecoute);
   const enregistrer = useMutation({
     mutationFn: (t) => base44.request("POST", url, { body: { texte: t } }),
     onSuccess: (r) => { garde.current = String(r?.texte ?? "").trim(); onGarde?.(garde.current); },
@@ -155,10 +154,9 @@ function ZoneContexte({ url, initial, apercu = false, note = null, onGarde = nul
       <h2 className="m-0 text-[20px] font-normal text-encre">Contexte de la vente</h2>
       {note && !apercu && <p className="-mt-1 m-0 text-[12.5px] text-brume">{note}</p>}
       {apercu ? (texte.trim() ? <TexteContexte texte={texte} /> : null) : (
-        <div ref={cadreAura} className={dictee.ecoute ? "relative isolate" : "relative"}>
-          {dictee.ecoute && <div className="k-aura-halo" aria-hidden />}
-          {dictee.ecoute && <div className="k-aura-horizon" aria-hidden />}
-          <div className={`${dictee.ecoute ? "k-aura-filet " : ""}k-saisie-chat k-verre-plein relative rounded-[16px] px-5 pb-3 pt-4 max-md:px-4`}>
+        <div ref={cadreAura} className="relative">
+          {/* Pas de lumière pendant la dictée, les ondes seules (22 déc. 2026, Jules). */}
+          <div className={`k-saisie-chat k-verre-plein relative rounded-[16px] px-5 pb-3 pt-4 max-md:px-4`}>
             <textarea ref={champ} value={texte} onChange={(e) => setTexte(e.target.value)} disabled={occupe}
               placeholder={dictee.ecoute ? "Je vous écoute…" : "Pourquoi le propriétaire vend, depuis quand, ce qu'un acheteur doit savoir… Dictez avec le micro ou écrivez."}
               aria-label="Le contexte de la vente"

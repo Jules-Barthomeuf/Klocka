@@ -134,6 +134,12 @@
       "libelle": "Vacance locative",
       "valeur": "0mois",
       "unite": "mois"
+    },
+    {
+      "id": "c15",
+      "libelle": "Incentive Klocka",
+      "valeur": "20%",
+      "unite": "%"
     }
   ],
   "phrases": [
@@ -594,6 +600,15 @@
       "dit": "Crée un nouveau dossier",
       "attendu": {
         "creer": ""
+      }
+    },
+    {
+      "dit": "Enlève l'incentive Klocka",
+      "attendu": {
+        "ecrire": {
+          "champ": "Incentive Klocka",
+          "valeur": 0
+        }
       }
     }
   ]

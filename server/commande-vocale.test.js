@@ -296,3 +296,10 @@ test("négation de l'ordre et dossier nommé (16 déc. 2026, Jules)", async () =
   assert.equal(dossierNomme('Mets le loyer du KFC à 9 000', ctx), null);
   assert.equal(dossierNomme('Paul pense que le loyer est à 11 000', ctx), null);
 });
+
+test('« enlève l’incentive Klocka » remet ce champ à zéro, sans IA ; sans champ à ce nom, rien en code (22 déc. 2026)', () => {
+  const champs = [{ id: 'c1', libelle: 'Incentive Klocka', valeur: '20%' }, { id: 'c2', libelle: 'Prix FAI', valeur: '300 000 €' }];
+  assert.deepEqual(aiguiller("Enlève l'incentive Klocka", { champs }).code, [{ type: 'modifier_champ', id: 'c1', valeur: 0 }]);
+  assert.deepEqual(aiguiller('retire l incentive', { champs }).code, [{ type: 'modifier_champ', id: 'c1', valeur: 0 }]);
+  assert.equal(aiguiller('supprime le dossier KFC', { champs }).code, undefined);
+});

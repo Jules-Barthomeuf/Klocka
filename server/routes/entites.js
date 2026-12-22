@@ -151,6 +151,8 @@ export function monterEntites(app) {
     // Les corrections de l'équipe sur un projet rentré, notées pour que la plateforme apprenne (13 nov. 2026, Jules) :
     // l'avant se lit avant d'écrire. Une note ratée n'empêche jamais l'enregistrement.
     const avantProjet = entity === 'Project' && user.role === 'admin' ? Records.get('Project', id) : null;
+    // L'historique (prix, loyer, apport, dates du bail) : tous les projets, quiconque les modifie (22 déc. 2026, Nora).
+    const avantHistorique = entity === 'Project' ? avantProjet || Records.get('Project', id) : null;
     // Une remarque du Feedback passée à « Fait » par l'équipe : son auteur en est prévenu dans l'app (feedback-reponses.js).
     const avantRemarque = entity === 'Suggestion' && user.role === 'admin' && 'statut' in patch ? Records.get('Suggestion', id) : null;
 
@@ -159,6 +161,9 @@ export function monterEntites(app) {
     if (!rec) return res.status(404).json({ error: 'Not found' });
     if (avantRemarque) {
       try { (await import('../feedback-reponses.js')).apresStatut(avantRemarque, rec, user); } catch (e) { console.warn('[feedback] fait :', e?.message || e); }
+    }
+    if (avantHistorique) {
+      try { (await import('../historique-projet.js')).noterHistorique(avantHistorique, patch, user.email); } catch (e) { console.warn('[historique] note impossible :', e?.message || e); }
     }
     if (avantProjet) {
       try { await (await import('../corrections-projet.js')).noterCorrections(avantProjet, patch, user.email); } catch (e) { console.warn('[corrections] note impossible :', e?.message || e); }

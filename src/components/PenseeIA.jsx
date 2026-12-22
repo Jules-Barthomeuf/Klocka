@@ -4,6 +4,7 @@ import { Klock } from "@/components/klock/Klock";
 import { useThemeApp } from "@/components/klock/FeedbackKlock";
 import { useAuthPeutEtre } from "@/lib/AuthContext";
 import { vueDe } from "@/lib/vue";
+import { useTailleKlock } from "@/lib/taille-klock";
 
 // Klock à la place de l'orbe pour l'équipe (22 déc. 2026, Jules : « je veux qu'il devienne notre Assistant IA ») : quand
 // l'orbe a la taille d'un avatar (le chat qui travaille, l'analyse qui lit), c'est Klock qui s'y met, avec le geste du
@@ -22,14 +23,17 @@ const GESTE = { searching: "loupe", solving: "bricole", composing: "note", liste
 //            128 en pratique) et c'est l'affichage qui grandit.
 //   texte  : le mot à côté, facultatif
 //   clair  : true sur fond clair (bouton blanc), sinon fond sombre
-export default function PenseeIA({ etat = "working", taille = 20, pixels = null, texte = null, clair = false, className = "" }) {
+//   commeLeCoin : Klock de la taille du Klock d'en bas à droite (réglée dans sa roue), pour la réflexion dans la
+//            conversation (22 déc. 2026, Jules : « de la même taille que Klock en bas à droite »).
+export default function PenseeIA({ etat = "working", taille = 20, pixels = null, texte = null, clair = false, className = "", commeLeCoin = false }) {
   const dessin = taille === 64 || pixels ? 64 : 20;
   const auth = useAuthPeutEtre();
   const theme = useThemeApp();
+  const [tailleCoin] = useTailleKlock();
   if (dessin === 64 && vueDe(auth?.user) === "admin") {
     return (
       <span className={`inline-flex items-center gap-2 align-middle ${className}`}>
-        <Klock action={GESTE[etat] || "ordi"} theme={theme} taille={pixels || 64} suitLaSouris={false} />
+        <Klock action={GESTE[etat] || "ordi"} theme={theme} taille={pixels || (commeLeCoin ? tailleCoin : 64)} suitLaSouris={false} />
         {texte && <span className="text-ardoise text-[12.5px]">{texte}</span>}
       </span>
     );

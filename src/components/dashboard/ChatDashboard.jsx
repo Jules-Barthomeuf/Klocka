@@ -30,7 +30,7 @@ import { sourceDe } from "@/lib/sources";
 import { avis, poser, toast } from "@/components/ui/avis";
 import { ArrowLeftRight, ArrowRight, ArrowUp, Bell, CalendarCheck, Check, ChevronDown, ChevronLeft, Copy, FileSignature, FileText, History, Lightbulb, Loader2, Mail, MessageCircle, Mic, Paperclip, Pencil, Phone, Plus, Search, Send, SlidersHorizontal, Sparkles, Square, Trash2, User, X, Volume2, VolumeX } from "lucide-react";
 import BoiteSaisie, { BoutonBarre } from "@/components/BoiteSaisie";
-import BarreEcoute, { useAuraPosee } from "@/components/haka/BarreEcoute";
+import BarreEcoute from "@/components/haka/BarreEcoute";
 import { useAjoutFichier } from "@/components/ui/ajout-fichier";
 import { ListeRelances } from "./RelancesEnAttente";
 import { SuggestionsMail } from "@/components/preanalyse/gabaritsMail";
@@ -2764,12 +2764,8 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
   useEffect(() => () => taire(), []);
 
   const cadreAura = useRef(null);
-  // La lumière de la dictée s'éteint dès l'envoi (ou l'arrêt), sans attendre la fin de la transcription.
-  // `sansAura` : aucune lumière, même pendant la dictée (le chat d'après l'appel, 14 nov. 2026, Jules : « plus d'effet »).
-  // Plus de lumière permanente autour de la saisie (3 déc. 2026, Jules, sur une capture : « enlève l'effet sur le chat ») :
-  // `lueur` ne l'allume plus ; elle ne reste que pendant la dictée, pour montrer que le micro écoute.
-  const aura = !sansAura && ecoute && !finalisation;
-  useAuraPosee(cadreAura, ecoute);
+  // Le cadre de la saisie : BarreEcoute y pose le niveau de la voix (--k-niveau). Plus aucune lumière pendant la dictée
+  // (22 déc. 2026, Jules : « juste mets les deux ondes, pas l'effet derrière le chat »).
 
   const corriger = (cle, valeur, unite) => {
     const v = valeur.trim();
@@ -2885,17 +2881,13 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
   // `saisieAssistant` (19 déc. 2026, Paul AI, Jules : « le style pur du chat, sans mode ») : la saisie de l'assistant (calme, 3 lignes), sans Lier ni dossier.
   const barre = (
         <>
-        {/* L'aura de la maquette de Jules (25 oct. 2026) : un halo flou qui tourne derrière la saisie, et un filet net sur
-            son bord, synchronisés (index.css, « k-aura »). Toujours pour le chat des fiches ; pour tous pendant la dictée,
-            où la lumière se pose sous le chat (l'horizon). Un message envoyé n'allume rien (25 oct. 2026, Jules). */}
-        <div ref={cadreAura} className={aura ? "relative isolate" : "contents"}>
-        {aura && <div className="k-aura-halo" aria-hidden />}
-        {aura && <div className="k-aura-horizon" aria-hidden />}
+        {/* Plus d'aura (halo, filet, horizon) pendant la dictée : les ondes seules (22 déc. 2026, Jules). */}
+        <div ref={cadreAura} className="contents">
         <div
           // Écrire se voit (26 oct. 2026, Jules : « on clique, on a rien ») : un clic n'importe où dans le cadre (hors boutons)
           // met le curseur dans le champ, et le cadre s'éclaire tant qu'on écrit.
           onMouseDown={(e) => { if (!e.target.closest("button, a, input, select, textarea, [role=menu], [role=listbox]")) { e.preventDefault(); champRef.current?.focus(); } }}
-          className={`${aura ? "k-aura-filet relative " : ""}k-saisie-chat ${lienNote || saisieAssistant ? "k-saisie-calme " : ""}cursor-text ${duCoin ? "rounded-[24px] border-0 bg-surface-pleine" : `rounded-[20px] border ${contour || "border-trait"} ${E.saisieTransparente ? "bg-transparent" : "bg-barre"}`} px-5 pb-3 pt-4 max-md:px-4 max-md:pt-4 ${(choixDossier || lierProjet) && !conversation ? "shadow-[0_18px_40px_rgb(0_0_0/0.18)]" : "shadow-[0_12px_32px_rgb(0_0_0/0.07)]"}`}
+          className={`k-saisie-chat ${lienNote || saisieAssistant ? "k-saisie-calme " : ""}cursor-text ${duCoin ? "rounded-[24px] border-0 bg-surface-pleine" : `rounded-[20px] border ${contour || "border-trait"} ${E.saisieTransparente ? "bg-transparent" : "bg-barre"}`} px-5 pb-3 pt-4 max-md:px-4 max-md:pt-4 ${(choixDossier || lierProjet) && !conversation ? "shadow-[0_18px_40px_rgb(0_0_0/0.18)]" : "shadow-[0_12px_32px_rgb(0_0_0/0.07)]"}`}
           style={glisse ? { boxShadow: `0 0 0 1px ${J["menthe"]}` } : undefined}
         >
           <textarea
@@ -3424,7 +3416,7 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
             <Brouillon b={brouillon} onChange={setBrouillon} onEnvoyer={() => envoyerMail.mutate()} onFermer={() => setBrouillon(null)} enCours={envoyerMail.isPending} messagerie={mandataire && !saBoite} de={saBoite} />
           )}
           {enCours && (
-            <PenseeIA etat={/lis la fiche/i.test(enCoursTexte) ? "searching" : "working"} taille={64} texte={enCoursTexte} />
+            <PenseeIA etat={/lis la fiche/i.test(enCoursTexte) ? "searching" : "working"} taille={64} commeLeCoin texte={enCoursTexte} />
           )}
           {enCours && texteVif && <p className="m-0 whitespace-pre-wrap text-[15px] leading-[1.65] text-encre">{texteVif}</p>}
           {suites.length > 0 && !enCours && (

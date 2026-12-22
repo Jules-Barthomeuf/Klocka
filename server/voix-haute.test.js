@@ -53,3 +53,12 @@ test('des réglages abîmés reviennent dans leurs bornes', () => {
   assert.equal(taillePropre('900'), 200);
   assert.equal(taillePropre('120'), 120);
 });
+
+test('Callirrhoe reçoit la réponse en morceaux de 600 caractères au plus, sans perdre un mot', async () => {
+  const { enMorceaux } = await import('../src/lib/voix-haute.js');
+  const phrases = enPhrases(`Bonjour. ${'Une phrase de taille moyenne pour Klock. '.repeat(40)}Fin.`);
+  const m = enMorceaux(phrases);
+  assert.ok(m.length > 1 && m.every((x) => x.length <= 600));
+  assert.equal(m.join(' '), phrases.join(' '));
+  assert.deepEqual(enMorceaux([]), []);
+});

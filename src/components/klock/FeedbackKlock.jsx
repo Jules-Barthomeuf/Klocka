@@ -18,6 +18,25 @@ import { useKlock } from "./klock-cerveau";
 const QUESTIONS_MAX = 2;
 const pageAvant = () => { try { return sessionStorage.getItem("klocka-page-avant-feedback"); } catch { return null; } };
 
+/**
+ * Une remarque rangée dans le Feedback, comme depuis la page. Aussi depuis la conversation de Klock (22 déc. 2026) : un
+ * message qui ressemble à un problème y part en un clic.
+ */
+export async function enregistrerRemarque({ texte, user, precisions = [], capture_url = null }) {
+  // Les précisions suivent la remarque dans son texte : l'équipe et le clone les lisent sans rien changer.
+  const suite = precisions.map((x) => `${x.question} ${x.reponse}`).join("\n");
+  await base44.entities.Suggestion.create({
+    contenu: suite ? `${texte.trim()}\n\n${suite}` : texte.trim(),
+    precisions,
+    capture_url,
+    page: pageAvant(),
+    via: "klock",
+    statut: "nouveau",
+    client_email: user?.email || "admin@klocka.fr",
+    client_name: user?.full_name || user?.email || "Admin Klocka",
+  });
+}
+
 // Le thème de l'app (attribut data-theme de <html>, posé par personnalisation.js), suivi s'il change.
 export function useThemeApp() {
   const lire = () => (document.documentElement.getAttribute("data-theme") === "clair" ? "clair" : "sombre");
@@ -88,18 +107,7 @@ export default function FeedbackKlock({ onEnvoye, compact = false }) {
     traite: async (t, p) => {
       let capture_url = null;
       if (capture) capture_url = (await base44.integrations.Core.UploadFile({ file: capture }))?.file_url || null;
-      // Les précisions suivent la remarque dans son texte : l'équipe et le clone les lisent sans rien changer.
-      const suite = p.map((x) => `${x.question} ${x.reponse}`).join("\n");
-      await base44.entities.Suggestion.create({
-        contenu: suite ? `${t.trim()}\n\n${suite}` : t.trim(),
-        precisions: p,
-        capture_url,
-        page: pageAvant(),
-        via: "klock",
-        statut: "nouveau",
-        client_email: user?.email || "admin@klocka.fr",
-        client_name: user?.full_name || user?.email || "Admin Klocka",
-      });
+      await enregistrerRemarque({ texte: t, user, precisions: p, capture_url });
     },
   };
 

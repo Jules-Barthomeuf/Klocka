@@ -9,6 +9,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useDictee, prechaufferDictee } from "@/lib/dictee";
 import { lireAVoixHaute, reglerVoix, taire, useVoixHaute, voixPossible } from "@/lib/voix-haute";
+import { ressembleAUnProbleme } from "@/lib/ressemble-probleme";
 import { demanderNotifications } from "@/lib/notifications";
 import SkillsChat from "@/components/dashboard/SkillsChat";
 import ChoixDossier from "@/components/haka/ChoixDossier";
@@ -1134,7 +1135,7 @@ function LigneDefilante({ actif, children }) {
   return <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:flex-none">{children}</div>;
 }
 
-export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAura = false, espace = "admin", onRecherche = null, onConversation = null, onHistorique = null, onOuvrirResultats = null, prospectionId = null, embarque = false, onMode = null, onReponse = null, avisACote = false, selectionAvis = null, onEffacerSelection = null, barreApercu = false, onTravail = null, contexte = null, onConversationId = null, sansBarreHaut = false, filVide = null, lireEcran = null, retour = null, cible = null, compact = false , libelleAccueil = null, sansSkills = false, choixDossier = false, lienNote = false, onDossier = null, placeholderAccueil = null, reglages = null, menusVersLeHaut = false, proprietaireId = null, contour = null, epure = false, sousSaisie = null, placeholderFil = null, dossierVenteId = null, marcheId = null, avantRetour = null, ouverture = null, onOuverture = null, reprendre = false, onReprise = null, enTeteFil = null, finBarre = null, finFil = null, repondre = null, annonce = null, debutFil = null, auDessusSaisie = null, propositions = null, lierProjet = false, avatar = null, saisieAssistant = false }) {
+export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAura = false, espace = "admin", onRecherche = null, onConversation = null, onHistorique = null, onOuvrirResultats = null, prospectionId = null, embarque = false, onMode = null, onReponse = null, avisACote = false, selectionAvis = null, onEffacerSelection = null, barreApercu = false, onTravail = null, contexte = null, onConversationId = null, sansBarreHaut = false, filVide = null, lireEcran = null, retour = null, cible = null, compact = false , libelleAccueil = null, sansSkills = false, choixDossier = false, lienNote = false, onDossier = null, placeholderAccueil = null, reglages = null, menusVersLeHaut = false, proprietaireId = null, contour = null, epure = false, sousSaisie = null, placeholderFil = null, dossierVenteId = null, marcheId = null, avantRetour = null, ouverture = null, onOuverture = null, reprendre = false, onReprise = null, enTeteFil = null, finBarre = null, finFil = null, repondre = null, annonce = null, debutFil = null, auDessusSaisie = null, propositions = null, lierProjet = false, avatar = null, saisieAssistant = false, signaler = null }) {
   const E = ESPACES[espace] || ESPACES.admin;
   // Le chat d'une fiche du mandataire garde ses conversations à elle (31 oct. 2026) ; depuis le 1er nov. 2026 (Jules : « un
   // fil par bien »), l'Avis de valeur et le Mandat d'un bien aussi : un seul fil, seul le moteur qui répond change.
@@ -2437,6 +2438,7 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
     sansCorrection.current = true;
     lancerRef.current(t);
   }, [aRelancer, enCours]);
+  const versLeChat = useRef(false); // « Non, c'est une question » : le message part au chat, sans repasser par `signaler`
   const lancer = (contenu, type = null) => {
     // Une compétence choisie se lance sans texte : sa phrase part, avec le dossier s'il y en a un.
     const parDefaut = reglagesRef.current?.competence ? `${reglagesRef.current.competence.nom}${dossierChoisi ? ` du dossier « ${dossierChoisi.titre} »` : ""}.` : "";
@@ -2466,6 +2468,29 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
       return;
     }
     if (ecoute || finalisation) { envoiFait.current = true; if (ecoute) arreter(); }
+    // `signaler` (la fenêtre de Klock, 22 déc. 2026, demande de Nora, oui de Jules : « un seul endroit pour parler à Klock et
+    // signaler un problème ») : un message qui ressemble à un problème de la plateforme ne part pas au modèle ; Klock
+    // propose de l'envoyer à l'équipe (le Feedback), et « Non, c'est une question » le laisse partir comme avant.
+    if (signaler && t && !jointes.length && !recapRef.current && !choixEnAttente.current && !versLeChat.current && ressembleAUnProbleme(t)) {
+      pousser({ role: "user", contenu: t });
+      pousser({ role: "assistant", contenu: "On dirait un problème sur la plateforme. Je l'envoie à l'équipe ?" });
+      setTexte("");
+      setSuites([
+        { cle: "signaler", libelle: "Oui, envoie-le", principal: true, faire: async () => {
+          setSuites([]);
+          try { await signaler(t); pousser({ role: "assistant", contenu: "C'est envoyé à l'équipe, merci. Tu verras sa réponse dans l'app." }); }
+          catch { pousser({ role: "assistant", contenu: "Je n'ai pas pu l'envoyer. Réessaie avec « Signaler », en haut de la fenêtre." }); }
+        } },
+        { cle: "question", libelle: "Non, c'est une question", faire: () => {
+          setSuites([]);
+          setFil((f) => f.slice(0, -2));
+          versLeChat.current = true;
+          lancerRef.current(t);
+        } },
+      ]);
+      return;
+    }
+    versLeChat.current = false;
     // La suite choisie en mots, après les suites proposées : elle repart avec la note d'origine.
     if (choixEnAttente.current && t && !jointes.length && !recapRef.current) {
       suivreChoix(t);
@@ -2984,7 +3009,10 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
               </div>
             )}
 
-            <div className="ml-auto flex items-center gap-1.5">
+            {/* Le Klock du coin a la saisie de « Signaler un problème » (22 déc. 2026, Jules : « le chat dans Parler à Klock, le
+                même que dans Signaler un problème ») : le « + », la voix et le micro à gauche, « Envoyer à Klock » à droite ;
+                ni Rappel ni Mode auto (on les dit à Klock). */}
+            <div className={duCoin ? "flex flex-1 items-center gap-1" : "ml-auto flex items-center gap-1.5"}>
               {/* Le bouton Récap de la saisie (27 nov. 2026) a laissé la place au raccourci « Préparer mon récap » (le même jour, Jules) ;
                   le mode, actif, se quitte par une nouvelle conversation. */}
               {/* Le mode : ce qu'on apporte. Sans mode, la boîte fait le tri. */}
@@ -2994,7 +3022,7 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
               {/* Sur l'Assistant, le « + » des sources est à droite des raccourcis (25 nov. 2026, Jules) : pas d'icône dans la saisie. */}
               {/* Rappel, à choisir avant d'écrire (2 déc. 2026, Jules : « un truc pour sélectionner Rappel, on écrit ce qu'on
                   veut ») : le texte va tel quel dans À faire. */}
-              {espace === "admin" && !epure && (
+              {espace === "admin" && !epure && !duCoin && (
                 <button type="button" onClick={() => { setMode((m) => (m === "rappel" ? null : "rappel")); champRef.current?.focus(); }} aria-pressed={mode === "rappel"}
                   title="Rappel : écrivez ce que vous voulez, ça va dans À faire"
                   className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[13.5px] transition-colors hover:bg-barre-relief"
@@ -3003,7 +3031,7 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
                 </button>
               )}
               {reglages?.onOuvrirSources && !reglages.sourcesSousRaccourcis && <BoutonSources sources={reglages.sources} ouvert={reglages.sourcesOuvert} onOuvrir={reglages.onOuvrirSources} />}
-              {!epure && !E.modesAGauche && !reglages && (
+              {!epure && !E.modesAGauche && !reglages && !duCoin && (
               <div className="relative">
                 <button
                   type="button"
@@ -3098,7 +3126,15 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
                 {finalisation ? <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.7} /> : <Mic className="h-4 w-4" strokeWidth={1.7} />}
               </button>}
 
-              {!(lienNote && modeRdv === "enregistrement" && rdv.etat !== "ecoute" && !enCours) && <button
+              {duCoin && <span className="flex-1" />}
+              {duCoin && (
+                // Toujours blanc, comme celui du feedback : vide, il ramène dans le champ.
+                <button type="button" onClick={() => (enCours ? controleur.current?.abort() : texte.trim() || jointes.length ? lancer() : champRef.current?.focus())}
+                  className="k-btn k-btn--principal !h-11 !rounded-full !px-5 !text-[14.5px] font-medium">
+                  {enCours ? "Arrêter" : "Envoyer à Klock"}
+                </button>
+              )}
+              {!duCoin && !(lienNote && modeRdv === "enregistrement" && rdv.etat !== "ecoute" && !enCours) && <button
                 type="button"
                 onClick={() => (enCours ? controleur.current?.abort() : lancer())}
                 disabled={!enCours && !texte.trim() && !jointes.length && !conversationWa && !reglages?.competence}
@@ -3335,7 +3371,8 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
         </div>
         </div>
 
-        <div className="mx-auto w-full max-w-[760px] flex-none pb-5 pt-3">
+        {/* Collée au fil dans le Klock du coin : Klock s'y tient debout, comme sur la carte du feedback (22 déc. 2026). */}
+        <div className={`mx-auto w-full max-w-[760px] flex-none pb-5 ${duCoin ? "pt-0" : "pt-3"}`}>
           {/* En bas de l'écran, ce qui accompagne la barre passe au-dessus d'elle. */}
           {sousBarre && <div className="mb-3 max-h-[30vh] overflow-y-auto [&>div]:mt-0">{sousBarre}</div>}
           {/* Les sources de Haka, ouvertes depuis la barre pendant une conversation. */}

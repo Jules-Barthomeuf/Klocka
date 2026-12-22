@@ -52,8 +52,10 @@ test("le menu de l'équipe : ses pages, sans Administration (14 nov. 2026) ; Aut
 test('une page sait son groupe : ce qui était Administration est sous Paramètres (14 nov. 2026)', async () => {
   const { groupeDe } = await import('../src/lib/menu.js');
   assert.equal(groupeDe('Agents'), null, 'Relations quitte le menu (6 nov. 2026)');
-  for (const page of ['Personnalisation', 'AdminModeles', 'Monitoring', 'SuiviAppels', 'Cerveau', 'Automatismes']) assert.equal(groupeDe(page).groupe, 'Paramètres', page);
-  assert.deepEqual(groupeDe('Monitoring').entrees.map((e) => e.label), ['Paramètres', 'Modèles', 'Suivi', 'Intelligence', 'Automatismes', 'Monday'], 'Monday : la sauvegarde (25 nov. 2026)');
+  for (const page of ['Personnalisation', 'AdminModeles', 'Monitoring', 'SuiviAppels', 'Automatismes']) assert.equal(groupeDe(page).groupe, 'Paramètres', page);
+  // Intelligence retirée le 22 déc. 2026 (Jules : « ça sert à rien »).
+  assert.deepEqual(groupeDe('Monitoring').entrees.map((e) => e.label), ['Paramètres', 'Modèles', 'Suivi', 'Automatismes', 'Monday'], 'Monday : la sauvegarde (25 nov. 2026)');
+  assert.equal(groupeDe('Cerveau'), null);
   assert.equal(groupeDe('Dashboard'), null);
 });
 

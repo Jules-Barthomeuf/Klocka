@@ -27,8 +27,8 @@ export const ENTREES_ADMIN = [
   // Statistiques (20 nov. 2026, Jules : « ajoute un menu Statistiques ») : les fiches reçues, global et par analyste.
   { cle: "Statistiques", label: "Statistiques" },
   { cle: "SuiviActivite", label: "Tableau de bord" },
-  // L'Intelligence (14 oct. 2026) : ce qui a été dit, décidé, promis ; les faits à valider.
-  { cle: "Cerveau", label: "Intelligence" },
+  // L'Intelligence (14 oct. 2026) retirée du menu le 22 déc. 2026 (Jules : « Intelligence, ça sert à rien, enlève ») ;
+  // la page et ce qu'elle garde restent (src/pages/Intelligence.jsx, server/layer), à l'adresse /Cerveau.
   { cle: "AdminSuggestions", label: "Feedback" },
   { cle: "SimulateurRentabilite", label: "Simulateur" },
   { cle: "Vision", label: "Vision" },
@@ -186,7 +186,7 @@ export const GROUPE_PARAMETRES = { groupe: "Paramètres", cle: "Parametres", lab
   { cle: "Personnalisation", label: "Paramètres" },
   { cle: "AdminModeles", label: "Modèles" },
   { cle: "Monitoring", label: "Suivi", aussi: ["SuiviHaka", "CoutsIA", "Statistiques", "SuiviAppels", "SuiviMandataires", "SuiviTesteur", "SuiviChat"] },
-  { cle: "Cerveau", label: "Intelligence" },
+  // Intelligence retirée des onglets le 22 déc. 2026 (Jules : « ça sert à rien, enlève ») : rien n'est effacé.
   { cle: "Automatismes", label: "Automatismes" },
   // La sauvegarde de Monday (25 nov. 2026, Jules : « pour couper Monday une fois pour toutes ») : chaque tableau gardé.
   { cle: "SauvegardeMonday", label: "Monday" },

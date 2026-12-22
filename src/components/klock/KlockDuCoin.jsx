@@ -1,8 +1,9 @@
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { Plus, Settings, X } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Klock } from "./Klock";
-import FeedbackKlock, { useThemeApp } from "./FeedbackKlock";
+import { Klock, KlockBulle } from "./Klock";
+import FeedbackKlock, { enregistrerRemarque, useThemeApp } from "./FeedbackKlock";
+import { useUser } from "@/components/providers/UserProvider";
 import ReglagesKlock from "./ReglagesKlock";
 import { useTailleKlock } from "@/lib/taille-klock";
 
@@ -20,13 +21,16 @@ const ChatDashboard = lazy(() => import("@/components/dashboard/ChatDashboard"))
 // Tout passe en douceur (même jour, Jules : « soft et doux ») : la fenêtre s'ouvre et se ferme en fondu, une partie
 // s'efface pendant que l'autre arrive, et la hauteur suit (`k-coin`, `k-coin-partie` dans index.css).
 //
+// Un seul endroit (22 déc. 2026, demande de Nora, oui de Jules : « que ce soit un endroit, réunis les deux trucs ») :
+// plus d'onglets, on écrit à Klock. Un message qui ressemble à un problème, Klock propose de l'envoyer à l'équipe
+// (`signaler` du chat) ; le petit bouton « Signaler », en haut, garde le Feedback complet (capture, précisions).
+//
 // Le survol ouvre, et la souris qui s'en va referme, sauf si l'on a commencé : un clic, une touche, ou du texte, et la
 // fenêtre reste jusqu'à la croix, Échap ou un clic à côté. Fermée, elle reste montée : la conversation et le texte en
 // cours sont gardés, de page en page.
 
 const GRACE_MS = 300;
-const VUES = [["parler", "Parler à Klock"], ["signaler", "Signaler un problème"]];
-const ENTETE = 50; // les onglets et les filets de la fenêtre
+const ENTETE = 50; // l'en-tête et les filets de la fenêtre
 
 /** Une partie de la fenêtre : toujours posée au même endroit, visible ou effacée. `onHauteur` : sa hauteur naturelle. */
 function Partie({ active, hauteur, onHauteur, className = "", children }) {
@@ -44,19 +48,27 @@ function Partie({ active, hauteur, onHauteur, className = "", children }) {
   );
 }
 
-/** « Parler à Klock » tant que la conversation est vide : sa phrase, et Klock dessous, posé sur la saisie comme dans
- *  « Signaler un problème » (22 déc. 2026, Jules : « là je veux qu'on ait la petite Klock aussi »). */
+/** « Parler à Klock » tant que la conversation est vide, au dessin de « Signaler un problème » (22 déc. 2026, Jules) : sa
+ *  phrase dans la bulle, et Klock debout sur la saisie (même taille, ses pieds passent derrière la carte). */
 function KlockQuiAttend({ theme, actif }) {
   return (
-    <div className="flex h-full flex-col items-center justify-end gap-3 px-6 text-center">
-      <p className="m-0 max-w-[30ch] text-[19px] font-medium tracking-[-0.01em] text-encre">Dis-moi ce qu'il te faut, à l'écrit ou au micro.</p>
-      <Klock action="pret" theme={theme} taille={150} suitLaSouris={actif} />
+    // `overflow-hidden` : le bas de Klock est coupé au ras de la saisie (ses pieds « derrière » la carte), sans faire défiler.
+    <div className="flex h-full flex-col items-center justify-end overflow-hidden">
+      <KlockBulle mot="Dis-moi ce qu'il te faut, à l'écrit ou au micro." theme={theme} />
+      <div style={{ margin: "8px 0 -21px" }}>
+        <Klock action="pret" theme={theme} taille={170} suitLaSouris={actif} />
+      </div>
     </div>
   );
 }
 
 export default function KlockDuCoin() {
   const qc = useQueryClient();
+  const user = useUser();
+  const signaler = useCallback(async (texte) => {
+    await enregistrerRemarque({ texte, user });
+    qc.invalidateQueries({ queryKey: ["all-suggestions"] });
+  }, [user, qc]);
   const theme = useThemeApp();
   const [taille] = useTailleKlock();
   const [ouvert, setOuvert] = useState(false);
@@ -128,13 +140,12 @@ export default function KlockDuCoin() {
           style={{ height: vue === "parler" ? hauteurParler : `min(${hauteurs[vue] + ENTETE}px, ${hauteurMax})` }}
         >
           <div className="flex flex-none items-stretch gap-6 border-b border-trait pl-5 pr-3">
-            <div role="tablist" aria-label="Klock" className="mr-auto flex gap-6">
-              {VUES.map(([cle, mot]) => (
-                <button key={cle} type="button" role="tab" aria-selected={onglet === cle} onClick={() => choisir(cle)} style={{ background: "transparent" }}
-                  className={`-mb-px h-12 border-b-2 px-0.5 text-[15px] transition-colors duration-300 ${onglet === cle ? "border-encre text-encre" : "border-transparent text-ardoise hover:text-encre"}`}>{mot}</button>
-              ))}
-            </div>
+            <span className="mr-auto flex h-12 items-center text-[15px] text-encre">{onglet === "signaler" ? "Signaler un problème" : "Klock"}</span>
             <div className="flex items-center gap-0.5">
+              <button type="button" onClick={() => choisir(onglet === "signaler" ? "parler" : "signaler")} title={onglet === "signaler" ? "Revenir à la conversation" : "Signaler un problème, avec une capture"}
+                className="mr-1 h-8 rounded-full border border-trait px-3 text-[13px] text-ardoise transition-colors hover:border-bord-vif hover:text-encre" style={{ background: "transparent" }}>
+                {onglet === "signaler" ? "Revenir" : "Signaler"}
+              </button>
               {onglet === "parler" && (
                 <button type="button" onClick={() => { setRoue(false); setConversation((n) => n + 1); }} aria-label="Nouvelle conversation" title="Nouvelle conversation" className={ROND} style={{ background: "transparent" }}>
                   <Plus className="h-4 w-4" />
@@ -154,7 +165,7 @@ export default function KlockDuCoin() {
           <div className="relative min-h-0 flex-1">
             <Partie active={vue === "parler"} hauteur={`calc(${hauteurParler} - ${ENTETE}px)`} className="px-5">
               <Suspense fallback={<p className="m-0 pt-6 text-[14px] text-ardoise">Klock arrive…</p>}>
-                <ChatDashboard key={conversation} espace="admin" cible="coin" compact sansBarreHaut sansSkills filVide={<KlockQuiAttend theme={theme} actif={ouvert && vue === "parler"} />} />
+                <ChatDashboard key={conversation} espace="admin" cible="coin" compact sansBarreHaut sansSkills signaler={signaler} filVide={<KlockQuiAttend theme={theme} actif={ouvert && vue === "parler"} />} />
               </Suspense>
             </Partie>
             <Partie active={vue === "signaler"} hauteur={partieMax} onHauteur={mesurerSignaler}>

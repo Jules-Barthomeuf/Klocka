@@ -8,8 +8,19 @@ import { decouperLiens } from "./liens-message.js";
 
 // Quelle voix, à quelle vitesse et à quelle hauteur : chacun le choisit dans les Réglages du Klock du coin (ReglagesKlock).
 
+// Callirrhoe (22 déc. 2026, Jules : « Mets Callirrhoe stp et juste moins rapide ») : la voix de Klock par défaut, une voix
+// de Google que le serveur fait venir (server/voix-klock.js, payante au-delà du palier gratuit, accord de Jules). Réglage
+// `voix` vide = Callirrhoe ; une voix du navigateur se choisit encore dans les Réglages. Si Google ne répond pas (service
+// pas ouvert, mandataire, hors ligne), la voix du navigateur prend le relais et Callirrhoe n'est pas redemandée avant 10 min.
+// Les réglages passent en v2 : chacun repart sur Callirrhoe, la voix choisie la veille dans la v1 est oubliée.
+
 const CLE = "klocka.voix-klock.v1";
-const CLE_REGLAGES = "klocka.voix-klock.reglages.v1";
+const CLE_REGLAGES = "klocka.voix-klock.reglages.v2";
+export const CALLIRRHOE = { nom: "Callirrhoe", detail: "Voix Google" };
+// « Juste moins rapide » : le son de Google joue à 85 % de la vitesse réglée (× 1,05 au départ, donc × 0,9), sans changer sa hauteur.
+export const RALENTI_CALLIRRHOE = 0.85;
+const MORCEAU_MAX = 600;
+const PAUSE_GOOGLE_MS = 10 * 60e3;
 export const VOIX_DEPART = { voix: "", vitesse: 1.05, hauteur: 1 };
 export const VITESSE = { min: 0.7, max: 1.6, pas: 0.05 };
 export const HAUTEUR = { min: 0.5, max: 1.6, pas: 0.05 };
@@ -39,6 +50,17 @@ export function enPhrases(texte, max = LONGUEUR_MAX) {
       reste = reste.slice(ou).trim();
     }
     if (reste) sortie.push(reste);
+  }
+  return sortie;
+}
+
+/** Pure : les phrases réunies en morceaux d'au plus `max` caractères (un appel à Google par morceau). */
+export function enMorceaux(phrases, max = MORCEAU_MAX) {
+  const sortie = [];
+  for (const p of phrases || []) {
+    const dernier = sortie[sortie.length - 1];
+    if (dernier !== undefined && dernier.length + 1 + p.length <= max) sortie[sortie.length - 1] = `${dernier} ${p}`;
+    else sortie.push(p);
   }
   return sortie;
 }
@@ -79,7 +101,13 @@ export function voixRetenue(toutes, choix) {
 }
 
 const synthese = () => (typeof window === "undefined" ? null : window.speechSynthesis || null);
-export const voixPossible = () => !!synthese() && typeof window.SpeechSynthesisUtterance === "function";
+const navigateurParle = () => !!synthese() && typeof window.SpeechSynthesisUtterance === "function";
+const sonPossible = () => typeof window !== "undefined" && typeof window.Audio === "function";
+export const voixPossible = () => navigateurParle() || sonPossible();
+
+let googleEnPause = 0;
+let son = null; // le son de Callirrhoe qui joue
+const avecCallirrhoe = (r) => !r.voix && sonPossible() && Date.now() >= googleEnPause;
 
 const abonnes = new Set();
 const prevenir = () => abonnes.forEach((f) => f());
@@ -97,6 +125,7 @@ const estAllumee = () => {
 export function taire() {
   tour += 1;
   synthese()?.cancel();
+  if (son) { son.pause(); son = null; }
   if (enLecture !== null) { enLecture = null; prevenir(); }
 }
 
@@ -120,6 +149,46 @@ export function changerReglagesVoix(changement) {
   prevenir();
 }
 
+// Un morceau dit par Callirrhoe : le son MP3 en base64, demandé au serveur.
+const demanderSon = async (texte) => {
+  const { base44 } = await import("@/api/base44Client");
+  const r = await base44.request("POST", "/api/voix/klock", { body: { texte } });
+  if (!r?.audio) throw new Error("Pas de son.");
+  return r.audio;
+};
+
+// Joue un son ; rend faux s'il n'a pas pu partir.
+const jouerSon = (audio, vitesse, moi) => new Promise((resoudre) => {
+  if (moi !== tour) { resoudre(true); return; }
+  const s = new window.Audio(`data:audio/mpeg;base64,${audio}`);
+  s.preservesPitch = true;
+  s.defaultPlaybackRate = vitesse;
+  s.playbackRate = vitesse;
+  son = s;
+  let fini = false;
+  const fin = (v) => { if (!fini) { fini = true; if (son === s) son = null; resoudre(v); } };
+  s.onended = () => fin(true);
+  s.onpause = () => fin(true);
+  s.onerror = () => fin(false);
+  s.play().catch(() => fin(false));
+});
+
+// Rend faux si rien n'a pu être dit (la voix du navigateur prend alors le relais).
+async function lireCallirrhoe(phrases, vitesse, moi) {
+  const morceaux = enMorceaux(phrases);
+  let suivant = demanderSon(morceaux[0]);
+  for (let i = 0; i < morceaux.length; i += 1) {
+    let audio;
+    try { audio = await suivant; } catch { if (i === 0) googleEnPause = Date.now() + PAUSE_GOOGLE_MS; return i > 0; }
+    if (moi !== tour) return true;
+    if (i + 1 < morceaux.length) { suivant = demanderSon(morceaux[i + 1]); suivant.catch(() => {}); }
+    const parti = await jouerSon(audio, vitesse * RALENTI_CALLIRRHOE, moi);
+    if (moi !== tour) return true;
+    if (!parti) return i > 0;
+  }
+  return true;
+}
+
 /** Lit une réponse ; une nouvelle lecture remplace celle en cours. */
 export function lireAVoixHaute(contenu) {
   if (!voixPossible()) return;
@@ -127,11 +196,23 @@ export function lireAVoixHaute(contenu) {
   const phrases = enPhrases(texteALire(contenu));
   if (!phrases.length) return;
   const moi = tour;
-  const { voix, vitesse, hauteur } = lesReglages();
-  const choisie = voixRetenue(synthese().getVoices(), voix);
+  const reglagesEnCours = lesReglages();
   enLecture = contenu;
   prevenir();
   const finir = () => { if (moi === tour && enLecture !== null) { enLecture = null; prevenir(); } };
+  if (avecCallirrhoe(reglagesEnCours)) {
+    lireCallirrhoe(phrases, reglagesEnCours.vitesse, moi).then((dit) => {
+      if (moi !== tour) return;
+      if (dit) finir(); else lireNavigateur(phrases, reglagesEnCours, finir);
+    });
+    return;
+  }
+  lireNavigateur(phrases, reglagesEnCours, finir);
+}
+
+function lireNavigateur(phrases, { voix, vitesse, hauteur }, finir) {
+  if (!navigateurParle()) { finir(); return; }
+  const choisie = voixRetenue(synthese().getVoices(), voix);
   phrases.forEach((p, i) => {
     const u = new window.SpeechSynthesisUtterance(p);
     u.lang = choisie?.lang || "fr-FR";
@@ -166,5 +247,6 @@ const AUCUNE = [];
 export function useReglagesVoix() {
   const voix = useSyncExternalStore(abonnerListe, lireListe, () => AUCUNE);
   const choix = useSyncExternalStore(abonner, lesReglages, () => VOIX_DEPART);
-  return { voix, reglages: choix, retenue: voixPossible() ? voixRetenue(synthese().getVoices(), choix.voix) : null };
+  // `retenue` : la voix du navigateur choisie, ou null quand c'est Callirrhoe qui parle.
+  return { voix, reglages: choix, retenue: choix.voix && navigateurParle() ? voixRetenue(synthese().getVoices(), choix.voix) : null };
 }

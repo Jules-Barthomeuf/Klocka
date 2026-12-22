@@ -47,6 +47,25 @@ export function monterVoix(app) {
     ok(res, resultat);
   }));
 
+  // La voix de Klock, Callirrhoe (server/voix-klock.js) : l'équipe seule ; le mandataire garde la voix de son navigateur.
+  app.post('/api/voix/klock', wrap(async (req, res) => {
+    const user = currentUser(req);
+    if (!user) { res.status(401).json({ error: 'Connexion requise.' }); return; }
+    if (user.role !== 'admin') { res.status(403).json({ error: "Réservé à l'équipe." }); return; }
+    const { direAvecCallirrhoe, coutVoix, texteVoix, MODELE_TTS } = await import('../voix-klock.js');
+    const { mesurer, enregistrerUsage } = await import('../llm-couts.js');
+    try {
+      const { resultat } = await mesurer({ operation: 'voix de Klock', par: user.email || null }, async () => {
+        const r = await direAvecCallirrhoe(req.body?.texte);
+        if (r.nouveau) enregistrerUsage(MODELE_TTS, { cout_usd: coutVoix(texteVoix(req.body?.texte)) });
+        return r;
+      });
+      ok(res, { audio: resultat.audio });
+    } catch (e) {
+      res.status(e.status || 500).json({ error: e.message });
+    }
+  }));
+
   app.post('/api/voix/journal', wrap(async (req, res) => {
     const user = currentUser(req);
     if (!user) { res.status(401).json({ error: 'Connexion requise.' }); return; }

@@ -1,5 +1,5 @@
 import React from "react";
-import { FField, FInput } from "./FormField";
+import { FField, FInput, FTextarea } from "./FormField";
 import { CASES_LOCATAIRE, valeursLocataire } from "@/components/projet/LocataireProjet";
 
 // Les cases du locataire, en face de celles de la page.
@@ -12,7 +12,8 @@ import { CASES_LOCATAIRE, valeursLocataire } from "@/components/projet/Locataire
 const CHAMPS = {
   "loc.depuis": { champ: "locataire_depuis", type: "date", unite: "date d'entrée : la durée s'en déduit" },
   "loc.nom": { champ: "nom_locataire", type: "text", unite: "" },
-  "loc.profil": { champ: "profil_locataire", type: "text", unite: "ex : couple dans la quarantaine, enseigne nationale" },
+  // Un grand texte libre (22 déc. 2026, demande de Nora, oui de Jules) : on raconte le locataire au cas par cas.
+  "loc.profil": { champ: "profil_locataire", type: "texte", unite: "qui il est, son activité, ce qui le rend solide", large: true },
 };
 
 export default function LocataireCases({ formData, setFormData }) {
@@ -27,7 +28,7 @@ export default function LocataireCases({ formData, setFormData }) {
         const c = CHAMPS[cle];
         const cache = masques.includes(cle);
         return (
-          <div key={cle} className={`relative k-verre p-3.5 ${cache ? "opacity-50" : ""}`}>
+          <div key={cle} className={`relative k-verre p-3.5 ${c.large ? "col-span-2" : ""} ${cache ? "opacity-50" : ""}`}>
             {cache ? (
               <button type="button" onClick={() => montrer(cle)} className="absolute right-3 top-2.5 text-[11px] text-menthe hover:underline" style={{ background: "transparent" }}>
                 Remettre
@@ -45,12 +46,16 @@ export default function LocataireCases({ formData, setFormData }) {
               </button>
             )}
             <FField label={label} className="!border-0 !bg-transparent !p-0">
-              <FInput
-                type={c.type}
-                value={formData[c.champ] ?? ""}
-                onChange={(e) => setFormData({ ...formData, [c.champ]: e.target.value })}
-                className={c.type === "date" ? "[color-scheme:dark]" : ""}
-              />
+              {c.type === "texte" ? (
+                <FTextarea rows={5} value={formData[c.champ] ?? ""} onChange={(e) => setFormData({ ...formData, [c.champ]: e.target.value })} />
+              ) : (
+                <FInput
+                  type={c.type}
+                  value={formData[c.champ] ?? ""}
+                  onChange={(e) => setFormData({ ...formData, [c.champ]: e.target.value })}
+                  className={c.type === "date" ? "[color-scheme:dark]" : ""}
+                />
+              )}
             </FField>
             <div className="mt-1.5 text-[11px] text-brume">
               {c.unite}

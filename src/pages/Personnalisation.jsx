@@ -380,6 +380,8 @@ export default function Personnalisation() {
       {/* Mails : la boîte qui envoie, la signature (venue du Profil), puis les mails après un appel, repliés (25 nov. 2026). */}
       {section === "mails" && (
         <>
+          {/* En premier : la notification « On t'appelle ? Touche ici » du portable et ses heures (20 et 21 déc. 2026). */}
+          <HeuresAppels />
           {/* Sur deux colonnes (25 nov. 2026, Jules : « pas tout sur une seule colonne ») : la boîte et la signature côte à
               côte, puis les mails après un appel, la liste à gauche et l'éditeur à droite. */}
           <div className="grid items-start gap-8 lg:grid-cols-2">
@@ -388,8 +390,6 @@ export default function Personnalisation() {
             </Groupe>
             <SignatureMails email={user?.email} />
           </div>
-          {/* Les heures de la notification « Un appel ? Enregistre-le » sur le portable (20 déc. 2026). */}
-          <HeuresAppels />
           {/* Les coordonnées par SMS après un appel (9 déc. 2026). */}
           <CoordonneesSms />
           <MesMails />

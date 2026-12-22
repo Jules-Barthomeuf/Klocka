@@ -1,12 +1,13 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Mic, Square } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/avis";
 import HeuresAppels from "@/components/compte/HeuresAppels";
 
+// Depuis le 21 déc. 2026 (Jules), le tap sur la notification suffit : l'enregistrement démarre avec lui.
 // La télécommande du portable (20 déc. 2026, Jules : « quelqu'un les appelle ; ils disent Enregistrer, ça enregistre ; ils
-// mettent Terminer, et ça envoie direct »). Le tap sur la notification « Un appel ? Enregistre-le » ouvre cette page.
+// mettent Terminer, et ça envoie direct »). Le tap sur la notification « On t'appelle ? Touche ici » ouvre cette page.
 // « Enregistrer » lance l'enregistrement sur l'ordinateur (téléphone en haut-parleur) ; « Terminer » l'arrête, et la suite
 // (« C'était qui ? », la lecture, les actions) se fait sur l'ordinateur. Hors menu, sans la barre de l'application.
 // L'état vient du serveur (server/enregistrer-appel.js), relu toutes les secondes et demie tant que la page est ouverte.
@@ -27,6 +28,15 @@ export default function Enregistrer() {
     onSuccess: (r) => queryClient.setQueryData(["appel-distant"], r),
     onError: (e) => toast.error(e?.message || "Ça n'est pas parti."),
   });
+  // Venu de la notification (`?go=1`, 21 déc. 2026) : l'enregistrement part tout de suite. L'adresse est nettoyée aussitôt,
+  // pour qu'une page rouverte plus tard ne relance rien. Déjà lancé par le service worker : le serveur ne le refait pas.
+  const parti = useRef(false);
+  useEffect(() => {
+    if (parti.current || new URLSearchParams(window.location.search).get("go") !== "1") return;
+    parti.current = true;
+    window.history.replaceState(window.history.state, "", window.location.pathname);
+    geste.mutate("demarrer");
+  }, []);
   const e = q.data;
   const etat = e?.etat || "repos";
   const gros = "inline-flex h-40 w-40 flex-col items-center justify-center gap-2 rounded-full text-[17px] transition-transform active:scale-95 disabled:opacity-60";
@@ -49,7 +59,7 @@ export default function Enregistrer() {
         ) : etat === "demande" ? (
           <>
             <p className="m-0 max-w-[28ch] font-titre text-[24px] font-medium text-encre">J'attends ton ordinateur…</p>
-            <p className="m-0 max-w-[32ch] text-[14px] text-ardoise">{e.ordi_present ? "Il a reçu l'ordre, l'enregistrement démarre." : "Ouvre Klocka sur ton ordinateur : l'enregistrement démarre dès qu'elle est là."}</p>
+            <p className={`m-0 max-w-[32ch] text-[14px] ${e.message ? "text-alerte" : "text-ardoise"}`}>{e.message ? e.message : e.ordi_present ? "Il a reçu l'ordre, l'enregistrement démarre." : "Ouvre Klocka sur ton ordinateur : l'enregistrement démarre dès qu'elle est là."}</p>
             <button type="button" onClick={() => geste.mutate("terminer")} className="h-11 rounded-full px-5 text-[15px] text-craie" style={{ background: "transparent" }}>Annuler</button>
           </>
         ) : (

@@ -358,6 +358,21 @@ export function ResumeAvisGoogle({ avis, url = null }) {
   );
 }
 
+/** La fiche de la société du locataire : lue par le serveur, ou celle gardée pour le lien public. */
+export function useFicheLocataire(project, siren = null, isPublic = false) {
+  const liens = project?.liens_locataire || [];
+  const avecId = !!project?.id && project.id !== "apercu";
+  const sirenVu = siren || (liens.find((l) => /pappers\.fr/i.test(String(l?.url || "")))?.url.match(/(\d{9})(?!\d)/) || [])[1] || null;
+  const q = useQuery({
+    queryKey: ["societe-locataire", project?.id, sirenVu],
+    queryFn: () => base44.request("GET", `/api/projets/${project.id}/societe-locataire`),
+    enabled: !isPublic && avecId && !!sirenVu,
+    staleTime: 10 * 60_000,
+    retry: false,
+  });
+  return { sirenVu, fiche: isPublic ? project?.societe_locataire || null : q.data?.fiche || null, enLecture: !isPublic && q.isLoading && q.fetchStatus !== "idle" };
+}
+
 // `partie` : « fiches » (Pappers et BODACC, entre le bail en place et qui exploite) ou « reseaux » (le résumé des avis
 // Google, puis le site et les réseaux, dans la colonne de droite) (26 nov. 2026, Jules : « ça fait trop »).
 export default function LocataireLiensSociaux({ project, siren = null, isPublic = false, partie = "reseaux" }) {
@@ -367,15 +382,7 @@ export default function LocataireLiensSociaux({ project, siren = null, isPublic 
   const liens = project?.liens_locataire || [];
   // La fiche de la société : lue par le serveur, ou celle gardée pour le lien public. Elle remplace la ligne Pappers.
   const avecId = !!project?.id && project.id !== "apercu";
-  const sirenVu = siren || (liens.find((l) => /pappers\.fr/i.test(String(l?.url || "")))?.url.match(/(\d{9})(?!\d)/) || [])[1] || null;
-  const qSociete = useQuery({
-    queryKey: ["societe-locataire", project?.id, sirenVu],
-    queryFn: () => base44.request("GET", `/api/projets/${project.id}/societe-locataire`),
-    enabled: !isPublic && avecId && !!sirenVu,
-    staleTime: 10 * 60_000,
-    retry: false,
-  });
-  const fiche = isPublic ? project?.societe_locataire || null : qSociete.data?.fiche || null;
+  const { sirenVu, fiche } = useFicheLocataire(project, siren, isPublic);
   // L'aperçu Pappers est toujours là dès qu'on a un nom ou un SIREN, et fait la ligne Pappers : pas de pastille en double.
   const avecApercu = !!(sirenVu || String(project?.nom_locataire || "").trim());
   // Les pages trouvées d'office (une recherche par projet, gardée par le serveur) et les avis Google (le lien officiel de

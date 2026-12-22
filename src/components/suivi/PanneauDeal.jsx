@@ -106,9 +106,15 @@ export default function PanneauDeal({ carte, onFermer, onDetail }) {
   const perdus = suite?.perdus_par_nous || 0;
   const echeances = rang < 0 ? [] : echeancesDuContrat({ statut: carte.statut, e: carte.deal?.echeances, pret: suite?.suivi?.limite_pret, date_compromis: carte.date_compromis, date_acte: carte.date_acte }, aujourdhui());
   const gens = { client: liees?.client, agent: liees?.agent, personnes: suite?.suivi?.personnes || [] };
+  // Les mails du deal, cherchés dans les boîtes Gmail reliées à l'ouverture de l'Historique (server/mails-du-deal.js).
+  const adresses = [liees?.client?.email, liees?.agent?.email, ...gens.personnes.filter((p) => !p.retire).map((p) => p.email)].filter(Boolean).join(",");
+  const { data: mails, isLoading: mailsEnLecture } = useQuery({
+    queryKey: ["deal-mails", cle, adresses, carte.clients || "", carte.agent || ""], staleTime: 5 * 60_000, retry: false,
+    enabled: onglet === "historique" && !lecture,
+    queryFn: () => base44.request("GET", `${racine}/mails?${new URLSearchParams({ adresses, ...(carte.clients ? { client: carte.clients } : {}), ...(carte.agent ? { agent: carte.agent } : {}) })}`),
+  });
   return (
-    <aside aria-label={`Deal ${titre}`} className="k-entree relative flex h-full w-full flex-col overflow-hidden border-l border-encre/[0.06] text-encre"
-      style={{ background: "radial-gradient(ellipse 700px 420px at 50% -80px, rgb(var(--k-halo-rgb)) 0%, transparent 100%), rgb(var(--k-fond-rgb))" }}>
+    <aside aria-label={`Deal ${titre}`} className="k-entree k-deal-verre relative flex h-full w-full flex-col overflow-hidden border-l border-encre/[0.06] text-encre">
       <header className="flex items-center gap-3 px-6 pb-4 pt-6 max-md:px-4">
         <div className="min-w-0 flex-1 text-[26px] leading-[1.2] tracking-[-0.01em] [overflow-wrap:anywhere]" title={[carte.clients, carte.dossier || carte.bien].filter(Boolean).join(" · ")}>{titre}</div>
         <Rond mot="Tout le détail : champs du CRM, client, bien, agent" onClick={onDetail}><Maximize2 className="h-4 w-4" strokeWidth={1.8} /></Rond>
@@ -144,7 +150,7 @@ export default function PanneauDeal({ carte, onFermer, onDetail }) {
           {onglet === "promesses" && <Promesses carte={carte} suite={suite} echeances={echeances} gens={gens} signature={prenom(user?.full_name)} onPoser={poser} onChanger={changer} onRetirer={retirer} onEcheance={(k, date) => suivre({ echeances: { [k]: date } })} />}
           {onglet === "financement" && <Financement carte={carte} suivi={suite?.suivi} annonce={liees?.client?.sur ? liees.client.fonds_propres : null} onEcrire={suivre} />}
           {onglet === "personnes" && <Personnes carte={carte} suite={suite} liees={liees} lecture={lecture} onEcrire={suivre} onDetail={onDetail} />}
-          {onglet === "historique" && <Historique suite={suite} onNoter={(texte) => ecrire("POST", `${racine}/echanges`, { texte })} />}
+          {onglet === "historique" && <Historique suite={suite} mails={mails} mailsEnLecture={mailsEnLecture || lecture} onReconnecte={() => queryClient.invalidateQueries({ queryKey: ["deal-mails", cle] })} onNoter={(texte) => ecrire("POST", `${racine}/echanges`, { texte })} />}
         </div>
       </div>
     </aside>

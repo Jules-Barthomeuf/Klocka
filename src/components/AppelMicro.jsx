@@ -19,7 +19,7 @@ import EcranApresAppel from "@/components/prospection/EcranApresAppel";
 import SequenceActions from "@/components/prospection/SequenceActions";
 import ToutPrepare, { lignesDuRecu } from "@/components/prospection/ToutPrepare";
 import { ChaineEtapes, ChaineRepliee, useEtapesVives } from "@/components/prospection/ChaineEtapes";
-import { EVT_APPEL_MICRO, EVT_APPEL_MICRO_FIN, EVT_APPEL_MICRO_FINI, appelMicroEnAttente } from "@/lib/appel-micro";
+import { EVT_APPEL_MICRO, EVT_APPEL_MICRO_ECOUTE, EVT_APPEL_MICRO_FIN, EVT_APPEL_MICRO_FINI, appelMicroEnAttente } from "@/lib/appel-micro";
 import { SCENARIOS_RAPPEL } from "@/components/prospection/scenarios-rappel";
 
 // L'appel enregistré depuis le micro de l'assistant (2 déc. 2026, Jules : « je veux que ça fonctionne exactement comme le
@@ -157,6 +157,7 @@ export default function AppelMicro({ fenetre = false }) {
     try { f = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { if (n === seance.current) setMicroKo(true); return; }
     if (n !== seance.current) { f.getTracks().forEach((t) => t.stop()); return; }
     flux.current = f;
+    window.dispatchEvent(new CustomEvent(EVT_APPEL_MICRO_ECOUTE));
     const Ctx = window.AudioContext || window.webkitAudioContext;
     try { ctx.current = Ctx ? new Ctx() : null; } catch { ctx.current = null; }
     // Une fenêtre ouverte par l'extension n'a pas encore été touchée : le navigateur peut tenir le son en pause jusqu'au
@@ -203,7 +204,9 @@ export default function AppelMicro({ fenetre = false }) {
       m.ondataavailable = (e) => { if (e.data?.size) bouts.push(e.data); };
       m.onstop = async () => {
         if (r0.actif) tour();
-        if (!bouts.length || directOk.current) return;
+        // Le direct ne compte que si le son passe : un AudioContext tenu en pause par le navigateur (onglet jamais touché)
+        // ne lui envoie rien, et le morceau enregistré est alors le seul son de l'appel.
+        if (!bouts.length || (directOk.current && ctx.current?.state === "running")) return;
         const x = { i: morceaux.current.length, texte: null, wav: null, etat: "envoi" };
         morceaux.current.push(x); montrer();
         try { x.wav = await versWav(new Blob(bouts, { type: m.mimeType || "audio/webm" }), 16000); } catch { x.etat = "echec"; montrer(); return; }

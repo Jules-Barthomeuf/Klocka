@@ -632,7 +632,7 @@ export default function ProjetContent({ project, isAdmin = false, showAsClient =
                 title="Locataire"
               />
 
-              <LocataireProjet project={project} friseLue={cases?.frise}
+              <LocataireProjet project={project} friseLue={cases?.frise} siren={cases?.siren_locataire} isPublic={isPublic}
                 entre={<LocataireLiensSociaux partie="fiches" project={project} siren={cases?.siren_locataire} isPublic={isPublic} />}
                 aDroite={<LocataireLiensSociaux project={project} siren={cases?.siren_locataire} isPublic={isPublic} />} />
 

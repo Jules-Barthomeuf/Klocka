@@ -79,6 +79,19 @@ export function appelsDuClient(nom) {
     .map((a) => ({ id: a.id, le: a.le, par: a.par || null, source: a.source || null, duree_s: a.duree_s || null, resume: a.resume || null, transcription: a.transcription || a.resume_colle || null }));
 }
 
+/**
+ * Les appels avec l'agent d'un deal (22 déc. 2026, Jules : les appels enregistrés par la notification du portable, comme
+ * ceux du mode appel, se voient dans l'historique du deal), par son nom ; sans les essais, le plus récent d'abord.
+ */
+export function appelsDeLAgent(nom) {
+  const n = sansAccents(nom);
+  if (!n) return [];
+  const fiches = new Set(Records.list('AgentImmo').filter((f) => sansAccents(f.nom) === n).map((f) => f.id));
+  return Records.list('AppelAgent').filter((a) => !a.essai && !a.annule_le && a.le && (sansAccents(a.agent) === n || fiches.has(a.agent_id)))
+    .sort((a, b) => String(b.le).localeCompare(String(a.le))).slice(0, 20)
+    .map((a) => ({ id: a.id, le: a.le, par: a.par || null, sens: a.sens || null, duree_s: a.duree_s || null, resume: a.resume || null, transcription: a.transcription_gardee || a.transcription || null }));
+}
+
 /** Le dernier appel passé à l'agent d'un deal (mode appel de la Prospection), par son nom ; sans les essais. */
 export function dernierAppelAgent(nom) {
   const n = sansAccents(nom);
@@ -102,7 +115,7 @@ export function suiteDuDeal({ objet, id, client = null, agent = null, aujourdhui
   const suivi = Records.findBy('SuiviDeal', 'cle', cle);
   const vivants = (l) => (Array.isArray(l) ? l.filter((x) => !x.retire) : []);
   return {
-    cle, ouvertes, tenues, echanges: tous.slice(0, 20), appels, priorite: prioriteDe(promesses, aujourdhui),
+    cle, ouvertes, tenues, echanges: tous.slice(0, 20), appels, appels_agent: appelsDeLAgent(agent), priorite: prioriteDe(promesses, aujourdhui),
     perdus_par_nous: joursPerdusParNous(promesses, aujourdhui),
     dernier_echange: [tous[0]?.le || tous[0]?.created_date, appels[0]?.le].filter(Boolean).sort().pop() || null,
     contacts: derniersContacts({ echanges: tous, appels, agent: dernierAppelAgent(agent) }),

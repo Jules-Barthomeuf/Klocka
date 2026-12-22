@@ -1578,6 +1578,25 @@ html.k-cadre-crm:not([data-theme="clair"]) .k-fiche-crm { --k-fond-rgb: var(--k-
 /* L'entrée d'un onglet de la fiche d'un deal (21 déc. 2026, la maquette V9 de Jules). */
 @media (prefers-reduced-motion: no-preference) { .k-onglet-deal { animation: k-onglet-deal .28s cubic-bezier(.2, .7, .2, 1); } }
 @keyframes k-onglet-deal { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+/* La fiche d'un deal, transparente et un peu floutée (21 déc. 2026, Jules : « j'aime pas le fond ») : on voit la page
+   derrière. Sous 1024 px elle passe par-dessus le tableau : un voile plus dense, sinon les deux textes se mêlent. */
+.k-deal-verre { background: transparent; -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px); }
+/* Klock, dessous, ferait une tache floue : il s'efface tant que la fiche est là. */
+body:has(.k-deal-verre) .k-coin-zone { display: none !important; }
+@media (max-width: 1023px) { .k-deal-verre { background: rgb(var(--k-fond-rgb) / .72); } }
+/* La fenêtre du Klock du coin (21 déc. 2026, Jules : « soft et doux ») : elle s'ouvre et se ferme en fondu, sa hauteur
+   suit la partie montrée, et une partie s'efface pendant que l'autre arrive. Effacée, elle ne prend ni clic ni clavier. */
+.k-coin, .k-coin-partie { opacity: 0; visibility: hidden; pointer-events: none; }
+.k-coin { transform: translateY(14px) scale(.98); transform-origin: 100% 100%; }
+.k-coin-partie { transform: translateY(6px); }
+.k-coin[data-ouvert="true"] { opacity: 1; visibility: visible; pointer-events: auto; transform: none; }
+.k-coin[data-ouvert="true"] .k-coin-partie[data-active="true"] { opacity: 1; visibility: visible; pointer-events: auto; transform: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .k-coin { transition: opacity .32s ease, transform .42s cubic-bezier(.22, 1, .36, 1), visibility .32s, height .42s cubic-bezier(.22, 1, .36, 1); }
+  .k-coin-partie { transition: opacity .3s ease, transform .42s cubic-bezier(.22, 1, .36, 1), visibility .3s; }
+  @starting-style { .k-coin[data-ouvert="true"] { opacity: 0; transform: translateY(14px) scale(.98); } }
+  @starting-style { .k-coin[data-ouvert="true"] .k-coin-partie[data-active="true"] { opacity: 0; transform: translateY(6px); } }
+}
 /* Un volet de pièce ouvert à droite (26 nov. 2026, Jules : « on ne peut plus le fermer, il y a la tête du profil ») :
    la photo de profil et les pilules du coin s'effacent tant qu'il est là ; sa croix n'est jamais couverte. */
 body:has(.panneau-source, .k-volet-droit) .k-flottant-haut { display: none !important; }

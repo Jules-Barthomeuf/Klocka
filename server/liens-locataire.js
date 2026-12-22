@@ -138,6 +138,11 @@ export function ficheDeSociete(s, { libelleActivite = () => null, tranches = {} 
     effectif: tranches[s.effectif_societe] || null,
     dirigeants: (s.dirigeants || []).map((d) => d.nom).filter(Boolean).slice(0, 4),
     pappers: urlPappers(s.siren),
+    // Pour défendre le locataire dans « Qui exploite » (22 déc. 2026, Jules : « trop court, on ne peut pas le défendre ») :
+    // les qualités des dirigeants, le réseau d'établissements et les comptes publiés (les trois derniers exercices).
+    ...(s.dirigeants?.some((d) => d.qualite) ? { dirigeants_qualites: s.dirigeants.filter((d) => d.nom).slice(0, 4).map((d) => ({ nom: d.nom, qualite: d.qualite || null })) } : {}),
+    ...(s.etablissements_ouverts != null ? { etablissements_ouverts: s.etablissements_ouverts } : {}),
+    ...(s.comptes?.length ? { comptes: s.comptes.slice(0, 3).map((c) => ({ exercice: c.exercice, chiffre_affaires: c.chiffre_affaires ?? null, resultat_net: c.resultat_net ?? null })) } : {}),
   };
 }
 
@@ -150,16 +155,19 @@ async function outilsFiche() {
 /** La fiche gardée pour ce SIREN, sans appel (le lien public). */
 export async function ficheGardee(siren) {
   if (!/^\d{9}$/.test(String(siren || ''))) return null;
-  const g = Records.findBy(CACHE_SOCIETE, 'cle', `q:${siren}:leger`) || Records.findBy(CACHE_SOCIETE, 'cle', `q:${siren}`);
+  const g = Records.findBy(CACHE_SOCIETE, 'cle', `q:${siren}`) || Records.findBy(CACHE_SOCIETE, 'cle', `q:${siren}:leger`);
   return g?.societe ? ficheDeSociete(g.societe, await outilsFiche()) : null;
 }
 
-/** La fiche de la société du SIREN : l'annuaire, sinon l'INSEE. Rend { ok, fiche } ou { ok: false, error }. */
+/**
+ * La fiche de la société du SIREN : l'annuaire, sinon l'INSEE. Rend { ok, fiche } ou { ok: false, error }. La fiche
+ * entière depuis le 22 déc. 2026 (établissements et comptes : deux appels gratuits de plus, gardés comme le reste).
+ */
 export async function ficheSociete(siren) {
   if (!/^\d{9}$/.test(String(siren || ''))) return { ok: false, error: 'Pas de SIREN.' };
   const outils = await outilsFiche();
   const { societe, FORMES } = await import('./kzoning-societe.js');
-  const r = await societe({ siret: siren, leger: true }).catch((e) => ({ ok: false, error: e?.message || String(e) }));
+  const r = await societe({ siret: siren }).catch((e) => ({ ok: false, error: e?.message || String(e) }));
   if (r.ok && r.societe?.siren === siren) return { ok: true, fiche: ficheDeSociete(r.societe, outils) };
   try {
     const { uniteLegale, sireneConfigure } = await import('./insee-sirene.js');

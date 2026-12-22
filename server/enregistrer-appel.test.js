@@ -75,6 +75,30 @@ test('la télécommande : un ordre donné avant que l\'ordinateur écoute l\'att
   assert.equal(await E.attendreOrdre(u, 'z', { delai: 100 }), null);
 });
 
+test('la télécommande : l\'onglet qui attend qu\'on le regarde le dit au portable ; une demande périmée ne bloque pas', async () => {
+  E._remettre();
+  const u = { email: 'essai.attente@klocka.immo' };
+  const a = E.attendreOrdre(u, 'onglet-a', { delai: 500 });
+  E.demanderDemarrage(u);
+  await a;
+  E.rapportOrdinateur(u, { onglet: 'onglet-a', etat: 'attente', message: 'Clique sur l\'onglet Klocka.' });
+  let e = E.etatTelecommande(u);
+  assert.equal(e.etat, 'demande');
+  assert.equal(e.message, 'Clique sur l\'onglet Klocka.');
+  E.rapportOrdinateur(u, { onglet: 'onglet-a', etat: 'en_cours' });
+  e = E.etatTelecommande(u);
+  assert.deepEqual([e.etat, e.message], ['en_cours', null]);
+  // Une demande vieille de trois minutes, jamais prise : un nouveau tap repart.
+  E._remettre();
+  E.demanderDemarrage(u);
+  const vieux = Date.now;
+  Date.now = () => vieux() + 180_000;
+  try {
+    assert.equal(E.demanderDemarrage(u).etat, 'demande');
+    assert.equal((await E.attendreOrdre(u, 'onglet-b', { delai: 200 }))?.type, 'demarrer');
+  } finally { Date.now = vieux; }
+});
+
 test('la notification du début des heures : une fois par jour, seulement dans les heures, et qui reste affichée', async () => {
   E._remettre();
   const u = { email: 'paul.test@klocka.immo' };
@@ -88,7 +112,7 @@ test('la notification du début des heures : une fois par jour, seulement dans l
   await E.tour({ maintenant: LUNDI_10H, envoyer });
   assert.equal(envois.length, n, 'pas deux fois le même jour');
   const attente = P.appelEnAttente(u);
-  assert.equal(attente.url, '/Enregistrer');
+  assert.equal(attente.url, '/Enregistrer?go=1', 'un seul tap : l\'enregistrement part avec lui');
   assert.equal(attente.tag, 'klocka-enregistrer');
   assert.equal(attente.garder, true);
 });

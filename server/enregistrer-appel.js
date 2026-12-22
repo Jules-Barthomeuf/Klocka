@@ -3,7 +3,7 @@
 //
 // Le portable ne peut pas enregistrer un appel téléphonique (le micro est pris par l'appel) : la notification est une
 // télécommande. Au début des heures de bureau de la personne, une notification Klocka arrive sur ses portables reliés et
-// y reste ; un tap ouvre /Enregistrer ; « Enregistrer » lance l'écran d'appel au micro sur son ordinateur (AppelMicro,
+// y reste ; un tap ouvre /Enregistrer et lance tout de suite l'écran d'appel au micro sur son ordinateur (AppelMicro,
 // téléphone en haut-parleur, comme les appels de prospection) ; « Terminer » le ferme, et la suite (« C'était qui ? »,
 // la lecture, les actions, la validation) se fait sur l'ordinateur, comme après un appel du mode appel.
 //
@@ -112,7 +112,9 @@ function servir(email) {
 
 export function demanderDemarrage(user) {
   const e = etatDe(user?.email);
-  if (e.etat === 'en_cours' || e.etat === 'demande') return { ok: true, ...etatTelecommande(user) };
+  // Une demande restée deux minutes sans ordinateur ne bloque pas la suivante (22 déc. 2026).
+  const perimee = e.etat === 'demande' && Date.now() - e.depuis > 120_000;
+  if (e.etat === 'en_cours' || (e.etat === 'demande' && !perimee)) return { ok: true, ...etatTelecommande(user) };
   Object.assign(e, { etat: 'demande', depuis: Date.now(), onglet: null, message: null, ordre: { type: 'demarrer', pour: null, le: Date.now() } });
   servir(user.email);
   return { ok: true, ...etatTelecommande(user) };
@@ -120,7 +122,8 @@ export function demanderDemarrage(user) {
 
 export function demanderFin(user) {
   const e = etatDe(user?.email);
-  if (e.etat === 'demande') { Object.assign(e, { etat: 'repos', depuis: Date.now(), ordre: null, onglet: null, message: null }); return { ok: true, ...etatTelecommande(user) }; }
+  // Annulé avant le départ : le tap a fait partir la notification, elle revient pour le prochain appel.
+  if (e.etat === 'demande') { Object.assign(e, { etat: 'repos', depuis: Date.now(), ordre: null, onglet: null, message: null }); renvoyerSiHeures(user.email).catch(() => {}); return { ok: true, ...etatTelecommande(user) }; }
   if (e.etat !== 'en_cours') return { ok: true, ...etatTelecommande(user) };
   Object.assign(e, { etat: 'fin_demandee', depuis: Date.now(), ordre: { type: 'terminer', pour: e.onglet, le: Date.now() } });
   servir(user.email);
@@ -131,7 +134,9 @@ export function demanderFin(user) {
 export function rapportOrdinateur(user, { onglet, etat, message = null } = {}) {
   const e = etatDe(user?.email);
   e.ordi_vu_le = Date.now();
-  if (etat === 'en_cours' && e.etat === 'demande') Object.assign(e, { etat: 'en_cours', depuis: Date.now(), onglet: onglet || e.onglet, message: null });
+  // L'onglet a l'ordre mais le micro n'est pas encore ouvert (onglet caché) : le portable dit quoi faire.
+  if (etat === 'attente' && e.etat === 'demande') e.message = String(message || '').slice(0, 200) || null;
+  else if (etat === 'en_cours' && e.etat === 'demande') Object.assign(e, { etat: 'en_cours', depuis: Date.now(), onglet: onglet || e.onglet, message: null });
   else if ((etat === 'fini' || etat === 'echec') && (!e.onglet || e.onglet === onglet)) {
     Object.assign(e, { etat: 'repos', depuis: Date.now(), onglet: null, ordre: null, message: etat === 'echec' ? String(message || "L'ordinateur n'a pas pu enregistrer.").slice(0, 200) : 'envoye' });
     // La notification revient pour le prochain appel, si on est encore dans ses heures.
@@ -167,7 +172,9 @@ export function attendreOrdre(user, onglet, { delai = ATTENTE_MS } = {}) {
 }
 
 // --- La notification des heures de bureau ---------------------------------------------------------------------------
-const NOTIF = { titre: 'Un appel ? Enregistre-le', corps: 'Un tap, puis « Enregistrer » : ton ordinateur enregistre, téléphone en haut-parleur.', url: '/Enregistrer', tag: 'klocka-enregistrer', garder: true };
+// Un seul tap (21 déc. 2026, Jules : « lorsque je clique sur la notification, ça va déclencher le micro sur mon ordi ») :
+// `go=1` lance l'enregistrement dès le tap (public/sw.js, puis la page si le service worker n'a pas pu).
+const NOTIF = { titre: "On t'appelle ? Touche ici", corps: "Le micro de ton ordinateur enregistre aussitôt. Mets le haut-parleur.", url: '/Enregistrer?go=1', tag: 'klocka-enregistrer', garder: true };
 
 async function renvoyerSiHeures(email, { envoyer = fetch } = {}) {
   const l = ligneDe(email);

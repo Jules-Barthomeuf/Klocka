@@ -4,10 +4,12 @@ import { useEdition, estMasque, ValeurEditable, ValeurForcee, forcee, Bloc, date
 import { Carte, TitreCarte } from "./Cartes";
 import { dureeDepuis, dureeJusque, dateLongue, moisEntre } from "./durees";
 import { friseDuProjet, arriveeDuLocataire } from "@/lib/frise-bail";
+import { lignesQuiExploite } from "@/lib/qui-exploite";
+import { useFicheLocataire } from "./LocataireLiensSociaux";
 
 // Le locataire : à gauche l'anneau du bail restant à courir, à droite le bail
 // en place (loyer annuel, en place depuis, échéance, soit par mois), puis
-// qui exploite (le nom, et le profil en pastilles).
+// qui exploite (le nom, le profil, puis les faits de la société : FaitsSociete).
 //
 // Les cases sont toujours là, remplies ou non : on voit ce qu'il reste à
 // trouver. Chacune se retire de la page d'une croix, depuis le panneau ; la
@@ -102,9 +104,31 @@ function Case({ valeur, label, info, champ = null, type = "number", force = null
   );
 }
 
+// Les faits de la société sous le nom et le profil (22 déc. 2026, Jules : « trop court, on ne peut pas le défendre ») :
+// une ligne par fait, deux colonnes, chacune masquable dans l'éditeur. Le détail en vert rassure, en rouge inquiète.
+// `uneColonne` : à côté de l'anneau de la durée, sous le nom ; seule dans la carte, sur deux colonnes.
+function FaitsSociete({ lignes, enLecture, uneColonne = false }) {
+  if (!lignes.length) return enLecture ? <p className="m-0 mt-6 text-[13.5px] text-ardoise">Lecture de la fiche de la société…</p> : null;
+  return (
+    <div className={`mt-7 grid gap-x-10 border-b border-trait ${uneColonne ? "" : "sm:grid-cols-2"}`}>
+      {lignes.map((l) => (
+        <Bloc key={l.cle} id={`locataire-societe-${l.cle}`} titre={l.libelle} className="min-w-0">
+          <div className="flex h-full flex-col gap-1 border-t border-trait py-3.5">
+            <div className="flex items-baseline justify-between gap-4">
+              <span className="flex-none text-[13.5px] text-ardoise">{l.libelle}</span>
+              <span className="min-w-0 text-right text-[16px] text-encre [overflow-wrap:anywhere]" style={{ fontVariantNumeric: "tabular-nums" }}>{l.valeur}</span>
+            </div>
+            {l.detail && <div className={`text-right text-[12.5px] ${l.ton === "bon" ? "text-vert" : l.ton === "alerte" ? "text-alerte" : "text-craie"}`}>{l.detail}</div>}
+          </div>
+        </Bloc>
+      ))}
+    </div>
+  );
+}
+
 // `friseLue` : les dates que le serveur a lues dans le bail, pour qu'une
 // arrivée non saisie se déduise de la prise d'effet.
-export default function LocataireProjet({ project, friseLue = null, aDroite = null, entre = null }) {
+export default function LocataireProjet({ project, friseLue = null, aDroite = null, entre = null, siren = null, isPublic = false }) {
   const edition = useEdition();
   const valeurs = valeursLocataire(project, friseLue);
   const arrivee = arriveeDuLocataire(project, friseLue);
@@ -113,6 +137,8 @@ export default function LocataireProjet({ project, friseLue = null, aDroite = nu
   const parMois = loyer > 0 ? Math.round(loyer / 12) : 0;
   const parMoisTexte = forcee(project, "loc_par_mois") || (parMois > 0 ? `${nf.format(parMois)} €` : null);
   const restant = forcee(project, "loc_restant") || valeurs["loc.restant"];
+  const { fiche, enLecture } = useFicheLocataire(project, siren, isPublic);
+  const faits = visible("loc.profil") || visible("loc.nom") ? lignesQuiExploite(fiche, { loyerAnnuel: loyer }) : [];
 
   // Deux colonnes, deux lignes : loyer et échéance à gauche, ce qui en
   // découle (depuis quand, par mois) à droite, comme sur la maquette.
@@ -169,6 +195,7 @@ export default function LocataireProjet({ project, friseLue = null, aDroite = nu
                   <div className="mb-4"><TitreCarte titre="Qui exploite" /></div>
                   {nom}
                   {profil}
+                  {anneau && <FaitsSociete lignes={faits} enLecture={enLecture} uneColonne />}
                 </Bloc>
               )}
               {anneau && (
@@ -178,6 +205,7 @@ export default function LocataireProjet({ project, friseLue = null, aDroite = nu
                 </Bloc>
               )}
             </div>
+            {exploite && !anneau && <FaitsSociete lignes={faits} enLecture={enLecture} />}
           </Carte>
           </Bloc>
         )}

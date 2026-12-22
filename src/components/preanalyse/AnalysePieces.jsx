@@ -581,18 +581,28 @@ const COLONNE_FIXE = "sticky right-0 z-[2] self-stretch";
 // Puis plus doux (« ça s'ouvre et se ferme trop brutalement ») : la case anime sa vraie hauteur, mesurée, et plus une
 // hauteur maximale lointaine ; même courbe lente au départ et à l'arrivée, à l'ouverture et à la fermeture, 650 ms.
 const HAUT_DEUX_LIGNES = 44;
-function DeuxLignes({ ouvert, className = "", style, children, ...reste }) {
+// « Tout le texte » (`libre`) : aucune hauteur imposée. Sinon la hauteur ouverte suit le contenu à chaque changement de
+// taille (22 déc. 2026, Jules : « ce paramétrage ne fonctionne pas partout ») : mesurée une seule fois, elle coupait les
+// notes arrivées après coup (NoteCellule les charge elle-même) et le texte d'un tableau rétréci.
+function DeuxLignes({ ouvert, libre = false, className = "", style, children, ...reste }) {
   const ref = useRef(null);
+  const contenu = useRef(null);
   const [plein, setPlein] = useState(null);
   useLayoutEffect(() => {
-    const h = ref.current?.scrollHeight || null;
-    if (h !== plein) setPlein(h);
-  });
+    const el = contenu.current;
+    if (!el) return undefined;
+    const mesurer = () => setPlein(el.offsetHeight || null);
+    mesurer();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const ro = new ResizeObserver(mesurer);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   return (
     // La transition en style direct : `duration-[…]` sur mesure ne se génère pas ici (le plugin d'animation la rend ambiguë).
     <div ref={ref} {...reste} className={`overflow-hidden ${className}`}
-      style={{ ...style, maxHeight: ouvert ? (plein || 600) : HAUT_DEUX_LIGNES, transition: "max-height 650ms cubic-bezier(0.45, 0, 0.25, 1)" }}>
-      {children}
+      style={{ ...style, maxHeight: libre ? "none" : ouvert ? (plein || 600) : HAUT_DEUX_LIGNES, transition: libre ? undefined : "max-height 650ms cubic-bezier(0.45, 0, 0.25, 1)" }}>
+      <div ref={contenu} className="flow-root">{children}</div>
     </div>
   );
 }
@@ -657,10 +667,11 @@ export function TableauAnalyse({ titre, onRenommer = null, lignes, serre = false
   });
   // Les tableaux des pièces (avec leur source) suivent le réglage ; la Fiche du bien garde ses trois colonnes.
   const cols = avecSource ? colonnesVisibles(reglage) : ["intitule", "valeur", "notes"];
-  // Le style, la densité et le texte entier suivent le même réglage (16 déc. 2026, Jules).
+  // Le style, la densité et le texte entier suivent le même réglage (16 déc. 2026, Jules). Le texte entier vaut aussi pour
+  // la Fiche du bien (22 déc. 2026, Jules : « partout »).
   const style = avecSource ? reglage.style : "raye";
   const compacte = avecSource && reglage.densite === "compacte";
-  const texteEntier = avecSource && reglage.texte_entier;
+  const texteEntier = reglage.texte_entier;
   const enCartes = style === "cartes";
   const largeurs = LARGEURS_COLONNES[serre ? "serre" : "large"];
   const grille = avecSource ? `${cols.map((k) => largeurs[k][0]).join(" ")} ${LARGEUR_FIXE_REGLABLE}px` : (serre ? GRILLE_TABLEAU_SERRE : GRILLE_TABLEAU);
@@ -745,7 +756,7 @@ export function TableauAnalyse({ titre, onRenommer = null, lignes, serre = false
                     vert ») : le texte ne bouge pas (marges négatives). */}
                 <span aria-hidden className={`transition-transform duration-300 ${trait} ${rep.onClick ? "group-hover/etat:scale-x-150 group-hover/etat:scale-y-110" : ""}`} />
               </button>
-              <DeuxLignes ouvert={ouvert} className="min-w-0 flex-1">
+              <DeuxLignes ouvert={ouvert} libre={texteEntier && !reduite} className="min-w-0 flex-1">
                 {l.onIntitule ? (
                   <TexteEnPlace valeur={l.intitule} placeholder="Intitulé" onEnregistrer={l.onIntitule}
                     className="text-[15px] leading-[22px] text-encre placeholder:text-brume max-md:text-[16px]" />
@@ -756,7 +767,7 @@ export function TableauAnalyse({ titre, onRenommer = null, lignes, serre = false
           valeur: (
             <React.Fragment>
             {/* Plus d'écart entre la valeur et les notes (5 déc. 2026, Jules) : 40 px de plus à droite de la valeur. */}
-            <DeuxLignes ouvert={ouvert || l.sansLimite} className="relative min-w-0 pr-10">
+            <DeuxLignes ouvert={ouvert || l.sansLimite} libre={texteEntier && !reduite} className="relative min-w-0 pr-10">
               {l.valeurNode !== undefined ? l.valeurNode : l.onValeur
                 ? <ValeurLue valeur={l.valeur} vide={l.vide} reduite={reduite} onEnregistrer={l.onValeur} />
                 : <span className={`block text-[15px] leading-[22px] tabular-nums ${l.valeur ? "text-encre" : "text-brume"} ${reduite ? "truncate" : ""}`}>{valeurCourte(l.valeur).court || l.vide}</span>}
@@ -768,7 +779,7 @@ export function TableauAnalyse({ titre, onRenommer = null, lignes, serre = false
             {/* Les notes : le détail de la valeur lue (en gris), puis celles du tableau ; un clic dans la case l'ouvre, tout son
                 texte se modifie (7 déc. 2026, NoteCellule).
                 Réduite, la ligne les cache. */}
-            <DeuxLignes ouvert={ouvert || l.sansLimite} data-col="notes" className={`relative min-w-0 ${l.notes ? "cursor-text" : ""}`} onClick={() => { if (l.notes) setNoteOuverte(l.id); }}
+            <DeuxLignes ouvert={ouvert || l.sansLimite} libre={texteEntier && !reduite} data-col="notes" className={`relative min-w-0 ${l.notes ? "cursor-text" : ""}`} onClick={() => { if (l.notes) setNoteOuverte(l.id); }}
               style={{ WebkitMaskImage: MASQUE_NOTES, maskImage: MASQUE_NOTES }}>
               {!reduite && (
                 <>
@@ -783,9 +794,9 @@ export function TableauAnalyse({ titre, onRenommer = null, lignes, serre = false
               <div data-col="sources" className="relative min-w-0" style={{ WebkitMaskImage: MASQUE_SOURCES, maskImage: MASQUE_SOURCES }}>
                 {l.source ? (
                   <button type="button" onClick={l.source.onOuvrir} aria-pressed={!!l.source.ouverte} aria-label={`Voir la source${l.source.titre ? `, ${l.source.titre}` : ""}`} title={`Voir la source${l.source.titre ? ` : ${l.source.titre}` : ""}`}
-                    className={`group/source flex w-full min-w-0 items-center gap-1.5 text-left text-[14px] leading-[22px] transition-colors ${l.source.ouverte ? "text-encre" : "text-ardoise hover:text-encre"}`} style={{ background: "transparent" }}>
+                    className={`group/source flex w-full min-w-0 ${texteEntier ? "items-start" : "items-center"} gap-1.5 text-left text-[14px] leading-[22px] transition-colors ${l.source.ouverte ? "text-encre" : "text-ardoise hover:text-encre"}`} style={{ background: "transparent" }}>
                     <FileText className="h-4 w-4 flex-none" strokeWidth={1.7} />
-                    <span className="min-w-0 truncate group-hover/source:underline">{l.source.titre || "Voir la pièce"}</span>
+                    <span className={`min-w-0 group-hover/source:underline ${texteEntier ? "[overflow-wrap:anywhere]" : "truncate"}`}>{l.source.titre || "Voir la pièce"}</span>
                   </button>
                 ) : <span className="text-[14px] leading-[22px] text-brume" title="Sans source">—</span>}
               </div>

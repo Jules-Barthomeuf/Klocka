@@ -7,9 +7,15 @@ import { Switch } from "@/components/ui/switch";
 
 // Mes heures pour enregistrer un appel (20 déc. 2026, Jules : « je veux pouvoir set les heures qu'on veut, adapté au
 // calendrier : en semaine de 9 h à 17 h, oui ; en dehors, je ne veux pas voir la notification »). Au début de ces heures,
-// la notification « Un appel ? Enregistre-le » arrive sur le portable relié et y reste ; en dehors, rien
+// la notification « On t'appelle ? Touche ici » arrive sur le portable relié et y reste ; en dehors, rien
 // (server/enregistrer-appel.js). « M'envoyer la notification » la fait venir tout de suite, pour voir.
 const JOURS = [[1, "Lun"], [2, "Mar"], [3, "Mer"], [4, "Jeu"], [5, "Ven"], [6, "Sam"], [0, "Dim"]];
+
+// Allumé depuis l'ordinateur : il pourra prévenir à l'écran si son onglet attend qu'on le regarde pour ouvrir le micro
+// (src/lib/telecommande-appel.js). Demandé sur le geste, comme le veulent les navigateurs.
+function demanderNotifOrdinateur(oui) {
+  try { if (oui && typeof Notification !== "undefined" && Notification.permission === "default") Notification.requestPermission().catch?.(() => {}); } catch { /* rien */ }
+}
 
 export default function HeuresAppels({ nu = false }) {
   const queryClient = useQueryClient();
@@ -37,8 +43,8 @@ export default function HeuresAppels({ nu = false }) {
   const contenu = (
     <div className="flex flex-col gap-4 p-4">
       <label className="flex items-center justify-between gap-4">
-        <span className="text-[14px] text-encre">Recevoir « Un appel ? Enregistre-le » sur mon portable</span>
-        <Switch checked={h.actif} onCheckedChange={(v) => garder({ actif: v })} aria-label="Activer la notification d'enregistrement" />
+        <span className="text-[14px] text-encre">Garder la notification « On t'appelle ? » sur mon portable</span>
+        <Switch checked={h.actif} onCheckedChange={(v) => { garder({ actif: v }); demanderNotifOrdinateur(v); }} aria-label="Activer la notification d'enregistrement" />
       </label>
       <div className={`flex flex-col gap-4 ${h.actif ? "" : "pointer-events-none opacity-40"}`}>
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Les jours">
@@ -66,8 +72,8 @@ export default function HeuresAppels({ nu = false }) {
   );
   if (nu) return contenu;
   return (
-    <Groupe titre="Enregistrer un appel depuis le portable"
-      note="Pendant ces heures, une notification reste sur ton portable. Quelqu'un t'appelle : haut-parleur, tu demandes son accord, un tap sur la notification puis « Enregistrer ». Ton ordinateur enregistre (Klocka doit y être ouverte) ; « Terminer », et la suite arrive sur l'ordinateur, comme après un appel du mode appel.">
+    <Groupe titre="Enregistrer les appels qu'on reçoit"
+      note="Pendant ces heures, une notification reste sur ton portable. Quelqu'un t'appelle : tu décroches en haut-parleur, tu demandes son accord, tu touches la notification. Le micro de ton ordinateur enregistre aussitôt (Klocka doit y être ouverte). « Terminer », et la suite arrive sur l'ordinateur.">
       {contenu}
     </Groupe>
   );

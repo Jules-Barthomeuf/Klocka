@@ -37,6 +37,13 @@ export function monterSuiviTransactions(app) {
     if (!equipe(req, res)) return;
     ok(res, (await P()).suiteDuDeal({ objet: req.params.objet, id: req.params.id, client: typeof req.query.client === 'string' ? req.query.client : null, agent: typeof req.query.agent === 'string' ? req.query.agent : null }));
   }));
+  // Les mails du deal (22 déc. 2026, server/mails-du-deal.js) : `adresses` (séparées par des virgules) que la fiche connaît.
+  app.get('/api/suivi-transactions/deal/:objet/:id/mails', wrap(async (req, res) => {
+    if (!equipe(req, res)) return;
+    const txt = (v) => (typeof v === 'string' ? v : null);
+    const { mailsDuDeal } = await import('../mails-du-deal.js');
+    ok(res, await mailsDuDeal({ donnees: String(txt(req.query.adresses) || '').split(','), client: txt(req.query.client), agent: txt(req.query.agent) }));
+  }));
   // Une promesse : { valeurs: { cote: 'nous' | 'eux', texte, qui, echeance } }.
   app.post('/api/suivi-transactions/deal/:objet/:id/promesses', wrap(async (req, res) => {
     const user = equipe(req, res);

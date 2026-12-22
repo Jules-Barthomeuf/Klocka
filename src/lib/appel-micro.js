@@ -9,6 +9,8 @@
 export const EVT_APPEL_MICRO = "klocka:appel-micro";
 export const EVT_APPEL_MICRO_FIN = "klocka:appel-micro-fin";
 export const EVT_APPEL_MICRO_FINI = "klocka:appel-micro-fini";
+// Le micro est vraiment ouvert (22 déc. 2026) : la télécommande ne dit « enregistre » au portable qu'à ce moment-là.
+export const EVT_APPEL_MICRO_ECOUTE = "klocka:appel-micro-ecoute";
 let enAttente = null;
 
 /** Ouvre l'écran d'appel et lance l'enregistrement. */

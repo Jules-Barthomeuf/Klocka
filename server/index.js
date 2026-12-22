@@ -1910,7 +1910,7 @@ if (!process.env.NODE_TEST_CONTEXT && !process.env.KLOCKA_BAC_A_SABLE) {
   setInterval(entretien, 24 * 3600_000).unref?.();
 }
 
-// « Un appel ? Enregistre-le » (20 déc. 2026, Jules) : chaque minute, au début des heures de bureau de chacun, la
+// « On t'appelle ? Touche ici » (20 déc. 2026, Jules) : chaque minute, au début des heures de bureau de chacun, la
 // notification part une fois par jour sur ses portables (server/enregistrer-appel.js). Sur Render seulement : en local, les
 // portables reliés sont ceux de la vraie équipe.
 if (process.env.RENDER && !process.env.NODE_TEST_CONTEXT && !process.env.KLOCKA_BAC_A_SABLE) {

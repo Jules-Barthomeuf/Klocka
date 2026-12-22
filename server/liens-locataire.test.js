@@ -105,3 +105,37 @@ test('les avis Google : la note et la répartition lues sur la fiche, gardées ;
   assert.equal(lectures, 1);
   assert.equal(L.avisGoogleGarde(p).total, 2205);
 });
+
+test('« Qui exploite » : les faits qui défendent le locataire, rien d’inventé', async () => {
+  const { lignesQuiExploite, dateDeCreation } = await import('../src/lib/qui-exploite.js');
+  const f = L.ficheDeSociete({
+    siren: '123456789', nom: 'BOULANGERIE X', forme: 'SARL', active: true, creation: '14/03/2009', activite_code: '10.71C', effectif_societe: '11',
+    dirigeants: [{ nom: 'JEAN DUPONT', qualite: 'Gérant' }, { nom: 'MARIE DUPONT', qualite: 'Associée' }],
+    etablissements_ouverts: 3, // trois établissements : un réseau, le taux d'effort dit encore quelque chose
+    comptes: [{ exercice: '2024', chiffre_affaires: 1_200_000, resultat_net: 85_000 }, { exercice: '2023', chiffre_affaires: 1_100_000, resultat_net: 60_000 }],
+  }, { libelleActivite: () => 'Boulangerie', tranches: { 11: '10 à 19 salariés' } });
+  assert.deepEqual(f.comptes[0], { exercice: '2024', chiffre_affaires: 1_200_000, resultat_net: 85_000 });
+  const l = lignesQuiExploite(f, { loyerAnnuel: 60_000, maintenant: new Date('2026-12-22') });
+  const par = Object.fromEntries(l.map((x) => [x.cle, x]));
+  assert.deepEqual(l.map((x) => x.cle), ['creation', 'forme', 'dirigeant', 'activite', 'effectif', 'reseau', 'ca', 'resultat', 'effort']);
+  assert.equal(par.creation.valeur, 'mars 2009');
+  assert.equal(par.creation.detail, "17 ans d'existence");
+  assert.equal(par.dirigeant.valeur, 'Jean Dupont');
+  assert.equal(par.dirigeant.detail, 'Gérant · et Marie Dupont');
+  assert.equal(par.ca.valeur, '1,2 M€');
+  assert.equal(par.ca.detail, '+9,1 % sur 2023');
+  assert.equal(par.resultat.detail, 'Bénéficiaire sur les 2 derniers exercices');
+  assert.equal(par.effort.valeur, '5 %');
+  assert.equal(par.effort.detail, "Sur le chiffre d'affaires de toute la société");
+  // Une société seule, en perte, au loyer lourd : on le dit en rouge ; sans fiche, rien.
+  const g = lignesQuiExploite({ active: false, comptes: [{ exercice: '2024', chiffre_affaires: 200_000, resultat_net: -15_000 }] }, { loyerAnnuel: 40_000 });
+  assert.deepEqual(g.filter((x) => x.ton === 'alerte').map((x) => x.cle), ['etat', 'resultat', 'effort']);
+  assert.equal(g.find((x) => x.cle === 'resultat').valeur, '−15 k€');
+  assert.deepEqual(lignesQuiExploite(null), []);
+  assert.deepEqual(dateDeCreation('2015'), { annee: 2015, mois: null });
+  // La date inconnue du registre (1900), la forme gardée en capitales, un grand réseau sans taux d'effort.
+  const h = lignesQuiExploite({ creation: '01/01/1900', dirigeants_qualites: [{ nom: 'SARL PENTAGEST' }, { nom: 'A' }, { nom: 'B' }], etablissements_ouverts: 1433, comptes: [{ exercice: '2025', chiffre_affaires: 4e9, resultat_net: 7e8 }] }, { loyerAnnuel: 180_000 });
+  assert.deepEqual(h.map((x) => x.cle), ['dirigeant', 'reseau', 'ca', 'resultat']);
+  assert.equal(h[0].valeur, 'SARL Pentagest');
+  assert.equal(h[0].detail, 'et 2 autres');
+});

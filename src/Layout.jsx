@@ -1,7 +1,6 @@
 import PopupFicheRecue from "@/components/haka/PopupFicheRecue";
 import { EN_APERCU } from "@/lib/apercu";
 import { prechargerAuSurvol } from "@/lib/precharger";
-import MarqueKlocka from "@/components/MarqueKlocka";
 import LogoKP from "@/components/mandataire/LogoKP";
 import React, { Suspense, lazy, useState, useEffect, useRef } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
@@ -205,19 +204,6 @@ function BasculeKData({ enKData, onChanger }) {
 // Onglet Double Check masqué du menu. La page /AdminBrouillons reste en place et
 // accessible par son URL : passez ce drapeau à true pour la remontrer.
 const AFFICHER_DOUBLE_CHECK = false;
-
-// Marque Klocka : monogramme officiel + capitales espacées
-function Wordmark({ collapsed = false }) {
-  if (collapsed) {
-    return <img src="/logo-klocka.svg" alt="Klocka" className="w-7 h-7 rounded-[6px] select-none" draggable={false} />;
-  }
-  return (
-    <span className="flex items-center gap-2.5 select-none">
-      <img src="/logo-klocka.svg" alt="" className="w-6 h-6 rounded-[5px]" draggable={false} />
-      <span className="text-[12.5px] tracking-[0.3em] text-encre">KLOCKA</span>
-    </span>
-  );
-}
 
 // Pages that are "child" pages (show back button on mobile)
 const CHILD_PAGES = ['ProjetDetail', 'MonCompte', 'Questionnaire', 'Vision', 'SimulateurRentabilite', 'Comparateur', 'Ressources'];
@@ -630,9 +616,7 @@ function LayoutContent({ children, currentPageName }) {
           <Link to={createPageUrl("Dashboard")} onClick={isMobile ? closeMobile : undefined} title="Klocka"
             className={`mt-4 flex flex-none ${empile || replie ? "justify-center" : "pl-4"}`}>
             {/* L'étoile seule, sans fond, 28 px (moins grande, 29 nov. 2026, Jules), à la couleur du texte (blanche en sombre, foncée en clair). */}
-            <svg viewBox="226 226 572 572" className="h-7 w-7 select-none text-encre" role="img" aria-label="Klocka">
-              <polygon points="512.0,228.0 530.0,468.6 618.1,405.9 555.4,494.0 796.0,512.0 555.4,530.0 618.1,618.1 530.0,555.4 512.0,796.0 494.0,555.4 405.9,618.1 468.6,530.0 228.0,512.0 468.6,494.0 405.9,405.9 494.0,468.6" fill="currentColor" />
-            </svg>
+            <EtoileKlocka />
           </Link>
         )}
         {sansBande && vue === "mandataire" && !(surCrm && replie) && (
@@ -809,7 +793,8 @@ function LayoutContent({ children, currentPageName }) {
                 </Button>
               ) : (
                 <Link to={createPageUrl("Dashboard")} className="flex items-center">
-                  <Wordmark />
+                  {/* L'étoile seule, comme en haut de la barre sur ordinateur (21 déc. 2026, Jules : « c'est marqué Klocka, l'ancien truc »). */}
+                  <EtoileKlocka />
                 </Link>
               )}
               <div className="flex items-center gap-1">
@@ -969,6 +954,13 @@ function LayoutContent({ children, currentPageName }) {
     </div>
   );
 }
+
+/** L'étoile de Klocka, à la couleur du texte. */
+const EtoileKlocka = () => (
+  <svg viewBox="226 226 572 572" className="h-7 w-7 select-none text-encre" role="img" aria-label="Klocka">
+    <polygon points="512.0,228.0 530.0,468.6 618.1,405.9 555.4,494.0 796.0,512.0 555.4,530.0 618.1,618.1 530.0,555.4 512.0,796.0 494.0,555.4 405.9,618.1 468.6,530.0 228.0,512.0 468.6,494.0 405.9,405.9 494.0,468.6" fill="currentColor" />
+  </svg>
+);
 
 export default function Layout(props) {
   return (

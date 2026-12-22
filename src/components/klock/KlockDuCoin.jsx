@@ -1,8 +1,10 @@
-import React, { Suspense, lazy, useEffect, useRef, useState } from "react";
-import { Plus, X } from "lucide-react";
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
+import { Plus, Settings, X } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Klock } from "./Klock";
 import FeedbackKlock, { useThemeApp } from "./FeedbackKlock";
+import ReglagesKlock from "./ReglagesKlock";
+import { useTailleKlock } from "@/lib/taille-klock";
 
 // Le chat est lourd : il ne se charge qu'à la première ouverture.
 const ChatDashboard = lazy(() => import("@/components/dashboard/ChatDashboard"));
@@ -14,20 +16,48 @@ const ChatDashboard = lazy(() => import("@/components/dashboard/ChatDashboard"))
 // sur la page, avec la page où l'on est). Le chat est celui du Dashboard (`cible="coin"`) : il laisse de côté ce que la
 // page envoie à son propre chat.
 //
+// La roue, à droite du « + » de « Parler à Klock » (21 déc. 2026, Jules) : la taille du Klock du coin, et sa voix.
+// Tout passe en douceur (même jour, Jules : « soft et doux ») : la fenêtre s'ouvre et se ferme en fondu, une partie
+// s'efface pendant que l'autre arrive, et la hauteur suit (`k-coin`, `k-coin-partie` dans index.css).
+//
 // Le survol ouvre, et la souris qui s'en va referme, sauf si l'on a commencé : un clic, une touche, ou du texte, et la
 // fenêtre reste jusqu'à la croix, Échap ou un clic à côté. Fermée, elle reste montée : la conversation et le texte en
 // cours sont gardés, de page en page.
 
 const GRACE_MS = 300;
 const VUES = [["parler", "Parler à Klock"], ["signaler", "Signaler un problème"]];
+const ENTETE = 50; // les onglets et les filets de la fenêtre
+
+/** Une partie de la fenêtre : toujours posée au même endroit, visible ou effacée. `onHauteur` : sa hauteur naturelle. */
+function Partie({ active, hauteur, onHauteur, className = "", children }) {
+  const contenu = useRef(null);
+  useEffect(() => {
+    if (!onHauteur || !contenu.current) return undefined;
+    const obs = new ResizeObserver(([e]) => onHauteur(e.target.offsetHeight));
+    obs.observe(contenu.current);
+    return () => obs.disconnect();
+  }, [onHauteur]);
+  return (
+    <div data-active={active} aria-hidden={!active} className={`k-coin-partie absolute inset-x-0 top-0 ${onHauteur ? "overflow-y-auto" : ""} ${className}`} style={onHauteur ? { maxHeight: hauteur } : { height: hauteur }}>
+      {onHauteur ? <div ref={contenu}>{children}</div> : children}
+    </div>
+  );
+}
 
 export default function KlockDuCoin() {
   const qc = useQueryClient();
   const theme = useThemeApp();
+  const [taille] = useTailleKlock();
   const [ouvert, setOuvert] = useState(false);
   const [monte, setMonte] = useState(false);
   const [tenu, setTenu] = useState(false);
-  const [vue, setVue] = useState("parler");
+  const [onglet, setOnglet] = useState("parler");
+  const [roue, setRoue] = useState(false); // les réglages, par-dessus « Parler à Klock »
+  const vue = onglet === "parler" && roue ? "regler" : onglet;
+  const [reglerVu, setReglerVu] = useState(false);
+  const [hauteurs, setHauteurs] = useState({ signaler: 0, regler: 0 });
+  const mesurerSignaler = useCallback((h) => setHauteurs((x) => ({ ...x, signaler: h })), []);
+  const mesurerRegler = useCallback((h) => setHauteurs((x) => ({ ...x, regler: h })), []);
   const [signalerVu, setSignalerVu] = useState(false);
   const [conversation, setConversation] = useState(0); // « Nouvelle conversation » en ouvre une neuve
   const zone = useRef(null);
@@ -36,6 +66,9 @@ export default function KlockDuCoin() {
 
   // Seul dans le coin depuis le 20 déc. 2026 : la bulle de l'assistant n'y est plus.
   const bas = 20;
+  const hauteurMax = `100vh - ${taille + 56}px`; // Klock, l'écart, et 20 px d'air en haut comme en bas
+  const partieMax = `calc(${hauteurMax} - ${ENTETE}px)`;
+  const hauteurParler = `min(640px, ${hauteurMax})`;
 
   const ouvrir = (garder = false) => {
     clearTimeout(fermeture.current);
@@ -48,7 +81,7 @@ export default function KlockDuCoin() {
     if (tenu) return;
     fermeture.current = window.setTimeout(() => setOuvert(false), GRACE_MS);
   };
-  const choisir = (v) => { setVue(v); if (v === "signaler") setSignalerVu(true); };
+  const choisir = (v) => { setOnglet(v); setRoue(false); if (v === "signaler") setSignalerVu(true); };
 
   useEffect(() => () => clearTimeout(fermeture.current), []);
   // La conversation qu'on ne voit plus se tait et coupe le micro.
@@ -70,28 +103,35 @@ export default function KlockDuCoin() {
 
   const ROND = "grid h-8 w-8 place-items-center rounded-full text-ardoise hover:bg-encre/[0.08] hover:text-encre";
   return (
-    <div ref={zone} className="fixed right-5 z-[45] flex flex-col items-end gap-3 print:hidden max-md:hidden" style={{ bottom: bas }}
+    <div ref={zone} className="k-coin-zone pointer-events-none fixed right-5 z-[45] flex flex-col items-end gap-3 print:hidden max-md:hidden" style={{ bottom: bas }}
       onMouseEnter={() => ouvrir()} onMouseLeave={quitter}>
       {monte && (
         <section
           aria-label="Klock"
-          hidden={!ouvert}
+          data-ouvert={ouvert}
+          aria-hidden={!ouvert}
           onMouseDown={() => { dedans.current = true; setTenu(true); }}
           onKeyDown={(e) => { if (e.key !== "Escape") setTenu(true); }}
-          className={`relative w-[520px] max-w-[calc(100vw-40px)] flex-col overflow-hidden rounded-[24px] border border-trait bg-fond shadow-[var(--k-pop-shadow)] animate-in fade-in slide-in-from-bottom-2 duration-150 ${ouvert ? "flex" : ""}`}
-          style={{ height: vue === "parler" ? "min(640px, calc(100vh - 120px))" : "auto", maxHeight: "calc(100vh - 120px)" }}
+          className={"k-coin relative flex w-[520px] max-w-[calc(100vw-40px)] flex-col overflow-hidden rounded-[24px] border border-trait bg-fond shadow-[var(--k-pop-shadow)]"}
+          style={{ height: vue === "parler" ? hauteurParler : `min(${hauteurs[vue] + ENTETE}px, ${hauteurMax})` }}
         >
           <div className="flex flex-none items-stretch gap-6 border-b border-trait pl-5 pr-3">
             <div role="tablist" aria-label="Klock" className="mr-auto flex gap-6">
               {VUES.map(([cle, mot]) => (
-                <button key={cle} type="button" role="tab" aria-selected={vue === cle} onClick={() => choisir(cle)} style={{ background: "transparent" }}
-                  className={`-mb-px h-12 border-b-2 px-0.5 text-[15px] ${vue === cle ? "border-encre text-encre" : "border-transparent text-ardoise hover:text-encre"}`}>{mot}</button>
+                <button key={cle} type="button" role="tab" aria-selected={onglet === cle} onClick={() => choisir(cle)} style={{ background: "transparent" }}
+                  className={`-mb-px h-12 border-b-2 px-0.5 text-[15px] transition-colors duration-300 ${onglet === cle ? "border-encre text-encre" : "border-transparent text-ardoise hover:text-encre"}`}>{mot}</button>
               ))}
             </div>
             <div className="flex items-center gap-0.5">
-              {vue === "parler" && (
-                <button type="button" onClick={() => setConversation((n) => n + 1)} aria-label="Nouvelle conversation" title="Nouvelle conversation" className={ROND} style={{ background: "transparent" }}>
+              {onglet === "parler" && (
+                <button type="button" onClick={() => { setRoue(false); setConversation((n) => n + 1); }} aria-label="Nouvelle conversation" title="Nouvelle conversation" className={ROND} style={{ background: "transparent" }}>
                   <Plus className="h-4 w-4" />
+                </button>
+              )}
+              {onglet === "parler" && (
+                <button type="button" onClick={() => { setReglerVu(true); setRoue((x) => !x); }} aria-pressed={roue} aria-label="Réglages de Klock" title={roue ? "Revenir à la conversation" : "Réglages : taille et voix"}
+                  className={`${ROND} ${roue ? "text-encre" : ""}`} style={{ background: "transparent" }}>
+                  <Settings className={`h-4 w-4 transition-transform duration-500 ${roue ? "rotate-90" : ""}`} />
                 </button>
               )}
               <button type="button" onClick={fermer} aria-label="Fermer" title="Fermer" className={ROND} style={{ background: "transparent" }}>
@@ -99,19 +139,26 @@ export default function KlockDuCoin() {
               </button>
             </div>
           </div>
-          <div className={vue === "parler" ? "min-h-0 flex-1 px-5" : "hidden"}>
-            <Suspense fallback={<p className="m-0 pt-6 text-[14px] text-ardoise">Klock arrive…</p>}>
-              <ChatDashboard key={conversation} espace="admin" cible="coin" compact sansBarreHaut sansSkills filVide="Dis-moi ce qu'il te faut, à l'écrit ou au micro." />
-            </Suspense>
+          <div className="relative min-h-0 flex-1">
+            <Partie active={vue === "parler"} hauteur={`calc(${hauteurParler} - ${ENTETE}px)`} className="px-5">
+              <Suspense fallback={<p className="m-0 pt-6 text-[14px] text-ardoise">Klock arrive…</p>}>
+                <ChatDashboard key={conversation} espace="admin" cible="coin" compact sansBarreHaut sansSkills filVide="Dis-moi ce qu'il te faut, à l'écrit ou au micro." />
+              </Suspense>
+            </Partie>
+            {signalerVu && (
+              <Partie active={vue === "signaler"} hauteur={partieMax} onHauteur={mesurerSignaler}>
+                <div className="px-5 pb-5 pt-4"><FeedbackKlock compact onEnvoye={() => qc.invalidateQueries({ queryKey: ["all-suggestions"] })} /></div>
+              </Partie>
+            )}
+            {reglerVu && (
+              <Partie active={vue === "regler"} hauteur={partieMax} onHauteur={mesurerRegler}>
+                <div className="px-5 pb-5 pt-5"><ReglagesKlock actif={ouvert && vue === "regler"} /></div>
+              </Partie>
+            )}
           </div>
-          {signalerVu && (
-            <div className={vue === "signaler" ? "min-h-0 overflow-y-auto px-5 pb-5 pt-4" : "hidden"}>
-              <FeedbackKlock compact onEnvoye={() => qc.invalidateQueries({ queryKey: ["all-suggestions"] })} />
-            </div>
-          )}
         </section>
       )}
-      <Klock action={ouvert ? "pret" : "ennui"} theme={theme} taille={64} suitLaSouris={ouvert}
+      <Klock className="pointer-events-auto" action={ouvert ? "pret" : "ennui"} theme={theme} taille={taille} suitLaSouris={ouvert}
         onClick={() => (ouvert && tenu ? fermer() : ouvrir(true))} />
     </div>
   );

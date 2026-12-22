@@ -1237,7 +1237,7 @@ function EcranMail({ item, rang, total, restantes, onFini, onPasserRaison }) {
                 onUtiliser={utiliser} onFermer={() => setEditeur(false)} />
             )}
           </div>
-          <section className="relative min-w-0 max-lg:order-last max-lg:min-h-[260px] lg:col-start-1 lg:row-span-2 lg:row-start-1" aria-label="Résumé IA">
+          <section className="relative min-w-0 max-lg:order-last max-lg:min-h-[260px] lg:col-start-1 lg:row-span-2 lg:row-start-1" aria-label="Résumé de Klock">
             <div className="k-card flex flex-col lg:absolute lg:inset-0">
               <TeteResumeHisto vue={vue} setVue={setVue} nb={lignes.length} />
               <div className="min-h-0 flex-auto overflow-y-auto overscroll-contain px-[22px] pb-5 pt-1 [scrollbar-width:none]">

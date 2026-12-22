@@ -201,7 +201,7 @@ export function DetailClient({ email, sessions, exemple = null }) {
   const visites = data?.visites || [];
   return (
     <div className="py-3">
-      <h3 className={SOUS_TITRE}>Résumé de l'IA</h3>
+      <h3 className={SOUS_TITRE}>Résumé de Klock</h3>
       <Resume email={email} resume={data?.resume} exemple={!!exemple} />
       <h3 className={SOUS_TITRE}>Ses questions à l'IA{echanges.length ? ` · ${echanges.length}` : ""}</h3>
       {echanges.length ? (

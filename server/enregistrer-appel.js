@@ -117,6 +117,8 @@ export function demanderDemarrage(user) {
   if (e.etat === 'en_cours' || (e.etat === 'demande' && !perimee)) return { ok: true, ...etatTelecommande(user) };
   Object.assign(e, { etat: 'demande', depuis: Date.now(), onglet: null, message: null, ordre: { type: 'demarrer', pour: null, le: Date.now() } });
   servir(user.email);
+  // La notification devient « Terminer » dès le tap ; un échec de l'ordinateur la remet comme avant (rapportOrdinateur).
+  notifier(user.email, NOTIF_EN_APPEL).catch(() => {});
   return { ok: true, ...etatTelecommande(user) };
 }
 
@@ -175,13 +177,26 @@ export function attendreOrdre(user, onglet, { delai = ATTENTE_MS } = {}) {
 // Un seul tap (21 déc. 2026, Jules : « lorsque je clique sur la notification, ça va déclencher le micro sur mon ordi ») :
 // `go=1` lance l'enregistrement dès le tap (public/sw.js, puis la page si le service worker n'a pas pu).
 const NOTIF = { titre: "On t'appelle ? Touche ici", corps: "Le micro de ton ordinateur enregistre aussitôt. Mets le haut-parleur.", url: '/Enregistrer?go=1', tag: 'klocka-enregistrer', garder: true };
+// La même notification change de forme pendant l'appel (22 déc. 2026, Jules : « on peut quitter l'écran, aller ailleurs, et
+// on a quand même la notification ; on clique dessus pour terminer l'appel ; puis elle reste, si quelqu'un rappelle dans
+// cinq minutes ») : même `tag`, elle remplace l'autre. Un tap termine (public/sw.js, puis la page avec `fin=1`).
+export const NOTIF_EN_APPEL = { titre: "En appel · touche pour terminer", corps: "Ton ordinateur enregistre. Un tap termine l'appel, la suite arrive sur l'ordinateur.", url: '/Enregistrer?fin=1', tag: 'klocka-enregistrer', garder: true };
+// Hors des heures à la fin de l'appel : « Terminer » ne doit pas rester ; un mot qui part au premier geste le remplace
+// (un portable n'accepte pas de notification silencieuse).
+export const NOTIF_FINIE = { titre: 'Appel terminé', corps: "La suite t'attend sur l'ordinateur.", url: '/', tag: 'klocka-enregistrer', garder: false };
 
-async function renvoyerSiHeures(email, { envoyer = fetch } = {}) {
-  const l = ligneDe(email);
+async function notifier(email, notif, { envoyer = fetch } = {}) {
   // En local, les portables reliés sont ceux de la vraie équipe : rien ne part d'ici.
-  if (!process.env.RENDER || !l || !dansLesHeures(l)) return { envoye: 0 };
+  if (!process.env.RENDER) return { envoye: 0 };
   const { notifierPersonne } = await import('./portable.js');
-  return notifierPersonne(email, NOTIF, { envoyer });
+  return notifierPersonne(email, notif, { envoyer });
+}
+
+/** Pure : la forme de la notification une fois l'appel fini (ou annulé) : « On t'appelle ? » dans les heures, sinon « Appel terminé ». */
+export const notifApresAppel = (ligne, d = new Date()) => (ligne && dansLesHeures(ligne, d) ? NOTIF : NOTIF_FINIE);
+
+async function renvoyerSiHeures(email, opts) {
+  return notifier(email, notifApresAppel(ligneDe(email)), opts);
 }
 
 /** Chaque minute : au début des heures de chacun, la notification part une fois par jour. */

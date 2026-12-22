@@ -493,7 +493,7 @@ export function TeteResumeHisto({ vue, setVue, nb = 0, onAgrandir = null }) {
   return (
     <div className="flex flex-none items-center justify-between gap-3 px-[22px] pb-3 pt-4">
       <div className="flex items-center gap-5" role="group" aria-label="Résumé ou historique">
-        {mot("resume", "Résumé IA")}
+        {mot("resume", "Résumé de Klock")}
         {mot("historique", "Historique")}
       </div>
       <span className="flex items-center gap-2">

@@ -94,13 +94,21 @@ async function pousser(user, portables, envoyer) {
   return { ok: true, envoye };
 }
 
+// Klock sur les notifications de l'assistant (22 déc. 2026, Jules : « l'application, c'est l'application ; la notification
+// pour cliquer sur le numéro, et celle qui reste pour enregistrer un appel, ça touche à l'assistant : je veux Klock ») :
+// l'appel (et le SMS) envoyés depuis l'ordinateur, et « On t'appelle ? ». Pour l'équipe seulement : les mandataires ne
+// voient jamais Klock. Le service worker prend l'icône de Klock quand `klock` est là ; sinon l'étoile, comme l'application.
+const TAG_ENREGISTRER = 'klocka-enregistrer';
+const deLEquipe = (user, k) => (user?.role || Records.findBy('User', 'email', k)?.role) === 'admin';
+
 /** Ce que le portable demande en recevant la notification : l'appel qui l'attend, une fois. */
 export function appelEnAttente(user) {
   const k = bas(user?.email);
   const a = ATTENTES.get(k);
   if (!a || Date.now() - a.le > ATTENTE_MS) return null;
-  if (a.notif) return { notif: true, titre: a.titre, corps: a.corps || '', url: a.url || '/', ...(a.tag ? { tag: a.tag } : {}), ...(a.garder ? { garder: true } : {}) };
-  return { telephone: a.telephone, affiche: a.affiche, qui: a.qui, ...(a.sms ? { sms: true, texte: a.texte, titre: a.titre || null } : {}) };
+  const klock = (a.notif ? a.tag === TAG_ENREGISTRER : true) && deLEquipe(user, k) ? { klock: true } : {};
+  if (a.notif) return { notif: true, titre: a.titre, corps: a.corps || '', url: a.url || '/', ...(a.tag ? { tag: a.tag } : {}), ...(a.garder ? { garder: true } : {}), ...klock };
+  return { telephone: a.telephone, affiche: a.affiche, qui: a.qui, ...(a.sms ? { sms: true, texte: a.texte, titre: a.titre || null } : {}), ...klock };
 }
 
 // --- Une simple nouvelle pour l'équipe (11 déc. 2026, Jules : « lorsqu'un client se connecte à la plateforme, ça nous

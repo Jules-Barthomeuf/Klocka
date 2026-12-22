@@ -102,3 +102,18 @@ test("11 déc. : un client se connecte, l'équipe reçoit la nouvelle sur ses po
   assert.ok(r.envoye >= 1);
   assert.deepEqual(P.appelEnAttente({ email: 'paul.equipe@klocka.immo' }), { notif: true, titre: 'Marie Client est sur Klocka', corps: 'Un client vient de se connecter', url: '/SuiviSimulateur' });
 });
+
+test("22 déc. : Klock sur « Appeler » et « On t'appelle ? » pour l'équipe, jamais pour un mandataire", async () => {
+  const envoyer = async () => ({ ok: true, status: 201 });
+  const admin = { email: 'klock-equipe@klocka.immo', role: 'admin' };
+  const mandataire = { email: 'klock-mandataire@kpartners.immo', role: 'mandataire' };
+  for (const u of [admin, mandataire]) P.abonner(u, { endpoint: `https://fcm.googleapis.com/fcm/send/${u.role}` });
+  await P.envoyerAuPortable(admin, { telephone: '06 12 34 56 78', qui: 'Marc Petit' }, { envoyer });
+  assert.equal(P.appelEnAttente(admin).klock, true, 'Appeler : Klock');
+  await P.envoyerAuPortable(mandataire, { telephone: '06 12 34 56 78', qui: 'Marc Petit' }, { envoyer });
+  assert.equal(P.appelEnAttente(mandataire).klock, undefined, 'un mandataire garde l\'étoile');
+  await P.notifierPersonne(admin.email, { titre: "On t'appelle ? Touche ici", url: '/Enregistrer?go=1', tag: 'klocka-enregistrer', garder: true }, { envoyer });
+  assert.equal(P.appelEnAttente(admin).klock, true, "On t'appelle ? : Klock");
+  await P.notifierPersonne(admin.email, { titre: 'Marie Client est sur Klocka' }, { envoyer });
+  assert.equal(P.appelEnAttente(admin).klock, undefined, 'une autre nouvelle garde l\'étoile');
+});

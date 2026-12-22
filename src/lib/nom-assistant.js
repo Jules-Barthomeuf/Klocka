@@ -25,3 +25,17 @@ export function useNomAssistant() {
   const auth = useAuthPeutEtre();
   return nomAssistant(vueDe(auth?.user));
 }
+
+/** Pure : « l'IA » devient « Klock » pour l'équipe (22 déc. 2026, Jules : « je veux qu'il devienne notre Assistant IA ») ;
+ *  les mandataires et les clients gardent « l'IA », qui ne leur nomme personne. */
+export function direIA(texte, vue) {
+  if (vue !== "admin" || typeof texte !== "string") return texte;
+  return texte.replace(/\bl['’]IA\b/g, NOM_EQUIPE).replace(/\bL['’]IA\b/g, NOM_EQUIPE).replace(/\bRésumé IA\b/g, `Résumé de ${NOM_EQUIPE}`);
+}
+
+/** La même chose pour la personne connectée. */
+export function useDireIA() {
+  const auth = useAuthPeutEtre();
+  const vue = vueDe(auth?.user);
+  return (texte) => direIA(texte, vue);
+}

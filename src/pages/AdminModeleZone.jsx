@@ -64,7 +64,7 @@ export default function AdminModeleZone() {
           {Object.entries(j.par_verdict).map(([v, n]) => <div key={v} className="flex justify-between border-t border-trait py-1.5 text-[13.5px] first:border-t-0"><span className="text-craie">{d.verdicts[v]}</span><span className="tabular-nums text-encre">{n}</span></div>)}
         </div>
         <div className={bloc}>
-          <p className={etiquette}>Raisons lues par l'IA</p>
+          <p className={etiquette}>Raisons lues par Klock</p>
           {Object.entries(j.par_raison).filter(([, n]) => n).sort((a, b) => b[1] - a[1]).map(([r, n]) => <div key={r} className="flex justify-between border-t border-trait py-1.5 text-[13.5px] first:border-t-0"><span className="text-craie">{d.raisons[r]}</span><span className="tabular-nums text-encre">{n}</span></div>)}
           {!Object.values(j.par_raison).some(Boolean) && <p className="m-0 text-[13px] text-brume">Aucune encore.</p>}
         </div>

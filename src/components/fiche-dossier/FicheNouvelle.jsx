@@ -830,7 +830,7 @@ export function NouvelleFiche({ d, onOuvrir, onFermer = null, noteId = null, ong
                   idée par ligne, sans libellés (« juste un paragraphe, reviens à la ligne ») ; le paragraphe d'origine tant
                   que les lignes se préparent. */}
               {/* Le titre en blanc (1er déc. 2026, Jules). */}
-              <h3 className="m-0 -mb-1 px-1 text-[20px] font-normal text-encre">Résumé IA</h3>
+              <h3 className="m-0 -mb-1 px-1 text-[20px] font-normal text-encre">Résumé de Klock</h3>
               {/* La carte grise des autres, sans fond ni bord pervenche (1er déc. 2026, Jules). */}
               <section className={`${CARTE} flex flex-col gap-1.5 px-5 py-4`}>
                 {points.data?.points?.length

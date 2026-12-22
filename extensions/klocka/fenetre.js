@@ -393,7 +393,7 @@ const CRAYON = ["M12 20h9", "M16.38 3.62a1 1 0 0 1 3 3L7.37 18.64a2 2 0 0 1-.85.
 // L'ordre de l'accueil (30 nov. 2026, Jules) : Message, Assistant, Visio, Notes.
 const MODES = [
   ["message", "Message", BULLE, "Répondre dans WhatsApp, Gmail ou Google Chat"],
-  ["assistant", "Assistant", ETINCELLE, "Un chat avec Klocka : dossiers, fiches, rappels"],
+  ["assistant", "Klock", ETINCELLE, "Parler à Klock : dossiers, fiches, rappels"],
   ["visio", "Visio", CAMERA, "Appel de stratégie ou présentation, transcrit pendant l'appel"],
   ["notes", "Notes", CRAYON, "Ta Note, la même que dans l'Assistant"],
 ];
@@ -1054,7 +1054,7 @@ async function construire(m, lieu) {
   if (panneau && mode === "message" && genre !== "message") mode = null;
   modeCourant = mode;
   $("retour").hidden = !mode;
-  $("fil-mode").textContent = NOMS_MODES[mode] || "Assistant";
+  $("fil-mode").textContent = NOMS_MODES[mode] || "Klock";
   $("afaire").setAttribute("aria-pressed", String(mode === "afaire"));
   $("calculer").setAttribute("aria-pressed", String(mode === "calculatrice"));
   $("nouveau").hidden = true;
@@ -1254,12 +1254,9 @@ async function majVisioDefaut() {
 }
 for (const b of $("visio-defaut").querySelectorAll("button")) b.addEventListener("click", async () => { await api.storage.local.set({ visio_type_defaut: b.dataset.type }); majVisioDefaut(); });
 majVisioDefaut();
-// La calculatrice qui apparaît d'elle-même dans Gmail (gmail-calcul.js) : oui, sauf si on l'arrête ici.
-async function majCalculMails() {
-  const { calcul_mails: oui } = await api.storage.local.get({ calcul_mails: true });
-  for (const b of $("calcul-mails").querySelectorAll("button")) b.setAttribute("aria-selected", String((b.dataset.oui === "1") === (oui !== false)));
-}
-for (const b of $("calcul-mails").querySelectorAll("button")) b.addEventListener("click", async () => { await api.storage.local.set({ calcul_mails: b.dataset.oui === "1" }); majCalculMails(); });
+// La calculatrice qui apparaissait d'elle-même dans Gmail (gmail-calcul.js) est RETIRÉE le 22 déc. 2026 (Jules : « le truc
+// de calculatrice lorsqu'on ouvre un mail, tu l'enlèves ») : le fichier reste, il n'est plus chargé (manifest.json), et son
+// réglage quitte la roue. La calculatrice de la fenêtre reste.
 
 // Option sur tous les sites (16 déc. 2026, Jules : « dans une autre page que l'app, on doit pouvoir accéder à Klocka en
 // appuyant sur Option ») : l'accès aux sites, demandé une fois (le même que pour lire une page), puis la voix partout
@@ -1277,7 +1274,6 @@ for (const b of $("voix-partout").querySelectorAll("button")) b.addEventListener
   majVoixPartout();
 });
 majVoixPartout();
-majCalculMails();
 // Le choix ne se montre que sur une extension chargée en développement (celle de Jules) : installée normalement, elle
 // parle toujours à Klocka en ligne.
 api.management?.getSelf?.().then((moi) => { $("ligne-adresse").hidden = moi?.installType !== "development"; }).catch(() => {});

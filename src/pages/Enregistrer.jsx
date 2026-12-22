@@ -32,10 +32,13 @@ export default function Enregistrer() {
   // pour qu'une page rouverte plus tard ne relance rien. Déjà lancé par le service worker : le serveur ne le refait pas.
   const parti = useRef(false);
   useEffect(() => {
-    if (parti.current || new URLSearchParams(window.location.search).get("go") !== "1") return;
+    // `fin=1` (22 déc. 2026) : la notification « En appel · touche pour terminer » ; le serveur ne termine qu'une fois.
+    const q = new URLSearchParams(window.location.search);
+    const quoi = q.get("go") === "1" ? "demarrer" : q.get("fin") === "1" ? "terminer" : null;
+    if (parti.current || !quoi) return;
     parti.current = true;
     window.history.replaceState(window.history.state, "", window.location.pathname);
-    geste.mutate("demarrer");
+    geste.mutate(quoi);
   }, []);
   const e = q.data;
   const etat = e?.etat || "repos";

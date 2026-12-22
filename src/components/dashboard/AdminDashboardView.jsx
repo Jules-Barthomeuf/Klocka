@@ -264,6 +264,7 @@ export default function AdminDashboardView() {
             </>
           )}
           <PlanDeTravail
+            klock
             conversation={conversation}
             historique={historique ? <HistoriqueColonne /> : null}
             chat={<ChatDashboard onConversation={surConversation} onHistorique={setHistorique} onReponse={surReponse} onTravail={surTravail}

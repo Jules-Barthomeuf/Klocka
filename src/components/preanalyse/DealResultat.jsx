@@ -5,6 +5,7 @@
 import { FOND, MOT, Th, teinteDe, useFermerAuClicAilleurs } from "@/components/preanalyse/GrilleCriteres";
 import { Depliant } from "@/components/haka/ReglagesDemande";
 import Chiffre from "@/components/socle/Chiffre";
+import { useDireIA } from "@/lib/nom-assistant";
 import { euros as eurosChiffre } from "@/lib/chiffres";
 
 // Les colonnes et les traits du tableau de l'Analyse (AnalysePieces.jsx), sans la colonne Source : Critère, Valeur, Notes.
@@ -395,6 +396,7 @@ function ChiffresCles({ fai, tva, loyer, surface, simulateur = null }) {
 }
 
 function TableauBien({ lot, emplacement = null, outils = null, info = null, adresseEmplacement = null, avecVerdict = true, dealId = null, verdictChoisi = "", verdictTexte = "", avantTableau = null, onSaisieDirecte = null, onSaisie, enCours, apercu, onVerifier = null, enVerification = null, onNoter = null, enNote = null, titre, sousTitre = null, actions = null }) {
+  const dire = useDireIA();
   // Le marché autour : lu une fois par état du bien (prix, loyer, surface).
   const { data: marche, isLoading: marcheEnLecture } = useQuery({
     queryKey: ["marche-comparaison", dealId, lot.index ?? 0, valChamp(lot.lot?.prix_fai), valChamp(lot.lot?.loyer_annuel_ht_hc), valChamp(lot.lot?.surface_m2), texteBrut("adresse", lot.lot?.adresse)],
@@ -611,7 +613,7 @@ function TableauBien({ lot, emplacement = null, outils = null, info = null, adre
           const st = calcule === "info" ? (decision?.statut === "ok" ? "ok" : "a_verifier") : calcule === "vide" ? "a_verifier" : calcule;
           const modifiable = !!onVerifier;
           const enChangement = enVerification === cleLigne(c);
-          const etat = !modifiable ? null : st === "ok" ? `Vérifié${decision?.par ? ` par ${decision.par.split("@")[0]}` : ""} · cliquer pour revenir à « lu par l'IA »` : "Lu par l'IA · cliquer quand c'est vérifié";
+          const etat = dire(!modifiable ? null : st === "ok" ? `Vérifié${decision?.par ? ` par ${decision.par.split("@")[0]}` : ""} · cliquer pour revenir à « lu par l'IA »` : "Lu par l'IA · cliquer quand c'est vérifié");
           const aide = [c?.critere ? `${c.critere}${c.groupe ? ` · ${c.groupe}` : ""}` : null, etat].filter(Boolean).join("\n");
           return {
             id,
@@ -630,7 +632,7 @@ function TableauBien({ lot, emplacement = null, outils = null, info = null, adre
             ),
             repere: {
               ton: st === "ok" ? "pos" : POINT_ETAT[st] ? "neg" : "ia",
-              mot: st === "ok" ? "Vérifié" : POINT_ETAT[st] ? "À vérifier" : "Lu par l'IA",
+              mot: st === "ok" ? "Vérifié" : POINT_ETAT[st] ? "À vérifier" : dire("Lu par l'IA"),
               title: aide || undefined,
               onClick: modifiable && !enChangement ? () => { const suivant = st === "ok" ? "a_verifier" : "ok"; onVerifier(cleLigne(c), suivant); if (cMarche) onVerifier(cleLigne(cMarche), suivant); } : null,
             },
@@ -1758,6 +1760,7 @@ function LigneDetail({ label, valeur, fort = undefined }) {
 }
 
 function ValidationEnseigne({ nom, signature, apercu }) {
+  const dire = useDireIA();
   const [fait, setFait] = useState(false);
   const enregistrer = useMutation({
     mutationFn: () => base44.request("POST", "/api/preanalyse/enseignes", { body: { nom, niveau: signature.niveau } }),
@@ -1774,7 +1777,7 @@ function ValidationEnseigne({ nom, signature, apercu }) {
   return (
     <div className="mt-3 rounded-lg border border-menthe/25 bg-menthe/10 px-3 py-2.5">
       <p className="text-amber-200/90 text-xs mb-1">
-        « {nom} » est absente du référentiel. Qualification proposée par l'IA : <strong>{signature.niveau}</strong>.
+        « {nom} » est absente du référentiel. Qualification proposée par {dire("l'IA")} : <strong>{signature.niveau}</strong>.
       </p>
       {signature.justification && <p className="text-amber-200/60 text-[11px] mb-2">{signature.justification}</p>}
       <Button

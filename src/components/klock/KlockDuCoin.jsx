@@ -44,6 +44,17 @@ function Partie({ active, hauteur, onHauteur, className = "", children }) {
   );
 }
 
+/** « Parler à Klock » tant que la conversation est vide : sa phrase, et Klock dessous, posé sur la saisie comme dans
+ *  « Signaler un problème » (22 déc. 2026, Jules : « là je veux qu'on ait la petite Klock aussi »). */
+function KlockQuiAttend({ theme, actif }) {
+  return (
+    <div className="flex h-full flex-col items-center justify-end gap-3 px-6 text-center">
+      <p className="m-0 max-w-[30ch] text-[19px] font-medium tracking-[-0.01em] text-encre">Dis-moi ce qu'il te faut, à l'écrit ou au micro.</p>
+      <Klock action="pret" theme={theme} taille={150} suitLaSouris={actif} />
+    </div>
+  );
+}
+
 export default function KlockDuCoin() {
   const qc = useQueryClient();
   const theme = useThemeApp();
@@ -58,7 +69,6 @@ export default function KlockDuCoin() {
   const [hauteurs, setHauteurs] = useState({ signaler: 0, regler: 0 });
   const mesurerSignaler = useCallback((h) => setHauteurs((x) => ({ ...x, signaler: h })), []);
   const mesurerRegler = useCallback((h) => setHauteurs((x) => ({ ...x, regler: h })), []);
-  const [signalerVu, setSignalerVu] = useState(false);
   const [conversation, setConversation] = useState(0); // « Nouvelle conversation » en ouvre une neuve
   const zone = useRef(null);
   const dedans = useRef(false);
@@ -66,9 +76,11 @@ export default function KlockDuCoin() {
 
   // Seul dans le coin depuis le 20 déc. 2026 : la bulle de l'assistant n'y est plus.
   const bas = 20;
-  const hauteurMax = `100vh - ${taille + 56}px`; // Klock, l'écart, et 20 px d'air en haut comme en bas
+  const hauteurMax = "100vh - 56px"; // Klock rentré dans la fenêtre : 20 px d'air en haut comme en bas, et l'écart
   const partieMax = `calc(${hauteurMax} - ${ENTETE}px)`;
-  const hauteurParler = `min(640px, ${hauteurMax})`;
+  // « Parler à Klock » prend exactement la hauteur de « Signaler un problème » (22 déc. 2026, Jules : « reprends exactement
+  // la même taille ») : la partie Signaler est montée d'office, cachée, pour être mesurée ; 380 px le temps de la mesure.
+  const hauteurParler = `min(${(hauteurs.signaler || 380) + ENTETE}px, ${hauteurMax})`;
 
   const ouvrir = (garder = false) => {
     clearTimeout(fermeture.current);
@@ -81,7 +93,7 @@ export default function KlockDuCoin() {
     if (tenu) return;
     fermeture.current = window.setTimeout(() => setOuvert(false), GRACE_MS);
   };
-  const choisir = (v) => { setOnglet(v); setRoue(false); if (v === "signaler") setSignalerVu(true); };
+  const choisir = (v) => { setOnglet(v); setRoue(false); };
 
   useEffect(() => () => clearTimeout(fermeture.current), []);
   // La conversation qu'on ne voit plus se tait et coupe le micro.
@@ -103,7 +115,7 @@ export default function KlockDuCoin() {
 
   const ROND = "grid h-8 w-8 place-items-center rounded-full text-ardoise hover:bg-encre/[0.08] hover:text-encre";
   return (
-    <div ref={zone} className="k-coin-zone pointer-events-none fixed right-5 z-[45] flex flex-col items-end gap-3 print:hidden max-md:hidden" style={{ bottom: bas }}
+    <div ref={zone} className="k-coin-zone pointer-events-none fixed right-5 z-[45] flex flex-col items-end print:hidden max-md:hidden" style={{ bottom: bas }}
       onMouseEnter={() => ouvrir()} onMouseLeave={quitter}>
       {monte && (
         <section
@@ -142,14 +154,12 @@ export default function KlockDuCoin() {
           <div className="relative min-h-0 flex-1">
             <Partie active={vue === "parler"} hauteur={`calc(${hauteurParler} - ${ENTETE}px)`} className="px-5">
               <Suspense fallback={<p className="m-0 pt-6 text-[14px] text-ardoise">Klock arrive…</p>}>
-                <ChatDashboard key={conversation} espace="admin" cible="coin" compact sansBarreHaut sansSkills filVide="Dis-moi ce qu'il te faut, à l'écrit ou au micro." />
+                <ChatDashboard key={conversation} espace="admin" cible="coin" compact sansBarreHaut sansSkills filVide={<KlockQuiAttend theme={theme} actif={ouvert && vue === "parler"} />} />
               </Suspense>
             </Partie>
-            {signalerVu && (
-              <Partie active={vue === "signaler"} hauteur={partieMax} onHauteur={mesurerSignaler}>
-                <div className="px-5 pb-5 pt-4"><FeedbackKlock compact onEnvoye={() => qc.invalidateQueries({ queryKey: ["all-suggestions"] })} /></div>
-              </Partie>
-            )}
+            <Partie active={vue === "signaler"} hauteur={partieMax} onHauteur={mesurerSignaler}>
+              <div className="px-5 pb-5 pt-4"><FeedbackKlock compact onEnvoye={() => qc.invalidateQueries({ queryKey: ["all-suggestions"] })} /></div>
+            </Partie>
             {reglerVu && (
               <Partie active={vue === "regler"} hauteur={partieMax} onHauteur={mesurerRegler}>
                 <div className="px-5 pb-5 pt-5"><ReglagesKlock actif={ouvert && vue === "regler"} /></div>
@@ -158,8 +168,12 @@ export default function KlockDuCoin() {
           </div>
         </section>
       )}
-      <Klock className="pointer-events-auto" action={ouvert ? "pret" : "ennui"} theme={theme} taille={taille} suitLaSouris={ouvert}
-        onClick={() => (ouvert && tenu ? fermer() : ouvrir(true))} />
+      {/* Fenêtre ouverte, il rentre dedans (22 déc. 2026, Jules : « quand on passe la souris sur Klock, il va dans la
+          fenêtre, sinon il y en a trop ») : il s'efface en se repliant, la fenêtre descend dans le coin, et c'est le Klock
+          de la partie ouverte qu'on voit. Il revient à la fermeture (`k-coin-klock` dans index.css). */}
+      <div className="k-coin-klock pointer-events-auto" data-rentre={ouvert} aria-hidden={ouvert} style={{ height: ouvert ? 0 : taille, width: taille }}>
+        <Klock action="ennui" theme={theme} taille={taille} suitLaSouris={false} onClick={() => ouvrir(true)} />
+      </div>
     </div>
   );
 }

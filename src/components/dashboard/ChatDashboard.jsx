@@ -2870,7 +2870,7 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
           // Écrire se voit (26 oct. 2026, Jules : « on clique, on a rien ») : un clic n'importe où dans le cadre (hors boutons)
           // met le curseur dans le champ, et le cadre s'éclaire tant qu'on écrit.
           onMouseDown={(e) => { if (!e.target.closest("button, a, input, select, textarea, [role=menu], [role=listbox]")) { e.preventDefault(); champRef.current?.focus(); } }}
-          className={`${aura ? "k-aura-filet relative " : ""}k-saisie-chat ${lienNote || saisieAssistant ? "k-saisie-calme " : ""}cursor-text rounded-[20px] border ${contour || "border-trait"} ${E.saisieTransparente ? "bg-transparent" : "bg-barre"} px-5 pb-3 pt-4 max-md:px-4 max-md:pt-4 ${(choixDossier || lierProjet) && !conversation ? "shadow-[0_18px_40px_rgb(0_0_0/0.18)]" : "shadow-[0_12px_32px_rgb(0_0_0/0.07)]"}`}
+          className={`${aura ? "k-aura-filet relative " : ""}k-saisie-chat ${lienNote || saisieAssistant ? "k-saisie-calme " : ""}cursor-text ${duCoin ? "rounded-[24px] border-0 bg-surface-pleine" : `rounded-[20px] border ${contour || "border-trait"} ${E.saisieTransparente ? "bg-transparent" : "bg-barre"}`} px-5 pb-3 pt-4 max-md:px-4 max-md:pt-4 ${(choixDossier || lierProjet) && !conversation ? "shadow-[0_18px_40px_rgb(0_0_0/0.18)]" : "shadow-[0_12px_32px_rgb(0_0_0/0.07)]"}`}
           style={glisse ? { boxShadow: `0 0 0 1px ${J["menthe"]}` } : undefined}
         >
           <textarea
@@ -3201,9 +3201,12 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
 
         <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain ${barreApercu ? "-mr-5 pr-5" : ""}`}>
         {filVide && !fil.length && !travaille && (
-          <div className="grid h-full place-items-center px-6 text-center">
-            <p className="m-0 max-w-[30ch] text-[19px] font-medium tracking-[-0.01em] text-encre">{filVide}</p>
-          </div>
+          // Une phrase, ou ce qu'on veut (le Klock du coin y pose Klock sous sa phrase, 22 déc. 2026).
+          typeof filVide === "string" ? (
+            <div className="grid h-full place-items-center px-6 text-center">
+              <p className="m-0 max-w-[30ch] text-[19px] font-medium tracking-[-0.01em] text-encre">{filVide}</p>
+            </div>
+          ) : filVide
         )}
         <div key={`fil-${fonduFil}`} className={`mx-auto w-full max-w-[760px] ${compact ? "space-y-6 py-6" : "space-y-8 py-8"} ${filVide && !fil.length && !travaille ? "hidden" : ""} ${fonduFil ? "k-fil-doux" : ""}`}>
           {/* `debutFil` (15 nov. 2026, Jules : les actions proposées dans le chat de l'assistant) : en tête du fil, il défile avec lui. */}

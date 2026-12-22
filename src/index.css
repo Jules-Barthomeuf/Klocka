@@ -1597,6 +1597,13 @@ body:has(.k-deal-verre) .k-coin-zone { display: none !important; }
   @starting-style { .k-coin[data-ouvert="true"] { opacity: 0; transform: translateY(14px) scale(.98); } }
   @starting-style { .k-coin[data-ouvert="true"] .k-coin-partie[data-active="true"] { opacity: 0; transform: translateY(6px); } }
 }
+/* Le Klock du coin rentre dans la fenêtre quand elle s'ouvre (22 déc. 2026, Jules : « sinon il y en a trop ») : il se
+   replie vers le coin en s'effaçant, sa place se referme et la fenêtre descend ; il revient à la fermeture. */
+.k-coin-klock { transform-origin: 50% 100%; }
+.k-coin-klock[data-rentre="true"] { opacity: 0; transform: scale(.55) translateY(-12px); pointer-events: none; visibility: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  .k-coin-klock { transition: opacity .28s ease, transform .42s cubic-bezier(.22, 1, .36, 1), height .42s cubic-bezier(.22, 1, .36, 1), visibility .42s; }
+}
 /* Un volet de pièce ouvert à droite (26 nov. 2026, Jules : « on ne peut plus le fermer, il y a la tête du profil ») :
    la photo de profil et les pilules du coin s'effacent tant qu'il est là ; sa croix n'est jamais couverte. */
 body:has(.panneau-source, .k-volet-droit) .k-flottant-haut { display: none !important; }

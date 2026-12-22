@@ -253,11 +253,11 @@ function ResumeEtReprise({ a, resume, historique = null }) {
     // Hors du flux à partir de md : ce sont les collaborateurs qui donnent la hauteur. Dans la file de Relances (la carte
     // porte l'historique), la même hauteur que dans l'écran du mail (19 déc. 2026, Jules : « le résumé IA tout le temps la
     // même taille ; dans un mail, c'est la taille parfaite ») : 408 px à l'écran, la page de l'appel étant à 90 %.
-    <section className={`relative min-w-0 flex-[35_1_0] max-md:min-w-full md:min-w-[250px] ${historique ? "md:min-h-[453px]" : "md:min-h-[260px]"}`} aria-label="Résumé IA">
+    <section className={`relative min-w-0 flex-[35_1_0] max-md:min-w-full md:min-w-[250px] ${historique ? "md:min-h-[453px]" : "md:min-h-[260px]"}`} aria-label="Résumé de Klock">
       <div className="k-card flex flex-col md:absolute md:inset-0">
         {historique
           ? <TeteResumeHisto vue={vue} setVue={setVue} nb={historique.length} onAgrandir={() => setEnGrand(true)} />
-          : <TitreDeCarte onClick={() => setEnGrand(true)}>Résumé IA</TitreDeCarte>}
+          : <TitreDeCarte onClick={() => setEnGrand(true)}>Résumé de Klock</TitreDeCarte>}
         <div className="min-h-0 flex-auto overflow-y-auto overscroll-contain px-[22px] pb-5 pt-1 [scrollbar-width:none]">{historique && vue === "historique" ? histoEtAppels : contenu}</div>
       </div>
       {enGrand && <FenetreResume nom={nomLisible(a.nom)} onFermer={() => setEnGrand(false)}>{historique && vue === "historique" ? histoEtAppels : contenu}</FenetreResume>}
@@ -274,10 +274,10 @@ function FenetreResume({ nom, onFermer, children }) {
   }, []);
   return createPortal(
     <div className="fixed inset-0 z-[80] grid place-items-center bg-fond/60 p-4 backdrop-blur-sm duration-200 animate-in fade-in-0" onMouseDown={(e) => { if (e.target === e.currentTarget) onFermer(); }}>
-      <div role="dialog" aria-label={`Résumé IA de ${nom}`} className="flex max-h-[min(720px,90vh)] w-[min(520px,100%)] flex-col overflow-hidden rounded-[22px] border border-card-border bg-panel-solid shadow-[0_24px_60px_rgb(0_0_0/0.55)] duration-200 animate-in zoom-in-95">
+      <div role="dialog" aria-label={`Résumé de Klock pour ${nom}`} className="flex max-h-[min(720px,90vh)] w-[min(520px,100%)] flex-col overflow-hidden rounded-[22px] border border-card-border bg-panel-solid shadow-[0_24px_60px_rgb(0_0_0/0.55)] duration-200 animate-in zoom-in-95">
         <div className="flex items-center justify-between gap-3 px-6 pb-3 pt-5">
           <div className="min-w-0">
-            <div className="k-section-info">Résumé IA</div>
+            <div className="k-section-info">Résumé de Klock</div>
             <h3 className="k-section-titre truncate">{nom}</h3>
           </div>
           <button type="button" onClick={onFermer} aria-label="Fermer" className="grid h-9 w-9 flex-none place-items-center rounded-full text-ardoise transition-colors hover:bg-ctl hover:text-encre" style={{ background: "transparent" }}><X className="h-[18px] w-[18px]" strokeWidth={1.8} /></button>
@@ -1151,7 +1151,7 @@ export function CorpsAgence({ a, contacts, standard = null, choisi = null, onCho
             {/* `resumeRemplace` : le résumé d'une relance à la place de celui de l'agence (1er déc. 2026). */}
             {resumeRemplace || (!resume.isError ? (
               <div className="flex flex-col gap-2">
-                <span className="inline-flex items-center gap-2 text-[13px] text-menthe"><Sparkles className="h-3.5 w-3.5" strokeWidth={1.8} />Résumé IA</span>
+                <span className="inline-flex items-center gap-2 text-[13px] text-menthe"><Sparkles className="h-3.5 w-3.5" strokeWidth={1.8} />Résumé de Klock</span>
                 {resume.isLoading ? (
                   <div aria-label="Résumé en cours" className="flex flex-col gap-2 pt-1">
                     <span className="h-3 w-[92%] animate-pulse rounded-full bg-rail-actif" />

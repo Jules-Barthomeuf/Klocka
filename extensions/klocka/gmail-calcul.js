@@ -1,3 +1,4 @@
+// RETIRÉ le 22 déc. 2026 (Jules) : plus chargé dans Gmail (manifest.json) ; gardé ici.
 // Dans Gmail (7 déc. 2026, Jules : « lorsqu'on ouvre un mail avec des chiffres, une calculatrice apparaît directement ») : un
 // mail ouvert qui porte au moins deux chiffres, dont un montant, fait apparaître la calculatrice, ses chiffres déjà là.
 // Depuis le 15 déc. 2026 (Jules : « je ne veux pas que la calculatrice arrive directe en grand, juste un rond en bas à droite

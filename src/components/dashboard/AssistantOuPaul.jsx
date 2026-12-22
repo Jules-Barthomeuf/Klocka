@@ -10,6 +10,10 @@ const PaulAI = lazy(() => import("@/components/dashboard/PaulAI"));
 // accéder, et un réglage pour toujours mettre l'accès à certaines personnes ou pas »). Il quitte le Dashboard de l'équipe
 // (`?vue=paul` y mène ici). En haut à gauche, Assistant / Paul AI, montré seulement à qui a l'accès (server/parties-cachees.js,
 // « paul ») ; à côté, « Accès » pour Jules seul (ReglagesAcces). Le choix se garde dans l'adresse : `?paul=1`.
+// Masqué le 22 déc. 2026 (Jules : « Paul AI, masque-le ») : le choix Assistant / Paul AI et « Accès » ne s'affichent plus ;
+// le code reste, et `?paul=1` ouvre toujours Paul AI pour qui a l'accès. Remettre MONTRER_CHOIX à true pour le revoir.
+const MONTRER_CHOIX = false;
+
 export default function AssistantOuPaul({ user }) {
   const { acces, peutModifier } = usePartiesCachees();
   const [params, setParams] = useSearchParams();
@@ -22,7 +26,7 @@ export default function AssistantOuPaul({ user }) {
   };
   return (
     <div className="relative">
-      {(peutPaul || peutModifier) && (
+      {MONTRER_CHOIX && (peutPaul || peutModifier) && (
         // À droite de la recherche « Adresse, agent, ville » de l'Assistant (45 px du bord, 320 px de large), sur sa ligne ;
         // en mode Paul AI, sans recherche, au bord des titres de page.
         <div className={`absolute z-30 flex items-center gap-1.5 max-md:left-4 max-md:top-14 ${paul ? "left-[45px] top-[27px]" : "left-[377px] top-[27px]"}`}>

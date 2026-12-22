@@ -244,6 +244,7 @@ test('sur une annonce, l’extension ne clique pas et n’écrit pas dans la pag
   assert.ok(!m.host_permissions.some((h) => /^https?:\/\/\*\/\*$/.test(h)), 'tous les sites : à la demande, jamais d’office');
   assert.deepEqual(m.optional_host_permissions, ['https://*/*', 'http://*/*']);
   assert.ok(!m.content_scripts.some((c) => c.js.includes('annonce.js')), 'posé au moment de la demande seulement');
+  assert.ok(!m.content_scripts.some((c) => c.js.includes('gmail-calcul.js')), 'plus de calculatrice à l’ouverture d’un mail (22 déc. 2026, Jules)');
 });
 
 test('les réponses du pilote : la pré-analyse en chiffres, ce qui reste dans le dossier bancaire, l’agent colonne par colonne', () => {

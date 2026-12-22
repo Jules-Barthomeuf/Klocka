@@ -4,6 +4,7 @@ import { Check, Mic, Phone, Sparkles } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { ouvrirFiche } from "@/lib/fiche-dossier";
 import { Onde } from "@/components/fiche-dossier/ModeEnregistrement";
+import { useDireIA } from "@/lib/nom-assistant";
 
 // La fiche d'appel dans le chat (20 nov. 2026, Jules : « on clique sur la relance dans À faire, on revient à la
 // conversation, et en dessous : voici la fiche d'appel d'Alexandre, vous pouvez l'appeler directement ; le même style
@@ -17,6 +18,7 @@ const mm = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
  * @param {{ action: object, fait?: { duree?: number, mode?: string } | null, enregistre?: boolean, onEnregistrer: () => void }} props
  */
 export default function FicheAppelChat({ action: a, fait = null, enregistre = false, onEnregistrer }) {
+  const dire = useDireIA();
   const personne = (a.fiches || []).find((f) => /^(agent|twenty|client)/.test(f.cle)) || (a.fiches || [])[0] || null;
   const { data: f } = useQuery({
     queryKey: ["fiche-dossier", personne?.cle],
@@ -44,7 +46,7 @@ export default function FicheAppelChat({ action: a, fait = null, enregistre = fa
       <div className="grid md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="flex flex-col gap-4 px-5 py-4 max-md:px-4 md:border-r md:border-trait">
           <div className="flex flex-col gap-1.5">
-            <span className="inline-flex items-center gap-2 text-[13px] text-menthe"><Sparkles className="h-3.5 w-3.5" strokeWidth={1.8} />Résumé IA</span>
+            <span className="inline-flex items-center gap-2 text-[13px] text-menthe"><Sparkles className="h-3.5 w-3.5" strokeWidth={1.8} />{dire("Résumé IA")}</span>
             {/* Le résumé en entier (22 nov. 2026, Jules : « on ne peut pas voir le reste du résumé ») : plus de coupe à six lignes. */}
             {f ? <p className="m-0 text-[14px] leading-[1.6] text-encre [text-wrap:pretty]">{f.resume || "Rien encore sur sa fiche : ce que tu notes la remplira."}</p> : (
               <div aria-label="Résumé en cours" className="flex flex-col gap-2 pt-1">

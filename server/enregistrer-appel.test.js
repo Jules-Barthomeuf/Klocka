@@ -116,3 +116,16 @@ test('la notification du début des heures : une fois par jour, seulement dans l
   assert.equal(attente.tag, 'klocka-enregistrer');
   assert.equal(attente.garder, true);
 });
+
+test("22 déc. : la notification change de forme pendant l'appel, puis revient", () => {
+  assert.equal(E.NOTIF_EN_APPEL.tag, 'klocka-enregistrer', 'la même : elle remplace « On t\'appelle ? »');
+  assert.equal(E.NOTIF_EN_APPEL.url, '/Enregistrer?fin=1');
+  assert.equal(E.NOTIF_EN_APPEL.garder, true);
+  const heures = { actif: true, jours: [1, 2, 3, 4, 5], debut: '09:00', fin: '17:00' };
+  const mardi10h = new Date('2026-12-22T09:00:00Z'); // 10 h à Paris
+  const mardi18h = new Date('2026-12-22T17:00:00Z'); // 18 h à Paris
+  assert.match(E.notifApresAppel(heures, mardi10h).titre, /On t'appelle/);
+  assert.equal(E.notifApresAppel(heures, mardi18h), E.NOTIF_FINIE, 'hors des heures : « Terminer » ne reste pas');
+  assert.equal(E.notifApresAppel(heures, mardi18h).garder, false);
+  assert.equal(E.notifApresAppel(null, mardi10h), E.NOTIF_FINIE);
+});

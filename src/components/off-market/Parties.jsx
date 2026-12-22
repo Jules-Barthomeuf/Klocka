@@ -25,7 +25,7 @@ export function Aujourdhui({ a, onProprietaire, onPartie }) {
       <div className="rounded-bloc border border-trait p-5">
         <Etiquette>Courriers à valider</Etiquette>
         <p className="m-0 mt-2 text-[22px] text-encre">{a.courriers_a_valider}</p>
-        <p className="m-0 mt-1 text-[13px] text-ardoise">{a.courriers_a_valider ? "Préparés par l'IA, à relire et poster." : "Aucun. Préparez-en depuis une liste ou une fiche."}</p>
+        <p className="m-0 mt-1 text-[13px] text-ardoise">{a.courriers_a_valider ? "Préparés par Klock, à relire et poster." : "Aucun. Préparez-en depuis une liste ou une fiche."}</p>
         {a.courriers_a_valider > 0 && <button type="button" onClick={() => onPartie("courriers")} className={`${bouton} mt-3`}>Relire</button>}
       </div>
       <div className="rounded-bloc border border-trait p-5">

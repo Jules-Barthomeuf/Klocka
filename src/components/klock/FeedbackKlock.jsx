@@ -143,7 +143,7 @@ export default function FeedbackKlock({ onEnvoye, compact = false }) {
       </div>
       <section
         aria-label="Ton feedback"
-        className="relative flex min-h-[180px] w-full max-w-[560px] flex-col rounded-[24px] bg-surface-pleine p-5 text-encre"
+        className={`relative flex ${compact ? "min-h-[124px]" : "min-h-[180px]"} w-full max-w-[560px] flex-col rounded-[24px] bg-surface-pleine p-5 text-encre`}
         onPaste={(e) => { if (klock.phase !== "saisie") return; const f = [...(e.clipboardData?.files || [])].find((x) => x.type.startsWith("image/")); if (f) { e.preventDefault(); choisirCapture(f); } }}
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => { if (klock.phase !== "saisie") return; e.preventDefault(); choisirCapture(e.dataTransfer?.files?.[0]); }}
@@ -157,7 +157,7 @@ export default function FeedbackKlock({ onEnvoye, compact = false }) {
               onFocus={klock.reveille}
               onChange={(e) => { ecrit(e.target.value); suitLeTexte(e.target.value.length, 62); }}
               onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void envoie(); } }}
-              className="min-h-[80px] w-full resize-none border-0 bg-transparent p-0 text-[16px] leading-6 text-encre outline-none placeholder:text-brume"
+              className={`${compact ? "min-h-[40px]" : "min-h-[80px]"} w-full resize-none border-0 bg-transparent p-0 text-[16px] leading-6 text-encre outline-none placeholder:text-brume`}
             />
             {apercu && (
               <div className="relative mt-2 inline-block self-start">

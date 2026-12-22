@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useUser } from "@/components/providers/UserProvider";
 import { J, alpha } from "@/design/jetons";
+import KlockSalut from "@/components/klock/KlockSalut";
 
 // Le plan de travail (maquette du 28 septembre 2026) : le salut, le chat au
 // centre, puis deux colonnes, ce qui est dû et ce qu'on avait laissé en plan.
@@ -13,9 +14,10 @@ import { J, alpha } from "@/design/jetons";
 // L'Accueil (17 oct. 2026, Jules) : `apresChat` (raccourcis et cartes de Haka) se pose sous la saisie,
 // `bas` (À valider, Fait par Haka) se pose sous la saisie.
 // `question` (19 déc. 2026, Paul AI) : ce que le salut demande, à la place de « Que puis-je faire pour vous ? ».
-export default function PlanDeTravail({ chat = null, conversation = false, historique = null, apresChat = null, bas = null, question = "Que puis-je faire pour vous ?" }) {
+// `klock` (22 déc. 2026, Jules) : le salut de Klock, au-dessus de la saisie, à la place de la phrase (KlockSalut).
+export default function PlanDeTravail({ chat = null, conversation = false, historique = null, apresChat = null, bas = null, question = "Que puis-je faire pour vous ?", klock = false }) {
   const utilisateur = useUser();
-  const brut = (utilisateur?.full_name || utilisateur?.email || "").split(/[ @]/)[0] || "";
+  const brut = (utilisateur?.full_name || utilisateur?.email || "").split(/[ .@_]/)[0] || "";
   const prenom = brut ? brut.charAt(0).toUpperCase() + brut.slice(1) : "";
 
   const { data: sante } = useQuery({ queryKey: ["sante"], queryFn: () => base44.request("GET", "/api/health"), staleTime: 60000 });
@@ -29,7 +31,8 @@ export default function PlanDeTravail({ chat = null, conversation = false, histo
       <header className={conversation ? "flex flex-col" : `relative flex flex-col items-center text-center max-md:pt-8 ${apresChat ? "min-h-[calc(100dvh-4.5rem)] justify-center pt-[6vh] max-md:min-h-[calc(100dvh-7rem)] max-md:justify-center max-md:pt-8" : "pt-[13vh]"}`}>
         {/* Plus de halo propre derrière le salut : le fond « Halo » commun
             (FondHalo, Layout) suffit, le même que sur Projets (18 oct. 2026, Jules). */}
-        {!conversation && (
+        {!conversation && klock && <KlockSalut prenom={prenom} />}
+        {!conversation && !klock && (
           <motion.h1 initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }} className="k-titre-page k-balayage relative m-0 text-encre">
             Bonjour{prenom ? ` ${prenom}` : ""}. {question}
           </motion.h1>

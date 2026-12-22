@@ -12,6 +12,7 @@ import { valeurCourte } from "../../../server/socle/valeur-courte.js";
 import { SourceSeule, Visionneuse, nomLisible } from "@/components/preanalyse/AnalyseDocuments";
 import ResolutionsAG from "@/components/preanalyse/ResolutionsAG";
 import { VERRE } from "@/lib/verre";
+import { useDireIA } from "@/lib/nom-assistant";
 import { colonnesVisibles, deplacerColonne, useColonnesAnalyse } from "@/lib/colonnes-analyse";
 import MiniaturePiece, { DocumentClassique } from "@/components/preanalyse/MiniaturePiece";
 
@@ -112,14 +113,15 @@ export function ValeurModifiable({ valeur, vide = "Non trouvé", onEnregistrer, 
  */
 export const SUIVANT = { ia: "verifie", corrige: "ia", verifie: "ia" };
 export function EtatTrois({ etat, par, valeur, defaut, onChoix, occupe = false }) {
+  const dire = useDireIA();
   const tourne = ["ia", "corrige", "verifie"].includes(etat) && !!valeur;
   const [mot, classe] = etat === "verifie" || etat === "corrige" ? ["OK", "bg-vert/15 text-vert"]
-    : etat === "ia" ? ["Lu par l'IA", "bg-rail-actif text-encre"]
+    : etat === "ia" ? [dire("Lu par l'IA"), "bg-rail-actif text-encre"]
     : [defaut[0], String(defaut[1] || "").split(" ").filter((c) => !c.startsWith("bg-")).join(" ")];
   const suivant = () => { if (tourne && !occupe) onChoix(SUIVANT[etat]); };
   return (
     <div role={tourne ? "button" : undefined} tabIndex={tourne ? 0 : undefined} aria-disabled={occupe || undefined}
-      title={tourne ? `Cliquer : ${SUIVANT[etat] === "ia" ? "Lu par l'IA" : "OK"}` : undefined}
+      title={tourne ? `Cliquer : ${SUIVANT[etat] === "ia" ? dire("Lu par l'IA") : "OK"}` : undefined}
       onClick={(e) => { e.stopPropagation(); suivant(); }}
       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); suivant(); } }}
       className={`select-none text-[13px] transition-colors max-lg:rounded-[10px] max-lg:px-3 max-lg:py-2 ${tourne ? "cursor-pointer hover:brightness-110" : ""} ${occupe ? "opacity-70" : ""} ${classe}`}>
@@ -135,9 +137,10 @@ export function EtatTrois({ etat, par, valeur, defaut, onChoix, occupe = false }
  * de l'un à l'autre ; sans valeur, la case reste neutre et ne se clique pas. La source s'ouvre par sa vignette.
  */
 export function CaseNom({ libelle, etat, par, valeur, onChoix, occupe = false }) {
+  const dire = useDireIA();
   const tourne = !!valeur && ["ia", "corrige", "verifie"].includes(etat);
   const ok = etat === "verifie" || etat === "corrige";
-  const mot = !tourne ? null : ok ? `Vérifié${par ? ` par ${prenom(par)}` : ""} · cliquer pour revenir à « lu par l'IA »` : "Lu par l'IA · cliquer quand c'est vérifié";
+  const mot = dire(!tourne ? null : ok ? `Vérifié${par ? ` par ${prenom(par)}` : ""} · cliquer pour revenir à « lu par l'IA »` : "Lu par l'IA · cliquer quand c'est vérifié");
   return (
     <button type="button" disabled={!tourne || occupe} title={mot || undefined} aria-pressed={tourne ? ok : undefined}
       onClick={(e) => { e.stopPropagation(); if (tourne) onChoix(SUIVANT[etat]); }}
@@ -864,10 +867,12 @@ function FormPage({ depart, onEnregistrer, onFermer }) {
 
 /** Les grilles des pièces (Bail, Quittances…) dans le tableau de l'Analyse. */
 function TableauPieces({ g, titre, lignes, renommer, serre, dealId, notes, geste, ouverte, ouvrirSource, contexte }) {
+  const dire = useDireIA();
   const titreSource = (x) => x.document_titre || TYPE_COURT[x.type] || "Pièce";
   const rangees = lignes.map((l) => {
     const alerte = !!noteIA(l);
-    const etat = etatLigne(l, alerte);
+    const brut = etatLigne(l, alerte);
+    const etat = { ...brut, mot: dire(brut.mot) };
     const s = [...l.sources].sort((a, b) => (b.document_id === l.retenue) - (a.document_id === l.retenue))[0];
     const sourceOuverte = !!s && ouverte?.seul && ouverte?.doc?.id === s.document_id && ouverte?.page === s.page && (ouverte?.citation || null) === (s.citation || null);
     const tourne = !!l.valeur && ["ia", "corrige", "verifie"].includes(l.statut);
@@ -927,10 +932,11 @@ function TableauPieces({ g, titre, lignes, renommer, serre, dealId, notes, geste
  * à « vérifié » et retour, comme avant. Sans valeur, la pastille est grise et ne se clique pas.
  */
 export function IntituleEtat({ libelle, etat, par, valeur, alerte = false, onChoix, occupe = false }) {
+  const dire = useDireIA();
   const tourne = !!valeur && ["ia", "corrige", "verifie"].includes(etat);
   const ok = etat === "verifie" || etat === "corrige";
   const point = !tourne ? "border-[1.5px] border-brume" : ok ? "bg-pos" : alerte ? "bg-alerte" : "border-[1.5px] border-pos";
-  const mot = !tourne ? null : ok ? `Vérifié${par ? ` par ${prenom(par)}` : ""} · cliquer pour revenir à « lu par l'IA »` : `${alerte ? "À vérifier" : "Trouvé dans les pièces"} · cliquer quand c'est vérifié`;
+  const mot = !tourne ? null : ok ? dire(`Vérifié${par ? ` par ${prenom(par)}` : ""} · cliquer pour revenir à « lu par l'IA »`) : `${alerte ? "À vérifier" : "Trouvé dans les pièces"} · cliquer quand c'est vérifié`;
   return (
     <button type="button" disabled={!tourne || occupe} title={mot || undefined} aria-pressed={tourne ? ok : undefined}
       onClick={(e) => { e.stopPropagation(); if (tourne) onChoix(SUIVANT[etat]); }}

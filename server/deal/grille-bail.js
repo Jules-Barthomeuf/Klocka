@@ -49,7 +49,7 @@ export const GRILLES = {
 };
 
 // Les tantièmes en pourcentage : « 50/10.150èmes » → 0,49 %. Plusieurs lots s'additionnent.
-function quotePart(texte) {
+export function quotePart(texte) {
   const t = String(texte || '');
   const pct = t.match(/(\d{1,2}(?:[.,]\d+)?)\s?%/);
   // Un total annoncé (« soit un total de 910/10.150èmes ») prime sur l'addition des lots.

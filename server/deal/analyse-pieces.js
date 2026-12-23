@@ -28,6 +28,7 @@ import { chercherPassage } from '../../src/lib/passage-cite.js';
 import { GRILLES, warnings } from './grilles.js';
 import { CATEGORIE_PAR_TYPE, typeDepuisCategorie } from './grille.js';
 import { repriseAutorisee, MESSAGE_REPRISES } from './reprises.js';
+import { immeubleDe } from './immeuble-3d.js';
 
 // --- Deux grilles de plus, pour les pièces que l'ancienne lecture ignorait --------------------
 export const GRILLES_EN_PLUS = {
@@ -940,6 +941,7 @@ export function lireAnalyse(dealId) {
   ctx.periodicite_quittances = ctx.a_quittances ? periodiciteDe(donneesDe(premiere, 'quittances', 'loyer_hc_ht')) || 'inconnu' : null;
   const grilles = Object.fromEntries(GRILLES_LUES.map(({ id }) => [id, lireGrille(id, brut, docs, ctx)]));
   const ecarts = croiser(grilles, lot, brut.analyse_pieces?.ecarts || {});
+  const assemblees = assembleesAG(brut, docs);
   const aVoir = (onglet) =>
     // Les croisements ne s'affichent plus (29 oct. 2026, Jules) : ils ne comptent plus.
     GRILLES_LUES.filter((g) => g.onglet === onglet).reduce((n, g) => n + grilles[g.id].lignes.filter((l) => l.statut === 'ia' || l.a_choisir || l.relue).length, 0);
@@ -949,7 +951,9 @@ export function lireAnalyse(dealId) {
     grilles: GRILLES_LUES.map(({ id, onglet }) => ({ ...grilles[id], onglet })),
     ecarts,
     simulateur: simulateurDesGrilles(grilles, brut, ecarts),
-    assemblees: assembleesAG(brut, docs),
+    assemblees,
+    // L'immeuble en 3D de l'onglet Copropriété (22 déc. 2026, Jules) : voir immeuble-3d.js, sans IA.
+    immeuble: immeubleDe({ assemblees, quotePartTexte: grilles.rcp?.lignes.find((l) => l.id === 'quote_part')?.valeur || null, brut }),
     a_voir: Object.fromEntries(['bail', 'quittances', 'copropriete', 'diagnostics'].map((o) => [o, aVoir(o)])),
     en_lecture: docs.filter((d) => ['en_attente', 'en_cours'].includes(d.extraction?.statut)).length,
     // Les cases tranchées de la grille Marché, calculée par l'écran à partir de la lecture du marché.

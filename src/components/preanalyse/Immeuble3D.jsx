@@ -1,0 +1,195 @@
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Loader2, Minus, Plus } from "lucide-react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { base44 } from "@/api/base44Client";
+import { toast } from "@/components/ui/avis";
+import { J } from "@/design/jetons";
+
+// L'immeuble en 3D, en tête de l'onglet Copropriété de l'analyse (22 déc. 2026, Jules, d'après son prototype « Analyse
+// experte du dossier ») : l'immeuble s'ouvre étage par étage, les résolutions des PV d'AG se rangent sur leur partie et
+// par argent en jeu, notre part calculée avec la quote-part du règlement. Tout vient de server/deal/immeuble-3d.js, sans
+// IA. Sous la scène, « Modèle réaliste » : des captures Google Earth déposées, Claude Code écrit la fiche de l'immeuble
+// sur le Mac de Jules (veille du clone), et la scène prend sa forme et ses couleurs.
+
+const PARTIES = { facade: "Façade", toit: "Toiture", cave: "Cave et structure", cana: "Colonnes d'eau", asc: "Ascenseur", parties_communes: "Parties communes", lot: "Notre lot" };
+const ISSUE = { adoptee: "Votée", rejetee: "Refusée", ajournee: "Reportée", sans_vote: "Sans vote" };
+const euros = (n) => `${Math.round(n).toLocaleString("fr-FR")} €`;
+const jour = (d) => new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+const webgl = () => { try { const c = document.createElement("canvas"); return !!(c.getContext("webgl2") || c.getContext("webgl")); } catch { return false; } };
+
+function BoutonScene({ actif = false, children, ...p }) {
+  return (
+    <button type="button" {...p} aria-pressed={actif}
+      className={`h-9 rounded-full px-4 text-[13.5px] transition-colors ${actif ? "bg-menthe text-sur-menthe" : "bg-surface-pleine/90 text-encre hover:bg-relief"}`}>
+      {children}
+    </button>
+  );
+}
+
+export default function Immeuble3D({ dealId, immeuble }) {
+  const scene = useRef(null), calque = useRef(null), moteur = useRef(null);
+  const [etat, setEtat] = useState({ pret: false, erreur: null });
+  const [ouvert, setOuvert] = useState(false);
+  const [soir, setSoir] = useState(false);
+  const [annee, setAnnee] = useState(0);
+  const [choisie, setChoisie] = useState(null);
+  const { part, resolutions = [], annees = [], modele, demande, captures = [] } = immeuble || {};
+  const cleModele = JSON.stringify(modele || null);
+
+  // Les étiquettes : une par partie qui a une résolution, avec ce qu'elle nous coûte ; notre lot toujours.
+  const visibles = useMemo(() => resolutions.filter((r) => !annee || r.annee === annee), [resolutions, annee]);
+  const parPartie = useMemo(() => {
+    const o = {};
+    for (const r of visibles) {
+      const n = part ? r.notre_part : r.montant;
+      o[r.partie] = { total: (o[r.partie]?.total || 0) + (n || 0), connu: o[r.partie]?.connu || n != null };
+    }
+    return o;
+  }, [visibles, part]);
+
+  useEffect(() => {
+    if (!scene.current) return undefined;
+    if (!webgl()) { setEtat({ pret: false, erreur: "La 3D ne s'ouvre pas dans ce navigateur. Les résolutions restent lisibles à droite." }); return undefined; }
+    let fini = false;
+    setEtat({ pret: false, erreur: null });
+    import("@/lib/immeuble-3d-scene").then(({ monterImmeuble }) => {
+      if (fini || !scene.current) return;
+      moteur.current = monterImmeuble(scene.current, { fiche: JSON.parse(cleModele), calque: calque.current, onPick: (p) => setChoisie((c) => (p && p !== c ? p : null)) });
+      setEtat({ pret: true, erreur: null });
+    }).catch(() => setEtat({ pret: false, erreur: "La 3D ne s'est pas chargée. Rechargez la page." }));
+    return () => { fini = true; moteur.current?.detruire(); moteur.current = null; };
+  }, [cleModele]);
+
+  useEffect(() => { moteur.current?.choisir(choisie); }, [choisie, etat.pret]);
+  useEffect(() => { moteur.current?.ouvrir(ouvert); }, [ouvert, etat.pret]);
+  useEffect(() => { moteur.current?.soir(soir); }, [soir, etat.pret]);
+  // Les étiquettes changent avec l'année : le moteur les replace à l'image suivante.
+  useEffect(() => { moteur.current?.redessiner(); }, [parPartie]);
+
+  const choisirResolution = (r) => {
+    setChoisie((c) => (c === r.partie ? null : r.partie));
+    if (["cana", "asc", "parties_communes", "cave"].includes(r.partie)) setOuvert(true);
+  };
+
+  return (
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="k-section-titre m-0">L'immeuble</h3>
+        <span className="text-[12.5px] text-ardoise">
+          {part ? `Notre lot porte ${part.pct.toLocaleString("fr-FR")} % des charges${part.detail ? ` (${part.detail.replace("/", " sur ")})` : ""}. Les montants sont notre part.` : "Quote-part non trouvée dans le règlement : les montants sont ceux de l'immeuble."}
+        </span>
+      </div>
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+        <div>
+          <div ref={scene} className="relative h-[560px] overflow-hidden rounded-bloc bg-surface max-md:h-[420px]"
+            style={{ background: `radial-gradient(circle at 50% 30%, ${J.relief}, transparent 72%)`, cursor: "grab" }}>
+            <div ref={calque} className="pointer-events-none absolute inset-0">
+              {Object.entries(parPartie).map(([p, x]) => (
+                <div key={p} data-partie={p} className="absolute left-0 top-0 whitespace-nowrap rounded-[9px] border px-2.5 py-1 text-[12.5px] text-encre"
+                  style={{ background: J["surface-pleine"], borderColor: choisie === p ? J.menthe : J["bord-vif"], zIndex: choisie === p ? 1 : 0 }}>
+                  {PARTIES[p]} {x.connu ? <span className="tabular-nums" style={{ color: J.alerte }}>{euros(x.total)}</span> : <span className="text-ardoise">montant non dit</span>}
+                </div>
+              ))}
+              <div data-partie="lot" className="absolute left-0 top-0 whitespace-nowrap rounded-[9px] border px-2.5 py-1 text-[12.5px] text-encre" style={{ background: J["surface-pleine"], borderColor: J["bord-vif"] }}>Notre lot</div>
+            </div>
+            {!etat.pret && (
+              <p className="absolute inset-0 m-0 grid place-items-center px-8 text-center text-[13.5px] text-ardoise">
+                {etat.erreur || <span className="inline-flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" />Construction de l'immeuble</span>}
+              </p>
+            )}
+            {etat.pret && (
+              <div className="absolute inset-x-3.5 bottom-3.5 flex flex-wrap items-center gap-2">
+                <BoutonScene actif={ouvert} onClick={() => setOuvert((o) => !o)}>{ouvert ? "Refermer l'immeuble" : "Ouvrir l'immeuble"}</BoutonScene>
+                <BoutonScene actif={soir} onClick={() => setSoir((s) => !s)}>{soir ? "Voir de jour" : "Voir le soir"}</BoutonScene>
+                <BoutonScene onClick={() => moteur.current?.zoom(1)} aria-label="Zoomer"><Plus className="h-4 w-4" /></BoutonScene>
+                <BoutonScene onClick={() => moteur.current?.zoom(-1)} aria-label="Dézoomer"><Minus className="h-4 w-4" /></BoutonScene>
+                <span className="rounded-full bg-surface-pleine/90 px-3.5 py-2 text-[12.5px] text-ardoise max-md:hidden">Glissez pour tourner, cliquez une partie</span>
+              </div>
+            )}
+          </div>
+          <ModeleRealiste dealId={dealId} modele={modele} demande={demande} captures={captures} />
+        </div>
+        <Resolutions resolutions={visibles} toutes={resolutions} annees={annees} annee={annee} setAnnee={setAnnee} part={part} choisie={choisie} onChoisir={choisirResolution} />
+      </div>
+    </section>
+  );
+}
+
+function Resolutions({ resolutions, toutes, annees, annee, setAnnee, part, choisie, onChoisir }) {
+  const [ouverte, setOuverte] = useState(null);
+  if (!toutes.length) {
+    return <p className="m-0 text-[13.5px] text-ardoise">Aucune résolution de travaux dans les PV d'AG lus. Un PV déposé dans la Data Room remplit l'immeuble tout seul.</p>;
+  }
+  return (
+    <div>
+      <h4 className="m-0 text-[20px] font-normal text-encre">Les résolutions, par argent en jeu</h4>
+      {annees.length > 1 && (
+        <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Année d'assemblée">
+          {[0, ...annees].map((a) => (
+            <BoutonScene key={a} actif={annee === a} onClick={() => setAnnee(a)}>{a || "Toutes"}</BoutonScene>
+          ))}
+        </div>
+      )}
+      <div className="mt-3">
+        {resolutions.map((r) => {
+          const o = ouverte === r.cle;
+          const n = part ? r.notre_part : r.montant;
+          return (
+            <div key={r.cle} className={`border-t border-trait py-3 ${o ? "-mx-3 rounded-[14px] border-transparent bg-surface px-3" : ""}`}>
+              <button type="button" onClick={() => { setOuverte(o ? null : r.cle); if (!o || choisie !== r.partie) onChoisir(r); }} aria-expanded={o}
+                className="grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 bg-transparent text-left">
+                <span className="text-[15px] text-encre">{r.nom}</span>
+                <span className="tabular-nums text-[15px]" style={{ color: n ? J.alerte : J.ardoise }}>{n != null ? euros(n) : "?"}</span>
+                <span className="col-span-2 text-[12.5px] text-ardoise">
+                  {[PARTIES[r.partie], r.issue ? `${ISSUE[r.issue]}${r.annee ? ` en ${r.annee}` : ""}` : r.annee, part && r.montant != null ? `${euros(r.montant)} pour l'immeuble` : null].filter(Boolean).join(" · ")}
+                </span>
+              </button>
+              {o && r.conseil && <p className="m-0 mt-2 text-[14px] text-craie">{r.conseil}</p>}
+              {o && r.page && <p className="m-0 mt-1 text-[12.5px] text-brume">PV d'AG, page {r.page}</p>}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function ModeleRealiste({ dealId, modele, demande, captures }) {
+  const queryClient = useQueryClient();
+  const champ = useRef(null);
+  const rafraichir = () => queryClient.invalidateQueries({ queryKey: ["analyse-pieces", dealId] });
+  const deposer = useMutation({
+    mutationFn: (fichiers) => {
+      const form = new FormData();
+      for (const f of fichiers) form.append("fichiers", f);
+      return base44.request("POST", `/api/preanalyse/dossiers/${dealId}/immeuble-3d/captures`, { body: form, isForm: true });
+    },
+    onSuccess: () => { toast.success("Captures reçues"); rafraichir(); },
+    onError: (e) => toast.error(e?.message || "Captures non reçues"),
+  });
+  const retirer = useMutation({
+    mutationFn: () => base44.request("POST", `/api/preanalyse/dossiers/${dealId}/immeuble-3d/retirer`, { body: {} }),
+    onSuccess: rafraichir,
+    onError: (e) => toast.error(e?.message || "Rien n'a changé"),
+  });
+  const attend = demande?.statut === "en_attente";
+  return (
+    <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-1">
+      <span className="text-[13px] text-ardoise">
+        {modele ? `Modèle réaliste, dessiné d'après vos captures le ${jour(modele.le)}.`
+          : attend ? `${captures.length} capture${captures.length > 1 ? "s" : ""} reçue${captures.length > 1 ? "s" : ""}. Klock dessine l'immeuble à son image dès que sa session est ouverte.`
+            : "Immeuble type. Des captures Google Earth du bien (façade, vue du ciel) le dessinent à son image."}
+      </span>
+      <span className="flex items-center gap-2">
+        {modele && <button type="button" onClick={() => retirer.mutate()} className="h-9 rounded-full px-3 text-[13px] text-ardoise hover:text-encre">Revenir à l'immeuble type</button>}
+        <input ref={champ} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden
+          onChange={(e) => { const l = [...(e.target.files || [])]; e.target.value = ""; if (l.length) deposer.mutate(l); }} />
+        <button type="button" onClick={() => champ.current?.click()} disabled={deposer.isPending}
+          className="inline-flex h-9 items-center gap-2 rounded-full border border-bord-doux px-4 text-[13.5px] text-encre hover:bg-surface disabled:opacity-60">
+          {deposer.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+          {modele || attend ? "Ajouter des captures" : "Déposer des captures"}
+        </button>
+      </span>
+    </div>
+  );
+}

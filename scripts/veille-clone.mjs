@@ -3,6 +3,7 @@
 //   FEEDBACK <id> · <auteur> · <remarque>   une remarque nouvelle dans le Feedback en ligne
 //   REPONSE <id> · <oui|non|autre> · <texte> Jules a répondu à une proposition dans la plateforme
 //   MISE_EN_LIGNE <n>                         13 h ou 20 h (Paris), des corrections faites attendent la mise en ligne
+//   MODELE_3D <dealId> · <en ligne|local> · <n> captures · <titre>   l'équipe demande l'immeuble réaliste d'un dossier
 // Usage : node scripts/veille-clone.mjs   (CLONE_SOURCE=http://localhost:3001 pour lire le Feedback local)
 import fs from 'fs';
 import path from 'path';
@@ -59,6 +60,16 @@ for (;;) {
       if (dites.has(k)) continue;
       dites.add(k);
       console.log(`REPONSE ${p.id} · ${p.reponse?.decision} · ${court(p.reponse?.texte || p.probleme)}`);
+    }
+    // L'immeuble en 3D (22 déc. 2026, Jules) : une demande de modèle réaliste, en ligne ou en local, dite une fois.
+    for (const [ou, base] of [['en ligne', SOURCE], ['local', LOCAL]]) {
+      const { demandes = [] } = await demander(`${base}/api/clone/immeuble-3d`).catch(() => ({}));
+      for (const d of demandes) {
+        const k = `3d|${ou}|${d.deal_id}|${d.le}`;
+        if (dites.has(k)) continue;
+        dites.add(k);
+        console.log(`MODELE_3D ${d.deal_id} · ${ou} · ${d.captures.length} captures · ${court(d.titre || '', 80)}`);
+      }
     }
     const h = heureParis();
     const moment = HEURES.find((x) => h >= x && h < `${x.slice(0, 3)}${String(Number(x.slice(3)) + 10).padStart(2, '0')}`);

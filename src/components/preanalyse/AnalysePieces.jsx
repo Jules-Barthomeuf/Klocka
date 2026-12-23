@@ -11,6 +11,7 @@ import NoteCellule, { useNotesTableaux } from "@/components/preanalyse/NoteCellu
 import { valeurCourte } from "../../../server/socle/valeur-courte.js";
 import { SourceSeule, Visionneuse, nomLisible } from "@/components/preanalyse/AnalyseDocuments";
 import ResolutionsAG from "@/components/preanalyse/ResolutionsAG";
+import Immeuble3D from "@/components/preanalyse/Immeuble3D";
 import { VERRE } from "@/lib/verre";
 import { useDireIA } from "@/lib/nom-assistant";
 import { colonnesVisibles, deplacerColonne, useColonnesAnalyse } from "@/lib/colonnes-analyse";
@@ -402,6 +403,8 @@ export function GrillesPieces({ dossier, onglet, apercu = false }) {
   return (
     <div ref={refGrilles} data-garde-volet={ouverte ? true : undefined} className="space-y-8" style={{ marginRight: marge || 0, transition: "margin-right 560ms cubic-bezier(0.45, 0, 0.25, 1)" }}>
       {reglage.bandeau && dossier?.deal_id && <NotesEtSources dossier={dossier} onglet={onglet} pieces={piecesPartie} onOuvrir={ouvrirSource} />}
+      {/* L'immeuble en 3D en tête de la Copropriété (22 déc. 2026, Jules) : Immeuble3D.jsx, nourri par les PV d'AG. */}
+      {onglet === "copropriete" && data.immeuble && <Immeuble3D dealId={dealId} immeuble={data.immeuble} />}
       {grilles.map((g) => {
         // Plus de carte « Non trouvé dans les pièces » (5 déc. 2026, Jules : « ça, pas besoin ») : les cases que les pièces ne
         // disent pas restent dans le tableau, à leur place, la valeur « Non trouvé dans les pièces » à renseigner sur place.

@@ -49,6 +49,26 @@ export function monterFeedback(app) {
     const { rendezVousPour } = await import('../paul-ai/corpus.js');
     ok(res, rendezVousPour({ offset: req.query.offset, limite: req.query.limite, paul: req.query.paul === '1' }));
   }));
+  // L'immeuble en 3D (22 déc. 2026, Jules) : les demandes de modèle réaliste, lues par la veille ; la fiche de l'immeuble,
+  // posée par Claude Code. À la clé du clone seule. Voir deal/immeuble-3d.js.
+  app.get('/api/clone/immeuble-3d', wrap(async (req, res) => {
+    const c = await C(); if (!c.parLeClone(req)) return refuse(res);
+    ok(res, { demandes: (await import('../deal/immeuble-3d.js')).demandesEnAttente() });
+  }));
+  // Une capture, le n-ième fichier de la demande : Claude Code la télécharge pour la regarder (scripts/immeuble-3d.mjs).
+  app.get('/api/clone/immeuble-3d/:dealId/capture/:n', wrap(async (req, res) => {
+    const c = await C(); if (!c.parLeClone(req)) return refuse(res);
+    const { cheminCapture } = await import('../deal/immeuble-3d.js');
+    const chemin = cheminCapture(req.params.dealId, Number(req.params.n));
+    if (!chemin) return res.status(404).json({ error: 'Capture introuvable' });
+    res.sendFile(chemin);
+  }));
+  app.post('/api/clone/immeuble-3d/:dealId', wrap(async (req, res) => {
+    const c = await C(); if (!c.parLeClone(req)) return refuse(res);
+    const r = (await import('../deal/immeuble-3d.js')).poserModele(req.params.dealId, req.body?.fiche || req.body || {});
+    if (!r.ok) return res.status(r.statut || 400).json({ error: r.error });
+    ok(res, r);
+  }));
   // Les propositions : écrites et avancées par Claude (la clé), lues et répondues par Jules (super admin).
   app.get('/api/clone/propositions', wrap(async (req, res) => {
     const c = await C();

@@ -44,6 +44,22 @@ export function monterAnalysePieces(app) {
     ok(res, r);
   }));
 
+  // L'immeuble en 3D (22 déc. 2026, Jules) : les captures Google Earth déposées demandent le modèle réaliste, que Claude
+  // Code écrit sur le Mac de Jules (veille du clone, ligne MODELE_3D). Voir deal/immeuble-3d.js.
+  app.post('/api/preanalyse/dossiers/:dealId/immeuble-3d/captures', upload.array('fichiers', 12), wrap(async (req, res) => {
+    const { demanderModele } = await import('../deal/immeuble-3d.js');
+    const fichiers = (req.files || []).map((f) => ({ url: `/uploads/${f.filename}`, nom: f.originalname, mime: f.mimetype }));
+    const r = demanderModele(req.params.dealId, fichiers, currentUser(req));
+    if (!r.ok) return res.status(r.statut || 400).json({ error: r.error });
+    ok(res, r);
+  }));
+  app.post('/api/preanalyse/dossiers/:dealId/immeuble-3d/retirer', wrap(async (req, res) => {
+    const { retirerModele } = await import('../deal/immeuble-3d.js');
+    const r = retirerModele(req.params.dealId);
+    if (!r.ok) return res.status(r.statut || 400).json({ error: r.error });
+    ok(res, r);
+  }));
+
   app.get(`${base}/depots`, wrap((req, res) => {
     const r = A.lireDepots(req.params.dealId);
     if (!r) return res.status(404).json({ error: 'Dossier introuvable' });

@@ -322,15 +322,20 @@ function NotesEtSources({ dossier, onglet, pieces, onOuvrir }) {
   const signe = note?.par && texte ? `${note.par.split("@")[0]}, le ${new Date(note.le).toLocaleDateString("fr-FR")}` : "";
   return (
     <section aria-label="Notes de l'analyse et sources" className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(200px,auto)]">
-      <div className={`${VERRE} flex min-h-[180px] flex-col p-5`}>
-        <h3 className="m-0 mb-2 text-[15px] font-normal text-encre">Notes de l'analyse</h3>
+      {/* Le titre dehors, au dessin des titres des tableaux, et le contenu dans sa carte (23 déc. 2026, Jules : « une card
+          autour des documents de sources et de ce que tu retiens du bail, juste le titre en dehors »). */}
+      <div className="flex min-w-0 flex-col gap-3">
+        <h3 className="k-section-titre m-0 px-1">Notes de l'analyse</h3>
+        <div className={`${VERRE} flex min-h-[150px] flex-1 flex-col p-5`}>
         <TexteEnPlace valeur={texte} disabled={!dossier?.deal_id} libre placeholder={`Ce que tu retiens ${MOT_PARTIE[onglet] || "de cette partie"}`}
           onEnregistrer={donner}
           className="min-h-[100px] whitespace-pre-line text-[15px] leading-[22px] text-encre placeholder:text-brume max-md:text-[16px]" />
         {signe && <p className="m-0 mt-auto pt-2 text-[12.5px] text-brume">{signe}</p>}
+        </div>
       </div>
-      <div className={`${VERRE} flex min-w-0 max-w-[520px] flex-col gap-3 p-5`}>
-        <h3 className="m-0 text-[15px] font-normal text-encre">Sources</h3>
+      <div className="flex min-w-0 max-w-[520px] flex-col gap-3">
+        <h3 className="k-section-titre m-0 px-1">Sources</h3>
+        <div className={`${VERRE} flex min-h-[150px] flex-1 items-start p-5`}>
         {pieces.length ? (
           <div className="flex gap-4 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {pieces.map((d) => {
@@ -346,6 +351,7 @@ function NotesEtSources({ dossier, onglet, pieces, onOuvrir }) {
             })}
           </div>
         ) : <span className="text-[12.5px] text-brume">Pas encore de pièce dans la Data Room</span>}
+        </div>
       </div>
     </section>
   );

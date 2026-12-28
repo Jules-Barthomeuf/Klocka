@@ -16,6 +16,7 @@ import { pageDeChemin } from "@/lib/adresses";
 import { OPACITE_DEFAUT, opaciteCartes } from "@/lib/opacite-cartes";
 
 import { PRESENTATION } from "./presentation.js";
+import { normaliserCommandes } from "./simulateur-commandes.js";
 
 export const CLE_LOCALE = "klocka-personnalisation";
 // L'ancienne clé du thème seul : reprise une fois, pour qui avait choisi le clair.
@@ -38,6 +39,8 @@ export const DEFAUT = Object.freeze({
   halo: false,
   // Prévenir le client quand on regarde son écran sur le simulateur (10 déc. 2026, Jules : décoché de base).
   prevenir_observation: false,
+  // Le cercle fin qui suit la souris (22 déc. 2026, Jules : « un petit point autour du pointeur ») : Jules seul, allumé de base.
+  point_souris: true,
   surfaces: "verre", // verre | plein
   police: "inter", // inter (défaut depuis la refonte du 4 déc. 2026) | instrument | figtree | montserrat | systeme
   // La teinte du halo en haut de l'écran (réglage « Couleur » de la carte profil, refonte du 4 déc. 2026).
@@ -62,6 +65,10 @@ export const DEFAUT = Object.freeze({
   personnage_haka: "haka-1", // le portrait de l'Assistant KPartners dans les chats (18 oct. 2026) : une clé de PERSONNAGES_HAKA
   haka_longueur: "courte", // la longueur des réponses de l'Assistant KPartners (18 oct. 2026) : deux_lignes (19 oct.) | tres_courte | courte | detaillee
   haka_tableaux: "utiles", // les tableaux dans ses réponses : utiles | jamais
+  // Les commandes du simulateur (23 déc. 2026, Jules : « RDT1 affiche le rendement en année 1 ») : { commande, explication },
+  // lues par src/lib/simulateur-commandes.js.
+  // Vide de base : les commandes proposées (COMMANDES_PROPOSEES) servent sans réglage (26 déc. 2026).
+  sim_commandes: [],
 });
 
 /** Les choix offerts, dans l'ordre où la page les montre : [valeur, libellé]. */
@@ -135,6 +142,7 @@ export function normaliser(brut) {
   p.menu_ordre = Array.isArray(p.menu_ordre) ? p.menu_ordre.map(String).slice(0, 40) : [];
   p.menu_autre = Array.isArray(p.menu_autre) ? p.menu_autre.map(String).slice(0, 40) : null;
   p.menu_masques = p.menu_masques.filter((c) => c !== "Personnalisation");
+  p.sim_commandes = normaliserCommandes(p.sim_commandes);
   return p;
 }
 

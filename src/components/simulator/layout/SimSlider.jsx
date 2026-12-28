@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 
 // Les curseurs de la maquette du simulateur (4 déc. 2026, Jules) : une piste de 2 px, vide en `--k-border`, remplie
 // à l'encre, et un pouce rond de 14 px à l'encre, sans liseré. Avant, à l'accent du compte (10 nov. 2026). Depuis le
@@ -29,11 +29,20 @@ const sliderStyle = `
 `;
 
 // `alerte` : un mot d'explication, et tout passe en corail — la valeur manque.
-export default function SimSlider({ label, value, onChange, min, max, step = 1, unit = "", disabled = undefined, muted = undefined, alerte = null }) {
+export default function SimSlider({ label, value, onChange, min: minDonne, max: maxDonne, step = 1, unit = "", disabled = undefined, muted = undefined, alerte = null }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
 
-  const pct = max > min ? ((value - min) / (max - min)) * 100 : 0;
+  // Un chiffre au-delà du plafond (22 déc. 2026, Coralie : « un loyer très élevé, la jauge dépasse et bug ») : la jauge
+  // s'agrandit d'elle-même, une fois, à une fois et demie le chiffre ; le curseur reste dans son rail et glisse encore.
+  // Le plafond agrandi ne bouge plus pendant qu'on glisse (sinon il fuirait sous la souris).
+  const plafond = useRef(maxDonne);
+  const v = Number(value) || 0;
+  if (plafond.current < maxDonne) plafond.current = maxDonne;
+  if (v > plafond.current) plafond.current = Math.ceil((v * 1.5) / (step || 1)) * (step || 1);
+  const max = plafond.current;
+  const min = Math.min(minDonne, v);
+  const pct = max > min ? Math.min(100, Math.max(0, ((v - min) / (max - min)) * 100)) : 0;
   // Le même format qu'à droite (5 déc. 2026) : « 295 000 » à espaces simples, puis l'unité en 12 px `ardoise`, détachée
   // (« 3,9 % », « 20 ans ») ; avant, « 295000 € » et « 3,9% », l'unité à la taille du chiffre.
   const display = typeof value === "number" ? new Intl.NumberFormat("fr-FR").format(value).replace(/[\u202f\u00a0]/g, " ") : value;

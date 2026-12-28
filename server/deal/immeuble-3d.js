@@ -98,8 +98,61 @@ export function immeubleDe({ assemblees = [], quotePartTexte = null, brut = null
     resolutions,
     annees: [...new Set(resolutions.map((r) => r.annee).filter(Boolean))].sort(),
     modele: ficheValide(i3d.modele) ? i3d.modele : null,
+    // Le local, pour y entrer (23 déc. 2026, Jules) : la surface et l'activité de la fiche du bien, et l'intérieur
+    // que Claude a lu sur les photos s'il y en a.
+    local: localDe(brut),
+    interieur: interieurValide(i3d.interieur) ? i3d.interieur : null,
     captures: (i3d.captures || []).map((c) => ({ url: c.url, nom: c.nom, le: c.le })),
     demande: i3d.demande || null,
+  };
+}
+
+// --- Le local : on y entre (23 déc. 2026, Jules : « cliquer à l'intérieur du local », « tu inventes, je te dis la
+// surface », « copie la déco que tu peux voir ») ----------------------------------------------------------------------
+
+export const ACTIVITES = ['boutique', 'restaurant', 'cafe', 'bureau', 'vide'];
+const SOLS = ['parquet', 'carrelage', 'beton', 'moquette', 'tomettes'];
+export const ELEMENTS = ['comptoir', 'bar', 'etageres', 'presentoir', 'tables', 'banquette', 'canape', 'bureaux', 'salle_reunion', 'cuisine', 'vitrine_refrigeree', 'cabine', 'miroir', 'tapis', 'plantes', 'cartons'];
+
+/** L'activité du local, d'après les mots de la fiche du bien. */
+export function activiteDe(texte) {
+  const t = sansAccents(texte);
+  if (!t.trim()) return 'boutique';
+  if (/restaura|brasserie|pizz|sushi|kebab|burger|traiteur|snack/.test(t)) return 'restaurant';
+  if (/\bcafe|\bbar\b|salon de the|coffee|tabac|pmu/.test(t)) return 'cafe';
+  if (/bureau|assuranc|mutuel|banque|agence|cabinet|notair|expert|conseil|medical|medecin|dentist|kine|laboratoir|immobili|avocat|comptab/.test(t)) return 'bureau';
+  if (/vide|libre|vacant/.test(t)) return 'vide';
+  return 'boutique';
+}
+
+const valeurDe = (champ) => (champ && typeof champ === 'object' && 'valeur' in champ ? champ.valeur : champ);
+
+/** Ce que la fiche du bien dit du local : sa surface, son activité. */
+export function localDe(brut) {
+  const lot = brut?.lots?.[0]?.lot || {};
+  const surface = Number(valeurDe(lot.surface_m2)) || null;
+  const metier = valeurDe(lot.locataire_activite) || null;
+  return { surface: surface > 0 ? Math.round(surface) : null, activite: activiteDe(metier), metier: metier ? String(metier).slice(0, 80) : null, locataire: valeurDe(lot.locataire_nom) ? String(valeurDe(lot.locataire_nom)).slice(0, 80) : null };
+}
+
+/** L'intérieur lu sur les photos se dessine si chaque valeur tient dans ses bornes. */
+export function interieurValide(x) {
+  if (!x || typeof x !== 'object') return false;
+  if (x.activite != null && !ACTIVITES.includes(x.activite)) return false;
+  if (x.surface_m2 != null && !entre(x.surface_m2, 8, 3000)) return false;
+  if (x.sol != null && !SOLS.includes(x.sol)) return false;
+  for (const c of ['sol_couleur', 'murs', 'mobilier', 'accent']) if (x[c] != null && !couleur(x[c])) return false;
+  if (x.eclairage != null && !['chaud', 'froid'].includes(x.eclairage)) return false;
+  if (x.elements != null && (!Array.isArray(x.elements) || x.elements.length > 16 || x.elements.some((e) => !ELEMENTS.includes(e)))) return false;
+  return true;
+}
+
+function interieurNet(x) {
+  const c = (v) => (v ? String(v).toLowerCase() : null);
+  return {
+    activite: x.activite || null, surface_m2: x.surface_m2 != null ? Math.round(x.surface_m2) : null, sol: x.sol || null,
+    sol_couleur: c(x.sol_couleur), murs: c(x.murs), mobilier: c(x.mobilier), accent: c(x.accent), eclairage: x.eclairage || null,
+    elements: x.elements ? [...new Set(x.elements)] : null, note: typeof x.note === 'string' ? x.note.slice(0, 300) : null,
   };
 }
 
@@ -188,14 +241,20 @@ export function cheminCapture(dealId, n) {
 }
 
 /** Claude Code pose la fiche : elle remplace l'immeuble type. Une fiche hors bornes est refusée, rien ne change. */
+// La fiche peut ne dire que l'intérieur (des photos du local seules) : `interieur` se pose à part de l'immeuble.
 export function poserModele(dealId, fiche) {
-  if (!ficheValide(fiche)) return { ok: false, error: 'Fiche incomplète ou hors bornes' };
+  const facade = ficheValide(fiche);
+  const dedans = fiche?.interieur != null && interieurValide(fiche.interieur);
+  if (fiche?.interieur != null && !dedans) return { ok: false, error: "Intérieur hors bornes" };
+  if (!facade && !dedans) return { ok: false, error: 'Fiche incomplète ou hors bornes' };
+  const le = new Date().toISOString();
   const i3d = maj(dealId, (e) => {
-    e.modele = { ...ficheNette(fiche), le: new Date().toISOString() };
-    e.demande = { ...(e.demande || {}), statut: 'fait', fait_le: e.modele.le };
+    if (facade) e.modele = { ...ficheNette(fiche), le };
+    if (dedans) e.interieur = { ...interieurNet(fiche.interieur), le };
+    e.demande = { ...(e.demande || {}), statut: 'fait', fait_le: le };
   });
   if (!i3d) return { ok: false, error: 'Dossier introuvable', statut: 404 };
-  return { ok: true, modele: i3d.modele };
+  return { ok: true, modele: i3d.modele || null, interieur: i3d.interieur || null };
 }
 
 /** Revenir à l'immeuble type (la fiche est gardée à côté, rien n'est supprimé). */

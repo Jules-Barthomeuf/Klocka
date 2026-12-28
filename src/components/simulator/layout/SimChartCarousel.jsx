@@ -32,6 +32,12 @@ const GLISSE = { transition: `left ${DOUX_MS}, top ${DOUX_MS}, opacity .45s ease
 function Trace({ d, style, ...reste }) {
   return <path d={d} style={{ d: d ? `path("${d}")` : undefined, transition: `d ${DOUX_MS}`, ...style }} {...reste} />;
 }
+// Le trait des curseurs du panneau de gauche (26 déc. 2026, Jules : « le trait du capital remboursé et de l'autre
+// graphique du même style que dans le panneau des champs ») : 2 px, `encre` à 85 %, la lueur fine des curseurs
+// (SimSlider.jsx) ; le point, comme la poignée : 14 px plein, même lueur.
+const TRAIT_CURSEUR = "rgb(var(--k-encre-rgb) / .85)";
+const LUEUR_CURSEUR = { filter: "drop-shadow(0 0 2px rgb(var(--k-encre-rgb) / calc(.4 * var(--k-halo, 1)))) drop-shadow(0 0 5.5px rgb(var(--k-encre-rgb) / calc(.4 * var(--k-halo, 1))))" };
+const POIGNEE = "0 0 2px rgb(var(--k-encre-rgb) / calc(.4 * var(--k-halo, 1))), 0 0 5.5px rgb(var(--k-encre-rgb) / calc(.4 * var(--k-halo, 1)))";
 const NEG = "var(--k-neg)";
 const TRAIT = "var(--k-divider)";
 
@@ -290,7 +296,7 @@ function Richesse({ calculs, anneeRevente, jusqua = null, variante = "abscisse",
             <clipPath id={`${uid}bas`}><rect x="-10" y={zY} width={L + 20} height={H - zY + 50} /></clipPath>
           </defs>
           <Trace d={capAire} fill={`url(#${uid}cap)`} />
-          <Trace d={cap} fill="none" stroke={ENCRE} strokeWidth="2.5" strokeLinecap="round" vectorEffect="non-scaling-stroke" style={lueur("var(--k-encre-rgb)")} />
+          <Trace d={cap} fill="none" stroke={TRAIT_CURSEUR} strokeWidth="2" strokeLinecap="round" vectorEffect="non-scaling-stroke" style={LUEUR_CURSEUR} />
           {variante === "courbes" && (
             <>
               <Trace d={cfAire} fill={`url(#${uid}cf)`} />
@@ -340,8 +346,8 @@ function Richesse({ calculs, anneeRevente, jusqua = null, variante = "abscisse",
           actif.capital > 0 && { cle: "cap", y: yCap(actif.capital), c: ENCRE, rgb: "var(--k-encre-rgb)" },
           variante !== "barres" && { cle: "cf", y: yCf(actif.cf), c: variante === "trait" ? couleurCf(actif.cf) : CASH_FLOW, rgb: variante === "trait" ? rgbCf(actif.cf) : "var(--k-couleur-rgb)" },
         ].filter(Boolean).map((p) => (
-          <span key={p.cle} className="pointer-events-none absolute h-[12px] w-[12px] -translate-x-1/2 -translate-y-1/2 rounded-full"
-            style={{ ...GLISSE, left: `${x(ici)}%`, top: `${p.y}%`, background: p.c, boxShadow: `0 0 0 4px rgb(${p.rgb} / calc(0.14 * var(--k-halo, 1))), 0 0 12px rgb(${p.rgb} / calc(0.45 * var(--k-halo, 1)))` }} />
+          <span key={p.cle} className={`pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full ${p.cle === "cap" ? "h-[14px] w-[14px]" : "h-[12px] w-[12px]"}`}
+            style={{ ...GLISSE, left: `${x(ici)}%`, top: `${p.y}%`, background: p.c, boxShadow: p.cle === "cap" ? POIGNEE : `0 0 0 4px rgb(${p.rgb} / calc(0.14 * var(--k-halo, 1))), 0 0 12px rgb(${p.rgb} / calc(0.45 * var(--k-halo, 1)))` }} />
         ))}
         {/* La zone de survol de chaque année, toute la hauteur. */}
         {d.rows.map((r, k) => (
@@ -470,8 +476,7 @@ function Patrimoine({ calculs, anneeRevente, jusqua = null, remplir = false }) {
           </defs>
           {d.min < 0 && <line x1="0" x2={L} y1={py(0)} y2={py(0)} stroke="var(--k-border)" strokeDasharray="3 4" vectorEffect="non-scaling-stroke" />}
           <Trace d={aire} fill="url(#kSimPatrimoineAire)" />
-          <Trace d={ligne} fill="none" stroke={ENCRE} strokeWidth="2.5" strokeLinecap="round" vectorEffect="non-scaling-stroke"
-            style={{ filter: "drop-shadow(0 0 6px rgb(var(--k-encre-rgb) / calc(0.35 * var(--k-halo, 1))))" }} />
+          <Trace d={ligne} fill="none" stroke={TRAIT_CURSEUR} strokeWidth="2" strokeLinecap="round" vectorEffect="non-scaling-stroke" style={LUEUR_CURSEUR} />
         </svg>
         {/* Les repères : un point sur la courbe (les mots sur la courbe, essayés le 6 déc. 2026, n'ont pas plu à Jules). */}
         {reperes.map((m) => {
@@ -491,7 +496,7 @@ function Patrimoine({ calculs, anneeRevente, jusqua = null, remplir = false }) {
             <span className="pointer-events-none absolute -bottom-2 -top-2 w-px -translate-x-1/2"
               style={{ ...GLISSE, opacity: vu ? 1 : 0, left: `${(px(derniere) / L) * 100}%`, background: "linear-gradient(rgb(var(--k-encre-rgb) / 0), rgb(var(--k-encre-rgb) / 0.55) 30%, rgb(var(--k-encre-rgb) / 0.55) 70%, rgb(var(--k-encre-rgb) / 0))" }} />
             <span className="pointer-events-none absolute h-[14px] w-[14px] -translate-x-1/2 -translate-y-1/2 rounded-full"
-              style={{ ...GLISSE, opacity: vu ? 1 : 0, left: `${(px(derniere) / L) * 100}%`, top: `${(py(d.rows[derniere].v) / H) * 100}%`, background: ENCRE, boxShadow: "0 0 0 4px rgb(var(--k-encre-rgb) / calc(0.12 * var(--k-halo, 1)))" }} />
+              style={{ ...GLISSE, opacity: vu ? 1 : 0, left: `${(px(derniere) / L) * 100}%`, top: `${(py(d.rows[derniere].v) / H) * 100}%`, background: ENCRE, boxShadow: POIGNEE }} />
           </>
         )}
       </div>

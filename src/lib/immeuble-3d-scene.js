@@ -17,6 +17,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { JL } from "@/design/jetons";
+import { meublerLocal } from "./immeuble-3d-local";
 import { boutique, couverture, gardeCorps, hasard, persiennes, pierre, refends, sol as dessinSol, vitre } from "./immeuble-3d-matieres";
 
 // Les couleurs de l'immeuble type sont des matériaux, pas des couleurs d'interface : des nombres, comme three les lit.
@@ -55,7 +56,7 @@ export function ficheComplete(f) {
  * Monter la scène dans `el`. `calque` : un élément posé sur la scène, dont les enfants `[data-partie]` sont des
  * étiquettes que le moteur place sur leur partie après chaque image. `onPick(partie)` au clic d'un morceau.
  */
-export function monterImmeuble(el, { fiche = null, calque = null, onPick = () => {} } = {}) {
+export function monterImmeuble(el, { fiche = null, local = {}, calque = null, onPick = () => {} } = {}) {
   const F = ficheComplete(fiche);
   const W = F.largeur, D = F.profondeur, N = F.etages;
   const hauteurEtage = (i) => (i === 0 ? H_RDC : H_ETAGE);
@@ -70,6 +71,9 @@ export function monterImmeuble(el, { fiche = null, calque = null, onPick = () =>
   rendu.toneMapping = T.ACESFilmicToneMapping;
   rendu.toneMappingExposure = 0.92;
   rendu.outputColorSpace = T.SRGBColorSpace;
+  // Dans le local, les murs de l'immeuble sont coupés à hauteur d'appui, comme une maquette en coupe.
+  rendu.localClippingEnabled = true;
+  const coupe = new T.Plane(new T.Vector3(0, -1, 0), 1.35);
   el.prepend(rendu.domElement);
   rendu.domElement.style.display = "block";
   rendu.domElement.style.touchAction = "none";
@@ -155,7 +159,11 @@ export function monterImmeuble(el, { fiche = null, calque = null, onPick = () =>
   const pave = (groupe, partie, m, x, y, z, l, h, p, { ombre = true, long = null } = {}) => {
     const geo = new T.BoxGeometry(l, h, p);
     if (m.userData.tuile) uvMonde(geo, x, y + h / 2, z);
-    else if (long) { const uv = geo.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setX(k, uv.getX(k) * l / long); }
+    else if (long) {
+      // La toile se répète tous les `long` mètres sur la longueur de la face : la largeur, ou la profondeur sur les côtés.
+      const uv = geo.attributes.uv, nor = geo.attributes.normal;
+      for (let k = 0; k < uv.count; k++) uv.setX(k, uv.getX(k) * (Math.abs(nor.getX(k)) > 0.5 ? p : l) / long);
+    }
     geo.translate(x, y + h / 2, z);
     const cle = `${groupe.uuid}|${partie}|${m.uuid}|${ombre}`;
     if (!tas.has(cle)) tas.set(cle, { groupe, partie, m, ombre, geos: [] });
@@ -452,10 +460,17 @@ export function monterImmeuble(el, { fiche = null, calque = null, onPick = () =>
     }
   }
 
+  // --- Le local, meublé, caché tant qu'on n'y entre pas ------------------------------------------------------------
+  const dedansG = new T.Group();
+  etages[0].add(dedansG);
+  const L = meublerLocal(dedansG, { pave, poser, mat, tex }, { W, D, MUR, y0: 0.22, H: H_RDC - 0.22 }, local || {}, r);
+  dedansG.visible = false;
+
   fondre();
 
   // --- L'état : ouvert, soir, partie choisie -----------------------------------------------------------------------
   let ouvert = 0, cibleOuvert = 0, soir = false, choisie = null, sale = true, cadre = 0, enVie = true;
+  let dedans = false, vol = null, avantDedans = null;
   const accent = new T.Color(JL.menthe);
   const interieures = new Set(["cana", "asc", "parties_communes"]);
   // Une copie d'un matériau, ou de chacun (le toit à pignons en a deux), retouchée par `retouche`.
@@ -502,7 +517,43 @@ export function monterImmeuble(el, { fiche = null, calque = null, onPick = () =>
     // La cave remonte au-dessus du trottoir, juste sous le rez-de-chaussée.
     cave.position.y = ecart * 0.95;
     // Ouvert, les voisins s'effacent : ils cacheraient les étages écartés.
-    voisins.visible = ouvert < 0.3;
+    voisins.visible = ouvert < 0.3 && !dedans;
+    sale = true;
+  };
+  // Entrer dans le local : les étages au-dessus, le toit et les voisins s'effacent, la vitrine devient transparente, la
+  // caméra vole au-dessus de la pièce, vue en maison de poupée. Sortir remet tout et ramène la caméra.
+  const entrer = (oui) => {
+    if (oui === dedans) return;
+    dedans = oui;
+    // Les matériaux de l'immeuble (pas ceux du local) prennent la coupe ; les copies de surlignage aussi.
+    const duLocal = new Set();
+    dedansG.traverse((o) => { if (o.isMesh) duLocal.add(o.userData.mat0 || o.material); });
+    for (const m of materiaux) {
+      if ((duLocal.has(m) && !m.userData.coupe) || m === matSol) continue;
+      m.clippingPlanes = oui ? [coupe] : null;
+      m.needsUpdate = true;
+    }
+    if (oui) { cibleOuvert = 0; ouvert = 0; placerEtages(); }
+    dedansG.visible = oui;
+    etages.forEach((g, i) => { if (i > 0) g.visible = !oui; });
+    toit.visible = !oui;
+    cave.visible = !oui;
+    voisins.visible = !oui;
+    for (const o of etages[0].children) {
+      if (!o.isMesh) continue;
+      const m = o.userData.mat0 || o.material;
+      if (m === M.boutique || interieures.has(o.userData.partie)) o.visible = !oui;
+    }
+    ctl.minDistance = oui ? 2 : 8;
+    if (oui) {
+      avantDedans = { pos: camera.position.clone(), cible: ctl.target.clone() };
+      const { w, d } = L.boite;
+      const cible = L.centre.clone();
+      const m = Math.max(w, d);
+      vol = { cible, pos: cible.clone().add(new T.Vector3(m * 0.3 + 1, 4 + m * 0.8, m * 0.6 + 2.5)) };
+    } else if (avantDedans) {
+      vol = avantDedans;
+    }
     sale = true;
   };
 
@@ -525,6 +576,7 @@ export function monterImmeuble(el, { fiche = null, calque = null, onPick = () =>
   const placerEtiquettes = () => {
     if (!calque) return;
     const l = el.clientWidth, h = el.clientHeight;
+    if (dedans) { for (const n of calque.querySelectorAll("[data-partie]")) n.style.display = "none"; return; }
     for (const n of calque.querySelectorAll("[data-partie]")) {
       const p = n.dataset.partie;
       const a = ancre(p);
@@ -569,6 +621,12 @@ export function monterImmeuble(el, { fiche = null, calque = null, onPick = () =>
       const d = camera.position.clone().sub(ctl.target);
       camera.position.copy(ctl.target).add(d.multiplyScalar((1 + 0.3 * ouvert) / (1 + 0.3 * avant)));
     }
+    if (vol) {
+      camera.position.lerp(vol.pos, 0.12);
+      ctl.target.lerp(vol.cible, 0.12);
+      if (camera.position.distanceTo(vol.pos) < 0.02 && ctl.target.distanceTo(vol.cible) < 0.02) vol = null;
+      sale = true;
+    }
     ctl.update();
     if (!sale) return;
     sale = false;
@@ -598,7 +656,10 @@ export function monterImmeuble(el, { fiche = null, calque = null, onPick = () =>
 
   return {
     choisir(partie) { choisie = partie || null; allumer(); },
-    ouvrir(oui) { cibleOuvert = oui ? 1 : 0; sale = true; },
+    ouvrir(oui) { if (!dedans) cibleOuvert = oui ? 1 : 0; sale = true; },
+    entrer,
+    get dedans() { return dedans; },
+    local: { surface: L.surface, activite: L.activite },
     get ouvert() { return cibleOuvert === 1; },
     soir(oui) { soir = !!oui; poserSoir(); },
     zoom(sens) {

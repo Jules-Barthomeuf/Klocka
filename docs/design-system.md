@@ -3339,3 +3339,98 @@ Fond D : le noir de la page (`bg-fond`), un fin contour `bord-doux`, rayon 24, u
 - 22 déc. 2026 (Nora, oui de Jules) : **les impayés de copropriété** ont leur bloc à eux, sous le PV d'AG : chacun se masque seul.
 - 22 déc. 2026 (Jules) : **les limites de Klock** (/LimitesKlock, Jules seul) : une page de lignes groupées (titre de groupe 17 px, lignes à filets `trait`), chaque geste à gauche et un `k-seg` Oui / Non à droite ; « Toujours non » en `ardoise` pour les règles qui ne se cochent pas. La carte du clone dit « Klock travaille » (tête de Klock de 48 px et l'étape en cours), puis « Klock a fini » : « C'est bon, c'est fait en local », la note, un OK.
 - 22 déc. 2026 (Jules) : **l'immeuble en 3D** en tête de l'onglet Copropriété de l'analyse (`Immeuble3D.jsx`, moteur `src/lib/immeuble-3d-scene.js`, chargé à la demande) : scène en `rounded-bloc` sur un halo `relief`, boutons ronds de 36 px posés en bas (Ouvrir l'immeuble, Voir le soir, +, −), étiquettes 12,5 px sur `surface-pleine` filet `bord-vif` (filet `menthe` sur la partie choisie), montants en `alerte`. À droite, les résolutions en lignes à filets, par argent en jeu, la ligne ouverte en `surface` rayon 14. Immeuble type pour tous ; « Modèle réaliste » d'après des captures Google Earth, une fiche de quelques Ko, jamais un fichier de modèle (« plus léger »).
+
+- 23 déc. 2026, Jules : on entre dans le local de l'immeuble 3D par un clic sur le lot ou « Entrer dans le local ». Vue en maison de poupée : étages, toit et voisins effacés, murs coupés à hauteur d'appui, mur du fond entier. Un encart en haut à gauche (surface en 20 px, activité, d'où vient la déco), « Sortir du local » à la place d'« Ouvrir l'immeuble ».
+
+### Le titre d'un dossier : l'étape, un chevron, la page (23 déc. 2026)
+Jules : « au lieu d'avoir en haut à gauche nom du projet > Bail, je veux Analyse > ». Le fil commence par l'étape, plus par le dossier : « Analyse › Bail », « Analyse › Data room », même taille ; tout en `encre` (blanc), sans dégradé ni effet (Jules, même jour : « sans effet et blanc »). Puis « pas de texte après > » : dans une partie, le titre s'arrête à « Analyse › », la partie se lit dans la barre des étapes. Une étape sans onglet (Pré-analyse, Projet, Offre) garde son nom seul. Le nom de l'étape ne mène nulle part ; on quitte le dossier par Dossiers dans la barre.
+
+### Notes de l'analyse et Sources sans carte (23 déc. 2026)
+Jules : « mets notes et sources en dehors des cards comme pour les tableaux ». Puis, même jour : le titre seul dehors, en `.k-section-titre` comme les titres des tableaux (« Diagnostics », « Détail du bail »), et le contenu (la note, les miniatures des sources) dans sa carte de verre.
+
+### Les commandes du simulateur (23 déc. 2026, Jules : « RDT1 affiche le rendement en année 1, souligné ou entouré »)
+Pour l'équipe et les mandataires, dans la ligne des vues du simulateur (`SimulateurCadre`) : une pastille « Commande »
+(icône terminal, `k-pastille-ronde`, « / » y mène), puis un rond « Régler » qui ouvre le panneau des commandes (rayon 14,
+`surface-pleine`, ombre de menu) : la commande à gauche (96 px, capitales), ce qu'elle fait à droite, et dessous, en 12,5 px,
+« Compris : Rendement net, année 1 · entouré » en `ardoise`, ou ce qui manque en `alerte`. Le chiffre demandé se pose
+au-dessus des blocs : son code et ce qu'il est en 12,5 px `ardoise`, le chiffre en DM Sans 30 px, entouré d'un trait à
+main levée en `menthe` qui se dessine en 0,7 s (`.k-trait-commande`), ou souligné si l'explication dit « souligne ». Il
+suit les curseurs ; une croix au survol l'enlève, Échap les enlève tous ; six au plus. Lecture sans IA
+(`src/lib/simulateur-commandes.js`) ; une commande qui finit par l'année (RDT1) sert pour toutes (RDT5).
+Le 26 déc. 2026 (Jules : « dans Commande, à gauche la commande, à droite ce qu'elle signifie ; ça entoure une fois et ça
+disparaît au bout de 2 secondes ») : plus de rond « Régler » ; un clic dans « Commande » ouvre la liste (menu de 14 px,
+lignes de 10 px de rayon : le code en capitales 14 px `encre`, ce qu'il fait en 13,5 px `ardoise`), un clic en lance une,
+et « Ajouter ou modifier les commandes » au pied ouvre le réglage. Le chiffre se dessine une fois et s'efface seul après
+2 s (fondu de 0,3 s). « à la ligne 1 » se lit « année 1 ».
+Le même jour (Jules : « ça doit être un onglet comme les autres ; au clic, une pop-up avec notre design ; un champ où on
+peut écrire, on ne comprend pas ») : plus de champ. Une pastille « Commandes » (icône terminal) en tête des vues ouvre une
+fenêtre du design system (centrée sur la zone de contenu, `surface-pleine`, `bord-vif`, rayon 18, 620 px) : titre 20 px,
+l'explication en 13,5 px `ardoise`, puis une ligne par commande (code à gauche, ce qu'elle affiche à droite, « Compris : … »
+dessous, « Afficher » et la croix), « Ajouter une commande » au pied. La commande se tape au clavier n'importe où sur le
+simulateur : une bulle sous la pastille montre ce qu'on tape (« RDT5 · Entrée pour afficher ») ; Entrée, ou 0,8 s sans
+frappe sur une commande connue, l'affiche.
+Même jour (Jules : « ça n'a pas du tout notre design, cette pop-up ») : la fenêtre des commandes reprend celle de
+« Personnaliser mes relances » (`PersonnaliserRelances.jsx`), qui fait référence pour toute fenêtre de réglage : voile
+`fond/50` flouté de 6 px, `k-verre k-entree` sur `--k-verre-epais`, 860 px, titre DM Sans 26 `font-medium`, phrase en 14 px
+`ardoise`, croix `k-btn k-btn--rond` 36 px ; à gauche la liste (240 px, lignes rayon 14, la choisie en `seg-on`, code en
+14,5 px, ce qu'elle affiche en 12 px `brume`, « + Nouvelle commande »), à droite les champs `relief` sans bord (rayon 12),
+libellés 12,5 px `brume`, « Compris : … » en 13,5 px, et en pied « Supprimer cette commande » en texte, « Afficher »
+(`k-btn--verre`) et « Enregistrer » (`k-btn--principal`). Jamais la fenêtre shadcn brute (`ui/dialog`) pour un réglage.
+Même jour, après la planche des trois fenêtres (Jules : « mets le B ») : plus de grande fenêtre pour les commandes. La
+pastille ouvre un petit menu dessous (420 px, `surface-pleine`, bord `bord`, rayon 18, ombre de menu, 8 px de marge) :
+une ligne par commande (code 14 px `encre` sur 70 px, ce qu'elle affiche en 13,5 px `ardoise`, survol `relief`, rayon
+12) ; un clic l'ouvre sur place dans un bloc `surface` (deux champs `relief` de 36 px côte à côte, ce que le simulateur
+comprend en 12,5 px, « Supprimer » en texte et « OK » en `k-btn--principal` de 30 px ; Entrée valide, Échap annule) ;
+un filet `trait`, « + Nouvelle commande », puis « Tape la commande au clavier sur le simulateur. » en 12,5 px `brume`.
+Même jour (Jules : « que le truc d'entourage disparaisse, pas ce qui est montré ») : après 2 s, seul le trait s'efface (fondu
+de 0,5 s) ; le chiffre reste à l'écran et suit les curseurs, jusqu'à sa croix ou Échap.
+Même jour (Jules : « on doit avoir accès à des paramètres déjà préremplis ») : 19 commandes proposées d'office
+(`COMMANDES_PROPOSEES` : RDT1, RDTM, CF1, CFM, CFC, TRI, MULT, RICH, MENS, CRD10, PR, APP, EMP, LOY1, IMP1, PAT, REV, PV,
+RECUP), utilisables sans réglage. Le menu les range sous « Proposées » (titre 11 px capitales `brume`), après « Les
+tiennes » ; il défile au-delà de 560 px. Une proposée ouverte puis validée devient la tienne et la remplace.
+Même jour (Jules : « quand on tape un prix, ça change le prix négocié FAI direct ») : un nombre tapé au clavier sur le
+simulateur (450000, 450K, 2M ; de 10 000 € à 100 M€), si aucune commande ne porte ce nom, pose le prix négocié FAI : la
+bulle dit « Prix négocié FAI 450 000 € · Entrée », Entrée ou 1,2 s sans frappe l'applique, puis « Prix négocié FAI :
+450 000 € » reste un instant (`prixTape`, src/lib/simulateur-commandes.js).
+Même jour (Jules : « poser une question avec les commandes, cf1t200 affiche les paramètres possibles pour arriver à ça » ;
+« quand on tape la commande, au centre en bas de l'écran » ; « le fond de notre centre de commande comme les panneaux
+Champs, Financement ») : ce qu'on tape s'affiche en bas au centre de la zone de contenu, dans une pilule de 48 px (icône
+terminal, la frappe en DM Sans 18, ce qu'elle va faire en 13,5 px `ardoise`, touche « Entrée »). Une commande suivie de T
+et d'une cible (CF1T200, RDT1T6,5, CRD10T300K) ouvre au-dessus la réponse (540 px) : « Cash-flow par mois, année 1 à
+200 € », « Aujourd'hui : −838 € · un réglage à la fois », puis une ligne par réglage (prix négocié FAI, loyer, apport,
+durée, taux) : la valeur qui y mène en DM Sans 18, « donne 202 € » dessous, « Appliquer » (`k-btn--secondaire`), « déjà
+là », ou « hors d'atteinte » en `brume` ; recalculée quand le simulateur change, sans IA (`src/lib/simulateur-cible.js`).
+La pilule, la réponse et le menu des commandes prennent le fond des cartes du rail (`encre/0.055` et le filet
+`encre/0.06`, rayon 18) posé sur le fond de la page, opaque.
+Même jour (Jules : « un bouton revenir en arrière ; enlève le taux d'intérêt ; voir les scénarios testés, les trucs déjà
+faits ») : la réponse ne propose plus le taux d'intérêt (prix, loyer, apport, durée). Son pied, sous un filet `trait` :
+« Revenir en arrière » (icône Undo2, 13 px `craie`) et « Scénarios testés · N », qui déplie la liste dans la réponse ; la
+même liste et « Revenir en arrière » ouvrent le menu « Commandes » quand il y a des scénarios. Un scénario = un réglage
+posé par une commande (Appliquer, prix tapé), « Au départ » en tête : son nom en 13,5 px, « cash-flow … /mois · rendement
+… · TRI … » en 12 px `ardoise`, « revenir » ou, sur fond `relief`, « affiché ». Pour la visite seulement.
+Même jour (Jules : « il faut qu'on appuie sur Entrée » ; « le même fond que les panneaux de gauche, le voile que tu
+utilisais ») : une commande tapée ne part plus seule, elle attend Entrée (la frappe s'efface après 20 s sans touche, ou à
+Échap). Le menu, la bulle du bas et la réponse gardent le voile des panneaux (`encre` 5,5 %) posé opaque sur `fond`, sans
+halo : un halo attaché à l'écran les teintait de violet en bas, à côté de panneaux gris.
+Même jour (Jules : « deux menus en haut, Scénarios et Commandes ; on arrive sur Commandes ») : le menu « Commandes »
+s'ouvre sur deux onglets en `k-seg k-seg--fin` (Commandes choisi, Scénarios avec son nombre). Commandes : les tiennes, les
+proposées, « Nouvelle commande ». Scénarios : la liste des scénarios testés puis « Revenir en arrière », ou une phrase
+quand il n'y en a pas.
+Même jour, correction (Jules : « avec un voile comme Champs principaux ; là c'est opaque ») : le menu, la bulle du bas et
+la réponse prennent le voile des panneaux tel quel, `encre` 5,5 % transparent, avec un flou de 40 px derrière pour que le
+texte de dessous ne se lise pas. Jamais opaque.
+Même jour (Jules : « je dois pouvoir créer des commandes de recherche, comment faire pour que le rendement soit de 7 % ») :
+une explication qui cherche (« les réglages pour… », « comment avoir… », « pour que… », ou « pour » avec une valeur) fait
+une commande de recherche : Entrée ouvre la même réponse que CF1T200. Le nombre au bout de la commande change la valeur
+visée (R7 définie, R8 ou R6,5 tapés). Proposées : R7, TRI12, CFM300, AUTOF (cash-flow à 0). La bulle du bas dit
+« Rendement net, année 1 à 6,5 % : les réglages ».
+Même jour (Jules : « CF1P, comment faire pour que le cf en année 1 soit positif ; ça me dit de rajouter la valeur ») :
+« positif » ou « négatif » sans valeur font une recherche de seuil (passer zéro). La réponse titre « Cash-flow de
+l'année, année 1 positif », arrondit chaque réglage du côté qui passe le seuil, et dit « déjà là » s'il est déjà passé.
+Même jour (Jules : « le trait du capital remboursé et de l'autre graphique du même style que dans le panneau des
+champs ») : la courbe du capital remboursé (Création de richesse) et celle du Patrimoine net prennent le trait des
+curseurs du rail : 2 px, `encre` à 85 %, lueur 2 px et 5,5 px à 40 % (× halo) ; leur point d'année, 14 px plein avec la
+même lueur, comme la poignée. La courbe du cash-flow garde sa couleur.
+
+- 27 déc. 2026, Jules : dans le simulateur, Graphiques, Revente et Négociation passent dans une pastille fixée en bas au milieu de l'écran, au voile des commandes (`VuesDuBas`, SimulateurCadre) ; en haut restent Commandes, IA et Paramètres avancés. Les commandes tapées montent au-dessus (`--k-sim-vues-bas`). Une colonne étroite (fenêtres du projet) garde ses vues en haut.
+- 27 déc. 2026, Jules : la barre de gauche en petites icônes sans nom sur toutes les pages (rail de 56 px), le nom en bulle au survol ; le bouton du bas l'ouvre toujours en grand.

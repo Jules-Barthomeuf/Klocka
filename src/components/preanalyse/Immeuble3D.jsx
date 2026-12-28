@@ -33,8 +33,14 @@ export default function Immeuble3D({ dealId, immeuble }) {
   const [soir, setSoir] = useState(false);
   const [annee, setAnnee] = useState(0);
   const [choisie, setChoisie] = useState(null);
-  const { part, resolutions = [], annees = [], modele, demande, captures = [] } = immeuble || {};
-  const cleModele = JSON.stringify(modele || null);
+  const [dedans, setDedans] = useState(false);
+  const { part, resolutions = [], annees = [], modele, demande, captures = [], local = {}, interieur = null } = immeuble || {};
+  // Le local où l'on entre (23 déc. 2026, Jules) : la surface et l'activité de la fiche du bien, la déco lue sur les photos.
+  const lieu = useMemo(() => {
+    const i = interieur || {};
+    return { surface: i.surface_m2 || local.surface || null, activite: i.activite || local.activite || "boutique", sol: i.sol, sol_couleur: i.sol_couleur, murs: i.murs, mobilier: i.mobilier, accent: i.accent, eclairage: i.eclairage, elements: i.elements };
+  }, [interieur, local.surface, local.activite]);
+  const cleModele = JSON.stringify({ modele: modele || null, lieu });
 
   // Les étiquettes : une par partie qui a une résolution, avec ce qu'elle nous coûte ; notre lot toujours.
   const visibles = useMemo(() => resolutions.filter((r) => !annee || r.annee === annee), [resolutions, annee]);
@@ -54,7 +60,17 @@ export default function Immeuble3D({ dealId, immeuble }) {
     setEtat({ pret: false, erreur: null });
     import("@/lib/immeuble-3d-scene").then(({ monterImmeuble }) => {
       if (fini || !scene.current) return;
-      moteur.current = monterImmeuble(scene.current, { fiche: JSON.parse(cleModele), calque: calque.current, onPick: (p) => setChoisie((c) => (p && p !== c ? p : null)) });
+      const { modele: fiche, lieu: l } = JSON.parse(cleModele);
+      moteur.current = monterImmeuble(scene.current, {
+        fiche, local: l, calque: calque.current,
+        // Un clic sur notre lot fait entrer dedans ; dedans, un clic ne change rien.
+        onPick: (p) => {
+          if (moteur.current?.dedans) return;
+          if (p === "lot") { setDedans(true); return; }
+          setChoisie((c) => (p && p !== c ? p : null));
+        },
+      });
+      setDedans(false);
       setEtat({ pret: true, erreur: null });
     }).catch(() => setEtat({ pret: false, erreur: "La 3D ne s'est pas chargée. Rechargez la page." }));
     return () => { fini = true; moteur.current?.detruire(); moteur.current = null; };
@@ -63,6 +79,10 @@ export default function Immeuble3D({ dealId, immeuble }) {
   useEffect(() => { moteur.current?.choisir(choisie); }, [choisie, etat.pret]);
   useEffect(() => { moteur.current?.ouvrir(ouvert); }, [ouvert, etat.pret]);
   useEffect(() => { moteur.current?.soir(soir); }, [soir, etat.pret]);
+  useEffect(() => {
+    if (dedans) { setOuvert(false); setChoisie(null); }
+    moteur.current?.entrer(dedans);
+  }, [dedans, etat.pret]);
   // Les étiquettes changent avec l'année : le moteur les replace à l'image suivante.
   useEffect(() => { moteur.current?.redessiner(); }, [parPartie]);
 
@@ -90,20 +110,30 @@ export default function Immeuble3D({ dealId, immeuble }) {
                   {PARTIES[p]} {x.connu ? <span className="tabular-nums" style={{ color: J.alerte }}>{euros(x.total)}</span> : <span className="text-ardoise">montant non dit</span>}
                 </div>
               ))}
-              <div data-partie="lot" className="absolute left-0 top-0 whitespace-nowrap rounded-[9px] border px-2.5 py-1 text-[12.5px] text-encre" style={{ background: J["surface-pleine"], borderColor: J["bord-vif"] }}>Notre lot</div>
+              <button type="button" data-partie="lot" onClick={() => setDedans(true)}
+                className="pointer-events-auto absolute left-0 top-0 whitespace-nowrap rounded-[9px] border px-2.5 py-1 text-[12.5px] text-encre hover:bg-relief"
+                style={{ background: J["surface-pleine"], borderColor: J["bord-vif"] }}>
+                Notre lot <span className="text-ardoise">· entrer</span>
+              </button>
             </div>
             {!etat.pret && (
               <p className="absolute inset-0 m-0 grid place-items-center px-8 text-center text-[13.5px] text-ardoise">
                 {etat.erreur || <span className="inline-flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" />Construction de l'immeuble</span>}
               </p>
             )}
+            {etat.pret && dedans && <EncartLocal lieu={lieu} local={local} interieur={interieur} />}
             {etat.pret && (
               <div className="absolute inset-x-3.5 bottom-3.5 flex flex-wrap items-center gap-2">
-                <BoutonScene actif={ouvert} onClick={() => setOuvert((o) => !o)}>{ouvert ? "Refermer l'immeuble" : "Ouvrir l'immeuble"}</BoutonScene>
+                {dedans
+                  ? <BoutonScene actif onClick={() => setDedans(false)}>Sortir du local</BoutonScene>
+                  : <>
+                    <BoutonScene onClick={() => setDedans(true)}>Entrer dans le local</BoutonScene>
+                    <BoutonScene actif={ouvert} onClick={() => setOuvert((o) => !o)}>{ouvert ? "Refermer l'immeuble" : "Ouvrir l'immeuble"}</BoutonScene>
+                  </>}
                 <BoutonScene actif={soir} onClick={() => setSoir((s) => !s)}>{soir ? "Voir de jour" : "Voir le soir"}</BoutonScene>
                 <BoutonScene onClick={() => moteur.current?.zoom(1)} aria-label="Zoomer"><Plus className="h-4 w-4" /></BoutonScene>
                 <BoutonScene onClick={() => moteur.current?.zoom(-1)} aria-label="Dézoomer"><Minus className="h-4 w-4" /></BoutonScene>
-                <span className="rounded-full bg-surface-pleine/90 px-3.5 py-2 text-[12.5px] text-ardoise max-md:hidden">Glissez pour tourner, cliquez une partie</span>
+                <span className="rounded-full bg-surface-pleine/90 px-3.5 py-2 text-[12.5px] text-ardoise max-md:hidden">{dedans ? "Glissez pour tourner dans le local" : "Glissez pour tourner, cliquez une partie"}</span>
               </div>
             )}
           </div>
@@ -112,6 +142,25 @@ export default function Immeuble3D({ dealId, immeuble }) {
         <Resolutions resolutions={visibles} toutes={resolutions} annees={annees} annee={annee} setAnnee={setAnnee} part={part} choisie={choisie} onChoisir={choisirResolution} />
       </div>
     </section>
+  );
+}
+
+const METIER = { boutique: "Boutique", restaurant: "Restaurant", cafe: "Café", bureau: "Bureaux", vide: "Local vide" };
+
+// Ce qu'on voit dans le local : sa surface, son activité, et d'où vient l'agencement.
+function EncartLocal({ lieu, local, interieur }) {
+  return (
+    <div className="pointer-events-none absolute left-3.5 top-3.5 max-w-[300px] rounded-[14px] px-4 py-3" style={{ background: J["surface-pleine"] }}>
+      <p className="m-0 text-[11px] uppercase tracking-[0.08em] text-ardoise">Notre local</p>
+      <p className="m-0 mt-1 text-[20px] text-encre">
+        {lieu.surface ? `${lieu.surface.toLocaleString("fr-FR")} m²` : "Surface non dite"}
+        <span className="text-[14px] text-craie"> · {local.metier && (!interieur?.activite || interieur.activite === local.activite) ? local.metier : METIER[lieu.activite]}</span>
+      </p>
+      {local.locataire && <p className="m-0 mt-0.5 text-[13px] text-craie">{local.locataire}</p>}
+      <p className="m-0 mt-2 text-[12.5px] text-ardoise">
+        {interieur ? `Déco reprise des photos du ${jour(interieur.le)}. L'agencement reste inventé.` : "Agencement inventé d'après la surface et l'activité. Des photos de l'intérieur lui donnent sa déco."}
+      </p>
+    </div>
   );
 }
 
@@ -164,8 +213,8 @@ function ModeleRealiste({ dealId, modele, demande, captures }) {
       for (const f of fichiers) form.append("fichiers", f);
       return base44.request("POST", `/api/preanalyse/dossiers/${dealId}/immeuble-3d/captures`, { body: form, isForm: true });
     },
-    onSuccess: () => { toast.success("Captures reçues"); rafraichir(); },
-    onError: (e) => toast.error(e?.message || "Captures non reçues"),
+    onSuccess: () => { toast.success("Photos reçues"); rafraichir(); },
+    onError: (e) => toast.error(e?.message || "Photos non reçues"),
   });
   const retirer = useMutation({
     mutationFn: () => base44.request("POST", `/api/preanalyse/dossiers/${dealId}/immeuble-3d/retirer`, { body: {} }),
@@ -176,9 +225,9 @@ function ModeleRealiste({ dealId, modele, demande, captures }) {
   return (
     <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-1">
       <span className="text-[13px] text-ardoise">
-        {modele ? `Modèle réaliste, dessiné d'après vos captures le ${jour(modele.le)}.`
-          : attend ? `${captures.length} capture${captures.length > 1 ? "s" : ""} reçue${captures.length > 1 ? "s" : ""}. Klock dessine l'immeuble à son image dès que sa session est ouverte.`
-            : "Immeuble type. Des captures Google Earth du bien (façade, vue du ciel) le dessinent à son image."}
+        {attend ? `${captures.length} photo${captures.length > 1 ? "s" : ""} reçue${captures.length > 1 ? "s" : ""}. Klock dessine l'immeuble et le local à leur image dès que sa session est ouverte.`
+          : modele ? `Immeuble dessiné d'après vos captures le ${jour(modele.le)}. Des photos de l'intérieur donnent au local sa déco.`
+            : "Immeuble type. Des captures Google Earth du bien et des photos de l'intérieur le dessinent à son image."}
       </span>
       <span className="flex items-center gap-2">
         {modele && <button type="button" onClick={() => retirer.mutate()} className="h-9 rounded-full px-3 text-[13px] text-ardoise hover:text-encre">Revenir à l'immeuble type</button>}
@@ -187,7 +236,7 @@ function ModeleRealiste({ dealId, modele, demande, captures }) {
         <button type="button" onClick={() => champ.current?.click()} disabled={deposer.isPending}
           className="inline-flex h-9 items-center gap-2 rounded-full border border-bord-doux px-4 text-[13.5px] text-encre hover:bg-surface disabled:opacity-60">
           {deposer.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-          {modele || attend ? "Ajouter des captures" : "Déposer des captures"}
+          {modele || attend ? "Ajouter des photos" : "Déposer des photos"}
         </button>
       </span>
     </div>

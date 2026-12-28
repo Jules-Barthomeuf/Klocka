@@ -372,6 +372,12 @@ export default function Personnalisation() {
             <Rangee titre="Halo" note="Une lueur douce derrière les pages, en mode sombre.">
               <Interrupteur actif={!!prefs.halo} onChange={(v) => changer({ halo: v })} label={prefs.halo ? "Retirer le halo" : "Mettre le halo"} />
             </Rangee>
+            {/* Le cercle autour du pointeur (22 déc. 2026, Jules) : pour lui seul. */}
+            {user?.gere_les_acces && (
+              <Rangee titre="Cercle autour de la souris" note="Un cercle fin suit le pointeur, pour ne pas le perdre, surtout en visio.">
+                <Interrupteur actif={prefs.point_souris !== false} onChange={(v) => changer({ point_souris: v })} label={prefs.point_souris !== false ? "Retirer le cercle" : "Mettre le cercle"} />
+              </Rangee>
+            )}
           </Groupe>
           {/* « Taille de l'interface » retirée (25 nov. 2026, Jules) : chacun garde la taille qu'il avait. */}
         </>

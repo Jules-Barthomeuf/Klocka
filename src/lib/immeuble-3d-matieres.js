@@ -303,3 +303,79 @@ export function sol({ cote, centreZ, emprise, rue }) {
     x.globalCompositeOperation = "source-over";
   }), { repete: false });
 }
+
+/**
+ * Le sol du local (23 déc. 2026) : parquet en lames, carrelage, béton ciré, moquette, tomettes. Toile claire, teintée
+ * par la couleur lue sur les photos. Tuile de 2 m.
+ */
+export function revetement(type) {
+  const r = hasard(71);
+  return texture(toile(512, 512, (x, l, h) => {
+    x.fillStyle = gris(235);
+    x.fillRect(0, 0, l, h);
+    if (type === "parquet") {
+      // Lames de 16 cm sur 1 à 1,6 m, décalées, avec leur veinage.
+      const ll = l / 12.5;
+      for (let i = 0; i < 13; i++) {
+        let y = -r() * 200;
+        while (y < h) {
+          const lg = 250 + r() * 160;
+          x.fillStyle = gris(200 + r() * 50);
+          x.fillRect(i * ll, y, ll, lg);
+          for (let k = 0; k < 5; k++) {
+            x.fillStyle = gris(120, 0.08 + r() * 0.08);
+            x.fillRect(i * ll + r() * ll, y, 1 + r() * 2, lg);
+          }
+          x.fillStyle = gris(90, 0.55);
+          x.fillRect(i * ll, y, ll, 2);
+          y += lg;
+        }
+        x.fillStyle = gris(90, 0.5);
+        x.fillRect(i * ll, 0, 1.5, h);
+      }
+    } else if (type === "carrelage" || type === "tomettes") {
+      const n = type === "tomettes" ? 12 : 4;
+      const c = l / n;
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+        x.fillStyle = gris(type === "tomettes" ? 190 + r() * 60 : 228 + r() * 20);
+        x.fillRect(i * c + 2, j * c + 2, c - 4, c - 4);
+      }
+      x.fillStyle = gris(150, 0.9);
+      for (let i = 0; i <= n; i++) { x.fillRect(i * c - 2, 0, 4, h); x.fillRect(0, i * c - 2, l, 4); }
+      grain(x, l, h, r, 5000, 0.06);
+    } else if (type === "moquette") {
+      grain(x, l, h, r, 60000, 0.12);
+    } else {
+      // Le béton ciré : des nuages doux, quelques joints de dalle.
+      for (let i = 0; i < 60; i++) {
+        const g = x.createRadialGradient(r() * l, r() * h, 0, r() * l, r() * h, 40 + r() * 120);
+        const v = r() < 0.5 ? 200 : 255;
+        g.addColorStop(0, gris(v, 0.12));
+        g.addColorStop(1, gris(v, 0));
+        x.fillStyle = g;
+        x.fillRect(0, 0, l, h);
+      }
+      grain(x, l, h, r, 12000, 0.06);
+      x.fillStyle = gris(140, 0.5);
+      x.fillRect(0, h / 2, l, 2);
+      x.fillRect(l / 2, 0, 2, h);
+    }
+  }));
+}
+
+/** Les rangées de produits sur une étagère : des boîtes et des flacons de couleurs, vus de face. Toile de 1 m. */
+export function rayon() {
+  const r = hasard(83);
+  return texture(toile(256, 64, (x, l, h) => {
+    x.clearRect(0, 0, l, h);
+    let px = 2;
+    while (px < l - 6) {
+      const lb = 6 + r() * 16, hb = 18 + r() * 42;
+      x.fillStyle = rgb(60 + r() * 190, 60 + r() * 170, 60 + r() * 170);
+      x.fillRect(px, h - hb, lb, hb);
+      x.fillStyle = gris(255, 0.25);
+      x.fillRect(px + 1, h - hb + 3, lb - 2, 3);
+      px += lb + 1 + r() * 3;
+    }
+  }), { repete: true });
+}

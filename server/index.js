@@ -474,7 +474,9 @@ app.post('/api/auth/updateMe', wrap((req, res) => {
 // `halo_teinte` et `design` ajoutés le 6 déc. 2026 (Jules : « je mets Prusse, et le simulateur remet Basalte ») : sans
 // eux, la couleur choisie ne restait que dans le navigateur, et chaque relecture du compte la remettait à Basalte.
 // `prevenir_observation` (10 déc. 2026) : prévenir le client quand cet admin regarde son écran (server/ecran-direct.js).
-const CLES_PREFERENCES = new Set(['halo_teinte', 'design', 'mode', 'accent', 'fond_sombre', 'fond_clair', 'halo', 'surfaces', 'police', 'boutons', 'taille', 'animations', 'accueil', 'barre', 'menu_masques', 'menu_ordre', 'menu_autre', 'assistant', 'grille', 'grille_intensite', 'cartes_opacite', 'points_actions', 'agent_testeur', 'barre_sombre', 'barre_clair', 'accent_perso', 'personnage_haka', 'haka_longueur', 'haka_tableaux', 'prevenir_observation']);
+// `point_souris` (22 déc. 2026, Jules) : le cercle qui suit la souris (src/components/PointSouris.jsx).
+const CLES_PREFERENCES = new Set(['point_souris', 'halo_teinte', 'design', 'mode', 'accent', 'fond_sombre', 'fond_clair', 'halo', 'surfaces', 'police', 'boutons', 'taille', 'animations', 'accueil', 'barre', 'menu_masques', 'menu_ordre', 'menu_autre', 'assistant', 'grille', 'grille_intensite', 'cartes_opacite', 'points_actions', 'agent_testeur', 'barre_sombre', 'barre_clair', 'accent_perso', 'personnage_haka', 'haka_longueur', 'haka_tableaux', 'prevenir_observation', 'sim_commandes']);
+// `sim_commandes` (23 déc. 2026, Jules) : les commandes du simulateur, { commande, explication } (src/lib/simulateur-commandes.js).
 app.post('/api/moi/preferences', wrap((req, res) => {
   const user = currentUser(req);
   if (!user) return res.status(401).json({ error: 'Not authenticated' });
@@ -482,6 +484,10 @@ app.post('/api/moi/preferences', wrap((req, res) => {
   const preferences = {};
   for (const [k, v] of Object.entries(b)) {
     if (!CLES_PREFERENCES.has(k)) continue;
+    if (k === 'sim_commandes') {
+      if (Array.isArray(v)) preferences[k] = v.slice(0, 40).filter((c) => c && typeof c === 'object').map((c) => ({ commande: String(c.commande || '').slice(0, 16), explication: String(c.explication || '').slice(0, 200) }));
+      continue;
+    }
     if (Array.isArray(v)) preferences[k] = v.slice(0, 40).map((x) => String(x).slice(0, 60));
     else if (typeof v === 'string') preferences[k] = v.slice(0, 60);
     else if (typeof v === 'number' || typeof v === 'boolean') preferences[k] = v;

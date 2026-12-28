@@ -80,3 +80,16 @@ test('la demande attend la veille, la fiche de Claude la clôt, retirer la garde
   assert.equal(I.immeubleDe({ brut: apres }).modele, null);
   assert.equal(apres.immeuble_3d.modele_retire.etages, 5);
 });
+
+test("le local : activité tirée de la fiche du bien, intérieur lu sur les photos borné", async () => {
+  const { activiteDe, localDe, interieurValide } = await import('./immeuble-3d.js');
+  assert.equal(activiteDe('Restauration traditionnelle'), 'restaurant');
+  assert.equal(activiteDe('Café, bar'), 'cafe');
+  assert.equal(activiteDe("Société de mutuelle d'assurance"), 'bureau');
+  assert.equal(activiteDe('Boulangerie'), 'boutique');
+  assert.deepEqual(localDe({ lots: [{ lot: { surface_m2: { valeur: 96.4 }, locataire_activite: { valeur: 'Pizzeria' } } }] }), { surface: 96, activite: 'restaurant', metier: 'Pizzeria', locataire: null });
+  assert.equal(interieurValide({ activite: 'cafe', sol: 'tomettes', murs: '#f2e8d8', elements: ['bar', 'tables', 'plantes'] }), true);
+  assert.equal(interieurValide({ sol: 'marbre' }), false);
+  assert.equal(interieurValide({ elements: ['piscine'] }), false);
+  assert.equal(interieurValide({ murs: 'blanc' }), false);
+});

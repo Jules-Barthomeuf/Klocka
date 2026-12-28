@@ -1,65 +1,64 @@
 # État de la plateforme
 
-Écrit le 23/12/2026 par `npm run etat`, sur les 30 derniers jours. Ne le modifiez pas à la main : il est réécrit.
+Écrit le 28/12/2026 par `npm run etat`, sur les 30 derniers jours. Ne le modifiez pas à la main : il est réécrit.
 
 Ce fichier existe pour qu'une session de travail connaisse l'usage réel avant de proposer quoi que ce soit. Les écrans Suivi et Coûts IA disent la même chose, en plus détaillé.
 
 ## Qui travaille
 
-9 personnes, 6 650 pages ouvertes, 0 demandes à l'assistant, 21 actions exécutées.
+8 personnes, 5 171 pages ouvertes, 0 demandes à l'assistant, 5 actions exécutées.
 
 | Personne | Pages | IA | Actions | Vu le |
 | --- | ---: | ---: | ---: | --- |
-| jules.b@klocka.immo (équipe) | 4 953 | 0 | 16 | 23/12/2026 |
-| admin.stress@test.local (équipe) | 970 | 0 | 2 | 19/12/2026 |
-| admin@klocka.local (équipe) | 400 | 0 | 2 | 23/12/2026 |
+| jules.b@klocka.immo (équipe) | 4 021 | 0 | 3 | 27/12/2026 |
+| admin@klocka.local (équipe) | 426 | 0 | 2 | 23/12/2026 |
+| admin.stress@test.local (équipe) | 397 | 0 | 0 | 19/12/2026 |
 | jules.btmf@gmail.com (équipe) | 143 | 0 | 0 | 19/12/2026 |
 | jules@test.local (équipe) | 82 | 0 | 0 | 18/12/2026 |
 | client.stress@test.local | 55 | 0 | 0 | 14/12/2026 |
 | test.mandataire@kpartners.fr | 41 | 0 | 0 | 03/12/2026 |
 | nora@test.local (équipe) | 6 | 0 | 0 | 22/12/2026 |
-| nora.l@klocka.immo | 0 | 0 | 1 | — |
 
 ## Les pages qui comptent
 
 L'ordre est celui de l'usage, pas celui du menu. Une page en tête mérite le soin qu'on donne à ce qui sert tous les jours ; une page absente de cette liste n'est pas ouverte.
 
-- **Analyse** — 1 860 (28 %)
-- **Dashboard** — 822 (12 %)
-- **DashboardEquipe** — 808 (12 %)
-- **AdminProjets** — 670 (10 %)
-- **Prospection** — 348 (5 %)
-- **CrmTwenty** — 334 (5 %)
-- **Relances** — 224 (3 %)
-- **Productivite** — 185 (3 %)
-- **ProjetDetail** — 176 (3 %)
-- **SimulateurRentabilite** — 174 (3 %)
-- **Statistiques** — 85 (1 %)
-- **Personnalisation** — 84 (1 %)
-- Le reste, sous 1 % : Home, AdminSuggestions, CoutsIA, Monitoring, PlancheCrm, SuiviTransactions, Formation, PlancheCashFlow, SuiviAppels, Jeux, PlancheDossiers, AdminPresentations, Notes, Offres, Emailing, PlancheProjet, MemoireKlocka, MandataireProspection, PlancheRelances, SuiviSimulateur, MesProjets, MandataireBiens, PlancheJeux, MandataireClients, Tokimo, PlancheSuivis, PlancheFiche, PlancheAppel, PlancheEntonnoir, SuiviExtension, PlancheDossier, PlancheChronologie, Secrets, PlancheTransactions, Levres, KData, Ressources, AdminBanque, PlancheRelation, PlancheRelancesUne, Objectifs, AppelFenetre, PlancheRichesse, MesPresentations, PlancheVacance, Enregistrer, PlanchePriorites, PlancheFicheClient, PlancheVisio, Appeler, MonCompte, Productivit%C3%A9, PlancheDataRoom, VisioEssai, Nouveautes, PlancheAttente, Assistant, PlancheRelationLayout, Semaine, Comparateur, AdminClients, PlancheCartesDeal, SuiviAeo, MandatsMandataires, Outils, Suggestions, Feedback, Producitivt%C3%A9, Cerveau, PlancheMailRelance, PlancheOngletsRelation, ProspectionMandataires, PlancheKanban, Appels, PlancheTableau, PrototypeProjet, PlancheVueRelances, PlancheContexteClient, PlancheChoix, PlancheMomentsForts, PlancheFondFiche, L%C3%A8vres, PlancheTransaction, PlancheDashboard, PlancheFicheClients, PlancheClients, planchevisio, planche-visio, PlancheCalendrier, AdminMandataires, PlancheImport, Parametres, AdminModeles, OffMarket, TokimoAdmin, PlancheAutres, PlancheSuiviPieces, PlancheCartes, Users, ALX, SuiviReunion, PlancheCarte
+- **Analyse** — 1 487 (29 %)
+- **DashboardEquipe** — 810 (16 %)
+- **Dashboard** — 538 (10 %)
+- **AdminProjets** — 448 (9 %)
+- **Prospection** — 291 (6 %)
+- **CrmTwenty** — 243 (5 %)
+- **Relances** — 224 (4 %)
+- **Productivite** — 185 (4 %)
+- **SimulateurRentabilite** — 175 (3 %)
+- **CoutsIA** — 58 (1 %)
+- **AdminSuggestions** — 54 (1 %)
+- **Home** — 41 (1 %)
+- Le reste, sous 1 % : Statistiques, PlancheCrm, SuiviTransactions, Formation, Personnalisation, Monitoring, PlancheCashFlow, Notes, Emailing, ProjetDetail, PlancheProjet, MandataireProspection, PlancheRelances, SuiviSimulateur, MesProjets, MemoireKlocka, MandataireBiens, SuiviAppels, MandataireClients, Tokimo, PlancheSuivis, PlancheFiche, PlancheAppel, PlancheEntonnoir, SuiviExtension, PlancheDossier, Secrets, PlancheTransactions, Levres, KData, Ressources, PlancheRelation, PlancheRelancesUne, Objectifs, AppelFenetre, PlancheRichesse, MesPresentations, Enregistrer, PlanchePriorites, PlancheFicheClient, PlancheVisio, Appeler, AdminPresentations, Offres, MonCompte, Productivit%C3%A9, PlancheDataRoom, VisioEssai, Assistant, PlancheRelationLayout, Semaine, Comparateur, AdminClients, PlancheCartesDeal, SuiviAeo, MandatsMandataires, Outils, Suggestions, Feedback, Jeux, Producitivt%C3%A9, Cerveau, PlancheMailRelance, PlancheOngletsRelation, ProspectionMandataires, PlancheKanban, Appels, PlancheTableau, PrototypeProjet, PlancheVueRelances, PlancheContexteClient, PlancheChoix, PlancheMomentsForts, PlancheFondFiche, L%C3%A8vres, PlancheTransaction, PlancheDashboard, PlancheFicheClients, PlancheClients, planchevisio, planche-visio, PlancheCalendrier, AdminMandataires, PlancheImport, Parametres, AdminModeles, OffMarket, TokimoAdmin, PlancheAutres, PlancheSuiviPieces, PlancheDossiers, PlancheCartes, Users
 
 ## Ce que l'IA coûte
 
-16,40 € sur la période, 1 717 appels, 7 385 k jetons. 7 % part en tâche de fond, sans que personne clique. 49 % des jetons d'entrée sont servis par le cache, à un dixième du prix.
+8,75 € sur la période, 1 481 appels, 4 370 k jetons. 11 % part en tâche de fond, sans que personne clique. 58 % des jetons d'entrée sont servis par le cache, à un dixième du prix.
 
 | Geste | Prix courant | Volume | Total | Durée |
 | --- | ---: | ---: | ---: | ---: |
-| Chercher la page web de la personne appelée | 0,08 € par personne | 42 | 3,66 € | 22 s |
 | Demander quelque chose à l'assistant de l'extension | 0,03 € par demande | 42 | 3,46 € | 11 s |
-| Ranger une note sur les fiches | 0,02 € par note | 108 | 2,44 € | 4 s |
-| Demander quelque chose à l'Assistant Klocka | 0,11 € par message | 17 | 1,25 € | 7 s |
-| Non attribué (fond) | 0,0072 € par appel | 41 | 1,18 € | — |
 | Chercher la presse sur un dossier | 0,19 € par dossier | 6 | 1,16 € | 1 min |
-| Analyser une fiche commerciale | 0,01 € par fiche | 41 | 0,42 € | 5 s |
-| Trouver les liens du locataire | 0,06 € par dossier | 6 | 0,35 € | 20 s |
+| Non attribué (fond) | 0,0081 € par appel | 28 | 0,92 € | — |
+| Analyser une fiche commerciale | 0,01 € par fiche | 39 | 0,40 € | 5 s |
+| Ranger une note sur les fiches | 0,02 € par note | 16 | 0,32 € | 3 s |
 | Suivre le questionnaire pendant une visio | 0,0026 € par relecture | 125 | 0,32 € | 2 s |
-| Lire un appel et proposer la suite | 0,0006 € par appel | 74 | 0,29 € | 3 s |
-| Lire une pièce rangée | 0,03 € par pièce | 7 | 0,18 € | 13 s |
-| Résumer une agence avant l'appel | 0,0012 € par agence | 137 | 0,14 € | 7 s |
+| Chercher la page web de la personne appelée | 0,02 € par personne | 11 | 0,23 € | 5 s |
+| Lire un appel et proposer la suite | 0,0001 € par appel | 60 | 0,17 € | 3 s |
+| Résumer une agence avant l'appel | 0,0012 € par agence | 132 | 0,13 € | 7 s |
+| Demander quelque chose à l'Assistant Klocka | 0,13 € par message | 1 | 0,13 € | 6 s |
+| Le client simulé d'un essai de visio | 0,0038 € par réplique | 18 | 0,13 € | 5 s |
+| Préparer la fiche de sortie d'une visio | 0,05 € par visio | 3 | 0,13 € | 24 s |
 
 Le prix courant est la médiane : un dossier hors norme ne doit pas fausser ce qu'on paie d'habitude.
 
-Pas encore rangé dans un geste, à classer dans `server/llm-couts.js` : essai effort high (0,10 €) · essai effort medium (0,08 €) · POST /api/paul-ai/demander (0,06 €) · essai cerveau (0,05 €) · POST /api/admin/presentations-bancaires (0,0096 €) · simulateur (0,0060 €).
+Pas encore rangé dans un geste, à classer dans `server/llm-couts.js` : essai effort high (0,10 €) · essai effort medium (0,08 €) · POST /api/paul-ai/demander (0,06 €) · essai cerveau (0,05 €) · POST /api/admin/presentations-bancaires (0,0096 €) · simulateur (0,0072 €).
 
 ## Les leviers sur la dépense
 
@@ -72,18 +71,18 @@ Déjà en place, à ne pas défaire : le cache des pièces · le texte du pdf pl
 
 ## AK, l'assistant dans le chat
 
-17 demandes, 1.36 € en tout soit 0.08 € la demande.
+1 demandes, 0.15 € en tout soit 0.145 € la demande.
 
-21 actions : 15 réussies, 0 questions posées (il manquait une information), 0 doublons évités, 6 vraiment ratées.
-Les ratées, à corriger : noter_appel ×5 · mail_agent ×1.
-Repris par l'équipe : 1 correction (« non, pas ça »), 0 compliment, soit 5.9 % des demandes corrigées. C'est le chiffre à faire baisser.
+5 actions : 4 réussies, 0 questions posées (il manquait une information), 0 doublons évités, 1 vraiment ratées.
+Les ratées, à corriger : mail_agent ×1.
+Repris par l'équipe : 0 correction (« non, pas ça »), 0 compliment, soit 0 % des demandes corrigées. C'est le chiffre à faire baisser.
 
-Ce qu'il a fait : noter_appel ×8 · rediger_loi ×4 · corriger_transfert ×3 · preparer_passation ×2 · mail_agent ×1 · prix_pour_rendement ×1 · ajouter_prospect ×1 · mail_libre ×1.
-Pour qui : Jules 16 · Admin 4 · Nora 1.
+Ce qu'il a fait : rediger_loi ×3 · mail_agent ×1 · prix_pour_rendement ×1.
+Pour qui : Jules 3 · Admin 2.
 
 ## Ce qu'il faut en retenir
 
-- L'écran de travail, c'est **Analyse** : 28 % des pages ouvertes. Une régression y coûte plus cher qu'ailleurs.
-- Le geste le plus cher est « chercher la page web de la personne appelée » à 0,08 € par personne : tout ce qui évite de le refaire vaut mieux qu'une optimisation de jetons.
-- 7 % de la dépense part sans personne devant l'écran : la veille et les tâches de fond se règlent, elles ne se surveillent pas.
+- L'écran de travail, c'est **Analyse** : 29 % des pages ouvertes. Une régression y coûte plus cher qu'ailleurs.
+- Le geste le plus cher est « demander quelque chose à l'assistant de l'extension » à 0,03 € par demande : tout ce qui évite de le refaire vaut mieux qu'une optimisation de jetons.
+- 11 % de la dépense part sans personne devant l'écran : la veille et les tâches de fond se règlent, elles ne se surveillent pas.
 

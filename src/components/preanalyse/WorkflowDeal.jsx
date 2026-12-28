@@ -8,7 +8,7 @@ import { boutonFicheSource } from "@/components/preanalyse/FicheSource";
 import PanneauAssistant, { BarreAssistant } from "@/components/preanalyse/PanneauAssistant";
 import { base44 } from "@/api/base44Client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
@@ -672,7 +672,11 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
   // Dans l'Analyse, la bande du haut porte le nom de l'onglet ouvert, pas « Analyse » (2 déc. 2026, Jules : « si on va dans
   // un onglet, en haut on voit le titre de l'onglet ; enlève le titre en haut à gauche dans la page »).
   const nomOnglet = vue === "analyse" ? (grillesVues.find((g) => g.id === grilleAnalyse)?.titre || ongletsKData.find((k) => k.cle === grilleAnalyse)?.titre || null) : null;
-  const nomEtape = dataRoomOuverte ? "Data room" : nomOnglet || (ETAPES_MENU.find((e) => e.id === vue) || FRISE.find((e) => e.id === vue))?.label || null;
+  const nomVue = (ETAPES_MENU.find((e) => e.id === vue) || FRISE.find((e) => e.id === vue))?.label || null;
+  const nomEtape = dataRoomOuverte ? "Data room" : nomOnglet || nomVue;
+  // Le fil en haut à gauche commence par l'étape, plus par le dossier (23 déc. 2026, Jules : « au lieu de nom du projet >
+  // Bail, je veux Analyse > ») : « Analyse › Bail », « Analyse › Data room » ; une étape sans onglet garde son nom seul.
+  const tete = nomVue && nomEtape && nomVue !== nomEtape ? nomVue : null;
   const titreSeul = dossier && (
     <>
       {nomEtape
@@ -699,10 +703,13 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
           peu plus atténué, un petit triangle, puis le nom de la page ») ; même place, même taille. */}
       <h1 className="k-titre-page m-0 flex min-w-0 flex-none items-center gap-2 text-encre">
         {/* Un léger dégradé, du haut vers le bas (5 déc. 2026, Jules) : chaque mot s'éclaircit en descendant. */}
-        {/* Le nom du dossier mène à la liste des dossiers (16 déc. 2026, Jules). */}
-        <Link to="/Dossiers" title="Tous les dossiers" className="min-w-0 max-w-[30vw] truncate bg-clip-text pb-[0.08em] text-transparent transition-opacity hover:opacity-70" style={{ backgroundImage: "linear-gradient(180deg, rgb(var(--k-brume-rgb)) 28%, rgb(var(--k-brume-rgb) / var(--k-titre-fondu-dossier, 0.22)) 88%)" }}>{nomCourtDossier(dossier)}</Link>
-        <ChevronRight aria-hidden className="h-5 w-5 flex-none text-brume" strokeWidth={1.8} />
-        <span className="min-w-0 truncate bg-clip-text pb-[0.08em] text-transparent" style={{ backgroundImage: "linear-gradient(180deg, rgb(var(--k-encre-rgb)) 28%, rgb(var(--k-encre-rgb) / var(--k-titre-fondu-etape, 0.3)) 88%)" }}>{nomEtape}</span>
+        {tete && <>
+          {/* Blanc, sans dégradé (23 déc. 2026, Jules : « sans effet et blanc »). */}
+          <span className="min-w-0 max-w-[30vw] truncate text-encre">{tete}</span>
+          <ChevronRight aria-hidden className="h-5 w-5 flex-none text-encre" strokeWidth={1.8} />
+        </>}
+        {/* Rien après le chevron (23 déc. 2026, Jules : « pas de texte après > ») : la partie se lit dans la barre des étapes. */}
+        {!tete && <span className="min-w-0 truncate text-encre">{nomEtape}</span>}
       </h1>
       {aRelancer && (
         <Badge className="bg-red-500/15 text-red-300 border-red-500/30 flex flex-none items-center gap-1">

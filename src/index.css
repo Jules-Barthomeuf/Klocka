@@ -2372,3 +2372,29 @@ html.k-apercu [data-sonner-toaster], html.k-apercu #k-haut-droite, html.k-apercu
 :root[data-theme="clair"] .bg-carte, :root[data-theme="clair"] .bg-ligne { box-shadow: 0 1px 2px rgb(28 29 28 / 0.05); }
 :root[data-theme="clair"] .hover\:bg-carte-survol:hover, :root[data-theme="clair"] .group:hover .group-hover\:bg-carte-survol,
 :root[data-theme="clair"] .hover\:bg-ligne-survol:hover { box-shadow: 0 6px 20px rgb(28 29 28 / 0.08); }
+
+/* Le cercle autour du pointeur (PointSouris.jsx, 22 déc. 2026, Jules) : 28 px, filet `encre` à 45 %, au-dessus de tout,
+   sans prendre de clic ; il se resserre au clic. Le cercle seul, sans fond. */
+.k-point-souris { position: fixed; left: 0; top: 0; z-index: 2147483000; width: 28px; height: 28px; border-radius: 999px; pointer-events: none;
+  border: 1.5px solid rgb(var(--k-encre-rgb) / .45); opacity: 0; transition: opacity .2s ease, scale .15s ease; will-change: translate; }
+.k-point-souris--appui { scale: .7; }
+@media (pointer: coarse) { .k-point-souris { display: none; } }
+@media print { .k-point-souris { display: none; } }
+
+/* Le trait des commandes du simulateur (23 déc. 2026, Jules : « RDT1 … souligné ou entouré ») : il se dessine en 0,7 s. */
+.k-trait-commande path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: k-trait-commande .7s cubic-bezier(.22,1,.36,1) .05s forwards; }
+@keyframes k-trait-commande { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .k-trait-commande path { animation: none; stroke-dashoffset: 0; } }
+
+/* Le bloc du simulateur qui porte le menu « Commandes » ne garde rien après son entrée (26 déc. 2026) : la transformation
+   laissée par `both` empêchait le flou du voile du menu de prendre ce qu'il y a derrière. Même rendu, `backwards`. */
+.k-sim-nu.k-entree:has([data-pastille-commandes]) { animation-fill-mode: backwards; }
+/* La pastille « Commandes » ne s'enfonce pas au clic, comme les pastilles des vues à côté (26 déc. 2026, Jules : « de la
+   même taille que les autres ») : bouton, elle prenait le `scale: .98` des boutons pressés. */
+[data-pastille-commandes]:active { scale: none; }
+/* La pastille des vues du simulateur (Graphiques, Revente, Négociation), en bas au milieu de la zone de travail
+   (27 déc. 2026, Jules) ; au téléphone, au-dessus de « Modifier les paramètres principaux » ; chat IA ouvert, au milieu
+   de ce qui reste à droite. */
+.k-sim-vues-bas { left: calc(50% + var(--k-barre-largeur, 0px) / 2); bottom: 24px; }
+@media (min-width: 768px) { html.k-chat-simulateur .k-sim-vues-bas { left: calc(50% + (var(--k-barre-largeur, 88px) + var(--k-chat-simulateur, 420px)) / 2); } }
+@media (max-width: 767px) { .k-sim-vues-bas { left: 50%; bottom: calc(72px + env(safe-area-inset-bottom)); } }

@@ -15,6 +15,8 @@ import SimScenarios from "./SimScenarios";
 import SimHypotheses from "./SimHypotheses";
 import SimChatIA from "./SimChatIA";
 import InvitationIA from "./InvitationIA";
+import { CARTE_COMMANDES, FOND_COMMANDES, SimCommandesOnglet, SimProjecteurs, useProjecteurs } from "./SimCommandes";
+import { vueDe } from "@/lib/vue";
 
 // Le simulateur, un seul dessin partout (5 déc. 2026, Jules : « le simulateur de /Simulateur doit être exactement pareil
 // dans la pré-analyse, etc. ») : celui de la page Simulateur. À gauche le rail des réglages en carte (260 px), à la hauteur
@@ -39,7 +41,40 @@ export const VUES_SIMULATEUR = [
   { id: "avance", label: "Paramètres avancés", icone: SlidersHorizontal },
 ];
 
+// Graphiques, Revente et Négociation dans une pastille en bas au milieu de l'écran (27 déc. 2026, Jules : « on a des
+// onglets revente, négociation, etc., mais on n'y va pas en vrai ») ; en haut restent IA et Paramètres avancés. Une
+// colonne étroite (`compact`, fenêtres du projet) garde toutes ses vues en haut.
+const VUES_DU_BAS = ["graphiques", "revente", "scenarios"];
+
 const DOUX = [0.22, 1, 0.36, 1];
+
+/** La pastille des vues, fixée en bas au milieu de la zone de travail, au voile des commandes. */
+function VuesDuBas({ vues, vue, onChoisir }) {
+  useEffect(() => {
+    // Les commandes tapées montent au-dessus d'elle (SimCommandes lit --k-sim-vues-bas).
+    document.documentElement.style.setProperty("--k-sim-vues-bas", "60px");
+    return () => document.documentElement.style.removeProperty("--k-sim-vues-bas");
+  }, []);
+  if (typeof document === "undefined") return null;
+  return createPortal(
+    <div className="k-sim-vues-bas fixed z-[55] -translate-x-1/2">
+    <div role="tablist" aria-label="Vues du simulateur"
+      className={`k-barre-pastilles ${CARTE_COMMANDES} flex items-center gap-1 rounded-full p-1 duration-300 animate-in fade-in-0 slide-in-from-bottom-2`}
+      style={FOND_COMMANDES}>
+      {vues.map((t) => {
+        const Icone = t.icone;
+        const ici = vue === t.id || (t.id === "graphiques" && vue === "ia");
+        return (
+          <button key={t.id} type="button" role="tab" aria-selected={ici} onClick={() => onChoisir(t.id)} className="k-pastille-ronde h-9 px-3.5">
+            <Icone strokeWidth={2.4} />{t.label}
+          </button>
+        );
+      })}
+    </div>
+    </div>,
+    document.body,
+  );
+}
 
 /**
  * `parametres` : ce que reçoit calculerTableauAnnuel (apport compris) ; `calculs` : son résultat. `onChange(cle, valeur)` :
@@ -63,6 +98,10 @@ export default function SimulateurCadre({ rail, compact = false, railOuvert = fa
   // la vue regardée ; le serveur ignore l'équipe et les sessions « en tant que ». Rien d'affiché au client.
   const user = useUser();
   const suivi = !!user && user.role !== "admin";
+  // Les commandes personnalisées (23 déc. 2026, Jules : « RDT1 affiche le rendement en année 1 ») : l'équipe et les
+  // mandataires seulement ; le client ne voit pas le champ.
+  const equipe = ["admin", "mandataire"].includes(vueDe(user));
+  const projecteurs = useProjecteurs();
   const session = useRef(null);
   if (!session.current) session.current = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `s-${Date.now()}-${Math.random().toString(36).slice(2)}`;
   // IA s'ouvre et se referme du même bouton (10 déc. 2026, Jules : « cliquer sur IA et recliquer dessus pour fermer ») :
@@ -70,6 +109,11 @@ export default function SimulateurCadre({ rail, compact = false, railOuvert = fa
   const vueAvantIA = useRef("graphiques");
   if (vue && vue !== "ia") vueAvantIA.current = vue;
   const choisirVue = (id) => onVue(id === "ia" && vue === "ia" ? vueAvantIA.current : id);
+  // Sans réglages de négociation, pas de vue Négociation (elle restait vide).
+  const vuesOffertes = VUES_SIMULATEUR.filter((t) => t.id !== "scenarios" || nego);
+  const enBas = !compact;
+  const vuesHaut = enBas ? vuesOffertes.filter((t) => !VUES_DU_BAS.includes(t.id)) : vuesOffertes;
+  const vuesBas = enBas ? vuesOffertes.filter((t) => VUES_DU_BAS.includes(t.id)) : [];
   // Le pouls, les réglages changés, le départ et l'écran en direct (10 déc. 2026, src/lib/suivi-simulateur.js). `observe` :
   // les prénoms des admins qui regardent et ont choisi de prévenir le client (Paramètres > Suivi), vide sinon.
   const observe = useSuiviSimulateur({ actif: suivi, session: session.current, vue, projet: nomProjet || contexteIA?.projet || contexteIA?.adresse || null, parametres });
@@ -118,6 +162,7 @@ export default function SimulateurCadre({ rail, compact = false, railOuvert = fa
   return (
     <div className={`${className} ${titreAGauche ? "k-sim-titre-haut" : ""}`}>
       {colonne}
+      {vuesBas.length > 0 && <VuesDuBas vues={vuesBas} vue={vue} onChoisir={choisirVue} />}
       {invitationIA && <InvitationIA actif chatOuvert={ia} onDemande={demanderIA} />}
       <BandeauObservation noms={observe} />
       <div data-zone="listes" className="k-sim flex min-h-0 items-stretch gap-4">
@@ -142,10 +187,11 @@ export default function SimulateurCadre({ rail, compact = false, railOuvert = fa
             {/* Avec le titre à gauche, les gestes (Export complet) se rangent à gauche des vues, dans le même groupe. */}
             <div className="flex min-w-0 max-w-full items-center gap-2">
             {titreAGauche && actions}
+            {equipe && <SimCommandesOnglet onLancer={projecteurs.lancer} onChange={onChange} parametres={parametres} />}
             {vuesADroite ? (
               // Des pastilles rondes, une par vue, l'icône puis le nom (5 déc. 2026, Jules, sur sa capture).
               <div role="tablist" aria-label="Vues du simulateur" className="flex max-w-full items-center gap-1.5 overflow-x-auto [scrollbar-width:none]">
-                {VUES_SIMULATEUR.map((t) => {
+                {vuesHaut.map((t) => {
                   const Icone = t.icone;
                   return (
                     <button key={t.id} type="button" role="tab" aria-selected={vue === t.id} onClick={() => choisirVue(t.id)} className="k-pastille-ronde">
@@ -156,7 +202,7 @@ export default function SimulateurCadre({ rail, compact = false, railOuvert = fa
               </div>
             ) : (
               <div role="tablist" aria-label="Vues du simulateur" className="k-seg k-seg--fin max-w-full overflow-x-auto [scrollbar-width:none]">
-              {VUES_SIMULATEUR.map((t) => {
+              {vuesHaut.map((t) => {
                 const ici = vue === t.id;
                 return (
                   <button key={t.id} type="button" role="tab" aria-selected={ici} onClick={() => choisirVue(t.id)}
@@ -179,6 +225,7 @@ export default function SimulateurCadre({ rail, compact = false, railOuvert = fa
           {vue === "ia" && <div className="overflow-hidden rounded-[24px] border border-bord-doux bg-panel md:hidden">{chat}</div>}
           {compact && railOuvert && <div className="overflow-hidden rounded-[24px] border border-bord-doux bg-panel duration-300 animate-in fade-in slide-in-from-top-2">{rail}</div>}
           {bandeaux}
+          {equipe && <SimProjecteurs liste={projecteurs.liste} calculs={calculs} anneeRevente={anneeRevente} onRetirer={projecteurs.retirer} onVider={projecteurs.vider} />}
 
           {/* La vue entre en fondu en montant de 8 px (5 déc. 2026, Jules : « entre Revente, Négociation, Paramètres, c'est brusque »). */}
           <motion.div key={vue} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: DOUX }} className={`flex max-w-full flex-col gap-4 ${etire ? "flex-1" : ""}`}>
@@ -202,7 +249,7 @@ export default function SimulateurCadre({ rail, compact = false, railOuvert = fa
       </div>
       {/* Le tableau annuel sur toute la largeur, sous le rail et les blocs (4 déc. 2026, Jules). */}
       {vue !== "avance" && (
-        <div className="mt-4 max-md:pb-24">
+        <div className={`mt-4 max-md:pb-24 ${enBas ? "md:pb-20" : ""}`}>
           <SimDataTable calculs={calculs} anneeRevente={anneeRevente} formatCurrency={formatCurrency} dureeCredit={parametres.dureeCredit} decoupe={vuesADroite} />
         </div>
       )}

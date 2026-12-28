@@ -59,6 +59,7 @@ import { UserProvider, useUser } from "@/components/providers/UserProvider";
 import VeilleAlx from "@/components/alx/VeilleAlx";
 import AgentProjet from "@/components/projet/AgentProjet";
 import QuestionsDuClone from "@/components/QuestionsDuClone";
+import PointSouris from "@/components/PointSouris";
 import BriefsRecus from "@/components/BriefsRecus";
 import Pilote from "@/components/pilote/Pilote";
 import CommandeVocale from "@/components/pilote/CommandeVocale";
@@ -170,13 +171,13 @@ function LienRail({ details, replie, empile = false, bulle = false, onNaviguer, 
       onMouseEnter={() => prechargerAuSurvol(cle)}
       onFocus={() => prechargerAuSurvol(cle)}
       data-actif={ici ? "1" : undefined}
-      title={ferme ? `${label} : accès réservé` : replie && !bulle ? label : undefined}
+      title={ferme ? `${label} : accès réservé` : undefined}
       aria-label={ferme ? `${label}, accès réservé` : label}
       className={`group relative flex items-center rounded-[10px] transition-colors ${replie ? "mx-auto h-9 w-9 justify-center" : "h-9 gap-2.5 px-3"} ${ici ? "bg-rail-actif text-encre" : "text-ardoise hover:bg-rail-actif hover:text-encre"}`}
     >
       <Icone className="h-[17px] w-[17px] flex-none" strokeWidth={1.7} />
       {/* Le nom dans une bulle à droite, au survol de l'icône seule (barre du dossier, src/lib/barre-dossier.js). */}
-      {replie && bulle && (
+      {replie && (
         <span role="tooltip" className="pointer-events-none absolute left-full top-1/2 z-50 ml-2 -translate-y-1/2 whitespace-nowrap rounded-[8px] bg-encre px-2.5 py-1 text-[12.5px] text-fond opacity-0 shadow-[0_18px_40px_rgb(0_0_0/0.18)] transition-opacity duration-150 group-hover:opacity-100">{label}</span>
       )}
       {!replie && <span className={`flex-1 truncate text-[15px] ${ferme ? "opacity-60" : ""}`}>{label}</span>}
@@ -270,7 +271,9 @@ function LayoutContent({ children, currentPageName }) {
   const surCrm = currentPageName === "CrmTwenty" || currentPageName === "Relances" || currentPageName === "Prospection";
   const surRelation = currentPageName === "Prospection" || currentPageName === "Relances";
   // Prospection et Relances : le rail d'icônes seul, sans texte, comme le simulateur (19 déc. 2026, Jules).
-  const railIcones = barreNue && !nueOuverte && (surCrm || surRelation || (dossierCompact && !surSimulateur));
+  // Partout maintenant (27 déc. 2026, Jules : « pas les icônes avec le texte, les petites icônes sans le titre ») : le rail
+  // de 56 px sur toutes les pages, le nom en bulle au survol.
+  const railIcones = barreNue && !nueOuverte;
   const largeurRail = barreNue ? (nueOuverte ? "228px" : railIcones ? "56px" : "88px") : sidebarCollapsed ? "64px" : "228px";
   // Les étapes d'un dossier ouvert sont dans la page, sous son en-tête (même maquette) : la barre du dossier fixe ne reste
   // qu'au projet d'un dossier, où elle compte dans la navigation, 208 px de plus (24 + 184).
@@ -761,6 +764,8 @@ function LayoutContent({ children, currentPageName }) {
       {isAdmin && !showClientView && !EN_APERCU && currentPageName !== "Tokimo" && <NotificationsSimulateur />}
       {/* Les questions du clone (18 déc. 2026, Jules) : pour Jules seul, le serveur ne rend rien aux autres. */}
       {isAdmin && !showClientView && !EN_APERCU && !PRESENTATION && <QuestionsDuClone />}
+      {/* Le cercle autour du pointeur (22 déc. 2026, Jules) : Jules seul (super admin), éteint dans Paramètres > Apparence. */}
+      {user?.gere_les_acces && prefs?.point_souris !== false && <PointSouris />}
       {/* Le brief avant une présentation, à celui qui vient d'assigner un projet à un client (19 déc. 2026, Jules). */}
       {isAdmin && !showClientView && !EN_APERCU && !PRESENTATION && <BriefsRecus />}
       {apercuTelephone && <ApercuTelephone departInitial={typeof apercuTelephone === "string" ? apercuTelephone : null} onFermer={() => setApercuTelephone(false)} />}

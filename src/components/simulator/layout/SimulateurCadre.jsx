@@ -187,7 +187,7 @@ export default function SimulateurCadre({ rail, compact = false, railOuvert = fa
             {/* Avec le titre à gauche, les gestes (Export complet) se rangent à gauche des vues, dans le même groupe. */}
             <div className="flex min-w-0 max-w-full items-center gap-2">
             {titreAGauche && actions}
-            {equipe && <SimCommandesOnglet onLancer={projecteurs.lancer} onChange={onChange} parametres={parametres} />}
+            {equipe && <SimCommandesOnglet onLancer={projecteurs.lancer} onChange={onChange} parametres={parametres} accueil={vueDe(user) === "admin"} />}
             {vuesADroite ? (
               // Des pastilles rondes, une par vue, l'icône puis le nom (5 déc. 2026, Jules, sur sa capture).
               <div role="tablist" aria-label="Vues du simulateur" className="flex max-w-full items-center gap-1.5 overflow-x-auto [scrollbar-width:none]">

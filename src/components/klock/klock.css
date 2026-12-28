@@ -11,7 +11,8 @@
   --k-objet: #2B2F7A;                    /* ordinateur, téléphone, tapis */
   --k-grad: #8C91C9;                     /* graduations secondaires */
   --k-sol: rgba(43, 47, 122, 0.18);      /* ombre au sol */
-  --k-z: #6A70D8;                        /* les Z du sommeil */
+  --k-moyen: #6A70D8;                    /* le ton moyen des objets (tasse, balle, cadre) */
+  --k-z: var(--k-moyen);                 /* les Z du sommeil */
   display: block;
 }
 .klock[data-theme="sombre"] {
@@ -22,8 +23,23 @@
   --k-socle: #F4F5FA;
   --k-objet: #4A50B4;
   --k-sol: rgba(166, 171, 242, 0.22);
-  --k-z: #A6ABF2;
+  --k-z: var(--k-tour);
 }
+/* Klock prend la couleur choisie dans le profil (28 déc. 2026, Jules : « quand on change de couleur système, Klock prend
+   cette couleur ») : la teinte du halo (`data-halo-teinte` sur la racine) donne son tour, ses graduations, le ton moyen et
+   les objets. Prusse (pervenche) garde le dessin d'origine ci-dessus. */
+:root[data-halo-teinte="sauge"] .klock { --k-tour: #AEB8A6; --k-grad: #8E9886; --k-moyen: #6E7A64; --k-objet: #3E4738; --k-sol: rgba(62, 71, 56, 0.18); }
+:root[data-halo-teinte="bleu"] .klock { --k-tour: #9FBBF2; --k-grad: #84A0D2; --k-moyen: #5F86D8; --k-objet: #1F3C7A; --k-sol: rgba(31, 60, 122, 0.18); }
+:root[data-halo-teinte="klocka"] .klock { --k-tour: #A3C4BB; --k-grad: #87A69E; --k-moyen: #5E9A8C; --k-objet: #24524A; --k-sol: rgba(36, 82, 74, 0.18); }
+:root[data-halo-teinte="rose"] .klock { --k-tour: #E5AFC6; --k-grad: #C292A7; --k-moyen: #C66A96; --k-objet: #6E2A4A; --k-sol: rgba(110, 42, 74, 0.18); }
+:root[data-halo-teinte="graphite"] .klock { --k-tour: #ABADC2; --k-grad: #8F91A6; --k-moyen: #777A96; --k-objet: #33354A; --k-sol: rgba(51, 53, 74, 0.18); }
+:root[data-halo-teinte="petrole"] .klock { --k-tour: #92B6C6; --k-grad: #7898A8; --k-moyen: #5A8CA2; --k-objet: #1F4555; --k-sol: rgba(31, 69, 85, 0.18); }
+:root[data-halo-teinte="sauge"] .klock[data-theme="sombre"] { --k-objet: #5E6956; --k-sol: rgba(174, 184, 166, 0.22); }
+:root[data-halo-teinte="bleu"] .klock[data-theme="sombre"] { --k-objet: #3F62B0; --k-sol: rgba(159, 187, 242, 0.22); }
+:root[data-halo-teinte="klocka"] .klock[data-theme="sombre"] { --k-objet: #3F7A6E; --k-sol: rgba(163, 196, 187, 0.22); }
+:root[data-halo-teinte="rose"] .klock[data-theme="sombre"] { --k-objet: #A2477A; --k-sol: rgba(229, 175, 198, 0.22); }
+:root[data-halo-teinte="graphite"] .klock[data-theme="sombre"] { --k-objet: #55586F; --k-sol: rgba(171, 173, 194, 0.22); }
+:root[data-halo-teinte="petrole"] .klock[data-theme="sombre"] { --k-objet: #3A6A7E; --k-sol: rgba(146, 182, 198, 0.22); }
 .klock svg { display: block; overflow: visible; }
 /* En sombre, le rond foncé des yeux grossi pour peser comme l'œil noir du mode clair (18 déc. 2026, Jules) ; 9 (« plus encore »). */
 .klock[data-theme="sombre"] .k-pup { r: 9px; }
@@ -577,6 +593,9 @@
 /* Bulle */
 .klock-bulle { position: relative; margin: 0; padding: 14px 24px; border-radius: 24px; background: #0B0C16; color: #F4F5FA; font-size: 20px; line-height: 28px; font-weight: 500; letter-spacing: -0.01em; text-align: center; animation: klock-pop 0.32s cubic-bezier(.3, 1.5, .5, 1); }
 .klock-bulle svg { position: absolute; left: 50%; bottom: -12px; margin-left: -13px; }
+/* La petite bulle de « Parler à Klock » (28 déc. 2026, Jules : « la bulle est trop grande »). */
+.klock-bulle--petite { padding: 8px 14px; border-radius: 16px; font-size: 14px; line-height: 20px; font-weight: 400; }
+.klock-bulle--petite svg { transform: scale(.6); transform-origin: 50% 0; }
 .klock-bulle path { fill: #0B0C16; }
 .klock-bulle[data-theme="sombre"] { background: #F4F5FA; color: #0B0C16; }
 .klock-bulle[data-theme="sombre"] path { fill: #F4F5FA; }

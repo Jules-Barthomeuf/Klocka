@@ -69,6 +69,8 @@ export const DEFAUT = Object.freeze({
   // lues par src/lib/simulateur-commandes.js.
   // Vide de base : les commandes proposées (COMMANDES_PROPOSEES) servent sans réglage (26 déc. 2026).
   sim_commandes: [],
+  // La carte qui explique les commandes, montrée une fois aux admins (28 déc. 2026, Jules).
+  sim_commandes_vu: false,
 });
 
 /** Les choix offerts, dans l'ordre où la page les montre : [valeur, libellé]. */
@@ -143,6 +145,7 @@ export function normaliser(brut) {
   p.menu_autre = Array.isArray(p.menu_autre) ? p.menu_autre.map(String).slice(0, 40) : null;
   p.menu_masques = p.menu_masques.filter((c) => c !== "Personnalisation");
   p.sim_commandes = normaliserCommandes(p.sim_commandes);
+  p.sim_commandes_vu = p.sim_commandes_vu === true;
   return p;
 }
 

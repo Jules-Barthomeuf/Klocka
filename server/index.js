@@ -46,6 +46,7 @@ import { journaliser, purgerAudit, lireAudit, resumeAudit } from './audit.js';
 import { RETOUR_POPUP, authResultPage, popupConnectePage } from './pages-oauth.js';
 import { monterPreanalyse } from './routes/preanalyse.js';
 import { monterAnalysePieces } from './routes/analyse-pieces.js';
+import { monterVisite3D } from './routes/visite-3d.js';
 import { monterAssistant } from './routes/assistant.js';
 import { monterSimulateurIA } from './routes/simulateur-ia.js';
 import { monterVoix } from './routes/voix.js';
@@ -475,8 +476,9 @@ app.post('/api/auth/updateMe', wrap((req, res) => {
 // eux, la couleur choisie ne restait que dans le navigateur, et chaque relecture du compte la remettait à Basalte.
 // `prevenir_observation` (10 déc. 2026) : prévenir le client quand cet admin regarde son écran (server/ecran-direct.js).
 // `point_souris` (22 déc. 2026, Jules) : le cercle qui suit la souris (src/components/PointSouris.jsx).
-const CLES_PREFERENCES = new Set(['point_souris', 'halo_teinte', 'design', 'mode', 'accent', 'fond_sombre', 'fond_clair', 'halo', 'surfaces', 'police', 'boutons', 'taille', 'animations', 'accueil', 'barre', 'menu_masques', 'menu_ordre', 'menu_autre', 'assistant', 'grille', 'grille_intensite', 'cartes_opacite', 'points_actions', 'agent_testeur', 'barre_sombre', 'barre_clair', 'accent_perso', 'personnage_haka', 'haka_longueur', 'haka_tableaux', 'prevenir_observation', 'sim_commandes']);
+const CLES_PREFERENCES = new Set(['point_souris', 'halo_teinte', 'design', 'mode', 'accent', 'fond_sombre', 'fond_clair', 'halo', 'surfaces', 'police', 'boutons', 'taille', 'animations', 'accueil', 'barre', 'menu_masques', 'menu_ordre', 'menu_autre', 'assistant', 'grille', 'grille_intensite', 'cartes_opacite', 'points_actions', 'agent_testeur', 'barre_sombre', 'barre_clair', 'accent_perso', 'personnage_haka', 'haka_longueur', 'haka_tableaux', 'prevenir_observation', 'sim_commandes', 'sim_commandes_vu']);
 // `sim_commandes` (23 déc. 2026, Jules) : les commandes du simulateur, { commande, explication } (src/lib/simulateur-commandes.js).
+// `sim_commandes_vu` (28 déc. 2026, Jules) : l'admin a vu la carte qui explique les commandes à sa première visite.
 app.post('/api/moi/preferences', wrap((req, res) => {
   const user = currentUser(req);
   if (!user) return res.status(401).json({ error: 'Not authenticated' });
@@ -1405,6 +1407,7 @@ app.get('/api/health', (req, res) => {
 // ---------------------------------------------------------------------------
 monterPreanalyse(app);
 monterAnalysePieces(app);
+monterVisite3D(app);
 
 monterAssistant(app);
 monterSimulateurIA(app);

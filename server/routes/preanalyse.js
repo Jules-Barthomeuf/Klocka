@@ -153,11 +153,24 @@ export function monterPreanalyse(app) {
       Records.update('Deal', brut.id, { avis_analyste });
       return ok(res, { ok: true, avis_analyste });
     }
+    // L'avis général du Sommaire (28 déc. 2026, Jules : « que la page Sommaire soit un peu différente : avis général, note ») :
+    // une note sur 10, l'avis, les points forts, les points de vigilance ; un champ à la fois, signé et daté.
+    if (Object.prototype.hasOwnProperty.call(req.body || {}, 'avis_general')) {
+      const { champ, valeur } = req.body.avis_general || {};
+      if (!['note', 'texte', 'forts', 'vigilance'].includes(champ)) return res.status(400).json({ error: 'Champ inconnu' });
+      let v = null;
+      // La note s'écrit en texte libre (28 déc. 2026, Jules : « enlève les pills, je veux mettre 9,67 par exemple »).
+      if (champ === 'note') v = valeur == null ? null : String(valeur).replace(/\s+/g, ' ').trim().slice(0, 40) || null;
+      else v = String(valeur || '').trim().slice(0, 8000) || null;
+      const avis_general = { ...(brut.avis_general || {}), [champ]: v, ...signe };
+      Records.update('Deal', brut.id, { avis_general });
+      return ok(res, { ok: true, avis_general });
+    }
     // Les notes de l'analyse, une par partie (16 déc. 2026, Jules : « dans l'analyse, un truc en haut comme dans la
     // préanalyse, avec les notes de l'analyste ») : { partie: 'bail', texte }, signées et datées ; vide, la note part.
     if (Object.prototype.hasOwnProperty.call(req.body || {}, 'note_analyse')) {
       const partie = String(req.body.note_analyse?.partie || '');
-      if (!/^[a-z_]{2,30}$/.test(partie)) return res.status(400).json({ error: 'Partie inconnue' });
+      if (!/^[a-z0-9_-]{2,60}$/.test(partie)) return res.status(400).json({ error: 'Partie inconnue' });
       const t = String(req.body.note_analyse?.texte || '').trim().slice(0, 8000);
       const notes_analyse = { ...(brut.notes_analyse || {}) };
       if (t) notes_analyse[partie] = { texte: t, ...signe };

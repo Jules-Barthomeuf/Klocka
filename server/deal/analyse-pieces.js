@@ -29,6 +29,8 @@ import { GRILLES, warnings } from './grilles.js';
 import { CATEGORIE_PAR_TYPE, typeDepuisCategorie } from './grille.js';
 import { repriseAutorisee, MESSAGE_REPRISES } from './reprises.js';
 import { immeubleDe } from './immeuble-3d.js';
+import { recouper } from './recoupement.js';
+import { indicesIlcGardes } from '../ilc.js';
 
 // --- Deux grilles de plus, pour les pièces que l'ancienne lecture ignorait --------------------
 export const GRILLES_EN_PLUS = {
@@ -942,6 +944,8 @@ export function lireAnalyse(dealId) {
   const grilles = Object.fromEntries(GRILLES_LUES.map(({ id }) => [id, lireGrille(id, brut, docs, ctx)]));
   const ecarts = croiser(grilles, lot, brut.analyse_pieces?.ecarts || {});
   const assemblees = assembleesAG(brut, docs);
+  // Le Recoupement (28 déc. 2026, Jules) : les pièces entre elles, calculé ici sans IA (recoupement.js).
+  const recoupement = recouper({ grilles, lot, docs, etatDocs: brut.analyse_pieces?.docs || {}, assemblees, croises: ecarts, decisions: brut.analyse_pieces?.ecarts || {}, indices: indicesIlcGardes(), ajouts: brut.analyse_pieces?.recoupement_ajouts || [] });
   const aVoir = (onglet) =>
     // Les croisements ne s'affichent plus (29 oct. 2026, Jules) : ils ne comptent plus.
     GRILLES_LUES.filter((g) => g.onglet === onglet).reduce((n, g) => n + grilles[g.id].lignes.filter((l) => l.statut === 'ia' || l.a_choisir || l.relue).length, 0);
@@ -954,7 +958,8 @@ export function lireAnalyse(dealId) {
     assemblees,
     // L'immeuble en 3D de l'onglet Copropriété (22 déc. 2026, Jules) : voir immeuble-3d.js, sans IA.
     immeuble: immeubleDe({ assemblees, quotePartTexte: grilles.rcp?.lignes.find((l) => l.id === 'quote_part')?.valeur || null, brut }),
-    a_voir: Object.fromEntries(['bail', 'quittances', 'copropriete', 'diagnostics'].map((o) => [o, aVoir(o)])),
+    recoupement,
+    a_voir: { ...Object.fromEntries(['bail', 'quittances', 'copropriete', 'diagnostics'].map((o) => [o, aVoir(o)])), recoupement: recoupement.a_voir },
     en_lecture: docs.filter((d) => ['en_attente', 'en_cours'].includes(d.extraction?.statut)).length,
     // Les cases tranchées de la grille Marché, calculée par l'écran à partir de la lecture du marché.
     cases_marche: Object.fromEntries(Object.entries(brut.analyse_pieces?.cases || {}).filter(([k]) => k.startsWith('marche.')).map(([k, v]) => [k.slice(7), v])),
@@ -1100,6 +1105,21 @@ export function deciderEcart(dealId, cle, retenu, user) {
     else delete etat.ecarts[cle];
   });
   return fait ? { ok: true } : { ok: false, error: 'Dossier introuvable' };
+}
+
+/**
+ * Une chose à vérifier dans les pièces, ajoutée au recoupement depuis la commande en bas (28 déc. 2026, Jules) : le mot
+ * seul est gardé sur le dossier, la recherche se refait à chaque lecture (recoupement.js, sans IA). `retirer` l'enlève.
+ */
+export function verifierDansLesPieces(dealId, mot, { retirer = false } = {}) {
+  const m = String(mot || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  if (!m) return { ok: false, error: 'Tapez ce que vous voulez vérifier' };
+  const cle = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const fait = majEtat(dealId, (etat) => {
+    const liste = (etat.recoupement_ajouts || []).filter((x) => cle(x) !== cle(m));
+    etat.recoupement_ajouts = retirer ? liste : [...liste, m].slice(-20);
+  });
+  return fait ? { ok: true, ajouts: fait.recoupement_ajouts } : { ok: false, error: 'Dossier introuvable' };
 }
 
 /** Les pièces à relire pour une case : celles de son emplacement. */

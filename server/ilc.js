@@ -69,3 +69,15 @@ export async function indicesIlc({ fetcher = fetch } = {}) {
     return garde?.indices || [];
   }
 }
+
+// Les indices gardés, sans attendre le réseau (28 déc. 2026, le Recoupement de l'analyse est calculé d'un trait) :
+// ceux de la mémoire, quel que soit leur âge ; s'ils manquent ou ont plus de trente jours, une lecture INSEE (gratuite,
+// sans clé) part en fond, une fois à la fois, pour la prochaine ouverture.
+let lectureEnCours = null;
+export function indicesIlcGardes() {
+  let garde = null;
+  try { garde = JSON.parse(Meta.get(CLE) || 'null'); } catch { garde = null; }
+  const frais = garde?.indices?.length && Date.now() - Date.parse(garde.le) < JOURS_GARDE * 86400000;
+  if (!frais && !lectureEnCours && !process.env.NODE_TEST_CONTEXT) lectureEnCours = indicesIlc().catch(() => []).finally(() => { lectureEnCours = null; });
+  return garde?.indices || [];
+}

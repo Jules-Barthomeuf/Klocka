@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, Minus, Plus } from "lucide-react";
+import { ImagePlus, Loader2, Minus, Plus, Timer, X } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/avis";
@@ -137,7 +137,7 @@ export default function Immeuble3D({ dealId, immeuble }) {
               </div>
             )}
           </div>
-          <ModeleRealiste dealId={dealId} modele={modele} demande={demande} captures={captures} />
+          <ModeleRealiste dealId={dealId} modele={modele} demande={demande} captures={captures} attente={immeuble?.attente_estimee_s || 600} />
         </div>
         <Resolutions resolutions={visibles} toutes={resolutions} annees={annees} annee={annee} setAnnee={setAnnee} part={part} choisie={choisie} onChoisir={choisirResolution} />
       </div>
@@ -203,42 +203,113 @@ function Resolutions({ resolutions, toutes, annees, annee, setAnnee, part, chois
   );
 }
 
-function ModeleRealiste({ dealId, modele, demande, captures }) {
+// Les photos du bien (28 déc. 2026, Jules : « ouvrir un truc d'import pour mettre les photos qu'on veut et aussi supprimer
+// ce qu'on veut ; ensuite on fait Lancer, ça ne lance pas automatiquement ») : « Photos du bien » ouvre le panneau, on
+// ajoute (clic ou glisser) et on retire chaque photo d'une croix ; rien ne part à Klock avant « Lancer ».
+// Le chronomètre de l'attente (28 déc. 2026, Jules) : le temps passé depuis « Lancer », à la seconde, et le temps estimé.
+const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+function Chrono({ depuis, attente }) {
+  const [maintenant, setMaintenant] = useState(() => Date.now());
+  useEffect(() => { const t = setInterval(() => setMaintenant(Date.now()), 1000); return () => clearInterval(t); }, []);
+  const passe = Math.max(0, (maintenant - Date.parse(depuis)) / 1000);
+  const depasse = passe > attente;
+  return (
+    <span className="inline-flex items-center gap-2 text-[13px] text-ardoise">
+      <Timer className={`h-4 w-4 ${depasse ? "text-ambre" : "text-encre"}`} strokeWidth={1.8} />
+      <span className="tabular-nums text-encre">{mmss(passe)}</span>
+      <span>{depasse ? "· un peu plus long que prévu, vous serez notifié" : `· environ ${Math.round(attente / 60)} min estimées, vous serez notifié`}</span>
+    </span>
+  );
+}
+
+function ModeleRealiste({ dealId, modele, demande, captures, attente = 600 }) {
   const queryClient = useQueryClient();
   const champ = useRef(null);
+  const [ouvert, setOuvert] = useState(false);
+  const [survol, setSurvol] = useState(false);
   const rafraichir = () => queryClient.invalidateQueries({ queryKey: ["analyse-pieces", dealId] });
+  const url = (chemin) => `/api/preanalyse/dossiers/${dealId}/immeuble-3d/${chemin}`;
   const deposer = useMutation({
     mutationFn: (fichiers) => {
       const form = new FormData();
       for (const f of fichiers) form.append("fichiers", f);
-      return base44.request("POST", `/api/preanalyse/dossiers/${dealId}/immeuble-3d/captures`, { body: form, isForm: true });
+      return base44.request("POST", url("captures"), { body: form, isForm: true });
     },
-    onSuccess: () => { toast.success("Photos reçues"); rafraichir(); },
-    onError: (e) => toast.error(e?.message || "Photos non reçues"),
+    onSuccess: rafraichir,
+    onError: (e) => toast.error(e?.message || "Photos non ajoutées"),
+  });
+  const enlever = useMutation({
+    mutationFn: (u) => base44.request("POST", url("captures/retirer"), { body: { url: u } }),
+    onSuccess: rafraichir,
+    onError: (e) => toast.error(e?.message || "Photo non retirée"),
+  });
+  const lancer = useMutation({
+    mutationFn: () => base44.request("POST", url("lancer"), { body: {} }),
+    onSuccess: () => { toast.success("Demande envoyée à Klock : vous serez notifié quand l'immeuble sera dessiné"); setOuvert(false); rafraichir(); },
+    onError: (e) => toast.error(e?.message || "Pas lancé"),
   });
   const retirer = useMutation({
-    mutationFn: () => base44.request("POST", `/api/preanalyse/dossiers/${dealId}/immeuble-3d/retirer`, { body: {} }),
+    mutationFn: () => base44.request("POST", url("retirer"), { body: {} }),
     onSuccess: rafraichir,
     onError: (e) => toast.error(e?.message || "Rien n'a changé"),
   });
   const attend = demande?.statut === "en_attente";
+  const n = captures.length;
+  const ajouter = (liste) => { const l = [...(liste || [])].filter((f) => /^image\/(png|jpe?g|webp)$/.test(f.type)); if (l.length) deposer.mutate(l); };
   return (
-    <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-1">
-      <span className="text-[13px] text-ardoise">
-        {attend ? `${captures.length} photo${captures.length > 1 ? "s" : ""} reçue${captures.length > 1 ? "s" : ""}. Klock dessine l'immeuble et le local à leur image dès que sa session est ouverte.`
-          : modele ? `Immeuble dessiné d'après vos captures le ${jour(modele.le)}. Des photos de l'intérieur donnent au local sa déco.`
-            : "Immeuble type. Des captures Google Earth du bien et des photos de l'intérieur le dessinent à son image."}
-      </span>
-      <span className="flex items-center gap-2">
-        {modele && <button type="button" onClick={() => retirer.mutate()} className="h-9 rounded-full px-3 text-[13px] text-ardoise hover:text-encre">Revenir à l'immeuble type</button>}
-        <input ref={champ} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden
-          onChange={(e) => { const l = [...(e.target.files || [])]; e.target.value = ""; if (l.length) deposer.mutate(l); }} />
-        <button type="button" onClick={() => champ.current?.click()} disabled={deposer.isPending}
-          className="inline-flex h-9 items-center gap-2 rounded-full border border-bord-doux px-4 text-[13.5px] text-encre hover:bg-surface disabled:opacity-60">
-          {deposer.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-          {modele || attend ? "Ajouter des photos" : "Déposer des photos"}
-        </button>
-      </span>
+    <div className="mt-3 space-y-3 px-1">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        {attend && demande?.le ? <Chrono depuis={demande.le} attente={attente} /> : <span className="text-[13px] text-ardoise">
+          {attend ? `Demande envoyée à Klock avec ${n} photo${n > 1 ? "s" : ""}. L'immeuble apparaîtra ici une fois dessiné.`
+            : modele ? `Immeuble dessiné d'après vos photos le ${jour(modele.le)}.`
+              : n ? `${n} photo${n > 1 ? "s" : ""} prête${n > 1 ? "s" : ""}, pas encore lancée${n > 1 ? "s" : ""}.`
+                : "Immeuble type. Des captures Google Earth du bien et des photos de l'intérieur le dessinent à son image."}
+        </span>}
+        <span className="flex items-center gap-2">
+          {modele && <button type="button" onClick={() => retirer.mutate()} className="h-9 rounded-full px-3 text-[13px] text-ardoise hover:text-encre">Revenir à l'immeuble type</button>}
+          <button type="button" onClick={() => setOuvert((o) => !o)} aria-expanded={ouvert}
+            className={`inline-flex h-9 items-center gap-2 rounded-full border border-bord-doux px-4 text-[13.5px] text-encre hover:bg-surface ${ouvert ? "bg-ctl" : ""}`}>
+            <ImagePlus className="h-4 w-4" strokeWidth={1.8} />Photos du bien{n ? ` · ${n}` : ""}
+          </button>
+        </span>
+      </div>
+      {ouvert && (
+        <div className="k-card space-y-4 p-4"
+          onDragOver={(e) => { e.preventDefault(); setSurvol(true); }} onDragLeave={() => setSurvol(false)}
+          onDrop={(e) => { e.preventDefault(); setSurvol(false); ajouter(e.dataTransfer.files); }}>
+          <input ref={champ} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden
+            onChange={(e) => { const l = e.target.files; ajouter(l); e.target.value = ""; }} />
+          <div className="flex flex-wrap gap-3">
+            {captures.map((c) => (
+              <figure key={c.url} className="group relative m-0 h-[104px] w-[140px] overflow-hidden rounded-[12px] bg-ctl">
+                <img src={c.url} alt={c.nom || "Photo du bien"} className="h-full w-full object-cover" loading="lazy" />
+                <button type="button" onClick={() => enlever.mutate(c.url)} disabled={enlever.isPending} aria-label={`Retirer ${c.nom || "cette photo"}`} title="Retirer"
+                  className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full bg-fond/80 text-encre opacity-100 transition-opacity hover:bg-fond md:opacity-0 md:group-hover:opacity-100 disabled:opacity-50">
+                  <X className="h-3.5 w-3.5" strokeWidth={2} />
+                </button>
+              </figure>
+            ))}
+            {n < 12 && (
+              <button type="button" onClick={() => champ.current?.click()} disabled={deposer.isPending}
+                className={`grid h-[104px] w-[140px] place-items-center rounded-[12px] border border-dashed text-[13px] text-ardoise transition-colors hover:text-encre disabled:opacity-60 ${survol ? "border-menthe bg-menthe/10" : "border-bord-doux"}`}>
+                <span className="flex flex-col items-center gap-1.5">
+                  {deposer.isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : <Plus className="h-5 w-5" strokeWidth={1.8} />}
+                  Ajouter
+                </span>
+              </button>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="text-[12.5px] text-ardoise">Captures Google Earth de la façade, photos de l'intérieur. 12 au plus. Glissez-les ici.</span>
+            <span className="flex items-center gap-2">
+              <button type="button" onClick={() => setOuvert(false)} className="k-btn k-btn--verre h-10 !px-4 !text-[14px]">Fermer</button>
+              <button type="button" onClick={() => lancer.mutate()} disabled={!n || lancer.isPending || attend} className="k-btn k-btn--principal h-10 !px-5 !text-[14px]">
+                {lancer.isPending && <Loader2 className="h-4 w-4 animate-spin" />}{attend ? "Déjà lancé" : modele ? "Relancer" : "Lancer"}
+              </button>
+            </span>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

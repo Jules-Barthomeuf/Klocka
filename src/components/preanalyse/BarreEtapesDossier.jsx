@@ -68,7 +68,7 @@ function Repere({ faite, enCours }) {
 
 function lireReplie() { try { return localStorage.getItem(CLE_REPLIE) === "1"; } catch { return false; } }
 
-// Le bouton qui replie les étapes posées dans la page est au pied de la barre depuis le 14 déc. 2026 (avant : à droite
+// Le bouton qui replie les étapes posées dans la page est en haut de la barre, ouverte ou fermée (28 déc. 2026, Jules) ; au pied du 14 au 28 déc. (avant : à droite
 // du titre, 5 déc.) ; BoutonEtapes reste exporté, plus monté. L'état se partage ici.
 // Sur le Simulateur, les étapes se replient d'office (5 déc. 2026, Jules : « le simulateur ne prend pas toute la place ; un
 // séparateur, une fine ligne verticale à droite de la barre de navigation, qui court tout le long, et juste à droite le
@@ -225,7 +225,7 @@ export default function BarreEtapesDossier({ vueParDefaut = null, dansLaPage = f
         className="sticky top-0 z-20 hidden h-[calc(100dvh-110px)] flex-none flex-col self-start pb-2 md:flex">
         <div className="flex min-h-0 flex-1 flex-col">{carte}</div>
         <button type="button" onClick={basculer} aria-label={replie ? "Ouvrir les étapes" : "Fermer les étapes"} title={replie ? "Ouvrir les étapes" : "Fermer les étapes"}
-          className={`grid h-8 w-8 flex-none place-items-center rounded-[10px] text-ardoise transition-colors hover:bg-ctl hover:text-encre ${replie ? "order-first mb-2" : "mt-2"}`} style={{ background: "transparent" }}>
+          className="order-first mb-2 grid h-8 w-8 flex-none place-items-center rounded-[10px] text-ardoise transition-colors hover:bg-ctl hover:text-encre" style={{ background: "transparent" }}>
           <PanelLeft className="h-4 w-4" strokeWidth={1.7} />
         </button>
       </motion.aside>

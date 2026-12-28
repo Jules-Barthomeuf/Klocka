@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Plus, SquareTerminal, Undo2, X } from "lucide-react";
 import { usePersonnalisation } from "@/components/providers/PersonnalisationProvider";
 import { comprendreExplication, codeCommande, prixTape, proposeesRestantes, toutesLesCommandes, trouverCommande, valeurCommande } from "@/lib/simulateur-commandes";
@@ -45,10 +45,11 @@ function lecture(brut, commandes) {
 
 /** La pastille « Commandes », son menu, la frappe au clavier (en bas au centre) et la réponse aux questions.
  *  `onLancer(trouvee)` : une commande comprise ; `onChange(cle, valeur)` : poser un réglage (prix, Appliquer). */
-export function SimCommandesOnglet({ onLancer, onChange, parametres }) {
-  const { prefs } = usePersonnalisation();
+export function SimCommandesOnglet({ onLancer, onChange, parametres, accueil = false }) {
+  const { prefs, changer } = usePersonnalisation();
   const commandes = prefs.sim_commandes || [];
   const [ouvert, setOuvert] = useState(false);
+  const pastille = useRef(null);
   const [frappe, setFrappe] = useState("");
   const [note, setNote] = useState(null);
   const [question, setQuestion] = useState(null); // { q, id }
@@ -181,13 +182,94 @@ export function SimCommandesOnglet({ onLancer, onChange, parametres }) {
 
   return (
     <div className="relative flex-none">
-      <button type="button" data-pastille-commandes onClick={() => setOuvert((o) => !o)} aria-haspopup="dialog" aria-expanded={ouvert} aria-pressed={ouvert} className="k-pastille-ronde"
+      <button ref={pastille} type="button" data-pastille-commandes onClick={() => setOuvert((o) => !o)} aria-haspopup="dialog" aria-expanded={ouvert} aria-pressed={ouvert} className="k-pastille-ronde"
         title="Vos commandes : tapez-les au clavier sur le simulateur (RDT1, CF1T200), ou ouvrez la liste.">
         <SquareTerminal strokeWidth={2.4} />Commandes
       </button>
       {bas}
-      {ouvert && <MenuCommandes onFermer={() => setOuvert(false)} historique={historique} />}
+      {ouvert && <MenuCommandes ancre={pastille} onFermer={() => setOuvert(false)} historique={historique} />}
+      {accueil && !prefs.sim_commandes_vu && !ouvert && (
+        <AccueilCommandes ancre={pastille} onFermer={(voir) => { changer({ sim_commandes_vu: true }); if (voir) setOuvert(true); }} />
+      )}
     </div>
+  );
+}
+
+/** Sous la pastille, sans jamais sortir de l'écran (28 déc. 2026, Jules : « problème de layout », la carte coupée à droite
+ *  quand la pastille est à droite de la page) : posé dans le body, en `fixed`, recalé sur la fenêtre. */
+function useSousLaPastille(ancre, largeur) {
+  const [pos, setPos] = useState(null);
+  useLayoutEffect(() => {
+    const poser = () => {
+      const r = ancre.current?.getBoundingClientRect();
+      if (!r) return;
+      const w = Math.min(largeur, window.innerWidth - 32);
+      setPos({ top: r.bottom + 8, left: Math.max(16, Math.min(r.left, window.innerWidth - w - 16)), width: w });
+    };
+    poser();
+    window.addEventListener("resize", poser);
+    window.addEventListener("scroll", poser, true);
+    return () => { window.removeEventListener("resize", poser); window.removeEventListener("scroll", poser, true); };
+  }, [ancre, largeur]);
+  return pos;
+}
+
+// La première visite d'un admin (28 déc. 2026, Jules : « l'explication des commandes et pourquoi c'est mieux, uniquement
+// pour les admins ») : une carte sous la pastille, au voile des commandes, une seule fois (préférence `sim_commandes_vu`).
+const EXEMPLES_ACCUEIL = [
+  ["RDT1", "Le rendement de l'année 1, entouré à l'écran"],
+  ["R7", "Les réglages pour 7 % de rendement : quel prix, quel loyer, quel apport"],
+  ["CF1T200", "Ce qu'il faut pour 200 € de cash-flow par mois en année\u00a01"],
+  ["450K", "Le prix négocié posé à 450 000 €"],
+];
+const POURQUOI_ACCUEIL = [
+  "Plus vite que les curseurs : la réponse en quelques touches, devant le client, sans chercher dans les blocs.",
+  "Le calcul à l'envers : tu donnes l'objectif, le simulateur trouve le prix, le loyer ou l'apport qui y mène.",
+  "Chaque essai est gardé dans Scénarios, et on revient en arrière d'un\u00a0clic.",
+  "Tes propres codes, écrits en français, avec «\u00a0Nouvelle commande\u00a0».",
+];
+
+function AccueilCommandes({ ancre, onFermer }) {
+  const pos = useSousLaPastille(ancre, 440);
+  // Un temps avant d'apparaître : les préférences du compte arrivent, la page se pose.
+  const [pret, setPret] = useState(false);
+  useEffect(() => { const m = setTimeout(() => setPret(true), 900); return () => clearTimeout(m); }, []);
+  useEffect(() => {
+    if (!pret) return undefined;
+    const echap = (e) => { if (e.key === "Escape") onFermer(false); };
+    window.addEventListener("keydown", echap);
+    return () => window.removeEventListener("keydown", echap);
+  }, [pret, onFermer]);
+  if (!pret || !pos) return null;
+  return createPortal(
+    <section role="dialog" aria-label="Les commandes du simulateur"
+      className={`${CARTE_COMMANDES} fixed z-[65] max-h-[calc(100vh-24px)] overflow-y-auto p-2 duration-300 animate-in fade-in-0 slide-in-from-top-1`} style={{ ...FOND_COMMANDES, ...pos }}>
+      <div className="px-3 pb-1 pt-2">
+        <p className="m-0 font-titre text-[19px] leading-[26px] text-encre">Les commandes du simulateur</p>
+        <p className="m-0 mt-1 text-[13.5px] leading-5 text-ardoise">Tape un code au clavier, n'importe où sur la page, puis Entrée.</p>
+      </div>
+      <div className="mt-1">
+        {EXEMPLES_ACCUEIL.map(([code, sens]) => (
+          <div key={code} className="grid grid-cols-[76px_minmax(0,1fr)] items-baseline gap-3 px-3 py-1.5">
+            <span className="text-[14px] font-medium text-encre">{code}</span>
+            <span className="text-[13.5px] leading-5 text-craie">{sens}</span>
+          </div>
+        ))}
+      </div>
+      <p className="m-0 px-3 pb-1 pt-3 text-[11px] uppercase tracking-[.14em] text-brume">Pourquoi c'est mieux</p>
+      <ul className="m-0 list-none p-0">
+        {POURQUOI_ACCUEIL.map((t) => (
+          <li key={t} className="flex gap-2.5 px-3 py-1 text-[13.5px] leading-5 text-craie">
+            <span aria-hidden="true" className="mt-[8px] h-1 w-1 flex-none rounded-full bg-ardoise" />{t}
+          </li>
+        ))}
+      </ul>
+      <div className="mx-1 mt-2 flex items-center justify-end gap-1.5 border-t border-trait px-2 pt-2">
+        <button type="button" onClick={() => onFermer(true)} className="h-8 rounded-full px-3 text-[13px] text-craie hover:bg-relief hover:text-encre" style={{ background: "transparent" }}>Voir les commandes</button>
+        <button type="button" onClick={() => onFermer(false)} className="k-btn k-btn--principal !h-8 !px-4 !text-[13px] font-medium">Compris</button>
+      </div>
+    </section>,
+    document.body,
   );
 }
 
@@ -327,7 +409,8 @@ function LigneEnModif({ c, nouveau = false, propose = false, autres, onOk, onSup
 
 /** Le petit menu sous la pastille (version B de la planche, 26 déc. 2026, Jules : « mets le B ») : une ligne par commande,
  *  le code puis ce qu'elle affiche ; un clic l'ouvre sur place ; « Nouvelle commande » au pied. */
-function MenuCommandes({ onFermer, historique }) {
+function MenuCommandes({ ancre, onFermer, historique }) {
+  const pos = useSousLaPastille(ancre, 420);
   const { prefs, changer } = usePersonnalisation();
   const commandes = (prefs.sim_commandes || []).filter((c) => codeCommande(c.commande));
   const proposees = proposeesRestantes(commandes);
@@ -354,9 +437,10 @@ function MenuCommandes({ onFermer, historique }) {
     </button>
   );
   const titre = (mot) => <p className="m-0 px-3 pb-1 pt-2.5 text-[11px] uppercase tracking-[.14em] text-brume">{mot}</p>;
-  return (
+  if (!pos) return null;
+  return createPortal(
     <div ref={panneau} role="dialog" aria-label="Mes commandes"
-      className={`${CARTE_COMMANDES} absolute left-0 top-[calc(100%+8px)] z-40 flex max-h-[min(560px,calc(100vh-180px))] w-[min(420px,calc(100vw-32px))] flex-col p-2 duration-150 animate-in fade-in-0 slide-in-from-top-1`} style={FOND_COMMANDES}>
+      className={`${CARTE_COMMANDES} fixed z-[65] flex max-h-[min(560px,calc(100vh-180px))] flex-col p-2 duration-150 animate-in fade-in-0 slide-in-from-top-1`} style={{ ...FOND_COMMANDES, ...pos }}>
       <div role="tablist" aria-label="Commandes ou scénarios" className="k-seg k-seg--fin mb-1 flex-none self-start">
         {[["commandes", "Commandes"], ["scenarios", "Scénarios"]].map(([id, mot]) => (
           <button key={id} type="button" role="tab" aria-selected={onglet === id} aria-pressed={onglet === id} onClick={() => { setOnglet(id); setModif(null); }}>
@@ -409,7 +493,8 @@ function MenuCommandes({ onFermer, historique }) {
       )}
       <p className="m-0 mx-3 mb-1.5 mt-1 flex-none text-[12.5px] leading-[18px] text-brume">Tape la commande au clavier sur le simulateur, puis Entrée.</p>
       </>)}
-    </div>
+    </div>,
+    document.body,
   );
 }
 

@@ -16,7 +16,9 @@ const CLE_LOCALE = "klocka.colonnes-analyse";
 // choses ») : le style, la densité, le texte entier ou sur deux lignes, le bandeau Notes et Sources.
 export const STYLES_TABLEAU = [["raye", "Rayé"], ["filets", "Filets"], ["cartes", "Cartes"]];
 export const DENSITES = [["aeree", "Aérée"], ["compacte", "Compacte"]];
-const DEFAUT = { ordre: CLES, masquees: [], style: "raye", densite: "aeree", texte_entier: false, bandeau: true };
+// Par défaut, le style de la capture de Jules (28 déc. 2026 : « mettre de base ce style de tableau ») : une carte par ligne,
+// l'intitulé, la source, le passage (notes), la valeur, le texte entier.
+const DEFAUT = { ordre: ["intitule", "sources", "notes", "valeur"], masquees: [], style: "cartes", densite: "aeree", texte_entier: true, bandeau: true };
 
 /** Pure : un réglage complet et sûr (clés connues, toutes présentes une fois, l'intitulé jamais masqué). */
 export function reglagePropre(brut) {
@@ -25,7 +27,7 @@ export function reglagePropre(brut) {
   const masquees = Array.isArray(brut?.masquees) ? brut.masquees.filter((c) => CLES.includes(c) && c !== "intitule") : [];
   const style = STYLES_TABLEAU.some(([v]) => v === brut?.style) ? brut.style : DEFAUT.style;
   const densite = DENSITES.some(([v]) => v === brut?.densite) ? brut.densite : DEFAUT.densite;
-  return { ordre, masquees: [...new Set(masquees)], style, densite, texte_entier: brut?.texte_entier === true, bandeau: brut?.bandeau !== false };
+  return { ordre, masquees: [...new Set(masquees)], style, densite, texte_entier: typeof brut?.texte_entier === "boolean" ? brut.texte_entier : DEFAUT.texte_entier, bandeau: brut?.bandeau !== false };
 }
 
 function lire() {

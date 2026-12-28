@@ -4,7 +4,7 @@
 //   1. Pour tous les dossiers, sans IA : un immeuble type, nourri par les PV d'AG déjà lus. Chaque résolution est rangée
 //      sur sa partie de l'immeuble (façade, toiture, cave, colonnes d'eau, ascenseur) par des mots, notre part se calcule
 //      avec la quote-part du règlement, le conseil vient de règles.
-//   2. Sur demande : l'équipe dépose des captures Google Earth du bien, la veille du clone écrit `MODELE_3D <dealId>`, et
+//   2. Sur demande : l'équipe dépose des captures Google Earth du bien puis clique « Lancer » (28 déc. 2026), la veille du clone écrit `MODELE_3D <dealId>`, et
 //      Claude Code (l'abonnement de Jules, aucune facture) écrit une fiche de l'immeuble de quelques Ko : étages, travées,
 //      couleurs, toit, vitrine. Le même moteur la dessine. Jules ne voulait « pas un truc aussi bien, plus léger » que le
 //      modèle de 30 Mo de la Place Nationale.
@@ -12,7 +12,8 @@
 
 import fs from 'fs';
 import path from 'path';
-import { CHEMIN_UPLOADS, Records } from '../db.js';
+import { CHEMIN_UPLOADS, Meta, Records } from '../db.js';
+import { notifier } from '../notifications.js';
 import { quotePart } from './grille-bail.js';
 
 export const PARTIES = {
@@ -104,6 +105,7 @@ export function immeubleDe({ assemblees = [], quotePartTexte = null, brut = null
     interieur: interieurValide(i3d.interieur) ? i3d.interieur : null,
     captures: (i3d.captures || []).map((c) => ({ url: c.url, nom: c.nom, le: c.le })),
     demande: i3d.demande || null,
+    attente_estimee_s: attenteEstimee(),
   };
 }
 
@@ -201,6 +203,26 @@ function ficheNette(f) {
 }
 
 const dealDe = (dealId) => Records.findBy('Deal', 'deal_id', dealId) || null;
+
+// Le temps d'attente estimé (28 déc. 2026, Jules : « qu'on voie le temps d'attente estimé avec un petit chronomètre ;
+// quand c'est fini, on reçoit une notification ») : la médiane des dix derniers dessins, de « Lancer » à la fiche posée ;
+// dix minutes tant qu'il n'y en a pas eu.
+const CLE_DUREES = 'immeuble3d.durees';
+const ATTENTE_DEFAUT_S = 600;
+const lireDurees = () => { try { const d = JSON.parse(Meta.get(CLE_DUREES) || '[]'); return Array.isArray(d) ? d.filter((x) => Number.isFinite(x) && x > 0) : []; } catch { return []; } };
+/** Pure : la médiane de durées en secondes, arrondie à la minute, ou la valeur par défaut. */
+export function medianeAttente(durees = []) {
+  if (!durees.length) return ATTENTE_DEFAUT_S;
+  const t = [...durees].sort((a, b) => a - b);
+  const m = t.length % 2 ? t[(t.length - 1) / 2] : (t[t.length / 2 - 1] + t[t.length / 2]) / 2;
+  return Math.max(60, Math.round(m / 60) * 60);
+}
+export const attenteEstimee = () => medianeAttente(lireDurees());
+function noterDuree(s) {
+  // Une demande restée des jours sans session ne dit rien du temps de dessin : au-delà de six heures, on ne la compte pas.
+  if (!(s > 0 && s < 6 * 3600)) return;
+  try { Meta.set(CLE_DUREES, JSON.stringify([...lireDurees(), Math.round(s)].slice(-10))); } catch { /* sans mémoire */ }
+}
 function maj(dealId, fn) {
   const brut = dealDe(dealId);
   if (!brut) return null;
@@ -210,18 +232,54 @@ function maj(dealId, fn) {
   return i3d;
 }
 
-/** L'équipe dépose ses captures et demande le modèle réaliste : la demande attend la veille du clone. */
-export function demanderModele(dealId, fichiers, user) {
-  if (!fichiers?.length) return { ok: false, error: 'Aucune capture' };
+// Ajouter, retirer, puis lancer (28 déc. 2026, Jules : « ouvrir un truc d'import pour mettre les photos qu'on veut et
+// aussi supprimer ce qu'on veut ; ensuite on fait Lancer, ça ne lance pas automatiquement ») : déposer ne demande plus
+// rien ; seule « Lancer » pose la demande que la veille du clone lit.
+export const CAPTURES_MAX = 12;
+
+/** L'équipe ajoute des photos au bien. Rien n'est demandé à Klock : il faut « Lancer ». */
+export function ajouterCaptures(dealId, fichiers, user) {
+  if (!fichiers?.length) return { ok: false, error: 'Aucune photo' };
   const images = fichiers.filter((f) => /^image\/(png|jpe?g|webp)$/.test(f.mime));
   if (!images.length) return { ok: false, error: 'Des images seulement (PNG, JPEG, WebP)' };
+  const avant = (dealDe(dealId)?.immeuble_3d?.captures || []).length;
+  if (avant + images.length > CAPTURES_MAX) return { ok: false, error: `${CAPTURES_MAX} photos au plus : retirez-en avant d'en ajouter` };
   const le = new Date().toISOString();
   const i3d = maj(dealId, (e) => {
-    e.captures = [...(e.captures || []), ...images.map((f) => ({ url: f.url, nom: f.nom, le, par: user?.email || null }))].slice(-12);
-    e.demande = { statut: 'en_attente', le, par: user?.email || null };
+    e.captures = [...(e.captures || []), ...images.map((f) => ({ url: f.url, nom: f.nom, le, par: user?.email || null }))];
   });
   if (!i3d) return { ok: false, error: 'Dossier introuvable', statut: 404 };
-  return { ok: true, demande: i3d.demande, captures: i3d.captures.length };
+  return { ok: true, captures: i3d.captures.length };
+}
+
+/** Retirer une photo de la liste ; le fichier reste dans les dépôts, rien n'est effacé du disque. */
+export function retirerCapture(dealId, url) {
+  let trouve = false;
+  const i3d = maj(dealId, (e) => {
+    const n = (e.captures || []).length;
+    e.captures = (e.captures || []).filter((c) => c.url !== url);
+    trouve = e.captures.length < n;
+  });
+  if (!i3d) return { ok: false, error: 'Dossier introuvable', statut: 404 };
+  return trouve ? { ok: true, captures: i3d.captures.length } : { ok: false, error: 'Photo introuvable' };
+}
+
+/** « Lancer » : la demande attend la veille du clone, avec les photos de ce moment. */
+export function lancerModele(dealId, user) {
+  const brut = dealDe(dealId);
+  if (!brut) return { ok: false, error: 'Dossier introuvable', statut: 404 };
+  if (!(brut.immeuble_3d?.captures || []).length) return { ok: false, error: 'Ajoutez au moins une photo' };
+  const le = new Date().toISOString();
+  const i3d = maj(dealId, (e) => { e.demande = { statut: 'en_attente', le, par: user?.email || null }; });
+  return { ok: true, demande: i3d.demande };
+}
+
+/** Ajouter et lancer d'un geste (gardé pour les essais et les anciens appels). */
+export function demanderModele(dealId, fichiers, user) {
+  const a = ajouterCaptures(dealId, fichiers, user);
+  if (!a.ok) return a;
+  const l = lancerModele(dealId, user);
+  return l.ok ? { ...l, captures: a.captures } : l;
 }
 
 /** Les demandes qui attendent, pour la veille du clone. */
@@ -248,12 +306,26 @@ export function poserModele(dealId, fiche) {
   if (fiche?.interieur != null && !dedans) return { ok: false, error: "Intérieur hors bornes" };
   if (!facade && !dedans) return { ok: false, error: 'Fiche incomplète ou hors bornes' };
   const le = new Date().toISOString();
+  const avant = dealDe(dealId);
+  const demande = avant?.immeuble_3d?.demande || null;
   const i3d = maj(dealId, (e) => {
     if (facade) e.modele = { ...ficheNette(fiche), le };
     if (dedans) e.interieur = { ...interieurNet(fiche.interieur), le };
     e.demande = { ...(e.demande || {}), statut: 'fait', fait_le: le };
   });
   if (!i3d) return { ok: false, error: 'Dossier introuvable', statut: 404 };
+  // Fini : la durée sert l'estimation suivante, et la personne qui a lancé reçoit sa notification (« C'est prêt : »
+  // est une notification gardée, montrée en avis avec « Voir »).
+  if (demande?.statut === 'en_attente') {
+    noterDuree((Date.parse(le) - Date.parse(demande.le)) / 1000);
+    const titre = avant.titre || avant.nom || 'ce dossier';
+    notifier({
+      pour: demande.par || null, titre: `C'est prêt : l'immeuble de ${titre} est dessiné`,
+      texte: "Klock l'a dessiné d'après vos photos, dans la Copropriété.",
+      lien: `/Analyse?deal_id=${encodeURIComponent(dealId)}&partie=copropriete`, action: 'Voir',
+      cle: `immeuble-3d:${dealId}:${demande.le}`,
+    });
+  }
   return { ok: true, modele: i3d.modele || null, interieur: i3d.interieur || null };
 }
 

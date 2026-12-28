@@ -30,7 +30,8 @@ export function useAnalysePieces(dealId, { enabled = true } = {}) {
     queryFn: () => base44.request("GET", `/api/preanalyse/dossiers/${dealId}/analyse-pieces`),
     enabled: !!dealId && enabled,
     // Tant qu'une pièce se lit, l'écran se met à jour seul.
-    refetchInterval: (q) => (q.state.data?.en_lecture ? 3000 : false),
+    // Et pendant que Klock dessine l'immeuble (28 déc. 2026) : il apparaît sans recharger.
+    refetchInterval: (q) => (q.state.data?.en_lecture ? 3000 : q.state.data?.immeuble?.demande?.statut === "en_attente" ? 20000 : false),
     staleTime: 30 * 1000,
   });
 }
@@ -259,6 +260,19 @@ const noteIA = (l) => (["verifie", "corrige"].includes(l.statut) ? null : [
   l.relue ? `La relecture lit autre chose : « ${String(l.relue).slice(0, 80)} ».` : null,
 ].filter(Boolean).join(" ") || null);
 
+/** Le bloc Note de l'analyste et Sources hors des grilles (Sommaire, Marché…) : il ouvre lui-même la pièce cliquée. */
+export function NoteDeLaPartie({ dossier, partie, pieces = [], placeholder = null, videSources }) {
+  const [ouverte, setOuverte] = useState(null);
+  if (!dossier?.deal_id) return null;
+  return (
+    <>
+      <NotesEtSources dossier={dossier} onglet={partie} pieces={pieces} placeholder={placeholder} videSources={videSources}
+        onOuvrir={(x) => setOuverte({ seul: true, doc: { id: x.document_id, nom: x.document_nom, url: x.document_url, mime: x.mime } })} />
+      {ouverte && <PanneauPiece dealId={dossier.deal_id} ouverte={ouverte} onChange={setOuverte} onFermer={() => setOuverte(null)} />}
+    </>
+  );
+}
+
 /**
  * « Ajouter une pièce » (30 oct. 2026, Jules : « sans être obligé d'aller dans la Data Room ») : la pièce se range
  * d'elle-même dans l'emplacement de la grille (le bail dans « Bail », l'avis dans « Avis de taxe foncière »…), puis se lit.
@@ -294,14 +308,18 @@ export function AjouterPiece({ dealId, type }) {
   );
 }
 
-const MOT_PARTIE = { bail: "du bail", quittances: "des quittances", copropriete: "de la copropriété", diagnostics: "des diagnostics" };
+const MOT_PARTIE = { bail: "du bail", quittances: "des quittances", copropriete: "de la copropriété", diagnostics: "des diagnostics", sommaire: "du dossier", marche: "du marché" };
+/** La clé d'une partie pour sa note (« libre:ab-12 » → « libre_ab-12 ») : le serveur n'accepte que lettres, chiffres, _ et -. */
+export const clePartie = (id) => String(id || "").toLowerCase().replace(/[^a-z0-9_-]+/g, "_").slice(0, 60);
 
 /**
  * Les notes de l'analyse et les sources, en tête de la partie (16 déc. 2026, Jules : « dans l'analyse, un truc en haut comme
  * dans la préanalyse, avec les notes de l'analyste, et à droite les sources ») : à gauche un texte libre, signé et daté,
  * gardé par partie sur le dossier (notes_analyse) ; à droite la première page de chaque pièce de la partie, un clic l'ouvre.
  */
-function NotesEtSources({ dossier, onglet, pieces, onOuvrir }) {
+// Le même bloc dans toutes les parties de l'Analyse (28 déc. 2026, Jules : « il faut que ce soit tous comme Diagnostics :
+// Note de l'analyste, et en dessous le champ, pareil pour Sources ») : exporté, `placeholder` et `videSources` au choix.
+export function NotesEtSources({ dossier, onglet, pieces, onOuvrir, placeholder = null, videSources = "Pas encore de pièce dans la Data Room" }) {
   const queryClient = useQueryClient();
   const note = dossier?.notes_analyse?.[onglet] || null;
   const initial = note?.texte || "";
@@ -320,14 +338,17 @@ function NotesEtSources({ dossier, onglet, pieces, onOuvrir }) {
       .catch((e) => { setTexte(avant); toast.error(e?.message || "Note non enregistrée"); });
   };
   const signe = note?.par && texte ? `${note.par.split("@")[0]}, le ${new Date(note.le).toLocaleDateString("fr-FR")}` : "";
+  // L'interrupteur « Notes et Sources » des Réglages vaut pour toutes les parties.
+  const reglage = useColonnesAnalyse();
+  if (!reglage.bandeau) return null;
   return (
-    <section aria-label="Notes de l'analyse et sources" className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(200px,auto)]">
+    <section aria-label="Note de l'analyste et sources" className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(200px,auto)]">
       {/* Le titre dehors, au dessin des titres des tableaux, et le contenu dans sa carte (23 déc. 2026, Jules : « une card
           autour des documents de sources et de ce que tu retiens du bail, juste le titre en dehors »). */}
       <div className="flex min-w-0 flex-col gap-3">
-        <h3 className="k-section-titre m-0 px-1">Notes de l'analyse</h3>
+        <h3 className="k-section-titre m-0 px-1">Note de l'analyste</h3>
         <div className={`${VERRE} flex min-h-[150px] flex-1 flex-col p-5`}>
-        <TexteEnPlace valeur={texte} disabled={!dossier?.deal_id} libre placeholder={`Ce que tu retiens ${MOT_PARTIE[onglet] || "de cette partie"}`}
+        <TexteEnPlace valeur={texte} disabled={!dossier?.deal_id} libre placeholder={placeholder || `Ce que tu retiens ${MOT_PARTIE[onglet] || "de cette partie"}`}
           onEnregistrer={donner}
           className="min-h-[100px] whitespace-pre-line text-[15px] leading-[22px] text-encre placeholder:text-brume max-md:text-[16px]" />
         {signe && <p className="m-0 mt-auto pt-2 text-[12.5px] text-brume">{signe}</p>}
@@ -350,7 +371,7 @@ function NotesEtSources({ dossier, onglet, pieces, onOuvrir }) {
               );
             })}
           </div>
-        ) : <span className="text-[12.5px] text-brume">Pas encore de pièce dans la Data Room</span>}
+        ) : <span className="text-[12.5px] text-brume">{videSources}</span>}
         </div>
       </div>
     </section>
@@ -681,8 +702,10 @@ export function TableauAnalyse({ titre, onRenommer = null, lignes, serre = false
   const cols = avecSource ? colonnesVisibles(reglage) : ["intitule", "valeur", "notes"];
   // Le style, la densité et le texte entier suivent le même réglage (16 déc. 2026, Jules). Le texte entier vaut aussi pour
   // la Fiche du bien (22 déc. 2026, Jules : « partout »).
-  const style = avecSource ? reglage.style : "raye";
-  const compacte = avecSource && reglage.densite === "compacte";
+  // Partout depuis le 28 déc. 2026 (Jules : « lorsqu'on modifie, ça modifie partout pareil ») : la Fiche du bien et les
+  // autres tableaux sans pièce prennent aussi le style et la densité ; seules leurs colonnes restent les leurs.
+  const style = reglage.style;
+  const compacte = reglage.densite === "compacte";
   const texteEntier = reglage.texte_entier;
   const enCartes = style === "cartes";
   const largeurs = LARGEURS_COLONNES[serre ? "serre" : "large"];
@@ -1012,7 +1035,7 @@ function docDe(data, id) {
 }
 
 // --- Le panneau de droite : la case, la pièce surlignée, une question libre ---------------------------------
-function PanneauPiece({ dealId, ouverte, caseOuverte = null, onChange, onFermer, sortie = false }) {
+export function PanneauPiece({ dealId, ouverte, caseOuverte = null, onChange, onFermer, sortie = false }) {
   // Échap ferme, et un clic ailleurs dans la page aussi (29 oct. 2026, Jules) ; un clic sur une autre source
   // ferme celle-ci et ouvre l'autre. Le tableau rangé à gauche du volet (26 nov. 2026) ne le ferme pas : on y écrit,
   // on y choisit une autre source, la pièce reste à côté.

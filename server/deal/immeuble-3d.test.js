@@ -93,3 +93,35 @@ test("le local : activité tirée de la fiche du bien, intérieur lu sur les pho
   assert.equal(interieurValide({ elements: ['piscine'] }), false);
   assert.equal(interieurValide({ murs: 'blanc' }), false);
 });
+
+test('ajouter et retirer des photos ne demande rien ; seul Lancer pose la demande', () => {
+  Records.create('Deal', { deal_id: 'deal-3d-lancer', titre: 'Fleuriste' });
+  const png = (n) => ({ url: `/uploads/${n}.png`, nom: `${n}.png`, mime: 'image/png' });
+  assert.equal(I.ajouterCaptures('deal-3d-lancer', [png('a'), png('b')]).ok, true);
+  assert.equal(I.demandesEnAttente().some((d) => d.deal_id === 'deal-3d-lancer'), false);
+  assert.equal(I.retirerCapture('deal-3d-lancer', '/uploads/a.png').captures, 1);
+  assert.equal(I.retirerCapture('deal-3d-lancer', '/uploads/a.png').ok, false);
+  assert.equal(I.lancerModele('deal-3d-lancer').ok, true);
+  assert.deepEqual(I.demandesEnAttente().find((d) => d.deal_id === 'deal-3d-lancer').captures, ['/uploads/b.png']);
+  assert.equal(I.ajouterCaptures('deal-3d-lancer', Array.from({ length: 12 }, (_, i) => png(`x${i}`))).ok, false);
+  I.retirerCapture('deal-3d-lancer', '/uploads/b.png');
+  Records.create('Deal', { deal_id: 'deal-3d-vide' });
+  assert.equal(I.lancerModele('deal-3d-vide').ok, false);
+});
+
+test("fini : la personne qui a lancé est notifiée, l'attente estimée apprend", () => {
+  assert.equal(I.medianeAttente([]), 600);
+  assert.equal(I.medianeAttente([300, 900, 420]), 420);
+  Records.create('Deal', { deal_id: 'deal-3d-notif', titre: 'Boulangerie' });
+  I.demanderModele('deal-3d-notif', [{ url: '/uploads/n.png', nom: 'n.png', mime: 'image/png' }], { email: 'Lea@klocka.immo' });
+  assert.equal(I.poserModele('deal-3d-notif', fiche).ok, true);
+  const n = Records.list('Notification').filter((x) => x.cle?.startsWith('immeuble-3d:deal-3d-notif:'));
+  assert.equal(n.length, 1);
+  assert.equal(n[0].pour, 'lea@klocka.immo');
+  assert.match(n[0].titre, /^C'est prêt : l'immeuble de Boulangerie/);
+  assert.equal(n[0].montrer, true);
+  assert.match(n[0].lien, /partie=copropriete/);
+  // Reposer une fiche après coup ne notifie pas une seconde fois.
+  I.poserModele('deal-3d-notif', fiche);
+  assert.equal(Records.list('Notification').filter((x) => x.cle?.startsWith('immeuble-3d:deal-3d-notif:')).length, 1);
+});

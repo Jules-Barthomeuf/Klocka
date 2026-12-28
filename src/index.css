@@ -764,6 +764,8 @@ button.k-verre-photo:hover { background: rgb(0 0 0 / .4); }
 .k-carte-profil-pastille > span { display: block; width: 100%; height: 100%; border-radius: 999px; background: rgb(var(--k-pastille-rgb)); }
 /* La pastille de chaque teinte : la couleur que l'on reconnaît, plus vive que le halo qu'elle pose (--k-halo-rgb). */
 .k-carte-profil-pastille[data-teinte="sauge"] { --k-pastille-rgb: 103 112 97; }
+/* Le fond Basalte, la teinte de la pastille ci-dessus, texte blanc : les boutons de la visite 3D (28 déc. 2026). */
+.k-fond-basalte { background-color: rgb(103 112 97); color: rgb(255 255 255); }
 .k-carte-profil-pastille[data-teinte="pervenche"] { --k-pastille-rgb: 169 171 242; }
 .k-carte-profil-pastille[data-teinte="bleu"] { --k-pastille-rgb: 138 168 234; }
 .k-carte-profil-pastille[data-teinte="klocka"] { --k-pastille-rgb: 151 180 173; }

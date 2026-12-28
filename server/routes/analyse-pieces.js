@@ -46,10 +46,23 @@ export function monterAnalysePieces(app) {
 
   // L'immeuble en 3D (22 déc. 2026, Jules) : les captures Google Earth déposées demandent le modèle réaliste, que Claude
   // Code écrit sur le Mac de Jules (veille du clone, ligne MODELE_3D). Voir deal/immeuble-3d.js.
+  // Déposer n'envoie plus rien à Klock (28 déc. 2026, Jules) : on ajoute, on retire, puis « Lancer ».
   app.post('/api/preanalyse/dossiers/:dealId/immeuble-3d/captures', upload.array('fichiers', 12), wrap(async (req, res) => {
-    const { demanderModele } = await import('../deal/immeuble-3d.js');
+    const { ajouterCaptures } = await import('../deal/immeuble-3d.js');
     const fichiers = (req.files || []).map((f) => ({ url: `/uploads/${f.filename}`, nom: f.originalname, mime: f.mimetype }));
-    const r = demanderModele(req.params.dealId, fichiers, currentUser(req));
+    const r = ajouterCaptures(req.params.dealId, fichiers, currentUser(req));
+    if (!r.ok) return res.status(r.statut || 400).json({ error: r.error });
+    ok(res, r);
+  }));
+  app.post('/api/preanalyse/dossiers/:dealId/immeuble-3d/captures/retirer', wrap(async (req, res) => {
+    const { retirerCapture } = await import('../deal/immeuble-3d.js');
+    const r = retirerCapture(req.params.dealId, String(req.body?.url || ''));
+    if (!r.ok) return res.status(r.statut || 400).json({ error: r.error });
+    ok(res, r);
+  }));
+  app.post('/api/preanalyse/dossiers/:dealId/immeuble-3d/lancer', wrap(async (req, res) => {
+    const { lancerModele } = await import('../deal/immeuble-3d.js');
+    const r = lancerModele(req.params.dealId, currentUser(req));
     if (!r.ok) return res.status(r.statut || 400).json({ error: r.error });
     ok(res, r);
   }));
@@ -304,6 +317,13 @@ export function monterAnalysePieces(app) {
     const r = A.changerDeVersion(req.params.dealId, req.params.sens);
     if (!r.ok) return res.status(400).json({ error: r.error });
     ok(res, { ...r, ...A.versionsDe(req.params.dealId) });
+  }));
+
+  // Une chose à vérifier dans les pièces (le Recoupement, commande en bas) : { mot, retirer? }.
+  app.post(`${base}/recoupement/verifier`, wrap((req, res) => {
+    const r = A.verifierDansLesPieces(req.params.dealId, req.body?.mot, { retirer: !!req.body?.retirer });
+    if (!r.ok) return res.status(400).json({ error: r.error });
+    ok(res, r);
   }));
 
   app.post(`${base}/ecarts/:cle`, wrap((req, res) => {

@@ -13,7 +13,10 @@ if (EN_APERCU) MotionGlobalConfig.skipAnimations = true;
 export default function ProjetDetail() {
   const user = useUser();
   // Lu dans l'adresse : l'aperçu de la page Projets change de projet sans recharger la page.
-  const projectId = new URLSearchParams(useLocation().search).get("id");
+  const params = new URLSearchParams(useLocation().search);
+  const projectId = params.get("id");
+  // Un lien peut ouvrir un onglet : la notification « C'est prêt » de la visite mène à `onglet=visite`.
+  const ongletDemande = params.get("onglet");
   const [showDoorAnimation, setShowDoorAnimation] = useState(false);
 
   const { data: project, isLoading } = useQuery({
@@ -64,7 +67,7 @@ export default function ProjetDetail() {
         )}
       </AnimatePresence>
 
-      <ProjetContent key={project.id} project={project} isAdmin={isAdmin} showAsClient={showAsClient} />
+      <ProjetContent key={project.id} project={project} isAdmin={isAdmin} showAsClient={showAsClient} ongletDemande={ongletDemande} />
     </>
   );
 }

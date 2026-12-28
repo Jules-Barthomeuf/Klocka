@@ -8,7 +8,7 @@ import { ChevronLeft, ChevronRight, FileText, Loader2, Plus, RefreshCw, Trash2, 
 import MiniaturePiece from "@/components/preanalyse/MiniaturePiece";
 import TexteEnPlace from "@/components/ui/texte-en-place";
 import { Visionneuse } from "@/components/preanalyse/AnalyseDocuments";
-import { TableauAnalyse, TitreTableau } from "@/components/preanalyse/AnalysePieces";
+import { NotesEtSources, TableauAnalyse, TitreTableau, clePartie } from "@/components/preanalyse/AnalysePieces";
 import NoteCellule, { useNotesTableaux } from "@/components/preanalyse/NoteCellule";
 
 // L'onglet Autres (1er déc. 2026, Jules : « sur les documents qu'on n'a pas mis sous forme de tableau, comme Gemini : à
@@ -136,7 +136,11 @@ export default function AutresPieces({ dossier, zone = null, apercu = false }) {
   const toutesLues = pieces.every((p) => p.libre?.statut === "fait" || p.libre?.statut === "erreur");
   return (
     <div className="flex flex-col gap-7">
-      <ApercusDocuments pieces={pieces} onOuvrir={(p) => setOuverte({ id: p.id })} />
+      {/* Note de l'analyste et Sources en tête, comme les Diagnostics (28 déc. 2026, Jules) : à la place de « Résumé des
+          documents ». ApercusDocuments reste exporté. */}
+      <NotesEtSources dossier={dossier} onglet={clePartie(zone ? `libre_${zone}` : "autres")}
+        pieces={pieces.map((p) => ({ id: p.id, nom: p.nom, titre: titreLibre(p), url: p.url, mime: p.mime }))}
+        onOuvrir={(x) => setOuverte({ id: x.document_id })} placeholder="Ce que tu retiens de ces pièces" />
       {zone && pieces.length >= 2 && toutesLues && (
         <div className="-mt-4 flex flex-wrap items-center justify-end gap-3 px-1">
           {z?.en_attente_commun && <span className="inline-flex flex-1 items-center gap-2 text-[12.5px] text-ardoise"><Loader2 className="h-3.5 w-3.5 animate-spin" /> L'IA construit le tableau commun à partir des résumés…</span>}

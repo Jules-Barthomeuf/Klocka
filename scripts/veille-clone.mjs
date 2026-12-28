@@ -4,6 +4,8 @@
 //   REPONSE <id> · <oui|non|autre> · <texte> Jules a répondu à une proposition dans la plateforme
 //   MISE_EN_LIGNE <n>                         13 h ou 20 h (Paris), des corrections faites attendent la mise en ligne
 //   MODELE_3D <dealId> · <en ligne|local> · <n> captures · <titre>   l'équipe demande l'immeuble réaliste d'un dossier
+//   VISITE_3D <projetId> · <en ligne|local> · <n> photos · <titre>    l'équipe demande la visite virtuelle d'un projet
+//   VISITE_3D <projetId> · <en ligne|local> · modification · <titre> · <message>   l'équipe écrit dans le chat de la visite
 // Usage : node scripts/veille-clone.mjs   (CLONE_SOURCE=http://localhost:3001 pour lire le Feedback local)
 import fs from 'fs';
 import path from 'path';
@@ -69,6 +71,15 @@ for (;;) {
         if (dites.has(k)) continue;
         dites.add(k);
         console.log(`MODELE_3D ${d.deal_id} · ${ou} · ${d.captures.length} captures · ${court(d.titre || '', 80)}`);
+      }
+      // La visite virtuelle d'un projet (28 déc. 2026, Jules) : l'onglet Visite, photos déposées puis « Lancer ».
+      const { demandes: visites = [] } = await demander(`${base}/api/clone/visites`).catch(() => ({}));
+      for (const d of visites) {
+        const k = `visite|${ou}|${d.projet_id}|${d.maj || d.le}`;
+        if (dites.has(k)) continue;
+        dites.add(k);
+        if (d.type === 'modification') console.log(`VISITE_3D ${d.projet_id} · ${ou} · modification · ${court(d.titre || '', 60)} · ${court(String(d.note || '').replace(/\s+/g, ' '), 160)}`);
+        else console.log(`VISITE_3D ${d.projet_id} · ${ou} · ${d.photos.length} photos · ${court(d.titre || '', 80)}`);
       }
     }
     const h = heureParis();

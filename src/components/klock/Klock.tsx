@@ -86,11 +86,11 @@ export function Klock({ action, humeur = 'bonne', theme = 'clair', taille = 300,
 }
 
 /** La bulle. `key` change avec le texte pour rejouer la petite apparition. */
-export function KlockBulle({ mot, theme = 'clair' }: { mot: string | null; theme?: KlockTheme }) {
+export function KlockBulle({ mot, theme = 'clair', petite = false }: { mot: string | null; theme?: KlockTheme; petite?: boolean }) {
   return (
-    <div aria-live="polite" style={{ height: 60, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
+    <div aria-live="polite" style={{ height: petite ? 'auto' : 60, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
       {mot && (
-        <p key={mot} className="klock-bulle" data-theme={theme}>
+        <p key={mot} className={petite ? 'klock-bulle klock-bulle--petite' : 'klock-bulle'} data-theme={theme}>
           {mot}
           <svg width="26" height="14" viewBox="0 0 26 14" aria-hidden="true"><path d="M0 0 H26 L11 14 Q9 6 0 0 Z" /></svg>
         </p>
@@ -107,25 +107,25 @@ function Dessin() {
       <ellipse className="k-sol" cx="200" cy="350" rx="92" ry="9" fill="var(--k-sol)" />
       <g className="k-v k-v-court">
         <rect x="92" y="346" width="216" height="12" rx="6" fill="var(--k-objet)" />
-        <path className="k-tapis" d="M104 352 H296" stroke="#A6ABF2" strokeWidth="4" strokeDasharray="16 14" fill="none" />
-        <path className="k-vite" d="M30 190 H84 M14 232 H74 M34 274 H86" fill="none" stroke="#A6ABF2" strokeWidth="8" strokeLinecap="round" />
+        <path className="k-tapis" d="M104 352 H296" stroke="var(--k-tour)" strokeWidth="4" strokeDasharray="16 14" fill="none" />
+        <path className="k-vite" d="M30 190 H84 M14 232 H74 M34 274 H86" fill="none" stroke="var(--k-tour)" strokeWidth="8" strokeLinecap="round" />
       </g>
       <g className="k-v k-v-ordi">
         <g className="k-papier k-p1">
-          <rect x="84" y="236" width="34" height="42" rx="6" fill="#FFFFFF" stroke="#A6ABF2" strokeWidth="4" />
-          <path d="M93 250 H109 M93 260 H104" stroke="#A6ABF2" strokeWidth="4" strokeLinecap="round" />
+          <rect x="84" y="236" width="34" height="42" rx="6" fill="#FFFFFF" stroke="var(--k-tour)" strokeWidth="4" />
+          <path d="M93 250 H109 M93 260 H104" stroke="var(--k-tour)" strokeWidth="4" strokeLinecap="round" />
         </g>
       </g>
       <g className="k-v k-v-ordi">
         <g className="k-papier k-p2">
-          <rect x="282" y="236" width="34" height="42" rx="6" fill="#FFFFFF" stroke="#A6ABF2" strokeWidth="4" />
-          <path d="M291 250 H307 M291 260 H302" stroke="#A6ABF2" strokeWidth="4" strokeLinecap="round" />
+          <rect x="282" y="236" width="34" height="42" rx="6" fill="#FFFFFF" stroke="var(--k-tour)" strokeWidth="4" />
+          <path d="M291 250 H307 M291 260 H302" stroke="var(--k-tour)" strokeWidth="4" strokeLinecap="round" />
         </g>
       </g>
       <g className="k-v k-v-ordi">
         <g className="k-papier k-p3">
-          <rect x="268" y="236" width="34" height="42" rx="6" fill="#FFFFFF" stroke="#A6ABF2" strokeWidth="4" />
-          <path d="M277 250 H293 M277 260 H288" stroke="#A6ABF2" strokeWidth="4" strokeLinecap="round" />
+          <rect x="268" y="236" width="34" height="42" rx="6" fill="#FFFFFF" stroke="var(--k-tour)" strokeWidth="4" />
+          <path d="M277 250 H293 M277 260 H288" stroke="var(--k-tour)" strokeWidth="4" strokeLinecap="round" />
         </g>
       </g>
       <g className="k-corps">
@@ -213,7 +213,7 @@ function Dessin() {
         <g className="k-v k-v-ordi">
           <rect x="138" y="274" width="124" height="70" rx="10" fill="var(--k-objet)" />
           <rect x="122" y="338" width="156" height="11" rx="5.5" fill="#5A60B8" />
-          <g transform="translate(180 289) scale(.064)" fill="#A6ABF2">
+          <g transform="translate(180 289) scale(.064)" fill="var(--k-tour)">
             <rect x="104" y="69" width="82" height="487" />
             <polygon points="481,69 520,69 256,300 220,300" />
             <path d="M209 318 H320 C342 318 353 327 361 335 L520 556 H425 L282 355 C276 346 268 336 255 336 H209 Z" />
@@ -222,8 +222,8 @@ function Dessin() {
           <circle className="k-patte k-pb" cx="274" cy="326" r="13" style={{ fill: 'var(--k-membre)' }} />
         </g>
         <g className="k-v k-v-bricole">
-          <path d="M340 318 L357 328 V345 L340 350 L323 345 V328 Z" fill="#A6ABF2" stroke="#6A70D8" strokeWidth="5" strokeLinejoin="round" />
-          <circle cx="340" cy="335" r="6" fill="#6A70D8" />
+          <path d="M340 318 L357 328 V345 L340 350 L323 345 V328 Z" fill="var(--k-tour)" stroke="var(--k-moyen)" strokeWidth="5" strokeLinejoin="round" />
+          <circle cx="340" cy="335" r="6" fill="var(--k-moyen)" />
           <path className="k-etinc" d="M318 296 L306 280 M342 290 V270 M364 300 L378 286" fill="none" stroke="#F2B04B" strokeWidth="7" strokeLinecap="round" />
           <g className="k-marteau">
             <rect x="264" y="214" width="12" height="80" rx="6" fill="#B9803A" />
@@ -235,7 +235,7 @@ function Dessin() {
         <g className="k-v k-v-loupe">
           <g className="k-lentille">
             <path d="M251 258 L284 292" fill="none" stroke="#B9803A" strokeWidth="13" strokeLinecap="round" />
-            <circle cx="224" cy="230" r="38" fill="var(--k-cadran)" stroke="#6A70D8" strokeWidth="9" />
+            <circle cx="224" cy="230" r="38" fill="var(--k-cadran)" stroke="var(--k-moyen)" strokeWidth="9" />
             <g className="k-oeil" style={{ transformOrigin: '224px 230px' }}>
               <circle cx="224" cy="230" r="25" fill="var(--k-encre)" />
               <circle className="k-pup" cx="224" cy="230" r="8.5" fill="var(--k-reflet)" />
@@ -251,15 +251,15 @@ function Dessin() {
         <g className="k-v k-v-cafe">
           <path className="k-vapeur" d="M246 250 Q238 240 246 230 T246 210 M266 250 Q258 240 266 230 T266 210" fill="none" stroke="#9A9DB8" strokeWidth="5" strokeLinecap="round" />
           <g className="k-tasse">
-            <path d="M278 276 H288 A11 11 0 0 1 288 298 H276" fill="none" stroke="#6A70D8" strokeWidth="7" />
-            <path d="M232 264 H280 V294 A12 12 0 0 1 268 306 H244 A12 12 0 0 1 232 294 Z" fill="#6A70D8" />
+            <path d="M278 276 H288 A11 11 0 0 1 288 298 H276" fill="none" stroke="var(--k-moyen)" strokeWidth="7" />
+            <path d="M232 264 H280 V294 A12 12 0 0 1 268 306 H244 A12 12 0 0 1 232 294 Z" fill="var(--k-moyen)" />
             <circle className="" cx="234" cy="290" r="13" style={{ fill: 'var(--k-membre)' }} />
           </g>
         </g>
         <g className="k-v k-v-note">
           <g transform="rotate(5 250 306)">
-            <rect x="216" y="268" width="66" height="78" rx="8" fill="#FFFFFF" stroke="#6A70D8" strokeWidth="5" />
-            <path className="k-lignes" d="M229 288 H268 M229 304 H268 M229 320 H254" fill="none" stroke="#A6ABF2" strokeWidth="5" strokeLinecap="round" />
+            <rect x="216" y="268" width="66" height="78" rx="8" fill="#FFFFFF" stroke="var(--k-moyen)" strokeWidth="5" />
+            <path className="k-lignes" d="M229 288 H268 M229 304 H268 M229 320 H254" fill="none" stroke="var(--k-tour)" strokeWidth="5" strokeLinecap="round" />
           </g>
           <g className="k-crayon">
             <path d="M256 316 L290 272" stroke="#F2B04B" strokeWidth="10" strokeLinecap="round" />
@@ -288,18 +288,18 @@ function Dessin() {
           <circle className="k-jm" cx="104" cy="296" r="13" style={{ fill: 'var(--k-membre)' }} />
           <circle className="k-jm k-j2" cx="296" cy="296" r="13" style={{ fill: 'var(--k-membre)' }} />
           <circle className="k-balle" r="13" fill="#F2B04B" />
-          <circle className="k-balle k-bb" r="13" fill="#6A70D8" />
+          <circle className="k-balle k-bb" r="13" fill="var(--k-moyen)" />
           <circle className="k-balle k-bc" r="13" fill="#5BC98F" />
         </g>
         <g className="k-v k-v-peinture">
-          <rect x="306" y="136" width="72" height="212" rx="6" fill="#FFFFFF" stroke="#6A70D8" strokeWidth="5" />
-          <rect className="k-couche" x="311" y="141" width="62" height="202" rx="3" fill="#A6ABF2" />
+          <rect x="306" y="136" width="72" height="212" rx="6" fill="#FFFFFF" stroke="var(--k-moyen)" strokeWidth="5" />
+          <rect className="k-couche" x="311" y="141" width="62" height="202" rx="3" fill="var(--k-tour)" />
           <g className="k-rouleau">
             <path d="M268 290 L300 262 V232 H318" fill="none" stroke="#5C5C66" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
-            <rect x="312" y="219" width="60" height="26" rx="10" fill="#6A70D8" />
+            <rect x="312" y="219" width="60" height="26" rx="10" fill="var(--k-moyen)" />
             <circle className="" cx="268" cy="290" r="13" style={{ fill: 'var(--k-membre)' }} />
           </g>
-          <g fill="#A6ABF2">
+          <g fill="var(--k-tour)">
             <circle cx="150" cy="262" r="6" />
             <circle cx="163" cy="273" r="3.500" />
           </g>
@@ -307,7 +307,7 @@ function Dessin() {
         <g className="k-v k-v-telephone">
           <g className="k-combine">
             <rect x="279" y="186" width="30" height="74" rx="11" fill="var(--k-objet)" transform="rotate(10 294 223)" />
-            <rect x="286" y="198" width="16" height="4" rx="2" fill="#A6ABF2" transform="rotate(10 294 223)" />
+            <rect x="286" y="198" width="16" height="4" rx="2" fill="var(--k-tour)" transform="rotate(10 294 223)" />
             <circle className="" cx="296" cy="248" r="13" style={{ fill: 'var(--k-membre)' }} />
           </g>
           <path className="k-onde" d="M326 196 Q338 214 330 236 M344 184 Q362 212 350 246" fill="none" stroke="#F2B04B" strokeWidth="7" strokeLinecap="round" />
@@ -361,16 +361,16 @@ function Dessin() {
         </g>
       </g>
       <g className="k-v k-v-fini">
-        <rect className="k-conf" style={{ '--k-a': '0deg', animationDelay: '0.00s' } as CSSProperties} x="192" y="90" width="16" height="10" rx="3" fill="#A6ABF2" />
+        <rect className="k-conf" style={{ '--k-a': '0deg', animationDelay: '0.00s' } as CSSProperties} x="192" y="90" width="16" height="10" rx="3" fill="var(--k-tour)" />
         <rect className="k-conf" style={{ '--k-a': '36deg', animationDelay: '-0.12s' } as CSSProperties} x="192" y="90" width="16" height="10" rx="3" fill="#F2B04B" />
         <rect className="k-conf" style={{ '--k-a': '72deg', animationDelay: '-0.24s' } as CSSProperties} x="192" y="90" width="16" height="10" rx="3" fill="#5BC98F" />
-        <rect className="k-conf" style={{ '--k-a': '108deg', animationDelay: '0.00s' } as CSSProperties} x="192" y="90" width="16" height="10" rx="3" fill="#A6ABF2" />
+        <rect className="k-conf" style={{ '--k-a': '108deg', animationDelay: '0.00s' } as CSSProperties} x="192" y="90" width="16" height="10" rx="3" fill="var(--k-tour)" />
         <rect className="k-conf" style={{ '--k-a': '144deg', animationDelay: '-0.12s' } as CSSProperties} x="192" y="90" width="16" height="10" rx="3" fill="#F2B04B" />
         <rect className="k-conf" style={{ '--k-a': '180deg', animationDelay: '-0.24s' } as CSSProperties} x="192" y="90" width="16" height="10" rx="3" fill="#5BC98F" />
-        <rect className="k-conf" style={{ '--k-a': '216deg', animationDelay: '0.00s' } as CSSProperties} x="192" y="90" width="16" height="10" rx="3" fill="#A6ABF2" />
+        <rect className="k-conf" style={{ '--k-a': '216deg', animationDelay: '0.00s' } as CSSProperties} x="192" y="90" width="16" height="10" rx="3" fill="var(--k-tour)" />
         <rect className="k-conf" style={{ '--k-a': '252deg', animationDelay: '-0.12s' } as CSSProperties} x="192" y="90" width="16" height="10" rx="3" fill="#F2B04B" />
         <rect className="k-conf" style={{ '--k-a': '288deg', animationDelay: '-0.24s' } as CSSProperties} x="192" y="90" width="16" height="10" rx="3" fill="#5BC98F" />
-        <rect className="k-conf" style={{ '--k-a': '324deg', animationDelay: '0.00s' } as CSSProperties} x="192" y="90" width="16" height="10" rx="3" fill="#A6ABF2" />
+        <rect className="k-conf" style={{ '--k-a': '324deg', animationDelay: '0.00s' } as CSSProperties} x="192" y="90" width="16" height="10" rx="3" fill="var(--k-tour)" />
       </g>
       <g className="k-v k-v-fini k-v-fier">
         <g className="k-coche">

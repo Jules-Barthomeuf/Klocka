@@ -11,10 +11,10 @@ import { createPageUrl } from "@/utils";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { Download, X, ChevronLeft, ChevronRight, FileText, Eye, EyeOff, Sparkles, MapPin, Building2, Store, Users, FolderOpen, Calculator } from "lucide-react";
+import { Download, X, ChevronLeft, ChevronRight, FileText, Eye, EyeOff, Sparkles, MapPin, Building2, Store, Users, FolderOpen, Calculator, Box } from "lucide-react";
 
 // Une icône par onglet, au dessin des vues du simulateur (15 déc. 2026, Jules).
-const ICONES_ONGLETS = { marche: MapPin, bien: Building2, locataire: Store, bail: FileText, copropriete: Users, documents_projet: FolderOpen, simulateur: Calculator };
+const ICONES_ONGLETS = { marche: MapPin, visite: Box, bien: Building2, locataire: Store, bail: FileText, copropriete: Users, documents_projet: FolderOpen, simulateur: Calculator };
 import moment from "moment";
 import "moment/locale/fr";
 moment.locale("fr");
@@ -26,12 +26,12 @@ import AssembleesDuDossier from "./AssembleesDuDossier";
 import LocataireLiensSociaux from "./LocataireLiensSociaux";
 import { J } from "@/design/jetons";
 import MarcheProjet from "./MarcheProjet";
+import VisiteProjet from "./VisiteProjet";
 import StreetViewRue from "./StreetViewRue";
 import { EnTeteOnglet, Carte } from "./Cartes";
 import { documentsParGroupe } from "@/lib/groupes-documents";
 import BienProjet from "./BienProjet";
 import LocataireProjet from "./LocataireProjet";
-import BandeauSynthese from "./BandeauSynthese";
 import { vueDe } from "@/lib/vue";
 import { quotePartAffichee } from "../../../server/quote-part.js";
 
@@ -214,8 +214,13 @@ export default function ProjetContent({ project, isAdmin = false, showAsClient =
   // barre du client ; dans l'éditeur il reste, pâle, avec « Afficher l'onglet ».
   const enEditionPage = !!(modeEdition && onChamp);
   const masquesOnglets = new Set((project?.champs_masques || []).filter((c) => String(c).startsWith("onglet:")).map((c) => c.slice(7)));
+  // La visite virtuelle (28 déc. 2026, Jules : « un onglet Visite à droite de Marché ») : l'équipe la voit toujours (pour
+  // déposer les photos et lancer) ; le client, une fois la visite faite. Pas sur le lien public : ses images sont réservées
+  // aux personnes connectées.
+  const equipeVisite = (isAdmin && !showAsClient && !isPublic) || enEditionPage;
+  const avecVisite = equipeVisite || (!isPublic && !!project?.visite_3d?.visite);
   const ONGLETS_BASE = [
-    { v: "marche", l: "Marché" }, { v: "bien", l: "Bien" }, { v: "locataire", l: "Locataire" },
+    { v: "marche", l: "Marché" }, ...(avecVisite ? [{ v: "visite", l: "Visite" }] : []), { v: "bien", l: "Bien" }, { v: "locataire", l: "Locataire" },
     { v: "bail", l: "Analyse du bail" }, { v: "copropriete", l: "Copropriété" }, { v: "documents_projet", l: "Documents" },
   ];
   const ongletsVisibles = ONGLETS_BASE.filter((o) => enEditionPage || !masquesOnglets.has(o.v));
@@ -430,8 +435,9 @@ export default function ProjetContent({ project, isAdmin = false, showAsClient =
       {/* Le hero (maquette du 28 septembre) : la photo dans une carte arrondie,
           des pilules en verre en haut, l'étape et le titre en bas à gauche, et
           une carte en verre pour les deux chiffres et le simulateur. Masqué en
-          aperçu d'onglet seulement : l'éditeur montre la page entière. */}
-      {!apercuOnglet && (
+          aperçu d'onglet seulement : l'éditeur montre la page entière. Retiré dans l'onglet Visite (28 déc. 2026, Jules :
+          « on ne doit plus avoir tout ceci, juste en dessous ») : la barre des onglets et la visite, sans la photo. */}
+      {!apercuOnglet && ongletActif !== "visite" && (
       <div className={sansBarreOnglets ? "" : "px-4 pt-4 max-md:px-3 max-md:pt-3"}>
       <div className="relative flex min-h-[440px] max-md:min-h-[380px] flex-col gap-8 max-md:gap-6 overflow-hidden rounded-[18px] bg-relief pt-5 pb-6 pl-10 pr-6 max-md:px-4 max-md:pb-4">
         {streetView ? (
@@ -540,10 +546,11 @@ export default function ProjetContent({ project, isAdmin = false, showAsClient =
         ? "px-3 py-3"
         : sansBarreOnglets ? "pt-6 pb-[72px]" : "px-[clamp(20px,4vw,56px)] pt-7 pb-[72px] max-md:px-4"}>
         <div className="min-w-0">
-        {/* Le bandeau de synthèse, pour l'équipe seule (22 déc. 2026, Nora) : ni le client, ni le lien public, ni l'aperçu. */}
-        {!isPublic && !apercuOnglet && vueDe(moi) === "admin" && (modeEdition || (isAdmin && !showAsClient)) && (
-          <BandeauSynthese project={project} prix={prixBienFAI} loyer={loyerAnnuel} rendement={rendementLocatifNetCalcule} anneesBail={anneesRestantesBail} formatCurrency={formatCurrency} />
-        )}
+        {/* Le bandeau de synthèse (prix, loyer, rendement, bail restant, verdict, Historique) retiré de sous les photos le
+            28 déc. 2026 (Jules : « enlève ») ; BandeauSynthese.jsx gardé, plus monté. */}
+        {/* La visite au-dessus de la barre des onglets (28 déc. 2026, Jules : « la barre des onglets sous la visite 3D ») :
+            le titre et la scène ici, les surfaces et les photos de l'équipe sous la barre. */}
+        {avecVisite && ongletActif === "visite" && !apercuOnglet && <div className="mb-2"><VisiteProjet project={project} equipe={equipeVisite} partie="haut" /></div>}
         <Tabs value={ongletActif} onValueChange={(v) => { setOngletActif(v); onOngletChange?.(v); }} className="w-full">
           {/* L'éditeur en écran scindé a ses onglets soulignés dans son en-tête (18 oct. 2026) : ici, seul le simulateur reste, sous la photo. */}
           {/* L'éditeur prend la même barre que le projet en ligne (14 nov. 2026, Jules : « dans la création de projet, je
@@ -624,6 +631,14 @@ export default function ProjetContent({ project, isAdmin = false, showAsClient =
               <ChampsPersonnalises zone="marche" project={project} />
             </motion.div>
           </TabsContent>
+
+          {avecVisite && (
+            <TabsContent value="visite">
+              <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.4 }}>
+                <VisiteProjet project={project} equipe={equipeVisite} partie={apercuOnglet ? "tout" : "bas"} />
+              </motion.div>
+            </TabsContent>
+          )}
 
           <TabsContent value="bien">
             <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.4 }}>

@@ -91,6 +91,7 @@ const PlancheCashFlow = lazy(() => import('@/pages/PlancheCashFlow'));
 const PlancheTableau = lazy(() => import('@/pages/PlancheTableau'));
 const PlancheCartes = lazy(() => import('@/pages/PlancheCartes'));
 const PlancheVisio = lazy(() => import('@/pages/PlancheVisio'));
+const PlancheRecoupement = lazy(() => import('@/pages/PlancheRecoupement'));
 const PlancheRelances = lazy(() => import('@/pages/PlancheRelances'));
 const PlancheRelancesUne = lazy(() => import('@/pages/PlancheRelancesUne'));
 const PlancheRelation = lazy(() => import('@/pages/PlancheRelation'));
@@ -236,7 +237,7 @@ const PAGES_PUBLIQUES = {
 };
 
 // Les pages déclarées à la main, hors de pages.config.
-const PAGES_MANUELLES = { DashboardEquipe, Automatismes, AdminModeles, AdminAccesCrm, SauvegardeMonday, AdminPortail, AdminBrouillons, AdminBanque, Banque, Analyse, Monitoring, CoutsIA, SuiviAppels, SuiviExtension, VisioEssai, SuiviMandataires, SuiviActivite, MandataireTableauDeBord, SuiviTesteur, SuiviChat, AValider, SuiviHaka, SuiviReunion, SuiviCorrections, SuiviSimulateur, SuiviAeo, Statistiques, PlancheCarte, PlancheVacance, PlancheRichesse, PlancheCashFlow, PlancheTableau, PlancheCartes, PlancheVisio, PlancheRelances, PlancheRelancesUne, PlancheRelation, PlancheRelationLayout, PlancheOngletsRelation, PlancheVueRelances, PlancheMailRelance, PlancheSuivis, PlancheClients, PlancheFicheClient, PlancheFondFiche, PlancheMomentsForts, PlancheTransactions, PlanchePriorites, PlancheEntonnoir, PlancheSuiviPieces, PlancheDataRoom, PlancheAutres, PlancheFiche, PlancheCalendrier, PlancheDossier, PlancheProjet, PrototypeProjet, PlancheChoix, PlancheContexteClient, AppelFenetre, Appeler, Enregistrer, ProspectionMandataires, Jeux, Secrets, Notes, Formation, PlanPatrimoine, Semaine, Alexis, AdminPresentations, AdminModeleZone, Levres, Brief, LimitesKlock };
+const PAGES_MANUELLES = { DashboardEquipe, Automatismes, AdminModeles, AdminAccesCrm, SauvegardeMonday, AdminPortail, AdminBrouillons, AdminBanque, Banque, Analyse, Monitoring, CoutsIA, SuiviAppels, SuiviExtension, VisioEssai, SuiviMandataires, SuiviActivite, MandataireTableauDeBord, SuiviTesteur, SuiviChat, AValider, SuiviHaka, SuiviReunion, SuiviCorrections, SuiviSimulateur, SuiviAeo, Statistiques, PlancheCarte, PlancheVacance, PlancheRichesse, PlancheCashFlow, PlancheTableau, PlancheCartes, PlancheVisio, PlancheRecoupement, PlancheRelances, PlancheRelancesUne, PlancheRelation, PlancheRelationLayout, PlancheOngletsRelation, PlancheVueRelances, PlancheMailRelance, PlancheSuivis, PlancheClients, PlancheFicheClient, PlancheFondFiche, PlancheMomentsForts, PlancheTransactions, PlanchePriorites, PlancheEntonnoir, PlancheSuiviPieces, PlancheDataRoom, PlancheAutres, PlancheFiche, PlancheCalendrier, PlancheDossier, PlancheProjet, PrototypeProjet, PlancheChoix, PlancheContexteClient, AppelFenetre, Appeler, Enregistrer, ProspectionMandataires, Jeux, Secrets, Notes, Formation, PlanPatrimoine, Semaine, Alexis, AdminPresentations, AdminModeleZone, Levres, Brief, LimitesKlock };
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, isAuthenticated, navigateToLogin, checkAppState } = useAuth();

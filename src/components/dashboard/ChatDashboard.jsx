@@ -2469,25 +2469,19 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
     }
     if (ecoute || finalisation) { envoiFait.current = true; if (ecoute) arreter(); }
     // `signaler` (la fenêtre de Klock, 22 déc. 2026, demande de Nora, oui de Jules : « un seul endroit pour parler à Klock et
-    // signaler un problème ») : un message qui ressemble à un problème de la plateforme ne part pas au modèle ; Klock
-    // propose de l'envoyer à l'équipe (le Feedback), et « Non, c'est une question » le laisse partir comme avant.
-    if (signaler && t && !jointes.length && !recapRef.current && !choixEnAttente.current && !versLeChat.current && ressembleAUnProbleme(t)) {
+    // signaler un problème ») : un message qui ressemble à un problème de la plateforme ne part pas au modèle. Depuis le
+    // 28 déc. 2026 (Jules : « le bouton Signaler, pas intuitif ; je veux juste mettre un message et que ça le mette en
+    // feedback ou message normal »), il part tout de suite au Feedback, sans question, avec la capture jointe s'il y en a
+    // une ; « Réponds-moi aussi » l'envoie en plus au modèle. Le reste est un message normal.
+    const images = jointes.filter((f) => /^image\//.test(f?.type || ""));
+    if (signaler && t && images.length === jointes.length && !recapRef.current && !choixEnAttente.current && !versLeChat.current && ressembleAUnProbleme(t)) {
       pousser({ role: "user", contenu: t });
-      pousser({ role: "assistant", contenu: "On dirait un problème sur la plateforme. Je l'envoie à l'équipe ?" });
       setTexte("");
-      setSuites([
-        { cle: "signaler", libelle: "Oui, envoie-le", principal: true, faire: async () => {
-          setSuites([]);
-          try { await signaler(t); pousser({ role: "assistant", contenu: "C'est envoyé à l'équipe, merci. Tu verras sa réponse dans l'app." }); }
-          catch { pousser({ role: "assistant", contenu: "Je n'ai pas pu l'envoyer. Réessaie avec « Signaler », en haut de la fenêtre." }); }
-        } },
-        { cle: "question", libelle: "Non, c'est une question", faire: () => {
-          setSuites([]);
-          setFil((f) => f.slice(0, -2));
-          versLeChat.current = true;
-          lancerRef.current(t);
-        } },
-      ]);
+      setJointes([]);
+      Promise.resolve(signaler(t, images[0] || null)).then(() => {
+        pousser({ role: "assistant", contenu: "C'est noté pour l'équipe, dans le Feedback. Tu verras sa réponse dans l'app." });
+        setSuites([{ cle: "question", libelle: "Réponds-moi aussi", faire: () => { setSuites([]); versLeChat.current = true; lancerRef.current(t); } }]);
+      }).catch(() => pousser({ role: "assistant", contenu: "Je n'ai pas pu le noter pour l'équipe. Réessaie dans un instant." }));
       return;
     }
     versLeChat.current = false;
@@ -2887,16 +2881,16 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
           // Écrire se voit (26 oct. 2026, Jules : « on clique, on a rien ») : un clic n'importe où dans le cadre (hors boutons)
           // met le curseur dans le champ, et le cadre s'éclaire tant qu'on écrit.
           onMouseDown={(e) => { if (!e.target.closest("button, a, input, select, textarea, [role=menu], [role=listbox]")) { e.preventDefault(); champRef.current?.focus(); } }}
-          className={`k-saisie-chat ${lienNote || saisieAssistant ? "k-saisie-calme " : ""}cursor-text ${duCoin ? "rounded-[24px] border-0 bg-surface-pleine" : `rounded-[20px] border ${contour || "border-trait"} ${E.saisieTransparente ? "bg-transparent" : "bg-barre"}`} px-5 pb-3 pt-4 max-md:px-4 max-md:pt-4 ${(choixDossier || lierProjet) && !conversation ? "shadow-[0_18px_40px_rgb(0_0_0/0.18)]" : "shadow-[0_12px_32px_rgb(0_0_0/0.07)]"}`}
+          className={`k-saisie-chat ${lienNote || saisieAssistant ? "k-saisie-calme " : ""}cursor-text ${duCoin ? "rounded-[20px] border border-bord-vif bg-surface-pleine px-4 pb-2.5 pt-3.5" : `rounded-[20px] border ${contour || "border-trait"} ${E.saisieTransparente ? "bg-transparent" : "bg-barre"} px-5 pb-3 pt-4 max-md:px-4 max-md:pt-4`} ${(choixDossier || lierProjet) && !conversation ? "shadow-[0_18px_40px_rgb(0_0_0/0.18)]" : "shadow-[0_12px_32px_rgb(0_0_0/0.07)]"}`}
           style={glisse ? { boxShadow: `0 0 0 1px ${J["menthe"]}` } : undefined}
         >
           <textarea
             ref={champRef}
-            rows={(choixDossier || lierProjet || saisieAssistant) && !conversation ? 3 : 2}
+            rows={duCoin ? 1 : (choixDossier || lierProjet || saisieAssistant) && !conversation ? 3 : 2}
             value={texte}
             onChange={(e) => setTexte(e.target.value)}
             onKeyDown={(e) => { if (entreeEnvoie(e) && (texte.trim() || jointes.length || reglages?.competence) && !enCours) { e.preventDefault(); lancer(); } }}
-            placeholder={mode === "rappel" && espace === "admin" ? "Rappel : ce que vous voulez, ça va dans À faire (« analyser la promesse de vente du 1 avenue Mirabeau »)" : recap ? (recap.recap ? "Ce qu'il faut changer dans le récap…" : ecoute ? "Je vous écoute…" : "Racontez votre semaine, au micro ou par écrit…") : lienNote && modeRdv === "enregistrement" ? (rdv.etat === "ecoute" ? "Une note pendant la conversation (« hésite sur le prix »)…" : "Lie le bien, les clients, l'agent avec « Lier », puis démarre l'enregistrement.") : ecoute ? "Je vous écoute…" : glisse ? (mandataire ? "Déposez la pièce ici." : "Déposez la fiche ici.") : conversation && fil.length ? placeholderAttente || placeholderFil || "Répondre ou ajouter une précision…" : lierProjet && projetLie ? `« Commence la présentation » : elle se construit sur ${projetLie.titre}.` : modeCourant?.placeholder || placeholderAccueil || E.placeholder || "Collez votre note, ou posez une question…"}
+            placeholder={mode === "rappel" && espace === "admin" ? "Rappel : ce que vous voulez, ça va dans À faire (« analyser la promesse de vente du 1 avenue Mirabeau »)" : recap ? (recap.recap ? "Ce qu'il faut changer dans le récap…" : ecoute ? "Je vous écoute…" : "Racontez votre semaine, au micro ou par écrit…") : lienNote && modeRdv === "enregistrement" ? (rdv.etat === "ecoute" ? "Une note pendant la conversation (« hésite sur le prix »)…" : "Lie le bien, les clients, l'agent avec « Lier », puis démarre l'enregistrement.") : ecoute ? "Je vous écoute…" : glisse ? (mandataire ? "Déposez la pièce ici." : "Déposez la fiche ici.") : conversation && fil.length ? placeholderAttente || placeholderFil || "Répondre ou ajouter une précision…" : lierProjet && projetLie ? `« Commence la présentation » : elle se construit sur ${projetLie.titre}.` : duCoin ? "Écris à Klock, ou parle-lui…" : modeCourant?.placeholder || placeholderAccueil || E.placeholder || "Collez votre note, ou posez une question…"}
             disabled={enCours}
             className="block max-h-[45dvh] w-full resize-none overflow-y-auto border-0 bg-transparent text-[15px] leading-[1.5] text-encre outline-none placeholder:text-brume disabled:opacity-50 max-md:text-[16px]"
           />
@@ -3122,7 +3116,7 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
               {duCoin && (
                 // Toujours blanc, comme celui du feedback : vide, il ramène dans le champ.
                 <button type="button" onClick={() => (enCours ? controleur.current?.abort() : texte.trim() || jointes.length ? lancer() : champRef.current?.focus())}
-                  className="k-btn k-btn--principal !h-11 !rounded-full !px-5 !text-[14.5px] font-medium">
+                  className="k-btn k-btn--principal !h-9 !rounded-full !px-4 !text-[14px] font-medium">
                   {enCours ? "Arrêter" : "Envoyer à Klock"}
                 </button>
               )}
@@ -3364,7 +3358,7 @@ export default function ChatDashboard({ dansLeFil = false, lueur = true, sansAur
         </div>
 
         {/* Collée au fil dans le Klock du coin : Klock s'y tient debout, comme sur la carte du feedback (22 déc. 2026). */}
-        <div className={`mx-auto w-full max-w-[760px] flex-none pb-5 ${duCoin ? "pt-0" : "pt-3"}`}>
+        <div className={`mx-auto w-full max-w-[760px] flex-none ${duCoin ? "pb-4 pt-0" : "pb-5 pt-3"}`}>
           {/* En bas de l'écran, ce qui accompagne la barre passe au-dessus d'elle. */}
           {sousBarre && <div className="mb-3 max-h-[30vh] overflow-y-auto [&>div]:mt-0">{sousBarre}</div>}
           {/* Les sources de Haka, ouvertes depuis la barre pendant une conversation. */}

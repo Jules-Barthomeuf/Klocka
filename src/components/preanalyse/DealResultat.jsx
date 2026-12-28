@@ -60,6 +60,7 @@ import {
 } from "lucide-react";
 import { createPortal } from "react-dom";
 import { GRILLE_TABLEAU, TableauAnalyse } from "@/components/preanalyse/AnalysePieces";
+import { useColonnesAnalyse } from "@/lib/colonnes-analyse";
 import { prixFai as prixFaiCalcul, prixEtTva, prixDeLaFiche, lireMontant } from "../../../server/deal/prix.js";
 import { resteDuBail } from "../../../server/deal/reste-du-bail.js";
 import { FenetreCalculatrice } from "@/components/prospection/EcranEnLigne";
@@ -756,25 +757,34 @@ function AvisEtSource({ dossier, apercu = false, onOuvrirSource }) {
   const signe = dossier?.avis_analyste?.par && avis ? `${dossier.avis_analyste.par.split("@")[0]}, le ${new Date(dossier.avis_analyste.le).toLocaleDateString("fr-FR")}` : "";
   const url = dossier?.source?.url || null;
   const nom = dossier?.source?.nom_fichier || (dossier?.source?.type === "texte" ? "Texte collé" : "La fiche");
+  const reglage = useColonnesAnalyse();
+  if (!reglage.bandeau) return null;
   return (
-    <section aria-label="Avis de l'analyste et source" className="grid gap-4 md:grid-cols-[minmax(0,1fr)_200px]">
-      <div className={`${VERRE} flex min-h-[200px] flex-col p-5`}>
-        <h3 className="m-0 mb-2 text-[15px] font-normal text-encre">Avis de l'analyste</h3>
-        <TexteEnPlace valeur={avis} disabled={apercu || !dossier?.deal_id} libre placeholder="Écris ce que tu penses de ce bien"
-          onEnregistrer={donner}
-          className="min-h-[120px] whitespace-pre-line text-[15px] leading-[22px] text-encre placeholder:text-brume max-md:text-[16px]" />
-        {signe && <p className="m-0 mt-auto pt-2 text-[12.5px] text-brume">{signe}</p>}
+    // Au dessin des Diagnostics (28 déc. 2026, Jules : « dans Bien et contexte, l'avis de l'analyste est dedans, je ne veux
+    // pas ; il faut que ce soit tous comme Diagnostics ») : « Note de l'analyste » et « Sources » en titres dehors, chacun
+    // sur sa carte. Le texte reste gardé dans `avis_analyste`.
+    <section aria-label="Note de l'analyste et sources" className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(200px,auto)]">
+      <div className="flex min-w-0 flex-col gap-3">
+        <h3 className="k-section-titre m-0 px-1">Note de l'analyste</h3>
+        <div className={`${VERRE} flex min-h-[150px] flex-1 flex-col p-5`}>
+          <TexteEnPlace valeur={avis} disabled={apercu || !dossier?.deal_id} libre placeholder="Ce que tu retiens de ce bien"
+            onEnregistrer={donner}
+            className="min-h-[100px] whitespace-pre-line text-[15px] leading-[22px] text-encre placeholder:text-brume max-md:text-[16px]" />
+          {signe && <p className="m-0 mt-auto pt-2 text-[12.5px] text-brume">{signe}</p>}
+        </div>
       </div>
-      <div className={`${VERRE} flex flex-col items-center gap-3 p-5`}>
-        <h3 className="m-0 self-start text-[15px] font-normal text-encre">Source</h3>
-        {onOuvrirSource ? (
-          <button type="button" onClick={onOuvrirSource} title={`Ouvrir ${nom}`} aria-label={`Ouvrir la source : ${nom}`}
-            className="group flex flex-col items-center gap-2 rounded-[8px] transition-transform duration-200 hover:-translate-y-0.5" style={{ background: "transparent" }}>
-            {url ? <MiniaturePiece url={url} largeur={112} /> : <DocumentClassique taille={84} />}
-            <span className="max-w-[160px] truncate text-[12.5px] text-ardoise group-hover:text-encre">{nom}</span>
-          </button>
-        ) : <span className="text-[12.5px] text-brume">Aucune source gardée</span>}
-        {dossier?.deal_id && <ImagesSource dossier={dossier} apercu={apercu} />}
+      <div className="flex min-w-0 max-w-[520px] flex-col gap-3">
+        <h3 className="k-section-titre m-0 px-1">Sources</h3>
+        <div className={`${VERRE} flex min-h-[150px] flex-1 flex-col items-start gap-3 p-5`}>
+          {onOuvrirSource ? (
+            <button type="button" onClick={onOuvrirSource} title={`Ouvrir ${nom}`} aria-label={`Ouvrir la source : ${nom}`}
+              className="group flex w-[96px] flex-none flex-col items-center gap-2 rounded-[8px] transition-transform duration-200 hover:-translate-y-0.5" style={{ background: "transparent" }}>
+              {url ? <MiniaturePiece url={url} largeur={84} /> : <DocumentClassique taille={64} />}
+              <span className="w-full truncate text-center text-[12.5px] text-ardoise group-hover:text-encre">{nom}</span>
+            </button>
+          ) : <span className="text-[12.5px] text-brume">Aucune source gardée</span>}
+          {dossier?.deal_id && <ImagesSource dossier={dossier} apercu={apercu} />}
+        </div>
       </div>
     </section>
   );
@@ -1618,7 +1628,8 @@ export function CarteLot({ lot, dossier, onSaisie, onRefresh, enCours, apercu = 
             <BandeauRecalcul actif={enCours} />
             <TableauBien
               info={infoResume(dossier)}
-              avecVerdict={!outilsEnHaut}
+              // Plus de Verdict dans les tableaux de l'Analyse (28 déc. 2026, Jules) ; la Pré-analyse ne l'avait déjà plus.
+              avecVerdict={false}
               adresseEmplacement={adresseLisible(lot)}
               outils={outilsEnHaut || sansOutils ? null : (
                 // « Voir la fiche » et « Calculatrice » en haut de la carte de Street View et du plan (27 nov. 2026, Jules :

@@ -26,7 +26,9 @@ import { GABARITS } from "./gabaritsMail";
 import PenseeIA from "@/components/PenseeIA";
 import { demanderNotifications, prevenir } from "@/lib/notifications";
 import GrilleCriteres, { prechargerGrilles } from "@/components/preanalyse/GrilleCriteres";
-import { FlechesVersions, GrillesPieces, useAnalysePieces } from "@/components/preanalyse/AnalysePieces";
+import { FlechesVersions, GrillesPieces, NoteDeLaPartie, useAnalysePieces } from "@/components/preanalyse/AnalysePieces";
+import Sommaire from "@/components/preanalyse/Sommaire";
+import Recoupement from "@/components/preanalyse/Recoupement";
 import ReglagesAnalyse from "@/components/preanalyse/ReglagesAnalyse";
 import VideoFilmee from "@/components/preanalyse/VideoFilmee";
 import DepotsDossier, { ActionsDataRoom } from "@/components/preanalyse/DepotsDossier";
@@ -63,6 +65,9 @@ const GRILLES_ANALYSE = [
 // L'analyse pièce par pièce (29 oct. 2026, Jules) : les pièces se rangent dans la Data Room, une zone par type ;
 // Bail, Quittances, Copropriété et Diagnostics lisent les grilles case par case (AnalysePieces.jsx), plus la matrice.
   // La Data Room aussi dans l'Analyse, en premier onglet (29 oct. 2026, Jules) : y déposer une pièce reçue après coup.
+  // Le Sommaire en tête de toutes les parties (28 déc. 2026, Jules : « le sommaire en haut de tous ») : l'avis général,
+  // où en est l'analyse, le Recoupement, les points d'attention, les pièces attendues ; sans IA (Sommaire.jsx).
+  { id: "sommaire", titre: "Sommaire", grilles: null },
   { id: "data_room", titre: "Data room", grilles: null },
   // L'onglet Synthèse retiré (29 oct. 2026, Jules).
   // L'onglet Bien retiré (29 oct. 2026, Jules).
@@ -72,6 +77,9 @@ const GRILLES_ANALYSE = [
   { id: "diagnostics", titre: "Diagnostics", grilles: null, parPiece: true },
   // Les pièces qu'aucune grille ne lit, chacune son résumé et son tableau (1er déc. 2026, Jules ; AutresPieces.jsx).
   { id: "autres", titre: "Autres", grilles: null, piece: true },
+  // Le Recoupement après les pièces (28 déc. 2026, Jules, après /avis-produit) : on confronte les pièces une fois lues
+  // (Recoupement.jsx) ; le Sommaire n'en garde que le compte et les bloquants.
+  { id: "recoupement", titre: "Recoupement", grilles: null },
   // Ce que les pièces ne disent pas (11 nov. 2026, Jules : « un seul onglet Marché ») : locataire, loyer, prix,
   // emplacement, ville, lancés seuls à la création du dossier (analyse/ControlesHorsDocuments.jsx).
   // La fiche du bien de la Pré-analyse, modifiable ici, avant le Marché qui la lit (13 nov. 2026, Jules).
@@ -419,7 +427,7 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
   const autresPieces = useAutres(dossier?.deal_id, { enabled: !!dossier?.deal_id && !apercu });
   const zonesLibres = autresPieces.data?.zones || [];
   const grillesVues = GRILLES_ANALYSE.flatMap((g) => (g.id === "autres" ? zonesLibres.map((z) => ({ id: `libre:${z.id}`, titre: z.titre, grilles: null, piece: true })) : [g]));
-  const [grilleAnalyse, setGrilleAnalyse] = useState(() => { try { const g = localStorage.getItem("klocka_grille_analyse"); return g && !["synthese", "historique", "bien", "notes"].includes(g) ? g : "data_room"; } catch { return "data_room"; } });
+  const [grilleAnalyse, setGrilleAnalyse] = useState(() => { try { const g = new URLSearchParams(window.location.search).get("partie") || localStorage.getItem("klocka_grille_analyse"); return g && !["synthese", "historique", "bien", "notes"].includes(g) ? g : "data_room"; } catch { return "data_room"; } });
   // Un onglet de tableaux des pièces (Bail, Diagnostics…) : chaque tableau porte son nom, l'onglet n'a pas de titre.
   const ongletDeTableaux = !!GRILLES_ANALYSE.find((g) => g.id === grilleAnalyse)?.parPiece;
   // La Data Room n'est plus une étape du menu (29 oct. 2026, Jules) : c'est le premier onglet de l'Analyse. Ce qui
@@ -437,7 +445,7 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
   const analysePieces = useAnalysePieces(dossier?.deal_id, { enabled: !apercu });
   // Seuls les onglets des pièces comptent leurs cases à voir (29 oct. 2026) : Marché et Simulateur ne lisent plus
   // le compte de l'ancienne Synthèse, que plus rien n'affiche.
-  const reste = (id) => (GRILLES_ANALYSE.find((g) => g.id === id)?.parPiece ? analysePieces.data?.a_voir?.[id] || 0 : 0);
+  const reste = (id) => (GRILLES_ANALYSE.find((g) => g.id === id)?.parPiece || id === "recoupement" ? analysePieces.data?.a_voir?.[id] || 0 : 0);
   // La pastille de l'onglet Marché : un signal, un résultat arrivé depuis la dernière visite, ou des outils qui tournent.
   const outilsDossier = useOutilsDossier(apercu ? null : dossier?.deal_id, 0);
   const pastille = pastilleMarche(outilsDossier.data, dossier?.deal_id ? lireVu(dossier.deal_id) : null);
@@ -735,7 +743,9 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
       <RechercheDossiers />
       {/* Réglages des tableaux à la place de « Valider le bail », « Valider les quittances »… (16 déc. 2026, Jules) : l'ordre
           des colonnes, celles qu'on masque, le style du tableau, la densité. */}
-      {partiePiece && <ReglagesAnalyse />}
+      {/* Partout où il y a des tableaux (28 déc. 2026, Jules : « mettre le truc Réglages partout ») : pièces, autres pièces,
+          Sommaire ; et dans Bien et contexte et la Pré-analyse ci-dessous. Un seul réglage pour tous. */}
+      {(partiePiece || grilleAnalyse.startsWith("libre:") || grilleAnalyse === "sommaire" || grilleAnalyse === "recoupement") && vue === "analyse" && <ReglagesAnalyse />}
       <BoutonMicro />
       <BoutonNotes />
     </>
@@ -743,6 +753,7 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
     // Sans icône (6 déc. 2026, Jules : « enlève l'icône de Voir la fiche et de Calculatrice ») ; dans Bien et contexte aussi,
     // dans la barre du haut au lieu de la page, du même dessin (même jour : « à gauche des flèches retour et avancer »).
     <>
+      <ReglagesAnalyse />
       {boutonFicheSource(dossier) && (
         <button type="button" onClick={() => outilPreanalyse("fiche")} className="k-btn k-btn--verre !px-4 !text-[14px] !font-medium">
           Voir la fiche
@@ -966,10 +977,19 @@ export default function WorkflowDeal({ dossier, onAnalyse = undefined, onSaisie,
             {/* Géorisques sur l'adresse du bien, dans les diagnostics (26 nov. 2026, Jules). */}
             {grilleAnalyse === "diagnostics" && adresseDuDossier(dossier) && <div className="mt-6 max-w-[520px]"><ApercuGeorisques adresse={adresseDuDossier(dossier)} /></div>}
             {/* La section Vendeur est retirée de l'Analyse (30 oct. 2026, Jules). */}
+            {grilleAnalyse === "sommaire" && <Sommaire dossier={dossier} apercu={apercu} onAller={setGrilleAnalyse} />}
+            {grilleAnalyse === "recoupement" && <Recoupement dossier={dossier} apercu={apercu} />}
             {grilleAnalyse === "data_room" && <DepotsDossier dossier={dossier} apercu={apercu} onRefresh={onRefresh} />}
             {grilleAnalyse.startsWith("libre:") && <AutresPieces key={grilleAnalyse} dossier={dossier} zone={grilleAnalyse.slice(6)} apercu={apercu} />}
             {/* L'ancien Marché (adresse, verdict de prix, journal des lectures) cède la place aux outils (11 nov. 2026). */}
             {grilleAnalyse === "fiche" && <FicheAnalyse dossier={dossier} onSaisie={onSaisie} onRefresh={onRefresh} enCours={enCours} apercu={apercu} />}
+            {/* Note de l'analyste et Sources en tête du Marché, comme les Diagnostics (28 déc. 2026, Jules) : la source est la fiche
+                du bien, que les outils du marché lisent. */}
+            {grilleAnalyse === "marche" && dossier?.deal_id && !apercu && (
+              <NoteDeLaPartie dossier={dossier} partie="marche"
+                pieces={(analysePieces.data?.emplacements || []).filter((e) => e.id === "fiche").flatMap((e) => e.documents).map((d) => ({ id: d.id, nom: d.nom, titre: d.titre, url: d.url, mime: d.mime }))}
+                videSources="Pas de fiche du bien dans la Data Room" />
+            )}
             {grilleAnalyse === "marche" && dossier?.deal_id && <MarcheAnalyse dealId={dossier.deal_id} index={0} apercu={apercu} />}
             {grilleAnalyse === "presse" && dossier?.deal_id && <PresseDossier dealId={dossier.deal_id} apercu={apercu} />}
             {/* L'onglet Historique retiré (29 oct. 2026, Jules). */}

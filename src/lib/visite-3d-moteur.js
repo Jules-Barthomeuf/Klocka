@@ -93,7 +93,10 @@ export function creerVisite(canvas, V, base, { onMessage = () => {}, onPiece = (
       const j = JSON.parse(await (await lire(`m/${nom}.json`, (n) => mode === "m" && onMessage(`Maquette, ${mo(n)}`))).text());
       const g = new THREE.Group();
       const D = (k, T) => new T(Uint8Array.from(atob(j[k]), (c) => c.charCodeAt(0)).buffer);
-      const pos = (k) => new THREE.BufferAttribute(Float32Array.from(D(k, Uint16Array), (x) => x / 2000 - 10), 3);
+      // Positions sur 16 bits : x / e - o ; Nancy (2 000 et 10, une trentaine de mètres) par défaut, les grandes surfaces
+      // du fabricant (scripts/visite-3d/fabriquer.py) donnent leur échelle.
+      const e = j.e || 2000, o = j.o ?? 10;
+      const pos = (k) => new THREE.BufferAttribute(Float32Array.from(D(k, Uint16Array), (x) => x / e - o), 3);
       const s1 = new THREE.BufferGeometry();
       s1.setAttribute("position", pos("p"));
       s1.setAttribute("uv", new THREE.BufferAttribute(D("u", Uint16Array), 2, true));

@@ -1,5 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+
+// Une base jetable : sans elle, chaque npm test laissait deux projets « Murs essai brief » dans la vraie base
+// (retirés le 28 déc. 2026 à la demande de Jules).
+process.env.KLOCKA_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'klocka-brief-'));
 
 test('les points à préparer : budget dépassé, crainte, avis réservé sur un autre projet', async () => {
   const { pointsAPreparer } = await import('./brief-presentation.js');

@@ -6,11 +6,11 @@ Ce fichier existe pour qu'une session de travail connaisse l'usage réel avant d
 
 ## Qui travaille
 
-8 personnes, 5 099 pages ouvertes, 0 demandes à l'assistant, 5 actions exécutées.
+8 personnes, 5 102 pages ouvertes, 0 demandes à l'assistant, 5 actions exécutées.
 
 | Personne | Pages | IA | Actions | Vu le |
 | --- | ---: | ---: | ---: | --- |
-| jules.b@klocka.immo (équipe) | 3 955 | 0 | 3 | 28/12/2026 |
+| jules.b@klocka.immo (équipe) | 3 958 | 0 | 3 | 28/12/2026 |
 | admin@klocka.local (équipe) | 426 | 0 | 2 | 23/12/2026 |
 | admin.stress@test.local (équipe) | 391 | 0 | 0 | 19/12/2026 |
 | jules.btmf@gmail.com (équipe) | 143 | 0 | 0 | 19/12/2026 |
@@ -25,9 +25,9 @@ L'ordre est celui de l'usage, pas celui du menu. Une page en tête mérite le so
 
 - **Analyse** — 1 501 (29 %)
 - **DashboardEquipe** — 810 (16 %)
-- **Dashboard** — 478 (9 %)
-- **AdminProjets** — 454 (9 %)
-- **Prospection** — 291 (6 %)
+- **Dashboard** — 479 (9 %)
+- **AdminProjets** — 455 (9 %)
+- **Prospection** — 290 (6 %)
 - **Relances** — 224 (4 %)
 - **CrmTwenty** — 223 (4 %)
 - **SimulateurRentabilite** — 176 (3 %)
@@ -39,7 +39,7 @@ L'ordre est celui de l'usage, pas celui du menu. Une page en tête mérite le so
 
 ## Ce que l'IA coûte
 
-7,81 € sur la période, 1 405 appels, 4 221 k jetons. 12 % part en tâche de fond, sans que personne clique. 46 % des jetons d'entrée sont servis par le cache, à un dixième du prix.
+7,81 € sur la période, 1 404 appels, 4 221 k jetons. 12 % part en tâche de fond, sans que personne clique. 46 % des jetons d'entrée sont servis par le cache, à un dixième du prix.
 
 | Geste | Prix courant | Volume | Total | Durée |
 | --- | ---: | ---: | ---: | ---: |
@@ -52,7 +52,7 @@ L'ordre est celui de l'usage, pas celui du menu. Une page en tête mérite le so
 | Chercher la page web de la personne appelée | 0,02 € par personne | 11 | 0,23 € | 5 s |
 | Ranger une note sur les fiches | 0,02 € par note | 11 | 0,20 € | 3 s |
 | Lire un appel et proposer la suite | 0,0001 € par appel | 60 | 0,17 € | 3 s |
-| Résumer une agence avant l'appel | 0,0012 € par agence | 132 | 0,13 € | 7 s |
+| Résumer une agence avant l'appel | 0,0012 € par agence | 131 | 0,13 € | 7 s |
 | Le client simulé d'un essai de visio | 0,0038 € par réplique | 18 | 0,13 € | 5 s |
 | Préparer la fiche de sortie d'une visio | 0,05 € par visio | 3 | 0,13 € | 24 s |
 

@@ -4,12 +4,11 @@ import { EN_APERCU } from "@/lib/apercu";
 import { base44 } from "@/api/base44Client";
 import { nf, useSecteurProjet } from "./SecteurChiffres";
 import { trouverVille, REFERENCES_FR } from "@/data/villes";
-import { EnTeteOnglet } from "./Cartes";
 import { GridPatternCardBody } from "@/components/ui/card-with-grid-ellipsis-pattern";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import CarteTransactions from "@/components/marche/CarteTransactions";
 import { BlocEmplacement, BlocVille } from "@/components/outils/MarcheAffine";
-import { Bloc, ValeurEditable, ValeurForcee, blocMasque, forcee, nombreForce, useEdition } from "./EditionEnPlace";
+import { Bloc, ValeurEditable, ValeurForcee, forcee, nombreForce, useEdition } from "./EditionEnPlace";
 
 // L'onglet Marché (maquette « Projet Detail 1b ») : trois cartes (habitants,
 // revenus, prix résidentiel), puis deux : la courbe du résidentiel, et le
@@ -74,25 +73,26 @@ const signe = (v) => (v < 0 ? "ardoise" : "menthe");
  */
 // Toutes sans points, au style de l'Évolution du prix résidentiel (15 déc. 2026, Jules : « enlève les points et mets le
 // même style que la card Évolution du prix résidentiel »).
-function CarteMarche({ id, titre, grille = false, className = "", children }) {
+function CarteMarche({ id, titre, libelle = null, grille = false, className = "", children }) {
   return (
     <Bloc id={id} titre={titre} className={`min-w-0 ${className}`}>
-      {/* La carte en verre des autres onglets (.k-carte, 13 nov. 2026), sans sa grille de points. */}
-      <div className={`k-carte flex h-full min-w-0 flex-col p-3 ${grille ? "" : "sans-grille"}`}>
-        <GridPatternCardBody>{children}</GridPatternCardBody>
+      {/* Le nom de la carte (`libelle`, sinon `titre`) est posé dehors, en haut à gauche (29 déc. 2026, Jules). */}
+      <div className="flex h-full min-w-0 flex-col gap-2.5">
+        <span className="min-w-0 truncate px-1 text-[16px] font-medium text-encre">{libelle ?? titre}</span>
+        {/* La carte en verre des autres onglets (.k-carte, 13 nov. 2026), sans sa grille de points. */}
+        {/* Plus compacte (29 déc. 2026, Jules : « grandes pour rien ») : une seule marge de 16 px, au lieu de 12 + 24. */}
+        <div className={`k-carte flex min-w-0 flex-1 flex-col ${grille ? "" : "sans-grille"}`}>
+          <GridPatternCardBody className="p-4 md:p-4">{children}</GridPatternCardBody>
+        </div>
       </div>
     </Bloc>
   );
 }
 
 /** L'en-tête d'une carte : le libellé à gauche, la précision à droite, un filet dessous. */
-function EnTeteCarte({ libelle, precision = null }) {
-  return (
-    <div className="mb-5 flex items-center justify-between gap-3">
-      <span className="min-w-0 truncate text-[16px] font-medium text-encre">{libelle}</span>
-      {precision && <span className="flex-none text-[12.5px] text-ardoise">{precision}</span>}
-    </div>
-  );
+function EnTeteCarte({ precision = null }) {
+  if (!precision) return null;
+  return <div className="mb-2.5 text-[12.5px] text-ardoise">{precision}</div>;
 }
 
 /** Une pastille : un point de couleur et un texte court. */
@@ -106,7 +106,7 @@ function Pastille({ ton = "ardoise", children }) {
 }
 
 /** Le grand chiffre d'une carte, avec son unité en petit. */
-function Grand({ children, unite = null, taille = "text-[34px] max-md:text-[28px]", teinte = "text-encre" }) {
+function Grand({ children, unite = null, taille = "text-[28px] max-md:text-[24px]", teinte = "text-encre" }) {
   return (
     <div className="flex items-baseline gap-1.5" style={CHIFFRES}>
       <span className={`${taille} leading-[1.1] tracking-[-0.02em] whitespace-nowrap ${teinte}`}>{children}</span>
@@ -136,9 +136,9 @@ function Comparaison({ libelle, valeur, part, accent = false }) {
 function Habitants({ habitants, agglomeration, contexte }) {
   return (
     <CarteMarche id="marche-habitants" titre="Habitants" className="flex-[1_1_260px]">
-      <EnTeteCarte libelle="Habitants" precision={agglomeration ? "agglomération" : null} />
+      <EnTeteCarte precision={agglomeration ? "agglomération" : null} />
       <Grand><ValeurEditable champ="ville_habitants_agglo">{habitants > 0 ? nf.format(habitants) : "—"}</ValeurEditable></Grand>
-      {contexte && <div className="mt-auto pt-8"><Pastille ton="menthe"><ValeurForcee cle="marche_contexte" type="text">{contexte}</ValeurForcee></Pastille></div>}
+      {contexte && <div className="mt-auto pt-4"><Pastille ton="menthe"><ValeurForcee cle="marche_contexte" type="text">{contexte}</ValeurForcee></Pastille></div>}
     </CarteMarche>
   );
 }
@@ -152,9 +152,9 @@ function Revenus({ revenu, nomVille, reference }) {
   return (
     <CarteMarche id="marche-revenus" titre="Revenus" className="flex-[1_1_300px]">
       {/* L'écart se force aussi (14 oct. 2026, Jules : « chaque chiffre modifiable »). */}
-      <EnTeteCarte libelle="Revenus" precision={<><ValeurForcee cle="revenu_ecart" type="text">{forcee(vf, "revenu_ecart") || (ecart != null ? pourcent(ecart) : "—")}</ValeurForcee> vs. France</>} />
+      <EnTeteCarte precision={<><ValeurForcee cle="revenu_ecart" type="text">{forcee(vf, "revenu_ecart") || (ecart != null ? pourcent(ecart) : "—")}</ValeurForcee> vs. France</>} />
       <Grand>{revenu > 0 ? "≈" : ""}<ValeurEditable champ="ville_revenu_median">{revenu > 0 ? `${nf.format(arrondi)} €` : "—"}</ValeurEditable></Grand>
-      <div className="mt-6 flex flex-col gap-4">
+      <div className="mt-4 flex flex-col gap-3">
         <Comparaison libelle={<ValeurEditable champ="ville_secteur_champ1" type="text">{nomVille || "Ville"}</ValeurEditable>} valeur={<ValeurEditable champ="ville_revenu_median">{revenu > 0 ? `${nf.format(arrondi)} €` : "—"}</ValeurEditable>} part={revenu / plafond} accent />
         <Comparaison libelle="France" valeur={<ValeurForcee cle="revenu_france">{`${nf.format(reference)} €`}</ValeurForcee>} part={reference / plafond} />
       </div>
@@ -167,10 +167,10 @@ function PrixResidentiel({ prix, evo1, evo5, zone = false }) {
   const ch = (dossier, cle) => (zone ? `residentiel_zone.${cle}` : dossier);
   return (
     <CarteMarche id="marche-residentiel" titre="Prix résidentiel" className="flex-[1_1_260px]">
-      <EnTeteCarte libelle="Prix résidentiel" precision="secteur" />
+      <EnTeteCarte precision="secteur" />
       <Grand unite={prix > 0 ? "€/m²" : undefined}><ValeurEditable champ={ch("marche_rue_prix_m2", "prix_m2")}>{prix > 0 ? nf.format(prix) : "—"}</ValeurEditable></Grand>
       {(evo1 != null || evo5 != null) && (
-        <div className="mt-auto flex flex-wrap gap-2 pt-8">
+        <div className="mt-auto flex flex-wrap gap-2 pt-4">
           {evo1 != null && <Pastille ton={signe(evo1)}><ValeurEditable champ={ch("marche_evolution_1an", "evo1")}>{pourcent(evo1)}</ValeurEditable> sur 1 an</Pastille>}
           {evo5 != null && <Pastille ton={signe(evo5)}><ValeurEditable champ={ch("marche_evolution_5ans", "evo5")}>{pourcent(evo5)}</ValeurEditable> sur 5 ans</Pastille>}
         </div>
@@ -268,8 +268,11 @@ function Evolution({ serie, nom, projetId = null }) {
   };
   return (
     <CarteMarche id="marche-evolution" titre="Évolution du prix résidentiel" grille={false} className="flex-[2_1_520px]">
-      <EnTeteCarte libelle="Évolution du prix résidentiel" precision={<ZoneResidentiel nom={nom} periode={`${premier.annee} – ${dernier.annee}`} projetId={projetId} />} />
-      <div className="text-[13px] text-ardoise">Prix au m², {montre.annee}</div>
+      {/* La zone et la période à droite, sur la ligne de « Prix au m² » (29 déc. 2026, Jules). */}
+      <div className="flex items-baseline justify-between gap-3 text-[13px] text-ardoise">
+        <span>Prix au m², {montre.annee}</span>
+        <span className="min-w-0 text-right text-[12.5px]"><ZoneResidentiel nom={nom} periode={`${premier.annee} – ${dernier.annee}`} projetId={projetId} /></span>
+      </div>
       <div className="mt-1 flex flex-wrap items-baseline gap-x-3">
         <span className="k-nombre" style={{ fontSize: 26 }}>
           <ChiffreDoux valeur={montre.prix} format={(n) => nf.format(Math.round(n))} />
@@ -281,7 +284,7 @@ function Evolution({ serie, nom, projetId = null }) {
           </span>
         )}
       </div>
-      <div className="relative mt-4 h-[220px] cursor-crosshair max-md:h-[180px]" onMouseMove={suivre} onMouseLeave={() => setSurvol(null)}>
+      <div className="relative mt-3 h-[180px] cursor-crosshair max-md:h-[150px]" onMouseMove={suivre} onMouseLeave={() => setSurvol(null)}>
         <svg viewBox={`0 0 ${L} ${H}`} preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible" aria-hidden="true">
           <defs>
             <linearGradient id="kEvolutionResidentielAire" x1="0" y1="0" x2="0" y2="1">
@@ -310,7 +313,7 @@ function Evolution({ serie, nom, projetId = null }) {
           <span key={p.annee} className={`absolute -translate-x-1/2 whitespace-nowrap transition-colors ${survol === k ? "text-encre" : ""}`} style={{ left: `${(pts[k][0] / L) * 100}%` }}>{p.annee}</span>
         ))}
       </div>
-      <span className="mt-5 border-t border-trait pt-3.5 text-[12px] leading-[1.5] text-ardoise">Courbe reconstituée à partir du prix d'aujourd'hui et de ses évolutions sur 1 et 5 ans (Le Figaro Immobilier).</span>
+      {/* Plus de ligne « Courbe reconstituée… » en bas (29 déc. 2026, Jules : « enlève toute cette ligne en bas »). */}
     </CarteMarche>
   );
 }
@@ -329,30 +332,24 @@ function Commercial({ loyerAutour, loyerProjet, nom, equimmox = null, enEdition 
     : <ValeurForcee cle={`commercial_${c.cle}_projet`}>{texte}</ValeurForcee>);
   const plafond = Math.max(c.autour, c.projet) || 1;
   const ecart = c.autour > 0 && c.projet > 0 ? ((c.projet / c.autour) - 1) * 100 : null;
-  const difference = c.autour > 0 && c.projet > 0 ? Math.round(c.autour - c.projet) : null;
   const valeur = (v) => (v > 0 ? `${nf.format(Math.round(v))} ${c.unite}` : "—");
   return (
-    <CarteMarche id="marche-commercial" titre="Commercial" className="flex-[1_1_300px]">
-      <EnTeteCarte libelle={<>Commercial{nom ? <> · <ValeurForcee cle="commercial_rue" type="text">{nom}</ValeurForcee></> : ""}</>} precision={c.precision} />
+    <CarteMarche id="marche-commercial" titre="Commercial" className="flex-[1_1_300px]"
+      libelle={<>Commercial{nom ? <> · <ValeurForcee cle="commercial_rue" type="text">{nom}</ValeurForcee></> : ""}</>}>
+      <EnTeteCarte precision={c.precision} />
       {ecart != null && (
-        <div className="mb-6 flex flex-col gap-1.5">
+        <div className="mb-4 flex flex-col gap-1">
           <span className="text-[13px] text-ardoise">Écart avec le marché</span>
-          <Grand taille="text-[48px] max-md:text-[38px]" teinte="text-menthe"><ValeurForcee cle="commercial_ecart" type="text">{forcee(vf, "commercial_ecart") || pourcent(ecart, 0)}</ValeurForcee></Grand>
+          <Grand taille="text-[36px] max-md:text-[30px]" teinte="text-menthe"><ValeurForcee cle="commercial_ecart" type="text">{forcee(vf, "commercial_ecart") || pourcent(ecart, 0)}</ValeurForcee></Grand>
         </div>
       )}
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-3">
         <Comparaison libelle="Autour" valeur={forcer("autour", valeur(c.autour))} part={c.autour / plafond} />
         <Comparaison libelle="Le projet" valeur={forcer("projet", valeur(c.projet))} part={c.projet / plafond} accent />
       </div>
-      {difference != null && difference !== 0 && (
-        <div className="mt-auto pt-8">
-          <div className="border-t border-trait pt-4 text-[13px] text-craie" style={CHIFFRES}>
-            <ValeurForcee cle="commercial_difference" type="text">{forcee(vf, "commercial_difference") || `${nf.format(Math.abs(difference))} ${c.unite} ${difference > 0 ? "sous le" : "au-dessus du"} loyer autour`}</ValeurForcee>
-          </div>
-        </div>
-      )}
+      {/* Plus de ligne « … sous le loyer autour » en bas (29 déc. 2026, Jules : « enlève toute cette ligne en bas »). */}
       {equimmox && (
-        <span className={`${difference != null && difference !== 0 ? "mt-3" : "mt-auto pt-6"} text-[12px] leading-[1.5] text-ardoise`}>
+        <span className={`mt-auto pt-4 text-[12px] leading-[1.5] text-ardoise`}>
           {equimmox.loyer_source === "Data-B"
             ? `Estimation Data-B ${equimmox.maille === "rue" ? "de la rue" : equimmox.maille === "ville" ? "de la ville" : "du quartier"}, tous locaux confondus : Equimmox n'a pas constaté de bail comparable à 500 m.`
             : equimmox.du_marche
@@ -372,16 +369,16 @@ function Commercial({ loyerAutour, loyerProjet, nom, equimmox = null, enEdition 
  */
 function Emplacement({ e, transactions = null }) {
   const edition = useEdition();
-  // Une partie masquée ne se voit que dans l'éditeur ; pour le client, elle ne laisse pas de case vide.
-  const masque = (id) => !edition?.onChamp && blocMasque(edition, id);
+  const vf = edition?.valeurs;
   const pts = Object.fromEntries(e.points.map((p) => [p.cle, p]));
   const le = e.le ? new Date(e.le).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : null;
+  // La phrase de tête se corrige au clic (29 déc. 2026, Jules) : ce que l'équipe écrit l'emporte sur la phrase calculée.
+  const rendreVerdict = (texte) => <ValeurForcee cle="emplacement_verdict" type="text">{forcee(vf, "emplacement_verdict") || texte}</ValeurForcee>;
   return (
     <CarteMarche id="marche-emplacement" titre="Emplacement" grille={false} className="w-full">
-      <EnTeteCarte libelle="Emplacement" precision={le ? `lu le ${le}` : null} />
-      <div className="-mx-5 -mb-5 max-md:-mx-4 max-md:-mb-4">
-        <TooltipProvider delayDuration={100}><BlocEmplacement pts={pts} rue={e.rue} transactions={transactions} masque={masque} partie={(id, titre, el) => <Bloc key={id} id={id} titre={titre}>{el}</Bloc>} /></TooltipProvider>
-      </div>
+      {/* « lu le … » pour l'équipe seulement (29 déc. 2026, Jules) : le client n'en a pas besoin. */}
+      <EnTeteCarte precision={edition?.onChamp && le ? `lu le ${le}` : null} />
+      <TooltipProvider delayDuration={100}><BlocEmplacement pts={pts} rue={e.rue} transactions={transactions} rendreVerdict={rendreVerdict} partie={(id, titre, el) => <Bloc key={id} id={id} titre={titre}>{el}</Bloc>} /></TooltipProvider>
     </CarteMarche>
   );
 }
@@ -404,8 +401,8 @@ export function PartieDuDossier({ outil, donnees }) {
   const le = m.le ? new Date(m.le).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : null;
   return (
     <CarteMarche id={`marche-dossier-${outil}`} titre={titre} grille={false} className="w-full">
-      <EnTeteCarte libelle={titre} precision={le ? `lu le ${le}` : null} />
-      <div className="-mx-5 -mb-5 max-md:-mx-4 max-md:-mb-4">
+      <EnTeteCarte precision={le ? `lu le ${le}` : null} />
+      <div>
         <TooltipProvider delayDuration={100}><Dessin pts={pts} /></TooltipProvider>
       </div>
     </CarteMarche>
@@ -451,14 +448,15 @@ export default function MarcheProjet({ project, isPublic = false, loyerM2 = 0, e
   const nomRue = forcee(project, "commercial_rue") || rue?.nom || null;
 
   const contexte = forcee(project, "marche_contexte") || (nomVille ? `Ville · ${nomVille}` : agglomeration && donnees?.agglomeration?.nom ? `Agglomération · ${donnees.agglomeration.nom}` : null);
-  const entete = <EnTeteOnglet titre="Marché" source={prixResidentiel > 0 ? "Source : Le Figaro Immobilier" : null} className="" />;
+  // Plus de titre « Marché » au-dessus des cartes (29 déc. 2026, Jules) : l'onglet le dit déjà. Reste la source, à droite.
+  const entete = prixResidentiel > 0 ? <div className="text-right text-[12px] text-ardoise">Source : Le Figaro Immobilier</div> : null;
 
   // En édition, toutes les cartes restent, vides, pour être remplies au clic :
   // un projet qu'on vient de créer montre sa page, pas un vide.
   const enEdition = !!useEdition()?.onChamp;
   const rienDuTout = !habitants && !revenu && !prixResidentiel && !loyerAutour && !loyerProjet;
   const duDossierLu = !!donnees?.emplacement?.points?.length || !!donnees?.marche?.ville?.points?.length;
-  if (rienDuTout && !enEdition && !duDossierLu) return <div className="mb-5">{entete}</div>;
+  if (rienDuTout && !enEdition && !duDossierLu) return null;
 
   return (
     <div className="flex flex-col gap-4">
@@ -485,7 +483,7 @@ export default function MarcheProjet({ project, isPublic = false, loyerM2 = 0, e
       {!EN_APERCU && !isPublic && project.adresse_complete && !(donnees?.emplacement?.points?.length > 0 && donnees.emplacement.rue?.adresse) && (
         <CarteMarche id="marche-transactions" titre="Transactions autour" grille={false} className="w-full">
           {/* Les ventes de murs pour l'équipe seulement, jamais dans la vue client (24 nov. 2026, Jules). */}
-          <EnTeteCarte libelle="Transactions autour" precision={equipe ? "cessions de fonds et ventes de murs à 500 m" : "cessions de fonds de commerce à 500 m"} />
+          <EnTeteCarte precision={equipe ? "cessions de fonds et ventes de murs à 500 m" : "cessions de fonds de commerce à 500 m"} />
           <CarteTransactions adresse={project.adresse_complete} hauteur={440} avecMurs={equipe} />
         </CarteMarche>
       )}

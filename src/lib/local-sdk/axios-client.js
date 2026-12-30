@@ -4,6 +4,8 @@
 // and mirrors the axios interceptResponses behavior (returns response.data,
 // throws errors carrying { status, data }).
 
+import { reponsePrete } from '../depart.js';
+
 export function createAxiosClient({ baseURL = '', headers = {}, token } = {}) {
   const base = (baseURL || '').replace(/\/$/, '');
   const authHeaders = { ...headers };
@@ -16,7 +18,7 @@ export function createAxiosClient({ baseURL = '', headers = {}, token } = {}) {
       h['Content-Type'] = 'application/json';
       payload = JSON.stringify(body);
     }
-    const resp = await fetch(`${base}${url}`, { method, headers: h, body: payload });
+    const resp = (await reponsePrete(method, `${base}${url}`)) || await fetch(`${base}${url}`, { method, headers: h, body: payload });
     let data = null;
     try {
       data = await resp.json();

@@ -53,8 +53,9 @@ export default function AssembleesGeneralesSection({ project, isAdmin }) {
   };
 
   return (
-    <div className="mt-5 k-carte p-7 max-md:p-5">
-      <div className="flex items-center justify-between mb-4">
+    // Le nom hors de la carte, comme les autres cartes du projet (29 déc. 2026, Jules).
+    <div className="mt-5 flex min-w-0 flex-col gap-2.5">
+      <div className="flex min-h-6 items-center justify-between gap-3 px-1">
         <h3 className="text-[16px] font-medium text-encre mb-0">
           Synthèse des assemblées générales
         </h3>
@@ -70,6 +71,7 @@ export default function AssembleesGeneralesSection({ project, isAdmin }) {
         )}
       </div>
 
+      <div className="k-carte min-w-0 p-4">
       {/* Formulaire d'ajout */}
       {showForm && (
         <div className="mb-6 p-5 bg-surface rounded-md border border-menthe/30 space-y-4">
@@ -211,6 +213,7 @@ export default function AssembleesGeneralesSection({ project, isAdmin }) {
           <p className="text-sm text-ardoise text-center py-6">Aucune assemblée générale enregistrée.</p>
         )
       )}
+      </div>
     </div>
   );
 }

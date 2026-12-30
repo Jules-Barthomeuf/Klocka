@@ -6,6 +6,7 @@
 //   MODELE_3D <dealId> · <en ligne|local> · <n> captures · <titre>   l'équipe demande l'immeuble réaliste d'un dossier
 //   VISITE_3D <projetId> · <en ligne|local> · <n> photos · <titre>    l'équipe demande la visite virtuelle d'un projet
 //   VISITE_3D <projetId> · <en ligne|local> · modification · <titre> · <message>   l'équipe écrit dans le chat de la visite
+//   COPRO_3D <projetId> · <en ligne|local> · <n> photos · <titre>     l'équipe demande l'immeuble 3D de l'onglet Copropriété
 // Usage : node scripts/veille-clone.mjs   (CLONE_SOURCE=http://localhost:3001 pour lire le Feedback local)
 import fs from 'fs';
 import path from 'path';
@@ -80,6 +81,14 @@ for (;;) {
         dites.add(k);
         if (d.type === 'modification') console.log(`VISITE_3D ${d.projet_id} · ${ou} · modification · ${court(d.titre || '', 60)} · ${court(String(d.note || '').replace(/\s+/g, ' '), 160)}`);
         else console.log(`VISITE_3D ${d.projet_id} · ${ou} · ${d.photos.length} photos · ${court(d.titre || '', 80)}`);
+      }
+      // L'immeuble 3D de l'onglet Copropriété (29 déc. 2026, Jules) : ses photos à lui, à part de la visite.
+      const { demandes: copros = [] } = await demander(`${base}/api/clone/copro-3d`).catch(() => ({}));
+      for (const d of copros) {
+        const k = `copro|${ou}|${d.projet_id}|${d.le}`;
+        if (dites.has(k)) continue;
+        dites.add(k);
+        console.log(`COPRO_3D ${d.projet_id} · ${ou} · ${d.photos.length} photos · ${court(d.titre || '', 80)}`);
       }
     }
     const h = heureParis();

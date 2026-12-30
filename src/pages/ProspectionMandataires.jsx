@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ExternalLink } from "lucide-react";
 import { base44 } from "@/api/base44Client";
+import { allerA } from "@/lib/aller";
 import { toast } from "@/components/ui/avis";
 import { TitrePage } from "@/components/mandataire/elements";
 import Chargement from "@/components/ui/Chargement";
@@ -76,7 +77,7 @@ export default function ProspectionMandataires() {
   return (
     <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-6 px-6 pb-28 pt-6 max-md:px-4">
       <TitrePage titre="Mandataires" nombre={liste.length || null}
-        actions={<button type="button" onClick={() => window.location.assign(`${createPageUrl("Prospection")}`)} className="inline-flex h-9 items-center rounded-full px-4 text-[14px] text-craie hover:text-encre" style={{ background: "transparent" }}>Ouvrir la Prospection</button>} />
+        actions={<button type="button" onClick={() => allerA(createPageUrl("Prospection"))} className="inline-flex h-9 items-center rounded-full px-4 text-[14px] text-craie hover:text-encre" style={{ background: "transparent" }}>Ouvrir la Prospection</button>} />
       <p className="m-0 max-w-[70ch] text-[14px] leading-[1.55] text-ardoise">
         Les annonces relevées avec l'extension (mode Mandataires, « Analyser la page » sur une recherche de local commercial ou de murs), regroupées par mandataire, toutes sources confondues. Cochez ceux à appeler, puis « Ajouter à la liste ».
       </p>

@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUp, Loader2 } from "lucide-react";
 import { base44 } from "@/api/base44Client";
+import { prechargerAuSurvol } from "@/lib/precharger";
 import { toast } from "@/components/ui/avis";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ChartColumn, ChevronDown, CircleUser, Coins, Ellipsis, Lightbulb, LogOut, Mail, MapPin, NotebookPen, Settings, ShieldCheck, UserRoundSearch } from "lucide-react";
@@ -277,7 +278,7 @@ export default function MenuProfil({ user, vue = "admin", onDeconnexion = null }
             })}
             {/* Les coûts de l'IA (3 déc. 2026, Jules : « accessible directement sur la carte du profil ») : les super admins seuls. */}
             {user.gere_les_acces && !user.incarne_par && (
-              <button type="button" role="menuitem" onClick={() => aller("CoutsIA", null)} className="k-carte-profil-ligne">{rond(Coins)}Coûts IA</button>
+              <button type="button" role="menuitem" onMouseEnter={() => prechargerAuSurvol("CoutsIA")} onClick={() => aller("CoutsIA", null)} className="k-carte-profil-ligne">{rond(Coins)}Coûts IA</button>
             )}
             {/* « Autre » : Mails, Se connecter en tant que (super admins, hors d'un onglet déjà « en tant que ») et Paramètres
                 (3 déc. 2026, Jules). */}

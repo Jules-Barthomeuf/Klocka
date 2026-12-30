@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useTourOuvert } from "@/components/TourDuJour";
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, XAxis, YAxis } from "recharts";
 import { J } from "@/design/jetons";
 import { createPortal } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -12,11 +11,6 @@ import { createPageUrl } from "@/utils";
 import { ouvrirFiche } from "@/lib/fiche-dossier";
 import { avecGarde } from "@/lib/garde-navigateur";
 import { FicheDossierHote } from "@/components/fiche-dossier/FicheDossier";
-import { VueClients } from "@/pages/PlancheClients";
-import Ruche from "@/components/dashboard/Ruche";
-import CarteCerveau from "@/components/dashboard/CarteCerveau";
-import Statistiques from "@/pages/Statistiques";
-import Agents from "@/pages/Agents";
 import { useUser } from "@/components/providers/UserProvider";
 import TableauTransactions, { ChoixSimple, ETATS_TRANSACTION, ListeTransactions, anneesDe, etatTransaction } from "@/components/suivi/TableauTransactions";
 import FicheTransaction from "@/components/suivi/FicheTransaction";
@@ -28,6 +22,21 @@ import { montant } from "../../server/montants.js";
 import { toast } from "@/components/ui/avis";
 import { TABLEAU } from "@/components/monitoring/DessinSuivi";
 import { planObjectif, semainesJusqua, ROLES as ROLES_OBJECTIF } from "../../server/objectif-calcul.js";
+import { differe } from "@/lib/differe";
+import { auCalme } from "@/lib/precharger";
+import { usePageUtilisable } from "@/lib/page-utilisable";
+
+// Les autres vues du Dashboard et ses graphiques arrivent à part (29 déc. 2026, Jules : « réduis les temps de chargement au
+// maximum ») : l'ensemble les attendait sans les montrer. La vue de l'adresse part avec la page, les autres une fois au calme.
+const vueDemandee = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("vue");
+const enVue = (nom) => ({ urgent: vueDemandee === nom });
+const VueClients = differe(() => import("@/pages/PlancheClients").then((m) => ({ default: m.VueClients })), enVue("clients"));
+const CarteCerveau = differe(() => import("@/components/dashboard/CarteCerveau"), enVue("cerveau"));
+const Ruche = differe(() => import("@/components/dashboard/Ruche"), enVue("ruche"));
+const Statistiques = differe(() => import("@/pages/Statistiques"), enVue("statistiques"));
+const Agents = differe(() => import("@/pages/Agents"), enVue("agents"));
+const GrapheCase = differe(() => import("@/components/dashboard/GrapheCase"));
+const AUTRES_VUES = [VueClients, Statistiques, Agents, Ruche, CarteCerveau];
 
 // Le Dashboard de l'équipe (12 déc. 2026, Jules : « un tableau de bord pour savoir exactement quoi faire et consulter les
 // derniers clients rentrés, leurs visios, leurs chiffres, objectifs » ; refait le même jour après « c'est juste
@@ -110,31 +119,6 @@ function Fenetre({ titre, sous = null, onFermer, large = false, plein = false, n
 
 // Une case peut porter un réglage en haut à droite (`reglage`, 15 déc. 2026 : les flèches de Projets présentés), hors du
 // bouton de la case : un bouton ne se met pas dans un bouton.
-/**
- * Le graphique d'une case, sur sa moitié droite (17 déc. 2026, Jules : « le petit graphique des présentations, plus grand,
- * la moitié de la case, pour les trois ») : l'aire des graphiques du simulateur (courbe lissée à l'accent, dégradé de 22 % à
- * 0), sans axes ni bulle, qui se trace de gauche à droite à l'arrivée. Les jours à venir (null) restent vides.
- */
-// Le trait à l'encre (17 déc. 2026, Jules : « en clair, les lignes blanches ne se voient pas, mets-les noires ») : blanc en
-// sombre, noir en clair, quel que soit l'accent choisi (un accent pastel se perdait sur les cartes blanches).
-function GrapheCase({ points, id }) {
-  const data = points.map((v, i) => ({ i, v }));
-  return (
-    <ResponsiveContainer width="100%" height="100%" className="pointer-events-none">
-      <AreaChart data={data} margin={{ top: 4, right: 0, left: 0, bottom: 2 }}>
-        <defs>
-          <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="rgb(var(--k-encre-rgb))" stopOpacity={0.18} />
-            <stop offset="100%" stopColor="rgb(var(--k-encre-rgb))" stopOpacity={0} />
-          </linearGradient>
-        </defs>
-        <YAxis hide domain={[0, (max) => Math.max(1, max)]} />
-        <Area type="monotone" dataKey="v" stroke="rgb(var(--k-encre-rgb))" strokeWidth={2} fill={`url(#${id})`} connectNulls={false} animationDuration={900} animationEasing="ease-out" />
-      </AreaChart>
-    </ResponsiveContainer>
-  );
-}
-
 /**
  * La bande de chiffres (17 déc. 2026, Jules) : le libellé, le chiffre et sa ligne à gauche ; le graphique sur la moitié
  * droite (`graphe`) ; les flèches des présentations (`reglage`) en haut à droite. Moi / Équipe se choisit une fois pour
@@ -863,6 +847,7 @@ function TetesRuche({ onOuvrir }) {
 }
 
 export default function DashboardEquipe() {
+  useEffect(() => auCalme(() => { for (const v of AUTRES_VUES) v.precharger(); }), []);
   // Le titre au centre, sans ligne dessous (12 déc. 2026, Jules : « mets Dashboard au centre, enlève le truc dessous »).
   // Les vues en pastilles sous le titre (voir VUES) ; `?vue=` garde le choix dans l'adresse.
   const transactions = useTransactions();
@@ -912,6 +897,7 @@ export default function DashboardEquipe() {
   const carteOuverte = ouvertCle ? (transactions.data?.cartes || []).find((c) => `${c.objet}:${c.id}` === ouvertCle) || null : null;
   // Moi : les deals où je suis dans « Suivi par », pour Priorités et le résumé, comme le Kanban.
   const { data: chiffresQui, isFetched: chiffresLus } = useChiffresEquipe();
+  usePageUtilisable(!params.get("vue") && !!transactions.data && !!chiffresQui);
   const cartesQui = qui === "moi" ? sontAMoi(transactions.data?.cartes || [], chiffresQui?.mes_noms) : transactions.data?.cartes || [];
   // À l'arrivée sur Transactions, une fiche déjà ouverte (20 déc. 2026, Jules : « lorsqu'on arrive sur la page, que ce soit
   // ouvert directement ») : le deal le plus pressant parmi les siens, sinon celui de l'équipe. Une fois par arrivée : la

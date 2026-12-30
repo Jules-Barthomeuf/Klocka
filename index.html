@@ -20,9 +20,6 @@
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="https://app.klocka.immo/og-klocka.png" />
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=DM+Sans:opsz,wght@9..40,300..700&family=Montserrat:wght@300;400;500;600;700&family=Figtree:wght@300;400;500&family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono&display=swap" rel="stylesheet">
     <meta charset="UTF-8" />
     <meta name="google-site-verification" content="9OHxqLtEyuCrN6e7E60mbSHaMiB-2iPw64IG7jXfe1c" />
     <meta name="robots" content="noindex, nofollow" />
@@ -30,6 +27,31 @@
     <link rel="icon" type="image/png" sizes="192x192" href="/icones/etoile-192.png?v=3" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>Klocka</title>
+    <!--klocka-depart-->
+    <!-- La session et les réglages demandés avant même le code de l'application (29 déc. 2026, Jules : « réduis les temps de
+         chargement au maximum ») : ils attendaient qu'il soit téléchargé et lu. src/lib/depart.js les rend à qui les demande.
+         Pas dans un onglet qui porte sa propre session ou une présentation : leurs en-têtes partent avec l'application.
+         Le serveur les pose d'ordinaire dans la page même (avecDepart, server/page-html.js) : rien à demander alors. -->
+    <script>
+      (function () {
+        try {
+          var s = window.sessionStorage;
+          if (s.getItem('klocka_fenetre') || s.getItem('klocka_session_fenetre') || s.getItem('klocka_presentation') || /[#&]session=/.test(location.hash)) return;
+          var id = localStorage.getItem('base44_app_id') || 'klocka-local';
+          var pose = {}, balise = document.getElementById('klocka-depart');
+          if (balise) { var d = JSON.parse(balise.textContent); if (Math.abs(Date.now() - d.le) < 30000) pose = d.reponses; }
+          var lire = function (u) {
+            var r = pose[u];
+            if (r) return Promise.resolve(new Response(JSON.stringify(r.corps), { status: r.status, headers: { 'Content-Type': 'application/json' } }));
+            var p = fetch(u, { credentials: 'include' }); p.catch(function () {}); return p;
+          };
+          var moi = '/api/auth/me', reglages = '/api/apps/public/prod/public-settings/by-id/' + id;
+          window.__klockaDepart = {};
+          window.__klockaDepart[moi] = { p: lire(moi), reste: 2 };
+          window.__klockaDepart[reglages] = { p: lire(reglages), reste: 1 };
+        } catch (e) { /* stockage refusé : l'application demande elle-même */ }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

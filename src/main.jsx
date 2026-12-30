@@ -2,6 +2,8 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from '@/App.jsx'
 import { CLE_LOCALE, appliquerPrefs, lirePrefs } from '@/lib/personnalisation'
+import { precharger } from '@/lib/precharger'
+import { pageDeChemin } from '@/lib/adresses'
 import '@/index.css'
 
 // Les préférences avant le premier rendu : pas de clignotement pour qui a
@@ -17,28 +19,11 @@ ReactDOM.createRoot(document.getElementById('root')).render(
   // </React.StrictMode>,
 )
 
-// Chaque page arrive dans son propre fragment, téléchargé à sa première
-// ouverture : c'est ce qui se sent en changeant de menu, surtout sur une
-// connexion lente. Une fois l'application posée et le navigateur au repos, on
-// va chercher les fragments des pages les plus ouvertes. Ce sont les mêmes
-// imports que ceux des routes : le navigateur ne télécharge chaque fragment
-// qu'une fois, et le clic n'attend plus rien.
-const PAGES_A_PRECHAUFFER = [
-  () => import('@/pages/Dashboard'),
-  () => import('@/pages/AdminProjets'),
-  () => import('@/pages/Analyse'),
-  () => import('@/pages/ALX'),
-  () => import('@/pages/SimulateurRentabilite'),
-  () => import('@/pages/AdminClients'),
-  () => import('@/pages/AdminUtilisateurs'),
-  () => import('@/pages/AdminSuggestions'),
-  () => import('@/pages/MesProjets'),
-];
-if (navigator.connection?.saveData !== true) {
-  const prechauffer = () => { for (const charger of PAGES_A_PRECHAUFFER) charger().catch(() => {}); };
-  if ('requestIdleCallback' in window) window.requestIdleCallback(prechauffer, { timeout: 5000 });
-  else setTimeout(prechauffer, 2500);
-}
+// La page demandée part tout de suite (29 déc. 2026, Jules : « réduis les temps de chargement au maximum ») : son fragment
+// attendait que la session soit vérifiée. À la racine, c'est la page d'ouverture choisie dans Personnalisation.
+// Les autres pages se préchargent plus tard, une fois celle-ci affichée (prechargerEnFond, src/lib/precharger.js) :
+// neuf d'entre elles partaient d'ici au premier temps mort, donc pendant l'ouverture, et la ralentissaient.
+precharger(pageDeChemin(window.location.pathname) || lirePrefs().accueil || 'Home');
 
 // Un déploiement remplace les fragments de l'application, chacun nommé par une
 // empreinte. Un onglet resté ouvert garde l'ancienne liste et demande un

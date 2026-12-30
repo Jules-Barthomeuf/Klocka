@@ -7,6 +7,7 @@ import TexteEnPlace from "@/components/ui/texte-en-place";
 import { CadreEpingle } from "@/components/dashboard/CadreEpingle";
 import { toast } from "@/components/ui/avis";
 import { base44 } from "@/api/base44Client";
+import { allerA } from "@/lib/aller";
 import { ICONE_ACTION } from "@/components/fiche-dossier/ActionApercu";
 import { useNavigate } from "react-router-dom";
 import { ouvrirCompteRendu } from "@/lib/compte-rendu-transfert";
@@ -192,7 +193,7 @@ export default function ListeAFaire() {
     if (a.genre === "transfert") { ouvrirCompteRendu(a.cr, navigate, a.conversation_id).then(() => refetch()); return; }
     if (a.genre === "notification") {
       base44.request("POST", `/api/notifications/${encodeURIComponent(a.notification)}/lue`).catch(() => {}).then(() => refetch());
-      if (a.lien) { if (/^https?:/.test(a.lien)) window.location.assign(a.lien); else navigate(a.lien); }
+      if (a.lien) { if (/^https?:/.test(a.lien)) allerA(a.lien); else navigate(a.lien); }
       return;
     }
     window.dispatchEvent(new CustomEvent("klocka:reprendre-action", { detail: { action: a } }));

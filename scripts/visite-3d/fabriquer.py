@@ -52,6 +52,13 @@ def mat(cle, couleur, rugosite=0.6, metal=0.0, emission=0.0, verre=False, matier
         b.inputs['Roughness'].default_value = 0.02
         b.inputs['IOR'].default_value = 1.45
         b.inputs['Base Color'].default_value = (0.92, 0.95, 0.96, 1)
+        # Une vitre mince : ce qui est derrière passe tout droit (le soleil aussi), avec un reflet selon l'angle. Bien moins
+        # de bruit et de calcul qu'un vrai bloc de verre.
+        tr = N.new('ShaderNodeBsdfTransparent'); tr.inputs[0].default_value = (0.93, 0.96, 0.96, 1)
+        gl = N.new('ShaderNodeBsdfGlossy'); gl.inputs['Roughness'].default_value = 0.02
+        fr = N.new('ShaderNodeLayerWeight'); fr.inputs['Blend'].default_value = 0.12
+        mx = N.new('ShaderNodeMixShader'); L.new(fr.outputs['Fresnel'], mx.inputs[0]); L.new(tr.outputs[0], mx.inputs[1]); L.new(gl.outputs[0], mx.inputs[2])
+        L.new(mx.outputs[0], N['Material Output'].inputs['Surface'])
     coord = None
     def tc():
         nonlocal coord
@@ -107,9 +114,10 @@ COLL = None
 # Toute la géométrie s'accumule par (matière, groupe) puis devient un objet par paire à la fin (fusionner) : quelques
 # dizaines d'objets au lieu de milliers, la scène se prépare en une fraction du temps à chaque rendu.
 BUF = {}
-def objet(nom, verts, faces, m, groupe='decor'):
-    b = BUF.setdefault((m.name, groupe), {'m': m, 'v': [], 'f': []})
+def objet(nom, verts, faces, m, groupe='decor', uvs=None):
+    b = BUF.setdefault((m.name, groupe), {'m': m, 'v': [], 'f': [], 'uv': []})
     k = len(b['v'])
+    for i, f in enumerate(faces): b['uv'].extend(uvs[i] if uvs else ((0.0, 0.0),) * len(f))
     b['v'].extend(tuple(v) for v in verts)
     b['f'].extend(tuple(i + k for i in f) for f in faces)
 
@@ -117,6 +125,8 @@ def fusionner():
     for (nm, groupe), b in BUF.items():
         me = bpy.data.meshes.new(nm)
         me.from_pydata(b['v'], [], b['f'])
+        couche = me.uv_layers.new(name='uv')
+        couche.data.foreach_set('uv', [x for q in b['uv'] for x in q])
         me.update()
         o = bpy.data.objects.new(nm, me)
         o.data.materials.append(b['m'])
@@ -364,8 +374,10 @@ def scene():
     cy.samples = 48 if BROUILLON else int(OPT.get('echantillons') or F.get('rendu', {}).get('echantillons', 256))
     cy.use_adaptive_sampling = True; cy.adaptive_threshold = 0.04 if BROUILLON else 0.02
     cy.use_denoising = True
-    try: cy.denoiser = 'OPENIMAGEDENOISE'
-    except Exception: pass
+    # Débruitage sur le processeur graphique et image rendue par tuiles : un Mac de 8 Go ne tient pas le reste en mémoire.
+    for k, v in (('denoiser', 'OPENIMAGEDENOISE'), ('denoising_use_gpu', True), ('denoising_prefilter', 'FAST'), ('use_auto_tile', True), ('tile_size', 1024)):
+        try: setattr(cy, k, v)
+        except Exception: pass
     cy.max_bounces = 6; cy.diffuse_bounces = 3; cy.glossy_bounces = 3; cy.transmission_bounces = 6; cy.transparent_max_bounces = 8
     cy.sample_clamp_indirect = 6.0
     try: cy.use_light_tree = True
@@ -376,13 +388,36 @@ def scene():
     sc.view_settings.exposure = float(F.get('rendu', {}).get('exposition', 0.0))
     w = bpy.data.worlds.new('monde'); sc.world = w; w.use_nodes = True
     bg = w.node_tree.nodes['Background']
+    if F.get('nuages'):
+        # un ciel bleu dégradé et des nuages, sans image
+        N, L = w.node_tree.nodes, w.node_tree.links
+        tc = N.new('ShaderNodeTexCoord'); mp = N.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (1, 1, 2.6)
+        no = N.new('ShaderNodeTexNoise'); no.inputs['Scale'].default_value = 2.3; no.inputs['Detail'].default_value = 9; no.inputs['Roughness'].default_value = 0.58
+        L.new(tc.outputs['Generated'], mp.inputs[0]); L.new(mp.outputs[0], no.inputs['Vector'])
+        cr = N.new('ShaderNodeValToRGB'); cr.color_ramp.elements[0].position = 0.44; cr.color_ramp.elements[1].position = 0.68
+        cr.color_ramp.elements[0].color = (0, 0, 0, 1); cr.color_ramp.elements[1].color = (0.9, 0.9, 0.9, 1); L.new(no.outputs['Fac'], cr.inputs[0])
+        sx = N.new('ShaderNodeSeparateXYZ'); L.new(tc.outputs['Generated'], sx.inputs[0])
+        bl = N.new('ShaderNodeValToRGB'); bl.color_ramp.elements[0].color = rgb('#cfe0ee'); bl.color_ramp.elements[1].color = rgb('#5f97d0'); bl.color_ramp.elements[1].position = 0.7
+        L.new(sx.outputs[2], bl.inputs[0])
+        mi = N.new('ShaderNodeMix'); mi.data_type = 'RGBA'; L.new(cr.outputs[0], mi.inputs[0]); L.new(bl.outputs[0], mi.inputs[6]); mi.inputs[7].default_value = (0.95, 0.96, 0.98, 1)
+        L.new(mi.outputs[2], bg.inputs['Color'])
+    so = F.get('soleil')
+    if so:
+        ld = bpy.data.lights.new('soleil', 'SUN'); ld.energy = so.get('force', 3.0); ld.angle = math.radians(1.5); ld.color = (1, 0.95, 0.87)
+        o = bpy.data.objects.new('soleil', ld); v = Vector(so['vers']).normalized(); o.rotation_euler = v.to_track_quat('Z', 'Y').to_euler(); COLL.objects.link(o)
     bg.inputs['Color'].default_value = rgb(F.get('ciel', '#bcd3ea')); bg.inputs['Strength'].default_value = float(F.get('rendu', {}).get('ciel_force', 0.7))
     return sc
 
 def construire():
     rnd = random.Random(F.get('graine', 7))
     verre = mat('vitre', '#ffffff', verre=True)
+    if F.get('decor'):
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.dont_write_bytecode = True
+        import atelier
+        atelier.ouvrir(globals(), os.path.join(os.path.dirname(os.path.abspath(FICHE)), 'images'))
+        for d in F['decor']: atelier.poser(d)
     for i, niv in enumerate(F['niveaux']):
+        if niv.get('exterieur'): continue  # un niveau qui n'existe que dans la maquette : l'immeuble vu du dehors
         z0 = niv.get('sol', 0.0); h = niv.get('hauteur', 3.0)
         contour = niv['contour']
         s = niv.get('sol_matiere', {}) or {}
@@ -395,6 +430,7 @@ def construire():
         # un plafond pour tout le niveau, ou plusieurs (une partie basse et une halle haute) : {forme, hauteur, type…}
         plafonds = niv.get('plafonds') or [{**pf, 'forme': contour, 'hauteur': h}]
         for pz in plafonds:
+            if pz.get('sans'): continue  # la charpente de l'atelier porte le toit
             polygone('plafond%d' % i, pz['forme'], z0 + pz.get('hauteur', h), mat('plafond', pz.get('couleur', '#d9dadb'), 0.7, matiere=pz.get('type', 'platre')), 'plafond', bas=True)
             for pl in pz.get('lanterneaux', []):
                 # un puits de lumière : une ouverture lumineuse au plafond
@@ -509,7 +545,8 @@ def camera(sc):
 
 def rendre(sc, co, pv, chemin, cote):
     niv = F['niveaux'][pv.get('niveau', 0)]
-    co.location = (pv['x'], pv['y'], niv.get('sol', 0) + pv.get('oeil', 1.6))
+    co.location = (pv['x'], pv['y'], pv.get('sol', niv.get('sol', 0)) + pv.get('oeil', 1.6))
+    sc.view_settings.exposure = float(pv.get('exposition', F.get('rendu', {}).get('exposition', 0.0)))
     # avant = +X ; l'image est retournée ensuite (voir l'en-tête)
     co.rotation_euler = (math.pi / 2, 0, -math.pi / 2)
     sc.render.resolution_x = cote; sc.render.resolution_y = cote // 2; sc.render.resolution_percentage = 100
@@ -536,51 +573,71 @@ def ecrire_jpeg(png, sortie, cote, qualite=86, retourner=True):
     im.save_render(sortie, scene=sc)
     bpy.data.images.remove(im)
 
-# --- La maquette : sans plafond, couleurs par sommet ------------------------------------------------------------
+# --- La maquette : sans plafond, couleurs par face, et les images plaquées sur une seule feuille --------------------
+def feuille(noms, chemin):
+    """Les images rangées sur une feuille carrée ; renvoie {nom: (u0, v0, largeur, hauteur)} et l'écrit en JPEG."""
+    import numpy as np
+    T = 4096 if noms else 8
+    px = np.full((T, T, 4), 0.5, dtype=np.float32); px[:, :, 3] = 1; ou = {}; x = y = rang = 0
+    tailles = []
+    for n in noms:
+        im = bpy.data.images[n + '.jpg']; w, h = im.size; k = min(1, (1360 if n in ('livres', 'cartons', 'petits', 'electro', 'ecrans', 'drapeaux') else 500) / max(w, h))
+        tailles.append((n, max(4, int(w * k)), max(4, int(h * k))))
+    for n, w, h in sorted(tailles, key=lambda t: -t[2]):
+        if x + w > T: x = 0; y += rang + 4; rang = 0
+        if y + h > T: dire('feuille pleine, sans', n); continue
+        c = bpy.data.images[n + '.jpg'].copy(); c.scale(w, h); q = np.empty(w * h * 4, dtype=np.float32); c.pixels.foreach_get(q); bpy.data.images.remove(c)
+        px[y:y + h, x:x + w] = q.reshape(h, w, 4); ou[n] = (x / T, y / T, w / T, h / T); x += w + 4; rang = max(rang, h)
+    im = bpy.data.images.new('feuille', T, T); im.pixels.foreach_set(px.ravel()); im.filepath_raw = chemin; im.file_format = 'JPEG'; im.save(quality=82) if T > 8 else im.save()
+    bpy.data.images.remove(im)
+    return ou
+
 def maquette(i, chemin):
     niv = F['niveaux'][i]
-    z0 = niv.get('sol', 0); h = niv.get('hauteur', 3)
-    pos, col, idx = [], [], []
+    z0 = niv.get('sol', 0); h = niv.get('hauteur', 3); ext = niv.get('exterieur')
+    cx_ = [p[0] for p in niv['contour']]; cy_ = [p[1] for p in niv['contour']]; marge = niv.get('marge', 1.0)
+    cadre = (min(cx_) - marge, max(cx_) + marge, min(cy_) - marge, max(cy_) + marge)
+    zmax = 99 if ext else z0 + niv.get('coupe', h)
+    pos, col, idx, tp, tuv = [], [], [], [], []
     soleil = Vector((0.4, -0.6, 0.7)).normalized()
-    for o in bpy.context.scene.objects:
-        if o.type != 'MESH' or o.get('groupe') in ('plafond', 'lumiere'): continue
-        me = o.data
-        bb = [o.matrix_world @ Vector(v.co) for v in me.vertices]
-        if not bb: continue
-        zs = [v.z for v in bb]
-        if max(zs) < z0 - 0.05 or min(zs) > z0 + h + 0.05: continue
-        m = me.materials[0] if me.materials else None
+    exclus = ('plafond', 'lumiere', 'rue', 'mobilier', 'sol', 'murs', 'verre', 'plafond') if ext else ('plafond', 'lumiere', 'etages', 'rue', 'abords')
+    objs = [o for o in bpy.context.scene.objects if o.type == 'MESH' and o.get('groupe') not in exclus]
+    if niv.get('sans_images'): noms = []
+    else: noms = sorted({o.data.materials[0].get('image') for o in objs if o.data.materials[0].get('image')})
+    ou = feuille(noms, chemin + '.jpg')
+    for o in objs:
+        me = o.data; m = me.materials[0]; nom = m.get('image'); uv = me.uv_layers[0].data if me.uv_layers else None
         c = (0.7, 0.7, 0.7)
-        if m and m.use_nodes:
-            b = m.node_tree.nodes.get('Principled BSDF')
-            if b: c = tuple(b.inputs['Base Color'].default_value)[:3]
-            if o.get('groupe') == 'verre': c = (0.75, 0.85, 0.9)
+        b = m.node_tree.nodes.get('Principled BSDF')
+        if b: c = tuple(b.inputs['Base Color'].default_value)[:3]
+        if o.get('groupe') == 'verre': c = (0.55, 0.68, 0.75)
         cs = tuple(min(1, x ** (1 / 2.2)) for x in c)
-        base = len(pos) // 3
-        n0 = 0
         for poly in me.polygons:
-            nrm = (o.matrix_world.to_3x3() @ poly.normal).normalized()
-            ombre = 0.62 + 0.38 * max(0, nrm.dot(soleil))
-            vs = [o.matrix_world @ me.vertices[v].co for v in poly.vertices]
+            vs = [me.vertices[v].co for v in poly.vertices]
+            if min(v.z for v in vs) > zmax - 0.02: continue
+            if not any(cadre[0] <= v.x <= cadre[1] and cadre[2] <= v.y <= cadre[3] for v in vs): continue
+            if nom in ou:
+                u0, v0, lu, lv = ou[nom]; q = [uv[l].uv for l in poly.loop_indices]
+                for t in range(1, len(vs) - 1):
+                    for k in (0, t, t + 1): tp += [vs[k].x, min(vs[k].z, zmax), vs[k].y]; tuv += [u0 + q[k][0] * lu, v0 + q[k][1] * lv]
+                continue
+            ombre = 0.62 + 0.38 * max(0, abs(poly.normal.dot(soleil)))
             k0 = len(pos) // 3
             for v in vs:
-                pos += [v.x, v.z, v.y]  # vers les axes de three.js : (x, hauteur, y)
+                pos += [v.x, min(v.z, zmax), v.y]  # vers les axes de three.js : (x, hauteur, y)
                 col += [int(255 * min(1, cc * ombre)) for cc in cs]
             for t in range(1, len(vs) - 1): idx += [k0, k0 + t, k0 + t + 1]
     if not pos: return None
-    mn = min(pos); mx = max(pos)
-    o_ = 1.0 - mn
-    e = max(1, min(2000, int(65000 / (mx + o_ + 1))))
+    tout = pos + tp; o_ = 1.0 - min(tout)
+    e = max(1, min(2000, int(65000 / (max(tout) + o_ + 1))))
     enc = lambda vals, fmt: base64.b64encode(struct.pack('<%d%s' % (len(vals), fmt), *vals)).decode()
-    q = [max(0, min(65535, round((v + o_) * e))) for v in pos]
-    j = {'p': '', 'u': '', 'q': enc(q, 'H'), 'i': enc(idx, 'I'), 'c': enc(col, 'B'), 'e': e, 'o': o_}
+    q16 = lambda vals: [max(0, min(65535, round((v + o_) * e))) for v in vals]
+    j = {'p': enc(q16(tp), 'H'), 'u': enc([max(0, min(65535, round(v * 65535))) for v in tuv], 'H'), 'q': enc(q16(pos), 'H'), 'i': enc(idx, 'I'), 'c': enc(col, 'B'), 'e': e, 'o': o_}
     json.dump(j, open(chemin + '.json', 'w'))
-    # la texture de la partie texturée (vide ici) : une image minuscule, que l'afficheur attend
-    im = bpy.data.images.new('vide', 8, 8); im.pixels.foreach_set([0.5] * 256)
-    im.filepath_raw = chemin + '.jpg'; im.file_format = 'JPEG'; im.save()
+    dire('maquette %s : %d faces, %d plaquées' % (niv['nom'], len(idx) // 3, len(tp) // 9))
     xs = pos[0::3]; ys = pos[1::3]; zs = pos[2::3]
-    centre = [(min(xs) + max(xs)) / 2, (min(zs) + max(zs)) / 2, (min(ys) + max(ys)) / 2]
-    rayon = max(max(xs) - min(xs), max(zs) - min(zs)) * 1.05
+    centre = [(min(cx_) + max(cx_)) / 2, (min(cy_) + max(cy_)) / 2, min(6.0, (min(ys) + max(ys)) / 2)]
+    rayon = min(58, max(max(xs) - min(xs), max(zs) - min(zs)) * 1.05)
     return centre, rayon
 
 # --- visite.json ----------------------------------------------------------------------------------------------------
@@ -593,7 +650,7 @@ def visite_json(centres, rayons, photos_r):
         niv = F['niveaux'][pv.get('niveau', 0)]
         pieces.append({k: v for k, v in {
             'id': pv['id'], 'nom': pv['nom'], 'sous': pv.get('sous', ''), 'niveau': pv.get('niveau', 0),
-            'x': pv['x'], 'y': pv['y'], 'sol': niv.get('sol', 0), 'oeil': pv.get('oeil', 1.6), 'cap': pv.get('cap', 0),
+            'x': pv['x'], 'y': pv['y'], 'sol': pv.get('sol', niv.get('sol', 0)), 'oeil': pv.get('oeil', 1.6), 'cap': pv.get('cap', 0),
             'inclinaison': pv.get('inclinaison'), 'photos': pv.get('photos', []), 'hors_plan': pv.get('hors_plan'),
         }.items() if v is not None})
     liens = F.get('liens')
@@ -605,6 +662,8 @@ def visite_json(centres, rayons, photos_r):
             for b in voisins: liens.add(tuple(sorted((a['id'], b['id']))))
         liens = [list(l) for l in sorted(liens)]
     tous = [p for n in F['niveaux'] for p in n['contour']]
+    if len(F['niveaux']) > 1 and all(centres):  # « Ensemble », le dernier bouton de la maquette
+        centres = centres + [[centres[0][0], centres[0][1], 4.0]]; rayons = rayons + [min(60, max(rayons) * 1.25)]
     xs = [p[0] for p in tous]; ys = [p[1] for p in tous]
     niveaux = []
     for i, n in enumerate(F['niveaux']):
@@ -624,7 +683,7 @@ def visite_json(centres, rayons, photos_r):
         'photos': photos_r, 'surfaces': surfaces, 'a_verifier': F.get('a_verifier', {'intro': '', 'points': []}),
         'maquette': {
             'centres': [c for c in centres if c is not None], 'rayons': [r for r in rayons if r is not None],
-            'decalages': [i * 6.0 for i in range(len(F['niveaux']))], 'depart': {'a': -2.2, 'b': 0.9},
+            'decalages': [i * 6.0 for i in range(len(F['niveaux']))], 'depart': F.get('maquette_depart', {'a': -2.2, 'b': 0.9}),
         },
     }
     return V

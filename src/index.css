@@ -1,3 +1,4 @@
+@import "./polices/polices.css";
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -390,6 +391,9 @@ html.k-sobre .k-halo-haut { display: none; }
 .k-section-titre { margin: 0; font-family: var(--k-police-titre); font-size: 19px; line-height: 24px; font-weight: 500; letter-spacing: -0.01em; color: var(--k-ink); }
 .k-section-info { font-size: 13px; line-height: 18px; color: var(--k-secondary); }
 /* Un nombre et son unité : l'unité à moitié de la taille, en gris, juste après. */
+/* Une liste gardée sur l'appareil, pas encore relue (29 déc. 2026, src/lib/liste-ancienne.js) : ses montants et ses étapes
+   attendent, leur place gardée. */
+[data-ancien] :is([data-frais], .k-nombre) { visibility: hidden; }
 .k-nombre { font-family: var(--k-police-titre); font-weight: 400; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; color: var(--k-ink); white-space: nowrap; }
 .k-unite { margin-left: 0.28em; font-size: max(0.5em, 11px); color: var(--k-secondary); letter-spacing: 0; }
 /* Les boutons : principal blanc, verre, secondaire, discret. */

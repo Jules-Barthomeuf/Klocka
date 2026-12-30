@@ -8,7 +8,7 @@
 // Le compte vit dans le processus et repart du journal des coûts (CoutIA) au démarrage. Il ne voit que son serveur :
 // la facture Anthropic (couts-anthropic.js) voit toute l'organisation.
 
-import { Records } from './db.js';
+import db from './db.js';
 
 /** Le jour de Paris d'un instant, en AAAA-MM-JJ. */
 export const jourDeParis = (d = new Date()) => new Date(d).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
@@ -21,7 +21,9 @@ function relireLeJournal(jour) {
   let fond = 0;
   try {
     const eur = 0.92; // même taux que llm-couts.js (EUR_PAR_USD), recopié pour ne pas importer en boucle
-    for (const l of Records.champs('CoutIA', ['le', 'cout', 'par'])) {
+    // Les lignes des deux derniers jours, par l'index des dates (29 déc. 2026) : le journal entier figeait le serveur 1,5 s.
+    const depuis = new Date(Date.now() - 2 * 86400000).toISOString();
+    for (const l of db.prepare("SELECT data FROM records WHERE entity = 'CoutIA' AND updated_date >= ?").all(depuis).map((r) => JSON.parse(r.data))) {
       if (!l.le || jourDeParis(l.le) !== jour) continue;
       const e = (Number(l.cout) || 0) * eur;
       total += e;

@@ -26,6 +26,7 @@ import { fusionnerWav, OCTETS_MAX } from "@/lib/parole";
 import { clipAutour, morceauDeLaPhrase } from "@/lib/clip-objection";
 import { Statut } from "@/components/mandataire/elements";
 import Chargement from "@/components/ui/Chargement";
+import { usePageUtilisable } from "@/lib/page-utilisable";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { ouvrirTranscriptionDirecte, enPhrases } from "@/lib/transcription-directe";
 import { objectionEntendue } from "@/lib/objections";
@@ -1469,6 +1470,8 @@ export default function ModeAppel({ relances = false, relance = null, onSuivante
   const file = useQuery(relances
     ? { queryKey: ["relance-fiche", relance?.agence_id], queryFn: () => base44.request("GET", `/api/prospection/relances/fiche?agence=${relance.agence_id}`), enabled: !!session && !!relance?.agence_id }
     : { queryKey: ["mode-appel-file", listeDeLaFile], queryFn: () => base44.request("GET", `${API}/file?liste=${listeDeLaFile}`), enabled: !!listeDeLaFile, staleTime: 30_000 });
+  // La page Prospection peut servir : la file de la ville est là, session ouverte (29 déc. 2026).
+  usePageUtilisable(!relances && !essaiSeul && !!session && !!file.data);
   const recap = useQuery({ queryKey: ["mode-appel-recap", session?.id], queryFn: () => base44.request("GET", `${API}/sessions/${session.id}`), enabled: !!session?.id, refetchInterval: ecran === "fin" ? 5000 : false });
   const agences = useMemo(() => (file.data?.file || []).filter((x) => relances || !passees.has(x.id)), [file.data, passees]);
   // L'agence de l'appel en cours est figée dès qu'on quitte la fiche (12 oct. 2026) : une file rechargée pendant

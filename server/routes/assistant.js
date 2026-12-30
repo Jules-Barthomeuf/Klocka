@@ -203,7 +203,7 @@ export function monterAssistant(app) {
   app.post('/api/journal/chargement', wrap(async (req, res) => {
     const user = currentUser(req);
     if (!user) return res.status(401).json({ error: 'Connexion requise.' });
-    (await import('../temps-chargement.js')).consignerChargement({ page: req.body?.page, ms: req.body?.ms, premier: req.body?.premier, user });
+    (await import('../temps-chargement.js')).consignerChargement({ page: req.body?.page, ms: req.body?.ms, utile: req.body?.utile, premier: req.body?.premier, user });
     ok(res, { consigne: true });
   }));
 

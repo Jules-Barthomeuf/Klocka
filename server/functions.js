@@ -178,7 +178,7 @@ export const functions = {
     // Le lien du rapport Géorisques de l'adresse (30 nov. 2026) : la route /api/marche/georisques exige un compte, et son
     // refus renvoyait le visiteur à la connexion dès l'onglet Bien.
     const georisques_url = project.adresse_complete ? await (await import('./parcelle-projet.js')).lienGeorisques(project.adresse_complete).catch(() => null) : null;
-    return { success: true, project: { ...projetPourLePublic(project), cases, secteur: secteurGarde(project.id), parcelle_cadastre: parcelleGardee(project), societe_locataire, liens_trouves, avis_google: avisGoogleGarde(project), presse, georisques_url } };
+    return { success: true, project: { ...projetPourLePublic(project), cases, secteur: secteurGarde(project.id), parcelle_cadastre: parcelleGardee(project), vie_du_local: (await import('./vie-du-local.js')).vieDuLocalGardee(project), societe_locataire, liens_trouves, avis_google: avisGoogleGarde(project), presse, georisques_url } };
   },
 
   searchProjects({ searchTerm } = {}, { user }) {

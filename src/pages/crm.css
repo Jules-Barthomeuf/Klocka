@@ -73,3 +73,5 @@ html.k-page-crm .k-tableau-crm[data-dessin="analyse"] tbody tr[data-choisie]:nth
 html.k-page-crm .k-tableau-crm[data-dessin="analyse"] td[data-case] { background-image: none; }
 html.k-page-crm .k-tableau-crm[data-dessin="analyse"] td:first-child,
 html.k-page-crm .k-tableau-crm[data-dessin="analyse"] td:last-child { border-radius: 0; }
+/* Une liste ancienne pas encore relue (29 déc. 2026, src/lib/liste-ancienne.js) : la case ne dit pas non plus l'étape par sa couleur. */
+html.k-page-crm [data-ancien] .k-tableau-crm td[data-case] { background: none; }

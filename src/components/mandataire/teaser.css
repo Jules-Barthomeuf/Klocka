@@ -1,7 +1,6 @@
 /* Le teaser K Partners (28 oct. 2026, maquette de Jules) : une page A4 dessinée en 794 × 1123 px. Photo en tête avec
    le titre, fond pervenche, carte noire (chiffres, tableau, points forts), mention de confidentialité, barre noire en pied.
    Couleurs de la charte, comme le deck et l'avis imprimé : elles ne suivent pas le thème de l'application. */
-@import url("https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600&display=swap");
 
 @page { size: A4; margin: 0; }
 .tz-page {

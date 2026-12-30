@@ -46,12 +46,13 @@ export default function TempsDeChargement({ jours }) {
       <h2 className={TITRE_SECTION}>Temps de chargement</h2>
       {data.pages.length ? (
         <Tableau
-          colonnes={["Page", "Ouvertures", "Habituel", "10 % les plus lents", "Période d'avant"]}
-          largeurs={[null, "110px", "110px", "150px", "130px"]}
+          colonnes={["Page", "Ouvertures", "Utilisable", "À jour", "10 % les plus lents", "Période d'avant"]}
+          largeurs={[null, "110px", "110px", "110px", "150px", "130px"]}
           lignes={data.pages.map((p) => (
             <tr key={p.page} className={TABLEAU.ligne}>
               <td className={TD1}>{libellePage(p.page)}</td>
               <td className={TD}>{p.n}</td>
+              <td className={TD}>{duree(p.utile)}</td>
               <td className={TD}>{duree(p.mediane)}</td>
               <td className={`${TD} ${teinte(p.p90)}`}>{duree(p.p90)}</td>
               <td className={`${TD} !text-ardoise`}>{ecart(p.mediane, p.mediane_avant)}</td>
@@ -81,8 +82,9 @@ export default function TempsDeChargement({ jours }) {
         </>
       )}
       <p className="m-0 text-[12.5px] leading-[1.6] text-ardoise">
-        Une page est chargée quand plus aucune de ses données n'est en route ; la première page d'une visite compte aussi le chargement du site.
-        Habituel : la moitié des chargements vont plus vite. En ambre au-delà d'une seconde, en rouge au-delà de deux.
+        Utilisable : la liste est à l'écran, sur Dossiers, Projets et Assistant ; les autres pages y comptent leur temps « à jour ».
+        À jour : plus aucune donnée n'est en route ; la première page d'une visite compte aussi le chargement du site.
+        Les deux sont habituels : la moitié des chargements vont plus vite. En ambre au-delà d'une seconde, en rouge au-delà de deux.
       </p>
     </section>
   );

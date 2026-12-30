@@ -27,7 +27,6 @@ export default function StreetViewRue({ project }) {
     queryFn: () => base44.request("GET", `/api/streetview/panorama?adresse=${encodeURIComponent(adresse)}${pres}`),
     enabled: !!adresse,
     staleTime: Infinity,
-    retry: 1,
   });
   // Sans adresse écrite seulement : la plongée sait au moins où est la commune.
   const { data: cible, isFetched: cibleLue } = useQuery({

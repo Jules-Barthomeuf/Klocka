@@ -42,7 +42,8 @@ export function rechercheDvfJetables(lignes, maintenant = Date.now()) {
 }
 
 /** Un passage d'entretien. `dossier` : le dossier des données (celui de la base par défaut). */
-export function entretenir({ dossier = DATA_DIR, maintenant = Date.now() } = {}) {
+// `recherches` : les recherches DVF (id, cle, le) déjà lues par lots par le serveur (29 déc. 2026), pour ne pas le figer.
+export function entretenir({ dossier = DATA_DIR, maintenant = Date.now(), recherches = null } = {}) {
   const bilan = { libere: 0, lignes: [] };
   const noter = (quoi, octets) => { if (octets > 0) { bilan.libere += octets; bilan.lignes.push(`${quoi} : ${(octets / 1e6).toFixed(1)} Mo`); } };
 
@@ -61,7 +62,7 @@ export function entretenir({ dossier = DATA_DIR, maintenant = Date.now() } = {})
   // 2. Les recherches DVF que le cache ne relit plus.
   try {
     // La clé et la date seulement (13 déc. 2026) : décoder les recherches entières figeait le serveur en ligne.
-    const ids = rechercheDvfJetables(Records.champs('DvfRecherche', ['cle', 'le']), maintenant);
+    const ids = rechercheDvfJetables(recherches || Records.champs('DvfRecherche', ['cle', 'le']), maintenant);
     for (const id of ids) Records.delete('DvfRecherche', id);
     if (ids.length) bilan.lignes.push(`${ids.length} recherche(s) DVF périmée(s)`);
   } catch { /* table absente */ }

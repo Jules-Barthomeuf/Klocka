@@ -1,7 +1,7 @@
 import React from "react";
 import { nf } from "./SecteurChiffres";
 import { useEdition, estMasque, ValeurEditable, ValeurForcee, TexteEditable, forcee, Bloc, dateIso } from "./EditionEnPlace";
-import { Carte, TitreCarte } from "./Cartes";
+import { CarteNommee } from "./Cartes";
 import { dureeDepuis, dureeJusque, dateLongue, moisEntre } from "./durees";
 import { friseDuProjet, arriveeDuLocataire } from "@/lib/frise-bail";
 import { lignesQuiExploite } from "@/lib/qui-exploite";
@@ -135,10 +135,15 @@ export default function LocataireProjet({ project, friseLue = null, aDroite = nu
       {valeurs["loc.depuis"] ? ` · ${valeurs["loc.depuis"]}` : ""}
     </div>
   );
+  const activite = project.activite_locataire && !/non renseign/i.test(project.activite_locataire) ? project.activite_locataire : null;
   const nom = visible("loc.nom") && (
     <div>
       <div className={`text-[26px] max-md:text-[20px] font-medium tracking-[-0.01em] leading-tight ${valeurs["loc.nom"] ? "text-encre" : "text-brume"}`}><ValeurEditable champ="nom_locataire" type="text">{valeurs["loc.nom"] || "—"}</ValeurEditable></div>
-      <div className="text-[14px] text-ardoise mt-1.5">Nom du locataire</div>
+      {/* L'activité sous le nom, à la place de « Nom du locataire » (30 déc. 2026, Jules : elle quitte l'onglet Bien, qui
+          parle des murs) : « Boulangerie », corrigée au clic en édition. */}
+      <div className="text-[14px] text-ardoise mt-1.5">
+        {activite || edition?.onChamp ? <ValeurEditable champ="activite_locataire" type="text">{activite || "Activité —"}</ValeurEditable> : "Nom du locataire"}
+      </div>
       {depuis}
     </div>
   );
@@ -160,29 +165,25 @@ export default function LocataireProjet({ project, friseLue = null, aDroite = nu
       <div className={`flex min-w-0 flex-col gap-5 ${aDroite ? "lg:col-span-2" : ""}`}>
         {exploite && (
           <Bloc id="locataire-exploite-duree" titre="Qui exploite">
-          <Carte className="p-7 max-md:p-5">
+          <CarteNommee nom="Qui exploite">
             <Bloc id="locataire-exploite" titre="Qui exploite" className="min-w-0">
-              <div className="mb-4"><TitreCarte titre="Qui exploite" /></div>
               {nom}
               {!visible("loc.nom") && depuis}
               {profil}
             </Bloc>
             <FaitsSociete lignes={faits} enLecture={enLecture} />
-          </Carte>
+          </CarteNommee>
           </Bloc>
         )}
         {entre}
         {anneau && (
           <Bloc id="locataire-duree" titre="Bail restant à courir">
-          <Carte className="p-6 max-md:p-5">
-            <div className="flex items-center gap-6">
+          <CarteNommee nom="Bail restant à courir">
+            <div className="flex items-center gap-5">
               <Anneau petit part={partRestante(project, new Date(), friseLue)} texte={restant}><ValeurForcee cle="loc_restant" type="text">{restant || "—"}</ValeurForcee></Anneau>
-              <div className="flex min-w-0 flex-col gap-1">
-                <TitreCarte titre="Bail restant à courir" />
-                {valeurs["loc.echeance"] && <span className="text-[14px] text-ardoise">Échéance le {valeurs["loc.echeance"]}</span>}
-              </div>
+              {valeurs["loc.echeance"] && <span className="min-w-0 text-[14px] text-ardoise">Échéance le {valeurs["loc.echeance"]}</span>}
             </div>
-          </Carte>
+          </CarteNommee>
           </Bloc>
         )}
       </div>

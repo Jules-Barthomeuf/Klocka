@@ -23,11 +23,13 @@ export function centile(valeurs, p) {
 }
 
 /** Consigne un chargement de page mesuré par le navigateur. */
-export function consignerChargement({ page, ms, premier, user }) {
+export function consignerChargement({ page, ms, utile, premier, user }) {
   const duree = Math.round(Number(ms));
   if (!page || !Number.isFinite(duree) || duree < 0 || duree > 120_000) return null;
   try {
-    const l = Records.create('ChargementPage', { page: String(page).slice(0, 80), ms: duree, premier: !!premier, par: user?.email || null, role: user?.role || null, le: new Date().toISOString() });
+    // `utile` : la page pouvait servir, même si une relecture était en route (29 déc. 2026) ; absent si elle ne le dit pas.
+    const servie = utile == null ? NaN : Math.round(Number(utile));
+    const l = Records.create('ChargementPage', { page: String(page).slice(0, 80), ms: duree, ...(servie >= 0 && servie <= duree ? { utile: servie } : {}), premier: !!premier, par: user?.email || null, role: user?.role || null, le: new Date().toISOString() });
     // Élaguer se fait dans la base, sans relire la table (27 nov. 2026) ; une fois toutes les 200 écritures suffit.
     if (++ecritures % 200 === 0) Records.elaguer('ChargementPage', PLAFOND);
     return l;
@@ -57,12 +59,14 @@ export function statsPages(lignes, { jours = 30, maintenant = Date.now() } = {})
   for (const l of lignes) {
     const t = Date.parse(l.le);
     if (!(t >= avant)) continue;
-    if (!parPage.has(l.page)) parPage.set(l.page, { maintenant: [], avant: [] });
+    if (!parPage.has(l.page)) parPage.set(l.page, { maintenant: [], avant: [], utile: [] });
     parPage.get(l.page)[t >= debut ? 'maintenant' : 'avant'].push(l.ms);
+    // Une page qui ne dit pas quand elle peut servir compte son temps « à jour ».
+    if (t >= debut) parPage.get(l.page).utile.push(l.utile ?? l.ms);
   }
   return [...parPage.entries()]
     .filter(([, v]) => v.maintenant.length)
-    .map(([page, v]) => ({ page, n: v.maintenant.length, mediane: centile(v.maintenant, 50), p90: centile(v.maintenant, 90), mediane_avant: centile(v.avant, 50) }))
+    .map(([page, v]) => ({ page, n: v.maintenant.length, utile: centile(v.utile, 50), mediane: centile(v.maintenant, 50), p90: centile(v.maintenant, 90), mediane_avant: centile(v.avant, 50) }))
     .sort((a, b) => b.p90 - a.p90);
 }
 

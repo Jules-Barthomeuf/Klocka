@@ -23,23 +23,24 @@ import { useCasesProjet, PanneauPiece, VueBail, BandesCases, TableauAG, dateFr }
 import { DocumentsLecture } from "./DocumentsProjet";
 import AssembleesGeneralesSection from "./AssembleesGeneralesSection";
 import AssembleesDuDossier from "./AssembleesDuDossier";
+import CoproImmeuble from "./CoproImmeuble";
+import ImportCopro from "./ImportCopro";
 import LocataireLiensSociaux from "./LocataireLiensSociaux";
 import { J } from "@/design/jetons";
 import MarcheProjet from "./MarcheProjet";
 import VisiteProjet from "./VisiteProjet";
 import StreetViewRue from "./StreetViewRue";
-import { EnTeteOnglet, Carte } from "./Cartes";
+import { EnTeteOnglet, Carte, CarteNommee } from "./Cartes";
 import { documentsParGroupe } from "@/lib/groupes-documents";
 import BienProjet from "./BienProjet";
 import LocataireProjet from "./LocataireProjet";
 import { vueDe } from "@/lib/vue";
 import { quotePartAffichee } from "../../../server/quote-part.js";
 
-// Primitives partagées par les onglets, au registre de la maquette du 28
-// septembre (voir Cartes.jsx) : des cartes bordées, des titres à 16 px.
-function SectionLabel({ children, className = "" }) {
-  return <div className={`text-[16px] font-medium text-encre mb-4 ${className}`}>{children}</div>;
-}
+// Primitives partagées par les onglets, au registre de la maquette du 28 septembre (voir Cartes.jsx). Depuis le 29 déc.
+// 2026 (Jules : « applique le même style de cartes partout »), comme dans Marché : le nom de chaque carte hors de la
+// carte, en haut à gauche (CarteNommee), les cartes serrées, et plus de titre d'onglet au-dessus des cartes (la pastille
+// de l'onglet ouvert le dit déjà).
 
 // Le chapô (`right`) passe sous le titre : titre → sous-titre → chapô → chiffres.
 function TabHeader({ title, subtitle = null, right = undefined }) {
@@ -73,20 +74,20 @@ function KpiStrip({ items, className = "", zone = null, project = null }) {
     <div className={`mb-5 ${className}`}>
       <Carte className="flex flex-wrap overflow-hidden">
         {list.map((it, i) => (
-          <div key={it.champ || i} className={`flex-[1_1_200px] flex flex-col gap-2.5 p-7 max-md:p-5 ${i > 0 ? "border-l border-trait max-md:border-l-0 max-md:border-t" : ""}`}>
+          <div key={it.champ || i} className={`flex-[1_1_200px] flex flex-col gap-2 p-4 ${i > 0 ? "border-l border-trait max-md:border-l-0 max-md:border-t" : ""}`}>
             <span className="text-[13px] text-ardoise flex items-center gap-1">
               {it.champLabel ? <ValeurEditable champ={it.champLabel} type="text">{it.label}</ValeurEditable> : it.label}
               {it.ajoute != null
                 ? enEdition && <button type="button" onClick={() => retirer(it.ajoute)} aria-label="Supprimer de la page" title="Supprimer de la page" className="text-bord-vif hover:text-alerte transition-colors text-[12.5px] leading-none px-1 flex-shrink-0">×</button>
                 : <BoutonMasquer champ={it.champ} />}
             </span>
-            <span className={`text-[32px] max-md:text-[26px] font-medium tracking-[-0.02em] leading-tight whitespace-nowrap max-md:whitespace-normal ${it.accent ? "text-menthe" : "text-encre"}`} style={{ fontVariantNumeric: "tabular-nums" }}>
+            <span className={`text-[28px] max-md:text-[24px] font-medium tracking-[-0.02em] leading-tight whitespace-nowrap max-md:whitespace-normal ${it.accent ? "text-menthe" : "text-encre"}`} style={{ fontVariantNumeric: "tabular-nums" }}>
               <ValeurEditable champ={it.champ} type={it.typeChamp || "number"}>{it.value}</ValeurEditable>
             </span>
           </div>
         ))}
         {peutAjouter && (
-          <div className={`relative flex flex-[0_0_auto] items-center p-7 max-md:p-5 ${list.length ? "border-l border-trait max-md:border-l-0 max-md:border-t" : ""}`}>
+          <div className={`relative flex flex-[0_0_auto] items-center p-4 ${list.length ? "border-l border-trait max-md:border-l-0 max-md:border-t" : ""}`}>
             <button type="button" onClick={() => setMenu((m) => !m)} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-dashed border-bord-doux px-3.5 text-[13px] text-ardoise transition-colors hover:border-bord-vif hover:text-encre" style={{ background: "transparent" }}>
               + Ajouter
             </button>
@@ -110,14 +111,13 @@ function DataTable({ label, head, rows, align = undefined }) {
   if (!rows || rows.length === 0) return null;
   const cellAlign = (i) => (align?.[i] === "left" || (!align && i === 0) ? "text-left" : "text-right");
   return (
-    <Carte className="mt-5 p-7 max-md:p-5">
-      {label && <SectionLabel>{label}</SectionLabel>}
+    <CarteNommee nom={label} className="mt-5">
       <div className="overflow-x-auto">
         <table className="w-full text-[14px]" style={{ fontVariantNumeric: "tabular-nums" }}>
           <thead>
             <tr>
               {head.map((h, i) => (
-                <th key={i} className={`text-[13px] text-ardoise font-normal pb-3 whitespace-nowrap ${cellAlign(i)}`}>{h}</th>
+                <th key={i} className={`text-[13px] text-ardoise font-normal pb-2.5 whitespace-nowrap ${cellAlign(i)}`}>{h}</th>
               ))}
             </tr>
           </thead>
@@ -127,7 +127,7 @@ function DataTable({ label, head, rows, align = undefined }) {
                 {r.map((c, ci) => {
                   const isObj = c !== null && typeof c === "object" && !React.isValidElement(c);
                   return (
-                    <td key={ci} className={`py-3.5 align-top ${cellAlign(ci)} ${isObj && c.accent ? c.accent : ci === 0 ? "text-encre" : "text-craie"}`}>
+                    <td key={ci} className={`py-3 align-top ${cellAlign(ci)} ${isObj && c.accent ? c.accent : ci === 0 ? "text-encre" : "text-craie"}`}>
                       {isObj ? c.value : c}
                     </td>
                   );
@@ -137,12 +137,12 @@ function DataTable({ label, head, rows, align = undefined }) {
           </tbody>
         </table>
       </div>
-    </Carte>
+    </CarteNommee>
   );
 }
 
 function EmptyTab({ text = "Aucune information dans cette partie" }) {
-  return <Carte className="p-7 max-md:p-5"><p className="text-ardoise text-[14px] mb-0">{text}</p></Carte>;
+  return <Carte className="p-4"><p className="text-ardoise text-[14px] mb-0">{text}</p></Carte>;
 }
 
 // Une activité par tiret (26 nov. 2026, Jules : « vraiment sous forme de tiret, vraiment court ») : une ligne ou un
@@ -161,17 +161,16 @@ function ListeTirets({ texte }) {
 function NotesBlock({ notes }) {
   if (!notes || notes.length === 0) return null;
   return (
-    <Carte className="mt-5 p-7 max-md:p-5">
-      <SectionLabel>Notes</SectionLabel>
+    <CarteNommee nom="Notes" className="mt-5">
       <div className="flex flex-col">
         {notes.map((note, idx) => (
-          <div key={idx} className={`py-4 ${idx > 0 ? "border-t border-trait" : "pt-1"}`}>
+          <div key={idx} className={`py-3 ${idx > 0 ? "border-t border-trait" : "pt-0"}`}>
             {note.titre && <h4 className="text-encre text-[15px] font-medium mb-1.5">{note.titre}</h4>}
             <p className="text-[14px] text-craie leading-[1.75] whitespace-pre-wrap mb-0">{note.contenu}</p>
           </div>
         ))}
       </div>
-    </Carte>
+    </CarteNommee>
   );
 }
 
@@ -642,17 +641,12 @@ export default function ProjetContent({ project, isAdmin = false, showAsClient =
 
           <TabsContent value="bien">
             <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.4 }}>
-              <TabHeader title="Bien" />
               <BienProjet project={project} isPublic={isPublic} />
             </motion.div>
           </TabsContent>
 
           <TabsContent value="locataire">
             <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.4 }}>
-              <TabHeader
-                title="Locataire"
-              />
-
               <LocataireProjet project={project} friseLue={cases?.frise} siren={cases?.siren_locataire} isPublic={isPublic}
                 entre={<LocataireLiensSociaux partie="fiches" project={project} siren={cases?.siren_locataire} isPublic={isPublic} />}
                 aDroite={<LocataireLiensSociaux project={project} siren={cases?.siren_locataire} isPublic={isPublic} />} />
@@ -686,9 +680,10 @@ export default function ProjetContent({ project, isAdmin = false, showAsClient =
 
           <TabsContent value="copropriete">
             <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.4 }}>
-              <TabHeader
-                title="Copropriété"
-              />
+              {/* L'immeuble en 3D et ses assemblées (29 déc. 2026, Jules). Des PV d'exemple ne se montrent qu'à l'équipe. */}
+              {(project.copro_3d?.immeuble || project.copro_3d?.scene) && (!project.copro_3d.exemple || (!isPublic && (isAdmin || enEditionPage))) && (
+                <Bloc id="copro-3d" titre="L'immeuble et ses assemblées"><CoproImmeuble copro={project.copro_3d} /></Bloc>
+              )}
 
 
               {/* Avec les assemblées de l'Analyse, ni les points du PV ni les résolutions en texte : le tableau seul (26 nov. 2026,
@@ -697,10 +692,9 @@ export default function ProjetContent({ project, isAdmin = false, showAsClient =
                 || Object.entries(project?.cases_forcees || {}).some(([cle, f]) => cle.startsWith("copropriete.") && f?.valeur)) && (
               <>
               <Bloc id="copro-pv" titre="PV d'assemblée générale">
-              <Carte className="mb-5 p-7 max-md:p-5">
-                <SectionLabel>PV d'assemblée générale</SectionLabel>
+              <CarteNommee nom="PV d'assemblée générale" className="mb-5">
                 <TableauAG cases={cases?.copropriete} project={project} />
-              </Carte>
+              </CarteNommee>
               </Bloc>
               {/* Les impayés ne sont pas une résolution : ils restent une case, dans leur propre bloc, qui se masque sans
                   masquer le PV, et l'inverse (22 déc. 2026, Nora, validé par Jules). */}
@@ -727,22 +721,20 @@ export default function ProjetContent({ project, isAdmin = false, showAsClient =
                 <div className="grid md:grid-cols-2 gap-5 mb-5">
                   {project.activites_autorisees && (
                     <Bloc id="copro-autorisees" titre="Activités autorisées">
-                    <Carte className="p-7 max-md:p-5 h-full">
-                      <SectionLabel>Activités autorisées</SectionLabel>
+                    <CarteNommee nom="Activités autorisées" className="h-full">
                       <TexteEditable champ="activites_autorisees">
                       <ListeTirets texte={project.activites_autorisees} />
                       </TexteEditable>
-                    </Carte>
+                    </CarteNommee>
                     </Bloc>
                   )}
                   {project.activites_interdites && (
                     <Bloc id="copro-interdites" titre="Activités interdites">
-                    <Carte className="p-7 max-md:p-5 h-full">
-                      <SectionLabel>Activités interdites</SectionLabel>
+                    <CarteNommee nom="Activités interdites" className="h-full">
                       <TexteEditable champ="activites_interdites">
                       <ListeTirets texte={project.activites_interdites} />
                       </TexteEditable>
-                    </Carte>
+                    </CarteNommee>
                     </Bloc>
                   )}
                 </div>
@@ -750,10 +742,9 @@ export default function ProjetContent({ project, isAdmin = false, showAsClient =
 
               {project.synthese_assemblee_generale && project.synthese_assemblee_generale.trim() && (
                 <Bloc id="copro-synthese" titre="Synthèse de l'assemblée générale">
-                <Carte className="mb-5 p-7 max-md:p-5">
-                  <SectionLabel>Synthèse de l'assemblée générale</SectionLabel>
+                <CarteNommee nom="Synthèse de l'assemblée générale" className="mb-5">
                   <TexteEditable champ="synthese_assemblee_generale"><p className="text-[15px] leading-[1.8] text-craie whitespace-pre-wrap mb-0">{project.synthese_assemblee_generale}</p></TexteEditable>
-                </Carte>
+                </CarteNommee>
                 </Bloc>
               )}
 
@@ -761,18 +752,16 @@ export default function ProjetContent({ project, isAdmin = false, showAsClient =
                 <div className="grid md:grid-cols-2 gap-5 mb-5">
                   {project.resolutions_votees && (
                     <Bloc id="copro-votees" titre="Résolutions votées">
-                    <Carte className="p-7 max-md:p-5 h-full">
-                      <SectionLabel>Résolutions votées</SectionLabel>
+                    <CarteNommee nom="Résolutions votées" className="h-full">
                       <TexteEditable champ="resolutions_votees"><p className="text-[15px] leading-[1.8] text-craie whitespace-pre-wrap mb-0">{project.resolutions_votees}</p></TexteEditable>
-                    </Carte>
+                    </CarteNommee>
                     </Bloc>
                   )}
                   {project.resolutions_refusees && (
                     <Bloc id="copro-refusees" titre="Résolutions non acceptées">
-                    <Carte className="p-7 max-md:p-5 h-full">
-                      <SectionLabel>Résolutions non acceptées</SectionLabel>
+                    <CarteNommee nom="Résolutions non acceptées" className="h-full">
                       <TexteEditable champ="resolutions_refusees"><p className="text-[15px] leading-[1.8] text-craie whitespace-pre-wrap mb-0">{project.resolutions_refusees}</p></TexteEditable>
-                    </Carte>
+                    </CarteNommee>
                     </Bloc>
                   )}
                 </div>
@@ -790,14 +779,13 @@ export default function ProjetContent({ project, isAdmin = false, showAsClient =
                 && !project.activites_autorisees && !project.activites_interdites
                 && !project.synthese_assemblee_generale && !avecAssemblees && !modeEdition && <EmptyTab />}
               <ChampsPersonnalises zone="copropriete" project={project} />
+              {/* Les photos de l'extérieur, à part de celles de la visite (29 déc. 2026, Jules) : l'équipe seule. */}
+              {equipeVisite && <ImportCopro project={project} />}
             </motion.div>
           </TabsContent>
 
           <TabsContent value="documents_projet">
             <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.4 }}>
-              <TabHeader
-                title="Documents"
-              />
               {modeEdition && editeurDocuments}
 
               {/* En édition, la liste est celle de l'éditeur (avec le retrait) : elle ne se montre pas deux fois. */}

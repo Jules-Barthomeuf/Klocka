@@ -102,5 +102,5 @@ export function courbesClients({ users = [], visites = [], jours = 90, maintenan
 
 export function courbesDesClients({ jours = 90 } = {}) {
   const j = [30, 90, 365].includes(Number(jours)) ? Number(jours) : 90;
-  return courbesClients({ users: Records.list('User'), visites: Records.list('VisitePage'), jours: j });
+  return courbesClients({ users: Records.list('User'), visites: Records.champs('VisitePage', ['par', 'le']), jours: j });
 }

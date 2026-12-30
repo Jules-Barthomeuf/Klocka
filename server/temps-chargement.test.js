@@ -25,3 +25,12 @@ test('les pages : la période, la précédente pour comparer, la plus lente en t
   assert.equal(p.mediane, 900);
   assert.equal(p.mediane_avant, 2000);
 });
+
+test('utilisable : son temps quand la page le dit, sinon le temps à jour', () => {
+  const maintenant = Date.parse('2026-12-29T12:00:00Z');
+  const le = new Date(maintenant - 3600000).toISOString();
+  const r = statsPages([{ page: 'Analyse', ms: 700, utile: 300, le }, { page: 'Notes', ms: 500, le }], { jours: 7, maintenant });
+  assert.equal(r.find((x) => x.page === 'Analyse').utile, 300);
+  assert.equal(r.find((x) => x.page === 'Analyse').mediane, 700);
+  assert.equal(r.find((x) => x.page === 'Notes').utile, 500);
+});

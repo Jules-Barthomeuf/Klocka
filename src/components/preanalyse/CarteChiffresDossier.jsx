@@ -44,7 +44,7 @@ export default function CarteChiffresDossier({ d, menu = null, onOuvrir, onSurvo
         <p className="m-0 mt-1 truncate text-[14px] leading-[20px] text-ardoise">
           {[villeOuSous(d), ilYa(d.maj_le)].filter(Boolean).join(" · ")}
           {d.origine === "mandataire" && <span className="ml-2 inline-flex h-5 items-center rounded-full bg-ctl px-2 align-[1px] text-[11px] text-craie">K Partners</span>}
-          {ecarte && <span className="ml-2 inline-flex h-5 items-center rounded-full bg-neg/[0.14] px-2 align-[1px] text-[11px] text-neg">{d.statut === "abandonne" ? "Abandonné" : "Écarté"}</span>}
+          {ecarte && <span data-frais="" className="ml-2 inline-flex h-5 items-center rounded-full bg-neg/[0.14] px-2 align-[1px] text-[11px] text-neg">{d.statut === "abandonne" ? "Abandonné" : "Écarté"}</span>}
         </p>
       </div>
       <div className="relative z-[1] mx-[22px] mt-[22px] flex items-end justify-between gap-3 border-t border-divider pt-4">
@@ -103,7 +103,7 @@ export function ListeDossiers({ dossiers, onOuvrir, onSurvol, menu = null }) {
                 </div>
                 <div className="mt-0.5 truncate text-[13px] text-ardoise">{[villeOuSous(d), adresseDe(d)].filter(Boolean).join(" · ") || "—"}</div>
               </div>
-              <span className="inline-flex h-[26px] items-center gap-1.5 justify-self-start rounded-full bg-[var(--k-soft)] px-2.5 text-[13px] text-encre">
+              <span data-frais="" className="inline-flex h-[26px] items-center gap-1.5 justify-self-start rounded-full bg-[var(--k-soft)] px-2.5 text-[13px] text-encre">
                 <i className="h-[7px] w-[7px] rounded-full" style={{ background: POINT[g] }} />{ETAPE[g]}
               </span>
               <Chiffre valeur={montant(prixDe(d))} taille={14} unite={14} interligne={20} espacement="0" />

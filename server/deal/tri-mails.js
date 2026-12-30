@@ -69,12 +69,17 @@ function adressesInternes() {
   return new Set([...comptes, ...admins].filter(Boolean));
 }
 
+// Les dossiers, en trois champs, gardés tant qu'aucun n'est écrit (29 déc. 2026) : la relève des boîtes décodait tous les
+// dossiers et tous les contacts à chaque tour, trois fois ; 26 s de serveur figé en six jours.
+const dealsLegers = () => Records.garde('tri-mails:deals', ['Deal'], () => Records.champs('Deal', ['contact_agent_email', 'archived', 'statut']));
+const emailsContacts = () => Records.garde('tri-mails:contacts', ['Contact'], () => Records.champs('Contact', ['email']));
+
 /** Adresses déjà identifiées comme agents : dossiers apportés et fiches CRM. */
 function adressesAgents() {
-  const deals = Records.list('Deal')
+  const deals = dealsLegers()
     .map((d) => String(d.contact_agent_email || '').toLowerCase())
     .filter(Boolean);
-  const contacts = Records.list('Contact')
+  const contacts = emailsContacts()
     .map((c) => String(c.email || '').toLowerCase())
     .filter(Boolean);
   return new Set([...deals, ...contacts]);
@@ -87,7 +92,7 @@ function adressesAgents() {
  */
 function agentsAttendus() {
   return new Set(
-    Records.list('Deal')
+    dealsLegers()
       .filter((d) => !d.archived && d.contact_agent_email && d.statut === 'documents_demandes')
       .map((d) => String(d.contact_agent_email).toLowerCase())
   );
@@ -192,7 +197,7 @@ export function referentielTri() {
     const D = requireDrapeaux();
     if (D.FILE && D.AMBIANT) {
       if (D.ambiantPour('reponse') || D.ambiantPour('rdv') || D.ambiantPour('documents')) {
-        ambiant.agents = new Set(Records.list('Deal').filter((d) => !d.archived && d.contact_agent_email && !['refuse', 'abandonne', 'clos', 'perdu'].includes(d.statut)).map((d) => String(d.contact_agent_email).toLowerCase()));
+        ambiant.agents = new Set(dealsLegers().filter((d) => !d.archived && d.contact_agent_email && !['refuse', 'abandonne', 'clos', 'perdu'].includes(d.statut)).map((d) => String(d.contact_agent_email).toLowerCase()));
       }
       if (D.ambiantPour('client')) ambiant.clients = new Set(Records.list('DemandeClient').map((c) => String(c.client_email || '').toLowerCase()).filter(Boolean));
     }

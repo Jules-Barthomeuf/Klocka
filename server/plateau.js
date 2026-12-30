@@ -260,9 +260,9 @@ async function calculerPlateau({ maintenant = Date.now() } = {}) {
   const pagesRecentes = pagesDuMois.filter((p) => String(p.le) >= depuis);
   const equipeEmails = new Set(personnes.map((p) => p.email));
   const deals = new Map();
-  const projetsTitres = new Map(Records.list('Project').map((p) => [p.id, p.titre || p.adresse_complete || null]));
+  const projetsTitres = new Map(Records.champs('Project', ['titre', 'adresse_complete']).map((p) => [p.id, p.titre || p.adresse_complete || null]));
   const noms = {
-    dossier: (id) => { if (!deals.size) for (const d of Records.list('Deal')) deals.set(d.deal_id || d.id, d.nom || null); return deals.get(id) || null; },
+    dossier: (id) => { if (!deals.size) for (const d of Records.champs('Deal', ['deal_id', 'nom'])) deals.set(d.deal_id || d.id, d.nom || null); return deals.get(id) || null; },
     projet: (id) => projetsTitres.get(id) || null,
     client: (id) => { const d = Records.get('DemandeClient', id); return d?.client_nom || null; },
   };
@@ -281,8 +281,11 @@ async function calculerPlateau({ maintenant = Date.now() } = {}) {
   const pagesClients = pagesRecentes.filter((p) => estClient(bas(p.par)));
   const questions = new Map();
   const compter = (e, n) => { const k = bas(e); if (k && n) questions.set(k, (questions.get(k) || 0) + n); };
-  for (const s of Records.list('SessionSimulateur')) compter(s.par, (s.messages || []).filter((m) => String(m.le || '') >= depuis).length);
-  for (const c of Records.list('ConversationClient')) compter(c.par, (c.messages || []).filter((m) => m?.role === 'user' && String(m.le || m.date || c.maj_le || '') >= depuis).length);
+  // Seules les fiches écrites depuis une semaine peuvent porter un message de la semaine (29 déc. 2026) : lues par l'index,
+  // sans décoder toutes les conversations à chaque calcul du plateau.
+  const ecritesDepuis = (entite) => db.prepare('SELECT data, updated_date FROM records WHERE entity = ? AND updated_date >= ?').all(entite, depuis).map((r) => ({ ...JSON.parse(r.data), updated_date: r.updated_date }));
+  for (const s of ecritesDepuis('SessionSimulateur')) compter(s.par, (s.messages || []).filter((m) => String(m.le || '') >= depuis).length);
+  for (const c of ecritesDepuis('ConversationClient')) compter(c.par, (c.messages || []).filter((m) => m?.role === 'user' && String(m.le || m.date || c.maj_le || '') >= depuis).length);
   const presents = new Set();
   try { for (const v of (await import('./visites-clients.js')).visites({ limite: 200 })) if (v.en_ce_moment) presents.add(bas(v.par)); } catch { /* sans visites */ }
   const nomsClients = new Map(users.map((u) => [bas(u.email), String(u.full_name || '').trim() || bas(u.email)]));

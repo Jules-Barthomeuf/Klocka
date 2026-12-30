@@ -330,14 +330,15 @@ export function ResumeAvisGoogle({ avis, url = null }) {
   const max = Math.max(...avis.repartition.map((r) => r.avis), 1);
   const nf = new Intl.NumberFormat("fr-FR");
   return (
+    // Le nom hors de la carte, comme les autres cartes du projet (29 déc. 2026, Jules) ; le tout reste un seul lien.
     <a href={url || avis.url} target="_blank" rel="noopener noreferrer" aria-label={`Avis Google : ${String(avis.note).replace(".", ",")} sur 5, ${nf.format(avis.total)} avis`}
-      className="k-carte sans-grille group block px-6 pb-6 pt-5 transition-colors hover:border-bord-vif max-md:px-5">
-      <div className="flex items-start justify-between gap-3">
+      className="group flex flex-col gap-2.5">
+      <div className="flex min-h-6 items-center justify-between gap-3 px-1">
         {/* Le titre seul (26 nov. 2026, Jules : « pas besoin de mettre KFC Lyon République en dessous »). */}
-        <p className="m-0 min-w-0 text-[16px] text-encre">Résumé des avis Google</p>
-        <ArrowUpRight className="mt-1 h-4 w-4 flex-none text-ardoise transition-colors group-hover:text-encre" />
+        <p className="m-0 min-w-0 text-[16px] font-medium text-encre">Résumé des avis Google</p>
+        <ArrowUpRight className="h-4 w-4 flex-none text-ardoise transition-colors group-hover:text-encre" />
       </div>
-      <div className="mt-5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-6">
+      <div className="k-carte sans-grille grid grid-cols-[minmax(0,1fr)_auto] items-center gap-6 p-4 transition-colors group-hover:border-bord-vif">
         <div className="flex flex-col gap-2">
           {avis.repartition.map((r) => (
             <div key={r.etoiles} className="flex items-center gap-3">
@@ -471,7 +472,7 @@ export default function LocataireLiensSociaux({ project, siren = null, isPublic 
           </LienRemplacable>
         </Bloc>
       ) : qAvis.isFetching && !isPublic ? (
-        <div className="k-carte flex items-center gap-2 px-6 py-5 text-[13.5px] text-ardoise"><Loader2 className="h-3.5 w-3.5 animate-spin" />Lecture des avis Google…</div>
+        <div className="k-carte flex items-center gap-2 p-4 text-[13.5px] text-ardoise"><Loader2 className="h-3.5 w-3.5 animate-spin" />Lecture des avis Google…</div>
       ) : null}
       {/* Le site et les réseaux en cartes-images, comme Pappers et le BODACC (26 nov. 2026, Jules) : l'image du réseau
           (public/apercus/), « Voir sur … » dessous, deux par ligne. */}

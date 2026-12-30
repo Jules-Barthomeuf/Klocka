@@ -12,14 +12,16 @@ import useDupliquerDossier from "@/components/preanalyse/useDupliquerDossier";
 import { createPortal } from "react-dom";
 import { FileSignature, ArrowLeft, Loader2, Plus, MoreHorizontal, Pencil, ImagePlus, ImageOff, Archive, RotateCcw, Trash2, X, UserRound, Folder, Search, SlidersHorizontal, ChevronDown, MessagesSquare, ArrowRight, PanelLeftClose, PanelLeftOpen, Library, Copy } from "lucide-react";
 import { toast } from "@/components/ui/avis";
-import WorkflowDeal from "@/components/preanalyse/WorkflowDeal";
+import { adressePorte, differe } from "@/lib/differe";
+import { useAncienne } from "@/lib/liste-ancienne";
+import { usePageUtilisable } from "@/lib/page-utilisable";
+import { auCalme } from "@/lib/precharger";
 import { PoigneeEditeur, useLargeurChat } from "@/components/editeur/Editeur";
 import { useFermerAuClicAilleurs } from "@/components/preanalyse/GrilleCriteres";
 import { Conversation, Resume } from "@/components/conversations/EspaceConversations";
 import { PointNouveau } from "@/components/conversations/DossiersMandataire";
 import DecisionMandataire from "@/components/mandataire/DecisionMandataire";
 import { useUser } from "@/components/providers/UserProvider";
-import ChatDashboard from "@/components/dashboard/ChatDashboard";
 import { usePersonnalisation } from "@/components/providers/PersonnalisationProvider";
 import { CLAIR, themeEffectif } from "@/lib/personnalisation";
 import PenseeIA from "@/components/PenseeIA";
@@ -39,6 +41,11 @@ import BarreEtapesDossier from "@/components/preanalyse/BarreEtapesDossier";
 import { NOUVELLE_BARRE } from "@/lib/barre-dossier";
 import { useEtatBarre } from "@/lib/barre-dossier-etat";
 
+// L'éditeur arrive après la liste (29 déc. 2026, src/lib/differe.jsx), ou avec elle si l'adresse ouvre un dossier.
+const DOSSIER_DEMANDE = { urgent: adressePorte("deal_id", "nouveau") };
+const WorkflowDeal = differe(() => import("@/components/preanalyse/WorkflowDeal"), DOSSIER_DEMANDE);
+const ChatDashboard = differe(() => import("@/components/dashboard/ChatDashboard"), DOSSIER_DEMANDE);
+
 // Dossiers (architecture du 17 oct. 2026) : la liste en trois blocs de cartes,
 // À traiter (à toi d'agir, en attente d'un tiers), Pipeline (Tri, Qualification,
 // Commercialisation, Transaction) et Écartés (par l'équipe) ; le dossier ouvert suit
@@ -54,6 +61,7 @@ export default function Analyse() {
   const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
   const dealId = params.get("deal_id");
+  useEffect(() => auCalme(() => { WorkflowDeal.precharger(); ChatDashboard.precharger(); }), []);
   const nouveau = params.get("nouveau") === "1";
   // La recherche et le filtre par étape, au-dessus des cartes.
   const [recherche, setRecherche] = useState("");
@@ -100,7 +108,7 @@ export default function Analyse() {
     const t = setTimeout(() => { setCherche(recherche.trim()); setPage(1); }, 250);
     return () => clearTimeout(t);
   }, [recherche]);
-  const { data: pipeline, isLoading } = useQuery({
+  const { data: pipeline, isLoading, dataUpdatedAt: listeLueLe } = useQuery({
     queryKey: ["preanalyse-pipeline", "page", page, cherche, groupe, tri],
     queryFn: () => base44.request("GET", `/api/preanalyse/pipeline?page=${page}&q=${encodeURIComponent(cherche)}&groupe=${groupe}&tri=${tri}`),
     placeholderData: (avant) => avant,
@@ -295,6 +303,8 @@ export default function Analyse() {
   });
 
   const enWorkflow = dealId || nouveau;
+  const ancienne = useAncienne(listeLueLe);
+  usePageUtilisable(!enWorkflow && !!pipeline);
   // La liste porte l'avatar dans sa ligne d'en-tête (maquette du 4 déc. 2026) : celui du Layout se cache le temps de la page.
   useEffect(() => {
     if (enWorkflow) return undefined;
@@ -860,16 +870,16 @@ export default function Analyse() {
                 {nbDossiers === 0 ? "Aucun dossier. Créez le premier avec « Nouveau dossier »." : "Aucun dossier ne correspond à ta recherche."}
               </div>
             ) : vue === "apercu" ? (
-              <div className="k-entree mt-10 max-md:mt-6">
+              <div data-ancien={ancienne || undefined} className="k-entree mt-10 max-md:mt-6">
                 <DossiersApercu menu={(d) => (d.demo ? null : <MenuDossier d={d} bouton="grid h-8 w-8 place-items-center rounded-full hover:bg-ctl" />)} dossiers={cumul.length ? cumul : tous} onFin={pageSuivante} pied={<div className="pt-6"><QuestionsMandataires /></div>} photos={source?.photos_equipe} entete={<div className="mb-3 flex items-center justify-between gap-2.5">{triControle}{vuesControle}</div>} onOuvrir={(d) => montrerDeal(d.deal_id)} onSurvol={(d) => survolerDossier(d.deal_id)} />
               </div>
             ) : vueListe ? (
-              <div className="k-entree mt-4">
+              <div data-ancien={ancienne || undefined} className="k-entree mt-4">
                 <ListeDossiers menu={(d) => (d.demo ? null : <MenuDossier d={d} bouton="grid h-8 w-8 place-items-center rounded-full hover:bg-ctl" />)} dossiers={tous} onOuvrir={(d) => montrerDeal(d.deal_id)} onSurvol={(d) => survolerDossier(d.deal_id)} />
               </div>
             ) : (
               // Les cartes de la maquette : 270 px au moins, 16 px entre elles, chacune à sa hauteur.
-              <div className="k-serie mt-4 grid items-start gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(270px, 1fr))" }}>
+              <div data-ancien={ancienne || undefined} className="k-serie mt-4 grid items-start gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(270px, 1fr))" }}>
                 {tous.map((d) => <CarteChiffresDossier key={d.deal_id} d={d} onOuvrir={() => montrerDeal(d.deal_id)} onSurvol={() => survolerDossier(d.deal_id)}
                   menu={d.demo ? null : <MenuDossier d={d} bouton="grid h-8 w-8 place-items-center rounded-full bg-panel-solid/80 hover:bg-ctl" />} />)}
               </div>

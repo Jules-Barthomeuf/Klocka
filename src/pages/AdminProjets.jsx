@@ -15,8 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Map as MapIcon, Search, Building2, Plus, Upload, X, CheckCircle2, MoreHorizontal, Sparkles, Loader2, FileText, Brain, GripVertical, FolderSearch, Eye, Pencil, Archive, Undo2, ArrowLeft, ArrowRight, Undo2 as Annuler, Redo2, History, UserPlus, Save, ChevronDown, PanelLeftOpen, PanelLeftClose, Presentation } from "lucide-react";
-import CarteKlocka from "@/components/carte/CarteKlocka";
+import { Map as MapIcon, Search, Building2, Plus, Upload, X, CheckCircle2, MoreHorizontal, Sparkles, Loader2, FileText, Brain, GripVertical, FolderSearch, Eye, Pencil, Archive, Undo2, ArrowLeft, ArrowRight, Undo2 as Annuler, Redo2, History, UserPlus, Save, ChevronDown, Presentation } from "lucide-react";
 import { toast } from "@/components/ui/avis";
 import AdminProjectCard from "../components/admin/AdminProjectCard";
 import ClientsCorrespondants from "../components/admin/ClientsCorrespondants";
@@ -24,31 +23,22 @@ import { DialogueAssignerClient } from "../components/admin/AssignationProjets";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
 import { motion, AnimatePresence } from "framer-motion";
-import ProjectFormLocataireTab from "../components/admin/ProjectFormLocataireTab";
-import ProjectFormInfoTab from "../components/admin/ProjectFormInfoTab";
 import CasesPanneau from "../components/admin/CasesPanneau";
 import AnalyseBailPanneau from "../components/admin/AnalyseBailPanneau";
 import DatesBailPanneau from "../components/admin/DatesBailPanneau";
 import GaleriePhotos from "../components/admin/GaleriePhotos";
-import ProjectFormGeneralTab from "../components/admin/ProjectFormGeneralTab";
-import ProjectFormDocumentsTab from "../components/admin/ProjectFormDocumentsTab";
-import ProjectFormImagesTab from "../components/admin/ProjectFormImagesTab";
-import ProjectFormCoproTab from "../components/admin/ProjectFormCoproTab";
-import ProjectFormSwotTab from "../components/admin/ProjectFormSwotTab";
-import ProjectFormMarcheTab from "../components/admin/ProjectFormMarcheTab";
 import { parametresDuProjet, champsDuSimulateur } from "../components/admin/ProjectSimulatorPreview";
-import SimulateurDossier from "@/components/preanalyse/SimulateurDossier";
-import ProjectFormSimulateurTab from "../components/admin/ProjectFormSimulateurTab";
 import { VERRE } from "@/lib/verre";
 import BoutonMonday from "@/components/BoutonMonday";
-import ProjetContent from "../components/projet/ProjetContent";
 import { COULEURS_DOC_PROJET } from "../components/projet/EditionEnPlace";
-import { BarreEditeur, GroupePanneau, ModesEditeur, PanneauEditeur, ReglagesDesign } from "@/components/editeur/Editeur";
-import ChatDashboard from "@/components/dashboard/ChatDashboard";
+import { GroupePanneau, ModesEditeur, PanneauEditeur, ReglagesDesign } from "@/components/editeur/Editeur";
+import { adressePorte, differe } from "@/lib/differe";
+import { useAncienne } from "@/lib/liste-ancienne";
+import { usePageUtilisable } from "@/lib/page-utilisable";
+import { auCalme } from "@/lib/precharger";
 import FicheSource from "@/components/presentations/FicheSource";
 import { useFermerAuClicAilleurs } from "@/components/preanalyse/GrilleCriteres";
 
-import ShadowEditorDialog from "../components/admin/ShadowEditorDialog";
 import { FField, FInput, FTextarea } from "../components/admin/FormField";
 
 import { travauxDuProjet, travauxParDefautListe } from "@/components/simulator/CalculFinancier";
@@ -65,6 +55,22 @@ import { entrerBarre, etatBarre, gestesBarre, publierBarre, quitterBarre } from 
 import { ETAPES_MENU } from "@/lib/dossiers-architecture";
 import { ETAPES_PROJET, statutLabels } from "@/components/projet/CarteProjet";
 import Chargement from "@/components/ui/Chargement";
+
+// L'éditeur arrive après la liste (29 déc. 2026, src/lib/differe.jsx), ou avec elle si l'adresse ouvre un projet.
+const PROJET_DEMANDE = { urgent: adressePorte("id", "action") };
+const ProjetContent = differe(() => import("../components/projet/ProjetContent"), PROJET_DEMANDE);
+const ChatDashboard = differe(() => import("@/components/dashboard/ChatDashboard"), PROJET_DEMANDE);
+const SimulateurDossier = differe(() => import("@/components/preanalyse/SimulateurDossier"));
+const ProjectFormSimulateurTab = differe(() => import("../components/admin/ProjectFormSimulateurTab"));
+const ProjectFormMarcheTab = differe(() => import("../components/admin/ProjectFormMarcheTab"));
+const ProjectFormDocumentsTab = differe(() => import("../components/admin/ProjectFormDocumentsTab"));
+const ProjectFormImagesTab = differe(() => import("../components/admin/ProjectFormImagesTab"));
+const ProjectFormLocataireTab = differe(() => import("../components/admin/ProjectFormLocataireTab"));
+const ProjectFormInfoTab = differe(() => import("../components/admin/ProjectFormInfoTab"));
+const ProjectFormGeneralTab = differe(() => import("../components/admin/ProjectFormGeneralTab"));
+const ProjectFormCoproTab = differe(() => import("../components/admin/ProjectFormCoproTab"));
+const ShadowEditorDialog = differe(() => import("../components/admin/ShadowEditorDialog"));
+const EDITEURS = [ShadowEditorDialog, ProjetContent, ChatDashboard, SimulateurDossier, ProjectFormSimulateurTab, ProjectFormMarcheTab, ProjectFormDocumentsTab, ProjectFormImagesTab, ProjectFormLocataireTab, ProjectFormInfoTab, ProjectFormGeneralTab, ProjectFormCoproTab];
 // Au téléphone (moins de 768 px), l'éditeur s'ouvre en plein écran.
 const REQUETE_TELEPHONE = "(max-width: 767px)";
 // Les réglages de la page, qui ne viennent pas du dossier : les toucher ne fige aucune case.
@@ -369,6 +375,7 @@ export default function AdminProjets() {
   const setTravauxListSaisi = useCallback((u) => { setTravauxList(u); setModifieDepuis(true); }, []);
 
   const queryClient = useQueryClient();
+  useEffect(() => auCalme(() => { for (const c of EDITEURS) c.precharger(); }), []);
 
   // Pas d'initialData : un tableau vide ferait passer le chargement (et toute
   // erreur réseau) pour « aucun projet », sans indice ni recours.
@@ -386,7 +393,7 @@ export default function AdminProjets() {
     return () => document.documentElement.classList.remove("k-avatar-page");
   }, [isDialogOpen]);
   const utilisateur = useUser();
-  const { data: pagesDeProjets, isLoading: chargementProjets, isError: erreurProjets, refetch: rechargerProjets, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({
+  const { data: pagesDeProjets, isLoading: chargementProjets, isError: erreurProjets, refetch: rechargerProjets, fetchNextPage, hasNextPage, isFetchingNextPage, dataUpdatedAt: listeLueLe } = useInfiniteQuery({
     queryKey: ['all-projects', 'pages', chercheProjets, vueProjets, triProjets, statusFilter],
     queryFn: ({ pageParam }) => base44.request("GET", `/api/projets/page?page=${pageParam}&q=${encodeURIComponent(chercheProjets)}&vue=${vueProjets}&tri=${triProjets}&statut=${encodeURIComponent(statusFilter)}`),
     initialPageParam: 1,
@@ -394,6 +401,8 @@ export default function AdminProjets() {
     placeholderData: (avant) => avant,
   });
   const pageDeProjets = pagesDeProjets?.pages?.[0];
+  const ancienne = useAncienne(listeLueLe);
+  usePageUtilisable(!isDialogOpen && !!pageDeProjets && !new URLSearchParams(window.location.search).get('id'));
   // Un projet créé entre deux lectures décale les pages : jamais deux fois le même.
   const projects = useMemo(() => [...new Map((pagesDeProjets?.pages || []).flatMap((p) => p.projets || []).map((p) => [p.id, p])).values()], [pagesDeProjets]);
 
@@ -427,12 +436,12 @@ export default function AdminProjets() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const idDemande = params.get('id');
-    if (!idDemande || editingProject || !pageDeProjets || !users.length) return;
+    if (!idDemande || editingProject || !pageDeProjets || ancienne || !users.length) return;
     // Le projet demandé n'est pas forcément sur la page affichée : on le lit seul.
     const projet = projects.find((p) => p.id === idDemande);
     if (projet) handleEdit(projet);
     else base44.entities.Project.get(idDemande).then((p) => { if (p) handleEdit(p); }).catch(() => {});
-  }, [projects, users]);  
+  }, [projects, users, ancienne]);  
 
   const getShadowForProject = (projectId) => shadowProjects.find(s => s.project_id === projectId);
 
@@ -533,6 +542,14 @@ export default function AdminProjets() {
     } catch (e) {
       toast.error(e?.message || "Duplication impossible");
     }
+  };
+
+  // Une liste gardée sur l'appareil et pas encore relue (29 déc. 2026) : le geste part du projet tel qu'il est au serveur,
+  // jamais d'une copie ancienne, qui écraserait ce qui a changé depuis.
+  const aJour = (faire) => async (project) => {
+    if (!ancienne) return faire(project);
+    const p = await base44.entities.Project.get(project.id).catch(() => null);
+    return p ? faire(p) : toast.error("Projet introuvable, ou connexion perdue");
   };
 
   const handleEdit = (project) => {
@@ -1513,9 +1530,9 @@ export default function AdminProjets() {
     // tous les éditeurs (BarreEditeur) : le nom et l'état d'enregistrement, puis Éditeur / Lecture / Sources, puis
     // Annuler, Rétablir, l'aperçu client, Enregistrer et « … ». Dessous, dans la page qui défile, le lien retour et
     // les onglets soulignés.
-    // Dans `k-entete` : à la hauteur des en-têtes, 36 px, sur le verre de la recherche (5 déc. 2026, Jules).
+    // Sur la ligne de « Voir comme un client », à la hauteur de ses pilules, 32 px (29 déc. 2026, Jules).
     const actionsProjet = (
-      <div className="k-entete flex items-center gap-1.5">
+      <div className="flex flex-none items-center gap-1.5 [&_.k-btn]:!h-8 [&_.k-btn]:!w-8 [&_.k-btn]:!p-0">
         <button type="button" onClick={annulerDerniereModification} disabled={!historique.length} aria-label="Annuler" title="Annuler (⌘Z), une retouche d'AK comprise" className={ICONE}><Annuler className="h-4 w-4" /></button>
         <button type="button" onClick={refaireDerniereModification} disabled={!refaits.length} aria-label="Rétablir" title="Rétablir (⇧⌘Z)" className={ICONE}><Redo2 className="h-4 w-4" /></button>
         {/* L'œil a laissé sa place à « Voir comme un client », à droite de « Tous les projets » (26 nov. 2026, Jules). */}
@@ -1544,18 +1561,6 @@ export default function AdminProjets() {
         </div>
       </div>
     );
-    const barreHautProjet = (
-      // Plus d'Éditeur / Lecture dans la barre (26 nov. 2026, Jules : « tu mets juste voir comme un client ») : la bascule
-      // est sur la ligne de « Tous les projets ».
-      <BarreEditeur centre titre={formData.titre || "Projet"} statut={statutAuto || ""} actions={actionsProjet}
-        debut={scindeProjet ? (
-          <button type="button" onClick={() => setChatReduit((r) => !r)} aria-label={chatReduit ? "Ouvrir l'assistant" : "Fermer l'assistant"} title={chatReduit ? "Ouvrir l'assistant" : "Fermer l'assistant"}
-            className="relative grid h-9 w-9 flex-none place-items-center rounded-full text-ardoise transition-colors hover:bg-rail-actif hover:text-encre" style={{ background: "transparent" }}>
-            {chatReduit ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
-            {chatReduit && editingProject?.questions_ouverture ? <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-menthe" /> : null}
-          </button>
-        ) : null} />
-    );
     const ongletsProjet = (className) => (
       <Onglets taille="page" className={className} items={ONGLETS_PAGE.map((o) => ({ cle: o.value, titre: o.label }))}
         valeur={ongletPage === "images" ? null : ongletPage} onChange={changerOnglet} />
@@ -1572,7 +1577,7 @@ export default function AdminProjets() {
             <ArrowLeft className="h-3.5 w-3.5" /> Tous les projets
           </button>
           {editingProject?.id && (
-          <div className="mr-6 flex flex-none items-center gap-2 max-md:mr-0">
+          <div className="mr-10 flex flex-none items-center gap-2 max-md:mr-0">
           {/* « Assigner à un client », à gauche de « Voir comme un client » (26 nov. 2026, Jules) : il a quitté le « … ». */}
           {vueProjet !== "lecture" && (
             <button type="button" onClick={() => setAssignerOuvert(true)} className="inline-flex h-8 flex-none items-center gap-1.5 rounded-full border border-trait px-3.5 text-[13px] text-craie transition-colors hover:border-bord-vif hover:text-encre" style={{ background: "transparent" }}>
@@ -1595,6 +1600,7 @@ export default function AdminProjets() {
             className="inline-flex h-8 flex-none items-center gap-1.5 rounded-full border border-trait px-3.5 text-[13px] text-craie transition-colors hover:border-bord-vif hover:text-encre" style={{ background: "transparent" }}>
             <Presentation className="h-3.5 w-3.5" /> Mode présentation
           </button>
+          {actionsProjet}
           </div>
           )}
         </div>
@@ -1629,7 +1635,9 @@ export default function AdminProjets() {
     const editeur = (
       <div className={`${telephone || scindeProjet ? "h-full" : "h-screen"} flex flex-col text-encre overflow-hidden`}>
         {/* Le titre du projet, puis les actions : au-dessus des deux colonnes. En écran scindé, la barre des éditeurs. */}
-        {scindeProjet ? barreHautProjet : (
+        {/* En écran scindé, plus de barre du haut (le nom du projet, l'assistant) : la page commence à la ligne de « Tous les
+            projets » (29 déc. 2026, Jules : « enlève toute la ligne au-dessus »). L'assistant s'ouvre depuis la page (onIA). */}
+        {scindeProjet ? null : (
         <div className="flex-shrink-0 px-8 max-md:px-4 pt-6 max-md:pt-3 pb-4 max-md:pb-3 border-b border-trait">
           <div className="flex items-start gap-5 max-md:gap-3">
             <h1
@@ -1729,7 +1737,7 @@ export default function AdminProjets() {
               haut de la zone qui défile, 26 px sous le titre ; plus haut, la zone coupait le haut des boutons
               (« Revenir à l'édition », même jour). */}
           {/* 20 px entre la ligne et la photo (1er déc. 2026, Jules : « trop collé à l'image, toute cette ligne »). */}
-          {scindeProjet && <div className="px-8 pb-5">{barreProjet}</div>}
+          {scindeProjet && <div className="px-8 pb-5 pt-5">{barreProjet}</div>}
           {ongletPage === "images" ? (
             <GaleriePhotos photos={formData.photos || []} />
           ) : projetAffiche ? (
@@ -2068,12 +2076,12 @@ export default function AdminProjets() {
           <button type="button" onClick={() => { resetForm(); setIsDialogOpen(true); }} aria-label="Nouveau projet" title="Nouveau projet" className="k-btn k-btn--principal k-btn--rond md:hidden"><Plus className="h-[17px] w-[17px]" strokeWidth={2} /></button>
           <BoutonMicro />
           <BoutonNotes />
-          <BoutonProjetsAssignes onOuvrir={(id) => { const p = projects.find((x) => x.id === id); if (p) handleEdit(p); else base44.entities.Project.get(id).then((x) => { if (x) handleEdit(x); }).catch(() => {}); }} />
+          <BoutonProjetsAssignes onOuvrir={(id) => { const p = projects.find((x) => x.id === id); if (p) aJour(handleEdit)(p); else base44.entities.Project.get(id).then((x) => { if (x) handleEdit(x); }).catch(() => {}); }} />
           <span className="-mt-1 flex max-md:hidden"><MenuProfil user={utilisateur} vue="admin" onDeconnexion={() => base44.auth.logout(window.location.origin + "/Connexion")} /></span>
         </header>
 
-        <div className="k-entree mt-10 max-md:mt-6">
-          <ProjetsApercu vue={affichage} projets={projetsVisibles} onFin={() => { if (hasNextPage && !isFetchingNextPage) fetchNextPage(); }}
+        <div data-ancien={ancienne || undefined} className="k-entree mt-10 max-md:mt-6">
+          <ProjetsApercu ancienne={ancienne} vue={affichage} projets={projetsVisibles} onFin={() => { if (hasNextPage && !isFetchingNextPage) fetchNextPage(); }}
             entete={(
               <div className={`mb-3 flex items-center gap-2 ${affichage === "apercu" ? "" : "mb-4"}`}>
                 {menuListe("Afficher", vueProjets, setVueProjets, [["tous", "Tous"], ["avec", "Avec clients"], ["sans", "Sans client"], ["archives", "Archivés"]].map(([id, mot]) => [id, groupesProjets[id] != null ? `${mot} · ${groupesProjets[id]}` : mot]))}
@@ -2083,7 +2091,7 @@ export default function AdminProjets() {
               </div>
             )}
             carte={(project, { ligne = false } = {}) => (
-              <AdminProjectCard ligne={ligne} project={project} onEdit={handleEdit} onDuplicate={handleDuplicate} onDelete={handleDelete} onArchive={handleArchive} onShadow={handleShadow} onShadowWithNav={handleShadowWithNav} shadowRecord={getShadowForProject(project.id)} complement={<ClientsCorrespondants
+              <AdminProjectCard ligne={ligne} project={project} onEdit={aJour(handleEdit)} onDuplicate={handleDuplicate} onDelete={handleDelete} onArchive={aJour(handleArchive)} onShadow={aJour(handleShadow)} onShadowWithNav={handleShadowWithNav} shadowRecord={getShadowForProject(project.id)} complement={<ClientsCorrespondants
                 clients={correspondances?.par_projet?.[project.id]}
                 chargement={chargementCorrespondances}
                 configure={correspondances?.configure}
@@ -2140,7 +2148,7 @@ export default function AdminProjets() {
         </div>
 
         {/* Shadow Editor Dialog */}
-        <ShadowEditorDialog
+        {shadowProject && <ShadowEditorDialog
           open={shadowDialogOpen}
           onOpenChange={setShadowDialogOpen}
           project={shadowProject}
@@ -2148,7 +2156,7 @@ export default function AdminProjets() {
           users={users}
           initialTab={shadowInitialTab}
           initialViewMode={shadowInitialViewMode}
-        />
+        />}
       </div>
     </div>
   );

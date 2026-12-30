@@ -128,9 +128,9 @@ export function monterEntites(app) {
     const user = accesEntite(req, res, entity, { ecriture: true });
     if (!user) return;
     let patch = req.body || {};
-    // La visite virtuelle d'un projet ne s'écrit que par ses routes (server/visite-3d.js) : l'éditeur qui enregistre une
+    // La visite virtuelle et l'immeuble 3D d'un projet ne s'écrivent que par leurs routes (visite-3d.js, copro-3d.js) : l'éditeur qui enregistre une
     // copie ancienne du projet ne doit pas l'effacer.
-    if (entity === 'Project' && 'visite_3d' in patch) { patch = { ...patch }; delete patch.visite_3d; }
+    if (entity === 'Project' && ('visite_3d' in patch || 'copro_3d' in patch)) { patch = { ...patch }; delete patch.visite_3d; delete patch.copro_3d; }
 
     if (estUser(entity)) {
       const estAdmin = user?.role === 'admin';

@@ -10,6 +10,7 @@
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
+import { assetsCompresses, avecDepart, lecteurDePage } from './page-html.js';
 import compression from 'compression';
 import fs from 'fs';
 import path from 'path';
@@ -47,6 +48,7 @@ import { RETOUR_POPUP, authResultPage, popupConnectePage } from './pages-oauth.j
 import { monterPreanalyse } from './routes/preanalyse.js';
 import { monterAnalysePieces } from './routes/analyse-pieces.js';
 import { monterVisite3D } from './routes/visite-3d.js';
+import { monterCopro3D } from './routes/copro-3d.js';
 import { monterAssistant } from './routes/assistant.js';
 import { monterSimulateurIA } from './routes/simulateur-ia.js';
 import { monterVoix } from './routes/voix.js';
@@ -308,6 +310,8 @@ app.use('/api', (req, res, next) => {
   res.on('finish', () => {
     const ms = Date.now() - debut;
     // Chaque lecture, pour Suivi > Usage : les routes les plus lentes depuis le démarrage (server/temps-chargement.js).
+    // Sauf l'attente d'un ordre du portable (29 déc. 2026) : elle patiente 25 s exprès, ce n'est pas une lenteur.
+    if (req.originalUrl.startsWith('/api/appel-distant/ordre')) return;
     noterRoute(`${req.baseUrl}${req.route?.path || req.path}`, ms);
     if (ms < 1500) return;
     let role = null;
@@ -339,28 +343,49 @@ app.use(
 // ---------------------------------------------------------------------------
 // App public settings — consumed by AuthContext to bootstrap the app.
 // ---------------------------------------------------------------------------
+const reglagesPublics = (id) => ({ id: id || APP_ID, public_settings: { requiresAuth: false, name: 'Klocka' } });
 app.get('/api/apps/public/prod/public-settings/by-id/:appId', (req, res) => {
-  ok(res, {
-    id: req.params.appId || APP_ID,
-    public_settings: {
-      requiresAuth: false,
-      name: 'Klocka',
-    },
-  });
+  ok(res, reglagesPublics(req.params.appId));
 });
 
 // ---------------------------------------------------------------------------
 // Auth
 // ---------------------------------------------------------------------------
+// Le compte tel que l'application le lit ; aussi posé dans la page par departDe (29 déc. 2026).
+// Dans une famille, chacun voit le dossier du titulaire sous son propre nom.
+// Les pages fermées par Jules, et s'il est celui qui gère les accès.
+const compteLu = async (user, req, pourLesDomaines = req) => ({ ...sansSecret(vueDuCompte(user)), pages_fermees: pagesFermees(user), gere_les_acces: estSuperAdmin(user), domaines: await domainesDe(pourLesDomaines), incarne_par: incarnePar(req) });
 app.get('/api/auth/me', wrap(async (req, res) => {
   const user = currentUser(req);
   if (!user) return res.status(401).json({ error: 'Not authenticated' });
   // Chaque ouverture de l'application repousse l'échéance de la session.
   if (!AUTH_DESACTIVEE) prolongerSession(req, res);
-  // Dans une famille, chacun voit le dossier du titulaire sous son propre nom.
-  // Les pages fermées par Jules, et s'il est celui qui gère les accès.
-  ok(res, { ...sansSecret(vueDuCompte(user)), pages_fermees: pagesFermees(user), gere_les_acces: estSuperAdmin(user), domaines: await domainesDe(req), incarne_par: incarnePar(req) });
+  ok(res, await compteLu(user, req));
 }));
+
+/**
+ * Les deux réponses que l'application attend avant de s'afficher, pour la page demandée (29 déc. 2026, Jules : « je veux
+ * que ce soit hyper rapide »). Sans session, rien : les pages publiques et la connexion partent telles quelles. En cas
+ * d'erreur, la page part sans, et l'application demande elle-même.
+ */
+async function departDe(req, res) {
+  try {
+    const user = currentUser(req);
+    if (!user) return null;
+    if (!AUTH_DESACTIVEE) prolongerSession(req, res);
+    // Une page demandée n'a pas d'origine, et vient parfois d'un autre site : seul son hôte compte pour les domaines.
+    const sans = { protocol: req.protocol, get: (h) => (/^(origin|referer)$/i.test(h) ? undefined : req.get(h)) };
+    const compte = await compteLu(user, req, sans);
+    return {
+      '/api/auth/me': { status: 200, corps: compte },
+      [`/api/apps/public/prod/public-settings/by-id/${APP_ID}`]: { status: 200, corps: reglagesPublics(APP_ID) },
+    };
+  } catch (e) {
+    console.warn('[page] session non posée :', e?.message || e);
+    return null;
+  }
+}
+
 
 // « Se connecter en tant que » (3 déc. 2026, Jules : « je dois pouvoir me connecter sur chaque personne : un mandataire,
 // ou un admin pour voir ce que voit Maxime »). Les super admins seuls. Une session de fenêtre au nom de la personne,
@@ -1408,6 +1433,7 @@ app.get('/api/health', (req, res) => {
 monterPreanalyse(app);
 monterAnalysePieces(app);
 monterVisite3D(app);
+monterCopro3D(app);
 
 monterAssistant(app);
 monterSimulateurIA(app);
@@ -1565,17 +1591,28 @@ import('./off-market/zone/modele.js')
 
 const DIST_DIR = path.join(__dirname, '..', 'dist');
 if (fs.existsSync(DIST_DIR)) {
+  // La page, avec les fichiers de l'adresse demandée annoncés d'avance (server/page-html.js).
+  const pageDe = lecteurDePage(DIST_DIR);
   // Sur app.kpartners.immo, la page porte le nom, l'icône et le manifeste de K Partners (server/pwa-kpartners.js) :
   // avant express.static, qui servirait sinon l'index.html de Klocka sur « / ». Lu à chaque fois : il change à chaque
   // construction et pèse quelques kilo-octets.
-  app.use((req, res, next) => {
+  app.use(async (req, res, next) => {
     if (!demandeDePage(req.method, req.path) || espaceDeHoteKp(req.headers.host) !== 'kpartners') return next();
-    fs.readFile(path.join(DIST_DIR, 'index.html'), 'utf8', (err, html) => {
-      if (err) return next();
-      res.setHeader('Cache-Control', 'no-cache');
-      res.type('html').send(pageKpartners(html));
-    });
+    try {
+      const html = avecDepart(pageKpartners(pageDe(req.path)), await departDe(req, res));
+      res.setHeader('Cache-Control', 'private, no-cache');
+      res.type('html').send(html);
+    } catch { next(); }
   });
+  // « / » avant express.static, qui servirait index.html sans la session.
+  app.get('/', async (req, res, next) => {
+    try {
+      const html = avecDepart(pageDe('/'), await departDe(req, res));
+      res.setHeader('Cache-Control', 'private, no-cache');
+      res.type('html').send(html);
+    } catch { next(); }
+  });
+  app.use(assetsCompresses(DIST_DIR));
   // Les fichiers d'`assets` portent une empreinte dans leur nom : un contenu
   // modifié change de nom. Ils peuvent donc être gardés sans limite par le
   // navigateur — c'est ce qui fait qu'une deuxième visite ne retélécharge rien.
@@ -1594,9 +1631,12 @@ if (fs.existsSync(DIST_DIR)) {
     })
   );
   // SPA fallback: any non-API route is handled by React Router.
-  app.get('*', (req, res, next) => {
+  app.get('*', async (req, res, next) => {
     if (req.path.startsWith('/api') || req.path.startsWith('/uploads')) return next();
-    res.sendFile(path.join(DIST_DIR, 'index.html'));
+    let html;
+    try { html = avecDepart(pageDe(req.path), await departDe(req, res)); } catch (e) { return next(e); }
+    res.setHeader('Cache-Control', 'private, no-cache');
+    res.type('html').send(html);
   });
 }
 
@@ -1911,8 +1951,8 @@ if (!process.env.NODE_TEST_CONTEXT && !process.env.KLOCKA_BAC_A_SABLE && process
 // L'entretien du disque (22 oct. 2026) : copies du bac à sable oubliées, recherches DVF périmées, journaux trop
 // gros, journal d'écriture de SQLite. Rien que l'application relise. Cinq minutes après le démarrage, puis chaque jour.
 if (!process.env.NODE_TEST_CONTEXT && !process.env.KLOCKA_BAC_A_SABLE) {
-  const entretien = () => import('./entretien-disque.js').then(({ entretenir }) => {
-    const b = entretenir();
+  const entretien = () => import('./entretien-disque.js').then(async ({ entretenir }) => {
+    const b = entretenir({ recherches: await Records.champsParLots('DvfRecherche', ['cle', 'le']) });
     if (b.libere || b.lignes.length) console.log(`[entretien] ${(b.libere / 1e6).toFixed(0)} Mo libérés · ${b.lignes.join(' · ')}`);
   }).catch((e) => console.warn('[entretien]', e?.message || e));
   setTimeout(entretien, 5 * 60_000).unref?.();

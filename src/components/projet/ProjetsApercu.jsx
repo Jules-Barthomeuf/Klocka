@@ -10,7 +10,7 @@ import { Apercu } from "@/components/preanalyse/DossiersApercu";
 // Le survol ne change l'aperçu qu'une fois la souris posée ; faire défiler les cartes ne compte pas.
 const POSE_MS = 60;
 
-export default function ProjetsApercu({ projets, carte, entete = null, pied = null, vide = null, onFin = null, vue = "apercu" }) {
+export default function ProjetsApercu({ projets, carte, entete = null, pied = null, vide = null, onFin = null, vue = "apercu", ancienne = false }) {
   const [choisi, setChoisi] = useState(projets[0]?.id || null);
   const t = useRef({ pose: null, defile: 0 });
   // La liste change (filtre, recherche, suite) : on garde le choix s'il y est encore, sinon le premier.
@@ -77,7 +77,7 @@ export default function ProjetsApercu({ projets, carte, entete = null, pied = nu
       </div>
       <div className="min-h-0 max-lg:hidden">
         {/* Monté dès l'ouverture, même sans projet encore lu : son cadre démarre pendant que la liste se lit (18 déc. 2026). */}
-        <Apercu projet dealId={choisi || null} avance={avance} donnees={(id) => projets.find((p) => p.id === id)} />
+        <Apercu projet dealId={choisi || null} avance={avance} donnees={(id) => (ancienne ? null : projets.find((p) => p.id === id))} />
       </div>
     </div>
   );

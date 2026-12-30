@@ -185,10 +185,8 @@ export async function releverBoite(compteEmail, { max = 25, repecher = false } =
   // cette seconde liste, un mail refusé restait inconnu et repassait devant le
   // modèle à chaque relève — toutes les cinq minutes, tant qu'il dormait dans
   // la boîte. Une décision se prend une fois.
-  const connus = new Set([
-    ...Records.filter('MailRecu', { compte: account.email }).map((m) => m.gmail_message_id),
-    ...Records.filter('MailEcarte', { compte: account.email }).map((m) => m.gmail_message_id),
-  ]);
+  // Cherchés un par un dans la table des identifiants (29 déc. 2026) : toute la boîte était décodée à chaque relève.
+  const connus = new Set(ids.filter((id) => ['MailRecu', 'MailEcarte'].some((e) => Records.filter(e, { gmail_message_id: id, compte: account.email }).length)));
 
   // Référentiel de tri chargé une fois : qui est interne, qui est un agent connu.
   const ref = referentielTri();

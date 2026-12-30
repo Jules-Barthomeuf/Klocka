@@ -93,8 +93,11 @@ export async function matinDuMandataire(user) {
   const { tableauDuJour } = await import('./mandataire.js');
   const { drapeauxDe } = await import('./off-market/simple.js');
   const { enseigneNationale, bailleurPublic } = await import('./mandataire-veille.js');
-  const commerceDe = (p) => (p.commerce_simple_id ? Records.get('CommerceSimple', p.commerce_simple_id) : null);
-  const cibleDe = (p) => (p.cible_id ? Records.get('Cible', p.cible_id) : null);
+  // Chaque fiche lue une fois par matin (29 déc. 2026) : la même cible, lourde, était décodée jusqu'à trois fois.
+  const lues = new Map();
+  const lire = (entite, id) => { if (!id) return null; const k = `${entite}|${id}`; if (!lues.has(k)) lues.set(k, Records.get(entite, id)); return lues.get(k); };
+  const commerceDe = (p) => lire('CommerceSimple', p.commerce_simple_id);
+  const cibleDe = (p) => lire('Cible', p.cible_id);
   // Comme la liste du jour : une enseigne nationale ou un bailleur public ne se démarchent pas.
   const exclu = (p) => {
     const c = cibleDe(p);

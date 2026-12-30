@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
+import { allerA } from "@/lib/aller";
 import { avis } from "@/components/ui/avis";
 
 // La notification du compte rendu d'un transfert à sourcing@ (23 nov. 2026, Jules : « une notification normale, pas un
@@ -33,7 +34,7 @@ export default function PopupTransfert() {
       const ouvrir = () => {
         ouvert = true;
         base44.request("POST", `/api/notifications/${encodeURIComponent(n.id)}/lue`).catch(() => {}).then(rafraichir);
-        if (n.lien) { if (/^https?:/.test(n.lien)) window.location.assign(n.lien); else navigate(n.lien); }
+        if (n.lien) { if (/^https?:/.test(n.lien)) allerA(n.lien); else navigate(n.lien); }
       };
       const plusTard = () => { if (!ouvert) base44.request("POST", `/api/notifications/${encodeURIComponent(n.id)}/plus-tard`).catch(() => {}).then(rafraichir); };
       avis.information(n.titre, { description: n.texte || undefined, duration: DUREE, ...(n.lien ? { action: { label: n.action && n.action !== "Ouvrir" ? n.action : "Voir", onClick: ouvrir } } : {}), surFermeture: plusTard, surFin: plusTard });

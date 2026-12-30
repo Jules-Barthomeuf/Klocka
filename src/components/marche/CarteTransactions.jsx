@@ -187,7 +187,6 @@ export default function CarteTransactions({ adresse, hauteur = 420, className = 
     queryFn: () => base44.request("GET", `/api/carte-transactions?adresse=${encodeURIComponent(adresse)}${avecMurs ? "&murs=1" : ""}`),
     enabled: !!String(adresse || "").trim(),
     staleTime: 30 * 60_000,
-    retry: 1,
   });
   const [visibles, setVisibles] = useState(() => new Set(FAMILLES.map((f) => f.cle)));
   const basculer = (cle) => setVisibles((s) => { const n = new Set(s); if (n.has(cle)) n.delete(cle); else n.add(cle); return n; });

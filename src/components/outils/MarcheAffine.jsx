@@ -3,8 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Check, Info, Loader2, RotateCw, Star } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { Anneau, Calendrier, ClassementVacance, Jauge } from "@/components/outils/visuels";
-import { SOURCE_REPERES, lignesVacance, phraseVacance } from "@/lib/vacance-reperes";
+import { Calendrier, Jauge } from "@/components/outils/visuels";
+import { REPERES_VACANCE, SEUILS_VACANCE, SOURCE_REPERES } from "@/lib/vacance-reperes";
 import { MOT, montants, sansCode, suiteCourte, teteEtSuite, teteProcedure } from "@/lib/marche-texte";
 import CarteEmplacement from "@/components/marche/CarteEmplacement";
 import GraphesSante from "@/components/outils/SanteLocataire";
@@ -301,32 +301,6 @@ export function BlocLocataire({ pts }) {
 // --- Les autres outils ------------------------------------------------------------------------------------------------
 
 /**
- * Une partie de l'Emplacement (12 nov. 2026, Jules, sur une image ; « même taille que les autres ») : le point et le
- * libellé en 12,5 px `brume`, le « i » de la source en haut à droite ; le chiffre en 20 px avec ce qui s'y accroche
- * (`a_cote`), sa phrase dessous en 13 px `ardoise`, puis le visuel.
- */
-function PartieEmplacement({ p, chiffre, a_cote = null, sous = null, lien, source, children }) {
-  if (!p) return null;
-  if (p.statut === "vide") return <Mesure p={p} />;
-  return (
-    <>
-      <div className="flex items-start justify-between gap-3">
-        <p className="m-0 flex items-center gap-2.5 text-[12.5px] text-brume"><Point statut={p.statut} />{p.libelle}</p>
-        <Source lien={lien === undefined ? p.lien : lien} texte={source ?? sourceDe(p)} />
-      </div>
-      {(chiffre != null || sous) && <div className="flex flex-col gap-1">
-        {chiffre != null && <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="text-[20px] leading-[1.4] tabular-nums text-encre">{chiffre}</span>
-          {a_cote}
-        </p>}
-        {sous && <p className="m-0 text-[13px] text-ardoise">{sous}</p>}
-      </div>}
-      {children}
-    </>
-  );
-}
-
-/**
  * Les indicateurs de l'Emplacement (24 nov. 2026, Jules : « sous les trois trucs sous la carte, les indicateurs :
  * Commercialité, et mets les autres aussi ») : chacun sa note sur 10, sa barre, sa phrase et sa source ; lus par le
  * serveur (server/outils/indicateurs.js) sur la lecture de la rue déjà faite. Un indicateur non lu le dit.
@@ -338,7 +312,6 @@ export function useIndicateurs(adresse, vacance) {
     queryFn: () => base44.request("GET", `/api/emplacement/indicateurs?adresse=${encodeURIComponent(adresse)}${v}`),
     enabled: !!adresse,
     staleTime: 10 * 60_000,
-    retry: 1,
   });
 }
 
@@ -363,202 +336,105 @@ export function EtoilesSur5({ note }) {
   );
 }
 
-/** La note d'un indicateur : des étoiles (`etoiles`), sinon le chiffre sur 10 et sa barre. */
-function NoteIndicateur({ note, etoiles = false }) {
-  if (note == null) return <p className="m-0 text-[14.5px] text-brume">Pas de note</p>;
-  if (etoiles) return <p className="m-0 flex h-[24px] items-center"><EtoilesSur5 note={note} /></p>;
-  return (
-    <>
-      <p className="m-0 text-[20px] leading-[1.2] tabular-nums text-encre">{String(note).replace(".", ",")}<span className="text-[14px] text-ardoise"> / 10</span></p>
-      <div className="k-barre-rail h-1.5 overflow-hidden rounded-full bg-relief" aria-hidden><div className="k-barre h-full rounded-full bg-menthe" style={{ width: `${note * 10}%` }} /></div>
-    </>
-  );
-}
-
-/** Un indicateur : son nom, sa note (étoiles pour la Commercialité), sa phrase, sa source dans le « i ». `dessous` : un second, rangé dedans. */
-function TuileIndicateur({ x, dessous = null, etoiles = false }) {
-  return (
-    <div className={CELLULE}>
-      <div className="flex items-start justify-between gap-2">
-        <p className="m-0 text-[12.5px] text-brume">{x.nom}{x.provisoire && <span className="ml-2 rounded-full border border-menthe/50 px-1.5 text-[11px] text-menthe" title="Barème provisoire, à régler sur les notes de l'équipe">provisoire</span>}</p>
-        <Source texte={x.source} enBas={false} />
-      </div>
-      <NoteIndicateur note={x.note} etoiles={etoiles} />
-      <p className="m-0 text-[13.5px] leading-[1.5] text-encre">{x.texte}</p>
-      {dessous && <SousIndicateur x={dessous} etoiles={etoiles} />}
-    </div>
-  );
-}
+const virgule1 = (n) => Number(n).toLocaleString("fr-FR", { maximumFractionDigits: 1 });
 
 /**
- * Les Transports sans note (25 nov. 2026, Jules : « juste Tramways, Bus etc, et s'il y a des parkings ; à droite le
- * nombre autour du bien ») : une ligne par genre d'arrêt à 300 m, puis les parkings, le compte à droite.
+ * Pure : la phrase de l'Emplacement, tirée des chiffres lus (29 déc. 2026, Jules, après /avis-produit : « une conclusion
+ * en une phrase, puis les preuves »). Pas une note de l'IA (supprimée le 12 nov.) : des seuils écrits, les mêmes que
+ * ceux de la vacance (10 et 20 %). `vacance` et `enseignes` en %, `arrets` : les arrêts à 300 m, `commercialite` : la
+ * note sur 10. Un chiffre absent ne compte pas ; aucun chiffre : pas de phrase.
  */
-function TuileTransports({ x }) {
-  const lignes = x.lignes || [];
-  return (
-    <div className={CELLULE}>
-      <div className="flex items-start justify-between gap-2">
-        <p className="m-0 text-[12.5px] text-brume">{x.nom} · à 300 m</p>
-        <Source texte={x.source} enBas={false} />
-      </div>
-      <ul className="m-0 flex list-none flex-col divide-y divide-trait p-0">
-        {lignes.map((l) => (
-          <li key={l.cle} className="flex items-baseline justify-between gap-4 py-2 first:pt-0 last:pb-0">
-            <span className="text-[14.5px] text-encre">{l.nom}</span>
-            <span className={`text-[14.5px] tabular-nums ${l.nombre ? "text-encre" : "text-brume"}`}>{l.nombre == null ? "pas lu" : l.nombre}</span>
-          </li>
-        ))}
-      </ul>
-      {x.texte && <p className="m-0 text-[13px] leading-[1.5] text-ardoise">{x.texte}</p>}
-    </div>
-  );
-}
-
-/**
- * Un indicateur rangé dans un autre (24 nov. 2026, Jules : « Loyer de la rue, mets-le dans Commercialité provisoire ») :
- * sous un filet, son nom et sa note sur une ligne, sa barre, sa phrase.
- */
-function SousIndicateur({ x, etoiles = false }) {
-  return (
-    <div className="mt-1 flex flex-col gap-2 border-t border-trait pt-3">
-      {/* La note sous le nom, comme celle de la Commercialité (25 nov. 2026, Jules : « mets la note sous Loyer de la rue »). */}
-      <div className="flex items-start justify-between gap-2">
-        <p className="m-0 text-[12.5px] text-brume">{x.nom}</p>
-        <Source texte={x.source} enBas={false} />
-      </div>
-      <NoteIndicateur note={x.note} etoiles={etoiles} />
-      <p className="m-0 text-[13.5px] leading-[1.5] text-encre">{x.texte}</p>
-    </div>
-  );
-}
-
-/** La place d'un indicateur pendant le calcul, ou son erreur. */
-const TuileAttente = ({ q, nom }) => (
-  <div className={CELLULE}>
-    <p className="m-0 text-[12.5px] text-brume">{nom}</p>
-    {q.isError ? <p className="m-0 text-[13px] text-brume">{q.error?.message || "Pas calculé."}</p>
-      : <p className="m-0 flex items-center gap-2 text-[13px] text-ardoise"><Loader2 className="h-3.5 w-3.5 animate-spin" />Je calcule (la première fois, quelques secondes)</p>}
-  </div>
-);
-
-// Exporté pour la page projet, qui reprend l'Emplacement du dossier (13 nov. 2026, Jules), puis Ville, Prix, Loyer et
-// Locataire (14 nov. 2026, Jules).
-// `simple` (page projet) : la Vacance d'abord ; la Rotation du local reste dans l'Analyse, jamais dans le projet (25 nov.
-// 2026, Jules). Le Passage n'est plus montré (24 nov. 2026, Jules) :
-// la carte de l'Emplacement (transports, enseignes, locaux vides) a pris sa place.
-// `partie(id, titre, element)` (page projet, 13 nov. 2026, Jules : « on doit pouvoir masquer chaque truc ») : enveloppe
-// chaque partie dans le bloc masquable de l'éditeur ; l'Analyse n'en passe pas.
-export function BlocEmplacement({ pts, rue, partie = null, transactions = null, masque = null }) {
-  const enveloppe = (id, titre, el) => (partie ? partie(id, titre, el) : el);
-  const t = pts.vacance?.detail?.taux;
-  const part = rue?.rue?.part_enseignes_pct;
-  // Les phrases du serveur, redites pour l'image : « 6 exploitants en dix ans pour 4 cellules : local stable »,
-  // « 9,3 % sur la rue (4 vides sur 43 locaux) : … ».
-  const vacance = String(pts.vacance?.resultat || "");
-  const vides = vacance.match(/\((\d+) vides? sur (\d+) locaux\)/);
-  const reserve = vacance.split(" : ").slice(1).join(" : ");
-  const cotes = (rue?.rue?.cellules || []).reduce((acc, c) => { const k = Number(c.numero) % 2 === 0 ? "pair" : "impair"; const n = Number(c.numero); if (Number.isFinite(n)) acc[k] = [Math.min(acc[k]?.[0] ?? n, n), Math.max(acc[k]?.[1] ?? n, n)]; return acc; }, {});
-  const noms = rue?.rue?.noms_enseignes || [];
-  // La Vacance rangée parmi les repères nationaux (13 nov. 2026, Jules, variante B de la planche : « la B de loin »).
-  const phraseVac = t?.taux != null ? phraseVacance(t.taux) : null;
-  const echelleVac = Math.max(30, Math.ceil((Number(t?.taux) || 0) / 10) * 10);
-  // « Signal de vacance » plutôt que « Taux de vacance » (24 nov. 2026, Jules) ; les lectures d'avant disaient « Vacance ».
-  const pVacance = pts.vacance ? { ...pts.vacance, libelle: "Signal de vacance" } : null;
-  const celVacance = enveloppe("emplacement-vacance", "Signal de vacance", (
-      <div className={CELLULE}>
-        <PartieEmplacement p={pVacance} chiffre={t?.taux != null ? `${String(t.taux).replace(".", ",")} %` : teteEtSuite(vacance)[0]}
-          source={pts.vacance ? [sourceDe(pts.vacance), SOURCE_REPERES].filter(Boolean).join(" ") : undefined}
-          sous={vides ? `${vides[1]} ${Number(vides[1]) > 1 ? "locaux vides" : "local vide"} sur ${vides[2]} dans la rue${reserve ? ` · ${reserve}` : ""}` : null}>
-          {/* La rue seule et sa comparaison, puis les moyennes françaises dans un encadré à part, un pointillé y reporte la
-              rue (25 nov. 2026, Jules : « sinon on croit que c'est dans la même zone » ; variante B de /PlancheVacance).
-              Une même échelle pour les deux. */}
-          {t?.taux != null && (
-            <div className="mt-auto flex flex-col gap-3 pt-4">
-              <ClassementVacance lignes={[{ nom: "La rue", taux: Number(t.taux), rue: true }]} max={echelleVac} axe={false} />
-              {phraseVac && <p className="m-0 text-[12.5px] leading-[1.5] text-ardoise">{phraseVac.charAt(0).toUpperCase() + phraseVac.slice(1)}</p>}
-              <div className="rounded-champ bg-relief p-4">
-                <div className="mb-3 flex items-baseline justify-between gap-3">
-                  <p className="m-0 text-[12.5px] text-encre">En France, en moyenne</p>
-                  <p className="m-0 text-[11.5px] text-brume">Codata, 2025</p>
-                </div>
-                <div className="relative">
-                  <ClassementVacance lignes={lignesVacance(null)} max={echelleVac} />
-                  {/* La colonne des barres commence après le nom (170 px, 120 au téléphone) et l'écart de 12 px. */}
-                  <div className="pointer-events-none absolute inset-y-0 left-[182px] right-[64px] max-md:left-[132px] max-md:right-[60px]" aria-hidden>
-                    <span className="absolute -top-1 bottom-5 border-l border-dashed border-menthe" style={{ left: `${Math.min(100, (Number(t.taux) / echelleVac) * 100)}%` }} />
-                    <span className="absolute -top-4 -translate-x-1/2 whitespace-nowrap text-[11px] text-menthe" style={{ left: `${Math.min(100, (Number(t.taux) / echelleVac) * 100)}%` }}>la rue</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-          {(cotes.impair || cotes.pair) && <p className="m-0 pt-2 text-[12.5px] text-ardoise">{[cotes.impair && `Côté impair n° ${cotes.impair[0]} à ${cotes.impair[1]}`, cotes.pair && `côté pair n° ${cotes.pair[0]} à ${cotes.pair[1]}`].filter(Boolean).join(" · ")}</p>}
-        </PartieEmplacement>
-      </div>
-  ));
-  const celEnseignes = enveloppe("emplacement-enseignes", "Enseignes nationales", (
-      <div className={CELLULE}>
-        <PartieEmplacement p={pts.enseignes} chiffre={null}>
-          {part != null && (
-            // L'anneau prend la place de la partie (13 nov. 2026, Jules : « que le rond avec le chiffre prenne plus de place »).
-            <div className="flex items-center gap-8 py-3 max-md:gap-5">
-              <Anneau part={part} taille={168} epaisseur={16} classeTexte="text-[34px]" />
-              <p className="m-0 min-w-0 flex-1 text-[13px] leading-[1.5] text-ardoise">des commerces ouverts de la rue sont des <span className="text-encre">enseignes nationales</span>.</p>
-            </div>
-          )}
-          {/* Les enseignes en liste à tirets (24 nov. 2026, Jules : « comme tel : - KFC, - x, - y »), sur deux colonnes (même jour). */}
-          {noms.length > 0 && (
-            <ul className="m-0 mt-auto grid list-none grid-cols-2 gap-x-4 gap-y-1 p-0 pt-2 text-[13.5px] leading-[1.45] text-encre [&>li]:min-w-0 [&>li]:truncate">
-              {noms.slice(0, 12).map((n) => <li key={n}>- {n}</li>)}
-              {noms.length > 12 && <li className="col-span-2 text-ardoise">et {noms.length - 12} autre{noms.length - 12 > 1 ? "s" : ""}</li>}
-            </ul>
-          )}
-        </PartieEmplacement>
-      </div>
-      ));
-  // Le Marché de l'Analyse et celui du projet (24 nov. 2026, Jules : « à la place de Passage, une carte avec les
-  // transports autour, des onglets ») : la carte en tête, sur toute la largeur, puis les trois parties côte à côte. Le
-  // Passage n'est plus montré ; le serveur le calcule encore.
-  const celCarte = rue?.adresse ? enveloppe("emplacement-carte", "Carte", (
-    <div className="border-b border-trait p-3"><CarteEmplacement rue={rue} vides={pts.vacance?.detail ? pts.vacance.detail.vides || [] : null} transactions={transactions} /></div>
-  )) : null;
-  // Les indicateurs sur 10 (24 nov. 2026, Jules), pas sur le lien public. La Commercialité prend la place du Signal de
-  // vacance dans la rangée du haut, qui descend dans celle des indicateurs (même jour : « échange commercialité et vacance »).
-  const avecIndicateurs = !!(rue?.adresse?.label && transactions);
-  const q = useIndicateurs(avecIndicateurs ? rue.adresse.label : null, t);
-  const liste = q.data?.indicateurs || [];
-  const commercial = liste.find((x) => x.cle === "commercialite");
-  // Le Loyer de la rue dans la tuile Commercialité (24 nov. 2026, Jules) ; le Signal de vacance s'élargit à sa place.
-  const loyerRue = liste.find((x) => x.cle === "loyer") || null;
-  const autres = liste.filter((x) => x.cle !== "commercialite" && x.cle !== "loyer");
-  if (!avecIndicateurs) {
-    return (
-      <>
-        {celCarte}
-        <div className={GRILLE[2]}>{pts.vacance && celVacance}{pts.enseignes && celEnseignes}</div>
-      </>
-    );
+export function verdictEmplacement({ vacance = null, enseignes = null, arrets = null, commercialite = null }) {
+  const lus = [];
+  if (vacance != null) lus.push(vacance < 10 ? [1, "peu de locaux vides"] : vacance < 20 ? [0, null] : [-1, "beaucoup de locaux vides"]);
+  if (enseignes != null) lus.push(enseignes >= 20 ? [1, "des enseignes nationales"] : enseignes >= 8 ? [0, null] : [-1, "peu d'enseignes nationales"]);
+  if (arrets != null) lus.push(arrets >= 3 ? [1, "bien desservi"] : arrets >= 1 ? [0, null] : [-1, "aucun transport à 300 m"]);
+  if (commercialite != null) lus.push(commercialite >= 7 ? [1, "une rue très commerçante"] : commercialite >= 4 ? [0, null] : [-1, "une rue peu commerçante"]);
+  if (!lus.length) return null;
+  const moyenne = lus.reduce((t, [n]) => t + n, 0) / lus.length;
+  const pour = lus.filter(([n]) => n > 0).map(([, m]) => m);
+  const contre = lus.filter(([n]) => n < 0).map(([, m]) => m);
+  const liste = (l) => l.join(", ");
+  if (moyenne >= 0.5) return `Emplacement solide${pour.length ? ` : ${liste(pour)}` : ""}.`;
+  if (moyenne >= -0.25) {
+    if (pour.length && contre.length) return `Emplacement correct : ${liste(pour)}, mais ${liste(contre)}.`;
+    return `Emplacement correct${contre.length ? ` : ${liste(contre)}` : pour.length ? ` : ${liste(pour)}` : ", dans la moyenne"}.`;
   }
-  const celCommercial = enveloppe("emplacement-commercialite", "Commercialité", commercial ? <TuileIndicateur x={commercial} dessous={loyerRue} etoiles /> : <TuileAttente q={q} nom="Commercialité · Loyer de la rue" />);
-  const tuilesAutres = autres.length
-    ? autres.map((x) => <React.Fragment key={x.cle}>{enveloppe(`emplacement-${x.cle}`, x.nom, x.cle === "transports" && x.lignes ? <TuileTransports x={x} /> : <TuileIndicateur x={x} />)}</React.Fragment>)
-    : q.data ? [] : [<React.Fragment key="attente">{enveloppe("emplacement-indicateurs", "Indicateurs", <TuileAttente q={q} nom="Transports" />)}</React.Fragment>];
-  // Le projet (25 nov. 2026) : sans Rotation, les parties lues seulement, rangées deux par deux (trois sur une rangée) ;
-  // une partie que le dossier n'a pas lue ne laisse pas de case vide.
-  // `masque(id)` : une partie masquée pour le client ne compte pas dans la grille.
-  const vue = (id) => !masque?.(id);
-  const cellules = [
-    vue("emplacement-commercialite") && celCommercial,
-    pts.enseignes && vue("emplacement-enseignes") && celEnseignes,
-    pts.vacance && vue("emplacement-vacance") && celVacance,
-    ...(autres.length ? autres.filter((x) => vue(`emplacement-${x.cle}`)).map((x) => tuilesAutres[autres.indexOf(x)]) : tuilesAutres),
-  ].filter(Boolean);
-  return (
+  return `Emplacement à regarder de près${contre.length ? ` : ${liste(contre)}` : ""}.`;
+}
+
+/** Un chiffre de tête de l'Emplacement ; s'il ouvre un onglet de la carte, c'est un bouton. */
+function ChiffreEmplacement({ mot, valeur, sous, alerte = false, actif = false, onClick = null, titre = null }) {
+  const contenu = (
     <>
-      {celCarte}
-      <div className={cellules.length === 3 ? GRILLE[3] : GRILLE[2]}>{cellules.map((el, i) => <React.Fragment key={i}>{el}</React.Fragment>)}</div>
+      <span className="block truncate text-[13px] leading-5 text-ardoise">{mot}</span>
+      <span className={`mt-0.5 block whitespace-nowrap font-titre text-[26px] leading-[32px] tracking-[-0.025em] tabular-nums max-md:text-[20px] max-md:leading-[26px] ${alerte ? "text-alerte" : "text-encre"}`}>{valeur}</span>
+      {sous && <span className="mt-0.5 block truncate text-[12.5px] leading-[18px] text-ardoise">{sous}</span>}
     </>
+  );
+  const classe = "k-kpi-carte min-w-0 rounded-[14px] px-4 pb-3 pt-2.5 text-left max-md:px-3";
+  if (!onClick) return <div className={classe} title={titre || undefined}>{contenu}</div>;
+  return (
+    <button type="button" onClick={onClick} aria-pressed={actif} title={actif ? "Montré sur la carte" : "Montrer sur la carte"} className={classe}
+      style={actif ? { background: "rgb(var(--k-encre-rgb) / 0.08)", boxShadow: "inset 0 0 0 1px rgb(var(--k-encre-rgb) / 0.18)" } : undefined}>
+      {contenu}
+    </button>
+  );
+}
+
+// Exporté pour la page projet, qui reprend l'Emplacement du dossier (13 nov. 2026, Jules).
+// Redessiné le 29 déc. 2026 (Jules, après /avis-produit : « vas-y ») : la question du client est « est-ce un bon
+// emplacement ? ». En tête, la phrase qui y répond ; dessous, ses trois preuves (locaux vides, enseignes nationales,
+// transports), les deux dernières ouvrant leur onglet de la carte ; puis la carte. Plus de tuiles sous la carte : les
+// enseignes et les transports y étaient en double (onglet et tuile), le loyer de la rue est déjà dans la carte
+// Commercial, la Commercialité se fond dans la phrase, les moyennes françaises de la vacance tiennent en un repère.
+// `partie(id, titre, element)` : enveloppe chaque partie dans le bloc masquable de l'éditeur. `rendreVerdict(texte)` :
+// la page projet y met sa valeur modifiable au clic.
+export function BlocEmplacement({ pts, rue, partie = null, transactions = null, rendreVerdict = (texte) => texte }) {
+  const enveloppe = (id, titre, el) => (partie ? partie(id, titre, el) : el);
+  const [onglet, setOnglet] = useState(transactions?.adresse ? "transactions" : "transports");
+  const t = pts.vacance?.detail?.taux;
+  const taux = t?.taux != null && Number.isFinite(Number(t.taux)) ? Number(t.taux) : null;
+  const part = rue?.rue?.part_enseignes_pct ?? null;
+  const noms = rue?.rue?.noms_enseignes || [];
+  // Les indicateurs (transports comptés, Commercialité), pas sur le lien public qui n'interroge pas le serveur.
+  const q = useIndicateurs(rue?.adresse?.label && transactions ? rue.adresse.label : null, t);
+  const liste = q.data?.indicateurs || [];
+  const commercial = liste.find((x) => x.cle === "commercialite")?.note ?? null;
+  const lignesTr = (liste.find((x) => x.cle === "transports")?.lignes || []).filter((l) => l.cle !== "parking");
+  const arrets = lignesTr.length && lignesTr.every((l) => l.nombre != null) ? lignesTr.reduce((n, l) => n + l.nombre, 0)
+    : Array.isArray(rue?.transports?.arrets) ? rue.transports.arrets.length : null;
+  const genres = lignesTr.length ? lignesTr.filter((l) => l.nombre > 0).map((l) => l.nom) : rue?.transports?.genres || [];
+  const repere = REPERES_VACANCE.find((r) => r.reference);
+
+  const verdict = verdictEmplacement({ vacance: taux, enseignes: part, arrets, commercialite: commercial });
+  const chiffres = [
+    taux != null && { cle: "vacance", mot: "Locaux vides", valeur: `${virgule1(taux)} %`, alerte: taux >= SEUILS_VACANCE.trop,
+      sous: `France : ${virgule1(repere.taux)} % en centre-ville`, titre: SOURCE_REPERES },
+    part != null && { cle: "enseignes", mot: "Enseignes nationales", valeur: `${virgule1(part)} %`,
+      sous: noms.length ? `${noms.slice(0, 2).join(", ")}${noms.length > 2 ? ` et ${noms.length - 2} autre${noms.length - 2 > 1 ? "s" : ""}` : ""}` : "des commerces ouverts", onglet: "enseignes" },
+    arrets != null && { cle: "transports", mot: "Transports à 300 m", valeur: `${arrets} arrêt${arrets > 1 ? "s" : ""}`,
+      sous: genres.length ? genres.join(" · ") : "aucun arrêt", onglet: "transports" },
+  ].filter(Boolean);
+
+  return (
+    <div className="flex flex-col gap-4">
+      {verdict && enveloppe("emplacement-verdict", "Phrase de l'emplacement", (
+        <p className="m-0 text-[17px] leading-6 text-encre [text-wrap:pretty]">{rendreVerdict(verdict)}</p>
+      ))}
+      {chiffres.length > 0 && enveloppe("emplacement-chiffres", "Chiffres de l'emplacement", (
+        <div className="grid grid-cols-3 gap-2 max-md:gap-1.5" style={{ gridTemplateColumns: `repeat(${chiffres.length}, minmax(0, 1fr))` }}>
+          {chiffres.map((x) => (
+            <ChiffreEmplacement key={x.cle} mot={x.mot} valeur={x.valeur} sous={x.sous} alerte={x.alerte} titre={x.titre}
+              actif={!!x.onglet && onglet === x.onglet} onClick={x.onglet && rue?.adresse ? () => setOnglet(x.onglet) : null} />
+          ))}
+        </div>
+      ))}
+      {rue?.adresse && enveloppe("emplacement-carte", "Carte", (
+        <CarteEmplacement rue={rue} vides={pts.vacance?.detail ? pts.vacance.detail.vides || [] : null} transactions={transactions}
+          onglet={onglet} onOnglet={setOnglet} />
+      ))}
+    </div>
   );
 }
 

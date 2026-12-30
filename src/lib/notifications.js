@@ -7,6 +7,7 @@
 // moment où une analyse part, c'est-à-dire quand elle a un sens.
 
 import { toast } from "@/components/ui/avis";
+import { allerA } from "@/lib/aller";
 
 const SUPPORTE = typeof window !== "undefined" && "Notification" in window;
 
@@ -23,7 +24,7 @@ export async function demanderNotifications() {
  * @param {string} lien    la page à rouvrir (chemin de l'application)
  */
 export function prevenir(titre, corps, lien = null) {
-  const ouvrir = () => { if (lien) window.location.assign(lien); };
+  const ouvrir = () => { if (lien) allerA(lien); };
   // Page au premier plan : le message dans l'application se voit, pas besoin
   // d'une notification système par-dessus.
   const cachee = typeof document !== "undefined" && document.visibilityState === "hidden";

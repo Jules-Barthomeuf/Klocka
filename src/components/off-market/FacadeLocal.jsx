@@ -17,7 +17,6 @@ export default function FacadeLocal({ adresse, ville, lat = null, lon = null, no
     queryFn: () => base44.request("GET", `/api/commerce/photo?${params}`),
     enabled: !!(placeId || (nom && texte)),
     staleTime: Infinity,
-    retry: 1,
   });
   const lien = data?.maps || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([nom, texte].filter(Boolean).join(" "))}`;
 

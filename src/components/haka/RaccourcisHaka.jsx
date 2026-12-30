@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
 import { Building2, CalendarCheck, FileSearch, FileSignature, FolderOpen, Landmark, Mail, Plus, Sparkles } from "lucide-react";
 import { base44 } from "@/api/base44Client";
+import { usePageUtilisable } from "@/lib/page-utilisable";
 
 // Les raccourcis sous la saisie de l'Accueil (17 oct. 2026, Jules) : les compétences actives
 // les plus utilisées, construites à partir de leur en-tête (spec du même jour : « aucun de ces éléments n'est
@@ -41,6 +42,7 @@ const PILULE = "inline-flex h-9 min-w-0 items-center gap-2 rounded-full bg-ctl p
 /** @param {{ choisie?: string|null, onChoisir: (c: object) => void, sourcesOuvert?: boolean, onSources?: () => void, nbSources?: number, className?: string }} props */
 export default function RaccourcisHaka({ choisie = null, onChoisir, sourcesOuvert = false, onSources = null, nbSources = 0, className = "" }) {
   const q = useQuery({ queryKey: ["haka-competences", "chat"], queryFn: () => base44.request("GET", "/api/haka/competences?declencheur=chat"), staleTime: 5 * 60_000, retry: false });
+  usePageUtilisable(!q.isPending);
   const actives = q.data?.competences || [];
   // Les plus utilisées d'abord, à égalité l'ordre des raccourcis d'origine.
   const liste = [...(actives.length ? [...actives].sort((a, b) => (b.usage || 0) - (a.usage || 0) || rang(a.cle) - rang(b.cle)) : REPLI).slice(0, 4), ...GESTES].map((c) => (NOMS[c.cle] ? { ...c, nom: NOMS[c.cle] } : c));

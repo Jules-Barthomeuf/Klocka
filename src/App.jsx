@@ -136,11 +136,12 @@ const DashboardEquipe = lazy(() => import('@/pages/DashboardEquipe'));
 const AdminModeleZone = lazy(() => import('@/pages/AdminModeleZone'));
 const AdminPresentations = lazy(() => import('@/pages/AdminPresentations'));
 import { useCurrentUser } from '@/components/hooks/useCurrentUser';
-import { MENU_ADMIN, MENU_MANDATAIRE } from '@/lib/menu';
+import { ENTREES_CLIENT, MENU_ADMIN, MENU_MANDATAIRE } from '@/lib/menu';
 import { prechargerEnFond } from '@/lib/precharger';
 import { PersonnalisationProvider, usePersonnalisation } from '@/components/providers/PersonnalisationProvider';
 import EcranChargement from "@/components/ui/EcranChargement";
 import { noterArrivee } from "@/lib/arrivee-page";
+import { LiensInternes } from "@/lib/aller";
 
 const { Pages, Layout, mainPage } = pagesConfig;
 const mainPageKey = mainPage ?? Object.keys(Pages)[0];
@@ -171,11 +172,12 @@ const CadrePersistant = () => {
   const { data: moi } = useCurrentUser();
   useEffect(() => {
     if (!moi?.role) return undefined;
-    const menu = moi.role === 'mandataire' ? MENU_MANDATAIRE : moi.role === 'admin' ? MENU_ADMIN : [];
+    const menu = moi.role === 'mandataire' ? MENU_MANDATAIRE : moi.role === 'admin' ? MENU_ADMIN : [...ENTREES_CLIENT, { cle: 'ProjetDetail' }];
     return prechargerEnFond(menu.flatMap((x) => [x.cle, ...(x.entrees || []).flatMap((e) => [e.cle, ...(e.aussi || [])])]));
   }, [moi?.role]);
   return (
     <LayoutWrapper currentPageName={page}>
+      <LiensInternes publique={estPublique} />
       <Suspense fallback={<PageEnChargement />}><Outlet /></Suspense>
     </LayoutWrapper>
   );
@@ -238,6 +240,8 @@ const PAGES_PUBLIQUES = {
 
 // Les pages déclarées à la main, hors de pages.config.
 const PAGES_MANUELLES = { DashboardEquipe, Automatismes, AdminModeles, AdminAccesCrm, SauvegardeMonday, AdminPortail, AdminBrouillons, AdminBanque, Banque, Analyse, Monitoring, CoutsIA, SuiviAppels, SuiviExtension, VisioEssai, SuiviMandataires, SuiviActivite, MandataireTableauDeBord, SuiviTesteur, SuiviChat, AValider, SuiviHaka, SuiviReunion, SuiviCorrections, SuiviSimulateur, SuiviAeo, Statistiques, PlancheCarte, PlancheVacance, PlancheRichesse, PlancheCashFlow, PlancheTableau, PlancheCartes, PlancheVisio, PlancheRecoupement, PlancheRelances, PlancheRelancesUne, PlancheRelation, PlancheRelationLayout, PlancheOngletsRelation, PlancheVueRelances, PlancheMailRelance, PlancheSuivis, PlancheClients, PlancheFicheClient, PlancheFondFiche, PlancheMomentsForts, PlancheTransactions, PlanchePriorites, PlancheEntonnoir, PlancheSuiviPieces, PlancheDataRoom, PlancheAutres, PlancheFiche, PlancheCalendrier, PlancheDossier, PlancheProjet, PrototypeProjet, PlancheChoix, PlancheContexteClient, AppelFenetre, Appeler, Enregistrer, ProspectionMandataires, Jeux, Secrets, Notes, Formation, PlanPatrimoine, Semaine, Alexis, AdminPresentations, AdminModeleZone, Levres, Brief, LimitesKlock };
+
+const estPublique = (chemin) => { const p = pageDeChemin(chemin); return !p || p === 'Home' || !!PAGES_PUBLIQUES[p]; };
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, isAuthenticated, navigateToLogin, checkAppState } = useAuth();

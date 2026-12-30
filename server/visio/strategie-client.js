@@ -90,7 +90,19 @@ export function strategieDuClient(cle, { nom = null, id = null } = {}) {
 }
 
 /** Pour les cartes de Nos clients : id de Twenty, ou `nom:<nom normé>`, → sa dernière stratégie (la plus récente gagne). */
-export function strategiesParClient(seances = Records.list('SeanceVisio'), demandes = Records.list('DemandeClient')) {
+// Gardée tant qu'aucune séance ni demande n'est écrite, et lue en quelques champs (29 déc. 2026) : chaque séance porte toute
+// la transcription de l'appel, décodée à chaque ouverture du Dashboard (1,4 s de serveur figé en ligne).
+export function strategiesParClient(seances = null, demandes = null) {
+  if (seances || demandes) return dernieresStrategies(seances || Records.list('SeanceVisio'), demandes || Records.list('DemandeClient'));
+  return Records.garde('strategies-par-client', ['SeanceVisio', 'DemandeClient'], () => {
+    const paroles = Records.longueurs('SeanceVisio', 'repliques');
+    const legeres = Records.champs('SeanceVisio', ['resume', 'debut', 'client_twenty_id', 'client_id', 'client_nom', 'exemple'], { colonnes: true })
+      .map((s) => ({ ...s, repliques: { length: paroles.get(s.id) || 0 } }))
+      .sort((a, b) => String(b.created_date || '').localeCompare(String(a.created_date || '')));
+    return dernieresStrategies(legeres, Records.champs('DemandeClient', ['twenty_id']));
+  });
+}
+function dernieresStrategies(seances, demandes) {
   const m = new Map();
   const twentyDe = new Map(demandes.map((d) => [d.id, d.twenty_id || null]));
   const l = seances.filter((s) => (s.repliques || []).length || s.resume).sort((a, b) => String(b.debut || '').localeCompare(String(a.debut || '')));

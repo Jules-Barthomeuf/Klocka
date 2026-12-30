@@ -6,6 +6,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import ParametresCrm from "@/components/crm/ParametresCrm";
 import { ArrowDown, ArrowLeft, ArrowLeftRight, ArrowRight, ArrowUp, Briefcase, Building, CalendarDays, Check, ChevronDown, ChevronRight, ChevronUp, ChevronsLeft, ChevronsRight, CircleUser, Columns3, Copy, Download, ExternalLink, EyeOff, FileText, Handshake, ListFilter, Loader2, Lock, Maximize2, Megaphone, Minimize2, Minus, Moon, MoreHorizontal, PanelLeft, Paperclip, Pencil, Phone, Plus, Rows3, Search, Send, Settings2, Sun, Target, Trash2, UserCheck, Users, X } from "lucide-react";
 import { base44 } from "@/api/base44Client";
+import { useAncienne } from "@/lib/liste-ancienne";
+import { usePageUtilisable } from "@/lib/page-utilisable";
 import { toast } from "@/components/ui/avis";
 import { appelerDepuisLaPage } from "@/lib/portable";
 import Chargement from "@/components/ui/Chargement";
@@ -161,7 +163,7 @@ export function ChampsCrm({ singulier, id }) {
 function Euros({ v }) {
   const n = Number(v);
   if (!Number.isFinite(n)) return null;
-  return <span className="whitespace-nowrap">{n >= 1e6 ? `${decimal(n / 1e6, 2)}\u00a0M` : `${n < 0 ? "-" : ""}${milliers(n)}`}<span className="ml-[3px] text-[0.72em] text-ardoise">€</span></span>;
+  return <span data-frais="" className="whitespace-nowrap">{n >= 1e6 ? `${decimal(n / 1e6, 2)}\u00a0M` : `${n < 0 ? "-" : ""}${milliers(n)}`}<span className="ml-[3px] text-[0.72em] text-ardoise">€</span></span>;
 }
 
 // Le statut et le mandat peignent leur case entière (7 déc. 2026, Jules, sa note « Case Statut, Case Mandat ») ; les autres
@@ -173,12 +175,12 @@ const teinteDe = (c, vu) => (c.nom === "statutClient" && /^recherche$/i.test(vu)
 /** Un choix dans sa case : le libellé seul pour un statut, l'icône et le mot pour le mandat, une pastille sinon. */
 function Choisi({ c, vu }) {
   const genre = caseDe(c);
-  if (genre === "statut") return <span className="k-crm-statut">{vu}</span>;
+  if (genre === "statut") return <span data-frais="" className="k-crm-statut">{vu}</span>;
   if (genre === "mandat") {
     const Icone = nonSigne(vu) ? Minus : Check;
-    return <span className="flex min-w-0 items-center gap-[7px] text-[14px]"><Icone aria-hidden="true" className="h-[15px] w-[15px] flex-none" strokeWidth={2.4} /><span className="truncate">{nonSigne(vu) ? "Non signé" : "Signé"}</span></span>;
+    return <span data-frais="" className="flex min-w-0 items-center gap-[7px] text-[14px]"><Icone aria-hidden="true" className="h-[15px] w-[15px] flex-none" strokeWidth={2.4} /><span className="truncate">{nonSigne(vu) ? "Non signé" : "Signé"}</span></span>;
   }
-  return <span className={`k-crm-choix ${teinteDe(c, vu)}`}><span className="truncate">{vu}</span></span>;
+  return <span data-frais="" className={`k-crm-choix ${teinteDe(c, vu)}`}><span className="truncate">{vu}</span></span>;
 }
 // Les membres de l'équipe dans Twenty : le choix d'un champ Personnes (SPOC…).
 const Membres = createContext([]);
@@ -1322,6 +1324,7 @@ function GroupeCrm({ objet, vue, q, tri, filtres, libelle, ferme, onBasculer, re
     staleTime: 30_000,
     placeholderData: (avant) => avant,
   });
+  const ancienne = useAncienne(liste.dataUpdatedAt);
   const fiches = liste.data?.pages.flatMap((p) => p.fiches) || [];
   const liens = useMemo(() => {
     const out = {};
@@ -1329,7 +1332,8 @@ function GroupeCrm({ objet, vue, q, tri, filtres, libelle, ferme, onBasculer, re
     return out;
   }, [liste.data]);
   // Un groupe vide se dessine pendant qu'on glisse une ligne : on peut y lâcher la première.
-  if (liste.isLoading || liste.isError || (!fiches.length && !glisseEnCours && !neuves.length)) return null;
+  // Un groupe dit une étape : une liste ancienne attend sa relecture pour s'y ranger.
+  if (liste.isLoading || ancienne || liste.isError || (!fiches.length && !glisseEnCours && !neuves.length)) return null;
   const total = (liste.data.pages[0]?.total ?? fiches.length) + enPlus(neuves, fiches);
   return (
     <section {...depot} className={`mt-8 rounded-[16px] transition-shadow first:mt-4 ${surDepot ? "ring-2 ring-inset ring-menthe" : ""}`}>
@@ -1527,6 +1531,8 @@ export default function CrmTwenty() {
     return out;
   }, [liste.data]);
   const total = liste.data?.pages[0]?.total;
+  const ancienne = useAncienne(liste.dataUpdatedAt);
+  usePageUtilisable(!!liste.data && !(ancienne && kanban));
   // Les colonnes masquées pour tout le monde dans les Paramètres (15 déc. 2026) s'ajoutent à celles du code.
   const masqueesTableau = new Set(objet ? [...(COLONNES_CACHEES[objet.singulier] || []), ...(barre.data?.colonnes_masquees?.[objet.singulier] || [])].filter((n) => n !== objet.principal) : []);
   const colonnesVue = (vue?.colonnes || []).filter((n) => !masqueesTableau.has(n)).map((n) => objet.champs.find((c) => c.nom === n)).filter(Boolean);
@@ -2093,8 +2099,8 @@ export default function CrmTwenty() {
               )}
 
               {/* La largeur du tableau donnée au cadre (16 nov. 2026) : le cadre s'élargit, cette zone défile de côté, l'en-tête reste collé en haut. */}
-              <div data-defile={defile ? "" : undefined} onScroll={(e) => setDefile(e.currentTarget.scrollTop > 60)} className="k-crm-defile ml-10 min-h-0 flex-1 overflow-auto pb-10 pr-4 max-md:ml-0 max-md:px-4" style={{ "--k-crm-largeur": enCartes ? "0px" : `${Math.max(720, largeurMini)}px` }}>
-                {liste.isLoading ? <Chargement /> : liste.isError ? <p className="py-16 text-center text-[14px] text-ardoise">{liste.error?.message || "Twenty ne répond pas."}</p>
+              <div data-ancien={ancienne || undefined} data-defile={defile ? "" : undefined} onScroll={(e) => setDefile(e.currentTarget.scrollTop > 60)} className="k-crm-defile ml-10 min-h-0 flex-1 overflow-auto pb-10 pr-4 max-md:ml-0 max-md:px-4" style={{ "--k-crm-largeur": enCartes ? "0px" : `${Math.max(720, largeurMini)}px` }}>
+                {liste.isLoading || (ancienne && kanban) ? <Chargement /> : liste.isError ? <p className="py-16 text-center text-[14px] text-ardoise">{liste.error?.message || "Twenty ne répond pas."}</p>
                   : !fiches.length && !neuves.length && (!plein || kanban || q || filtres.length > 0) ? <p className="py-16 text-center text-[14px] text-brume">{q || tousFiltres.length ? "Rien ne correspond." : "Aucune fiche."}</p>
                   : kanban ? <div className="pt-6"><Kanban objet={objet} champ={kanban} fiches={fiches} liens={liens} colonnes={vue.colonnes} onOuvrir={(id) => { const x = fiches.find((y) => y.id === id); ouvrirLigne(objet.singulier, id, x ? nomDeFiche(x) : null, x || null); }} onChanger={(id, champ, valeur) => changerCase.mutate({ id, champ, valeur })} /></div>
                   // Un tableau encore vide montre ses colonnes et son « + », même quand il se groupe.

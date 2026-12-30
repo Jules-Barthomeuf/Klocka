@@ -27,7 +27,6 @@ function VueRue({ adresse, point = null, pres = null }) {
     queryFn: () => base44.request("GET", `/api/streetview/panorama?adresse=${encodeURIComponent(adresse)}${pres ? `&lat=${pres.lat}&lon=${pres.lon}` : ""}`),
     enabled: !!adresse && !point,
     staleTime: Infinity,
-    retry: 1,
   });
   const pano = data?.panorama;
   const p = point || data?.point;

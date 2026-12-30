@@ -7,7 +7,7 @@ import { useDictee } from "@/lib/dictee";
 import { J, alpha } from "@/design/jetons";
 import BarreEcoute from "@/components/haka/BarreEcoute";
 import { useEdition, Bloc } from "./EditionEnPlace";
-import { Carte } from "./Cartes";
+import { CarteNommee } from "./Cartes";
 
 // Le contexte de la vente (25 nov. 2026, Jules). Il s'écrit dans l'Analyse, onglet Bien/Contexte : une zone de texte où
 // l'on dicte, que l'on corrige soi-même, et qu'une petite icône fait réécrire au propre par l'IA (« ça va mieux
@@ -76,19 +76,15 @@ export default function ContexteVente({ project }) {
     return (
       <Bloc id="bien-contexte-vente" titre="Contexte de la vente">
         <ZoneContexte key={project.id} url={`/api/projets/${encodeURIComponent(project.id)}/contexte-vente`} initial={texte}
-          onGarde={(t) => ecritDansLEditeur.set(project.id, t)}
-          note={project.deal_id ? "Le même texte que dans l'Analyse, onglet Bien et contexte : il s'y met aussi." : null} />
+          onGarde={(t) => ecritDansLEditeur.set(project.id, t)} />
       </Bloc>
     );
   }
   return (
     <Bloc id="bien-contexte-vente" titre="Contexte de la vente">
-      <Carte className="flex flex-col px-6 pb-6 pt-[22px] max-md:px-5">
-        <div className={texte ? "mb-4" : ""}>
-          <span className="text-[16px] font-medium text-encre">Contexte de la vente</span>
-        </div>
+      <CarteNommee nom="Contexte de la vente" classeCarte="flex flex-col">
         {texte && <TexteContexte texte={texte} />}
-      </Carte>
+      </CarteNommee>
     </Bloc>
   );
 }

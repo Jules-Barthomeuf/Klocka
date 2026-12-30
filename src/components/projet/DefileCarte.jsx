@@ -67,9 +67,11 @@ export default function DefileCarte({ titre, etapes, depart = 0, courante: pilot
   const marge = Math.round(hauteur * 0.28);
 
   return (
-    // Sans points derrière (26 nov. 2026, Jules : « mets le fond sans points »).
-    <div className={`${sansCadre ? "" : "k-carte sans-grille "}k-chrono pt-6`}>
-      <div className="flex items-center gap-1.5 px-7 max-md:px-5">
+    // Sans points derrière (26 nov. 2026, Jules : « mets le fond sans points »). Dans sa propre carte, le nom et les
+    // flèches passent au-dessus, hors de la carte, comme les autres cartes du projet (29 déc. 2026, Jules) ; dans un
+    // cadre qui l'entoure déjà (la clause), ils restent dedans.
+    <div className={sansCadre ? "k-chrono pt-6" : "flex min-w-0 flex-col gap-2.5"}>
+      <div className={`flex items-center gap-1.5 ${sansCadre ? "px-7 max-md:px-5" : "min-h-6 px-1 [&>button]:!h-8 [&>button]:!w-8"}`}>
         <span className="mr-auto text-[16px] font-medium text-encre">{titre}</span>
         <button type="button" onClick={() => aller(courante - 1)} disabled={courante <= 0} aria-label="Étape précédente"
           className="grid h-9 w-9 place-items-center rounded-full border border-bord-doux text-craie transition-colors hover:border-encre hover:text-encre disabled:opacity-30" style={{ background: "transparent" }}>
@@ -81,7 +83,8 @@ export default function DefileCarte({ titre, etapes, depart = 0, courante: pilot
         </button>
       </div>
       {/* `sansRail` : quand une liste à côté pilote déjà la carte (les clauses), le rail ferait doublon. */}
-      <div className={`mt-4 grid ${sansRail ? "grid-cols-[12px_minmax(0,1fr)]" : "grid-cols-[40px_minmax(0,1fr)] max-md:grid-cols-[28px_minmax(0,1fr)]"}`}>
+      <div className={sansCadre ? "contents" : "k-carte sans-grille k-chrono min-w-0 py-2"}>
+      <div className={`${sansCadre ? "mt-4 " : ""}grid ${sansRail ? "grid-cols-[12px_minmax(0,1fr)]" : "grid-cols-[40px_minmax(0,1fr)] max-md:grid-cols-[28px_minmax(0,1fr)]"}`}>
         {/* Le rail sans dates (26 nov. 2026, Jules : « pas besoin des petites dates ») : les points reliés, le nom au survol. */}
         <nav aria-label="Les étapes" className={`flex flex-col justify-center gap-0.5 pl-[22px] max-md:pl-2.5 ${sansRail ? "invisible" : ""}`}>
           {etapes.map((e, i) => {
@@ -132,6 +135,7 @@ export default function DefileCarte({ titre, etapes, depart = 0, courante: pilot
         </div>
       </div>
       {apres}
+      </div>
     </div>
   );
 }

@@ -13,6 +13,9 @@ import { Session } from 'node:inspector/promises';
 const SEUIL_MS = 1500;
 const FENETRE_MS = 60_000;
 const PAS_MS = 250;
+// Sans gel, le profil ne se renouvelle que tous les quarts d'heure (29 déc. 2026) : l'arrêter et le relancer chaque minute
+// figeait le serveur à lui seul (15 des 88 gels relevés en six jours tombaient à cette seconde-là).
+const PROFIL_MAX_MS = 15 * 60_000;
 
 /**
  * Pure : les fonctions du serveur les plus présentes pendant les intervalles `gels` ([début, fin] en ms, horloge de
@@ -83,13 +86,18 @@ export async function demarrerGels() {
     dernier = n;
   }, PAS_MS);
   sonde.unref?.();
+  let depuis = performance.now();
   const fenetre = setInterval(async () => {
+    if (!gels.length && performance.now() - depuis < PROFIL_MAX_MS) return;
     try {
       const { profile } = await session.post('Profiler.stop');
       const arret = performance.now();
       await session.post('Profiler.start');
       const lus = gels;
       gels = [];
+      // Le temps de cette relève n'est pas un gel à relever.
+      depuis = performance.now();
+      dernier = depuis;
       if (!lus.length) return;
       const c = coupables(profile, lus, arret * 1000 - profile.endTime);
       console.warn(ligneGel(lus, c));

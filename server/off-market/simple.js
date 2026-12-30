@@ -7,7 +7,7 @@
 // Le mode Simple a ses propres données (CommerceSimple) et sa propre liste
 // d'appels (AppelSimple) : rien n'en passe au mode Avancé.
 
-import db, { Records } from '../db.js';
+import { Records } from '../db.js';
 import { etablissementsAutour, refusRecent, societe } from '../alx/annuaire.js';
 import { piedDImmeuble, cleRue, rueDe, etablissementDe } from '../alx/commerces.js';
 import { proprietairesDe as proprietairesOuverts, choisirProprietaire } from '../alx/foncier-ouvert.js';
@@ -1165,16 +1165,16 @@ export function tauxDesMurs(ville, { dansZone = true } = {}) {
 // Jules : « ça prend trop de temps à charger ») : estimerPrix décodait toutes les cibles de la ville (3 371 fiches, 44 Mo)
 // à chaque prix, cinq prix par tour de fond toutes les six secondes ; le serveur figeait 2 à 10 s, pour tout le monde.
 const ciblesParVille = new Map();
-export function ciblesMesurees(villeId) {
+export async function ciblesMesurees(villeId) {
   const g = ciblesParVille.get(villeId);
   if (g && Date.now() - g.le < 10 * 60_000 && !process.env.NODE_TEST_CONTEXT) return g.liste;
-  // Les seules fiches à façade mesurée, triées par la base, et leurs six champs d'un seul json_extract (une lecture de
-  // chaque fiche au lieu de douze) : 0,6 à 1 s pour 3 371 cibles, au lieu de 7 s avec Records.filter.
-  const lignes = db.prepare(`SELECT id, json_extract(data, '$.lat', '$.lon', '$.place_id', '$.enseigne', '$.valorisation.surface_estimee', '$.valorisation.estimee_detail') AS v
-    FROM records WHERE entity = 'Cible' AND json_extract(data, '$.ville_id') = ? AND json_type(data, '$.valorisation.surface_estimee') = 'array'`).all(villeId);
-  const liste = lignes.map((r) => { const [lat, lon, place_id, enseigne, surface_estimee, estimee_detail] = JSON.parse(r.v); return { id: r.id, lat, lon, place_id, enseigne, valorisation: { surface_estimee, estimee_detail } }; })
-    .filter((x) => Number.isFinite(x.lat));
+  // Par lots qui rendent la main (29 déc. 2026) : d'un bloc, cette lecture figeait le serveur 6 s en ligne, pour tout le
+  // monde. Une seule lecture à la fois par ville : ceux qui la demandent entre-temps attendent la même.
+  const liste = Records.champsOuParLots('Cible', 'ville_id', villeId, ['lat', 'lon', 'place_id', 'enseigne', 'valorisation.surface_estimee', 'valorisation.estimee_detail'])
+    .then((l) => l.filter((x) => Array.isArray(x['valorisation.surface_estimee']) && Number.isFinite(x.lat))
+      .map((x) => ({ id: x.id, lat: x.lat, lon: x.lon, place_id: x.place_id, enseigne: x.enseigne, valorisation: { surface_estimee: x['valorisation.surface_estimee'], estimee_detail: x['valorisation.estimee_detail'] } })));
   ciblesParVille.set(villeId, { le: Date.now(), liste });
+  liste.catch(() => ciblesParVille.delete(villeId));
   if (ciblesParVille.size > 20) ciblesParVille.delete(ciblesParVille.keys().next().value);
   return liste;
 }
@@ -1235,7 +1235,7 @@ export async function estimerPrix(id, { surface = null, user = null, surEtape = 
   }
   if (!s && Number.isFinite(c.lat)) {
     // La fiche du mode Avancé au même endroit, quand elle a mesuré la façade.
-    const proche = ciblesMesurees(c.ville_id)
+    const proche = (await ciblesMesurees(c.ville_id))
       .map((x) => ({ x, d: 6371000 * Math.hypot(((x.lon - c.lon) * Math.cos((c.lat * Math.PI) / 180) * Math.PI) / 180, ((x.lat - c.lat) * Math.PI) / 180) }))
       .filter((o) => o.d <= 25 && (o.x.place_id && o.x.place_id === c.place_id || norm(o.x.enseigne).split(' ').some((m) => m.length >= 4 && norm(`${c.enseigne} ${c.nom}`).includes(m))))
       .sort((a, bb) => a.d - bb.d)[0];

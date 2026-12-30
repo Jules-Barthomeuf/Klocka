@@ -397,7 +397,7 @@ export function ChampsPersonnalises({ zone, project }) {
 
   return (
     <div className="mt-5">
-      <div className="text-[16px] font-medium text-encre mb-3">Informations complémentaires</div>
+      <div className="mb-2.5 px-1 text-[16px] font-medium text-encre">Informations complémentaires</div>
 
       {chiffres.length > 0 && (
         <div className="flex flex-wrap k-carte overflow-hidden mb-5">
@@ -407,7 +407,7 @@ export function ChampsPersonnalises({ zone, project }) {
               <div
                 key={champ.id || i}
                 {...proprietesGlisser(i)}
-                className={`flex-1 min-w-[150px] max-md:min-w-[46%] p-6 max-md:p-4 border-l first:border-l-0 transition-colors
+                className={`flex-1 min-w-[150px] max-md:min-w-[46%] p-4 border-l first:border-l-0 transition-colors
                   ${survole === i ? "border-menthe bg-menthe/[0.06]" : "border-trait"}
                   ${edition?.onChamp ? "cursor-grab active:cursor-grabbing" : ""}`}
               >

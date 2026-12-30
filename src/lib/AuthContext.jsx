@@ -2,6 +2,7 @@ import React, { createContext, useState, useContext, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { appParams } from '@/lib/app-params';
 import { queryClientInstance } from '@/lib/query-client';
+import { rendreListes, viderAppareil } from '@/lib/garde-appareil';
 import { createAxiosClient } from '@base44/sdk/dist/utils/axios-client';
 
 const AuthContext = createContext();
@@ -122,6 +123,8 @@ export const AuthProvider = ({ children }) => {
       // Le compte lu ici sert aussi aux autres lectures du compte (useCurrentUser) : plus de second et troisième
       // aller-retour au démarrage de chaque page et de chaque aperçu (18 déc. 2026, Jules, par son clone).
       queryClientInstance.setQueryData(['current-user'], currentUser);
+      // Ses dernières listes connues, avant le premier rendu (29 déc. 2026) : les pages les montrent et les relisent.
+      await rendreListes(queryClientInstance, currentUser?.id).catch(() => {});
       setUser(currentUser);
       setIsAuthenticated(true);
       setIsLoadingAuth(false);
@@ -132,6 +135,7 @@ export const AuthProvider = ({ children }) => {
 
       if (estRefus(error)) {
         // Le serveur a répondu : la session n'existe plus.
+        viderAppareil();
         setAuthError({
           type: 'auth_required',
           message: 'Authentication required'

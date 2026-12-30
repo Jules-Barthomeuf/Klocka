@@ -11,6 +11,7 @@ import { InfoDot, infoDe, nf } from "./SecteurChiffres";
 import { Visionneuse } from "@/components/preanalyse/AnalyseDocuments";
 import PanneauSource from "@/components/preanalyse/PanneauSource";
 import { ChiffresStrip } from "./SecteurChiffres";
+import { CarteNommee, NomCarte } from "./Cartes";
 import { dureeJusque } from "./durees";
 import { friseDuProjet, friseBornee, jalonsDuBail, fermeDuProjet, personnaliserJalons } from "@/lib/frise-bail";
 export { friseDuProjet };
@@ -449,7 +450,7 @@ function LigneFiscalite({ c, onSource }) {
     </span>
   );
   return (
-    <div className="flex items-center justify-between gap-6 py-4 border-t border-trait first:border-t-0">
+    <div className="flex items-center justify-between gap-6 py-3 border-t border-trait first:border-t-0">
       <span className="flex flex-none items-center gap-2 whitespace-nowrap text-[14.5px] max-md:text-[13.5px] text-craie">
         <ValeurEditable champ={enEdition ? cheminCase("bail", c.id, "titre") : null} type="text">{c.titre}</ValeurEditable>
         <InfoDot texte={c.info || c.detail} cle={`bail-${c.id}`} />
@@ -467,9 +468,6 @@ function LigneFiscalite({ c, onSource }) {
   );
 }
 
-const TitreCarte = ({ children }) => (
-  <div className="text-[16px] font-medium text-encre">{children}</div>
-);
 // Hors du rendu de ResumeBail (30 oct. 2026, Jules : « pas possible de saisir » le loyer de signature) : défini dedans,
 // il était recréé à chaque rendu, et le clic qui ouvre le panneau de droite refermait aussitôt le champ.
 function ChiffreSous({ c, complement }) {
@@ -523,21 +521,17 @@ export function ResumeBail({ cases, project, onSource, colonne = false }) {
     // `colonne` : à gauche de la frise verticale, les cartes l'une sous l'autre.
     <div className={`grid gap-5 items-start ${colonne ? "" : "lg:grid-cols-2 lg:[&>*:only-child]:col-span-2"}`}>
       <Bloc id="bail-loyer" titre="Le loyer">
-      <div className="k-carte p-7 max-md:p-5">
-        {/* L'œil en haut à droite (26 nov. 2026, Jules : « on clique dessus et on voit le document à droite, avec le
-            surlignage ») : le bail ouvert dans le volet, à la page du loyer, le passage surligné. Sans pièce (lien
-            public, dossier sans bail), pas d'œil. */}
-        <div className="flex items-center justify-between gap-3">
-          <TitreCarte>Le loyer</TitreCarte>
-          {onSource && (loyer?.source || signature?.source) && (
+      {/* L'œil à droite du nom (26 nov. 2026, Jules : « on clique dessus et on voit le document à droite, avec le
+          surlignage ») : le bail ouvert dans le volet, à la page du loyer, le passage surligné. Sans pièce (lien
+          public, dossier sans bail), pas d'œil. Le nom hors de la carte depuis le 29 déc. 2026 (Jules). */}
+      <CarteNommee nom="Le loyer" droite={onSource && (loyer?.source || signature?.source) ? (
             <button type="button" onClick={() => onSource({ ...(loyer?.source || signature.source), titre: "Le loyer" })}
               aria-label="Voir le loyer dans le bail" title="Voir dans le bail"
-              className="-my-1.5 grid h-9 w-9 place-items-center rounded-full border border-bord-doux text-craie transition-colors hover:border-encre hover:text-encre" style={{ background: "transparent" }}>
+              className="-my-1.5 grid h-8 w-8 place-items-center rounded-full border border-bord-doux text-craie transition-colors hover:border-encre hover:text-encre" style={{ background: "transparent" }}>
               <Eye className="h-4 w-4" />
             </button>
-          )}
-        </div>
-        <div className="py-7 max-md:py-5">
+          ) : null}>
+        <div className="pb-4">
           <div className="flex items-baseline gap-3 flex-wrap">
             {/* À la taille de « Restant à courir » (26 nov. 2026, Jules : « exactement la même taille que 6 ans 4 mois »). */}
             <span className={`text-[34px] max-md:text-[26px] font-medium tracking-[-0.01em] leading-tight ${loyer?.valeur ? "text-encre" : "text-brume"}`} style={{ fontVariantNumeric: "tabular-nums" }}>
@@ -553,22 +547,21 @@ export function ResumeBail({ cases, project, onSource, colonne = false }) {
         {(signature?.valeur || depot?.valeur) && (
           // Au téléphone, l'une sous l'autre : deux chiffres en euros ne
           // tiennent pas côte à côte sur 280 px.
-          <div className="grid grid-cols-2 max-md:grid-cols-1 border-t border-trait pt-6 max-md:pt-5">
-            <div className="pr-5 max-md:pr-0"><ChiffreSous c={signature} /></div>
-            <div className="pl-5 border-l border-trait max-md:pl-0 max-md:border-l-0 max-md:border-t max-md:mt-5 max-md:pt-5"><ChiffreSous c={depot} complement={nbMois || depotMoisForce ? <ValeurForcee cle="depot_mois" type="text">{depotMoisForce || `${nbMois} mois`}</ValeurForcee> : null} /></div>
+          <div className="grid grid-cols-2 max-md:grid-cols-1 border-t border-trait pt-4">
+            <div className="pr-4 max-md:pr-0"><ChiffreSous c={signature} /></div>
+            <div className="pl-4 border-l border-trait max-md:pl-0 max-md:border-l-0 max-md:border-t max-md:mt-4 max-md:pt-4"><ChiffreSous c={depot} complement={nbMois || depotMoisForce ? <ValeurForcee cle="depot_mois" type="text">{depotMoisForce || `${nbMois} mois`}</ValeurForcee> : null} /></div>
           </div>
         )}
-      </div>
+      </CarteNommee>
       </Bloc>
 
       {fiscalite.length > 0 && (
         <Bloc id="bail-fiscalite" titre="Charges et fiscalité">
-        <div className="k-carte p-7 max-md:p-5">
-          <TitreCarte>Charges &amp; fiscalité</TitreCarte>
-          <div className="mt-2">
+        <CarteNommee nom="Charges & fiscalité" classeCarte="py-1">
+          <div>
             {fiscalite.map((c) => <LigneFiscalite key={c.id} c={{ ...c, info: infoDe(project, `bail-${c.id}`, c.info || c.detail) }} onSource={onSource} />)}
           </div>
-        </div>
+        </CarteNommee>
         </Bloc>
       )}
     </div>
@@ -752,7 +745,7 @@ function ExplicationClause({ explication, avecBail, onBail }) {
 }
 
 /** L'onglet Analyse du bail : le titre et sa bascule, la carte, puis la vue. */
-export function VueBail({ cases, project, onSource, titre = "Analyse du bail" }) {
+export function VueBail({ cases, project, onSource }) {
   const edition = useEdition();
   // Une seule page, plus de bascule Résumé / Analyse du bail (26 nov. 2026, Jules, après avis : « on ne voit pas assez
   // l'analyse du bail ») : le Résumé en haut, puis les clauses, et des renvois de la chronologie vers elles.
@@ -767,8 +760,7 @@ export function VueBail({ cases, project, onSource, titre = "Analyse du bail" })
   };
   return (
     <>
-      <h2 className="m-0 mb-5 text-[28px] max-md:text-[24px] font-medium tracking-[-0.01em] text-encre">{titre}</h2>
-
+      {/* Plus de titre d'onglet au-dessus des cartes (29 déc. 2026, Jules : « le même style de cartes partout »). */}
       {/* Le Résumé en deux colonnes : les chiffres à gauche, la chronologie à droite, moitié-moitié. */}
       <div className="grid items-start gap-5 lg:grid-cols-2">
         <div className="min-w-0"><ResumeBail colonne cases={cases} project={project} onSource={onSource} /></div>
@@ -781,11 +773,8 @@ export function VueBail({ cases, project, onSource, titre = "Analyse du bail" })
       </div>
 
       {clauses.length > 0 && (
-        <section ref={section} className="mt-10 scroll-mt-6">
-          <div className="mb-5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h3 className="m-0 text-[22px] font-medium tracking-[-0.01em] text-encre">Le bail, clause par clause</h3>
-            <span className="text-[13.5px] text-ardoise">{clauses.filter((c) => c.texte).length} clause{clauses.filter((c) => c.texte).length > 1 ? "s" : ""} lue{clauses.filter((c) => c.texte).length > 1 ? "s" : ""}</span>
-          </div>
+        <section ref={section} className="mt-8 scroll-mt-6">
+          <NomCarte droite={`${clauses.filter((c) => c.texte).length} clause${clauses.filter((c) => c.texte).length > 1 ? "s" : ""} lue${clauses.filter((c) => c.texte).length > 1 ? "s" : ""}`}>Le bail, clause par clause</NomCarte>
           <Bloc id="bail-analyse" titre="Le bail, clause par clause"><AnalyseBail clauses={clauses} cases={cases} project={project} choisie={clause} onChoisie={setClause} /></Bloc>
         </section>
       )}

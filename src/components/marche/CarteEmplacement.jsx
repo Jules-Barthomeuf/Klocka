@@ -127,8 +127,10 @@ function Bulle({ x }) {
 /**
  * `rue` : la lecture de l'outil Rue (adresse, cellules, transports) ; `vides` : les locaux vides placés (point Signal de
  * vacance, `detail.vides`) ; `transactions` : `{ adresse, avecMurs }` pour l'onglet Transactions, ou null (lien public).
+ * `onglet` et `onOnglet` : l'onglet ouvert, tenu par la page (les chiffres de l'Emplacement du projet l'ouvrent, 29 déc.
+ * 2026) ; sans eux, la carte le tient seule.
  */
-export default function CarteEmplacement({ rue, vides = null, transactions = null, hauteur = 600 }) {
+export default function CarteEmplacement({ rue, vides = null, transactions = null, hauteur = 600, onglet: ongletTenu = null, onOnglet = null }) {
   const { fond, surErreur } = useFondDeCarte({ google: true });
   const adresseTx = String(transactions?.adresse || "").trim();
   const avecMurs = !!transactions?.avecMurs;
@@ -137,9 +139,11 @@ export default function CarteEmplacement({ rue, vides = null, transactions = nul
     queryFn: () => base44.request("GET", `/api/carte-transactions?adresse=${encodeURIComponent(adresseTx)}${avecMurs ? "&murs=1" : ""}`),
     enabled: !!adresseTx,
     staleTime: 30 * 60_000,
-    retry: 1,
   });
-  const [onglet, setOnglet] = useState(adresseTx ? "transactions" : "transports");
+  const [ongletSeul, setOngletSeul] = useState(adresseTx ? "transactions" : "transports");
+  // Un onglet tenu par la page qui n'existe pas ici (Transactions sur le lien public) : celui de la carte.
+  const onglet = ongletTenu && (ongletTenu !== "transactions" || adresseTx) ? ongletTenu : ongletSeul;
+  const setOnglet = (cle) => { if (onOnglet) onOnglet(cle); else setOngletSeul(cle); };
   const idOnglets = useId();
   // Les arrêts qu'une lecture ancienne n'a pas placés : demandés au serveur (OpenStreetMap), sauf sur le lien public.
   const sansArrets = !rue?.transports?.arrets && Number.isFinite(rue?.adresse?.lat) && transactions != null;
@@ -148,7 +152,6 @@ export default function CarteEmplacement({ rue, vides = null, transactions = nul
     queryFn: () => base44.request("GET", `/api/emplacement/arrets?lat=${rue.adresse.lat}&lon=${rue.adresse.lon}`),
     enabled: sansArrets,
     staleTime: 60 * 60_000,
-    retry: 1,
   });
   const lesArrets = rue?.transports?.arrets || arretsLus.data?.arrets || null;
   const [masquees, setMasquees] = useState(() => new Set());

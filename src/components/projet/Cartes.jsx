@@ -23,6 +23,36 @@ export function Carte({ children, className = "", grille = true }) {
   return <div className={`k-carte ${grille ? "" : "sans-grille "}${className}`}>{children}</div>;
 }
 
+/**
+ * Une carte nommée, au registre de l'onglet Marché (29 déc. 2026, Jules : « applique le même style de cartes partout ») :
+ * le nom hors de la carte, en haut à gauche, à 16 px, son info à côté, ce qui le précise à droite (un bouton, une
+ * source) ; la carte serrée, 16 px de marge intérieure. `classeCarte` va sur la carte, `className` sur l'ensemble.
+ */
+export function CarteNommee({ nom = null, info = null, droite = null, grille = true, className = "", classeCarte = "", children }) {
+  return (
+    <div className={`flex min-w-0 flex-col gap-2.5 ${className}`}>
+      {(nom || droite) && (
+        <div className="flex min-h-6 min-w-0 items-center gap-1.5 px-1">
+          {nom && <span className="min-w-0 truncate text-[16px] font-medium text-encre">{nom}</span>}
+          {info}
+          {droite && <span className="ml-auto flex flex-none items-center gap-1.5">{droite}</span>}
+        </div>
+      )}
+      <div className={`k-carte min-w-0 flex-1 p-4 ${grille ? "" : "sans-grille "}${classeCarte}`}>{children}</div>
+    </div>
+  );
+}
+
+/** Le nom d'une partie faite de plusieurs cartes, au pas du nom d'une carte (CarteNommee). */
+export function NomCarte({ children, droite = null, className = "mb-2.5" }) {
+  return (
+    <div className={`flex min-h-6 min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 px-1 ${className}`}>
+      <span className="min-w-0 text-[16px] font-medium text-encre">{children}</span>
+      {droite && <span className="text-[13px] text-ardoise">{droite}</span>}
+    </div>
+  );
+}
+
 /** Le titre d'une carte, et sa ligne d'explication en dessous. */
 export function TitreCarte({ titre, sous = null, droite = null }) {
   return (
@@ -67,7 +97,7 @@ export function RangeeCarte({ cellules }) {
   return (
     <Carte className="flex flex-wrap overflow-hidden">
       {liste.map((c, i) => (
-        <div key={i} className={`flex-[1_1_240px] p-7 max-md:p-5 ${i > 0 ? "border-l border-trait max-md:border-l-0 max-md:border-t" : ""}`}>{c}</div>
+        <div key={i} className={`flex-[1_1_240px] p-4 ${i > 0 ? "border-l border-trait max-md:border-l-0 max-md:border-t" : ""}`}>{c}</div>
       ))}
     </Carte>
   );

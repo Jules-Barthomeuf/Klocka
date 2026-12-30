@@ -4,6 +4,7 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 import fs from 'fs'
 import { pageKpartners, demandeDePage } from './server/pwa-kpartners.js'
+import { paquetDe, preparerLivraison } from './scripts/livraison.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const BACKEND = process.env.VITE_BACKEND_URL || 'http://localhost:3001'
@@ -29,7 +30,8 @@ const pwaKpartners = {
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), pwaKpartners],
+  plugins: [react(), pwaKpartners, preparerLivraison()],
+  build: { reportCompressedSize: false, rollupOptions: { output: { manualChunks: paquetDe, experimentalMinChunkSize: 8_000 } } },
   // MapLibre analyse ses tuiles vectorielles dans un Web Worker ; le
   // pré-bundling de Vite casse ce worker en dev (symptôme : fond raster OK,
   // aucune tuile vectorielle chargée). On le sert donc tel quel.
@@ -54,6 +56,7 @@ export default defineConfig({
       // connexion en cours de route et le navigateur signale une erreur réseau.
       '/api': { target: BACKEND, changeOrigin: true, timeout: 600000, proxyTimeout: 600000, ws: true },
       '/uploads': { target: BACKEND, changeOrigin: true },
+      '/scene-3d': { target: BACKEND, changeOrigin: true },
     },
   },
 })

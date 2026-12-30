@@ -1,8 +1,6 @@
 /* La lettre d'intention d'achat, telle qu'elle s'imprime : le modèle
    « Lettre d'intention - 1 avenue Mirabeau v2 ». Comme l'avis de valeur et
    le mandat, elle a sa propre palette, figée : elle ne suit pas le thème. */
-@import url("https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&display=swap");
-@import url("https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600&display=swap");
 
 .loi-papier {
   --loi-encre: #2a2a2a;

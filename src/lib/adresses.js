@@ -170,3 +170,6 @@ export function pageDeChemin(chemin) {
   if (!segment) return "";
   return PAR_ADRESSE.get(segment.toLowerCase()) || segment;
 }
+
+/** Ce chemin est-il celui d'une page de l'application, sans rien derrière (« /Projets », pas « /attente.html ») ? */
+export const estUnePage = (chemin) => PAR_ADRESSE.has(String(chemin || "").replace(/^\/+|\/+$/g, "").toLowerCase());

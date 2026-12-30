@@ -8,6 +8,7 @@ import { base44 } from '@/api/base44Client';
 import { pagesConfig } from '@/pages.config';
 import { queryClientInstance } from '@/lib/query-client';
 import { poulsDePage } from './activite';
+import { tempsUtilisable } from './page-utilisable';
 
 const PAGE_TITLES = {
     Dashboard: "Tableau de Bord",
@@ -70,6 +71,7 @@ let premiere = true;
 function chronometrer(page) {
     const premier = premiere;
     const debut = premier ? 0 : performance.now();
+    const chemin = window.location.pathname;
     let calmeDepuis = null;
     let finie = false;
     const minuteur = setInterval(() => {
@@ -80,7 +82,7 @@ function chronometrer(page) {
         if (t - calmeDepuis < 400) return undefined;
         arreter();
         premiere = false;
-        base44.request('POST', '/api/journal/chargement', { body: { page, ms: Math.round(calmeDepuis - debut), premier } }).catch(() => {});
+        base44.request('POST', '/api/journal/chargement', { body: { page, ms: Math.round(calmeDepuis - debut), utile: tempsUtilisable(chemin, debut), premier } }).catch(() => {});
         return undefined;
     }, 50);
     function arreter() { if (!finie) { finie = true; clearInterval(minuteur); } }

@@ -133,9 +133,9 @@ export default function CarteProjet({ project, onOuvrir, onEtapeSuivante = null,
           <span className="block truncate">{titreSansAdresse(project.titre, project.adresse_complete)}</span>
           <span className="mt-0.5 block truncate text-[12.5px] text-ardoise">{ligneLieu(project) || "Ville et adresse à compléter"}</span>
         </span>
-        <span className="truncate text-[14px] text-ardoise max-md:hidden">{statutLabels[project.statut] || "Prospect"}</span>
-        <span className="whitespace-nowrap text-right tabular-nums">{prixFai > 0 ? `${Math.round(prixFai).toLocaleString("fr-FR")} €` : "—"}</span>
-        <span className={`whitespace-nowrap text-right tabular-nums max-md:hidden ${rendement >= 7 ? "text-pos" : ""}`}>{rendement > 0 ? `${Number(rendement).toFixed(1).replace(".", ",")} %` : "—"}</span>
+        <span data-frais="" className="truncate text-[14px] text-ardoise max-md:hidden">{statutLabels[project.statut] || "Prospect"}</span>
+        <span data-frais="" className="whitespace-nowrap text-right tabular-nums">{prixFai > 0 ? `${Math.round(prixFai).toLocaleString("fr-FR")} €` : "—"}</span>
+        <span data-frais="" className={`whitespace-nowrap text-right tabular-nums max-md:hidden ${rendement >= 7 ? "text-pos" : ""}`}>{rendement > 0 ? `${Number(rendement).toFixed(1).replace(".", ",")} %` : "—"}</span>
         <span className="min-w-0 text-[14px] max-md:hidden">{pied}</span>
         <span className="justify-self-end">{menu}</span>
         {dessous && <span className="col-span-full empty:hidden">{dessous}</span>}
@@ -158,7 +158,7 @@ export default function CarteProjet({ project, onOuvrir, onEtapeSuivante = null,
             <h3 className="m-0 min-w-0 truncate font-titre text-[22px] font-medium leading-[26px] tracking-[-0.015em]" title={project.titre}>{titreSansAdresse(project.titre, project.adresse_complete)}</h3>
             <PrixCarte valeur={prixFai} />
             <p className={`m-0 min-w-0 truncate text-[14px] leading-5 ${lieu ? "text-white/[0.78]" : "text-white/60"}`}>{lieu || "Ville et adresse à compléter"}</p>
-            <p className={`m-0 justify-self-end whitespace-nowrap text-[14px] tabular-nums leading-5 ${rendement >= 7 ? "font-semibold text-pos" : "text-white/[0.78]"}`}>
+            <p data-frais="" className={`m-0 justify-self-end whitespace-nowrap text-[14px] tabular-nums leading-5 ${rendement >= 7 ? "font-semibold text-pos" : "text-white/[0.78]"}`}>
               {rendement > 0 ? `${Number(rendement).toFixed(1).replace(".", ",")} % net` : ""}
             </p>
           </div>
@@ -233,10 +233,10 @@ export default function CarteProjet({ project, onOuvrir, onEtapeSuivante = null,
 /** Le prix de la carte Projets (maquette du 4 déc. 2026) : les milliers espacés, le € plus petit ; « Prix à définir » sans prix. */
 function PrixCarte({ valeur }) {
   const n = Math.round(Number(valeur) || 0);
-  if (n <= 0) return <span className="justify-self-end whitespace-nowrap font-titre text-[14px] leading-[26px] text-white/[0.78]">Prix à définir</span>;
+  if (n <= 0) return <span data-frais="" className="justify-self-end whitespace-nowrap font-titre text-[14px] leading-[26px] text-white/[0.78]">Prix à définir</span>;
   const groupes = n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ").split(" ");
   return (
-    <span className="justify-self-end whitespace-nowrap font-titre text-[22px] leading-[26px] tracking-[-0.02em] tabular-nums">
+    <span data-frais="" className="justify-self-end whitespace-nowrap font-titre text-[22px] leading-[26px] tracking-[-0.02em] tabular-nums">
       {groupes.map((g, i) => <span key={i} className={i < groupes.length - 1 ? "mr-[0.3em]" : ""}>{g}</span>)}
       <span className="text-[15px] opacity-80"> €</span>
     </span>

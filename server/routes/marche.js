@@ -359,6 +359,20 @@ export function monterMarche(app) {
     ok(res, r.ok ? { plan: r.plan } : { plan: null, erreur: r.error });
   }));
 
+  // La vie du local, pour l'onglet Bien (30 déc. 2026, Jules) : server/vie-du-local.js, BODACC et DVF, gratuits, gardée
+  // 30 jours. Même accès que la parcelle ; l'équipe peut la relire (?relire=1).
+  app.get('/api/projets/:id/vie-du-local', wrap(async (req, res) => {
+    const user = currentUser(req);
+    if (!user) return res.status(401).json({ error: 'Not authenticated' });
+    const projet = Records.get('Project', req.params.id);
+    if (!projet) return res.status(404).json({ error: 'Projet introuvable' });
+    const { projetVisiblePar } = await import('../acces-entites.js');
+    if (user.role !== 'admin' && !projetVisiblePar(user)(projet)) return res.status(403).json({ error: 'Accès refusé' });
+    const { sirenDuLocataire } = await import('../liens-locataire.js');
+    const r = await (await import('../vie-du-local.js')).vieDuLocal(projet, { forcer: user.role === 'admin' && req.query.relire === '1', sirenLocataire: sirenDuLocataire(projet) });
+    ok(res, r.ok ? { vie: r.vie } : { vie: null, erreur: r.error });
+  }));
+
   // La fiche de la société du locataire, pour l'aperçu Pappers de l'onglet Locataire (26 nov. 2026, Jules). Même accès
   // que les cases : l'équipe, et le client du projet.
   app.get('/api/projets/:id/societe-locataire', wrap(async (req, res) => {

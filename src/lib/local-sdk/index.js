@@ -6,6 +6,7 @@
 // keeps importing `createClient` from '@base44/sdk' unchanged.
 
 import { PRESENTATION, quitterPresentation } from '../presentation.js';
+import { reponsePrete } from '../depart.js';
 
 function normalizeBase(serverUrl) {
   // Default to same-origin ('') so requests hit '/api/...' (Vite dev proxy).
@@ -131,7 +132,8 @@ class ErreurHttp extends Error {
     // `signal` : l'appelant peut interrompre la requête — une analyse longue
     // qu'on ne veut plus attendre. `keepalive` : la requête survit à la
     // fermeture de la page (des réglages envoyés en partant).
-    const resp = await fetch(`${base}${url}`, { method, headers, body: payload, credentials: 'include', signal, keepalive });
+    // La session et les réglages, déjà demandés par index.html (src/lib/depart.js).
+    const resp = (await reponsePrete(method, `${base}${url}`)) || await fetch(`${base}${url}`, { method, headers, body: payload, credentials: 'include', signal, keepalive });
     if (!resp.ok) {
       let data = null;
       try {
